@@ -61,7 +61,7 @@ pub enum Ty {
     /// in one column each. In Luau it is a whole number, never reused.
     Entity(StructId),
     /// A Roblox data type such as `Vector3`, by its index in the API.
-    Data(u32),
+    Data(u32, Vec<TypeId>),
     /// A Roblox enum such as `Enum.PartType`, by its index in the API.
     Enum(u32),
     /// A Roblox event, with the types its handlers are given, and whether
@@ -293,7 +293,7 @@ impl Types {
             Ty::OwnEnum(e, args) => self.with_args(&self.enum_names[*e as usize], args),
             Ty::Class(c) => api.classes[*c as usize].name.clone(),
             Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
-            Ty::Data(d) => api.datatypes[*d as usize].name.clone(),
+            Ty::Data(d, args) => self.with_args(&api.datatypes[*d as usize].name, args),
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
             Ty::Param(i) => self.param_names[*i as usize].clone(),
@@ -330,9 +330,11 @@ impl Types {
             Ty::Param(_) => true,
             Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_param(*t),
             Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
-            Ty::Tuple(ts) | Ty::Signal(ts, _) | Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) => {
-                ts.iter().any(|t| self.has_param(*t))
-            }
+            Ty::Tuple(ts)
+            | Ty::Signal(ts, _)
+            | Ty::Struct(_, ts)
+            | Ty::OwnEnum(_, ts)
+            | Ty::Data(_, ts) => ts.iter().any(|t| self.has_param(*t)),
             Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
             _ => false,
         }
@@ -381,6 +383,10 @@ impl Types {
             Ty::OwnEnum(e, ts) => {
                 let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
                 self.add(Ty::OwnEnum(e, ts))
+            }
+            Ty::Data(d, ts) => {
+                let ts = ts.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::Data(d, ts))
             }
             Ty::Fn(ps, r) => {
                 let ps = ps.iter().map(|&t| self.subst(t, found)).collect();
@@ -446,7 +452,9 @@ impl Types {
                 }
                 Ok(())
             }
-            (Ty::Struct(a, ws), Ty::Struct(b, hs)) | (Ty::OwnEnum(a, ws), Ty::OwnEnum(b, hs))
+            (Ty::Struct(a, ws), Ty::Struct(b, hs))
+            | (Ty::OwnEnum(a, ws), Ty::OwnEnum(b, hs))
+            | (Ty::Data(a, ws), Ty::Data(b, hs))
                 if a == b && ws.len() == hs.len() =>
             {
                 for (w, h) in ws.iter().zip(&hs) {
@@ -460,6 +468,12 @@ impl Types {
 
     /// A type from Roblox's API.
     pub fn from_api(&mut self, t: &ApiType) -> TypeId {
+        self.from_api_in(t, &HashMap::new())
+    }
+
+    /// A type from a package's API, with its type parameters' types in
+    /// `env`, by name: `T` in `Signal[T]` of a `Signal[number]` is `number`.
+    pub fn from_api_in(&mut self, t: &ApiType, env: &HashMap<String, TypeId>) -> TypeId {
         let api: &Api = api();
         match t {
             ApiType::Int => INT,
@@ -473,7 +487,7 @@ impl Types {
                 if let Some(c) = api.class(n) {
                     self.add(Ty::Class(c as u32))
                 } else if let Some(&d) = api.datatype_index.get(n) {
-                    self.add(Ty::Data(d as u32))
+                    self.add(Ty::Data(d as u32, Vec::new()))
                 } else {
                     ANY
                 }
@@ -483,33 +497,41 @@ impl Types {
                 None => ANY,
             },
             ApiType::Optional(inner) => {
-                let inner = self.from_api(inner);
+                let inner = self.from_api_in(inner, env);
                 self.optional(inner)
             }
             ApiType::List(inner) => {
-                let inner = self.from_api(inner);
+                let inner = self.from_api_in(inner, env);
                 self.add(Ty::List(inner))
             }
             ApiType::Tuple(ts) => {
-                let ts = ts.iter().map(|t| self.from_api(t)).collect();
+                let ts = ts.iter().map(|t| self.from_api_in(t, env)).collect();
                 self.add(Ty::Tuple(ts))
             }
             ApiType::Map(k, v) => {
-                let k = self.from_api(k);
-                let v = self.from_api(v);
+                let k = self.from_api_in(k, env);
+                let v = self.from_api_in(v, env);
                 self.add(Ty::Map(k, v))
             }
             ApiType::Fn(ps, r) => {
-                let ps = ps.iter().map(|t| self.from_api(t)).collect();
-                let r = self.from_api(r);
+                let ps = ps.iter().map(|t| self.from_api_in(t, env)).collect();
+                let r = self.from_api_in(r, env);
                 self.add(Ty::Fn(ps, r))
             }
             ApiType::Event(ps) => {
-                let ps = ps.iter().map(|t| self.from_api(t)).collect();
+                let ps = ps.iter().map(|t| self.from_api_in(t, env)).collect();
                 self.add(Ty::Signal(ps, false))
             }
             // Only a method gives it, and the checker puts the class there.
             ApiType::Same => ANY,
+            ApiType::Param(n) => env.get(n).copied().unwrap_or(ANY),
+            ApiType::Generic(n, args) => match api.datatype_index.get(n) {
+                Some(&d) => {
+                    let args = args.iter().map(|t| self.from_api_in(t, env)).collect();
+                    self.add(Ty::Data(d as u32, args))
+                }
+                None => ANY,
+            },
         }
     }
 }

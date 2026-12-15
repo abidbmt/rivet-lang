@@ -125,8 +125,8 @@ fn key(p: &Program, e: TExprId) -> Option<Key> {
                     Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone()))
                 }
                 // A Luau package's table can change at any call.
-                Ty::Data(d) if crate::roblox::api().datatypes[*d as usize].package => None,
-                Ty::Data(_) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
+                Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package => None,
+                Ty::Data(..) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
                 _ => None,
             }
         }
@@ -465,7 +465,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Break
         | TExprKind::Continue => true,
         TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(..) | Ty::Data(_) => false,
+            Ty::Struct(..) | Ty::Data(..) => false,
             Ty::Entity(s) => !p.grouped.contains(s),
             _ => true,
         },

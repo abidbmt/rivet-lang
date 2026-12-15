@@ -187,12 +187,11 @@ pub fn load_using(
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<SourceFile, LoadError> {
     let installed = crate::packages::installed(dir).map_err(LoadError::Io)?;
-    let luau_aliases: Vec<String> = installed.luau_roots().into_iter().map(|(a, _)| a).collect();
-    let rivet_aliases = installed.rivet();
+    let scopes = installed.scopes();
     let mut all = Vec::new();
     rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
-    for alias in &rivet_aliases {
-        let at = dir.join(crate::packages::FOLDER).join(alias);
+    for folder in installed.rivet_folders() {
+        let at = dir.join(crate::packages::FOLDER).join(folder);
         rivet_files(dir, &at, &mut all).map_err(LoadError::Io)?;
     }
     for name in given.keys() {
@@ -216,12 +215,23 @@ pub fn load_using(
         };
         texts.insert(name.clone(), text);
     }
-    let names = Aliases {
-        luau: &luau_aliases,
-        rivet: &rivet_aliases,
-    };
+    let names = Aliases { scopes: &scopes };
     let mut file = in_order(&all, texts, uses, &names)?;
     file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
+    let has_packages = scopes.values().any(|s| !s.is_empty());
+    if has_packages {
+        let shared: std::collections::HashMap<String, std::sync::Arc<_>> = scopes
+            .iter()
+            .map(|(k, v)| (k.clone(), std::sync::Arc::new(v.clone())))
+            .collect();
+        for part in file.parts.iter_mut() {
+            let owner = crate::source::package_of(&part.name).unwrap_or("");
+            if let Some(s) = shared.get(owner) {
+                part.scope = s.clone();
+            }
+        }
+    }
+    file.scopes = scopes;
     Ok(file)
 }
 
@@ -234,10 +244,8 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
     if !all.iter().any(|n| n == "main.rivet") {
         return Err(LoadError::Io("no main.rivet".into()));
     }
-    let names = Aliases {
-        luau: &[],
-        rivet: &[],
-    };
+    let none = std::collections::HashMap::new();
+    let names = Aliases { scopes: &none };
     in_order(
         &all,
         files.into_iter().collect(),
@@ -272,37 +280,43 @@ fn in_order(
     ))
 }
 
-/// The names of a game's packages, which a `use` may start with.
+/// What the names of packages stand for, in the game's files and in each
+/// Rivet package's: a `use` may start with one.
 struct Aliases<'a> {
-    luau: &'a [String],
-    rivet: &'a [String],
+    scopes: &'a std::collections::HashMap<
+        String,
+        std::collections::HashMap<String, crate::packages::Named>,
+    >,
 }
 
 impl Aliases<'_> {
     /// The file a `use` in file `from` reads, by its path in the game; none
     /// for a Luau package, which has no Rivet file.
     fn file(&self, from: &str, used: &Use) -> Option<String> {
+        use crate::packages::Named;
         let path = &used.path;
-        if let Some(p) = crate::source::package_of(from) {
+        let owner = crate::source::package_of(from);
+        match self
+            .scopes
+            .get(owner.unwrap_or(""))
+            .and_then(|s| s.get(&path[0]))
+        {
+            Some(Named::Luau(_)) => return None,
+            Some(Named::Rivet(folder)) => {
+                let rest = if path.len() == 1 {
+                    "lib".to_string()
+                } else {
+                    path[1..].join("/")
+                };
+                return Some(format!("{}/{folder}/{rest}.rivet", crate::packages::FOLDER));
+            }
+            None => {}
+        }
+        if let Some(p) = owner {
             return Some(format!(
                 "{}/{p}/{}.rivet",
                 crate::packages::FOLDER,
                 path.join("/")
-            ));
-        }
-        if self.luau.contains(&path[0]) {
-            return None;
-        }
-        if self.rivet.contains(&path[0]) {
-            let rest = if path.len() == 1 {
-                "lib".to_string()
-            } else {
-                path[1..].join("/")
-            };
-            return Some(format!(
-                "{}/{}/{rest}.rivet",
-                crate::packages::FOLDER,
-                path[0]
             ));
         }
         Some(used.file.clone())
@@ -318,13 +332,13 @@ pub fn luau_packages(
     use std::sync::{Arc, Mutex, OnceLock};
     static READ: OnceLock<Mutex<HashMap<String, Arc<crate::packages::luau::Read>>>> =
         OnceLock::new();
-    let roots = installed.luau_roots();
+    let roots = installed.libraries();
     if roots.is_empty() {
         return Ok(None);
     }
     let mut luau = Vec::new();
     let mut key = String::new();
-    for (alias, l) in roots {
+    for (alias, l, _) in roots {
         let dir = installed.luau_dir(l);
         let k = format!("{}={}", alias, dir.display());
         key.push_str(&k);
@@ -401,10 +415,33 @@ fn visit(
         };
         if !texts.contains_key(&file) {
             let msg = match crate::source::package_of(&file) {
-                Some(p) if names.rivet.contains(&p.to_string()) => {
+                Some(p) if names.scopes.contains_key(p) => {
                     format!("no file `{file}` in the package `{p}`")
                 }
-                _ => format!("no file `{file}` in this project"),
+                _ => {
+                    let owner = crate::source::package_of(name).unwrap_or("");
+                    let mut others: Vec<&String> = names
+                        .scopes
+                        .iter()
+                        .filter(|(o, s)| {
+                            *o != owner && !o.is_empty() && s.contains_key(&used.path[0])
+                        })
+                        .map(|(o, _)| o)
+                        .collect();
+                    others.sort();
+                    match others.first() {
+                        Some(o) => format!(
+                            "`{}` is a package of `{o}`, not of {}; `rivet add` it to use it here",
+                            used.path[0],
+                            if owner.is_empty() {
+                                "this game".to_string()
+                            } else {
+                                format!("`{owner}`")
+                            }
+                        ),
+                        None => format!("no file `{file}` in this project"),
+                    }
+                }
             };
             return Err(at(crate::diag::Diagnostic::new(used.span, msg)));
         }
@@ -599,12 +636,30 @@ fn folder(
     f
 }
 
+/// A game's `Packages` folder alone, as a model file whose one instance is a
+/// Folder holding it: what a test on Roblox is sent.
+pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>, String> {
+    let mut dom = Dom::default();
+    let f = dom.add(Instance::new("Folder", "Rivet"), None);
+    item(&mut dom, packages, f);
+    dom.write()
+}
+
 /// A package's instance and everything in it.
 fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
     use crate::packages::tree::Kind;
+    if let (Kind::Model, Some(model)) = (it.kind, &it.model) {
+        // The model's one instance, named for its file, as Rojo names it.
+        let at = dom.graft(&model.0, model.0.roots[0], Some(parent));
+        dom.instances[at].set("Name", Value::String(it.name.as_bytes().to_vec()));
+        return;
+    }
     let mut inst = Instance::new(it.kind.class(), &it.name);
     match it.kind {
-        Kind::Folder => {}
+        Kind::Folder | Kind::Model => {}
+        Kind::Text => {
+            inst.set("Value", Value::String(it.source.as_bytes().to_vec()));
+        }
         Kind::Script => {
             inst.set("RunContext", Value::Enum(0));
             inst.set("Source", Value::String(it.source.as_bytes().to_vec()));

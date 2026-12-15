@@ -1,0 +1,10 @@
+use numbers
+use events
+
+pub fn share(total: number, parts: int) -> number {
+    numbers.roundDown(total / parts, 0.5)
+}
+
+pub fn counter() -> events.Signal[int] {
+    events.new()
+}

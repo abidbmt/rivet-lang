@@ -3,9 +3,10 @@
 //! types its type annotations name, as Rivet types.
 //!
 //! Only what the package writes is read; nothing is guessed from how its
-//! code runs. A function whose types Rivet can't say (a generic one, one that
-//! gives back several values) is left out and named, so `rivet add` can say
-//! why. Where the package writes no type, the value is `any`, as Roblox's own
+//! code runs. A function whose types Rivet can't say (one that gives back
+//! several values, one whose type is an intersection) is left out and named,
+//! so `rivet add` can say why. A generic function or type reads as a Rivet
+//! generic one, and a type pack `T...` as one type parameter `T`. Where the package writes no type, the value is `any`, as Roblox's own
 //! untyped values are.
 //!
 //! ```text
@@ -35,13 +36,30 @@ pub struct Read {
 
 /// Reads the package in `dir` for the name `alias`.
 pub fn read_package(dir: &Path, alias: &str) -> Result<Read, String> {
-    let (root, _) = tree::package(dir, alias)?;
-    Ok(read_tree(&root, alias))
+    let tree::Package { top, left, lib } = tree::package(dir, alias)?;
+    let mut read = read_tree_at(&top, &lib, alias);
+    // Files the place leaves out, by name.
+    for l in left {
+        let (what, why) = l.split_once(": ").unwrap_or((&l, "left out"));
+        read.left_out.push((what.to_string(), why.to_string()));
+    }
+    Ok(read)
 }
 
 /// Reads a package from its instances.
 pub fn read_tree(root: &Item, alias: &str) -> Read {
+    read_tree_at(root, &[], alias)
+}
+
+/// Reads a package from its instances, its code starting in the instance
+/// `lib` names from the top.
+pub fn read_tree_at(root: &Item, start_at: &[String], alias: &str) -> Read {
+    let mut start = root;
+    for n in start_at {
+        start = start.child(n).unwrap_or(start);
+    }
     let mut r = Reader {
+        root,
         alias: alias.to_string(),
         modules: Vec::new(),
         paths: Vec::new(),
@@ -49,19 +67,20 @@ pub fn read_tree(root: &Item, alias: &str) -> Read {
         type_keys: HashMap::new(),
         left_out: Vec::new(),
         converting: Vec::new(),
+        scope: Vec::new(),
     };
     let mut lib = Library {
         name: alias.to_string(),
         ..Library::default()
     };
-    if !matches!(root.kind, Kind::Module) {
+    if !matches!(start.kind, Kind::Module) {
         r.left_out.push((
             alias.to_string(),
             "the package's top is not a ModuleScript".into(),
         ));
         return r.finish(lib);
     }
-    let top = r.module(root, vec![]);
+    let top = r.module(start, start_at.to_vec());
     let export = r.modules[top].export.clone();
     let mut v = r.value_of(top, &export, 0);
     if let V::Module(t) = v {
@@ -232,6 +251,8 @@ enum LT {
     Union(Vec<LT>),
     Inter(Vec<LT>),
     Opt(Box<LT>),
+    /// `T...`: the values of a type pack.
+    Pack(Box<LT>),
     /// `typeof(...)`, a type pack, or anything else Rivet doesn't read.
     Other(String),
 }
@@ -269,6 +290,34 @@ impl P<'_> {
             }
             _ => None,
         }
+    }
+
+    /// `<T, U...>`: a function's or a type's type parameters, by name. A
+    /// default, `<T = number>`, is passed over.
+    fn generic_names(&mut self) -> Vec<String> {
+        let mut out = Vec::new();
+        if !self.eat("<") {
+            return out;
+        }
+        while !self.is(">") && self.peek().is_some() {
+            match self.name() {
+                Some(n) => out.push(n),
+                None => {
+                    self.i += 1;
+                    continue;
+                }
+            }
+            self.eat("...");
+            if self.eat("=") {
+                self.ty();
+                self.eat("...");
+            }
+            if !self.eat(",") {
+                break;
+            }
+        }
+        self.eat(">");
+        out
     }
 
     /// Skips a balanced run of brackets starting at an opening one.
@@ -350,10 +399,12 @@ impl P<'_> {
                             self.skip_group();
                             args.push(LT::Other("a type pack".into()));
                         } else {
-                            args.push(self.ty());
-                            if self.eat("...") {
-                                args.push(LT::Other("a type pack".into()));
-                            }
+                            let t = self.ty();
+                            args.push(if self.eat("...") {
+                                LT::Pack(Box::new(t))
+                            } else {
+                                t
+                            });
                         }
                         if !self.eat(",") {
                             break;
@@ -461,9 +512,11 @@ impl P<'_> {
             {
                 let n = self.name();
                 self.eat(":");
-                params.push((n, self.ty()));
+                let t = self.pack_or_ty();
+                params.push((n, t));
             } else {
-                params.push((None, self.ty()));
+                let t = self.pack_or_ty();
+                params.push((None, t));
             }
             if !self.eat(",") {
                 break;
@@ -502,7 +555,7 @@ impl P<'_> {
                         let t = self.ty();
                         out.push(LT::Other(format!("any number of {t:?}")));
                     } else {
-                        out.push(self.ty());
+                        out.push(self.pack_or_ty());
                     }
                     if !self.eat(",") {
                         break;
@@ -516,7 +569,17 @@ impl P<'_> {
             self.ty();
             return vec![LT::Other("a type pack".into())];
         }
-        vec![self.ty()]
+        vec![self.pack_or_ty()]
+    }
+
+    /// A type, or the values of a type pack: `T...`.
+    fn pack_or_ty(&mut self) -> LT {
+        let t = self.ty();
+        if self.eat("...") {
+            LT::Pack(Box::new(t))
+        } else {
+            t
+        }
     }
 }
 
@@ -528,7 +591,8 @@ enum V {
     /// A function written in module `module`.
     Fn {
         module: usize,
-        generic: bool,
+        /// Its type parameters, `<T>`, by name.
+        generics: Vec<String>,
         params: Vec<(String, Option<LT>)>,
         rest: Option<Option<LT>>,
         ret: Option<Vec<LT>>,
@@ -569,8 +633,8 @@ struct Module {
     locals: HashMap<String, V>,
     /// `function M.f` and `M.f = ...` on a local table `M`.
     members: HashMap<String, Vec<(String, V)>>,
-    /// Type aliases: name, generic or not, and the type.
-    types: HashMap<String, (bool, LT)>,
+    /// Type aliases: name, its type parameters, and the type.
+    types: HashMap<String, (Vec<String>, LT)>,
     export: V,
 }
 
@@ -581,6 +645,8 @@ impl Default for V {
 }
 
 struct Reader<'a> {
+    /// The package's top instance, which requires are walked from.
+    root: &'a Item,
     alias: String,
     modules: Vec<Module>,
     /// Each module's instance, by its path of names from the package's top.
@@ -591,6 +657,10 @@ struct Reader<'a> {
     left_out: Vec<(String, String)>,
     /// Aliases being converted, so a type that names itself stops.
     converting: Vec<(usize, String)>,
+    /// The type parameters in scope, by name, and what each stands for:
+    /// `ApiType::Param` inside a generic function or type, or the type given
+    /// for it where a generic alias is used.
+    scope: Vec<(String, ApiType)>,
 }
 
 /// A module's statements, read at its top level only.
@@ -677,13 +747,10 @@ fn statements(src: &str) -> Module {
                     unreachable!()
                 };
                 let mut p = P { t: &t, i: j + 2 };
-                let generic = p.is("<");
-                if generic {
-                    p.skip_group();
-                }
+                let params = p.generic_names();
                 p.eat("=");
                 let ty = p.ty();
-                m.types.insert(name, (generic, ty));
+                m.types.insert(name, (params, ty));
                 i = p.i;
             }
             T::Name(n) if at_top && n == "return" => {
@@ -757,10 +824,7 @@ fn function_stmt(t: &[T], i: usize) -> Option<(String, Option<String>, V, usize)
 /// `(` or `<` at `j`.
 fn function_body(t: &[T], j: usize) -> (V, usize) {
     let mut p = P { t, i: j };
-    let generic = p.is("<");
-    if generic {
-        p.skip_group();
-    }
+    let generics = p.generic_names();
     p.eat("(");
     let mut params = Vec::new();
     let mut rest = None;
@@ -803,7 +867,7 @@ fn function_body(t: &[T], j: usize) -> (V, usize) {
     (
         V::Fn {
             module: usize::MAX,
-            generic,
+            generics,
             params,
             rest,
             ret,
@@ -1044,7 +1108,7 @@ impl<'a> Reader<'a> {
         if depth > 32 {
             return V::Unknown("a value that names itself".into());
         }
-        let root = self.paths[0].1;
+        let root = self.root;
         match v {
             V::Require(m, steps) => {
                 let from = if *m == usize::MAX { module } else { *m };
@@ -1135,26 +1199,37 @@ impl<'a> Reader<'a> {
 
     /// A function's Rivet signature, or why it has none.
     fn sig_of(&mut self, v: &V) -> Result<Sig, String> {
+        let V::Fn { generics, .. } = v else {
+            return Err("not a function".into());
+        };
+        let outer = std::mem::take(&mut self.scope);
+        self.scope = generics
+            .iter()
+            .map(|g| (g.clone(), ApiType::Param(g.clone())))
+            .collect();
+        let out = self.sig_in_scope(v);
+        self.scope = outer;
+        out
+    }
+
+    fn sig_in_scope(&mut self, v: &V) -> Result<Sig, String> {
         let V::Fn {
             module,
-            generic,
+            generics,
             params,
             rest,
             ret,
             gives,
-            ..
         } = v
         else {
             return Err("not a function".into());
         };
-        if *generic {
-            return Err("a generic function, which Rivet can't call yet".into());
-        }
         let mut out = Sig {
             params: Vec::new(),
             rest: None,
             ret: ApiType::Unit,
             yields: false,
+            generics: generics.clone(),
         };
         for (n, t) in params {
             let ty = match t {
@@ -1242,6 +1317,15 @@ impl<'a> Reader<'a> {
             LT::Inter(_) => Err(format!(
                 "{ctx}: an intersection of types, which Rivet can't say"
             )),
+            // A type pack's values: one value, as Rivet's type parameter is.
+            LT::Pack(inner) => match &**inner {
+                LT::Named(p, a)
+                    if p.len() == 1 && a.is_empty() && self.in_scope(&p[0]).is_some() =>
+                {
+                    Ok(self.in_scope(&p[0]).unwrap())
+                }
+                _ => Err(format!("{ctx}: a type pack")),
+            },
             LT::Other(what) => Err(format!("{ctx}: {what}")),
             LT::Fn {
                 generic,
@@ -1291,7 +1375,7 @@ impl<'a> Reader<'a> {
                     })
                     .collect::<String>();
                 let key = (m, format!("{{{name}}}{}", self.types.len()));
-                self.table_type(key, &name, fields, t)
+                Ok(ApiType::Named(self.table_type(key, &name, &[], fields)?))
             }
             LT::Named(path, args) => self.named(m, path, args, ctx),
         }
@@ -1315,11 +1399,13 @@ impl<'a> Reader<'a> {
                 "nil" => return Err(format!("{ctx}: `nil` alone")),
                 _ => {}
             }
-            if let Some((generic, ty)) = self.modules[m].types.get(n).cloned() {
-                if generic || !args.is_empty() {
-                    return Err(format!("{ctx}: `{n}<...>`, a generic type"));
-                }
-                return self.alias(m, n, &ty, ctx);
+            if args.is_empty()
+                && let Some(t) = self.in_scope(n)
+            {
+                return Ok(t);
+            }
+            if let Some((params, ty)) = self.modules[m].types.get(n).cloned() {
+                return self.alias(m, n, &params, &ty, args, ctx);
             }
             if base.class(n).is_some() || base.datatype_index.contains_key(n) {
                 return Ok(ApiType::Named(n.to_string()));
@@ -1333,12 +1419,14 @@ impl<'a> Reader<'a> {
             // `Types.Grid`: a type of a required module.
             if let Some(local) = self.modules[m].locals.get(&path[0]).cloned()
                 && let V::Module(t) = self.value_of(m, &local, 0)
-                && let Some((generic, ty)) = self.modules[t].types.get(&path[1]).cloned()
+                && let Some((params, ty)) = self.modules[t].types.get(&path[1]).cloned()
             {
-                if generic || !args.is_empty() {
-                    return Err(format!("{ctx}: `{}<...>`, a generic type", path.join(".")));
+                // The types given are read where they are written.
+                let mut given = Vec::new();
+                for a in args {
+                    given.push(self.convert(m, a, ctx)?);
                 }
-                return self.alias(t, &path[1], &ty, ctx);
+                return self.alias_given(t, &path[1], &params, &ty, given, ctx);
             }
         }
         Err(format!(
@@ -1347,11 +1435,61 @@ impl<'a> Reader<'a> {
         ))
     }
 
-    /// A type alias, `type Grid = ...`, in module `m`.
-    fn alias(&mut self, m: usize, name: &str, ty: &LT, ctx: &str) -> Result<ApiType, String> {
+    /// The type in scope for the name `n`, if a type parameter has it.
+    fn in_scope(&self, n: &str) -> Option<ApiType> {
+        self.scope
+            .iter()
+            .rev()
+            .find(|(p, _)| p == n)
+            .map(|(_, t)| t.clone())
+    }
+
+    /// A type alias, `type Grid = ...` or `type Signal<T...> = ...`, in
+    /// module `m`, used with the types `args` written in module `m` too.
+    fn alias(
+        &mut self,
+        m: usize,
+        name: &str,
+        params: &[String],
+        ty: &LT,
+        args: &[LT],
+        ctx: &str,
+    ) -> Result<ApiType, String> {
+        let mut given = Vec::new();
+        for a in args {
+            given.push(self.convert(m, a, ctx)?);
+        }
+        self.alias_given(m, name, params, ty, given, ctx)
+    }
+
+    /// A type alias in module `m`, with the types given for its parameters
+    /// already read.
+    fn alias_given(
+        &mut self,
+        m: usize,
+        name: &str,
+        params: &[String],
+        ty: &LT,
+        given: Vec<ApiType>,
+        ctx: &str,
+    ) -> Result<ApiType, String> {
+        if given.len() != params.len() {
+            return Err(format!(
+                "{ctx}: `{name}` with {} types, and it takes {}",
+                given.len(),
+                params.len()
+            ));
+        }
+        let named = |full: String, given: Vec<ApiType>| {
+            if given.is_empty() {
+                ApiType::Named(full)
+            } else {
+                ApiType::Generic(full, given)
+            }
+        };
         let key = (m, name.to_string());
         if let Some(&i) = self.type_keys.get(&key) {
-            return Ok(ApiType::Named(self.types[i].name.clone()));
+            return Ok(named(self.types[i].name.clone(), given));
         }
         // A type that names itself through something other than a table.
         if self.converting.contains(&key) {
@@ -1359,7 +1497,8 @@ impl<'a> Reader<'a> {
         }
         match ty {
             LT::Table { fields, .. } if !fields.is_empty() => {
-                self.table_type(key, name, fields, ty)
+                let full = self.table_type(key, name, params, fields)?;
+                Ok(named(full, given))
             }
             LT::Inter(parts) => {
                 // `A & { ... }`: every part's fields, when each is a table.
@@ -1370,12 +1509,18 @@ impl<'a> Reader<'a> {
                         None => return Err(format!("{ctx}: `{name}`, an intersection of types")),
                     }
                 }
-                self.table_type(key, name, &fields, ty)
+                let full = self.table_type(key, name, params, &fields)?;
+                Ok(named(full, given))
             }
             _ => {
+                // Any other alias stands for its type, with the types given
+                // in its parameters' places.
+                let outer = std::mem::take(&mut self.scope);
+                self.scope = params.iter().cloned().zip(given).collect();
                 self.converting.push(key.clone());
                 let r = self.convert(m, ty, ctx);
                 self.converting.retain(|k| *k != key);
+                self.scope = outer;
                 r
             }
         }
@@ -1386,7 +1531,10 @@ impl<'a> Reader<'a> {
         match t {
             LT::Table { fields, .. } => Some(fields.clone()),
             LT::Named(p, a) if p.len() == 1 && a.is_empty() => {
-                let (_, ty) = self.modules[m].types.get(&p[0])?;
+                let (params, ty) = self.modules[m].types.get(&p[0])?;
+                if !params.is_empty() {
+                    return None;
+                }
                 self.resolved_table(m, ty)
             }
             _ => None,
@@ -1394,14 +1542,33 @@ impl<'a> Reader<'a> {
     }
 
     /// A table type made a Rivet type `alias.Name`: its function fields that
-    /// take `self` first are methods, the rest fields that can be set.
+    /// take `self` first are methods, the rest fields that can be set. Its
+    /// type parameters, if any, are its own: a table written in place inside
+    /// a generic function names none of the function's. Gives its name.
     fn table_type(
         &mut self,
         key: (usize, String),
         name: &str,
+        params: &[String],
         fields: &[(String, LT)],
-        _whole: &LT,
-    ) -> Result<ApiType, String> {
+    ) -> Result<String, String> {
+        let outer = std::mem::take(&mut self.scope);
+        self.scope = params
+            .iter()
+            .map(|p| (p.clone(), ApiType::Param(p.clone())))
+            .collect();
+        let r = self.table_fields(key, name, params, fields);
+        self.scope = outer;
+        r
+    }
+
+    fn table_fields(
+        &mut self,
+        key: (usize, String),
+        name: &str,
+        params: &[String],
+        fields: &[(String, LT)],
+    ) -> Result<String, String> {
         let m = key.0;
         let mut full = format!("{}.{name}", self.alias);
         let mut n = 2;
@@ -1413,6 +1580,7 @@ impl<'a> Reader<'a> {
         self.types.push(DataType {
             name: full.clone(),
             package: true,
+            params: params.to_vec(),
             ..DataType::default()
         });
         self.type_keys.insert(key, i);
@@ -1433,6 +1601,7 @@ impl<'a> Reader<'a> {
                         rest: None,
                         ret: ApiType::Unit,
                         yields: false,
+                        generics: Vec::new(),
                     };
                     let mut ok = Ok(());
                     for (k, (pn, pt)) in params.iter().enumerate().skip(1) {
@@ -1473,7 +1642,7 @@ impl<'a> Reader<'a> {
                 },
             }
         }
-        Ok(ApiType::Named(full))
+        Ok(full)
     }
 
     fn finish(self, mut library: Library) -> Read {
@@ -1561,7 +1730,7 @@ mod tests {
             .iter()
             .map(|(n, _)| n.as_str())
             .collect();
-        assert_eq!(names, ["Grid"]);
+        assert_eq!(names, ["Grid", "spin"]);
         assert_eq!(r.library.consts.get("version"), Some(&ApiType::Number));
         let sig = &r.library.functions[0].1;
         assert_eq!(sig.ret, ApiType::Named("astar.Grid".into()));
@@ -1586,10 +1755,71 @@ mod tests {
             p.fields.get("height"),
             Some(&ApiType::Optional(Box::new(ApiType::Number)))
         );
+        // A generic function reads as a Rivet generic one.
+        let spin = &r.library.functions[1].1;
+        assert_eq!(spin.generics, ["T"]);
+        assert_eq!(spin.params[0].ty, ApiType::Param("T".into()));
+        assert_eq!(spin.ret, ApiType::Param("T".into()));
+    }
+
+    #[test]
+    fn reads_generic_functions_and_types() {
+        let root = pkg(&[(
+            "init",
+            "export type Callback<T> = (T) -> ()
+             export type Connection = { Connected: boolean, Disconnect: (self: Connection) -> () }
+             export type Signal<T...> = {
+               Fire: (self: Signal<T...>, T...) -> (),
+               Connect: (self: Signal<T...>, fn: Callback<T...>) -> Connection,
+               Wait: (self: Signal<T...>) -> T...,
+               Last: (self: Signal<T...>) -> Box<number>,
+             }
+             type Box<V> = { value: V }
+             local Signal = {}
+             function Signal.new<T...>(): Signal<T...>
+  return nil :: any
+end
+             function Signal.pair<A, B>(a: A, b: B): { first: A }
+  return { first = a }
+end
+             return { new = Signal.new, pair = Signal.pair }
+",
+        )]);
+        let r = read_tree(&root, "sig");
+        let new = &r
+            .library
+            .functions
+            .iter()
+            .find(|(n, _)| n == "new")
+            .unwrap()
+            .1;
+        assert_eq!(new.generics, ["T"]);
+        assert_eq!(
+            new.ret,
+            ApiType::Generic("sig.Signal".into(), vec![ApiType::Param("T".into())])
+        );
+        let signal = r.types.iter().find(|t| t.name == "sig.Signal").unwrap();
+        assert_eq!(signal.params, ["T"]);
+        let t = ApiType::Param("T".into());
+        assert_eq!(signal.methods["Fire"][0].params[0].ty, t);
+        assert_eq!(
+            signal.methods["Connect"][0].params[0].ty,
+            ApiType::Fn(vec![t.clone()], Box::new(ApiType::Unit))
+        );
+        assert_eq!(signal.methods["Wait"][0].ret, t);
+        assert_eq!(
+            signal.methods["Last"][0].ret,
+            ApiType::Generic("sig.Box".into(), vec![ApiType::Number])
+        );
+        let boxed = r.types.iter().find(|t| t.name == "sig.Box").unwrap();
+        assert_eq!(boxed.fields["value"], ApiType::Param("V".into()));
+        // A table written in place names none of the function's parameters.
         assert!(
             r.left_out
                 .iter()
-                .any(|(w, why)| w == "astar.spin" && why.contains("generic"))
+                .any(|(w, why)| w == "sig.WhatItGivesBack.first" && why.contains("`A`")),
+            "{:?}",
+            r.left_out
         );
     }
 

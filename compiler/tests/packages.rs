@@ -9,11 +9,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-/// The registry: an index line per version, and a ZIP file per version.
+/// The registry: an index line per version, and a ZIP file per version;
+/// and pesde's: an index file per package, and a `.tar.gz` per version.
 #[derive(Default)]
 struct Registry {
     index: HashMap<String, Vec<String>>,
     zips: HashMap<String, Vec<u8>>,
+    pesde_index: HashMap<String, String>,
+    tarballs: HashMap<String, Vec<u8>>,
     heard: Vec<String>,
 }
 
@@ -33,17 +36,18 @@ impl Registry {
             "{{\"package\":{{\"name\":\"{name}\",\"version\":\"{version}\",\"realm\":\"shared\"}},\"dependencies\":{{{}}},\"server-dependencies\":{{}}}}",
             deps.join(",")
         ));
-        self.zips.insert(format!("{name}/{version}"), zip(files));
+        let files: Vec<(&str, &[u8])> = files.iter().map(|(n, t)| (*n, t.as_bytes())).collect();
+        self.zips.insert(format!("{name}/{version}"), zip(&files));
     }
 }
 
 /// A ZIP file whose entries are stored, as some packages' are.
-fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
     for (name, text) in files {
         let at = out.len() as u32;
-        let crc = rivet::archive::crc32(text.as_bytes());
+        let crc = rivet::archive::crc32(text);
         let header = |sig: u32, central: bool| {
             let mut h = Vec::new();
             h.extend_from_slice(&sig.to_le_bytes());
@@ -66,7 +70,7 @@ fn zip(files: &[(&str, &str)]) -> Vec<u8> {
             h
         };
         out.extend(header(0x0403_4b50, false));
-        out.extend_from_slice(text.as_bytes());
+        out.extend_from_slice(text);
         central.extend(header(0x0201_4b50, true));
     }
     let cd_at = out.len() as u32;
@@ -106,7 +110,30 @@ fn stand_in(registry: Arc<Mutex<Registry>>) -> String {
             }
             let mut r = registry.lock().unwrap();
             r.heard.push(path.clone());
-            let (status, out) = if let Some(name) = path.strip_prefix("/index/") {
+            let mut location = String::new();
+            let (status, out) = if path == "/pesde/index/config.toml" {
+                let api = format!("{}/pesde/api", base_of(&stream));
+                (200, format!("api = \"{api}\"\n").into_bytes())
+            } else if let Some(name) = path.strip_prefix("/pesde/index/") {
+                match r.pesde_index.get(name) {
+                    Some(text) => (200, text.clone().into_bytes()),
+                    None => (404, b"404: Not Found".to_vec()),
+                }
+            } else if let Some(rest) = path.strip_prefix("/pesde/api/v1/packages/") {
+                // `scope%2Fname/version/target/archive`: sent on to storage.
+                let key = rest.trim_end_matches("/archive").replace("%2F", "/");
+                if r.tarballs.contains_key(&key) {
+                    location = format!("{}/pesde/files/{key}", base_of(&stream));
+                    (307, Vec::new())
+                } else {
+                    (404, b"{}".to_vec())
+                }
+            } else if let Some(key) = path.strip_prefix("/pesde/files/") {
+                match r.tarballs.get(key) {
+                    Some(t) => (200, t.clone()),
+                    None => (404, Vec::new()),
+                }
+            } else if let Some(name) = path.strip_prefix("/index/") {
                 match r.index.get(name) {
                     Some(lines) => (200, lines.join("\n").into_bytes()),
                     None => (404, b"404: Not Found".to_vec()),
@@ -122,9 +149,14 @@ fn stand_in(registry: Arc<Mutex<Registry>>) -> String {
                 (404, Vec::new())
             };
             drop(r);
+            let location = if location.is_empty() {
+                String::new()
+            } else {
+                format!("Location: {location}\r\n")
+            };
             write!(
                 stream,
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\n{location}Content-Length: {}\r\nConnection: close\r\n\r\n",
                 out.len()
             )
             .unwrap();
@@ -134,10 +166,50 @@ fn stand_in(registry: Arc<Mutex<Registry>>) -> String {
     base
 }
 
+/// The stand-in's own address, as a client reached it.
+fn base_of(stream: &std::net::TcpStream) -> String {
+    format!("http://{}", stream.local_addr().unwrap())
+}
+
+/// A `.tar.gz` of `files`, its DEFLATE stream in stored blocks.
+fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut tar = Vec::new();
+    for (name, body) in files {
+        let mut h = [0u8; 512];
+        h[..name.len()].copy_from_slice(name.as_bytes());
+        h[100..107].copy_from_slice(b"0000644");
+        let size = format!("{:011o}", body.len());
+        h[124..135].copy_from_slice(size.as_bytes());
+        h[136..147].copy_from_slice(b"00000000000");
+        h[156] = b'0';
+        h[257..263].copy_from_slice(b"ustar\0");
+        h[263..265].copy_from_slice(b"00");
+        h[148..156].copy_from_slice(b"        ");
+        let sum: u32 = h.iter().map(|&b| b as u32).sum();
+        h[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
+        tar.extend_from_slice(&h);
+        tar.extend_from_slice(body);
+        tar.resize(tar.len().div_ceil(512) * 512, 0);
+    }
+    tar.extend_from_slice(&[0u8; 1024]);
+    let mut gz = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
+    let chunks: Vec<&[u8]> = tar.chunks(65535).collect();
+    for (i, c) in chunks.iter().enumerate() {
+        gz.push(if i + 1 == chunks.len() { 1 } else { 0 });
+        gz.extend_from_slice(&(c.len() as u16).to_le_bytes());
+        gz.extend_from_slice(&(!(c.len() as u16)).to_le_bytes());
+        gz.extend_from_slice(c);
+    }
+    gz.extend_from_slice(&rivet::archive::crc32(&tar).to_le_bytes());
+    gz.extend_from_slice(&(tar.len() as u32).to_le_bytes());
+    gz
+}
+
 fn rivet(base: &str, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .args(args)
         .env("RIVET_WALLY", base)
+        .env("RIVET_PESDE", format!("{base}/pesde"))
         .env("NO_PROXY", "127.0.0.1")
         .env("no_proxy", "127.0.0.1")
         .output()
@@ -341,4 +413,415 @@ fn add_a_luau_package_then_a_rivet_one() {
     for d in [game, beside, plain] {
         let _ = std::fs::remove_dir_all(d);
     }
+}
+
+/// A model file of one Part named `name`, as Studio saves one.
+fn part_model(name: &str) -> Vec<u8> {
+    let mut dom = rivet::place::Dom::default();
+    let mut part = rivet::place::Instance::new("Part", name);
+    part.set("Anchored", rivet::place::Value::Bool(true));
+    dom.add(part, None);
+    dom.write().unwrap()
+}
+
+#[test]
+fn a_package_ships_data_text_and_models() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    {
+        let mut r = registry.lock().unwrap();
+        let files: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "init.luau",
+                b"local data = require(\"@self/data\")\nlocal limits = require(\"@self/limits\")\nlocal Kit = {}\nfunction Kit.first(): string\n\treturn data.names[1]\nend\nfunction Kit.most(): number\n\treturn limits.round.most\nend\nreturn Kit\n"
+                    .to_vec(),
+            ),
+            (
+                "data.json",
+                b"{ \"names\": [\"Ana\", \"Bo\"], \"odd key\": null, \"end\": 1.5e2 }".to_vec(),
+            ),
+            (
+                "limits.toml",
+                b"[round]\nmost = 3 # players\nname = 'first'\n".to_vec(),
+            ),
+            ("notes.txt", b"Lamps glow at night.\n".to_vec()),
+            ("lamp.rbxm", part_model("Whatever")),
+            (
+                "sign.rbxmx",
+                b"<roblox version=\"4\"><Item class=\"Part\" referent=\"A\"><Properties><string name=\"Name\">Old</string><bool name=\"Anchored\">true</bool></Properties></Item></roblox>"
+                    .to_vec(),
+            ),
+            ("strings.csv", b"Key,en\nhi,Hello\n".to_vec()),
+            ("wally.toml", b"[package]\nname = \"acme/kit\"\n".to_vec()),
+        ];
+        let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (*n, b.as_slice())).collect();
+        r.index.entry("acme/kit".into()).or_default().push(
+            "{\"package\":{\"name\":\"acme/kit\",\"version\":\"1.0.0\",\"realm\":\"shared\"},\"dependencies\":{},\"server-dependencies\":{}}".into(),
+        );
+        r.zips.insert("acme/kit/1.0.0".into(), zip(&refs));
+    }
+    let base = stand_in(registry);
+    let game = fresh("files");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use kit\n\nprint(kit.first())\n\ntest(\"a package reads its own JSON and TOML\") {\n    expect(kit.first() == \"Ana\")\n    expect(kit.most() == 3)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    let (ok, out) = rivet(&base, &["add", g, "acme/kit"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("left out: strings.csv: a localization table"),
+        "{out}"
+    );
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+    let (ok, out) = rivet(&base, &["place", g]);
+    assert!(ok, "{out}");
+    let model = std::fs::read(game.join("build/rivet.rbxm")).unwrap();
+    let dom = rivet::place::Dom::read(&model).unwrap();
+    let find = |path: &[&str]| -> usize {
+        let mut at = None;
+        for p in path {
+            at = Some(
+                dom.child(at, p)
+                    .unwrap_or_else(|| panic!("no {p} in {path:?}:\n{}", dom.dump())),
+            );
+        }
+        at.unwrap()
+    };
+    let kit = ["Rivet", "Packages", "_Index", "acme_kit@1.0.0", "kit"];
+    let at = |last: &str| {
+        let mut p = kit.to_vec();
+        p.push(last);
+        find(&p)
+    };
+    let data = &dom.instances[at("data")];
+    assert_eq!(data.class, "ModuleScript");
+    let rivet::place::Value::String(src) = data.get("Source").unwrap() else {
+        panic!()
+    };
+    let src = String::from_utf8_lossy(src);
+    assert!(
+        src.contains("names = {")
+            && src.contains("[\"odd key\"] = nil")
+            && src.contains("[\"end\"] = 1.5e2"),
+        "{src}"
+    );
+    assert_eq!(dom.instances[at("limits")].class, "ModuleScript");
+    let notes = &dom.instances[at("notes")];
+    assert_eq!(notes.class, "StringValue");
+    assert_eq!(
+        notes.get("Value"),
+        Some(&rivet::place::Value::String(
+            b"Lamps glow at night.\n".to_vec()
+        ))
+    );
+    // A model's one instance, named for its file.
+    for name in ["lamp", "sign"] {
+        let m = &dom.instances[at(name)];
+        assert_eq!(m.class, "Part");
+        assert_eq!(m.get("Anchored"), Some(&rivet::place::Value::Bool(true)));
+    }
+    assert!(dom.child(Some(find(&kit)), "strings").is_none());
+    assert!(dom.child(Some(find(&kit)), "wally").is_none());
+    let _ = std::fs::remove_dir_all(game);
+}
+
+#[test]
+fn a_package_from_pesde() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    {
+        let mut r = registry.lock().unwrap();
+        r.publish(
+            "acme/vec",
+            "1.2.0",
+            &[],
+            &[("default.project.json", PROJECT), ("src/init.luau", VEC_1)],
+        );
+        r.pesde_index.insert(
+            "acme/fmt".into(),
+            "[\"0.1.0 roblox\"]\nlicense = \"MIT\"\n\n[\"0.1.0 roblox\".target]\nenvironment = \"roblox\"\nlib = \"src/init.luau\"\nbuild_files = [\"src\"]\n\n[\"0.1.0 roblox\".dependencies]\nVec = [{ wally = \"wally#acme/vec\", version = \"^1.2.0\", index = \"https://github.com/UpliftGames/wally-index\" }, \"standard\"]\nrojo = [{ name = \"pesde/rojo\", version = \"^7\", index = \"https://github.com/pesde-pkg/index\", target = \"lune\" }, \"dev\"]\n\n[\"0.1.0 lune\"]\n[\"0.1.0 lune\".target]\nenvironment = \"lune\"\nlib = \"src/init.luau\"\n"
+                .into(),
+        );
+        let files: Vec<(&str, &[u8])> = vec![
+            (
+                "pesde.toml",
+                b"name = \"acme/fmt\"\nversion = \"0.1.0\"\n[target]\nenvironment = \"roblox\"\nlib = \"src/init.luau\"\nbuild_files = [\"src\"]\n",
+            ),
+            (
+                "src/init.luau",
+                b"local Vec = require(\"./roblox_packages/Vec\")\nlocal Fmt = {}\nfunction Fmt.reach(x: number, y: number): string\n\treturn `{Vec.length({ x = x, y = y })} studs`\nend\nreturn Fmt\n",
+            ),
+            ("README.md", b"# fmt\n"),
+            ("tests/fmt.test.luau", b"return nil\n"),
+        ];
+        r.tarballs
+            .insert("acme/fmt/0.1.0/roblox".into(), tar_gz(&files));
+    }
+    let base = stand_in(registry);
+    let game = fresh("pesde");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use fmt\n\nprint(fmt.reach(3, 4))\n\ntest(\"a pesde package and the Wally one it needs\") {\n    expect(fmt.reach(3, 4) == \"5 studs\")\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    let (ok, out) = rivet(&base, &["add", g, "pesde:acme/fmt"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("`use fmt`, then fmt.reach()"), "{out}");
+    assert!(
+        read(&game.join("rivet.toml")).contains("fmt = \"pesde:acme/fmt@0.1.0\""),
+        "{}",
+        read(&game.join("rivet.toml"))
+    );
+    let lock = read(&game.join("rivet.lock"));
+    assert!(
+        lock.contains("name = \"pesde:acme/fmt\"")
+            && lock.contains("dependencies = [\"Vec = acme/vec@1.2.0\"]"),
+        "{lock}"
+    );
+    assert!(
+        game.join("packages/_Index/acme+fmt@0.1.0/src/init.luau")
+            .is_file()
+    );
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+    let (ok, out) = rivet(&base, &["place", g]);
+    assert!(ok, "{out}");
+    let dom =
+        rivet::place::Dom::read(&std::fs::read(game.join("build/rivet.rbxm")).unwrap()).unwrap();
+    let find = |path: &[&str]| -> Option<usize> {
+        let mut at = None;
+        for p in path {
+            at = Some(dom.child(at, p)?);
+        }
+        at
+    };
+    let source = |i: usize| match dom.instances[i].get("Source") {
+        Some(rivet::place::Value::String(s)) => String::from_utf8_lossy(s).into_owned(),
+        _ => String::new(),
+    };
+    let top = ["Rivet", "Packages", "_Index", "acme+fmt@0.1.0", "fmt"];
+    let src = find(&[&top[..], &["src"]].concat()).unwrap_or_else(|| panic!("{}", dom.dump()));
+    assert_eq!(dom.instances[src].class, "ModuleScript");
+    let link = find(&[&top[..], &["roblox_packages", "Vec"]].concat())
+        .unwrap_or_else(|| panic!("{}", dom.dump()));
+    assert!(
+        source(link).contains("script.Parent.Parent.Parent.Parent[\"acme_vec@1.2.0\"][\"vec\"]"),
+        "{}",
+        source(link)
+    );
+    assert!(find(&[&top[..], &["README"]].concat()).is_none());
+    assert!(find(&[&top[..], &["tests"]].concat()).is_none());
+    let root = find(&["Rivet", "Packages", "fmt"]).unwrap();
+    assert!(
+        source(root).contains("script.Parent._Index[\"acme+fmt@0.1.0\"][\"fmt\"][\"src\"]"),
+        "{}",
+        source(root)
+    );
+    let _ = std::fs::remove_dir_all(game);
+}
+
+#[test]
+fn a_rivet_package_with_packages_of_its_own() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    {
+        let mut r = registry.lock().unwrap();
+        for v in ["0.1.4", "1.2.0"] {
+            r.publish(
+                "acme/vec",
+                v,
+                &[],
+                &[("default.project.json", PROJECT), ("src/init.luau", VEC_1)],
+            );
+        }
+    }
+    let base = stand_in(registry.clone());
+    let beside = fresh("nested-beside");
+    let shapes = beside.join("shapes");
+    std::fs::create_dir_all(&shapes).unwrap();
+    std::fs::write(
+        shapes.join("lib.rivet"),
+        "pub fn area(w: int, h: int) -> int {\n    w * h\n}\n",
+    )
+    .unwrap();
+    // tally names its own packages: vec's old line, and shapes beside it.
+    let tally = beside.join("tally");
+    std::fs::create_dir_all(&tally).unwrap();
+    std::fs::write(
+        tally.join("rivet.toml"),
+        "[packages]\nvec = \"acme/vec@0.1.4\"\nshapes = \"../shapes\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tally.join("lib.rivet"),
+        "use vec\nuse shapes.{area}\n\npub fn reach(x: number, y: number) -> number {\n    vec.length(vec.Vec(x: x, y: y))\n}\n\npub fn cells(w: int, h: int) -> int {\n    area(w, h)\n}\n",
+    )
+    .unwrap();
+    let game = fresh("nested-game");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use vec\nuse tally.{reach, cells}\nuse shapes.{area}\n\ntest(\"packages that use packages\") {\n    expect(reach(3, 4) == 5)\n    expect(cells(2, 3) == area(3, 2))\n    expect(vec.length(vec.Vec(x: 6, y: 8)) == 10)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    for what in [
+        "acme/vec",
+        shapes.to_str().unwrap(),
+        tally.to_str().unwrap(),
+    ] {
+        let (ok, out) = rivet(&base, &["add", g, what]);
+        assert!(ok, "{what}: {out}");
+    }
+
+    // tally's vec is the 0.1 line, beside the game's 1.2; shapes is one copy.
+    let lock = read(&game.join("rivet.lock"));
+    assert!(
+        lock.contains("version = \"0.1.4\"") && lock.contains("version = \"1.2.0\""),
+        "{lock}"
+    );
+    assert!(lock.contains("\"vec = acme/vec@0.1.4\""), "{lock}");
+    assert!(lock.contains("\"shapes = rivet:shapes\""), "{lock}");
+    assert!(game.join("packages/tally/lib.rivet").is_file());
+    assert!(game.join("packages/shapes/lib.rivet").is_file());
+    assert!(!game.join("packages/shapes2").exists());
+
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(ok, "{out}");
+    let place = game.join("build/studio/server/Packages");
+    assert!(place.join("vec.luau").is_file(), "{place:?}");
+    assert!(place.join("tally_vec.luau").is_file(), "{place:?}");
+    let tally_luau = read(&game.join("build/studio/server/main.luau"));
+    assert!(tally_luau.contains("tally_vec"), "{tally_luau}");
+
+    // A build with no packages/ installs them again from the lock alone.
+    std::fs::remove_dir_all(game.join("packages")).unwrap();
+    let heard = registry.lock().unwrap().heard.len();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(ok, "{out}");
+    let asked = registry.lock().unwrap().heard[heard..].to_vec();
+    assert!(asked.iter().all(|h| !h.contains("index")), "{asked:?}");
+    assert!(game.join("packages/tally/rivet.toml").is_file());
+    assert_eq!(read(&game.join("rivet.lock")), lock);
+
+    // A package's own names stay its own: the game didn't name tally's.
+    std::fs::write(
+        game.join("main.rivet"),
+        "use tally.{reach}\n\nlet n = vec.length(vec.Vec(x: 1, y: 2)) + reach(1, 1)\n",
+    )
+    .unwrap();
+    let toml = read(&game.join("rivet.toml")).replace("vec = \"acme/vec@1.2.0\"\n", "");
+    std::fs::write(game.join("rivet.toml"), toml).unwrap();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(!ok && out.contains("no name `vec` here"), "{out}");
+    std::fs::write(
+        game.join("main.rivet"),
+        "use tally.{reach}\nuse shapes.{area}\n\nlet n = reach(1, 1)\n",
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("rivet.toml"),
+        read(&game.join("rivet.toml")).replace("shapes = ", "# shapes = "),
+    )
+    .unwrap();
+    let (ok, out) = rivet(&base, &["build", g]);
+    assert!(
+        !ok && out.contains("`shapes` is a package of `tally`, not of this game"),
+        "{out}"
+    );
+
+    for d in [game, beside] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+const SIGNAL: &str = "--!strict
+export type Connection = { Connected: boolean, Disconnect: (self: Connection) -> () }
+export type Signal<T...> = {
+\tFire: (self: Signal<T...>, T...) -> (),
+\tConnect: (self: Signal<T...>, fn: (T...) -> ()) -> Connection,
+}
+local RANDOM = Random.new(7)
+local Signal = {}
+Signal.__index = Signal
+function Signal.new<T...>(): Signal<T...>
+\treturn setmetatable({ handlers = {}, seed = RANDOM:NextInteger(1, 6) }, Signal) :: any
+end
+function Signal.Fire(self: any, ...)
+\tfor _, h in self.handlers do
+\t\tif h.Connected then
+\t\t\ttask.spawn(h.fn, ...)
+\t\tend
+\tend
+end
+function Signal.Connect(self: any, fn)
+\tlocal c = { Connected = true, fn = fn }
+\tfunction c.Disconnect(me)
+\t\tme.Connected = false
+\tend
+\ttable.insert(self.handlers, c)
+\treturn c
+end
+return { new = Signal.new }
+";
+
+#[test]
+fn a_generic_package_function() {
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    registry
+        .lock()
+        .unwrap()
+        .publish("acme/signal", "2.0.0", &[], &[("init.luau", SIGNAL)]);
+    let base = stand_in(registry.clone());
+    let game = fresh("generic");
+    let g = game.to_str().unwrap();
+    std::fs::write(game.join("main.rivet"), "fn none() {}\n").unwrap();
+    let (ok, out) = rivet(&base, &["add", g, "acme/signal"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("`use signal`, then signal.new()"), "{out}");
+    assert!(
+        out.contains("types: signal.Signal[T], signal.Connection"),
+        "{out}"
+    );
+
+    // Its `task.spawn` and `Random` are the tests' own, off Roblox.
+    std::fs::write(
+        game.join("main.rivet"),
+        "use signal\n\nvar heard: [int] = []\n\ntest(\"a generic package's signal\") {\n    let hits: signal.Signal[int] = signal.new()\n    let c = hits.Connect(|n| heard.push(n))\n    hits.Fire(2)\n    c.Disconnect()\n    hits.Fire(3)\n    expect(heard.len() == 1 and heard[1] == 2)\n}\n",
+    )
+    .unwrap();
+    let (ok, out) = rivet(&base, &["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+
+    let main = read(&game.join("main.rivet"));
+    for (code, said) in [
+        (
+            "use signal\nlet s = signal.new()\n",
+            "`signal.new` can't tell what `T` is here",
+        ),
+        (
+            "use signal\nlet s: signal.Signal = signal.new()\n",
+            "`signal.Signal` is given its types where it is named: `signal.Signal[int]`",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int, string] = signal.new()\n",
+            "`signal.Signal` takes one type in `[]`",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int] = signal.new()\nlet go = s.Fire(\"two\")\n",
+            "expected int, and this is string",
+        ),
+        (
+            "use signal\nlet s: signal.Signal[int] = signal.new()\nlet t: signal.Signal[string] = s\n",
+            "signal.Signal[string]",
+        ),
+    ] {
+        std::fs::write(game.join("main.rivet"), code).unwrap();
+        let (ok, out) = rivet(&base, &["build", g]);
+        assert!(!ok && out.contains(said), "{code}\n{out}");
+    }
+    std::fs::write(game.join("main.rivet"), main).unwrap();
+    let _ = std::fs::remove_dir_all(game);
 }
