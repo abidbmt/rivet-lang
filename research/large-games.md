@@ -27,6 +27,8 @@ Each kind is one of plan.md's large games (step 22). A game that fits two kinds 
 
 ## What their makers struggled with
 
+Studied so far: strategy, in [strategy.md](strategy.md) (2026-12-15).
+
 Not studied yet. For each kind, before its large game starts, its thread reads how the makers of its games struggled, during development and after launch: post-mortems, conference talks (GDC and others), developer blogs and diaries (Factorio's Friday Facts, for one), patch notes that undo a design, and, for the Roblox games, their developers' DevForum posts and talks. Roblox games come first, since they ran into the same engine.
 
 Each difficulty is written down with:
