@@ -1,34 +1,34 @@
-match-errors.rivet:8:5: error: this `match` misses `Hitting`, `Stunned`
+match-errors.rivet:8:5: error[match]: this `match` misses `Hitting`, `Stunned`
   8 |     match goal {
     |     ^^^^^^^^^^^^
    help: add `Hitting => ...`, or `_ => ...` for the rest
-match-errors.rivet:16:9: error: `Goal` has no case `Walkng`
+match-errors.rivet:16:9: error[no-member]: `Goal` has no case `Walkng`
   16 |         Walkng => 1
      |         ^^^^^^
     help: did you mean `Walking`?
-match-errors.rivet:17:9: error: `Hitting` holds 2 values, and this names 1
+match-errors.rivet:17:9: error[values]: `Hitting` holds 2 values, and this names 1
   17 |         Hitting(a) => 2
      |         ^^^^^^^^^^
-match-errors.rivet:22:9: error: `Hitting` holds values: `Goal.Hitting(target, next_swing)`
+match-errors.rivet:22:9: error[values]: `Hitting` holds values: `Goal.Hitting(target, next_swing)`
   22 | let g = Goal.Hitting
      |         ^^^^^^^^^^^^
-match-errors.rivet:23:9: error: `Walking` holds no values: `Goal.Walking`
+match-errors.rivet:23:9: error[values]: `Walking` holds no values: `Goal.Walking`
   23 | let h = Goal.Walking(1)
      |         ^^^^^^^^^^^^^^^
-match-errors.rivet:24:9: error: `Stunned` holds 1 value, and is given 2: `Goal.Stunned(ends)`
+match-errors.rivet:24:9: error[values]: `Stunned` holds 1 value, and is given 2: `Goal.Stunned(ends)`
   24 | let s = Goal.Stunned(ends: 1, 2)
      |         ^^^^^^^^^^^^^^^^^^^^^^^^
-match-errors.rivet:25:12: error: two Goal values are compared with `match`
+match-errors.rivet:25:12: error[match]: two Goal values are compared with `match`
   25 | let same = Goal.Stunned(ends: 1) == Goal.Stunned(ends: 1)
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: `==` tests a case that holds no values, such as `goal == .Walking`
-match-errors.rivet:26:26: error: this value of `Stunned` is `ends`, not `at`
+match-errors.rivet:26:26: error[values]: this value of `Stunned` is `ends`, not `at`
   26 | let named = Goal.Stunned(at: 1)
      |                          ^^
     help: `Goal.Stunned(ends)`
-match-errors.rivet:29:5: error: this `match` misses values: add `_ => ...` for the rest
+match-errors.rivet:29:5: error[match]: this `match` misses values: add `_ => ...` for the rest
   29 |     match n {
      |     ^^^^^^^^^
-match-errors.rivet:31:9: error: this is string, and the value is int
+match-errors.rivet:31:9: error[wrong-type]: this is string, and the value is int
   31 |         "one" => "one"
      |         ^^^^^

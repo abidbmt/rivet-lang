@@ -71,6 +71,8 @@ usage:
                                     comments; with a name, that one whole: the game's, Roblox's
                                     (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
                                     Rivet's (`list.sort`)
+  rivet explain [<code>]            what an error's code means, the code that gives it, and
+                                    the fix: `rivet explain no-name`; with none, every code
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
@@ -137,6 +139,8 @@ fn command() -> ExitCode {
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["check", path] => return check(Path::new(path)),
+        ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
+        ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
         ["doc"] => return doc(Path::new("."), None),
         ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
         ["doc", name] => return doc(Path::new("."), Some(name)),

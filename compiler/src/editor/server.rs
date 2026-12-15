@@ -999,12 +999,17 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         message.push_str(h);
     }
     let Some(lint) = d.lint else {
-        return obj![
+        // An error, with its code (`rivet explain <code>`) where it has one.
+        let mut e = obj![
             ("range", span_range(text, span)),
             ("severity", 1u32),
             ("source", "rivet"),
             ("message", message),
         ];
+        if let (Some(code), Json::Obj(fields)) = (d.code(), &mut e) {
+            fields.push(("code".to_string(), Json::from(code)));
+        }
+        return e;
     };
     // A warning, named by its lint; code that does nothing is shown faded
     // (the tag Unnecessary), as editors show unused code.

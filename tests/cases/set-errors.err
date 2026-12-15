@@ -1,42 +1,42 @@
-set-errors.rivet:1:8: error: a set cannot hold nil, and this holds int?
+set-errors.rivet:1:8: error[maybe-nil]: a set cannot hold nil, and this holds int?
   1 | let a: Set[int?] = Set([])
     |        ^^^^^^^^^
    help: hold the values themselves: `Set[Part]`
-set-errors.rivet:2:9: error: an empty set needs its type: `let b: Set[string] = Set([])`
+set-errors.rivet:2:9: error[needs-type]: an empty set needs its type: `let b: Set[string] = Set([])`
   2 | let b = Set([])
     |         ^^^^^^^
-set-errors.rivet:3:13: error: a set is made from a list, and this is int
+set-errors.rivet:3:13: error[needs-type]: a set is made from a list, and this is int
   3 | let c = Set(5)
     |             ^
-set-errors.rivet:5:7: error: expected string, and this is int
+set-errors.rivet:5:7: error[wrong-type]: expected string, and this is int
   5 | d.add(1)
     |       ^
-set-errors.rivet:6:3: error: a set has no method `push`
+set-errors.rivet:6:3: error[no-member]: a set has no method `push`
   6 | d.push("y")
     |   ^^^^
-set-errors.rivet:7:1: error: `has` is written `set.has(value)`
+set-errors.rivet:7:1: error[no-member]: `has` is written `set.has(value)`
   7 | d.has()
     | ^^^^^^^
-set-errors.rivet:8:7: error: Set[string] cannot be indexed
+set-errors.rivet:8:7: error[no-member]: Set[string] cannot be indexed
   8 | print(d[1])
     |       ^^^^
    help: `set.has(value)` asks whether it holds a value
-set-errors.rivet:10:5: error: `for` over a set names each value
+set-errors.rivet:10:5: error[flow]: `for` over a set names each value
   10 | for (k, v) in d {
      |     ^^^^^^
     help: `for part in parts`
-set-errors.rivet:14:9: error: a set is made from a list: `Set([a, b])`
+set-errors.rivet:14:9: error[needs-type]: a set is made from a list: `Set([a, b])`
   14 | let e = Set([1], [2])
      |         ^^^^^^^^^^^^^
     help: `Set([])` makes an empty one
-set-errors.rivet:15:8: error: a set names what it holds: `Set[Part]`
+set-errors.rivet:15:8: error[needs-type]: a set names what it holds: `Set[Part]`
   15 | let f: Set[int, int] = Set([1])
      |        ^^^^^^^^^^^^^
-set-errors.rivet:16:1: error: a set's values are put in with `add`
+set-errors.rivet:16:1: error[needs-type]: a set's values are put in with `add`
   16 | d["y"] = true
      | ^^^^^^
     help: `set.add(value)`, and `set.remove(value)` takes one out
-set-errors.rivet:19:5: error: a data store can't keep `badges`, which is Set[string]
+set-errors.rivet:19:5: error[save]: a data store can't keep `badges`, which is Set[string]
   19 |     badges: Set[string] = Set([])
      |     ^^^^^^
     help: a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these

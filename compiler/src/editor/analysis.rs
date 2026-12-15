@@ -1344,30 +1344,29 @@ pub fn sig_text(s: &Sig) -> String {
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
     let api = api();
-        let (owner, m) = api.member(c, name)?;
-        let owner = &api.classes[owner].name;
-        Some(match m {
-            Member::Prop { ty, readonly } => (
-                Kind::Property,
-                format!(
-                    "{owner}.{name}: {}{}",
-                    api_ty(ty),
-                    if *readonly { " (read only)" } else { "" }
-                ),
+    let (owner, m) = api.member(c, name)?;
+    let owner = &api.classes[owner].name;
+    Some(match m {
+        Member::Prop { ty, readonly } => (
+            Kind::Property,
+            format!(
+                "{owner}.{name}: {}{}",
+                api_ty(ty),
+                if *readonly { " (read only)" } else { "" }
             ),
-            Member::Method(sig) | Member::Callback(sig) => {
-                (Kind::Method, format!("{owner}:{name}{}", sig_text(sig)))
-            }
-            Member::Event(ps) => (
-                Kind::Event,
-                format!(
-                    "{owner}.{name}: an event giving ({})",
-                    ps.iter()
-                        .map(|p| format!("{}: {}", p.name, api_ty(&p.ty)))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
+        ),
+        Member::Method(sig) | Member::Callback(sig) => {
+            (Kind::Method, format!("{owner}:{name}{}", sig_text(sig)))
+        }
+        Member::Event(ps) => (
+            Kind::Event,
+            format!(
+                "{owner}.{name}: an event giving ({})",
+                ps.iter()
+                    .map(|p| format!("{}: {}", p.name, api_ty(&p.ty)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
-        })
-    
+        ),
+    })
 }

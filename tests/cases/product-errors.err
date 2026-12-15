@@ -1,23 +1,23 @@
-product-errors.rivet:6:18: error: a product's values are the player who paid, and their saved struct, which records the purchase
+product-errors.rivet:6:18: error[product]: a product's values are the player who paid, and their saved struct, which records the purchase
   6 | server remote fn no_save(player: Player) {
     |                  ^^^^^^^
    help: `server remote fn no_save(player: Player, wallet: Wallet)`
-product-errors.rivet:12:5: error: `waits` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
+product-errors.rivet:12:5: error[await]: `waits` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
   12 |     await task.wait(1)
      |     ^^^^^^^^^^^^^^^^^^
     help: wait in a `spawn { }`, which runs on after the save
-product-errors.rivet:17:1: error: a product takes no `@limit`
+product-errors.rivet:17:1: error[product]: a product takes no `@limit`
   17 | @limit(per_second: 2)
      | ^^^^^^^^^^^^^^^^^^^^^
     help: Roblox's purchase prompt is what the player clicks; nobody calls it more than they pay
-product-errors.rivet:22:10: error: a product's id is a whole number, written out
+product-errors.rivet:22:10: error[product]: a product's id is a whole number, written out
   22 | @product(1.5)
      |          ^^^
     help: `@product(3412341234)`, the id the Creator Dashboard gives it
-product-errors.rivet:27:1: error: `@product` goes before a `server remote fn`
+product-errors.rivet:27:1: error[product]: `@product` goes before a `server remote fn`
   27 | @product(15)
      | ^^^^^^^^^^^^
     help: a client's call opens Roblox's purchase prompt, and the server runs it once the player pays
-product-errors.rivet:34:5: error: this takes 0 values, and is given 1
+product-errors.rivet:34:5: error[values]: this takes 0 values, and is given 1
   34 |     waits(1)
      |     ^^^^^^^^

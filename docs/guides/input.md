@@ -33,7 +33,7 @@ input struct Controls {
 ```
 
 ```text
-main.rivet:3:5: error: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
   3 |     swing: bool
     |     ^^^^^
    help: give it one too, such as `.ButtonX`

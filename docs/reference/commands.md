@@ -93,6 +93,25 @@ $ rivet doc my-game Part.Touched
 BasePart.Touched: an event giving (otherPart: BasePart)
 ```
 
+### `rivet explain [<code>]`
+
+Prints the page for an error's code: what it means, code that gives it, and the fix, from [Errors explained](../errors.md). Every error starts with its code, as in `error[flow]`. With no code, it lists every code.
+
+```text
+$ rivet explain flow
+## `flow`: `if`, loops, `break` and `return`
+
+    fn pay(coins: int) {
+        break
+    }
+
+    main.rivet:2:5: error[flow]: `break` needs a loop around it
+      2 |     break
+        |     ^^^^^
+
+`break` and `continue` leave a loop, and `return` leaves a function or handler. The same code covers an `if` that gives a value with no `else`, and a function whose last line gives no value though it says it gives one back.
+```
+
 ### `rivet fmt [--check] <path>...`
 
 Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four spaces, the spacing set, and a blank line around each statement that takes more than one line. Comments and the line breaks you chose stay. With `--check`, it lists the files it would change, and fails if there are any. The editor runs it on every save.

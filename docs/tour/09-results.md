@@ -55,7 +55,7 @@ buy(5, 10)
 ```
 
 ```text
-main.rivet:5:1: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+main.rivet:5:1: error[result]: this gives back a Result, and nothing looks at it: what went wrong would be lost
   5 | buy(5, 10)
     | ^^^^^^^^^^
    help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose

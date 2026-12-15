@@ -36,6 +36,15 @@ impl Diagnostic {
         self.lint.is_some()
     }
 
+    /// An error's code (`crate::codes`), which `rivet explain` gives the
+    /// page of; `None` for a warning, or a message no code fits yet.
+    pub fn code(&self) -> Option<&'static str> {
+        if self.is_warning() {
+            return None;
+        }
+        crate::codes::of(&self.message)
+    }
+
     pub fn help(mut self, help: impl Into<String>) -> Diagnostic {
         self.help = Some(help.into());
         self
@@ -44,7 +53,7 @@ impl Diagnostic {
     /// The error as the `rivet` command prints it:
     ///
     /// ```text
-    /// main.rivet:3:7: error: no name `coin` here
+    /// main.rivet:3:7: error[no-name]: no name `coin` here
     ///   3 | print(coin)
     ///     |       ^^^^
     ///   help: did you mean `coins`?
@@ -68,10 +77,10 @@ impl Diagnostic {
             file.parts[file.part_at(self.span.start)].name,
             line,
             col,
-            if self.is_warning() {
-                "warning"
-            } else {
-                "error"
+            match (self.is_warning(), self.code()) {
+                (true, _) => "warning".to_string(),
+                (false, Some(code)) => format!("error[{code}]"),
+                (false, None) => "error".to_string(),
             },
             self.message,
             line,

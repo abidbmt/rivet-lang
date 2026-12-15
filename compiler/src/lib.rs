@@ -11,6 +11,7 @@ pub mod archive;
 pub mod board;
 pub mod check;
 pub mod cloud;
+pub mod codes;
 pub mod dev;
 pub mod diag;
 pub mod doc;

@@ -26,7 +26,7 @@ let spots = []
 ```
 
 ```text
-main.rivet:1:13: error: an empty list needs its type: `let spots: [string] = []`
+main.rivet:1:13: error[needs-type]: an empty list needs its type: `let spots: [string] = []`
   1 | let spots = []
     |             ^^
 ```

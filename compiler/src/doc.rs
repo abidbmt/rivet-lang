@@ -112,7 +112,9 @@ pub fn doc(a: &Analysis, name: Option<&str>) -> Result<String, String> {
     match name {
         None => Ok(list(a)),
         Some(name) => one(a, name).ok_or_else(|| {
-            format!("no `{name}` in the game, in Roblox's API or among Rivet's lists, maps and sets")
+            format!(
+                "no `{name}` in the game, in Roblox's API or among Rivet's lists, maps and sets"
+            )
         }),
     }
 }
@@ -170,7 +172,9 @@ fn list(a: &Analysis) -> String {
 
 /// One name, whole: the game's, then Roblox's, then Rivet's own.
 fn one(a: &Analysis, name: &str) -> Option<String> {
-    own(a, name).or_else(|| roblox(a, name)).or_else(|| builtin(name))
+    own(a, name)
+        .or_else(|| roblox(a, name))
+        .or_else(|| builtin(name))
 }
 
 fn own(a: &Analysis, name: &str) -> Option<String> {
@@ -179,7 +183,11 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
         let sp = a.def_span(sym)?;
         let part = a.part_of(sp.start);
         let (line, _) = a.file.line_col(sp.start);
-        let mut out = format!("{}:{line}\n{}\n", a.file.parts[part].name, a.describe(&Meaning::Own(sym)));
+        let mut out = format!(
+            "{}:{line}\n{}\n",
+            a.file.parts[part].name,
+            a.describe(&Meaning::Own(sym))
+        );
         if let Some(d) = a.doc(sym) {
             out.push('\n');
             for l in d.lines() {
@@ -189,7 +197,11 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
         }
         Some(out)
     };
-    if let Some(i) = p.fns.iter().position(|f| f.name == name && f.test.is_none()) {
+    if let Some(i) = p
+        .fns
+        .iter()
+        .position(|f| f.name == name && f.test.is_none())
+    {
         let mut out = found(Sym::Fn(i as u32))?;
         let _ = &mut out;
         return Some(out);
@@ -200,7 +212,11 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
             .fns
             .iter()
             .enumerate()
-            .filter(|(_, f)| f.name.strip_prefix(name).is_some_and(|m| m.starts_with('.')))
+            .filter(|(_, f)| {
+                f.name
+                    .strip_prefix(name)
+                    .is_some_and(|m| m.starts_with('.'))
+            })
             .map(|(i, _)| {
                 let d = a.describe(&Meaning::Own(Sym::Fn(i as u32)));
                 let line = match a.doc(Sym::Fn(i as u32)) {
@@ -221,7 +237,10 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
     }
     let (owner, member) = name.rsplit_once('.')?;
     if let Some(s) = p.structs.iter().position(|s| s.name == owner) {
-        let f = p.structs[s].fields.iter().position(|(n, _, _)| n == member)?;
+        let f = p.structs[s]
+            .fields
+            .iter()
+            .position(|(n, _, _)| n == member)?;
         return found(Sym::Field(s as u32, f as u32));
     }
     let e = p.enums.iter().position(|e| e.name == owner)?;
@@ -248,7 +267,10 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
     };
     if head == "Enum" {
         let Some(rest) = rest else {
-            return Some(format!("Enum: Roblox's enums, {} of them, such as Enum.Material\n", api.enums.len()));
+            return Some(format!(
+                "Enum: Roblox's enums, {} of them, such as Enum.Material\n",
+                api.enums.len()
+            ));
         };
         let (e, item) = match rest.split_once('.') {
             Some((e, i)) => (e, Some(i)),
@@ -257,10 +279,17 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
         let ix = *api.enum_index.get(e)?;
         let en = &api.enums[ix];
         return match item {
-            Some(i) => en.items.iter().find(|(n, _)| n == i).map(|(n, v)| format!("Enum.{e}.{n}, {v}\n")),
+            Some(i) => en
+                .items
+                .iter()
+                .find(|(n, _)| n == i)
+                .map(|(n, v)| format!("Enum.{e}.{n}, {v}\n")),
             None => Some(format!(
                 "Enum.{e}\n{}",
-                en.items.iter().map(|(n, _)| format!("    .{n}\n")).collect::<String>()
+                en.items
+                    .iter()
+                    .map(|(n, _)| format!("    .{n}\n"))
+                    .collect::<String>()
             )),
         };
     }
@@ -292,7 +321,11 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                     sup = api.classes[s].superclass;
                 }
                 if !more.is_empty() {
-                    out.push_str(&format!("and what it has as a {}: `rivet doc {}`\n", more.join(", a "), more[0]));
+                    out.push_str(&format!(
+                        "and what it has as a {}: `rivet doc {}`\n",
+                        more.join(", a "),
+                        more[0]
+                    ));
                 }
                 Some(out)
             }
@@ -326,7 +359,11 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
             let Recv::DataType(d) = recv else { return None };
             let dt = &api.datatypes[d];
             if let Some(t) = dt.fields.get(m) {
-                return Some(format!("{}.{m}: {}\n", dt.name, crate::editor::analysis::api_ty(t)));
+                return Some(format!(
+                    "{}.{m}: {}\n",
+                    dt.name,
+                    crate::editor::analysis::api_ty(t)
+                ));
             }
             let forms = dt.methods.get(m)?;
             Some(
@@ -343,11 +380,19 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                 Recv::DataType(d) => {
                     let dt = &api.datatypes[d];
                     for (m, t) in &dt.fields {
-                        items.push((m.clone(), Kind::Property, format!("{}.{m}: {}", dt.name, crate::editor::analysis::api_ty(t))));
+                        items.push((
+                            m.clone(),
+                            Kind::Property,
+                            format!("{}.{m}: {}", dt.name, crate::editor::analysis::api_ty(t)),
+                        ));
                     }
                     for (m, forms) in &dt.methods {
                         for s in forms {
-                            items.push((m.clone(), Kind::Method, format!("{}:{m}{}", dt.name, crate::editor::analysis::sig_text(s))));
+                            items.push((
+                                m.clone(),
+                                Kind::Method,
+                                format!("{}:{m}{}", dt.name, crate::editor::analysis::sig_text(s)),
+                            ));
                         }
                     }
                     format!("data type {}", dt.name)
@@ -367,16 +412,27 @@ fn builtin(name: &str) -> Option<String> {
         None => (name, None),
     };
     let (look, all): (fn(&str) -> Option<&'static str>, &[&str]) = match kind {
-        "list" => (list_method, &["len", "push", "clear", "retain", "sort", "remove", "join", "copy"]),
+        "list" => (
+            list_method,
+            &[
+                "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+            ],
+        ),
         "map" => (map_method, &["len", "remove", "clear", "copy"]),
-        "set" => (set_method, &["add", "remove", "has", "len", "clear", "copy"]),
+        "set" => (
+            set_method,
+            &["add", "remove", "has", "len", "clear", "copy"],
+        ),
         _ => return None,
     };
     match method {
         Some(m) => look(m).map(|d| format!("{d}\n")),
         None => Some(format!(
             "{kind}\n{}",
-            all.iter().filter_map(|m| look(m)).map(|d| format!("    {d}\n")).collect::<String>()
+            all.iter()
+                .filter_map(|m| look(m))
+                .map(|d| format!("    {d}\n"))
+                .collect::<String>()
         )),
     }
 }
@@ -392,7 +448,10 @@ mod tests {
     #[test]
     fn the_lines_right_above() {
         let text = "-- Not this.\n\n-- An orb's damage:\n-- full, then less.\npub fn orb() {}\n";
-        assert_eq!(doc(text, "orb()"), Some("An orb's damage: full, then less.".into()));
+        assert_eq!(
+            doc(text, "orb()"),
+            Some("An orb's damage: full, then less.".into())
+        );
     }
 
     #[test]
@@ -403,7 +462,8 @@ mod tests {
 
     #[test]
     fn at_the_end_of_its_line() {
-        let text = "struct A {\n    laps: int = 0    -- laps run\n    name: string = \"a -- b\"\n}\n";
+        let text =
+            "struct A {\n    laps: int = 0    -- laps run\n    name: string = \"a -- b\"\n}\n";
         assert_eq!(doc(text, "laps"), Some("laps run".into()));
         assert_eq!(doc(text, "name"), None);
     }

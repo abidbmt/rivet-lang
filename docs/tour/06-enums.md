@@ -71,7 +71,7 @@ fn reach(tool: Tool) -> int {
 ```
 
 ```text
-main.rivet:8:5: error: this `match` misses `Staff`
+main.rivet:8:5: error[match]: this `match` misses `Staff`
   8 |     match tool {
     |     ^^^^^^^^^^^^
    help: add `Staff => ...`, or `_ => ...` for the rest

@@ -1,8 +1,8 @@
-planned-form.rivet:1:1: error: `type` is planned, not built yet
+planned-form.rivet:1:1: error[planned]: `type` is planned, not built yet
   1 | type PlayerId = int
     | ^^^^^^^^^^^^^^^^^^^
    help: language.md lists what is built and what is planned
-planned-form.rivet:2:13: error: `as` is planned, not built yet
+planned-form.rivet:2:13: error[planned]: `as` is planned, not built yet
   2 | let whole = 3.0 as int
     |             ^^^^^^^^^^
    help: language.md lists what is built and what is planned

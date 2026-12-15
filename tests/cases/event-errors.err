@@ -1,27 +1,27 @@
-event-errors.rivet:2:44: error: an event has no body: what `scored` does is each `on scored` block
+event-errors.rivet:2:44: error[event]: an event has no body: what `scored` does is each `on scored` block
   2 | event fn scored(name: string, points: int) {
     |                                            ^
    help: `on scored |...| { }` in any file that uses it
-event-errors.rivet:6:10: error: an event gives nothing back: any number of blocks hear it
+event-errors.rivet:6:10: error[event]: an event gives nothing back: any number of blocks hear it
   6 | event fn counted() -> int
     |          ^^^^^^^
    help: a function that gives a value is a `fn` with a body
-event-errors.rivet:11:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+event-errors.rivet:11:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   11 |     on picked |flower| {
      |        ^^^^^^
     help: say when it ends, as in `on picked until arena |...| { }`, or move it to the top level
-event-errors.rivet:16:8: error: expected Part, and this is string
+event-errors.rivet:16:8: error[wrong-type]: expected Part, and this is string
   16 | picked("rose")
      |        ^^^^^^
-event-errors.rivet:17:8: error: expected Part, and this is Workspace
+event-errors.rivet:17:8: error[wrong-type]: expected Part, and this is Workspace
   17 | picked(workspace)
      |        ^^^^^^^^^
-event-errors.rivet:19:12: error: this event gives Part, not string
+event-errors.rivet:19:12: error[event]: this event gives Part, not string
   19 | on picked |flower: string| {
      |            ^^^^^^
-event-errors.rivet:20:13: error: a `{value}` in a string is a number, a string or a bool, and this is Part
+event-errors.rivet:20:13: error[wrong-type]: a `{value}` in a string is a number, a string or a bool, and this is Part
   20 |     print("{flower}")
      |             ^^^^^^
-event-errors.rivet:23:20: error: this event gives 1 value
+event-errors.rivet:23:20: error[event]: this event gives 1 value
   23 | on picked |flower, extra| {
      |                    ^^^^^

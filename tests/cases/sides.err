@@ -1,30 +1,30 @@
-sides.rivet:12:5: error: `score` lives on the server, and this runs on the client
+sides.rivet:12:5: error[side]: `score` lives on the server, and this runs on the client
   12 |     score + LIMIT
      |     ^^^^^
     help: give the client its own with `client let`, or send it in a client remote
-sides.rivet:16:20: error: `score` lives on the server, and this runs on the client
+sides.rivet:16:20: error[side]: `score` lives on the server, and this runs on the client
   16 |     label.Text = "{score}"
      |                    ^^^^^
     help: give the client its own with `client let`, or send it in a client remote
-sides.rivet:22:5: error: `label` lives on the client, and this runs on the server
+sides.rivet:22:5: error[side]: `label` lives on the client, and this runs on the server
   22 |     label.Text = ""
      |     ^^^^^
     help: the server changes what a client has through a `client remote fn`, which runs there
-sides.rivet:33:5: error: `tell.all` is the server's call to every client; this runs on the client
+sides.rivet:33:5: error[side]: `tell.all` is the server's call to every client; this runs on the client
   33 |     tell.all("again")
      |     ^^^^^^^^^^^^^^^^^
-sides.rivet:34:5: error: `reset` runs on the server, and this runs on the client
+sides.rivet:34:5: error[side]: `reset` runs on the server, and this runs on the client
   34 |     reset()
      |     ^^^^^
-sides.rivet:39:13: error: `Progress` is saved on the server, and this runs on the client
+sides.rivet:39:13: error[side]: `Progress` is saved on the server, and this runs on the client
   39 |     let p = Progress.of(Players.LocalPlayer ?? return)
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: a client reads its own player's as `Progress.mine`
-sides.rivet:43:1: error: `ask` is a server remote, which a client calls; this runs on the server
+sides.rivet:43:1: error[side]: `ask` is a server remote, which a client calls; this runs on the server
   43 | ask(2)
      | ^^^
     help: move the shared lines into a plain `fn`, and call that
-sides.rivet:50:14: error: `Score.mine` is a client's copy of its own player's; this runs on the server
+sides.rivet:50:14: error[side]: `Score.mine` is a client's copy of its own player's; this runs on the server
   50 | let points = Score.mine.points
      |              ^^^^^^^^^^
     help: the server reads a player's with `Score.of(player)`

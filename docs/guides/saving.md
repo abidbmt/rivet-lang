@@ -75,7 +75,7 @@ saved struct Garden {
 ```
 
 ```text
-main.rivet:3:5: error: a data store can't keep `shed`: it holds Part
+main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
   3 |     shed: Part? = nil
     |     ^^^^
    help: an Instance can't be saved: save what makes it, such as its position
