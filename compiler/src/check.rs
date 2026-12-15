@@ -1687,6 +1687,7 @@ impl<'a> Checker<'a> {
                     "client",
                     "test",
                     "bench",
+                    "story",
                 ]),
         );
         // What a slip already told says nothing more: a name a mistaken
@@ -6409,11 +6410,15 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Call(f, args) = &c.kind
             && let ExprKind::Name(name) = &self.tree.expr(*f).kind
-            && (name == "test" || name == "bench")
+            && (name == "test" || name == "bench" || name == "story")
             && self.lookup(name).is_none()
         {
             let bench = name == "bench";
-            self.test(args, params, until, block, bench, span, out);
+            if name == "story" {
+                self.story(args, params, until, block, span, out);
+            } else {
+                self.test(args, params, until, block, bench, span, out);
+            }
             return;
         }
         if let ExprKind::Name(name) = &c.kind
@@ -6652,6 +6657,91 @@ impl<'a> Checker<'a> {
             };
         }
         self.p.fns[fid as usize].body = body;
+        out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// `story("name") { ... }`: a screen shown on its own, with values made
+    /// up for it, which the game never runs. It runs on the client, and its
+    /// last line gives what it shows: a ScreenGui, or a Frame or any other
+    /// GUI object, which `rivet story` puts in one. Before that line it may
+    /// set anything the screen reads, a `synced var` and `.mine` included.
+    fn story(
+        &mut self,
+        args: &[Arg],
+        params: Option<&[tree::Param]>,
+        until: Option<&tree::Until>,
+        block: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        if !self.at_top() || self.owner.is_some() {
+            self.error(span, "a `story` goes at the top level of a file");
+            return;
+        }
+        if params.is_some() {
+            self.error(span, "a `story` is given no values");
+        }
+        if let Some(u) = until {
+            self.error(
+                u.word.span,
+                "a `story` shows its screen once: it takes no `until`",
+            );
+        }
+        let name = match args {
+            [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
+                ExprKind::String(t) => Some(t.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(name) = name else {
+            self.diags.push(
+                Diagnostic::new(span, "a `story` takes its name, written out")
+                    .help("`story(\"the shop, with three items\") { ... }`"),
+            );
+            return;
+        };
+        if name.trim().is_empty() {
+            self.error(span, "a `story` needs a name that says what it shows");
+            return;
+        }
+        if self
+            .p
+            .stories
+            .iter()
+            .any(|&f| self.p.fns[f as usize].test.as_deref() == Some(&name))
+        {
+            self.error(
+                span,
+                format!("the game already has a story named \"{name}\""),
+            );
+            return;
+        }
+        let api = crate::roblox::api();
+        let gui = self
+            .p
+            .types
+            .add(Ty::Class(api.class_index["GuiBase2d"] as u32));
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: "story".to_string(),
+            generics: Vec::new(),
+            params: Vec::new(),
+            defaults: Vec::new(),
+            ret: gui,
+            body: Block::default(),
+            span,
+            side: Side::Client,
+            remote: Remote::No,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            latest: false,
+            test: Some(name),
+            event: false,
+        });
+        self.p.stories.push(fid);
+        self.fn_body(fid, block);
         out.stmts.push(TStmt::Fn { f: fid, span });
     }
 

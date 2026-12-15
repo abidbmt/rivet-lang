@@ -166,6 +166,25 @@ client fn pages(count: int) -> Frame {
 
 A `var` inside such a function, `page` here, belongs to the Instances that call made: each card has its own, and it ends with them.
 
+## Seeing a screen without playing
+
+A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
+
+```rivet
+story("a card titled Pages") {
+    card("Pages")
+}
+```
+
+```text
+$ rivet story my-game
+a card titled Pages
+  ScreenGui  "Story"
+    Frame  size {0, 200}, {0, 100}
+      UIListLayout
+      TextLabel  text "Pages"  size {0, 0}, {0, 0}
+```
+
 ## A screen for each device
 
 A property of a service is followed too, so a screen fits the device in hand. `UserInputService.PreferredInput` is keyboard and mouse, gamepad or touch, whichever the player used last; `GuiService.ViewportDisplaySize` is `Small` for a phone and `Large` for a TV:

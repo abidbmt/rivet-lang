@@ -64,6 +64,10 @@ usage:
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
                                     :list, :drop, :clear, :save <file>, :quit
+  rivet story <project|file.rivet> [<name>] [-O0|-O1]
+                                    show the program's stories, or the one named, on Rivet's
+                                    stand-in server: each Instance of its screen a line,
+                                    with its text, place and size
   rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]
                                     time the program's benches off Roblox, each on Luau's
                                     interpreter and with native code, as a Roblox server
@@ -223,6 +227,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
         ["repl"] => return repl(),
+        ["story", path] => return story(Path::new(path), None, level),
+        ["story", path, name] => return story(Path::new(path), Some(name), level),
         ["bench", path] => return bench(Path::new(path), level, 1.0),
         ["bench", path, "--seconds", n] => match n.parse::<f64>() {
             Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
@@ -639,14 +645,33 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
         read(path)
     };
     let out = file.and_then(|f| {
-        let plan = rivet::plan_tests(&f, level, coverage)
-            .map_err(|d| rivet::diag::render_all(&d, &f))?
-            .ok_or_else(|| {
-                format!(
+        // Each story is shown once, so one that stops fails like a test.
+        let stories =
+            match rivet::compile_stories(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))? {
+                Some((module, names)) => rivet::standin::stories(&module, &names, &luau_binary())?
+                    .into_iter()
+                    .map(|s| rivet::tests::Outcome {
+                        name: format!("story \"{}\"", s.name),
+                        passed: s.passed,
+                        detail: if s.passed { String::new() } else { s.detail },
+                        on_roblox: false,
+                        skipped: false,
+                    })
+                    .collect(),
+                None => Vec::new(),
+            };
+        let Some(plan) =
+            rivet::plan_tests(&f, level, coverage).map_err(|d| rivet::diag::render_all(&d, &f))?
+        else {
+            if stories.is_empty() {
+                return Err(format!(
                     "{} has no tests: write one as `test(\"what it checks\") {{ ... }}`",
                     path.display()
-                )
-            })?;
+                ));
+            }
+            print!("{}", rivet::tests::report(&stories));
+            return Ok(stories.iter().all(|o| o.passed));
+        };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
         let (off, lines) = match &plan.off {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
@@ -673,7 +698,8 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             }
             None => None,
         };
-        let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+        let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+        outcomes.extend(stories);
         print!("{}", rivet::tests::report(&outcomes));
         if let (Some(lines), Some(module)) = (lines, &plan.off) {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
@@ -761,6 +787,48 @@ fn repl() -> ExitCode {
         print!("{}", session.enter(&entry, &luau));
     }
     ExitCode::SUCCESS
+}
+
+/// `rivet story`: each story's screen, as the stand-in server made it.
+fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
+    let file = if path.is_dir() {
+        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
+    } else {
+        read(path)
+    };
+    let out = file.and_then(|f| {
+        let (module, names) = rivet::compile_stories(&f, level)
+            .map_err(|d| rivet::diag::render_all(&d, &f))?
+            .ok_or_else(|| {
+                format!(
+                    "{} has no stories: write one as `story(\"what it shows\") {{ ... }}`",
+                    path.display()
+                )
+            })?;
+        let mut shown = rivet::standin::stories(&module, &names, &luau_binary())?;
+        if let Some(name) = only {
+            shown.retain(|s| s.name == name);
+            if shown.is_empty() {
+                return Err(format!(
+                    "no story is named \"{name}\": {}",
+                    names.join(", ")
+                ));
+            }
+        }
+        print!("{}", rivet::standin::stories_report(&shown));
+        Ok(shown.iter().all(|s| s.passed))
+    });
+    match out {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {

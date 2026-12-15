@@ -21,6 +21,8 @@
 //! - `x.bench`: for a case with `bench`es, what `rivet bench` reports at -O1,
 //!   each timing left out. Every bench of a case or example must be timed
 //!   both ways, interpreted and native.
+//! - `x.story`: for a program with `story`s, what `rivet story` shows, the
+//!   same at every level. An example's stories must all show.
 //! - `x.warn`: the warnings it gives, where it gives any. An example gives
 //!   none.
 //!
@@ -561,6 +563,61 @@ fn benches_report_their_timings() {
         }
     }
     assert!(ran >= 1, "no case has a bench");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// `rivet story` at every level, for each case or example with a `story`:
+/// each screen shows on the stand-in server, the same at every level, and
+/// the report is the case's `x.story`.
+#[test]
+fn stories_show_their_screens() {
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for path in cases() {
+        if path.with_extension("err").exists() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let file = if name == "main.rivet" {
+            rivet::project::load(path.parent().unwrap()).unwrap()
+        } else {
+            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+        };
+        let mut reports = Vec::new();
+        for level in [Level::O0, Level::O1] {
+            let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
+                break;
+            };
+            let shown = rivet::standin::stories(&module, &names, &luau_binary()).unwrap();
+            if path.starts_with(repo().join("examples")) && shown.iter().any(|s| !s.passed) {
+                failures.push(format!(
+                    "{}: a story did not show:\n{}",
+                    path.display(),
+                    rivet::standin::stories_report(&shown)
+                ));
+            }
+            reports.push(rivet::standin::stories_report(&shown));
+        }
+        let Some(first) = reports.first() else {
+            continue;
+        };
+        ran += 1;
+        if reports.iter().any(|r| r != first) {
+            failures.push(format!(
+                "{}: the stories show differently at -O0 and -O1:\n{}\n{}",
+                path.display(),
+                reports[0],
+                reports[1]
+            ));
+        }
+        expect(
+            &path.with_extension("story"),
+            first,
+            &mut failures,
+            "stories",
+        );
+    }
+    assert!(ran >= 1, "no case has a story");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 

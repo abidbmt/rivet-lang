@@ -2514,6 +2514,70 @@ local function rivet_measuring(): boolean
 	return rivet_measured
 end"#;
 
+/// A client's copy of its saved struct in a story: its defaults, which the
+/// story may change; no server sends it.
+pub const MINE_STORY: &str = r#"local function rivet_mine(_name: string, fresh: () -> any, _fields: { any }, ...: any)
+	return { record = fresh() }
+end"#;
+
+/// The end of the client's module with its stories: with a story's number
+/// as its first value it shows that story, and with none it lists them. The
+/// screen the story gives goes into a ScreenGui, unless it is one, in the
+/// StarterGui, as a player's would; then each Instance in it is printed a
+/// line each, indented by depth: its class, its name where it isn't the
+/// class's, its text, and where it sits and how big it is.
+pub const STORIES: &str = r#"local rivet_pick = tonumber((...))
+if rivet_pick == nil then
+	for _, s in rivet_stories do
+		print(s[1])
+	end
+	return nil
+end
+rivet_s.story_player()
+local rivet_shown = rivet_stories[rivet_pick][2]()
+if not rivet_shown:IsA("LayerCollector") then
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "Story"
+	rivet_shown.Parent = screen
+	rivet_shown = screen
+end
+rivet_shown.Parent = game:GetService("StarterGui")
+-- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
+local function rivet_udim2(u: UDim2): string
+	local function scale(x: number): string
+		return tostring(tonumber(string.format("%.6g", x)))
+	end
+	return `\{{scale(u.X.Scale)}, {u.X.Offset}}, \{{scale(u.Y.Scale)}, {u.Y.Offset}}`
+end
+local function rivet_line(x: Instance, depth: number)
+	local parts = { string.rep("  ", depth) .. x.ClassName }
+	if x.Name ~= x.ClassName then
+		table.insert(parts, `"{x.Name}"`)
+	end
+	if x:IsA("TextLabel") or x:IsA("TextButton") or x:IsA("TextBox") then
+		table.insert(parts, `text "{x.Text}"`)
+	end
+	if x:IsA("ImageLabel") or x:IsA("ImageButton") then
+		table.insert(parts, `image {x.Image}`)
+	end
+	if x:IsA("GuiObject") then
+		if x.Position ~= UDim2.new(0, 0, 0, 0) then
+			table.insert(parts, `at {rivet_udim2(x.Position)}`)
+		end
+		table.insert(parts, `size {rivet_udim2(x.Size)}`)
+		if not x.Visible then
+			table.insert(parts, "hidden")
+		end
+	end
+	print(table.concat(parts, "  "))
+	for _, child in x:GetChildren() do
+		rivet_line(child, depth + 1)
+	end
+end
+print("--rivet-story--")
+rivet_line(rivet_shown, 0)
+return nil"#;
+
 /// The end of the tests' module: with a test's number as its first value, it
 /// runs that test and says how it went after a line `--rivet--`; with none,
 /// it prints each test's name, one a line. The test runs as a thread, and

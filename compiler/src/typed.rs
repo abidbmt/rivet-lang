@@ -1001,6 +1001,9 @@ pub struct Program {
     /// The `bench`es: functions with a `test` name, which `rivet bench`
     /// times and `rivet test` runs once.
     pub benches: Vec<FnId>,
+    /// The `story`s: client functions with a `test` name, which `rivet
+    /// story` shows and `rivet test` makes once.
+    pub stories: Vec<FnId>,
 }
 
 impl Program {

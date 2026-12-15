@@ -119,6 +119,17 @@ pub fn has_client(program: &Program) -> bool {
 /// Whether a top-level statement is written into this side's module, or
 /// with `tests`, into the tests' module: only what the tests reach.
 fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
+    // The client with its stories: its names and functions, none of its
+    // starting lines.
+    if let Some(r) = tests
+        && r.stories
+    {
+        return match s {
+            TStmt::Client { .. } => false,
+            TStmt::Fn { f, .. } if p.stories.contains(f) => true,
+            _ => belongs(p, s, side, None),
+        };
+    }
     // The game, with its tests on Roblox.
     if let Some(r) = tests
         && r.on_roblox
@@ -187,6 +198,22 @@ pub fn write_tests(
 /// The game's server module with its tests on Roblox, for a Luau execution
 /// task: it gives back the tests, and a test player given to Roblox is its
 /// stand-in Instance (`runtime::PLAY`).
+/// The client's module with its stories, for `rivet story` on the stand-in
+/// server: the client's names and functions, and a runner that shows the
+/// story its first value names, or lists them all.
+pub fn write_stories(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+) -> Luau {
+    let reach = Reach {
+        stories: true,
+        ..Reach::default()
+    };
+    write_module(program, storage, file, header, Side::Client, Some(&reach))
+}
+
 pub fn write_roblox_tests(
     program: &Program,
     storage: &Storage,
@@ -524,7 +551,8 @@ fn write_with(
     spill: &Spill,
     tests: Option<&Reach>,
 ) -> Luau {
-    let testing = tests.is_some_and(|r| !r.on_roblox);
+    let testing = tests.is_some_and(|r| !r.on_roblox && !r.stories);
+    let story = tests.is_some_and(|r| r.stories);
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
@@ -801,6 +829,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        story,
         play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
         many_ret: false,
@@ -1363,13 +1392,13 @@ fn write_with(
         .inputs
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
-    if (!remotes.is_empty() || heard) && !testing {
+    if (!remotes.is_empty() || heard) && !testing && !story {
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
     }
-    if !program.inputs.is_empty() && !testing {
+    if !program.inputs.is_empty() && !testing && !story {
         w.inputs();
     }
     if !program.assets.is_empty() {
@@ -1406,7 +1435,11 @@ fn write_with(
     }
     if side == Side::Client && !mirrored.is_empty() {
         w.lines(crate::runtime::CODEC);
-        w.lines(crate::runtime::MINE);
+        w.lines(if story {
+            crate::runtime::MINE_STORY
+        } else {
+            crate::runtime::MINE
+        });
         w.shapes(&kept);
         for &s in &mirrored {
             w.mine(s);
@@ -1451,6 +1484,51 @@ fn write_with(
     }
     w.block(&body, &Tail::Discard);
     w.at = 0;
+    if story {
+        // Show the story the first value names, or with none, list them.
+        let stories: Vec<(&str, String)> = body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Fn { f, .. } if program.stories.contains(f) => program.fns[*f as usize]
+                    .test
+                    .as_deref()
+                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                _ => None,
+            })
+            .collect();
+        w.line("local rivet_stories = {");
+        w.indent += 1;
+        for (name, f) in stories {
+            let mut n = String::new();
+            string(&mut n, name);
+            w.line(&format!("{{{n}, {f}}},"));
+        }
+        w.indent -= 1;
+        w.line("}");
+        w.lines(crate::runtime::STORIES);
+        let moved = w.space_apart();
+        let mut text = w.text;
+        if let Some(line) = own_line {
+            text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
+        }
+        if threads {
+            text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
+            text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
+        }
+        return Luau {
+            text,
+            map: w.map,
+            roblox: true,
+            tests: Vec::new(),
+            functions: w.functions,
+            beside: Vec::new(),
+            packages: None,
+            past: Vec::new(),
+            regions: w.regions,
+            lets: w.lets,
+        };
+    }
     if testing {
         // Run the test the first value names, or with none, list them.
         // In the order they are written, file by file.
@@ -2930,6 +3008,9 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Writing the client with its stories (`write_stories`): no remote is
+    /// heard, since no server sends.
+    story: bool,
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
     /// player is a table, so one given to Roblox is its stand-in Instance.
     play: bool,
@@ -6017,6 +6098,9 @@ impl Writer<'_> {
         let Some(remote) = self.remote_names[f as usize].clone() else {
             return;
         };
+        if self.story {
+            return;
+        }
         let name = self.fn_names[f as usize].clone();
         // The handler's lines are the remote's own, for the line map.
         self.at = self.file.text_line(func.span.start);
