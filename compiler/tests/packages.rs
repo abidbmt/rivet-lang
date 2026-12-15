@@ -229,6 +229,21 @@ fn fresh(name: &str) -> PathBuf {
     dir
 }
 
+/// What a game's build puts in `ServerScriptService.Rivet.Packages`, as
+/// `class name` lines.
+fn in_place(game: &Path) -> Vec<String> {
+    let built = rivet::project::build(game, rivet::optimize::Level::O1).unwrap();
+    let model = rivet::sync::model(&built.layout).unwrap();
+    let dom = rivet::place::Dom::read(&model.bytes).unwrap();
+    let rivet_folder = dom.child(dom.child(None, "1"), "Rivet").unwrap();
+    let packages = dom.child(Some(rivet_folder), "Packages").unwrap();
+    dom.instances[packages]
+        .children
+        .iter()
+        .map(|&c| format!("{} {}", dom.instances[c].class, dom.instances[c].name()))
+        .collect()
+}
+
 fn read(p: &Path) -> String {
     std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
@@ -359,8 +374,15 @@ fn add_a_luau_package_then_a_rivet_one() {
         "a locked build asks nothing"
     );
     assert!(read(&game.join("rivet.lock")).contains("version = \"1.2.0\""));
-    let place = game.join("build/studio/server/Packages");
-    assert!(place.join("vec.luau").is_file() && place.join("arrows.luau").is_file());
+    let packages = in_place(&game);
+    assert!(
+        packages.contains(&"ModuleScript vec".to_string()),
+        "{packages:?}"
+    );
+    assert!(
+        packages.contains(&"ModuleScript arrows".to_string()),
+        "{packages:?}"
+    );
 
     // A version whose files changed since the lock is refused.
     std::fs::remove_dir_all(game.join("packages")).unwrap();
@@ -690,10 +712,16 @@ fn a_rivet_package_with_packages_of_its_own() {
     assert!(ok && out.contains("1 passed"), "{out}");
     let (ok, out) = rivet(&base, &["build", g]);
     assert!(ok, "{out}");
-    let place = game.join("build/studio/server/Packages");
-    assert!(place.join("vec.luau").is_file(), "{place:?}");
-    assert!(place.join("tally_vec.luau").is_file(), "{place:?}");
-    let tally_luau = read(&game.join("build/studio/server/main.luau"));
+    let packages = in_place(&game);
+    assert!(
+        packages.contains(&"ModuleScript vec".to_string()),
+        "{packages:?}"
+    );
+    assert!(
+        packages.contains(&"ModuleScript tally_vec".to_string()),
+        "{packages:?}"
+    );
+    let tally_luau = read(&game.join("build/luau/main.luau"));
     assert!(tally_luau.contains("tally_vec"), "{tally_luau}");
 
     // A build with no packages/ installs them again from the lock alone.

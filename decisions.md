@@ -3144,6 +3144,99 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
   undo:    easy: docs/style.md
 
+2026-12-15  `rivet dev` syncs with Studio through Rivet's own plugin, which connects by itself; Script Sync is gone
+  before:  rivet dev my-game
+           -- writes my-game/build/studio/server and build/studio/client
+           -- then in Studio, in every place: sync ServerScriptService.Rivet with build/studio/server,
+           -- and StarterPlayer.StarterPlayerScripts.Rivet with build/studio/client, by hand
+           -- scripts and folders only: a package's text and models came only with a new `rivet place`
+  after:   rivet setup         -- also puts Rivet.rbxm in Studio's plugins folder (rivet dev does too)
+           rivet dev my-game   -- makes build/place.rbxl the first time
+           -- syncing with Studio on 127.0.0.1:34890: open build/place.rbxl in Studio, and Rivet's plugin syncs it by itself
+
+           -- in Studio's output, with nothing pressed:
+           [Rivet] syncing my-game with rivet dev in C:\Users\me\my-game
+           [Rivet] build 2: 1 script changed (0 ms)
+  why:     pain 33, and the owner on 2026-12-15: Script Sync is "too limited and a hassle to setup and connect to". Every way in was weighed (research/sync.md): Studio's MCP server is a door for AI assistants into every place the owner can open, Open Cloud's Instances API changes the saved place, not the open one, scripts only, and a WebSocket needs "Allow HTTP Requests" in each place by two tools' account. A plugin on HTTP needs nothing per place, as Roblox's own MCP plugin and Argon show; of the 16 sync tools, only rojohub knows by itself which server is this place's, by its PlaceId, which needs a published place and `rojohub add --place` for each project; the rest need a press, a typed port or a picker. Rivet's knows from the place file itself, so `build/place.rbxl`, never published, syncs too: `rivet place` and `rivet dev` mark the Rivet folder with the game's name (`RivetGame`), and the plugin syncs a place only with the `rivet dev` of that game, on ports 34890 to 34894. A place holding another game, or none, gets one line and a Sync button. Each build is the model `rivet place` writes, read by Roblox's own `DeserializeInstancesAsync`, so packages' text and models arrive too; scripts keep their instances, so an open script stays open, and a build is one undo step. The build is the truth: a script changed in Studio is put back and named, in Studio and in `rivet dev`. `rivet dev` sends each build before its tests and looks at files ten times a second: a save reached a waiting plugin in 92 to 223 ms across Kits, Hello and Beacons, and on a real server the plugin's code put Beacons' 110 KB build in, all new, in 7 ms (`python3 tests/roblox/sync.py`, 28 checks). Not tried in Studio itself, which threads can't open. Left: a game's own models as files, which Rivet has no form for yet; Studio's changes back to files; Server Authority's settings, which no plugin can set (the plugin says when a place lacks them).
+  undo:    medium: sync.rs and sync/plugin.luau; dev.rs `send`; project.rs `mark`, and `studio/` back in `build`
+
+2026-12-15  The part after the first version: what every language ships, steps 15 to 21
+  before:  plan.md ends at step 14; `rivet setup`, `rivet new` and `rivet update` were each built only after the owner asked
+  after:   plan.md steps 15 to 21, from research/product: 33 product items and 16 language features, each ranked on what
+           ten toolchains or eight languages ship, what Roblox code and our own games do by hand, and what DevForum asks for
+  why:     the owner, 2026-12-15: "We need to address these items that are missing from our language the just like we did
+           with the pain points". Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
+           steps whatever their rank. The steps are grouped by the files they touch, so threads run side by side. Our own
+           code, before (examples/quarry/rules.rivet), one of 77 functions that take an enum and match on it:
+
+               pub fn worth(ore: Ore) -> int {
+                   match ore {
+                       Stone => 1
+                       Copper => 3
+                       Iron => 7
+                       Silver => 15
+                       Gold => 32
+                       Crystal => 80
+                   }
+               }
+
+           and one of 19 find loops (examples/fireflies/round.rivet):
+
+               fn row_of(player: Player) -> Row? {
+                   for row in board {
+                       if row.name == player.Name {
+                           return row
+                       }
+                   }
+
+                   nil
+               }
+
+           How each is written instead is step 20's choice, one entry each.
+  undo:    easy: plan.md's section "The part after"
+
+2026-12-15  Game 21 is Apiary: bees gather nectar, fill the hive together, and split each jar of honey
+  before:  no game had parts that talk to each other but through calls written into each other
+  after:   examples/apiary: about 660 lines in eleven files; a meadow of flowers, a hive, quests, a purse,
+           each in its own file, which share nothing but the five events in events.rivet
+  why:     Track 1 picks the highest-ranked open pain: 59, events between parts of a game (rank 28; 41, 42, 48 and 49 were answered by games 19 and 20). A bee's sip wilts a flower, counts for its quest and fills its pouch; its trip to the hive fills the hive, which makes honey, which pays every bee that brought to it, blooms the meadow and counts for the jar quest. Each of those is heard in another file, and a quest hears an event only while it lasts, so a game needs every way an event is fired, heard, heard for a while and waited for. Tests fire the events themselves, so each file is tested without the others' setup. Played off Roblox and on a real server (`rivet test examples/apiary --roblox`, 7 of 7).
+  undo:    easy: examples/apiary
+
+2026-12-15  `event fn`: a game's own event, fired by calling it, heard with `on`, waited for with `await`
+  before:  -- sleitnick/signal (GoodSignal), or a Signal struct written by hand, in a module every part requires
+           local Signal = require(ReplicatedStorage.Packages.Signal)
+           local Events = {}
+           Events.brought = Signal.new()
+           return Events
+
+           -- in the hive's module
+           Events.brought:Connect(function(player, nectar)
+               hive.nectar += nectar
+           end)
+
+           -- in a quest, which must be let go of by hand
+           local connection = Events.brought:Connect(function(who, nectar) ... end)
+           table.insert(cleanup, connection)
+
+           Events.brought:Fire(player, 12)          -- newest handler runs first; no types on either side
+           local who, nectar = Events.brought:Wait()
+  after:   pub event fn brought(player: Player, nectar: int)
+
+           on brought |player, nectar| {
+               hive.nectar += nectar
+           }
+
+           on brought until life |who, nectar| {
+               count(nectar)
+           }
+
+           brought(player, 12)
+           let (who, nectar) = await brought
+           -- Luau: local brought = rivet_event(); brought:Connect("`on` at hive.rivet:15", function(player, nectar) ... end)
+           -- rivet_fire(brought, player, 12)
+  why:     pain 59. Read beside each other in the collection: sleitnick/signal 2.0.3 (GoodSignal), LuauSignal, LimeSignal, LastTalon's signal, Javelin, object-event, Beacon, ping, eventemitter, emitter and BetterSignal-ts, SignalsTooling and signal-plus (which re-export one), with Wire and AcidSignal counted (no license). They differ on the three things games trip on: order (GoodSignal, LimeSignal and LuauSignal call the newest handler first, LuauSignal despite its documentation saying oldest), a stop in a handler (GoodSignal's reused thread loses it to the next handler's; Javelin and AcidSignal pcall and warn; the BindableEvent wrappers and object-event start a thread per handler, which costs most of their time), and a handler that waits (only the thread-per-handler ones let the fire go on). Rivet calls them oldest first, in place, each in its own xpcall, so a stop ends that handler alone and is reported with its Rivet lines and the `on` it began at, as every other handler's is; the compiler knows which handlers can wait (waits.rs) and only those get a thread. The list is copied when it changes, not when it fires, so a handler that starts during a call hears the next one and one that ends is skipped. The values are typed both ways: a fire with a wrong value, or an `on` that names one too many, is an error, which no Luau library can give. `event fn` is a function with no body, so `brought(player, 12)` reads as the call it is, `use events.{brought}` imports it as any function, and the effects of every handler count as the call's effects, so the optimizer keeps no read across a fire. Speed (bench/targets/events, Luau 0.750, middle of nine): a fire to three handlers 0.147 µs interpreted, against 0.117 by hand, LuauSignal 0.250 and GoodSignal 0.336; connecting, firing once and ending 0.88 µs against 0.31 by hand and LuauSignal's 0.43, of which 0.45 is the `Lifetime` itself (an `on ... until life` without one runs 0.43). A struct with a list of functions (language.md, "Structs") still works for events on a value; an event of a struct's own is left for a game that needs one.
+  undo:    medium: typed.rs Function `event`, TExprKind::EventWait; check.rs `event_signature`; luau.rs events in write_side and On; runtime.rs EVENTS; effects.rs Entry `event`
+
 2026-12-15  Rivet warns where code takes the Luau way to a job Rivet has a form for, and names the form
   before:  on UserInputService.InputBegan |input, typing| {        -- 10 games: controls for a keyboard and mouse alone
                if typing {
@@ -3175,5 +3268,5 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            }
 
            if row.caught > (top?.caught ?? 0) {
-  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
+  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
   undo:    easy: compiler/src/lints/older.rs

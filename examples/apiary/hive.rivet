@@ -1,0 +1,69 @@
+use rules.{FULL}
+use world.{Flower}
+use board.{row_of}
+use events.{brought, honey_made}
+
+pub struct Hive {
+    nectar: int = 0
+    jars: int = 0
+}
+
+pub synced var hive = Hive()
+
+-- What each bee brought since the last jar.
+player struct Share {
+    nectar: int = 0
+}
+
+on brought |player, nectar| {
+    let share = Share.of(player) ?? return
+    share.nectar += nectar
+    hive.nectar += nectar
+
+    if hive.nectar < FULL {
+        return
+    }
+
+    let jars = hive.nectar // FULL
+    hive.nectar %= FULL
+    hive.jars += jars
+    let paid: [Player: int] = [:]
+
+    for bee in Players.GetPlayers() {
+        let given = Share.of(bee)?.nectar ?? 0
+
+        if given > 0 {
+            paid[bee] = given
+        }
+    }
+
+    Share.reset()
+    honey_made(jars, paid)
+}
+
+test("a full hive makes a jar, shared by what each bee brought, and the meadow blooms again") {
+    let di = await join("Di", at: Vector3(0, 3, -300))
+    let ed = await join("Ed", at: Vector3(300, 3, 300))
+
+    for flower in Flower {
+        flower.nectar = 0
+    }
+
+    spawn {
+        await task.wait(0.1)
+        brought(di, 20)
+        brought(ed, 12)
+    }
+
+    let (jars, shares) = await honey_made
+    expect(jars == 1)
+    expect(shares[di] == 20)
+    expect(hive.nectar == 2)
+    expect(hive.jars == 1)
+    expect(row_of(di)!.coins == 18)
+    expect(row_of(ed)!.coins == 11)
+
+    for flower in Flower {
+        expect(flower.nectar == flower.most)
+    }
+}

@@ -1,0 +1,189 @@
+item	id	likes	category	title
+P1	3405961	149	studio-features	Stop Changing the Install Location of Studio
+P5	56544	3054	engine-features	Proper support for the Linux platform
+P5	4925330	284	engine-bugs	[MAJOR BUG] Massive frame rate drop in fullscreen mode on macOS Golden Gate
+P5	949880	269	studio-features	Roblox Studio Optimized for M1 Chips
+P5	616447	188	studio-features	Roblox Studio for Chromebook
+P5	4974621	129	engine-bugs	MacOS client now renders at near-native Retina resolution
+P5	660783	92	studio-features	Studio on Apple Silicon Macs, and on Apple's other ARM devices
+P5	1938750	76	studio-features	Add Studio Apple silicon version
+P5	3127694	65	studio-features	Port Studio to ARM64 WIndows
+P5	2315901	44	studio-features	Add trackpad camera movement support for MacOs
+P5	4567608	22	engine-bugs	macOS NearPlaneZ Discrepancy
+P5	5007933	14	studio-features	Studio Linux Support
+P5	4220003	9	studio-features	macOS - Menu bar should be in the app
+P5	4541774	6	engine-features	Request for Official Linux Support for Roblox
+P5	4637056	3	studio-features	Give .rbxm Files macOS File Associations and Icons
+P6	241595	156	studio-features	Allow developers to save places as studio templates
+P6	1164796	79	studio-features	Custom Place Templates
+P6	62321	77	scripting-support	Best method of getting the template ID of clothing?
+P6	500116	43	studio-features	Add the ability to create custom templates for use in Roblox Studio
+P6	3931002	43	studio-features	ROBLOX should Add an Empty Template
+P6	3942528	38	studio-features	Ability to set Any 'Place' as the 'Starter Place' in an Experience
+P6	4778374	7	studio-features	I request the ability to create our own custom new workspace template
+P6	4991754	3	studio-features	Custom window templates (Window tab)
+P7	172816	61	studio-features	(Plugins) API that allows us to bring up and use the built in color picker UI
+P7	966944	44	studio-features	Allow plugins to read uncommitted script.Source in Team Create
+P7	1841543	43	studio-features	Give developers the option to not have the plugin positions randomized in the Plugins tab
+P7	395273	32	studio-features	Easier Plugin Development Workflow
+P7	339961	29	studio-features	Make the Tag Editor a Built-in Plugin
+P7	1272007	28	studio-features	Ability to create groups of plugins that can be toggled en masse
+P7	4222962	8	studio-features	Expose the StyleSheet tokens for the built-in plugins through an API
+P7	4920087	6	studio-features	Plugin API to see if the current plugin is outdated
+P7	4230847	0	studio-features	Explorer: Custom filtering plugin API
+P8	3823179	78	scripting-support	How to start learning luau?
+P8	3837008	77	scripting-support	Lost the fun in learning Lua
+P8	182053	67	scripting-support	Any Tips on Learning to Script?
+P8	521523	66	scripting-support	How did you learn to code?
+P8	121834	63	scripting-support	Any good Scripting tutorials?
+P8	375185	57	scripting-support	Is learning LUA worth it?
+P8	4370206	49	scripting-support	Is AI a good source of learning code?
+P8	4871672	39	scripting-support	Easier Ways to Learn Lua
+P10	110378	288	studio-features	Custom Intellisense Documentation Comments
+P10	860413	85	studio-features	Add script editor support for Lua code documentation using comments (DocBlocks)
+P10	4189939	15	scripting-support	Any official way to make a docstring?
+P12	1448682	104	scripting-support	AI Traffic System
+P12	405865	97	scripting-support	How to make AI?
+P12	171487	64	scripting-support	Supporting a large amount of AI
+P12	4686944	58	studio-features	DevForum Feature Request: Increase Roblox Assistant Usage Limit
+P12	1624451	56	scripting-support	Faster, smarter and more efficient AI pathfinding needed
+P12	4370206	49	scripting-support	Is AI a good source of learning code?
+P12	4297687	33	scripting-support	Is it morally alright to use AI to optimize your code before releasing it as a free model?
+P12	4915662	31	scripting-support	How to stop using/use less ai for coding?
+P12	4712105	29	engine-features	AI Chat Summaries Enhanced
+P12	2705616	26	studio-features	Allow us to disable all AI related features with one button
+P12	5019085	26	studio-features	Give us the ability to toggle AI music or Distrokid music
+P12	4259384	24	engine-bugs	Voice chat moderation AI frequently hallucinates, resulting in a false ban
+P12	4966132	20	studio-features	Allow us to Disable the "MCP off" Toolbar
+P12	5007654	17	studio-features	Feature Proposal: AI-Powered Full System Builder (Build First, Pay to Unlock with Robux)٦
+P12	4946261	10	studio-features	Suggestion: AI-Assisted R6 to R15 Animation Conversion
+P12	4580797	8	studio-features	Expand Roblox Assistant / MCP with AI audio generation and terrain generation
+P12	4669880	8	engine-features	Remove AI Summary from Global Chat
+P12	4925017	8	studio-features	Extended AI assistant limit for Plus subscribers
+P12	4565207	7	engine-features	Improving enforcement accuracy and ai appeals review system
+P12	4567370	7	scripting-support	I need help with AI
+P12	4828843	7	studio-features	Roblox Assistant Making Gamepasses/Devproducts
+P12	4728988	6	studio-features	Add More Free AI Providers for Studio Assistant
+P12	4744320	6	studio-features	Custom Providers in the Assistant
+P12	4545404	5	studio-features	Script revert support for MCP and Assistant edits
+P12	4651972	5	scripting-support	AI REFUSES to take the best path
+P12	4743968	5	studio-features	Studio Assistant Limits and Reliability
+P12	4850908	5	studio-features	Add OBJ/FBX mesh import support to the Studio MCP server
+P12	4880604	5	studio-features	Ability to transfer instances and assets between Studio sessions via the Studio MCP
+P12	4924905	5	studio-features	Leave A Message For The Assistant
+P12	4924693	4	studio-features	Proposal To Aid The Assistant's Ability To Troubleshoot
+P12	4939156	4	studio-features	Unable to copy Assistant's internal thoughts
+P12	5011815	4	studio-features	Display MCP Connection and Activity Status in the Collaboration Widget
+P12	4492991	3	studio-features	Add custom icon support to the built-in MCP Server
+P12	4527431	3	studio-features	Fix Debugging API access for studio MCP
+P12	4651711	3	studio-features	Add AI help option to fix errors caused by Auto setup
+P12	4691256	3	studio-features	On device AI assistant option
+P12	4972535	3	studio-features	Expose MicroProfiler captures and timing data through the Studio MCP integration
+P12	4988381	3	studio-features	MCP Feature requests - plugin methods and copy/paste between studio instances
+P12	4943607	2	studio-features	Open-source Assistant's procedural model helper modules
+P12	4924959	1	studio-features	Add the ability to Export the Assistant Conversation
+P12	4223805	0	studio-features	Plugin Access to Screenshot Button functionality/Viewport Image for AI Integration/Automation
+P13	1796201	668	engine-features	Outline Thickness property for new Highlight object
+P13	110378	288	studio-features	Custom Intellisense Documentation Comments
+P13	35255	178	studio-features	Ctrl+Shift+h to find and replace in all scripts
+P13	34240	105	studio-features	Multi variable rename
+P13	305898	101	engine-features	ViewportFrame rendering shouldn't have a resolution limit & should not have a white outline
+P13	366261	94	engine-features	Add a way to outline a model for selection (instead of a selection box)
+P13	40780	51	studio-features	Intellisense WaitForChild typing
+P13	1691844	31	studio-features	Add GetService variable declaration autocomplete
+P13	4320614	4	studio-features	Script Editor - Document Symbols, ScriptFunctionFilter to something like VS Outline
+P13	4403917	2	studio-features	Intellisense: Auto-requiring for Values
+P13	4765604	2	studio-features	Function parameters autocomplete for tables
+P14	23979	38	studio-features	To-do list window like Visual Studio
+P14	2002455	38	studio-features	Separate syntax highlighting color for type annotations
+P14	4905594	31	scripting-support	Is VS code and Github useful for solo developers?
+P14	4194522	18	scripting-support	Best way to port an existing large game to Rojo/VS Code? (Script Dumping)
+P15	4208923	3	studio-features	Debugger string representation for RaycastResult
+P16	51196	638	studio-features	Colors in the output window
+P16	85541	27	studio-features	Button in Output window to clear the output
+P17	140332	162	studio-features	Modify MeshPart.MeshId through plugins/command bar
+P17	56619	108	studio-features	Automatically make a history waypoint after the command bar is ran
+P17	233343	97	studio-features	Multiple Lines in the Command Bar
+P17	703431	50	studio-features	Allow to clear Command Bar history
+P17	3013101	47	studio-features	It is too hard to edit multiline code in the command bar
+P17	654296	42	studio-features	Command bar should automatically print value of single expressions
+P17	46303	38	studio-features	Shorthand for game.Selection:Get()[n] in Studio command bar
+P17	4175410	31	studio-features	UX of multi-line command bar sucks
+P17	4562683	15	studio-features	[retry :/] ADD COMMAND BAR HISTORY LIMIT SETTING
+P17	4274800	9	studio-features	Next Gen UI Command Bar Collapsible
+P17	4693280	4	studio-features	Keep Track of Currently Running Command Bar Commands And Provide an Ability to Terminate Them
+P17	4531331	1	studio-features	Add (or Re-add) Command Bar History Personalization, Make New Optional Settings for Workflow
+P17	4241281	0	studio-features	New command bar improvement
+P17	4554662	0	studio-features	Add more support for Multi-line Studio Command Bar Shortcuts
+P18	4925903	1	studio-features	Device Emulation Performance testing
+P19	49887	302	studio-features	[Play Solo] Being able to pick your rig type
+P19	552502	251	studio-features	Proper Full Screen Play Solo in Roblox Studio
+P19	1623185	199	studio-features	Play solo shortcut no longer works
+P19	582502	169	studio-features	Simplified test server instances
+P19	38225	77	studio-features	Reinstate new-window Play Solo
+P19	2729882	43	studio-features	Option to disable plugins during play solo (Improves load speeds by 50-70%)
+P19	3790735	32	studio-features	AudioPlayer should have Play button in Properties Pane
+P19	4770163	16	engine-bugs	Studio Unloading Assets Due to HTTP 429 too many requests On One Specific Account During Playtest
+P19	4225581	5	studio-features	Play button turns into Stop button when play testing
+P19	4556456	4	studio-features	Preventitive measures for inserting assets containing scripts while playtesting
+P19	4554197	2	studio-features	Save selected playtest mode per place
+P19	4735609	2	studio-features	Prevent Asset Manager from auto-loading during studio server+client playtests
+P20	103025	112	studio-features	Live Server Editing
+P20	4230784	11	studio-features	Improve "Kicked from live scripting session"
+P21	4194522	18	scripting-support	Best way to port an existing large game to Rojo/VS Code? (Script Dumping)
+P26	17285	88	studio-features	Sharing data between places
+P26	333253	66	studio-features	Mass updating packages in several places is tedious
+P26	509904	60	scripting-support	Sending Data between places
+P26	34781	50	studio-features	Publish one place file to multiple places slots at once
+P26	600643	42	studio-features	Support for Multiple places being open in your Roblox Studio window
+P26	4336630	34	studio-features	Allow Developers to Test Teleports to Other Places in Studio (Without a Second Device)
+P26	3969044	32	studio-features	Publish to Multiple Places at once
+P26	4355106	19	engine-features	Allow Package Updates to Automatically Publish All Affected Places in a Universe
+P26	4430285	12	scripting-support	How do you deal with multiple places in a game?
+P26	4252195	9	studio-features	Allow "Publish to Roblox as.." to publish to multiple places at once
+P26	4738002	4	studio-features	Publish to multiple places at once
+P26	4300147	0	studio-features	Publish place to multiple places under the same experience
+P27	447089	124	engine-features	MarketplaceService:GrantGamepassOwnership | Grant website ownership of gamepass API
+P27	4525236	32	engine-features	Gamepass Gifting API for MarketplaceService
+P28	57322	108	studio-features	Multi-mesh importing, being able to upload multiple meshes at once
+P28	98429	84	studio-features	Load sounds from file
+P28	2195970	78	studio-features	Add Bulk Uploading for Animations
+P28	34468	42	studio-features	Uploading animations should not require a description
+P28	1548874	41	studio-features	Bulk insert from asset manager
+P28	1287049	40	studio-features	Subfolders & color coding within the Asset Manager
+P28	78986	39	studio-features	Import Multiple Meshes
+P28	2844792	34	studio-features	Give us folders to better organise the assets in Asset Manager
+P28	1162956	32	studio-features	Asset Manager: Implement folders to organize assets by us
+P28	1044002	30	studio-features	Allow bulk importing assets without publishing a game
+P28	4577315	27	engine-features	Add in-experience asset uploading for images
+P28	4570947	8	studio-features	Copying only "ID"s, without "rbxassetid://" directly from Asset Manager
+P28	4900665	5	studio-features	Limit the number of assets shown in Asset Manager
+P28	4993584	5	studio-features	Make it quicker to upload assets to a group in Asset Manager
+P28	4955844	3	studio-features	Merge Toolbox into the Asset Manager
+P28	4735609	2	studio-features	Prevent Asset Manager from auto-loading during studio server+client playtests
+P28	4768653	2	studio-features	[Asset Manager] Did the devs forget the resizing option?
+P28	4298732	1	studio-features	Studio Asset Upload UX
+P28	4757940	1	studio-features	Improved default properties when uploading animations
+P28	4862018	0	studio-features	Show feedback when copying info/IDs via any means in the asset manager
+P30	470182	61	scripting-support	How can I reset a datastore?
+P30	1071945	54	studio-features	Built-in datastore editor
+P32	657577	2502	studio-features	Integrate Rojo into Roblox Studio officially
+P32	2579116	110	studio-features	Please make it easier to find an old version, we've been scrolling for 10-15 minutes now
+P32	684187	91	scripting-support	Best Rojo Use for Multi-Placed Game
+P32	1227046	77	studio-features	Improved Version History
+P32	2446731	73	engine-features	Add a way to sync audio tracks together in precision
+P32	1450525	70	engine-features	Footstep Noise Speed should Sync to Walk Speed
+P32	4382404	41	studio-features	Version History needs naming, search, and folders
+P32	4518239	41	engine-features	Allow Us to Continuously Sync TimePosition of 2+ Sound Objects
+P32	1277517	36	studio-features	Add author info in version history
+P32	4196141	25	scripting-support	Animated textures not in sync
+P32	4194522	18	scripting-support	Best way to port an existing large game to Rojo/VS Code? (Script Dumping)
+P32	4189432	12	scripting-support	Need ideas on npc client sync
+P32	4298148	11	scripting-support	Why do people use VSC and Rojo?
+P32	4554830	10	studio-features	Game Branch / Version Control
+P32	4922953	7	studio-features	Add a way to sync studio settings across devices
+P32	4646086	4	studio-features	[Feature] - Push, Pull, Clone - Git like architecture for scripting
+P32	4541826	3	studio-features	Setting to hide Instance 'X' is incompatible and will not be synced. with the studio Script Sync feature
+P32	4777606	2	studio-features	Add a "reload" button to play mode for Rojo/external code editing workflows
+P32	4645612	1	studio-features	Add NVIDIA G-Sync Support to Studio
+P32	4986899	1	studio-features	More content types for script sync compatibility
