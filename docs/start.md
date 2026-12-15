@@ -155,7 +155,12 @@ Another editor can start the same language server with `rivet lsp`.
 
 ## Update
 
-Download `rivet-windows.zip` from [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest) again and run `.\rivet.exe setup` from it. It replaces `rivet`, `luau` and the extension, even while an old `rivet dev` is running; reload VS Code after.
+```text
+$ rivet update
+downloaded the build of main at 7a935885bcd3
+```
+
+It installs the newest build as `setup` did: `rivet`, `luau`, the extension and the Studio plugin, even while an old `rivet dev` is running. Reload VS Code after, and restart Studio. Rivet is private, so the first time it may ask you to sign in to GitHub. `rivet --version` says which build you have.
 
 Rivet is not stable yet, so a new version can change how a form is written. When one does, `rivet check my-game` lists each line to change, and [language.md](../language.md) and [decisions.md](../decisions.md) show the form before and after.
 

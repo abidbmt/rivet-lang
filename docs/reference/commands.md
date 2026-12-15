@@ -12,6 +12,20 @@ A `<project>` is a game's folder, the one holding `main.rivet`. Where a command 
 
 Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet\bin` on Windows or `~/.rivet/bin` elsewhere; puts that folder on your PATH on Windows, or says the line to add elsewhere; and installs the VS Code extension beside it, replacing an older one, when VS Code's `code` command is there; and puts Rivet's plugin in Studio's plugins folder, when Studio is installed. A `rivet` that is running is moved out of the way, so `setup` from a newer download replaces it. Run it from the unzipped `rivet-windows.zip` to install or to update. See [Get started](../start.md).
 
+### `rivet update`
+
+Downloads the newest build of `rivet`, made by CI from every merge to main and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. Rivet is private, so it signs in to GitHub as you: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's login, then the one git keeps for github.com, which may ask you to sign in once. When you already have the newest, it says so and changes nothing.
+
+### `rivet --version`
+
+Says which commit of main this `rivet` was built from:
+
+```text
+rivet, built from main at 7a935885bcd3
+```
+
+A `rivet` built by hand says `rivet, built here (not by CI)`.
+
 ### `rivet new <folder>`
 
 Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as players step on it, and one test. It refuses if `main.rivet` is already there.
