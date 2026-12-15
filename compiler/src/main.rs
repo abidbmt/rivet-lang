@@ -8,6 +8,9 @@ use rivet::source::SourceFile;
 
 const USAGE: &str = "\
 usage:
+  rivet setup                       put rivet, and the luau beside it, on your PATH, and
+                                    install the VS Code extension beside it
+  rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Studio's Script Sync shows each change in the place
   rivet build <project> [-O0|-O1]   write the project's build folder
@@ -57,7 +60,7 @@ usage:
                                     compiler/grammar/rivet.y, one a line
 
 The level is -O1 unless given. `rivet run`, `rivet test` and `rivet dev` find Luau through $RIVET_LUAU,
-which `eval \"$(sh tools/build-luau.sh)\"` sets.";
+which `eval \"$(sh tools/build-luau.sh)\"` sets, then beside rivet, then on the PATH.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -92,6 +95,8 @@ fn main() -> ExitCode {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
+        ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
+        ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
         ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
         ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
         ["run", file] => return run(Path::new(file), level),
@@ -492,6 +497,20 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
     }
 }
 
+/// Luau: $RIVET_LUAU, then the one beside rivet, as `rivet setup` puts it,
+/// then the PATH's.
 fn luau_binary() -> PathBuf {
-    std::env::var_os("RIVET_LUAU").map_or_else(|| PathBuf::from("luau"), PathBuf::from)
+    if let Some(set) = std::env::var_os("RIVET_LUAU") {
+        return PathBuf::from(set);
+    }
+    let beside = std::env::current_exe().ok().and_then(|me| {
+        Some(
+            me.parent()?
+                .join(format!("luau{}", std::env::consts::EXE_SUFFIX)),
+        )
+    });
+    match beside {
+        Some(p) if p.is_file() => p,
+        _ => PathBuf::from("luau"),
+    }
 }

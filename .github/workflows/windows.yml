@@ -1,7 +1,8 @@
 name: windows
 
-# rivet.exe and the VS Code extension for Windows, built from every merge to
-# main and put on the release "latest":
+# rivet.exe, Luau and the VS Code extension for Windows, built from every merge
+# to main and put on the release "latest", one by one and together in
+# rivet-windows.zip, where `rivet setup` installs all three:
 # https://github.com/abidbmt/rivet-lang/releases/tag/latest
 # A pull request builds and checks both, and publishes nothing.
 
@@ -43,12 +44,23 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: "true"
         run: cargo build --release
 
-      - name: rivet.exe builds a place and formats a game
+      - name: Luau for Windows, at the release in tools/luau-version
         run: |
-          compiler/target/release/rivet.exe place examples/hello
+          version=$(cat tools/luau-version)
+          curl -fsSL -o luau.zip "https://github.com/luau-lang/luau/releases/download/$version/luau-windows.zip"
+          7z x -y -oluau luau.zip > /dev/null
+          cp luau/luau.exe compiler/target/release/
+
+      - name: rivet.exe builds a place, formats a game and runs a new game's test
+        run: |
+          rivet=compiler/target/release/rivet.exe
+          $rivet place examples/hello
           ls -la examples/hello/build
-          compiler/target/release/rivet.exe fmt examples/beacons
+          $rivet fmt examples/beacons
           git diff --exit-code examples/beacons
+          $rivet new "$RUNNER_TEMP/my-game"
+          $rivet test "$RUNNER_TEMP/my-game"
+          $rivet place "$RUNNER_TEMP/my-game"
 
       - name: Node 22
         uses: actions/setup-node@v4
@@ -67,7 +79,23 @@ jobs:
           npm run build
           npx vsce package --target win32-x64 --no-dependencies --out rivet-vscode-win32-x64.vsix
           mkdir -p ../../out
-          cp rivet-vscode-win32-x64.vsix bin/rivet.exe ../../out/
+          cp rivet-vscode-win32-x64.vsix bin/rivet.exe ../../compiler/target/release/luau.exe ../../out/
+
+      - name: rivet-windows.zip, and `rivet setup` from it
+        working-directory: out
+        shell: pwsh
+        run: |
+          Compress-Archive -Path rivet.exe, luau.exe, rivet-vscode-win32-x64.vsix -DestinationPath rivet-windows.zip
+          Expand-Archive rivet-windows.zip -DestinationPath "$env:RUNNER_TEMP\unzipped"
+          & "$env:RUNNER_TEMP\unzipped\rivet.exe" setup
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $bin = Join-Path $env:LOCALAPPDATA 'Rivet\bin'
+          if (-not (Test-Path (Join-Path $bin 'rivet.exe'))) { throw 'rivet.exe not copied' }
+          if (-not (Test-Path (Join-Path $bin 'luau.exe'))) { throw 'luau.exe not copied' }
+          $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (-not ($path.Split(';') -contains $bin)) { throw "not on the user's Path: $path" }
+          & (Join-Path $bin 'rivet.exe') setup
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Keep both with the run
         uses: actions/upload-artifact@v4
@@ -83,7 +111,7 @@ jobs:
           SHA: ${{ github.sha }}
           RUN: ${{ github.run_number }}
         run: |
-          notes="rivet.exe and the VS Code extension 0.1.$RUN, built from main at ${SHA:0:12}."
+          notes="Built from main at ${SHA:0:12}. Unzip rivet-windows.zip and run \`rivet.exe setup\` in it: rivet and luau go on your PATH and the VS Code extension 0.1.$RUN is installed. Then \`rivet new my-game\` and \`rivet dev my-game\`."
           gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
-          gh release create latest out/rivet.exe out/rivet-vscode-win32-x64.vsix \
+          gh release create latest out/rivet-windows.zip out/rivet.exe out/luau.exe out/rivet-vscode-win32-x64.vsix \
             --repo "$REPO" --target "$SHA" --title "Latest Windows build" --notes "$notes" --prerelease

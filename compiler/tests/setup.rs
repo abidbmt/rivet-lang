@@ -1,0 +1,79 @@
+//! `rivet new` and `rivet setup`, run as the owner runs them.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rivet-setup-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn rivet(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(args)
+        .output()
+        .unwrap();
+    let text =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    (out.status.success(), text)
+}
+
+#[test]
+fn new_makes_a_game_that_builds_and_passes_its_test() {
+    let top = scratch("new");
+    let game = top.join("my-game");
+    let g = game.to_str().unwrap();
+    let (ok, said) = rivet(&["new", g]);
+    assert!(ok, "{said}");
+    assert!(said.contains("next: rivet dev"), "{said}");
+    let (ok, said) = rivet(&["place", g]);
+    assert!(ok, "{said}");
+    assert!(game.join("build/place.rbxl").is_file());
+    let (ok, said) = rivet(&["fmt", "--check", g]);
+    assert!(ok && said.is_empty(), "{said}");
+    if std::env::var_os("RIVET_LUAU").is_some() {
+        let (ok, said) = rivet(&["test", g]);
+        assert!(ok && said.contains("1 passed"), "{said}");
+    }
+    let (ok, said) = rivet(&["new", g]);
+    assert!(!ok && said.contains("already there"), "{said}");
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
+#[cfg(not(windows))]
+#[test]
+fn setup_copies_rivet_and_says_how_to_reach_it() {
+    let home = scratch("home");
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("setup")
+        .env("HOME", &home)
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{said}");
+    let bin = home.join(".rivet/bin");
+    assert!(bin.join("rivet").is_file(), "{said}");
+    assert!(
+        said.contains(&format!("copied rivet to {}", bin.display())),
+        "{said}"
+    );
+    assert!(said.contains("export PATH="), "{said}");
+    assert!(
+        said.contains("no rivet-vscode-win32-x64.vsix beside rivet"),
+        "{said}"
+    );
+    // Run again from where it was put: nothing to copy.
+    let again = Command::new(bin.join("rivet"))
+        .arg("setup")
+        .env("HOME", &home)
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&again.stdout);
+    assert!(said.contains("rivet is already in"), "{said}");
+    assert!(said.contains("is on the PATH"), "{said}");
+    std::fs::remove_dir_all(&home).unwrap();
+}

@@ -2851,10 +2851,16 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     so the screens are timed as the other targets are: nine runs off Roblox in turns, and on Roblox Rivet and the target seven times each in one task, reported run by run. A job's `harness.luau` times every form alike, each form a module that hands it the functions its `--!form` line names; a stand-in that is the one line `--!use path` is that file. The shop is timed last, since the research stand-in never frees a destroyed Instance and the heap it leaves slowed what came after.
   undo:    easy: delete bench/targets/screens; run.py `with_harness`, `stand_in_text`
 
-2026-12-15  rivet.exe and the VS Code extension are built on every merge, onto the release "latest"
+2026-12-15  rivet.exe, Luau and the VS Code extension are built on every merge, and `rivet setup` installs them
   before:  rivet/tools/rivet.exe and rivet-vscode-win32-x64.vsix built by hand by a thread, once (PR 40, PR 54)
+           -- install the .vsix by hand, keep rivet.exe somewhere, get luau.exe yourself for tests,
+           -- copy examples/hello to start a game
   after:   .github/workflows/windows.yml
-           -- on Windows, from every merge to main: rivet.exe, then the extension carrying it, version 0.1.<run>
-           -- both put on https://github.com/abidbmt/rivet-lang/releases/tag/latest
-  why:     the owner tries `rivet dev` and the editor on Windows, and a build made by hand goes stale with the next merge. The job builds on Windows itself, so rivet.exe is checked where it runs: it builds a place from examples/hello and leaves examples/beacons as `rivet fmt` found it. A pull request builds both and keeps them with the run; only main publishes. The extension's version rises with each run, so VS Code takes the newer one over the old.
-  undo:    easy: delete .github/workflows/windows.yml and the release
+           -- on Windows, from every merge to main: rivet.exe, luau.exe, the extension 0.1.<run>,
+           -- one by one and in rivet-windows.zip, on https://github.com/abidbmt/rivet-lang/releases/tag/latest
+
+           rivet setup          -- rivet and luau into %LOCALAPPDATA%\Rivet\bin, on the PATH, the extension installed
+           rivet new my-game    -- my-game/main.rivet, a pad and one test
+           rivet dev my-game
+  why:     the owner tries `rivet dev` and the editor on Windows, and a build made by hand goes stale with the next merge. The job builds on Windows itself, so rivet.exe is checked where it runs: it builds a place, leaves examples/beacons as `rivet fmt` found it, makes a new game and runs its test with the Luau it ships, and `rivet setup` from the zip must put both on the user's Path. Luau is Luau's own Windows release at tools/luau-version, found beside rivet when $RIVET_LUAU isn't set, so `rivet dev` runs tests with nothing else installed. A pull request builds all of it and keeps it with the run; only main publishes. The extension's version rises with each run, so VS Code takes the newer one over the old. Studio's Script Sync is still turned on in Studio, once per place: Roblox has no command for it.
+  undo:    easy: delete .github/workflows/windows.yml, compiler/src/setup.rs and the release

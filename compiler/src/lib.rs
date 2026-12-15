@@ -32,6 +32,7 @@ pub mod publish;
 pub mod ranges;
 pub mod roblox;
 pub mod runtime;
+pub mod setup;
 pub mod share;
 pub mod source;
 pub mod standin;
