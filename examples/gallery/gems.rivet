@@ -223,5 +223,5 @@ test("a dropped gem goes back to its stand, unless someone takes it first") {
     drop_from(bo)
     await task.wait(DROPPED_FOR + 1)
     expect(on_stands == 6)
-    expect(carried["Bo"] == nil)
+    expect(carried.len() == 0)
 }
