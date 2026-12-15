@@ -1517,8 +1517,10 @@ fn write_with(
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
         .collect();
+    // A game that saves no set leaves a set's Luau out.
+    let sets = saves_set(program, &kept);
     if side == Side::Server && !saved.is_empty() && !testing {
-        w.lines(crate::runtime::CODEC);
+        w.lines(&crate::runtime::codec(sets));
         let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
@@ -1549,12 +1551,12 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(crate::runtime::CODEC);
-        w.lines(if story {
-            crate::runtime::MINE_STORY
+        w.lines(&crate::runtime::codec(sets));
+        if story {
+            w.lines(crate::runtime::MINE_STORY);
         } else {
-            crate::runtime::MINE
-        });
+            w.lines(&crate::runtime::mine(sets));
+        }
         w.shapes(&kept);
         for &s in &mirrored {
             w.mine(s);
@@ -2080,6 +2082,23 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
     }
     walk(p, b, &mut found);
     found
+}
+
+/// Whether a data store keeps a set: a field of a kept struct holds one,
+/// inside an optional, a list or a map.
+fn saves_set(p: &Program, kept: &[bool]) -> bool {
+    fn has(p: &Program, ty: crate::types::TypeId) -> bool {
+        match p.types.get(ty) {
+            Ty::Set(_) => true,
+            Ty::Optional(t) | Ty::List(t) => has(p, *t),
+            Ty::Map(_, v) => has(p, *v),
+            _ => false,
+        }
+    }
+    p.structs
+        .iter()
+        .zip(kept)
+        .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -4000,6 +4019,8 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
             Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
+            // Kept as the map it is in Luau, each value a key to `true`.
+            Ty::Set(t) => format!("{{key = {}, set = true}}", self.shape(*t)),
             Ty::Struct(s, _) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
             _ => "\"bool\"".into(),
         }

@@ -664,7 +664,7 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
    help: an Instance can't be saved: save what makes it, such as its position
 ```
 
-A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
+A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, sets, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
 
 ### a saved field needs a default
 

@@ -16,7 +16,7 @@ program(A.game, A.Instance, function(g) GA = g end)
 program(B.game, B.Instance, function(g) GB = g end)
 
 local function player(id, name)
-	return { UserId = id, Name = name, Parent = nil }
+	return A.player(id, name)
 end
 local function read(id)
 	local options = Instance.new("DataStoreGetOptions")
@@ -70,6 +70,7 @@ if PART == "one" then
 	check("saved on leave", v.gold == 23 and #v.plants == 1 and v.plants[1].seed == "Pumpkin")
 	check("a Vector3 is saved as three numbers", v.plants[1].spot[1] == 1 and v.plants[1].spot[3] == 3)
 	check("an int-keyed map and an optional", v.notes["7"] == "seven" and v.best == 2.5)
+	check("a set is saved as a map to true", v.badges.Carrot == true and v.badges.Pumpkin == nil and v.visits["7"] == true)
 	check("the lock is let go on leave", m.rivet_lock == nil)
 
 	-- Another server reads every value back as it was.
@@ -83,6 +84,7 @@ if PART == "one" then
 	local want = CFrame.new(1, 2, 3) * CFrame.Angles(0, 1, 0)
 	check("a CFrame comes back", typeof(plant.turned) == "CFrame" and near(plant.turned.Z, 3) and near(plant.turned.LookVector.X, want.LookVector.X))
 	check("a Color3 and an enum come back", math.abs(g.color.G - 160 / 255) < 1e-6 and plant.seed == 1 and g.seeds[0] == 3)
+	check("sets come back", g.badges[0] == true and g.badges[1] == nil and g.visits[7] == true)
 
 	-- A second server waits while the first holds the save, and loads it once let go.
 	local q = player(9001, "Ana")
@@ -95,12 +97,16 @@ if PART == "one" then
 	A.leave(q)
 	wait_for(unlocked(9001), 20)
 
-	-- An old field name, keys the struct doesn't know, and values that don't fit.
+	-- An old field name, keys the struct doesn't know, and values that don't
+	-- fit; and sets as a save kept them before a saved struct held sets: a
+	-- map to bools and a list.
 	store:SetAsync("player_9002", {
 		coins = 50,
 		extra = "kept",
 		seeds = { Carrot = 2, Beet = 9 },
 		plants = { { seed = "Carrot", spot = { 1, 1, 1 } }, { seed = "Beet", spot = { 2, 2, 2 } }, { seed = "Pumpkin" } },
+		badges = { Carrot = false, Pumpkin = true, Beet = true },
+		visits = { 4, 12, 4 },
 	})
 	local b = player(9002, "Bo")
 	A.join(b)
@@ -109,12 +115,15 @@ if PART == "one" then
 	check("@was reads the old name", g.gold == 52)
 	check("a list item that doesn't fit is left out", #g.plants == 2 and g.plants[1].seed == 0 and g.plants[1].planted == 0)
 	check("a map entry that doesn't fit is left out", g.seeds.Beet == nil and g.seeds[0] == 2)
+	check("an old map to bools loads as a set of the keys set to true", g.badges[1] == true and g.badges[0] == nil and g.badges.Beet == nil)
+	check("an old list loads as a set of its items", g.visits[4] == true and g.visits[12] == true and g.visits[7] == true and g.visits[1] == nil)
 	g.best = 0 / 0
 	A.leave(b)
 	wait_for(unlocked(9002), 20)
 	v = read(9002)
 	check("keys the struct doesn't know are kept", v.extra == "kept")
 	check("the old name is gone and the new one saved", v.coins == nil and v.gold == 52)
+	check("and the old sets saved as sets", v.badges.Pumpkin == true and v.badges.Carrot == nil and v.visits["4"] == true and v.visits["12"] == true and v.visits["1"] == nil)
 	check("NaN is left out of the save", v.best == nil)
 
 	-- Shutting down saves everyone and lets go.
