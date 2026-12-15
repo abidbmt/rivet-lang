@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1249 155 1257 0 1258 6 1260 22 1261 23 1262 22 1264 27 1265 28 1266 29 1267 28 1269 33 1270 34 1273 33 1275 38 1276 39 1277 40 1278 39 1280 44 1281 45 1282 44 1284 48 1285 49 1286 48 1288 53 1289 54 1290 53 1292 58 1293 59 1294 60 1295 61 1296 60 1298 65 1299 66 1300 65 1302 79 1303 80 1304 79 1306 155 1316 156 1328 159 1341 174 1342 175 1348 176 1353 179 1354 180 1360 181 1362 183 1363 184 1366 187 1369 188 1372 189 1374 190 1377 194 1378 195 1379 196 1385 197 1387 198 1391 200 1392 201 1394 203 1397 206 1398 203 1400 208 1401 209 1402 210 1403 211 1404 212 1405 213 1406 214 1407 215 1408 216 1409 217 1410 218 1412 221 1413 222 1414 223 1415 224 1416 225 1417 226 1418 227 1419 228 1420 229 1421 230 1422 231 1423 232 1425 234 1426 235 1435 222 1437 238 1438 239 1442 246 1443 247 1444 248 1445 249 1446 250 1447 252 1451 253 1453 254 1454 255 1455 256 1456 257 1457 258 1458 259 1459 260 1460 253 1463 263 1465 264 1466 265 1467 266 1468 267 1469 268 1470 269 1471 270 1472 263 1475 273 1477 274 1478 275 1479 276 1480 277 1481 278 1482 279 1483 280 1484 273 1487 283 1488 284 1489 285 1490 286 1491 287 1492 288 1493 289 1494 290 1495 291 1497 292 1498 293 1507 283 1510 252 1512 297 1513 298 1514 299 1515 301 1518 308 1519 301 1521 311 1522 312 1524 313 1525 314 1526 315 1527 316 1528 317 1529 318 1530 319 1531 312 1533 322 1535 324 1537 325 1538 326 1539 327 1540 328 1541 329 1542 330 1543 331 1544 332 1545 324 1548 358 1549 359 1550 361 1551 362 1552 363 1554 372 1563 373 1564 374 1567 377 1568 378 1570 381 1571 382 1572 383 1574 385 1575 386 1576 387 1580 391 1581 392 1584 395 1585 396 1586 397 1587 398 1588 399 1589 400 1590 401 1591 402 1592 403 1593 404 1594 405 1595 406 1596 407 1597 410 1600 413 1601 414 1602 417 1604 419 1605 420 1607 421 1610 424 1611 426 1612 427 1613 428 1614 429 1615 430 1616 431 1617 432 1618 433 1619 434 1620 435 1622 437 1623 438 1631 440 1633 441 1634 442 1635 443 1636 444 1637 445 1638 446 1639 440 1643 426 1644 450 1647 454 1648 455 1649 456 1651 458 1652 459 1655 462 1656 463 1657 464 1658 466 1661 467 1667 473 1668 474 1675 475 1677 477 1678 478 1679 479 1682 482 1683 483 1684 484 1685 485 1686 486 1692 490 1693 491 1700 492 1702 494 1703 495 1709 496 1710 497 1713 501 1714 502 1716 504 1717 505 1718 506 1720 508 1721 509 1722 510 1727 515 1728 516 1729 517 1735 518 1736 519 1739 522 1741 524 1742 525 1743 526 1744 527 1746 529 1749 532 1755 534 1756 535 1759 538 1760 539 1761 540 1768 546 1769 547 1770 548 1772 550 1773 551 1786 552 1787 553 1789 555 1790 556 1795 561 1796 562 1800 564 1801 565 1803 567 1804 568 1805 569 1808 572 1809 573 1811 575 1812 576 1813 577 1816 580 1817 581 1821 688 1822 689 1823 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1353 155 1361 0 1362 6 1364 22 1365 23 1366 22 1368 27 1369 28 1370 29 1371 28 1373 33 1374 34 1377 33 1379 38 1380 39 1381 40 1382 39 1384 44 1385 45 1386 44 1388 48 1389 49 1390 48 1392 53 1393 54 1394 53 1396 58 1397 59 1398 60 1399 61 1400 60 1402 65 1403 66 1404 65 1406 79 1407 80 1408 79 1410 155 1420 156 1432 159 1445 174 1446 175 1452 176 1457 179 1458 180 1464 181 1466 183 1467 184 1470 187 1473 188 1476 189 1478 190 1481 194 1482 195 1483 196 1489 197 1491 198 1495 200 1496 201 1498 203 1501 206 1502 203 1504 208 1505 209 1506 210 1507 211 1508 212 1509 213 1510 214 1511 215 1512 216 1513 217 1514 218 1516 221 1517 222 1518 223 1519 224 1520 225 1521 226 1522 227 1523 228 1524 229 1525 230 1526 231 1527 232 1529 234 1530 235 1539 222 1541 238 1542 239 1546 246 1547 247 1548 248 1549 249 1550 250 1551 252 1555 253 1557 254 1558 255 1559 256 1560 257 1561 258 1562 259 1563 260 1564 253 1567 263 1569 264 1570 265 1571 266 1572 267 1573 268 1574 269 1575 270 1576 263 1579 273 1581 274 1582 275 1583 276 1584 277 1585 278 1586 279 1587 280 1588 273 1591 283 1592 284 1593 285 1594 286 1595 287 1596 288 1597 289 1598 290 1599 291 1601 292 1602 293 1611 283 1614 252 1616 297 1617 298 1618 299 1619 301 1622 308 1623 301 1625 311 1626 312 1628 313 1629 314 1630 315 1631 316 1632 317 1633 318 1634 319 1635 312 1637 322 1639 324 1641 325 1642 326 1643 327 1644 328 1645 329 1646 330 1647 331 1648 332 1649 324 1652 358 1653 359 1654 361 1655 362 1656 363 1658 372 1667 373 1668 374 1671 377 1672 378 1674 381 1675 382 1676 383 1678 385 1679 386 1680 387 1684 391 1685 392 1688 395 1689 396 1690 397 1691 398 1692 399 1693 400 1694 401 1695 402 1696 403 1697 404 1698 405 1699 406 1700 407 1701 410 1704 413 1705 414 1706 417 1708 419 1709 420 1711 421 1714 424 1715 426 1716 427 1717 428 1718 429 1719 430 1720 431 1721 432 1722 433 1723 434 1724 435 1726 437 1727 438 1735 440 1737 441 1738 442 1739 443 1740 444 1741 445 1742 446 1743 440 1747 426 1748 450 1751 454 1752 455 1753 456 1755 458 1756 459 1759 462 1760 463 1761 464 1762 466 1765 467 1771 473 1772 474 1779 475 1781 477 1782 478 1783 479 1786 482 1787 483 1788 484 1789 485 1790 486 1796 490 1797 491 1804 492 1806 494 1807 495 1813 496 1814 497 1817 501 1818 502 1820 504 1821 505 1822 506 1824 508 1825 509 1826 510 1831 515 1832 516 1833 517 1839 518 1840 519 1843 522 1845 524 1846 525 1847 526 1848 527 1850 529 1853 532 1859 534 1860 535 1863 538 1864 539 1865 540 1872 546 1873 547 1874 548 1876 550 1877 551 1890 552 1891 553 1893 555 1894 556 1899 561 1900 562 1904 564 1905 565 1907 567 1908 568 1909 569 1912 572 1913 573 1915 575 1916 576 1917 577 1920 580 1921 581 1925 688 1926 689 1927 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -801,7 +801,7 @@ local function rivet_dirty(saved: any, record: any?)
 	end
 end
 
-local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any)
+local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local handlers = {}
 
 	return {
@@ -809,6 +809,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
+		touched = touched,
 		changed = {},
 		sent = setmetatable({}, { __mode = "k" }),
 		changed_all = false,
@@ -833,7 +834,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 	}
 end
 
-local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?, play: any?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -853,11 +854,31 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	-- Four tries, about 1, 2 and 4 seconds apart, each with up to a second
 	-- more at random so servers don't retry together.
-	local function attempt(f)
+	-- In a test, `crash(after_writes: n)` stops this server just after its
+	-- next n writes: each thread that asked for a request before then never
+	-- hears back, nothing more is written, and the locks stay. Players who
+	-- join again come to what is in effect a new server.
+	local crash = { epoch = 0, writes = nil, sessions = setmetatable({}, { __mode = "k" }) }
+
+	local function hang()
+		while true do
+			task.wait(3600)
+		end
+	end
+
+	local function attempt(f, at: number)
+		if at ~= crash.epoch then
+			hang()
+		end
+
 		local err
 
 		for try = 1, 4 do
 			local ok, result = pcall(f)
+
+			if at ~= crash.epoch then
+				hang()
+			end
 
 			if ok then
 				return true, result
@@ -917,6 +938,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return s
 	end
 
+	local trades = nil
+
+	local function trade_store()
+		if trades == nil then
+			trades = DataStoreService:GetDataStore("RivetTrades")
+		end
+
+		return trades
+	end
+
+	local function wrote(_: number) end
+
 	-- One write, with the lock checked inside the same UpdateAsync: if
 	-- another server has taken the save, nothing is written and this server
 	-- stops saving it. Keys the struct doesn't know are kept, so an older
@@ -938,10 +971,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				lost, left_out = false, 0
 				local out = if type(data) == "table" then data else {}
 
+				-- A trade not yet marked in RivetTrades is written as if it
+				-- hadn't happened; once marked, with what it changed as it
+				-- was before, which a load reads unless the trade is done.
+				local trade = session.trade
+				local hide = trade ~= nil and not trade.marked
+
 				for _, field in saved.fields do
 					local v = record[field[1]]
 
-					if v == nil then
+					if hide and trade.changed[field[1]] then
+						out[field[1]] = trade.before[field[1]]
+					elseif v == nil then
 						out[field[1]] = nil
 					else
 						local fits, value = rivet_encode(field[2], v)
@@ -961,13 +1002,21 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				-- The purchases given, newest last, so none is given twice.
 				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 
+				out.rivet_trade = if trade ~= nil and trade.marked
+					then { id = trade.id, before = trade.before, cleared = trade.cleared }
+					else nil
+
 				if last then
 					meta.rivet_lock = nil
 				end
 
 				return out, { player.UserId }, meta
 			end)
-		end)
+		end, session.epoch)
+
+		if ok and not lost then
+			wrote(session.epoch)
+		end
 
 		session.ok = ok and not lost
 
@@ -997,6 +1046,15 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 
 		if last then
+			-- A trade under way ends first, so the last save holds its end.
+			while session.trade ~= nil and session.live do
+				task.wait()
+			end
+
+			if not session.live then
+				return
+			end
+
 			session.final = true
 		end
 
@@ -1034,6 +1092,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		local key = "player_" .. player.UserId
 		local lock = HttpService:GenerateGUID(false)
 		local started = os.clock()
+		local at = crash.epoch
 		local ok, err, blocked, taken, raw
 
 		while true do
@@ -1059,7 +1118,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					meta.rivet_lock = lock
 					return (if data == nil then {} else data), { player.UserId }, meta
 				end)
-			end)
+			end, at)
+
+			if ok and not blocked then
+				wrote(at)
+			end
 
 			if not ok or not blocked or player.Parent == nil then
 				break
@@ -1070,6 +1133,45 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 		ok = ok and not blocked
 
+		-- A save that holds a trade: done, or still pending and undone now,
+		-- so the server that started it can't finish it after this one read.
+		local held = if ok and type(raw) == "table" then raw.rivet_trade else nil
+
+		if type(held) == "table" and type(held.id) == "string" then
+			local status, changed = nil, false
+
+			ok, err = attempt(function()
+				trade_store():UpdateAsync(held.id, function(old)
+					status, changed = old, false
+
+					if old == "pending" then
+						status, changed = "undone", true
+						return "undone"
+					end
+
+					return nil
+				end)
+			end, at)
+
+			if ok and changed then
+				wrote(at)
+			end
+
+			if ok and status == "undone" then
+				if type(held.before) == "table" then
+					for name, v in held.before do
+						raw[name] = v
+					end
+				end
+
+				if type(held.cleared) == "table" then
+					for _, name in held.cleared do
+						raw[name] = nil
+					end
+				end
+			end
+		end
+
 		if ok and taken then
 			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
 		end
@@ -1078,8 +1180,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 		local session = {
 			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
-			ok = false, receipts = {}, bought = {},
+			ok = false, receipts = {}, bought = {}, trade = nil, epoch = at,
 		}
+
+		crash.sessions[session] = true
 
 		if ok then
 			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then

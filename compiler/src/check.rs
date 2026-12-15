@@ -5382,7 +5382,10 @@ impl<'a> Checker<'a> {
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
             | TExprKind::PlayerReset(_)
-            | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_) | Play::Input(..), _)
+            | TExprKind::Play(
+                Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash,
+                _,
+            )
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Catch(_)
@@ -5400,6 +5403,9 @@ impl<'a> Checker<'a> {
                 TExprKind::ListFn(ListFn::Map, ..) => {
                     Some("`for item in list { ... }` runs something on each")
                 }
+                TExprKind::SavedTrade(..) => Some(
+                    "a trade gives whether it was kept: `if not await ... { tell(player, \"...\") }`",
+                ),
                 _ => None,
             };
             let mut d = Diagnostic::new(span, "this value is not used");
@@ -9796,10 +9802,13 @@ impl<'a> Checker<'a> {
                     return self.asset_call(sid, method, args, None, span);
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
+                    if method.text == "trade" {
+                        return self.saved_trade(sid, n, args, span);
+                    }
                     if method.text != "of" {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.loaded` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -9866,6 +9875,11 @@ impl<'a> Checker<'a> {
                     && (name == "join" || name == "leave") =>
             {
                 return self.play(name == "join", args, span);
+            }
+            ExprKind::Name(name)
+                if self.lookup(name).is_none() && self.in_test && name == "crash" =>
+            {
+                return self.crash(args, span);
             }
             ExprKind::Name(name)
                 if self.lookup(name).is_none()
@@ -10971,6 +10985,66 @@ impl<'a> Checker<'a> {
             (Play::Leave, UNIT)
         };
         self.p.add(TExprKind::Play(what, values), ty, span)
+    }
+
+    /// `crash()` or `crash(after_writes: 2)` in a test: the server stops,
+    /// now or just after its next writes to a data store.
+    fn crash(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let usage = "`crash` stops the server, now or just after its next writes to a data store: `crash()`, `crash(after_writes: 2)`";
+        let mut values = Vec::new();
+        let mut bad = args.len() > 1;
+        for a in args {
+            if a.name.as_ref().is_some_and(|n| n.text == "after_writes") {
+                values.push(self.expr_to(a.value, INT));
+            } else {
+                self.expr(a.value, None);
+                bad = true;
+            }
+        }
+        if bad {
+            self.error(span, usage);
+            return self.err_expr(span);
+        }
+        if !self.p.structs.iter().any(|s| s.saved) {
+            self.error(
+                span,
+                "`crash` stops a server's saves, and this game has no saved struct",
+            );
+            return self.err_expr(span);
+        }
+        self.p.add(TExprKind::Play(Play::Crash, values), UNIT, span)
+    }
+
+    /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
+    /// together, kept whole or not at all wherever the server stops. It
+    /// waits, and gives whether the trade was kept.
+    fn saved_trade(&mut self, sid: StructId, n: &str, args: &[Arg], span: Span) -> TExprId {
+        let usage = format!(
+            "`{n}.trade` takes two players and a function that changes both their saves: `{n}.trade(seller, buyer, |from, to| {{ ... }})`"
+        );
+        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+        let change = self.p.types.add(Ty::Fn(vec![me, me], UNIT));
+        if args.len() != 3 || args.iter().any(|a| a.name.is_some()) {
+            for (i, a) in args.iter().enumerate() {
+                if i + 1 == args.len()
+                    && matches!(self.tree.expr(a.value).kind, ExprKind::Closure { .. })
+                {
+                    self.expr_to(a.value, change);
+                } else {
+                    self.expr(a.value, None);
+                }
+            }
+            self.error(span, usage);
+            return self.err_expr(span);
+        }
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let a = self.expr_to(args[0].value, player);
+        let b = self.expr_to(args[1].value, player);
+        let f = self.expr_to(args[2].value, change);
+        self.p.add(TExprKind::SavedTrade(sid, a, b, f), BOOL, span)
     }
 
     /// `press(ana, .ButtonR2)`, `hold`, `release` and `tilt(ana, .Thumbstick1,
@@ -14082,7 +14156,9 @@ impl<'a> Checker<'a> {
                             .help("send a client what it shows, with a client remote or a `synced var`"),
                         );
                     }
-                    TExprKind::SavedOf(sid, _) | TExprKind::SavedLoaded(sid)
+                    TExprKind::SavedOf(sid, _)
+                    | TExprKind::SavedTrade(sid, ..)
+                    | TExprKind::SavedLoaded(sid)
                         if side != Side::Server =>
                     {
                         let name = &p.structs[*sid as usize].name;

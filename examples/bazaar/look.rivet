@@ -1,0 +1,18 @@
+use rules.{Gem}
+
+pub let STONE = Color3.fromRGB(196, 178, 150)
+pub let SAND = Color3.fromRGB(226, 206, 160)
+pub let WOOD = Color3.fromRGB(122, 84, 52)
+pub let CLOTH = Color3.fromRGB(176, 60, 66)
+pub let PANEL = Color3.fromRGB(30, 26, 36)
+pub let LIGHT = Color3.fromRGB(246, 240, 226)
+pub let DIM = Color3.fromRGB(160, 154, 146)
+pub let GOLD = Color3.fromRGB(255, 206, 84)
+
+pub fn gem_colour(gem: Gem) -> Color3 {
+    match gem {
+        Ruby => Color3.fromRGB(224, 40, 70)
+        Sapphire => Color3.fromRGB(50, 96, 230)
+        Emerald => Color3.fromRGB(40, 190, 110)
+    }
+}
