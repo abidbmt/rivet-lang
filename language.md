@@ -1854,6 +1854,10 @@ client fn basket(eggs: int) -> TextLabel {
     TextLabel(Text: "<i>{count(eggs, "egg")}</i>", RichText: true)
 }
 
+client fn leveled(chat: TextChannel, name: string) {
+    chat.DisplaySystemMessage("<font color={GOLD}><b>{name}</b> has levelled up</font>")
+}
+
 let sign = TextLabel(Text: price_line(64_800), Parent: workspace)
 sign.Text = hatched(Players.playing[1], 444)
 ```
