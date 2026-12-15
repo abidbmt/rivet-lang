@@ -10,6 +10,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`order`](#order-a-name-used-before-the-line-that-makes-it) | a name used before the line that makes it |
 | [`wrong-type`](#wrong-type-a-value-of-one-type-where-another-is-wanted) | a value of one type where another is wanted |
 | [`numbers`](#numbers-an-int-that-would-get-a-fraction) | an int that would get a fraction |
+| [`same`](#same--with-a-list-map-set-or-struct-just-made-which-is-never-the-same-one) | `==` with a list, map, set or struct just made, which is never the same one |
 | [`read-only`](#read-only-a-let-or-a-property-roblox-only-lets-you-read-set) | a `let`, or a property Roblox only lets you read, set |
 | [`needs-type`](#needs-type-a-value-whose-type-rivet-cant-tell) | a value whose type Rivet can't tell |
 | [`maybe-nil`](#maybe-nil-a-value-that-may-be-nil-used-as-if-it-cant-be) | a value that may be nil, used as if it can't be |
@@ -272,6 +273,39 @@ main.rivet:2:1: error[numbers]: `score` is an int, and this change makes it a nu
 ```
 
 A name holds the type of the value it starts with, and `0` is an `int`. Start it at `0.0`, or write its type, `var score: number = 0`.
+
+## `same`: `==` with a list, map, set or struct just made, which is never the same one
+
+```rivet,fails
+let carried: [string: string] = [:]
+print(carried == [:])
+```
+
+```text
+main.rivet:2:7: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
+  2 | print(carried == [:])
+    |       ^^^^^^^^^^^^^^
+   help: to ask whether it is empty: `carried.len() == 0`
+```
+
+```rivet,fails
+struct Spot {
+    x: int
+    y: int
+}
+
+let start = Spot(x: 1, y: 2)
+print(start == Spot(x: 1, y: 2))
+```
+
+```text
+main.rivet:7:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
+  7 | print(start == Spot(x: 1, y: 2))
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: to compare the fields: `start.x == 1 and start.y == 2`
+```
+
+`==` asks whether two are the same value. A number, string, bool, enum case, Vector3 or value struct is the same as another that holds the same. A list, map, set or struct is the same only as itself, as a table is in Luau, so one just made (`[:]`, `[1, 2]`, `Set([])`, `Spot(...)`, `copy()`, `filter`, `map` or `list[a..b]`) is never `==` to another, and `!=` is always true. `contains` and a set's `has` ask `==` too. Ask what you mean: whether it is empty, `carried.len() == 0`, or its items, entries or fields, which the help writes out when they are few. A struct compared by what it holds is a `value struct`.
 
 ## `read-only`: a `let`, or a property Roblox only lets you read, set
 
@@ -781,6 +815,30 @@ main.rivet:2:5: error[save]: `coins` needs a default: a new player starts with i
 ```
 
 A new player starts with each field's default, so every field has one.
+
+### a saved struct renamed
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 0
+}
+
+@was(Garden)
+saved struct Yard {
+    coins: int = 0
+}
+```
+
+```text
+main.rivet:5:1: error[save]: `Garden` is the data store of `Garden`, so `Yard` and `Garden` would share each player's save
+  5 | @was(Garden)
+    | ^^^^^^^^^^^^
+   help: a saved struct's old name is one no other saved struct keeps its saves under
+```
+
+`@was(Garden)` before a saved struct keeps the saves of a struct renamed from `Garden`, in the data store `Garden`. Another saved struct keeps its saves there already, so the two would share each player's save. An old name is one no other saved struct keeps its saves under.
+
+The game's saves.lock names each data store an earlier build kept saves in, and a store no saved struct keeps now is an error too: `` `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build ``. If `Yard` is `Garden` renamed, write `@was(Garden)` above it, and every player keeps their save. To let the saves go, take `Garden` out of saves.lock ([saving](guides/saving.md#changing-a-saves-shape)).
 
 ## `player`: player structs
 

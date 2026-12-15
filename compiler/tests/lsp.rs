@@ -583,9 +583,32 @@ fn rename_changes_every_use_and_keeps_saves() {
     let round = &files.iter().find(|(f, _)| f == "round.rivet").unwrap().1;
     assert!(round.contains("    fighter.gold\n"), "{round}");
 
+    // A saved struct: every use changes, and it keeps its saves in its old
+    // data store; renamed back, it needs no `@was`.
+    let edit = rename(&mut e, "fighter.rivet", "Fighter {", 0, "Brawler").unwrap();
+    let files = applied(&e, &edit);
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    assert!(
+        fighter.contains("\n@was(Fighter)\npub saved struct Brawler {\n"),
+        "{fighter}"
+    );
+    let round = &files.iter().find(|(f, _)| f == "round.rivet").unwrap().1;
+    assert!(round.contains("use fighter.{Brawler, reward}"), "{round}");
+    for (f, text) in &files {
+        std::fs::write(e.dir.join(f), text).unwrap();
+        e.change(f, text);
+    }
+    let edit = rename(&mut e, "fighter.rivet", "Brawler {", 0, "Fighter").unwrap();
+    let files = applied(&e, &edit);
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    assert!(!fighter.contains("@was(Fighter)"), "{fighter}");
+    assert!(fighter.contains("pub saved struct Fighter {"), "{fighter}");
+    for (f, text) in &files {
+        std::fs::write(e.dir.join(f), text).unwrap();
+        e.change(f, text);
+    }
+
     // What renaming would break is refused, with why.
-    let err = rename(&mut e, "fighter.rivet", "Fighter", 0, "Player2").unwrap_err();
-    assert!(err.contains("data store"), "{err}");
     let err = rename(&mut e, "rules.rivet", "MAX_LEVEL", 0, "while").unwrap_err();
     assert!(err.contains("Rivet's words"), "{err}");
     let err = rename(&mut e, "rules.rivet", "KILL_COINS", 0, "MAX_LEVEL").unwrap_err();
@@ -613,8 +636,14 @@ fn rename_changes_every_use_and_keeps_saves() {
 fn rename_in_a_tag_struct_keeps_studio_attributes() {
     let mut e = Editor::on("tests/editor/game", "tags");
     e.open("rocks.rivet");
-    let err = rename(&mut e, "rocks.rivet", "Rock:", 0, "Stone").unwrap_err();
-    assert!(err.contains("tag"), "{err}");
+    // The struct keeps its tag, which Instances in Studio carry.
+    let edit = rename(&mut e, "rocks.rivet", "Rock:", 0, "Stone").unwrap();
+    let files = applied(&e, &edit);
+    let q = &files.iter().find(|(f, _)| f == "rocks.rivet").unwrap().1;
+    assert!(
+        q.contains("\n@was(Rock)\npub tag struct Stone: BasePart {"),
+        "{q}"
+    );
     let edit = rename(&mut e, "rocks.rivet", "hits: int", 0, "strikes").unwrap();
     let files = applied(&e, &edit);
     let q = &files.iter().find(|(f, _)| f == "rocks.rivet").unwrap().1;

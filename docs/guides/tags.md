@@ -53,7 +53,7 @@ if let hub = wheel.hub {
 }
 ```
 
-`@was(old)` reads a renamed field from its old name, so the parts already tagged in your place keep their values.
+`@was(old)` reads a renamed field from its old name, so the parts already tagged in your place keep their values. A renamed tag struct keeps its tag with `@was(old)` above it, so the parts tagged in Studio are still its own; the editor's rename writes it for you.
 
 ## Only the server changes them
 

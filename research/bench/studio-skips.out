@@ -1,0 +1,25 @@
+RunService.RunState	Enum.RunState.Stopped
+Humanoid.Health = 0, an unanchored root: Died	0
+Humanoid.Health = 0: HealthChanged	1
+Humanoid.Health = 0: StateChanged	0
+Humanoid.Health = 0: GetState()	Enum.HumanoidStateType.Running
+Humanoid:TakeDamage(1000), an unanchored root: Died	0
+Humanoid.Health = 0, an anchored root: Died	0
+Humanoid:MoveTo, 10 s later: MoveToFinished	0
+Humanoid:MoveTo, 10 s later: root moved, studs	0.0
+Humanoid:MoveTo: Running	0
+Humanoid:ChangeState(Jumping): StateChanged	0
+Humanoid:ChangeState(Jumping): Jumping	0
+two anchored parts moved into each other by code: Touched	0
+the same, moved apart: TouchEnded	0
+Explosion.Hit	0
+Seat:Sit: Humanoid.Seated	0
+Seat:Sit: Seat.Occupant set	true
+Sound loaded	true
+Sound:Play: Played	1
+Sound:Play, 10 s later: Ended	0
+Sound:Play, 10 s later: TimePosition	0.00
+AnimationTrack, looped, 1 s then Stop: DidLoop	0
+AnimationTrack:Stop: Stopped	1
+AnimationTrack:Stop: Ended	0
+Tween of 0.5 s: Completed	1

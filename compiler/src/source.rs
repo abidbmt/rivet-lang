@@ -47,6 +47,10 @@ pub struct SourceFile {
     /// The id on Roblox of each file an asset struct's `@file` names, by its
     /// path in the game, from `assets.lock` (`crate::assets`).
     pub assets: std::collections::HashMap<String, u64>,
+    /// The data stores the game's saves.lock names, each with the saved
+    /// struct that kept its saves there (`crate::saves`); `None` for a file
+    /// alone, or a game with no lock.
+    pub saves: Option<Vec<(String, String)>>,
     /// Those packages and the Luau modules of the place the files use
     /// (`api`), worked out once.
     api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
@@ -132,6 +136,7 @@ impl SourceFile {
             scopes: std::collections::HashMap::new(),
             products: std::collections::HashMap::new(),
             assets: std::collections::HashMap::new(),
+            saves: None,
             api: std::sync::OnceLock::new(),
         }
     }

@@ -83,21 +83,11 @@ jobs:
           chmod +x "$RUNNER_TEMP"/luau/* || true
           echo "RIVET_LUAU=$RUNNER_TEMP/luau/luau${{ matrix.exe }}" >> "$GITHUB_ENV"
 
-      - name: Bison and a C compiler, for the grammar test
-        run: |
-          case "${{ matrix.name }}" in
-            linux) command -v bison || { sudo apt-get update -q && sudo apt-get install -y -q bison; } ;;
-            macos) brew install bison && echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH" ;;
-            windows)
-              /c/msys64/usr/bin/pacman -S --noconfirm --needed bison gcc > /dev/null
-              echo 'C:\msys64\usr\bin' >> "$GITHUB_PATH" ;;
-          esac
-
+      # All but the grammar test, which `tests.yml` runs in three shards: the
+      # grammar is the same on every system, and on Windows it alone took 11 minutes.
       - name: Tests
         working-directory: compiler
-        run: |
-          bison --version | head -1
-          cargo test
+        run: cargo test -- --skip grammar_has_no_conflict_and_agrees_with_the_parser
 
       - name: rivet, numbered, without debug info
         working-directory: compiler

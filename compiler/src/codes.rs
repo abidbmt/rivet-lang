@@ -21,6 +21,10 @@ pub const CODES: &[(&str, &str)] = &[
     ("wrong-type", "a value of one type where another is wanted"),
     ("numbers", "an int that would get a fraction"),
     (
+        "same",
+        "`==` with a list, map, set or struct just made, which is never the same one",
+    ),
+    (
         "read-only",
         "a `let`, or a property Roblox only lets you read, set",
     ),
@@ -211,6 +215,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a data store can't keep *",
             "* needs a default: a new player starts with it",
             "`@was*",
+            "a saved struct takes one `@was`",
+            "`*` is the data store of *",
+            "`*` is a new saved struct, and none keeps the saves *",
+            "no saved struct keeps the saves *",
             "* can't be copied: a saved struct*",
             "a saved struct's handler is *",
             "`*.trade` takes two players*",
@@ -346,6 +354,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "tag",
         &[
             "a tag struct *",
+            "`*` is the tag of *",
             "* is a tag struct: *",
             "an attribute holds *",
             "Roblox copies *",
@@ -422,6 +431,15 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "`*` can't go from * to *: *",
             "`*` can't go to *: no case of `*` goes there",
+        ],
+    ),
+    (
+        "same",
+        &[
+            "this is always false: * makes a new *, and `*` asks *",
+            "this is always true: * makes a new *, and `*` asks *",
+            "this is always false: the * written here is a new one, and `*` asks *",
+            "this is always true: the * written here is a new one, and `*` asks *",
         ],
     ),
     (

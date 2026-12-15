@@ -267,16 +267,25 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
 }
 
 /// Whether the `@` options before a declaration are built: none, `@limit`
-/// or `@product` before a `server remote fn`, or `@latest` before a
-/// `client remote fn`.
+/// or `@product` before a `server remote fn`, `@latest` before a `client
+/// remote fn`, or `@was` before a `saved struct` or a `tag struct`.
 fn attrs_built(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
     attrs.is_empty()
+        || struct_was(attrs, mods, decl)
         || (matches!(decl, DeclKind::Fn(_))
             && match fn_mods(mods) {
                 Some((Side::Server, Remote::Server)) => attrs.iter().all(remote_attr),
                 Some((Side::Client, Remote::Client)) => attrs.iter().all(client_attr),
                 _ => false,
             })
+}
+
+/// Whether the `@` options are `@was(Garden)` before a `saved struct` or a
+/// `tag struct`: its old name, which its saves or its tag keep.
+fn struct_was(attrs: &[tree::Attr], mods: &[tree::Name], decl: &DeclKind) -> bool {
+    matches!(decl, DeclKind::Struct { .. })
+        && matches!(mods, [m] if m.text == "saved" || m.text == "tag")
+        && attrs.iter().all(|a| a.name.text == "was")
 }
 
 /// An `@` option a server remote takes.
@@ -2679,8 +2688,9 @@ impl<'a> Checker<'a> {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
             };
-            if !attrs.is_empty() {
-                continue; // named as planned when the statement is reached
+            // Named as planned or misplaced when the statement is reached.
+            if !attrs.is_empty() && !struct_was(attrs, split_pub(mods).0, decl) {
+                continue;
             }
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
@@ -2737,6 +2747,7 @@ impl<'a> Checker<'a> {
                         tag,
                         children: None,
                         was: Vec::new(),
+                        kept_as: None,
                         entity,
                         params,
                         methods: Vec::new(),
@@ -2753,6 +2764,7 @@ impl<'a> Checker<'a> {
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    self.old_struct_name(sid, attrs);
                     structs.push((sid, members, name.span, m));
                     if !tagged && !asset && !supers.is_empty() {
                         supered.push((sid, supers, name.span, m));
@@ -2943,6 +2955,7 @@ impl<'a> Checker<'a> {
             self.p.enums[eid as usize].cases = cases;
             self.type_params.clear();
         }
+        self.kept_names();
         let mut saved = Vec::new();
         let mut renamed = Vec::new();
         let mut methods = Vec::new();
@@ -3182,6 +3195,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: Some(class),
             was: Vec::new(),
+            kept_as: None,
             entity: None,
             params: Vec::new(),
             methods: Vec::new(),
@@ -3225,6 +3239,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: None,
             was: vec![None, None],
+            kept_as: None,
             entity: None,
             params: Vec::new(),
             methods: Vec::new(),
@@ -4747,6 +4762,98 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `@was(Garden)` before a `saved struct` or a `tag struct`: the old
+    /// name, which stays its data store's or its tag's.
+    fn old_struct_name(&mut self, sid: StructId, attrs: &[tree::Attr]) {
+        let def = &self.p.structs[sid as usize];
+        let (what, kept) = if def.saved {
+            ("saved struct", "its players' saves")
+        } else {
+            ("tag struct", "the Instances tagged with it")
+        };
+        let own = def.name.clone();
+        for a in attrs {
+            if self.p.structs[sid as usize].kept_as.is_some() {
+                self.error(a.span, format!("a {what} takes one `@was`"));
+                continue;
+            }
+            let name = match a.args.as_deref() {
+                Some(
+                    [
+                        tree::Arg {
+                            name: None,
+                            value,
+                            spread: false,
+                        },
+                    ],
+                ) => match &self.tree.expr(*value).kind {
+                    tree::ExprKind::Name(n) => Some(n.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            match name {
+                Some(n) if n == own => self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        format!("`@was` names `{own}`'s old name, and `{own}` is its name now"),
+                    )
+                    .help(format!(
+                        "without `@was`, `{own}` keeps {kept} by its own name"
+                    )),
+                ),
+                Some(n) => self.p.structs[sid as usize].kept_as = Some((n, a.span)),
+                None => self.diags.push(
+                    Diagnostic::new(a.span, format!("`@was` takes the {what}'s old name")).help(
+                        format!("`@was(Garden)` before `{what} {own}` keeps {kept} under `Garden`"),
+                    ),
+                ),
+            }
+        }
+    }
+
+    /// No two saved structs keep their saves in one data store, and no two
+    /// tag structs one tag: a renamed one's old name is no other's.
+    fn kept_names(&mut self) {
+        let mut seen: HashMap<(bool, String), StructId> = HashMap::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            if (def.saved || def.tag.is_some()) && def.kept_as.is_none() {
+                seen.insert((def.saved, def.name.clone()), sid);
+            }
+        }
+        let mut by_old: HashMap<(bool, String), StructId> = HashMap::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            let Some((old, at)) = def.kept_as.clone() else {
+                continue;
+            };
+            let key = (def.saved, old.clone());
+            let other = seen.get(&key).or(by_old.get(&key)).copied();
+            if let Some(o) = other {
+                let (this, other) = (&def.name, &self.p.structs[o as usize].name);
+                let (msg, help) = if def.saved {
+                    (
+                        format!(
+                            "`{old}` is the data store of `{other}`, so `{this}` and `{other}` would share each player's save"
+                        ),
+                        "a saved struct's old name is one no other saved struct keeps its saves under",
+                    )
+                } else {
+                    (
+                        format!(
+                            "`{old}` is the tag of `{other}`, so `{this}` and `{other}` would be the same Instances"
+                        ),
+                        "a tag struct's old name is one no other tag struct is tagged with",
+                    )
+                };
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+                continue;
+            }
+            by_old.insert(key, sid);
+        }
+    }
+
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
@@ -6039,6 +6146,21 @@ impl<'a> Checker<'a> {
                         format!("`@{}` goes before a `{before} remote fn`", a.name.text),
                     )
                     .help(help),
+                );
+            }
+            // `@was` before anything but a saved or tag struct.
+            StmtKind::Decl { attrs, mods, decl }
+                if mods_built(split_pub(mods).0, decl)
+                    && !struct_was(&[], split_pub(mods).0, decl)
+                    && let Some(a) = attrs.iter().find(|a| a.name.text == "was") =>
+            {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "`@was` goes before a `saved struct` or a `tag struct`, or a field of one"
+                            .to_string(),
+                    )
+                    .help("it names an old name, which saves or tags still use"),
                 );
             }
             StmtKind::Decl { attrs, mods, .. } => {
@@ -11316,9 +11438,12 @@ impl<'a> Checker<'a> {
                                 .help("`==` tests a case that holds no values, such as `goal == .Walking`"),
                         );
                     }
+                } else if let Some(d) = self.never_same(op == B::Ne, (a, a_tree), (b, b_tree), span)
+                {
+                    self.diags.push(d);
                 }
                 let op = if op == B::Eq { BinOp::Eq } else { BinOp::Ne };
-                self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
+                self.compare(op, a, b, span)
             }
             B::Lt | B::Le | B::Gt | B::Ge => {
                 let a = self.expr(a, None);
@@ -11354,7 +11479,7 @@ impl<'a> Checker<'a> {
                     B::Gt => BinOp::Gt,
                     _ => BinOp::Ge,
                 };
-                self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
+                self.compare(op, a, b, span)
             }
             B::Range => {
                 self.diags.push(
@@ -11369,6 +11494,308 @@ impl<'a> Checker<'a> {
                 self.arith(op, a, b, span)
             }
         }
+    }
+
+    /// A comparison of two checked values. A map's or set's `len()` compared
+    /// with 0 asks whether it is empty, which needs no count of its keys.
+    fn compare(&mut self, op: BinOp, a: TExprId, b: TExprId, span: Span) -> TExprId {
+        let zero =
+            |c: &Self, x: TExprId| matches!(c.p.expr(x).kind, TExprKind::Number(n) if n == 0.0);
+        let counted = |c: &Self, x: TExprId| match c.p.expr(x).kind {
+            TExprKind::MapLen(m) => Some(m),
+            _ => None,
+        };
+        let empty = match (counted(self, a), counted(self, b), op) {
+            (Some(m), _, BinOp::Eq) if zero(self, b) => Some((m, true)),
+            (Some(m), _, BinOp::Ne | BinOp::Gt) if zero(self, b) => Some((m, false)),
+            (_, Some(m), BinOp::Eq) if zero(self, a) => Some((m, true)),
+            (_, Some(m), BinOp::Ne | BinOp::Lt) if zero(self, a) => Some((m, false)),
+            _ => None,
+        };
+        match empty {
+            Some((m, is)) => self.p.add(TExprKind::MapEmpty(m, is), BOOL, span),
+            None => self.p.add(TExprKind::Binary(op, a, b), BOOL, span),
+        }
+    }
+
+    /// `==` or `!=` with a list, map, set or plain struct made in place:
+    /// `[:]`, `Point(...)`, `copy()`. `==` asks whether two are the same one,
+    /// and nothing else is one just made, so `==` is always false.
+    fn never_same(
+        &self,
+        ne: bool,
+        (a, a_tree): (TExprId, ExprId),
+        (b, b_tree): (TExprId, ExprId),
+        span: Span,
+    ) -> Option<Diagnostic> {
+        let (made, kind, fresh, fresh_tree, other, other_tree) =
+            if let Some((made, kind)) = self.new_table(b, b_tree) {
+                (made, kind, b, b_tree, a, a_tree)
+            } else {
+                let (made, kind) = self.new_table(a, a_tree)?;
+                (made, kind, a, a_tree, b, b_tree)
+            };
+        let (sym, outcome, asks) = if ne {
+            ("!=", "true", "whether two are not the same")
+        } else {
+            ("==", "false", "whether two are the same")
+        };
+        let msg = format!("this is always {outcome}: {made}, and `{sym}` asks {asks} {kind}");
+        let mut d = Diagnostic::new(span, msg);
+        let both = self.new_table(other, other_tree).is_some();
+        let fix = if both {
+            None
+        } else {
+            self.same_fix(ne, other, other_tree, fresh, fresh_tree)
+        };
+        let help = match (&fix, self.p.types.get(self.p.expr(fresh).ty)) {
+            (Some(fix), _) if self.is_empty_made(fresh) => {
+                let maybe = self.p.types.is_optional(self.p.expr(other).ty);
+                match (ne, maybe) {
+                    (false, _) => format!("to ask whether it is empty: `{fix}`"),
+                    (true, false) => format!("to ask whether it holds anything: `{fix}`"),
+                    (true, true) => format!("to ask whether it isn't an empty one: `{fix}`"),
+                }
+            }
+            (Some(fix), Ty::List(_)) => format!("to compare the items: `{fix}`"),
+            (Some(fix), Ty::Map(..)) => format!("to compare the entries: `{fix}`"),
+            (Some(fix), Ty::Set(_)) => format!("to compare the values: `{fix}`"),
+            (Some(fix), _) => format!("to compare the fields: `{fix}`"),
+            (None, Ty::List(_)) => "compare its `len()` and each item you mean".to_string(),
+            (None, Ty::Map(..)) => "compare its `len()` and each entry you mean".to_string(),
+            (None, Ty::Set(_)) => {
+                "compare its `len()` and ask `has` of each value you mean".to_string()
+            }
+            (None, Ty::Struct(sid, _)) if self.could_be_value(*sid) => format!(
+                "compare the fields you mean, or make `{kind}` a `value struct`, whose `==` compares values"
+            ),
+            (None, _) => "compare the fields you mean".to_string(),
+        };
+        d = d.help(help);
+        if let Some(text) = fix {
+            d = d.fix(Fix::Replace {
+                title: format!("Change to `{text}`"),
+                span,
+                text,
+            });
+        }
+        Some(d)
+    }
+
+    /// `list.contains(x)` or `set.has(x)` with a list, map, set or plain
+    /// struct made in place, which nothing held is.
+    fn never_held(&self, method: &str, v: TExprId, tree: ExprId, span: Span) -> Option<Diagnostic> {
+        let (made, kind) = self.new_table(v, tree)?;
+        let what = if method == "has" {
+            "a value"
+        } else {
+            "an item"
+        };
+        let msg = format!(
+            "this is always false: {made}, and `{method}` asks for {what} that is the same {kind}"
+        );
+        let value = match self.p.types.get(self.p.expr(v).ty) {
+            Ty::Struct(sid, _) => self.could_be_value(*sid),
+            _ => false,
+        };
+        let help = match (method, value) {
+            ("has", true) => {
+                format!("make `{kind}` a `value struct`, which a set holds by its values")
+            }
+            ("has", false) => {
+                format!("a set holds a {kind} as the one it is, never by what it holds")
+            }
+            (_, true) => format!(
+                "find it by what it holds with `find(|item| ...)`, or make `{kind}` a `value struct`, whose `==` compares values"
+            ),
+            _ => "find it by what it holds with `find(|item| ...)`".to_string(),
+        };
+        Some(Diagnostic::new(span, msg).help(help))
+    }
+
+    /// A list, map, set or plain struct made here, which nothing else is:
+    /// what made it, as a message says it, and what it is (`map`, `Point`).
+    fn new_table(&self, e: TExprId, tree: ExprId) -> Option<(String, String)> {
+        let kind = match self.p.types.get(self.p.expr(e).ty) {
+            Ty::List(_) => "list".to_string(),
+            Ty::Map(..) => "map".to_string(),
+            Ty::Set(_) => "set".to_string(),
+            Ty::Struct(sid, _) => {
+                let def = &self.p.structs[*sid as usize];
+                if def.value || def.entity.is_some() {
+                    return None;
+                }
+                def.name.clone()
+            }
+            _ => return None,
+        };
+        let text = self.text_of(tree);
+        let short = text.chars().count() <= 24;
+        let what = match &self.p.expr(e).kind {
+            TExprKind::NewList(_) | TExprKind::NewMap(_) | TExprKind::NewSet(_) if !short => {
+                return Some((format!("the {kind} written here is a new one"), kind));
+            }
+            TExprKind::NewList(_) | TExprKind::NewMap(_) | TExprKind::NewSet(_) => {
+                format!("`{text}`")
+            }
+            TExprKind::NewStruct(..) => format!("`{kind}(...)`"),
+            TExprKind::Static(f, _) if f == "table.clone" => "`copy()`".to_string(),
+            TExprKind::ListFn(ListFn::Filter, ..) => "`filter`".to_string(),
+            TExprKind::ListFn(ListFn::Map, ..) => "`map`".to_string(),
+            TExprKind::Builtin(Builtin::SubList, _) => "`list[a..b]`".to_string(),
+            _ => return None,
+        };
+        Some((format!("{what} makes a new {kind}"), kind))
+    }
+
+    /// Whether a plain struct could be a `value struct`: every field holds
+    /// a value that never changes itself.
+    fn could_be_value(&self, sid: StructId) -> bool {
+        let def = &self.p.structs[sid as usize];
+        !def.saved
+            && !def.per_player
+            && !def.asset
+            && def.tag.is_none()
+            && def.children.is_none()
+            && def.input.is_none()
+            && def.params.is_empty()
+            && def.fields.iter().all(|(_, t, _)| self.fixed_value(*t))
+    }
+
+    /// Whether this is an empty list, map or set written out: `[]`, `[:]`,
+    /// `Set([])`.
+    fn is_empty_made(&self, e: TExprId) -> bool {
+        match &self.p.expr(e).kind {
+            TExprKind::NewList(items) => items.is_empty(),
+            TExprKind::NewMap(entries) => entries.is_empty(),
+            TExprKind::NewSet(list) => self.is_empty_made(*list),
+            _ => false,
+        }
+    }
+
+    /// The comparison meant by `==` with a list, map, set or struct made in
+    /// place: `carried.len() == 0`, `spot.x == 1 and spot.y == 2`; `None`
+    /// when it would be long, or what it holds isn't compared by value.
+    fn same_fix(
+        &self,
+        ne: bool,
+        other: TExprId,
+        other_tree: ExprId,
+        fresh: TExprId,
+        fresh_tree: ExprId,
+    ) -> Option<String> {
+        let t = &self.p.types;
+        let oty = self.p.expr(other).ty;
+        let text = self.text_of(other_tree);
+        let at = if self.postfix(other_tree) {
+            text
+        } else {
+            format!("({text})")
+        };
+        if self.is_empty_made(fresh) {
+            return Some(match (t.is_optional(oty), ne) {
+                (false, false) => format!("{at}.len() == 0"),
+                (false, true) => format!("{at}.len() > 0"),
+                (true, false) => format!("{at}?.len() == 0"),
+                (true, true) => format!("{at}?.len() != 0"),
+            });
+        }
+        // Each part reads it again, so it must be a name or a field.
+        if t.is_optional(oty) || !self.is_place(other_tree) {
+            return None;
+        }
+        let by_value = |ty: TypeId| self.shown(ty);
+        let mut parts = Vec::new();
+        match (
+            &self.tree.expr(fresh_tree).kind,
+            t.get(t.strip_optional(oty)),
+        ) {
+            (ExprKind::List(items), Ty::List(item)) if by_value(*item) => {
+                parts.push(format!("{at}.len() == {}", items.len()));
+                for (i, x) in items.iter().enumerate() {
+                    parts.push(format!("{at}[{}] == {}", i + 1, self.operand(*x)));
+                }
+            }
+            (ExprKind::Map(entries), Ty::Map(_, value)) if by_value(*value) => {
+                parts.push(format!("{at}.len() == {}", entries.len()));
+                for (k, v) in entries {
+                    let k = self.text_of(*k);
+                    parts.push(format!("{at}[{k}] == {}", self.operand(*v)));
+                }
+            }
+            (ExprKind::Call(_, args), Ty::Set(item)) if by_value(*item) => {
+                let [arg] = args.as_slice() else {
+                    return None;
+                };
+                let ExprKind::List(items) = &self.tree.expr(arg.value).kind else {
+                    return None;
+                };
+                let mut each: Vec<String> = Vec::new();
+                for x in items {
+                    let x = self.text_of(*x);
+                    if !each.contains(&x) {
+                        each.push(x);
+                    }
+                }
+                parts.push(format!("{at}.len() == {}", each.len()));
+                parts.extend(each.iter().map(|x| format!("{at}.has({x})")));
+            }
+            (ExprKind::Call(_, args), Ty::Struct(sid, _)) => {
+                let def = &self.p.structs[*sid as usize];
+                if args.len() != def.fields.len() {
+                    return None;
+                }
+                for a in args {
+                    let name = a.name.as_ref()?;
+                    let (_, ty, _) = def.fields.iter().find(|(n, _, _)| *n == name.text)?;
+                    if !by_value(*ty) {
+                        return None;
+                    }
+                    parts.push(format!("{at}.{} == {}", name.text, self.operand(a.value)));
+                }
+            }
+            _ => return None,
+        }
+        let all = parts.join(" and ");
+        let fix = if ne { format!("not ({all})") } else { all };
+        (parts.len() <= 5 && fix.chars().count() <= 90).then_some(fix)
+    }
+
+    /// Whether an expression is a name or a field of one, which reads the
+    /// same each time.
+    fn is_place(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Name(_) | ExprKind::SelfValue => true,
+            ExprKind::Field(o, _) => self.is_place(*o),
+            _ => false,
+        }
+    }
+
+    /// An expression's text, in parentheses when it would not stay whole
+    /// on the right of `==`.
+    fn operand(&self, e: ExprId) -> String {
+        let text = self.text_of(e);
+        let loose = match &self.tree.expr(e).kind {
+            ExprKind::Binary(op, ..) => matches!(
+                op,
+                tree::BinOp::Coalesce
+                    | tree::BinOp::Or
+                    | tree::BinOp::And
+                    | tree::BinOp::Eq
+                    | tree::BinOp::Ne
+                    | tree::BinOp::Lt
+                    | tree::BinOp::Le
+                    | tree::BinOp::Gt
+                    | tree::BinOp::Ge
+                    | tree::BinOp::Range
+            ),
+            ExprKind::Prefix(tree::PrefixOp::Not, _)
+            | ExprKind::If { .. }
+            | ExprKind::Match { .. }
+            | ExprKind::Closure { .. } => true,
+            _ => false,
+        };
+        if loose { format!("({text})") } else { text }
     }
 
     /// Arithmetic on two checked operands: numbers, strings joined with `+`,
@@ -14207,6 +14634,9 @@ impl<'a> Checker<'a> {
                     }
                     "contains" if arity(self, 1, "list.contains(value)") => {
                         let v = self.expr_to(args[0].value, t);
+                        if let Some(d) = self.never_held("contains", v, args[0].value, span) {
+                            self.diags.push(d);
+                        }
                         self.p.add(TExprKind::Contains(o, v), BOOL, span)
                     }
                     "pop" if arity(self, 0, "list.pop()") => {
@@ -14878,6 +15308,9 @@ impl<'a> Checker<'a> {
             }
             "has" => {
                 let v = self.expr_to(args[0].value, t);
+                if let Some(d) = self.never_held("has", v, args[0].value, span) {
+                    self.diags.push(d);
+                }
                 let held = self.p.types.optional(BOOL);
                 let read = self.p.add(TExprKind::Index(o, v), held, span);
                 let nil = self.p.add(TExprKind::Nil, NIL, span);

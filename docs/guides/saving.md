@@ -29,6 +29,14 @@ A `saved struct` loads when the player joins, and is saved:
 
 While one server holds a player's save, no other loads it. A second server waits for the first to let go, and takes it over after 30 seconds. A failed call is tried again, backing off.
 
+In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`. A playtest loads and writes its own saves, as a live server does, and never touches a live player's. Studio needs access to data stores, which Roblox leaves off; without it the Output says, once:
+
+```text
+Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept
+```
+
+`rivet data … --studio` reads and changes the saves Studio keeps.
+
 ## Using it
 
 `Garden.of(player)` gives the player's save once it has loaded, so it is a `Garden?`:
@@ -89,16 +97,21 @@ Games change, and old saves must still load.
 - **A value that no longer fits** its field, after the type changed, loads as the default.
 - **A map to `bool` that became a set** loads as a set of the keys that were `true`, and **a list that became a set** as a set of its items. A set is saved as the map it is in Luau, each value a key to `true`.
 - **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
-- **A renamed field** loads from its old name with `@was(old)`:
+- **A renamed field** loads from its old name with `@was(old)`, and **a renamed struct** keeps its saves with `@was(old)` above it:
 
 ```rivet,new
+@was(Plot)
 saved struct Garden {
     @was(gold)
     coins: int = 40
 }
 ```
 
-The editor's rename adds `@was` for you when you rename a saved field.
+A saved struct's saves are in the data store of its name, and a renamed one's stay in the store of its old name, `Plot`. Nothing is moved, so servers still on the game before the rename and those after it share one store, and a player who comes back a year later still has their save.
+
+Each build writes the game's saves.lock, which names every saved struct's data store. A store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, not after every player starts fresh. To let a store's saves go, take its line out of saves.lock ([the file](../reference/project.md#saveslock)).
+
+The editor's rename adds `@was` for you when you rename a saved field or a saved struct.
 
 ## Robux purchases
 
@@ -236,6 +249,13 @@ A field and its new value, written in Rivet, changes the save. The value is chec
 $ rivet data my-game 126266032320624 Garden 9101 coins = 12
 $ rivet data my-game 126266032320624 Garden 9101 coins = 2.5
 `coins: int`, but this is not a whole number
+```
+
+With `--studio`, it reads and changes the save Studio's playtests keep instead:
+
+```text
+$ rivet data my-game 126266032320624 Garden 9101 --studio
+player 9101 has no saved Garden in Studio: the game gives them a fresh one when they join
 ```
 
 It runs a Luau execution task on a server of the place, so the Open Cloud key needs that place's `universe.place.luau-execution-session` permission, as `rivet test --roblox` does.
