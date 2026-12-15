@@ -1,0 +1,45 @@
+let suffixes = [
+    "k", "M", "B", "T", "qd", "Qn", "sx", "Sp", "O", "N", "de", "Ud", "DD", "tdD", "qdD", "QnD",
+    "sxD", "SpD", "OcD", "NvD", "Vgn", "UVg", "DVg", "TVg", "qtV", "QnV", "SeV", "SPG", "OVG",
+    "NVG", "TGN", "UTG", "DTG", "tsTG", "qtTG", "QnTG", "ssTG", "SpTG", "OcTG", "NoTG", "QdDR",
+    "uQDR", "dQDR", "tQDR", "qdQDR", "QnQDR", "sxQDR", "SpQDR", "OQDDr", "NQDDr", "qQGNT",
+    "uQGNT", "dQGNT", "tQGNT", "qdQGNT", "QnQGNT", "sxQGNT", "SpQGNT", "OQQGNT", "NQQGNT",
+    "SXGNTL",
+]
+
+-- A number as Miner's Haven shows it: three or four figures and a suffix, `1.5k`, `10.0DD`.
+pub fn short(amount: number) -> string {
+    let sign = if amount < 0 { "-" } else { "" }
+    let size = math.abs(amount)
+
+    for i in 1..suffixes.len() {
+        if size < 10 ^ (3 * i) {
+            let text = "{size / 10 ^ (3 * (i - 1))}"
+            let figures = if string.sub(text, 4, 4) == "." { 3 } else { 4 }
+            let suffix = if i > 1 { suffixes[i - 1] } else { "" }
+            return "{sign}{string.sub(text, 1, figures)}{suffix}"
+        }
+    }
+
+    "{sign}{math.floor(size)}"
+}
+
+-- Money as the game shows it: `$1.5k`, or `(-$20)` when it is owed.
+pub fn money(amount: number) -> string {
+    if amount < 0 {
+        "(-${short(math.abs(amount))})"
+    } else {
+        "${short(amount)}"
+    }
+}
+
+test("money reads as the original's MoneyLib.HandleMoney") {
+    expect(money(0) == "$0")
+    expect(money(999) == "$999")
+    expect(money(1500) == "$1.5k")
+    expect(money(2.5e6) == "$2.5M")
+    expect(money(1e15) == "$1qd")
+    expect(money(1e40) == "$10.0DD")
+    expect(money(7.77e100) == "$77.7DTG")
+    expect(money(-20) == "(-$20)")
+}
