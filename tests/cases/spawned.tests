@@ -1,0 +1,5 @@
+ok    a life ends at death, and its regen stops in the dead body
+ok    a new life starts at each spawn, and the last ends at a reload
+ok    a life ends when its player leaves, and one with no body has none
+ok    an `on` that starts later runs for each life now, and ends with its lifetime
+4 tests: 4 passed, 0 failed

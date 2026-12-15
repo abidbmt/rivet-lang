@@ -7871,7 +7871,10 @@ impl<'a> Checker<'a> {
                             self.error(field.span, format!("`{}` is not a property", field.text));
                             return;
                         }
-                        None if zone_member(c, &field.text) || game_member(c, &field.text) => {
+                        None if zone_member(c, &field.text)
+                            || game_member(c, &field.text)
+                            || life_member(c, &field.text) =>
+                        {
                             self.error(
                                 field.span,
                                 format!("`{}` can be read but not set", field.text),
@@ -9352,7 +9355,9 @@ impl<'a> Checker<'a> {
                 true
             }
             TExprKind::Fn(f) => self.p.fns[*f as usize].event,
-            TExprKind::Static(path, _) => path == "rivet_game_entered",
+            TExprKind::Static(path, _) => {
+                path == "rivet_game_entered" || path == "rivet_live.spawned"
+            }
             _ => false,
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
@@ -11340,6 +11345,14 @@ impl<'a> Checker<'a> {
                 let ty = self.p.types.optional(ty);
                 return self.p.add(TExprKind::AsKids(f, sid), ty, span);
             }
+            // `player.life`: the life of their character now, nil while
+            // they have none living (`runtime::lives`).
+            if life_member(c, &field.text) {
+                let ty = self.p.types.optional(LIFETIME);
+                return self
+                    .p
+                    .add(TExprKind::Static("rivet_live.of".into(), vec![o]), ty, span);
+            }
             if api.member(c as usize, &field.text).is_none() {
                 let sid = self.roblox_kids("Player");
                 let def = &self.p.structs[sid as usize];
@@ -13207,13 +13220,29 @@ impl<'a> Checker<'a> {
 
     /// `Players.entered`, the event a player coming into the game fires once
     /// they can play (`Presence` is `Connected`: loaded, past any pre-roll
-    /// ad), with a `Lifetime` that ends when they leave; and
-    /// `Players.playing`, who can play now (`runtime::PLAYING`).
+    /// ad), with a `Lifetime` that ends when they leave; `Players.spawned`,
+    /// the event each life of such a player's character fires, with the
+    /// character and a `Lifetime` that ends at its death, its removal or
+    /// the player's leaving; and `Players.playing`, who can play now
+    /// (`runtime::playing`).
     fn game_field(&mut self, field: &tree::Name, span: Span) -> TExprId {
         let player = self
             .p
             .types
             .add(Ty::Class(api().class("Player").unwrap() as u32));
+        if field.text == "spawned" {
+            let sid = self.roblox_kids("Character");
+            let character = self.p.types.add(Ty::Kids(sid));
+            let ty = self
+                .p
+                .types
+                .add(Ty::Signal(vec![player, character, LIFETIME], false));
+            return self.p.add(
+                TExprKind::Static("rivet_live.spawned".into(), Vec::new()),
+                ty,
+                span,
+            );
+        }
         if field.text == "entered" {
             let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
             return self.p.add(
@@ -18022,12 +18051,22 @@ pub(crate) fn zone_member(class: u32, name: &str) -> bool {
         && api.member(class as usize, name).is_none()
 }
 
-/// Whether `name` is one of Rivet's own members of `Players`, `entered` and
-/// `playing`, which Roblox's class has no member of that name for.
+/// Whether `name` is one of Rivet's own members of `Players`, `entered`,
+/// `spawned` and `playing`, which Roblox's class has no member of that name
+/// for.
 pub(crate) fn game_member(class: u32, name: &str) -> bool {
     let api = api();
-    matches!(name, "entered" | "playing")
+    matches!(name, "entered" | "spawned" | "playing")
         && api.is_a(class as usize, api.class("Players").unwrap())
+        && api.member(class as usize, name).is_none()
+}
+
+/// Whether `name` is Rivet's own `player.life`, the life of the player's
+/// character now, which Roblox's `Player` has no member of that name for.
+pub(crate) fn life_member(class: u32, name: &str) -> bool {
+    let api = api();
+    name == "life"
+        && api.is_a(class as usize, api.class("Player").unwrap())
         && api.member(class as usize, name).is_none()
 }
 
