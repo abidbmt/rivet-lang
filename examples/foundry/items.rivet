@@ -1,0 +1,619 @@
+use rules.{Kind, Hand, Slot, GRAVITY, GRAB_REACH, SLOT_REACH, SUPPORT_REACH, THROW_SPEED, two_hands, follow, point_gap, coins_text}
+use look.{item_model}
+use body.{Body, Fighter, Smith, wears_headset, hand_of, hand_speed, held_folder, hands_folder, buzz}
+use rivet.hits.{ray}
+use rivet.note.{tell}
+
+-- Where a thing is: lying about, in a hand, on someone's body, or in the air.
+pub enum Place {
+    Loose
+    Held
+    Stowed
+    Flying
+}
+
+-- Anything a hand can take. Every client sees who holds it, by their UserId, and how, and a
+-- gun's rounds.
+pub tag struct Item: Model {
+    kind: Kind = .Scrap
+    place: Place = .Loose
+    holder_id: int = 0
+    hand: Hand = .Right
+    both: bool = false
+    slot: Slot = .LeftHip
+    rounds: int = 0
+    loaded: bool = false
+    chambered: bool = false
+}
+
+-- A place on the rack: grip it for a weapon of its kind, bought the first time.
+pub tag struct RackSpot: Part {
+    kind: Kind = .Sword
+}
+
+-- What a hand holds: an item by its grip, where in the hand; another by its foregrip or pommel,
+-- while the other hand has its grip; or a gun's slide, pulled from where the pull began.
+pub struct Grasp {
+    item: Item? = nil
+    offset: CFrame = CFrame()
+    support: Item? = nil
+    slide: Item? = nil
+    slide_from: number = 0
+    racked: bool = false
+
+    fn empty(self) -> bool {
+        self.item == nil and self.support == nil and self.slide == nil
+    }
+}
+
+-- What each player's hands hold, and the last weapon of each kind the rack gave them.
+player struct Grasps {
+    left: Grasp = Grasp()
+    right: Grasp = Grasp()
+    given: [Kind: Item] = [:]
+}
+
+let holders: [Item: Player] = [:]
+let flights: [Item: Vector3] = [:]
+let dropped_at: [Item: number] = [:]
+
+-- Whether the rack sells now: between waves.
+pub var shop_open = true    -- set by the waves
+
+-- Who holds an item, in a hand or on their body.
+pub fn holder_of(item: Item) -> Player? {
+    holders[item]
+}
+
+fn set_holder(item: Item, player: Player?) {
+    if let who = player {
+        holders[item] = who
+        item.holder_id = who.UserId
+    } else {
+        holders.remove(item)
+        item.holder_id = 0
+    }
+}
+
+pub fn grasp_of(player: Player, hand: Hand) -> Grasp? {
+    let pair = Grasps.of(player) ?? return nil
+    if hand == .Left { pair.left } else { pair.right }
+}
+
+pub fn held(player: Player, hand: Hand) -> Item? {
+    grasp_of(player, hand)?.item
+}
+
+-- A new thing, a gun loaded with a round in its chamber, a magazine full.
+pub fn make_item(kind: Kind, at: CFrame) -> Item {
+    let model = item_model(kind)
+    model.PivotTo(at)
+    model.Parent = workspace
+
+    Item.add(
+        model,
+        kind: kind,
+        rounds: kind.rounds(),
+        loaded: kind.is_gun(),
+        chambered: kind.is_gun(),
+    )
+}
+
+pub fn root_of(player: Player) -> CFrame? {
+    let character = player.Character ?? return nil
+    let root = character.FindFirstChild("HumanoidRootPart") as? BasePart ?? return nil
+    root.CFrame
+}
+
+pub fn slot_at(player: Player, slot: Slot) -> CFrame? {
+    let root = root_of(player) ?? return nil
+    root * slot.spot()
+}
+
+-- Where the chest pouch is, which gives a magazine for the gun in the other hand.
+pub fn pouch_at(player: Player) -> Vector3? {
+    let root = root_of(player) ?? return nil
+    root * Vector3(0, 1.1, -0.7)
+}
+
+pub fn stowed(player: Player, slot: Slot) -> Item? {
+    for item in Item {
+        if item.place == .Stowed and holders[item] == player and item.slot == slot {
+            return item
+        }
+    }
+
+    nil
+}
+
+-- A point of an item, in the world.
+pub fn point_on(item: Item, local: Vector3) -> Vector3 {
+    item.GetPivot() * local
+}
+
+-- Where a held item goes this step: its grip in the hand, pointed by the other hand on it.
+pub fn held_frame(item: Item) -> CFrame? {
+    let player = holders[item] ?? return nil
+    let grasp = grasp_of(player, item.hand) ?? return nil
+    let main = hand_of(player, item.hand) * grasp.offset
+
+    if item.both {
+        return two_hands(item.kind, main, hand_of(player, item.hand.other()).Position)
+    }
+
+    main
+}
+
+fn take(player: Player, hand: Hand, item: Item, offset: CFrame) {
+    let grasp = grasp_of(player, hand) ?? return
+    grasp.item = item
+    grasp.offset = offset
+    item.place = .Held
+    set_holder(item, player)
+    item.hand = hand
+    item.both = false
+    item.Parent = held_folder
+    flights.remove(item)
+    dropped_at.remove(item)
+    buzz(player, hand, 0.3)
+}
+
+-- A weapon from the rack: the player's own, or bought now if they have the coins and the rack
+-- sells. One of each kind from the rack at a time: the last one goes, if it lies about.
+fn from_rack(player: Player, hand: Hand, kind: Kind, at: CFrame) {
+    let smith = Smith.of(player) ?? return
+    let mine = (Grasps.of(player) ?? return).given
+
+    if not smith.owned.has(kind) {
+        if not shop_open {
+            tell(player, "The rack sells between waves")
+            return
+        }
+
+        if smith.coins < kind.price() {
+            tell(player, "The {kind.name()} costs {coins_text(kind.price())}")
+            buzz(player, hand, 0.1)
+            return
+        }
+
+        smith.coins -= kind.price()
+        smith.owned.add(kind)
+        tell(player, "Bought the {kind.name()}")
+    }
+
+    if let last = mine[kind] {
+        if last.Parent != nil and (last.place == .Held or last.place == .Stowed) and holders[last] == player {
+            tell(player, "You have the {kind.name()} already")
+            return
+        }
+
+        last.Destroy()
+    }
+
+    let item = make_item(kind, at)
+    mine[kind] = item
+    take(player, hand, item, CFrame())
+}
+
+fn rack_at(at: Vector3) -> Kind? {
+    for spot in RackSpot {
+        if (spot.Position - at).Magnitude <= 1.4 {
+            return spot.kind
+        }
+    }
+
+    nil
+}
+
+-- The loose thing nearest the hand: by its grip, or anywhere on a piece of scrap. Without a
+-- headset, the hand can't reach the floor, so it takes what the player looks at, within 10 studs.
+fn nearest_loose(player: Player, at: CFrame, far: bool) -> Item? {
+    var best: Item? = nil
+    var best_gap = GRAB_REACH
+    let head = Body.of(player).head.Position
+
+    for item in Item {
+        if item.place != .Loose {
+            continue
+        }
+
+        let grip = item.GetPivot().Position
+
+        let gap = if far {
+            let along = (at.Position - head).Unit * 10
+            point_gap(grip, head, head + along) - 0.6
+        } else if item.kind == .Scrap {
+            (grip - at.Position).Magnitude - 0.8
+        } else {
+            (grip - at.Position).Magnitude
+        }
+
+        if gap <= best_gap {
+            best = item
+            best_gap = gap
+        }
+    }
+
+    best
+}
+
+pub fn grab(player: Player, hand: Hand) {
+    let fighter = Fighter.of(player) ?? return
+    let grasp = grasp_of(player, hand) ?? return
+    let other = grasp_of(player, hand.other()) ?? return
+
+    if fighter.down or not grasp.empty() {
+        return
+    }
+
+    let at = hand_of(player, hand)
+
+    -- The gun in the other hand: its slide, its foregrip, or a magazine from the pouch for it.
+    if let gun = other.item {
+        if gun.kind.is_gun() and (point_on(gun, gun.kind.slide()) - at.Position).Magnitude <= SUPPORT_REACH {
+            grasp.slide = gun
+            grasp.slide_from = (gun.GetPivot().Inverse() * at.Position).Z
+            grasp.racked = false
+            buzz(player, hand, 0.2)
+            return
+        }
+
+        if let support = gun.kind.support() {
+            if not gun.both and (point_on(gun, support) - at.Position).Magnitude <= SUPPORT_REACH {
+                grasp.support = gun
+                gun.both = true
+                buzz(player, hand, 0.2)
+                return
+            }
+        }
+
+        if let magazine = gun.kind.magazine() {
+            let pouch = pouch_at(player) ?? return
+
+            if (pouch - at.Position).Magnitude <= SLOT_REACH {
+                take(player, hand, make_item(magazine, at), CFrame())
+                return
+            }
+        }
+    }
+
+    -- A slot on the body.
+    for slot in Slot.all() {
+        let item = stowed(player, slot) ?? continue
+        let spot = slot_at(player, slot) ?? continue
+
+        if (spot.Position - at.Position).Magnitude <= SLOT_REACH {
+            take(player, hand, item, CFrame())
+            return
+        }
+    }
+
+    if let kind = rack_at(at.Position) {
+        from_rack(player, hand, kind, at)
+        return
+    }
+
+    if let item = nearest_loose(player, at, not fighter.headset) {
+        let offset = if item.kind == .Scrap { at.Inverse() * item.GetPivot() } else { CFrame() }
+        take(player, hand, item, offset)
+        return
+    }
+
+    -- Without a headset a hand can't reach its hip: a grip with nothing near draws what is there.
+    if not fighter.headset {
+        for slot in Slot.all() {
+            let item = stowed(player, slot) ?? continue
+            take(player, hand, item, CFrame())
+            return
+        }
+    }
+}
+
+-- Lets go: of a slide or a foregrip, or of what the hand holds, into a slot on the body it is
+-- near, to the floor, or thrown at the hand's speed.
+pub fn let_go(player: Player, hand: Hand) {
+    let fighter = Fighter.of(player) ?? return
+    let grasp = grasp_of(player, hand) ?? return
+    let other = grasp_of(player, hand.other()) ?? return
+
+    if grasp.slide != nil {
+        grasp.slide = nil
+        return
+    }
+
+    if let item = grasp.support {
+        grasp.support = nil
+        item.both = false
+        return
+    }
+
+    let item = grasp.item ?? return
+    grasp.item = nil
+    item.both = false
+
+    if other.support == item {
+        other.support = nil
+    }
+
+    if other.slide == item {
+        other.slide = nil
+    }
+
+    let at = hand_of(player, hand)
+    let speed = hand_speed(player, hand)
+    let thrown = speed.Magnitude >= THROW_SPEED
+
+    for slot in Slot.all() {
+        if not item.kind.fits(slot) or stowed(player, slot) != nil {
+            continue
+        }
+
+        let spot = slot_at(player, slot) ?? continue
+        let near = (spot.Position - at.Position).Magnitude <= SLOT_REACH
+
+        -- Without a headset, a hand put away holsters what it holds, unless it is thrown.
+        if near or (not fighter.headset and not thrown and not fighter.down) {
+            item.place = .Stowed
+            item.slot = slot
+            buzz(player, hand, 0.2)
+            return
+        }
+    }
+
+    launch(item, if thrown { speed * 1.3 } else { speed * 0.3 })
+}
+
+-- A thing leaves whatever held it and flies, from where it is, at a speed.
+pub fn launch(item: Item, speed: Vector3) {
+    item.place = .Flying
+    item.both = false
+    set_holder(item, nil)
+    item.Parent = workspace
+    flights[item] = speed
+}
+
+-- What a hand holds is used up: a magazine gone into a gun.
+pub fn use_up(player: Player, hand: Hand) {
+    let grasp = grasp_of(player, hand) ?? return
+    let item = grasp.item ?? return
+    grasp.item = nil
+    holders.remove(item)
+    item.Destroy()
+}
+
+-- Everything in a player's hands falls: they went down, or left.
+pub fn drop_all(player: Player) {
+    for hand in [Hand.Left, Hand.Right] {
+        let grasp = grasp_of(player, hand) ?? continue
+        grasp.slide = nil
+
+        if let item = grasp.support {
+            grasp.support = nil
+            item.both = false
+        }
+
+        if let item = grasp.item {
+            grasp.item = nil
+            launch(item, Vector3(0, 0, 0))
+        }
+    }
+}
+
+fn grip(player: Player, hand: Hand, down: bool) {
+    let fighter = Fighter.of(player) ?? return
+    let grasp = grasp_of(player, hand) ?? return
+
+    if fighter.headset {
+        if down { grab(player, hand) } else { let_go(player, hand) }
+    } else if down {
+        if grasp.empty() { grab(player, hand) } else { let_go(player, hand) }
+    }
+}
+
+on Body.grip_left.Pressed |player| {
+    grip(player, .Left, true)
+}
+
+on Body.grip_left.Released |player| {
+    grip(player, .Left, false)
+}
+
+on Body.grip_right.Pressed |player| {
+    grip(player, .Right, true)
+}
+
+on Body.grip_right.Released |player| {
+    grip(player, .Right, false)
+}
+
+on Players.entered |player, stay| {
+    on stay.ended {
+        drop_all(player)
+
+        for item in Item {
+            if holders[item] == player {
+                holders.remove(item)
+                item.Destroy()
+            }
+        }
+    }
+}
+
+-- How a thing lies where it landed: on its side, turned as it flew.
+fn lying(at: Vector3, normal: Vector3, was: CFrame) -> CFrame {
+    let look = Vector3(was.LookVector.X, 0, was.LookVector.Z)
+    let flat = if look.Magnitude < 0.1 { Vector3(0, 0, -1) } else { look.Unit }
+    let rest = at + normal * 0.25
+    CFrame.lookAt(rest, rest + flat)
+}
+
+fn fly(item: Item, speed: Vector3, dt: number) {
+    if item.Parent == nil {
+        flights.remove(item)
+        return
+    }
+
+    let was = item.GetPivot()
+    let now = speed + Vector3(0, -GRAVITY, 0) * dt
+    let to = was.Position + now * dt
+    let skip: [Instance] = [hands_folder, held_folder, item]
+
+    for other in Players.playing {
+        if let body = other.Character {
+            skip.push(body)
+        }
+    }
+
+    if let hit = ray(was.Position, to + now.Unit * 0.3, except: skip) {
+        item.PivotTo(lying(hit.at, hit.normal, was))
+        item.place = .Loose
+        flights.remove(item)
+        dropped_at[item] = os.clock()
+        return
+    }
+
+    if to.Y < -60 {
+        flights.remove(item)
+        item.Destroy()
+        return
+    }
+
+    item.PivotTo(was.Rotation + to)
+    flights[item] = now
+}
+
+-- Each step every held thing follows its hand, as fast as its weight lets it; every stowed thing
+-- rides on its body; every thrown or dropped thing flies.
+on RunService.Heartbeat |dt| {
+    for item in Item {
+        match item.place {
+            Held => {
+                let to = held_frame(item) ?? continue
+                item.PivotTo(follow(item.GetPivot(), to, item.kind.weight(), dt))
+            }
+            Stowed => {
+                let owner = holders[item] ?? continue
+                let spot = slot_at(owner, item.slot) ?? continue
+                item.PivotTo(spot)
+            }
+            Flying => {
+                let speed = flights[item] ?? Vector3(0, 0, 0)
+                fly(item, speed, dt)
+            }
+            Loose => {}
+        }
+    }
+}
+
+-- Magazines left about go after half a minute, and weapons after two.
+every(5) {
+    let now = os.clock()
+
+    for (item, at) in dropped_at {
+        let keep = if item.kind == .PistolMag or item.kind == .RifleMag { 30 } else { 120 }
+
+        if item.place == .Loose and item.kind != .Scrap and now - at > keep {
+            dropped_at.remove(item)
+            item.Destroy()
+        }
+    }
+}
+
+test("a sword comes to the hand that grips near it, and goes on the hip when let go") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let sword = make_item(.Sword, CFrame(1, 3.5, -2))
+    pose(ana, .RightHand, CFrame(1, 3.5, -2))
+    press(ana, .E)
+    await task.wait(0.1)
+    expect(sword.place == .Held)
+    expect(holder_of(sword) == ana and sword.hand == .Right)
+    expect((sword.GetPivot().Position - Vector3(1, 3.5, -2)).Magnitude < 0.2)
+    press(ana, .E)
+    await task.wait(0.1)
+    expect(sword.place == .Stowed and sword.slot == .LeftHip)
+}
+
+test("a thrown magazine flies at the hand's speed and lands") {
+    let floor = Part(Name: "Floor", Size: Vector3(200, 2, 200), CFrame: CFrame(0, -1, 0), Anchored: true, Parent: workspace)
+    let bo = await join("Bo", at: Vector3(0, 3, 0))
+    let magazine = make_item(.PistolMag, CFrame(0.5, 3.5, -2))
+    pose(bo, .LeftHand, CFrame(0.5, 3.5, -2))
+    press(bo, .Q)
+    await task.wait(0.1)
+    expect(magazine.place == .Held and magazine.hand == .Left)
+    pose(bo, .LeftHand, CFrame(0.5, 3.6, -2.6))
+    await task.wait(0.05)
+    pose(bo, .LeftHand, CFrame(0.5, 3.7, -3.2))
+    press(bo, .Q)
+    await task.wait(0.05)
+    expect(magazine.place == .Flying)
+    await task.wait(2)
+    expect(magazine.place == .Loose)
+    expect(magazine.GetPivot().Position.Z < -4)
+    expect(math.abs(magazine.GetPivot().Position.Y - 0.25) < 0.01)
+    floor.Destroy()
+}
+
+test("the rack sells a weapon between waves, once, and gives an owned one free") {
+    let ed = await join("Ed", at: Vector3(-7, 3, -55))
+    Smith.of(ed)!.coins = 100
+    pose(ed, .RightHand, CFrame(-7, 4.2, -58))
+    press(ed, .E)
+    await task.wait(0.1)
+    expect(held(ed, .Right)?.kind == .Axe)
+    expect(Smith.of(ed)!.coins == 40)
+    expect(Smith.of(ed)!.owned.has(.Axe))
+
+    let hal = await join("Hal", at: Vector3(-14, 3, -55))
+    pose(hal, .LeftHand, CFrame(-14, 4.2, -57.5))
+    press(hal, .Q)
+    await task.wait(0.1)
+    expect(held(hal, .Left)?.kind == .Sword)
+    expect(Smith.of(hal)!.coins == 0)
+
+    await leave(ed)
+    let back = await join("Ed")
+    expect(Smith.of(back)!.coins == 40)
+    expect(Smith.of(back)!.owned.has(.Axe))
+}
+
+test("in a headset, a hand on the foregrip points the rifle at it") {
+    let fay = await join("Fay", at: Vector3(0, 3, 0))
+    wears_headset(fay, true)
+    let rifle = make_item(.Rifle, CFrame(0.5, 3.8, -1.5))
+    pose(fay, .RightHand, CFrame(0.5, 3.8, -1.5))
+    hold(fay, .ButtonR1)
+    await task.wait(0.1)
+    pose(fay, .LeftHand, CFrame(0.5, 3.55, -3.2))
+    hold(fay, .ButtonL1)
+    await task.wait(0.1)
+    expect(rifle.both)
+    pose(fay, .LeftHand, CFrame(2.5, 3.8, -2.5))
+    await task.wait(0.5)
+    let look = rifle.GetPivot().LookVector
+    expect((look - Vector3(2, 0, -1).Unit).Magnitude < 0.05)
+
+    release(fay, .ButtonL1)
+    await task.wait(0.05)
+    expect(not rifle.both)
+    release(fay, .ButtonR1)
+    await task.wait(0.05)
+    expect(rifle.place == .Flying or rifle.place == .Loose)
+}
+
+test("in a headset, a pistol let go at the hip goes in its holster, and a grip there draws it") {
+    let gus = await join("Gus", at: Vector3(0, 3, 0))
+    wears_headset(gus, true)
+    let pistol = make_item(.Pistol, CFrame(1, 3.5, -1.5))
+    pose(gus, .RightHand, CFrame(1, 3.5, -1.5))
+    hold(gus, .ButtonR1)
+    await task.wait(0.1)
+    pose(gus, .RightHand, CFrame(1.1, 2.2, -0.2))
+    await task.wait(0.3)
+    release(gus, .ButtonR1)
+    await task.wait(0.05)
+    expect(pistol.place == .Stowed and pistol.slot == .RightHip)
+    hold(gus, .ButtonR1)
+    await task.wait(0.05)
+    expect(pistol.place == .Held)
+}

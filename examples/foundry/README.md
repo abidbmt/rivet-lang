@@ -87,3 +87,56 @@ numbers are in brackets). The game isn't picked to fit Rivet's forms.
   unsatisfying [19], and the same holds on Roblox.
 - Slow motion (Superhot, Blade and Sorcery): one player's time can't slow on a shared server.
 - Finger tracking: Roblox gives a hand's pose and its buttons, no fingers.
+
+## How it plays
+
+In a headset: squeeze a grip near something to take it, open the hand to drop it, or let go while
+swinging to throw it. Let go at a hip or over the shoulder to holster; grip there to draw. With a
+gun in one hand, the other grips the chest for a fresh magazine, brings it to the well, and pulls
+the slide back. The trigger fires; B or Y drops the magazine. The other hand on a rifle's foregrip
+or a sword's pommel holds it with both. Touch the brass button on the watch to recenter.
+
+Without a headset: E takes what you look at and puts it away again, Q does the same for the left
+hand, a click fires, R reloads, and moving the mouse fast swings what you hold. A gamepad and a
+phone have the same, on their own buttons.
+
+The rack on the north wall sells the axe (60 coins), the mace (120) and the rifle (200) between
+waves; the sword and pistol are free. Each automaton broken pays its breaker. Coins, weapons owned
+and the best wave are kept.
+
+## How the features were built
+
+Each feature above is in the game, with one change from the list: feature 2's hands stop at a wall
+by a ray from the head, not by forces on a physics body. A hand drawn by physics can't be tested off
+Roblox, and a ray stops it the same; the ghost still shows where the real hand is. Thrown and
+dropped things fly by the game's own steps for the same reason, and land where a ray meets the
+floor, so every test plays them.
+
+Pains it removes (plan.md's list): 4 (the automaton's mind and the wave's stage are state machines),
+11 and 16 (every pose a client sends is checked and pulled back to its reach, with no code in the
+game), 14 and 15 (the held-item math in rules.rivet runs on the server and on each client, and a pose
+read on the wrong side is a compile error), 18 (a player's hands go with them, `until stay`).
+
+It brought `@track` and `@reach` for heads and hands, and `vr:` for a headset's buttons
+([decision](../../decisions/2026-12-15-1520-heads-and-hands-are-input.md)).
+
+`rivet check` reads it in 0.05 s and `rivet build` writes it in 0.2 s (release build, the cloud
+container, 15 December). A client sends its hands at most 20 times a second, and only while one
+moves.
+
+About 2,840 lines of Rivet, in twelve files:
+
+| File | What it holds |
+|---|---|
+| [rules.rivet](rules.rivet) | What can be held and how, the automatons, slots, blows, blocks, waves, and their 12 tests |
+| [look.rivet](look.rivet) | Colours, and what each weapon and automaton looks like |
+| [sounds.rivet](sounds.rivet) | The shots, the magazine, the swish, the hit, the clang and the wreck |
+| [body.rivet](body.rivet) | The input struct `Body`: head, hands and buttons; `Fighter` and the saved `Smith`; each hand's speed, the hands every other player sees, and the buzz in a controller |
+| [items.rivet](items.rivet) | The tag struct `Item`; taking, holding, holstering, throwing and flying; the pouch and the rack |
+| [guns.rivet](guns.rivet) | Firing, the magazine out and in, the slide, reloading without a headset |
+| [melee.rivet](melee.rivet) | A blade swept through what lies in its path, and the damage by its speed |
+| [foes.rivet](foes.rivet) | The automatons, their minds, blows and bolts; blocking and knocking back; a player going down |
+| [waves.rivet](waves.rivet) | The break, the wave and the loss, the `synced var stage` |
+| [hall.rivet](hall.rivet) | The foundry: walls, furnaces, the rack, the doors, the balcony |
+| [hands.rivet](hands.rivet) | Each client's own hands, ghosts and held things at the frame rate, the recoil, and the watch |
+| [main.rivet](main.rivet) | The start |

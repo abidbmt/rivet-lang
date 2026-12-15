@@ -1,6 +1,53 @@
 {
   "games": [
     {
+      "game": "foundry",
+      "title": "Large game: Foundry",
+      "about": "A dead foundry at night, in VR. Up to eight players hold the floor against waves of scrap automatons, with a sword, an axe, a mace, a pistol and a rifle taken from the rack. Grip to take a weapon, let go at the hip to holster it, drop a magazine and push a fresh one in by hand, pull the slide, swing hard, block a blow with a blade, and knock a gunner's bolt back at it. Without a headset it is the same game: the right hand is where the player aims, E grabs and puts away, and a click fires.",
+      "beside": [
+        {
+          "title": "Heads and hands",
+          "file": "body.rivet",
+          "line": 7,
+          "note": "Each hand is a field of the input struct, with how far it may be from the head. The server reads `Body.of(player).right`: checked, pulled back to its reach, and sent before each press, so a trigger fires from where the hand was. Without a headset Rivet puts the hands where the player aims. By hand, each game sends its own CFrames, and the server takes what comes:",
+          "rivet": "pub input struct Body {\n    @track(.Head)\n    @reach(3)\n    head: CFrame\n\n    @track(.LeftHand)\n    @reach(4)\n    left: CFrame\n\n    @track(.RightHand)\n    @reach(4)\n    right: CFrame\n\n    @keys(.Q, .ButtonL1, touch: \"Left hand\")\n    grip_left: bool\n\n    @keys(.E, .ButtonR1, touch: \"Grab\")\n    grip_right: bool\n\n    @keys(.F, .ButtonL2, touch: nil)\n    trigger_left: bool\n\n    @keys(.MouseLeftButton, .ButtonR2, touch: \"Fire\")\n    trigger_right: bool\n\n    @keys(.H, .DPadLeft, vr: .ButtonY, touch: nil)\n    eject_left: bool\n\n    @keys(.G, .DPadRight, vr: .ButtonB, touch: nil)\n    eject_right: bool\n\n    @keys(.R, .ButtonX, vr: nil, touch: \"Reload\")\n    reload: bool\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- client\nRunService.RenderStepped:Connect(function()\n\tlocal camera = workspace.CurrentCamera\n\tlocal head = VRService:GetUserCFrame(Enum.UserCFrame.Head)\n\tlocal right = VRService:GetUserCFrame(Enum.UserCFrame.RightHand)\n\tlocal scale = camera.HeadScale\n\tHands:FireServer(\n\t\tcamera.CFrame * (head.Rotation + head.Position * scale),\n\t\tcamera.CFrame * (right.Rotation + right.Position * scale)\n\t)\nend)\n\n-- server\nlocal poses = {}\nHands.OnServerEvent:Connect(function(player, head, right)\n\tif typeof(head) ~= \"CFrame\" or typeof(right) ~= \"CFrame\" then\n\t\treturn\n\tend\n\tposes[player] = { head = head, right = right }\nend)\n"
+        },
+        {
+          "title": "A blow hurts by its speed",
+          "file": "rules.rivet",
+          "line": 343,
+          "note": "How hard a blow lands is how fast the edge moved, worked out on the server from where the hand was each step, so a slow touch does nothing and a stab does more.",
+          "rivet": "pub fn blow(kind: Kind, speed: number, stab: bool) -> number {\n    let (per, most) = kind.swing_damage()\n\n    if speed < SLOW_SWING {\n        return 0\n    }\n\n    let done = (speed - SLOW_SWING) * per * (if stab { 1.5 } else { 1 })\n    math.min(done, most)\n}\n",
+          "server": "@native local function blow(kind: number, speed: number, stab: boolean)\n\tlocal per: number, most: number = rivet_top.Kind_swing_damage(kind)\n\n\tif speed < 9 then\n\t\treturn 0\n\tend\n\n\tlocal done: number = (speed - 9) * per * (if stab then 1.5 else 1)\n\treturn math.min(done, most)\nend\n\n",
+          "client": null,
+          "by_hand": "local SLOW_SWING = 9\n\nlocal function blow(kind, speed, stab)\n\tlocal per, most = SWING[kind][1], SWING[kind][2]\n\tif speed < SLOW_SWING then\n\t\treturn 0\n\tend\n\tlocal done = (speed - SLOW_SWING) * per * (if stab then 1.5 else 1)\n\treturn math.min(done, most)\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A head with no reach",
+          "file": "body.rivet",
+          "line": 9,
+          "before": "@reach(3)",
+          "after": "@limit(per_second: 30)",
+          "note": "In Luau the server takes any head a client sends, across the map. Rivet asks how far it may be.",
+          "error": "body.rivet:9:5: error[input]: `head` is sent at most 20 times a second already, and with each press\n  9 |     @limit(per_second: 30)\n    |     ^^^^^^^^^^^^^^^^^^^^^^\n   help: take `@limit` away\nbody.rivet:10:5: error[input]: `head` doesn't say how far it reaches, so the server can't tell a hand from one a client made up\n  10 |     head: CFrame\n     |     ^^^^\n    help: `@reach(3)`: the studs the head may be from the character's root\n"
+        },
+        {
+          "title": "A hand read on the server as a client reads it",
+          "file": "body.rivet",
+          "line": 159,
+          "before": "let from = Body.of(player).head.Position",
+          "after": "let from = Body.head.GetState().Position",
+          "note": "`GetState` is a client's own head; the server has every player's, by `Body.of(player)`.",
+          "error": "body.rivet:159:16: error[side]: `Body`'s actions are made on each player's client, and this runs on the server\n  159 |     let from = Body.head.GetState().Position\n      |                ^^^^^^^^^^^^^^^^^^^^\n     help: on the server, `Body.of(player)` reads what a player's client sent\n"
+        }
+      ]
+    },
+    {
       "game": "coin-field",
       "title": "Game 1: Coin field",
       "about": "Players walk around and touch coins, and a leaderboard counts them. A taken coin comes back somewhere else after a few seconds.",
