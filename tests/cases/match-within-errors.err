@@ -1,27 +1,27 @@
-match-within-errors.rivet:28:13: error: `BuyError` has no case `TooPor`
+match-within-errors.rivet:28:13: error[no-member]: `BuyError` has no case `TooPor`
   28 |         Err(TooPor) => "poor"
      |             ^^^^^^
     help: did you mean `TooPoor`?
-match-within-errors.rivet:34:5: error: this `match` misses `Err(Locked)`, `Err(SoldOut)`
+match-within-errors.rivet:34:5: error[match]: this `match` misses `Err(Locked)`, `Err(SoldOut)`
   34 |     match buy(coins) {
      |     ^^^^^^^^^^^^^^^^^^
     help: add `Err(Locked) => ...`, or `Err(_) => ...` for the rest
-match-within-errors.rivet:41:5: error: this `match` misses `Hitting(Bow, _)`
+match-within-errors.rivet:41:5: error[match]: this `match` misses `Hitting(Bow, _)`
   41 |     match goal {
      |     ^^^^^^^^^^^^
     help: add `Hitting(Bow, _) => ...`, or `_ => ...` for the rest
-match-within-errors.rivet:54:13: error: `Message` is named as a case, and the value is string
+match-within-errors.rivet:54:13: error[match]: `Message` is named as a case, and the value is string
   54 |         Err(Message) => "error"
      |             ^^^^^^^
     help: a name that takes the value starts lowercase: `message`
-match-within-errors.rivet:60:9: error: `|` between two cases, one with a case named among its values, is planned, not built yet
+match-within-errors.rivet:60:9: error[planned]: `|` between two cases, one with a case named among its values, is planned, not built yet
   60 |         Ok(_) | Err(TooPoor) => "fine"
      |         ^^^^^^^^^^^^^^^^^^^^
     help: language.md lists what is built and what is planned
-match-within-errors.rivet:68:13: error: the value is BuyError, not Tool
+match-within-errors.rivet:68:13: error[match]: the value is BuyError, not Tool
   68 |         Err(Tool.Sword) => "poor"
      |             ^^^^
-match-within-errors.rivet:75:17: error: a case's values named inside another case's values is planned, not built yet
+match-within-errors.rivet:75:17: error[planned]: a case's values named inside another case's values is planned, not built yet
   75 |         Hitting(Sword(x), _) => "sword"
      |                 ^^^^^^^^
     help: language.md lists what is built and what is planned

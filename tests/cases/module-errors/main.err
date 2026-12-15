@@ -1,33 +1,33 @@
-shop.rivet:1:12: error: `from_extra` is set when extra.rivet runs, which is after this file
+shop.rivet:1:12: error[order]: `from_extra` is set when extra.rivet runs, which is after this file
   1 | use extra.{from_extra}
     |            ^^^^^^^^^^
    help: a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways
-extra.rivet:4:8: error: `Bag` is already a struct in shop.rivet, and a game names each struct, enum and remote once
+extra.rivet:4:8: error[files]: `Bag` is already a struct in shop.rivet, and a game names each struct, enum and remote once
   4 | struct Bag {
     |        ^^^
    help: Roblox and saved data know them by name: give this one another
-extra.rivet:8:18: error: `sell` is already a remote in shop.rivet, and a game names each struct, enum and remote once
+extra.rivet:8:18: error[files]: `sell` is already a remote in shop.rivet, and a game names each struct, enum and remote once
   8 | server remote fn sell(player: Player) {}
     |                  ^^^^
    help: Roblox and saved data know them by name: give this one another
-main.rivet:2:23: error: shop.rivet has no `missing`
+main.rivet:2:23: error[files]: shop.rivet has no `missing`
   2 | use shop.{Bag, price, missing, secret}
     |                       ^^^^^^^
-main.rivet:2:32: error: `secret` is not `pub` in shop.rivet
+main.rivet:2:32: error[files]: `secret` is not `pub` in shop.rivet
   2 | use shop.{Bag, price, missing, secret}
     |                                ^^^^^^
    help: mark it `pub` there for other files to use it
-main.rivet:4:1: error: planned, not built yet: `use shop` alone, with `shop.name` after it
+main.rivet:4:1: error[planned]: planned, not built yet: `use shop` alone, with `shop.name` after it
   4 | use shop
     | ^^^^^^^^
    help: name what this file uses: `use shop.{name}`
-main.rivet:7:18: error: no name `helper` here
+main.rivet:7:18: error[no-name]: no name `helper` here
   7 | print(price(1) + helper())
     |                  ^^^^^^
    help: `helper` is in shop.rivet: mark it `pub` there, then `use shop.{helper}`
-main.rivet:11:5: error: `pub` goes before a declaration at the top level of a file
+main.rivet:11:5: error[files]: `pub` goes before a declaration at the top level of a file
   11 |     pub let x = 1
      |     ^^^
-main.rivet:12:5: error: `use` goes at the top of a file
+main.rivet:12:5: error[files]: `use` goes at the top of a file
   12 |     use shop.{Bag}
      |     ^^^^^^^^^^^^^^

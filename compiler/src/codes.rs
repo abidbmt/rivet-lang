@@ -1,0 +1,738 @@
+//! Each error's code, and `rivet explain`.
+//!
+//! An error is shown with its code, `error[no-name]: no name `coin` here`,
+//! and `rivet explain no-name` prints the code's page: docs/errors.md's
+//! section of that name, built into the compiler. A code is a kind of
+//! mistake, named so it reads without the page; one page covers every
+//! message of its kind. The code comes from the message's words (`PATTERNS`,
+//! the first that fits), so the checker's hundreds of places that say a
+//! mistake need no change, and `compiler/tests/explain.rs` fails on any
+//! error the tests give that no pattern fits, or any code without a page.
+
+/// Every code, with the line `rivet explain` lists it by.
+pub const CODES: &[(&str, &str)] = &[
+    ("syntax", "the text can't be read as Rivet"),
+    ("no-name", "a name that isn't there"),
+    (
+        "no-member",
+        "a field, method, case or child that isn't there",
+    ),
+    ("order", "a name used before the line that makes it"),
+    ("wrong-type", "a value of one type where another is wanted"),
+    ("numbers", "an int that would get a fraction"),
+    (
+        "read-only",
+        "a `let`, or a property Roblox only lets you read, set",
+    ),
+    ("needs-type", "a value whose type Rivet can't tell"),
+    (
+        "maybe-nil",
+        "a value that may be nil, used as if it can't be",
+    ),
+    ("match", "a `match` that misses a case"),
+    ("result", "a Result left unread, or `try` misplaced"),
+    ("values", "a call given the wrong values"),
+    ("generic", "type parameters and traits"),
+    ("await", "a call that waits, without `await`"),
+    ("flow", "`if`, loops, `break` and `return`"),
+    ("event", "events and handlers"),
+    ("lifetime", "`until`, `defer` and `Lifetime`"),
+    ("side", "the server and the client"),
+    ("remote", "what a remote sends and takes"),
+    ("synced", "a synced var changed where it can't be"),
+    ("save", "what a saved struct can keep"),
+    ("player", "player structs"),
+    ("leaderboard", "a field on the leaderboard"),
+    ("product", "a Robux purchase, `@product`"),
+    ("instance", "an Instance's block and its children"),
+    ("tag", "tag structs and attributes"),
+    ("entity", "entity structs"),
+    ("input", "input structs and their keys"),
+    ("asset", "asset structs: animations and sounds"),
+    ("screen", "a screen that follows values"),
+    ("test", "tests and benches"),
+    (
+        "plugin",
+        "a Studio plugin's names used in a game, or a game's in a plugin",
+    ),
+    ("files", "files, `use`, `pub` and packages"),
+    ("twice", "a name or key given twice"),
+    ("roblox", "Roblox's API used as Roblox says not to"),
+    ("limits", "past what a Luau function can hold"),
+    ("planned", "a form that is planned, not built yet"),
+];
+
+/// Each message's words, by code, the first that fits. `*` stands for any
+/// words, a name or a type.
+const PATTERNS: &[(&str, &[&str])] = &[
+    ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "plugin",
+        &[
+            "* is there only in a Studio plugin",
+            "only a Studio plugin may use *",
+            "a Studio plugin has no *",
+        ],
+    ),
+    (
+        "syntax",
+        &[
+            "rivet fmt would change what this file means*",
+            "a `\"\"\"` string starts on the next line",
+            "* binds looser than what comes before it*",
+            "expected *, found *",
+            "this `*` is never closed",
+            "`*` is not part of Rivet",
+            "this `*` closes nothing",
+            "this `*` comes where the `*` at byte * needs its closer",
+            "this number cannot be read",
+            "this number is too large for a Luau number",
+            "this string has no closing *",
+            "a string over several lines *",
+            "unknown escape in a string",
+            "this line of a `*",
+            "*` in a string is never closed",
+            "a line that starts with `.` *",
+        ],
+    ),
+    (
+        "order",
+        &[
+            "* is in *, which runs after this file*",
+            "`*` is made further down*",
+            "`*` is declared further down*",
+            "`*` is set when * runs, which is after this file",
+            "main.rivet runs last*",
+            "this waits as the game starts*",
+        ],
+    ),
+    (
+        "maybe-nil",
+        &[
+            "expected *, and this is *?",
+            "* may be nil*",
+            "* may give nil*",
+            "* reads through a value that may be nil*",
+            "* goes after a value that may be nil*",
+            "* holds an Instance, which may be gone*",
+            "a field read through `?.` can't be set*",
+            "`match` it, or give a value with `??`",
+            "a list cannot hold nil*",
+            "a set cannot hold nil*",
+            "a map cannot hold nil*",
+            "a `nil` in a tuple needs its type*",
+        ],
+    ),
+    (
+        "await",
+        &[
+            "* can wait, and other code runs meanwhile*",
+            "`await` goes before *",
+            "* can't wait*",
+            "an Instance's children are made all at once, so nothing among them can wait",
+            "* is read at once: only a field that holds an Instance can be waited for",
+            "* is there already: `as?` found it*",
+            "`await * as? *` waits for children*",
+        ],
+    ),
+    (
+        "synced",
+        &[
+            "* is synced from the server*",
+            "a synced name*",
+            "every client starts with *",
+            "`synced` *",
+        ],
+    ),
+    (
+        "side",
+        &[
+            "* lives on *, and this runs on *",
+            "* runs on *, and this runs on *",
+            "* is heard on *, and this runs on *",
+            "* is saved on the server, and this runs on *",
+            "* is a * remote, which * calls; this runs on *",
+            "* lives on the server, and this runs on the client",
+            "* lives on the client, and this runs on the server",
+            "*s live on *, and this runs on *",
+            "* runs on the server, and this runs on the client",
+            "* runs on the client, and this runs on the server",
+            "* is heard on the *, and this runs on the *",
+            "* is saved on the server, and this runs on the client",
+            "* is the server's*",
+            "* is a client's copy of its own player's*",
+            "* is a server remote, which a client calls; this runs on the server",
+            "each player's * is the server's*",
+            "* runs on one player's client: name the player first",
+            "* is about a character's moves*",
+            "*'s actions are made on each player's client*",
+            "a client's change to *",
+            "`client` *",
+        ],
+    ),
+    (
+        "save",
+        &[
+            "a data store can't keep *",
+            "* needs a default: a new player starts with it",
+            "`@was*",
+            "* can't be copied: a saved struct*",
+        ],
+    ),
+    (
+        "leaderboard",
+        &[
+            "write `*`'s type as *, so the leaderboard knows*",
+            "`@leaderboard*",
+            "the leaderboard *",
+            "a method on the leaderboard*",
+        ],
+    ),
+    (
+        "product",
+        &[
+            "two products are named *",
+            "* is a product, which can't wait*",
+            "a product*",
+            "`@product*",
+            "a test can't buy a developer product*",
+        ],
+    ),
+    (
+        "remote",
+        &[
+            "`@*` goes before a `* remote fn`",
+            "a client sends *",
+            "a client remote *",
+            "a remote *",
+            "a server remote's first value*",
+            "a client calls `*` without the player*",
+            "* packs into at least *",
+            "`@limit*",
+            "`@latest*",
+            "* takes a whole number of *, from 1 to 1,000,000*",
+            "`per_second` *",
+        ],
+    ),
+    (
+        "input",
+        &[
+            "the game never listens to *, so no client sends it",
+            "the game never reads *, so no client sends its state",
+            "`.*` is not a key, a button, a trigger or a stick",
+            "`touch:` is *",
+            "* has no action `*`",
+            "`.*` is pressed, not tilted*",
+            "`looped:` is `true` or `false`",
+            "`*:` is a number written out, from * to *",
+            "* has no gamepad button*",
+            "* has no key on a keyboard*",
+            "* doesn't say what a player on a phone uses",
+            "* is a stick, and *",
+            "`*` is a `Vector2`",
+            "* is a `number`, from -1 to 1*",
+            "an action *",
+            "no action the server hears*",
+            "* is a name the `InputContext` has already*",
+            "a `Vector2` has no touch button*",
+            "a key is *",
+            "`*` says no keys",
+            "`*` is a `client input struct`*",
+            "`*` is a `*`: only a `bool` is pressed and released",
+            "`@keys*",
+        ],
+    ),
+    (
+        "asset",
+        &[
+            "* is not a path inside the game's folder",
+            "Roblox can't take * as a *",
+            "an animation is made in Studio's Animation Editor*",
+            "`@file` *",
+            "* is an image's id*",
+            "* doesn't say which * it is",
+            "an asset's id goes in `@id`*",
+            "* has no animations to give a character",
+            "* is a name an asset struct has already*",
+            "an asset *",
+            "an animation has no *",
+            "a sound has no *",
+            "* reads one asset*",
+            "* is an asset struct*",
+            "* isn't one of a character's moves*",
+            "a `*` can't play an animation",
+            "`until` after a call goes with an asset struct*",
+            "* doesn't say which sound it is",
+            "`priority:` *",
+            "* has no asset `*`",
+            "`*`'s `@id` has no id",
+        ],
+    ),
+    (
+        "player",
+        &[
+            "a `*` is each player's own*",
+            "a player struct *",
+            "* is each player's own, made as they join*",
+            "* needs a default: each player's starts*",
+        ],
+    ),
+    (
+        "entity",
+        &[
+            "after the Instance, `*.add` takes fields by name*",
+            "a `*` is an entity*",
+            "* is an entity struct*",
+            "an entity struct *",
+            "an entity's handle *",
+        ],
+    ),
+    (
+        "tag",
+        &[
+            "a tag struct *",
+            "* is a tag struct: *",
+            "an attribute holds *",
+            "Roblox copies *",
+            "* needs a default: an Instance tagged in Studio*",
+            "`*.add` takes the Instance first*",
+            "* has its own `*`, so a field can't take the name",
+        ],
+    ),
+    (
+        "event",
+        &["an event *", "this event never ends*", "this event gives *"],
+    ),
+    (
+        "lifetime",
+        &[
+            "`Lifetime` takes *",
+            "an Instance's children go with it: they take no `until`",
+            "`until` *",
+            "a `defer` *",
+            "`defer` *",
+            "* can't leave a `defer`*",
+            "a `Lifetime` *",
+            "a handler, timer or `spawn` block takes `until`*",
+        ],
+    ),
+    (
+        "screen",
+        &[
+            "this block reads the clock*",
+            "* follows *, so it is worked out again*",
+            "this block is made again each time*",
+            "* follows `*`, so it is worked out again*",
+        ],
+    ),
+    (
+        "test",
+        &[
+            "a `story` *",
+            "a `measure` block *",
+            "a bench *",
+            "the game already has a * named*",
+            "a `*` goes at the top level of a file",
+            "a `*` is given no values",
+            "a `*` needs a name that says *",
+            "a `*` takes its name, written out",
+            "* plays a test player, in a `test`",
+            "`expect` *",
+            "a `test` *",
+            "the game already has a test named*",
+            "`join` plays a test player*",
+            "`join` takes the player's name*",
+            "* reads a client remote that sends one value*",
+            "a test *",
+        ],
+    ),
+    (
+        "result",
+        &[
+            "a Result's arms are *",
+            "this `Ok` holds no value*",
+            "this gives back a Result, and nothing looks at it*",
+            "a Result can't hold a Result*",
+            "this fails with *, and this function's errors are *",
+            "a Roblox call fails with its message*",
+            "`try` *",
+            "`catch` *",
+            "`Ok()` holds no value*",
+        ],
+    ),
+    (
+        "match",
+        &[
+            "* is named as a case, and the value is *",
+            "the value is *, not *",
+            "a pattern names a case alone*",
+            "this `match` misses *",
+            "two * values are compared with `match`",
+            "two tuples are compared value by value",
+        ],
+    ),
+    (
+        "flow",
+        &[
+            "* needs a loop around it",
+            "* needs a body",
+            "* would hold nothing: this gives no value",
+            "* would never get a value",
+            "* gives its block no values",
+            "a `client` block *",
+            "* goes at the top level of the file",
+            "a range, `a..b`, goes after `for x in`",
+            "this function gives no value back",
+            "this gives no value*",
+            "a list holds values, and this gives none",
+            "an `if` that gives a value needs an `else`",
+            "`break` *",
+            "`continue` *",
+            "`return` is for functions and handlers*",
+            "`for` *",
+            "* gives back *, but its last line gives no value",
+            "this value is not used",
+        ],
+    ),
+    (
+        "instance",
+        &[
+            "* goes in the Instance whose block*",
+            "this goes in the Instance whose block it is in*",
+            "a block after * holds the children*",
+            "an Instance's block holds its children*",
+            "an Instance made here has the type of its class*",
+            "a child is an Instance*",
+            "a child with children is*",
+            "a type with children is*",
+            "* is already a child",
+            "* has its own `*`, so no child can be reached*",
+            "* is a service: use it by its name*",
+        ],
+    ),
+    (
+        "files",
+        &[
+            "* is a Luau package, used whole",
+            "* is a package of this game, not used here",
+            "* is declared another way in another file",
+            "a file can't use itself",
+            "no file `*` here",
+            "a value a Luau module's function takes has no default here",
+            "`use` *",
+            "say what the game uses of `*`",
+            "* is not `pub` in *",
+            "* is already a struct in *",
+            "* is already a remote in *",
+            "* is already an enum in *",
+            "a Luau module *",
+            "a function of a Luau module *",
+            "`*` is already a library *",
+            "`pub` *",
+            "*.rivet has no `*`",
+            "the package `*` has no *",
+            "name this module another way*",
+        ],
+    ),
+    (
+        "twice",
+        &[
+            "* is the remote that sends `*`*",
+            "* is set twice",
+            "a field takes one `@*`",
+            "* is already a field of *",
+            "* is already a method of *",
+            "* is already a name in this struct*",
+            "* is a key twice in this map",
+            "* is given twice",
+            "* names `*` once",
+            "* is already *",
+        ],
+    ),
+    (
+        "generic",
+        &[
+            "* is not a trait: *",
+            "a trait's method *",
+            "* is a * of *, and * names a method *",
+            "* is not the method * names",
+            "* is a Roblox class, and only a `tag struct` is one",
+            "* takes a `*` that is *, and * is not",
+            "* is a trait, not a *",
+            "*, and * is a type parameter here",
+            "* names itself: a type alias is *",
+            "* is given its types where it is named*",
+            "* takes * type* in `[]`",
+            "* takes no types in `[]`",
+            "* is already a type; a type parameter*",
+            "`*` would be *, and a type parameter *",
+            "* is generic, so it is called, not held",
+            "`*` is * from an earlier value, and this is *",
+            "* has no types to be given",
+            "* can't tell what `*` is here",
+        ],
+    ),
+    (
+        "limits",
+        &[
+            "more than * values are alive here*",
+            "this needs * registers*",
+            "* upvalues*",
+            "*Luau's parser*",
+            "*a Luau function*",
+        ],
+    ),
+    (
+        "numbers",
+        &[
+            "* holds *, and this change gives *",
+            "this holds *, and this change gives *",
+            "* is an int, and this change makes it a number",
+            "expected int, and this is number",
+            "an int `*` by 0 has no answer",
+        ],
+    ),
+    ("roblox", &["`*` can be off by up to a second*"]),
+    (
+        "read-only",
+        &[
+            "* cannot be changed",
+            "this cannot be changed",
+            "* is a `let`, which never changes",
+            "* can be read but not set",
+        ],
+    ),
+    (
+        "needs-type",
+        &[
+            "`.*` needs to know its enum here*",
+            "* needs a type here*",
+            "* needs a type to hold nil*",
+            "a Result names what it holds and what goes wrong*",
+            "an empty * needs its type*",
+            "* needs a type: *",
+            "* needs its type",
+            "a set names what it holds*",
+            "a set is made from a list*",
+            "a set's values are put in with `add`",
+            "a list holds one type*",
+        ],
+    ),
+    (
+        "values",
+        &[
+            "`assert` takes *",
+            "* takes one `*`",
+            "* needs *, which * no default",
+            "* holds no values",
+            "* holds one value",
+            "* takes its fields by name",
+            "* takes its value without a name",
+            "* takes its values in order, without names",
+            "name the field: *",
+            "name the property: *",
+            "`*` needs *",
+            "* takes * value*, and is given *",
+            "this takes * value*, and is given *",
+            "* holds * value*, and this names *",
+            "* holds * value*, and is given *",
+            "this tuple holds * values, and the pattern names *",
+            "* takes one value*",
+            "* takes no values*",
+            "* takes nothing",
+            "* goes before `*`: named values*",
+            "a value after a named one is named too",
+            "a function value's values have no names*",
+            "`*` needs `*`*",
+            "* has no value named `*`",
+            "* holds values: *",
+            "* holds no values: *",
+            "this value of `*` is `*`, not `*`",
+            "this is *, and `(a, b)` takes a tuple apart",
+            "a tuple holds values, and `()` is none",
+            "* takes the * first*",
+        ],
+    ),
+    (
+        "no-member",
+        &[
+            "* is another name for the type *, not a value",
+            "* is a remote: call it",
+            "`Enum.*` is an enum; name one of its items",
+            "* is a function: call it",
+            "* holds functions and values; use one*",
+            "* is a built-in function: call it",
+            "* is a class; make one with *",
+            "* is a struct; make one with *",
+            "* is an enum; name one of its cases*",
+            "* is not a method",
+            "* is not a property",
+            "* has no value `*`",
+            "an enum item cannot be called",
+            "a case is written *",
+            "a saved struct has `*`*",
+            "* cannot be made this way",
+            "* has no field `*`*",
+            "* has no method `*`",
+            "* has no function `*`",
+            "* has no case `*`",
+            "* has no child `*`*",
+            "* takes no field `*`",
+            "* is a field, not a method",
+            "* is a child, not a method",
+            "* is a child, reached by its name",
+            "* is a method: call it*",
+            "* is a method of a list: call it*",
+            "* is written `*`",
+            "every struct has `copy()`*",
+            "* has no `self`, so it is called on the struct's name*",
+            "* is called on a *",
+            "* cannot be indexed",
+            "a list has no method *",
+            "a set has no method *",
+            "a map has no method *",
+            "`self` *",
+            "* has no `*`",
+        ],
+    ),
+    (
+        "wrong-type",
+        &[
+            "* compares two moments, and these are *",
+            "expected *, and this is *",
+            "this is *, and the value is *",
+            "* are never equal",
+            "* is never *",
+            "* does not work on *",
+            "* joins two strings or adds two numbers*",
+            "a `{value}` in a string is *",
+            "* takes a number, a string or a bool*",
+            "* takes a bool, *",
+            "* makes one string of a list of strings*",
+            "this place wants a function of *",
+            "* takes an Instance, and this is *",
+            "`as?` from `any` gives *",
+            "*, and this is *",
+        ],
+    ),
+    (
+        "no-name",
+        &["no name `*` here", "no type `*`", "Roblox has no enum `*`"],
+    ),
+];
+
+/// A message's code, if a pattern fits it.
+pub fn of(message: &str) -> Option<&'static str> {
+    // A message's first line is what it says; a help may follow on others.
+    let line = message.lines().next().unwrap_or("");
+    PATTERNS
+        .iter()
+        .find(|(_, ps)| ps.iter().any(|p| fits(p, line)))
+        .map(|(c, _)| *c)
+}
+
+/// Whether `text` is `pattern`, each `*` standing for any words.
+fn fits(pattern: &str, text: &str) -> bool {
+    let parts: Vec<&str> = pattern.split('*').collect();
+    let (first, rest) = parts.split_first().unwrap();
+    let Some(mut left) = text.strip_prefix(first) else {
+        return false;
+    };
+    let Some((last, middle)) = rest.split_last() else {
+        return left.is_empty();
+    };
+    for part in middle {
+        match left.find(part) {
+            Some(i) => left = &left[i + part.len()..],
+            None => return false,
+        }
+    }
+    left.ends_with(last) && left.len() >= last.len()
+}
+
+/// docs/errors.md, whose `## ` sections are the codes' pages.
+const PAGES: &str = include_str!("../../docs/errors.md");
+
+/// A code's page, as docs/errors.md has it: its `## ` section, without the
+/// heading's link marks.
+pub fn page(code: &str) -> Option<String> {
+    let head = format!("## `{code}`");
+    let start = PAGES
+        .lines()
+        .position(|l| l == head || l.starts_with(&format!("{head}:")))?;
+    let lines: Vec<&str> = PAGES.lines().collect();
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.starts_with("## "))
+        .map_or(lines.len(), |e| start + 1 + e);
+    // Code is indented, as a terminal shows it, in place of the page's
+    // fences, whose language and flags are for the docs' test.
+    let mut out = String::new();
+    let mut fence = false;
+    let mut skip_blank = false;
+    for l in &lines[start..end] {
+        if l.starts_with("```") {
+            fence = !fence;
+            skip_blank = !fence;
+            continue;
+        }
+        if skip_blank && l.is_empty() && out.ends_with("\n\n") {
+            continue;
+        }
+        skip_blank = false;
+        if fence && !l.is_empty() {
+            out.push_str("    ");
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    Some(out.trim_end().to_string() + "\n")
+}
+
+/// `rivet explain`: with no code, every code and its line; with one, its
+/// page.
+pub fn explain(code: Option<&str>) -> Result<String, String> {
+    match code {
+        None => Ok(CODES
+            .iter()
+            .map(|(c, line)| format!("{c:<12} {line}\n"))
+            .collect::<String>()
+            + "\nrivet explain <code> shows one: what it means, the code that gives it, and the fix\n"),
+        Some(c) => {
+            let c = c.trim_start_matches("error[").trim_end_matches(']');
+            if !CODES.iter().any(|(x, _)| *x == c) {
+                return Err(format!("no error code `{c}`: `rivet explain` lists them"));
+            }
+            page(c).ok_or_else(|| format!("`{c}` has no page in docs/errors.md"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn patterns_fit_as_written() {
+        assert!(fits("no name `*` here", "no name `coin` here"));
+        assert!(!fits("no name `*` here", "no name `coin` there"));
+        assert!(fits("*planned*", "`as` is planned, not built yet"));
+        assert!(fits(
+            "* takes * value*, and is given *",
+            "`heal` takes 1 value, and is given 2"
+        ));
+        assert_eq!(of("no name `coin` here"), Some("no-name"));
+        assert_eq!(of("expected int, and this is string"), Some("wrong-type"));
+        assert_eq!(
+            of("`x` may be nil (Part?), so it has no `Name`"),
+            Some("maybe-nil")
+        );
+    }
+
+    #[test]
+    fn every_pattern_names_a_code() {
+        for (c, _) in PATTERNS {
+            assert!(CODES.iter().any(|(x, _)| x == c), "{c}");
+        }
+    }
+}

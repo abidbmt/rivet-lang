@@ -36,7 +36,7 @@ gold = gold / 3
 ```
 
 ```text
-main.rivet:2:8: error: expected int, and this is number
+main.rivet:2:8: error[numbers]: expected int, and this is number
   2 | gold = gold / 3
     |        ^^^^^^^^
    help: `/` always gives a number; `//` divides ints into an int: `gold // 3`
@@ -77,7 +77,7 @@ if lives {
 ```
 
 ```text
-main.rivet:3:4: error: expected bool, and this is int
+main.rivet:3:4: error[wrong-type]: expected bool, and this is int
   3 | if lives {
     |    ^^^^^
 ```

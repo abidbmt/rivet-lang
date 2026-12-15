@@ -30,7 +30,7 @@ let coin = Part(
 ```
 
 ```text
-main.rivet:3:16: error: `Enum.Material` has no `Neom`
+main.rivet:3:16: error[no-member]: `Enum.Material` has no `Neom`
   3 |     Material: .Neom,
     |                ^^^^
    help: did you mean `Neon`?
@@ -158,7 +158,7 @@ on workspace.ChildAdded |child| {
 ```
 
 ```text
-main.rivet:7:11: error: `Chest` has no child `Lit`, and Model has no `Lit`
+main.rivet:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
   7 |     chest.Lit.Transparency = 1
     |           ^^^
    help: did you mean `Lid`?
