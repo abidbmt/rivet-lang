@@ -1,5 +1,7 @@
 -- The harbor's rules, on plain values, so the tests below run them off Roblox.
 
+use rivet.random.{pick}
+
 pub enum Fish {
     Sardine
     Mackerel
@@ -159,31 +161,6 @@ pub fn title(caught: int) -> string {
     } else {
         "Deckhand"
     }
-}
-
--- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1.
-pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
-    var all = 0.0
-
-    for item in items {
-        all += chance(item)
-    }
-
-    var left = roll * all
-
-    for item in items {
-        left -= chance(item)
-
-        if left < 0 {
-            return item
-        }
-    }
-
-    if items.len() == 0 {
-        return nil
-    }
-
-    items[items.len()]
 }
 
 -- The item that scores highest, the first of them on a tie.

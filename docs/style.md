@@ -551,6 +551,57 @@ for i in 1..finishers.len() {
 }
 ```
 
+One of a list, each as likely as its weight, is `pick` from `rivet.random`, with a roll between 0 and 1: `math.random()` in a game, a number in a test, so the test says which it gets. Not a roll of 1 to 100 counted down by hand. A shuffle is Roblox's own, `dice.Shuffle(list)`, which shuffles the list in place; not a swap loop by hand.
+
+```rivet
+use rivet.random.{pick}
+
+enum Find {
+    BottleCap
+    OldCoin
+    Crown
+
+    fn weight(self) -> int {
+        match self {
+            BottleCap => 70
+            OldCoin => 25
+            Crown => 5
+        }
+    }
+}
+
+let found = pick([Find.BottleCap, .OldCoin, .Crown], |find| find.weight(), math.random()) ?? .BottleCap
+let deck = [1, 2, 3, 4, 5]
+let dice = Random.new()
+dice.Shuffle(deck)
+print("{found} {deck.len()}")
+```
+
+```rivet,avoid
+fn pick(roll: int) -> Find {
+    var left = roll
+
+    for find in [Find.BottleCap, .OldCoin, .Crown] {
+        left -= find.weight()
+
+        if left <= 0 {
+            return find
+        }
+    }
+
+    Find.BottleCap
+}
+
+let found = pick(math.random(1, 100))
+
+for i in 1..deck.len() {
+    let j = math.random(i, deck.len())
+    let card = deck[i]
+    deck[i] = deck[j]
+    deck[j] = card
+}
+```
+
 ## Building the world
 
 An Instance is made with its properties, `Parent` last, and its children in a block after it: the whole tree goes into its parent at once. A function that makes a model gives it back.

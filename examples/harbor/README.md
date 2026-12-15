@@ -11,7 +11,7 @@ land name your title, from Deckhand to Harbor master. About 800 lines of Rivet, 
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The fish, prices, the tax and the share, rods, titles, the generic `pick`, `best`, `total` and `count`, and the ten tests |
+| [rules.rivet](rules.rivet) | The fish, prices, the tax and the share, rods, titles, the generic `best`, `total` and `count`, and the ten tests |
 | [look.rivet](look.rivet) | Colors |
 | [angler.rivet](angler.rivet) | The saved `Angler`, buying a rod, and the leaderboard |
 | [harbor.rivet](harbor.rivet) | Dusk, the sea, the beach, the pier and its lamps, the stall's board and the chest |
