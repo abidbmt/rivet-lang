@@ -34,7 +34,7 @@ fn row_of(player: Player) -> Row? {
     board.find(|row| row.name == player.Name)
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     board.push(Row(name: player.Name))
 }
 

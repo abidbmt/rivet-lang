@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 954 1 955 2 957 4 958 5 960 6 961 7 963 9 964 10 965 11 971 4 973 428 975 429 976 430 982 432 987 433 989 434 990 435 991 436 992 437 994 438 1003 433 1007 432 1009 442 1010 443 1019 446 1020 447 1033 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 32}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 954 1 955 2 957 4 958 5 960 6 961 7 963 9 964 10 965 11 971 4 973 429 975 430 976 431 982 433 987 434 989 435 990 436 991 437 992 438 994 439 1003 434 1007 433 1009 443 1010 444 1019 447 1020 448 1033 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 

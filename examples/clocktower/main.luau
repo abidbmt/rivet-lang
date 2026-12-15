@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2006 673 2015 0 2101 312 2109 0 2206 15 2209 17 2210 18 2221 17 2223 22 2224 23 2226 25 2227 26 2233 28 2249 29 2253 33 2254 29 2256 36 2257 37 2278 71 2279 72 2281 81 2282 82 2283 83 2286 86 2289 87 2290 86 2291 88 2292 86 2293 89 2294 86 2295 90 2296 86 2297 83 2299 95 2300 96 2301 97 2302 96 2304 102 2305 103 2306 104 2307 103 2309 109 2310 110 2311 111 2314 114 2315 116 2316 114 2318 124 2319 125 2320 124 2322 129 2323 130 2324 129 2326 172 2327 173 2328 174 2330 176 2331 177 2332 178 2333 179 2336 182 2339 185 2340 186 2341 187 2345 201 2348 203 2349 204 2353 205 2354 204 2355 206 2356 204 2357 203 2359 211 2360 212 2366 213 2369 216 2370 217 2374 220 2375 221 2376 222 2379 224 2380 225 2381 226 2382 227 2386 230 2387 231 2391 235 2392 236 2393 237 2396 239 2397 240 2402 244 2403 245 2404 246 2405 247 2406 248 2407 249 2408 250 2409 251 2414 316 2415 317 2421 318 2427 319 2433 321 2434 322 2437 325 2439 327 2440 328 2443 331 2445 332 2447 333 2449 334 2450 335 2453 339 2454 340 2460 341 2466 343 2467 344 2470 347 2472 348 2473 349 2474 350 2476 352 2477 353 2481 399 2482 400 2483 401 2484 402 2485 403 2486 404 2487 405 2488 406 2489 407 2490 408 2491 409 2492 410 2493 418 2495 425 2497 429 2498 430 2504 431 2505 432 2507 434 2511 435 2513 436 2514 437 2515 438 2516 439 2517 440 2518 441 2519 435 2522 444 2524 445 2525 446 2526 447 2527 448 2528 449 2529 450 2530 451 2531 444 2534 454 2536 455 2537 456 2538 457 2539 458 2540 459 2541 460 2542 461 2543 454 2546 464 2550 465 2552 466 2553 467 2554 468 2555 469 2556 470 2557 471 2558 472 2559 465 2562 475 2563 476 2564 477 2565 478 2566 479 2567 480 2568 481 2569 482 2570 475 2572 485 2574 486 2575 487 2576 488 2577 489 2578 490 2579 491 2580 485 2583 494 2584 495 2585 496 2586 497 2587 498 2588 499 2589 500 2590 494 2591 503 2592 504 2595 464 2598 434 2599 508 2603 510 2604 511 2605 512 2607 513 2608 514 2609 515 2610 516 2611 517 2612 518 2613 519 2614 512 2618 524 2619 512 2621 528 2622 529 2629 530 2632 533 2633 534 2634 533 2636 543 2637 544 2638 545 2639 546 2642 547 2645 550 2648 547 2650 555 2651 556 2652 557 2655 556 2657 561 2658 562 2659 561 2661 673 2662 682 2665 683 2666 682 2667 685 2668 682 2669 673 2681 674 2693 680 2706 690 2707 691 2713 692 2717 694 2718 695 2721 696 2723 698 2727 703 2728 705 2734 707 2737 708 2738 709 2742 713 2745 714 2747 715 2750 704 2761 919 2762 920 2763 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 189, "climbers.rivet", 294, "look.rivet", 398, "tower.rivet", 410, "rivet/time.rivet", 531, "clockwork.rivet", 563, "rivet/note.rivet", 651, "keeper.rivet", 665, "screen.rivet", 748, "main.rivet", 915}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2322 695 2331 0 2417 334 2425 0 2522 15 2525 17 2526 18 2537 17 2539 22 2540 23 2542 25 2543 26 2549 28 2565 29 2569 33 2570 29 2572 36 2573 37 2594 71 2595 72 2597 81 2598 82 2599 83 2602 86 2605 87 2606 86 2607 88 2608 86 2609 89 2610 86 2611 90 2612 86 2613 83 2615 95 2616 96 2617 97 2618 96 2620 102 2621 103 2622 104 2623 103 2625 109 2626 110 2627 111 2630 114 2631 116 2632 114 2634 124 2635 125 2636 124 2638 129 2639 130 2640 129 2642 172 2643 173 2644 174 2646 176 2647 177 2648 178 2649 179 2652 182 2655 186 2656 187 2657 188 2661 202 2664 204 2665 205 2669 206 2670 205 2671 207 2672 205 2673 204 2675 212 2676 213 2682 214 2685 217 2686 218 2690 221 2691 222 2692 223 2695 225 2696 226 2697 227 2698 228 2702 231 2703 232 2707 236 2708 237 2709 238 2712 240 2713 241 2718 245 2719 246 2720 247 2721 248 2722 249 2723 250 2724 251 2725 252 2730 338 2731 339 2737 340 2743 341 2749 343 2750 344 2753 347 2755 349 2756 350 2759 353 2761 354 2763 355 2765 356 2766 357 2769 361 2770 362 2776 363 2782 365 2783 366 2786 369 2788 370 2789 371 2790 372 2792 374 2793 375 2797 421 2798 422 2799 423 2800 424 2801 425 2802 426 2803 427 2804 428 2805 429 2806 430 2807 431 2808 432 2809 440 2811 447 2813 451 2814 452 2820 453 2821 454 2823 456 2827 457 2829 458 2830 459 2831 460 2832 461 2833 462 2834 463 2835 457 2838 466 2840 467 2841 468 2842 469 2843 470 2844 471 2845 472 2846 473 2847 466 2850 476 2852 477 2853 478 2854 479 2855 480 2856 481 2857 482 2858 483 2859 476 2862 486 2866 487 2868 488 2869 489 2870 490 2871 491 2872 492 2873 493 2874 494 2875 487 2878 497 2879 498 2880 499 2881 500 2882 501 2883 502 2884 503 2885 504 2886 497 2888 507 2890 508 2891 509 2892 510 2893 511 2894 512 2895 513 2896 507 2899 516 2900 517 2901 518 2902 519 2903 520 2904 521 2905 522 2906 516 2907 525 2908 526 2911 486 2914 456 2915 530 2919 532 2920 533 2921 534 2923 535 2924 536 2925 537 2926 538 2927 539 2928 540 2929 541 2930 534 2934 546 2935 534 2937 550 2938 551 2945 552 2948 555 2949 556 2950 555 2952 565 2953 566 2954 567 2955 568 2958 569 2961 572 2964 569 2966 577 2967 578 2968 579 2971 578 2973 583 2974 584 2975 583 2977 695 2978 704 2981 705 2982 704 2983 707 2984 704 2985 695 2997 696 3009 702 3022 712 3023 713 3029 714 3033 716 3034 717 3037 718 3039 720 3043 725 3044 727 3050 729 3053 730 3054 731 3058 735 3061 736 3063 737 3066 726 3077 941 3078 942 3079 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -272,6 +272,322 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	local items = life.items
+
+	if items == true then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
+	else
+		items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
+local function rivet_life_end(life: any)
+	local items = life.items
+
+	if items == true then
+		return
+	end
+
+	life.items = true
+	local up = life.up
+
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
+	end
+
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
+	end
+
+	local ending = {}
+
+	for item, n in items do
+		table.insert(ending, { n, item })
+	end
+
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
+	end
+
+	table.sort(ending, rivet_last_first)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			rivet_loose(life, f)
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
+
+	if getmetatable(within) == rivet_lives then
+		life.up = within
+		rivet_tie(life, within)
+	else
+		life.up = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+local rivet_in_heard = {}
+
+local function rivet_in_run(h: any, player: Player)
+	if h.live and h.stays[player] == nil then
+		local stay = rivet_life()
+		h.stays[player] = stay
+		task.spawn(h.f, player, stay)
+	end
+end
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+
+	for _, h in table.clone(rivet_in_heard) do
+		rivet_in_run(h, player)
+	end
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+
+	for _, h in table.clone(rivet_in_heard) do
+		local stay = h.stays[player]
+
+		if stay ~= nil then
+			h.stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
+end
+
+local function rivet_game_entered(): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, stays = {}, live = true }
+			table.insert(rivet_in_heard, h)
+
+			for _, player in table.clone(rivet_in_list) do
+				rivet_in_run(h, player)
+			end
+
+			return {
+				Disconnect = function()
+					if not h.live then
+						return
+					end
+
+					h.live = false
+					local i = table.find(rivet_in_heard, h)
+
+					if i ~= nil then
+						table.remove(rivet_in_heard, i)
+					end
+
+					for player, stay in h.stays do
+						h.stays[player] = nil
+						rivet_life_end(stay)
+					end
+				end,
+			}
+		end,
+	}
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -2337,7 +2653,7 @@ end
 end
 
 @native local function wait_for_players(count: number)
-	while #Players:GetPlayers() < count do
+	while #rivet_playing() < count do
 		task.wait(1)
 	end
 end
@@ -2366,7 +2682,7 @@ end
 	body:PivotTo(CFrame.new(BASE, Vector3.new(0, BASE.Y, 0)))
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:27", function(player)
+rivet_game_entered():Connect(rivet_thread("`on` at round.rivet:27", function(player)
 	table.insert(board, {name = player.Name, started = if climbing() then workspace:GetServerTimeNow() else nil, best = nil, rings = 0})
 	rivet_synced(1)
 end, true))
@@ -2383,7 +2699,7 @@ end, true))
 		rivet_synced(1)
 	end
 
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		to_base(player)
 	end
 end

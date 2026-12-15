@@ -123,10 +123,10 @@ client {
     }
 }
 
-on Players.PlayerAdded {
+on Players.entered {
     let list: [string] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         list.push(player.Name)
     }
 

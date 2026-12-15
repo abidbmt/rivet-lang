@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 2221 95 2230 0 2316 410 2320 0 2322 19 2323 22 2324 26 2325 27 2327 37 2328 38 2331 39 2332 38 2334 40 2335 38 2337 41 2338 38 2339 37 2341 45 2342 46 2345 47 2346 46 2347 48 2348 46 2349 49 2350 46 2353 54 2354 55 2355 54 2357 59 2358 60 2359 59 2361 68 2362 69 2363 68 2365 95 2375 96 2387 99 2399 102 2412 107 2413 108 2419 109 2422 110 2426 112 2427 113 2430 114 2436 117 2437 118 2438 119 2439 120 2440 121 2441 122 2442 123 2443 124 2444 125 2445 126 2446 127 2447 128 2448 129 2449 130 2451 167 2452 168 2458 169 2459 171 2463 172 2465 173 2466 174 2467 175 2468 176 2469 177 2470 178 2471 172 2474 181 2476 182 2477 183 2478 184 2479 185 2480 186 2481 187 2482 188 2483 181 2486 191 2488 192 2490 193 2491 194 2492 195 2493 196 2494 197 2495 198 2496 192 2502 171 2504 206 2505 207 2506 208 2509 211 2510 212 2511 213 2512 214 2513 215 2514 216 2515 217 2516 218 2517 219 2518 212 2521 223 2522 224 2523 225 2524 226 2525 227 2526 228 2527 229 2528 230 2529 231 2530 223 2531 234 2532 235 2533 236 2534 237 2535 238 2536 239 2537 240 2538 241 2539 242 2540 243 2541 244 2542 245 2543 234 2544 223 2546 249 2547 250 2548 251 2549 252 2550 253 2551 254 2552 255 2553 256 2554 257 2555 250 2558 261 2559 262 2560 263 2566 264 2568 266 2569 267 2574 272 2575 273 2576 274 2582 275 2586 279 2587 280 2588 281 2594 282 2598 284 2599 285 2602 288 2603 289 2604 290 2609 296 2610 297 2616 298 2617 299 2620 343 2621 344 2622 345 2623 346 2629 348 2633 357 2634 358 2636 360 2640 361 2647 362 2650 363 2654 367 2656 360 2660 370 2661 360 2663 375 2664 376 2666 378 2667 379 2673 381 2674 382 2678 386 2683 387 2684 386 2686 390 2687 391 2693 392 2694 391 2696 416 2697 417 2710 418 2711 419 2712 420 2713 421 2716 425 2717 426 2718 427 2719 428 2720 429 2721 430 2722 431 2723 432 2724 433 2725 434 2726 435 2727 436 2729 439 2730 440 2734 445 2735 446 2741 447 2754 448 2756 450 2757 451 2760 454 2762 456 2763 457 2764 458 2768 463 2769 464 2775 465 2781 466 2783 468 2784 469 2787 472 2788 473 2790 474 2791 475 2792 476 2793 477 2794 479 2797 480 2798 481 2802 524 2803 525 2804 526 2806 528 2807 529 2808 530 2809 531 2812 534 2815 537 2816 538 2817 539 2821 561 2823 562 2825 563 2828 565 2829 566 2840 565 2842 569 2843 570 2847 573 2848 574 2869 578 2870 579 2878 580 2880 582 2882 584 2883 585 2900 586 2905 590 2906 591 2909 592 2910 591 2911 593 2912 591 2913 594 2914 591 2915 590 2917 599 2918 600 2920 602 2921 603 2938 604 2942 608 2943 604 2945 611 2946 612 2948 613 2951 615 2952 616 2956 619 2957 620 2961 624 2962 625 2963 626 2966 628 2967 629 2973 630 2974 631 2976 633 2977 634 2979 635 2982 636 2984 634 2988 643 2989 644 2990 645 2991 646 2992 647 2993 648 2995 650 3018 651 3019 652 3022 655 3023 656 3028 705 3029 706 3030 705 3032 715 3033 716 3034 717 3035 718 3038 719 3041 722 3044 719 3046 727 3047 728 3048 729 3051 728 3053 733 3054 734 3055 733 3057 893 3058 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 541, "rivet/time.rivet", 703, "screen.rivet", 735, "main.rivet", 889}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 2337 95 2346 0 2432 410 2436 0 2438 19 2439 22 2440 26 2441 27 2443 37 2444 38 2447 39 2448 38 2450 40 2451 38 2453 41 2454 38 2455 37 2457 45 2458 46 2461 47 2462 46 2463 48 2464 46 2465 49 2466 46 2469 54 2470 55 2471 54 2473 59 2474 60 2475 59 2477 68 2478 69 2479 68 2481 95 2491 96 2503 99 2515 102 2528 107 2529 108 2535 109 2538 110 2542 112 2543 113 2546 114 2552 117 2553 118 2554 119 2555 120 2556 121 2557 122 2558 123 2559 124 2560 125 2561 126 2562 127 2563 128 2564 129 2565 130 2567 167 2568 168 2574 169 2575 171 2579 172 2581 173 2582 174 2583 175 2584 176 2585 177 2586 178 2587 172 2590 181 2592 182 2593 183 2594 184 2595 185 2596 186 2597 187 2598 188 2599 181 2602 191 2604 192 2606 193 2607 194 2608 195 2609 196 2610 197 2611 198 2612 192 2618 171 2620 206 2621 207 2622 208 2625 211 2626 212 2627 213 2628 214 2629 215 2630 216 2631 217 2632 218 2633 219 2634 212 2637 223 2638 224 2639 225 2640 226 2641 227 2642 228 2643 229 2644 230 2645 231 2646 223 2647 234 2648 235 2649 236 2650 237 2651 238 2652 239 2653 240 2654 241 2655 242 2656 243 2657 244 2658 245 2659 234 2660 223 2662 249 2663 250 2664 251 2665 252 2666 253 2667 254 2668 255 2669 256 2670 257 2671 250 2674 261 2675 262 2676 263 2682 264 2684 266 2685 267 2690 272 2691 273 2692 274 2698 275 2702 279 2703 280 2704 281 2710 282 2714 284 2715 285 2718 288 2719 289 2720 290 2725 296 2726 297 2732 298 2733 299 2736 343 2737 344 2738 345 2739 346 2745 348 2749 357 2750 358 2752 360 2756 361 2763 362 2766 363 2770 367 2772 360 2776 370 2777 360 2779 375 2780 376 2782 378 2783 379 2789 381 2790 382 2794 386 2799 387 2800 386 2802 390 2803 391 2809 392 2810 391 2812 416 2813 417 2826 418 2827 419 2828 420 2829 421 2832 425 2833 426 2834 427 2835 428 2836 429 2837 430 2838 431 2839 432 2840 433 2841 434 2842 435 2843 436 2845 439 2846 440 2850 445 2851 446 2857 447 2870 448 2872 450 2873 451 2876 454 2878 456 2879 457 2880 458 2884 463 2885 464 2891 465 2897 466 2899 468 2900 469 2903 472 2904 473 2906 474 2907 475 2908 476 2909 477 2910 479 2913 480 2914 481 2918 524 2919 525 2920 526 2922 528 2923 529 2924 530 2925 531 2928 534 2931 538 2932 539 2933 540 2937 562 2939 563 2941 564 2944 566 2945 567 2956 566 2958 570 2959 571 2963 574 2964 575 2985 579 2986 580 2994 581 2996 583 2998 585 2999 586 3016 587 3021 591 3022 592 3025 593 3026 592 3027 594 3028 592 3029 595 3030 592 3031 591 3033 600 3034 601 3036 603 3037 604 3054 605 3058 609 3059 605 3061 612 3062 613 3064 614 3067 616 3068 617 3072 620 3073 621 3077 625 3078 626 3079 627 3082 629 3083 630 3089 631 3090 632 3092 634 3093 635 3095 636 3098 637 3100 635 3104 644 3105 645 3106 646 3107 647 3108 648 3109 649 3111 651 3134 652 3135 653 3138 656 3139 657 3144 706 3145 707 3146 706 3148 716 3149 717 3150 718 3151 719 3154 720 3157 723 3160 720 3162 728 3163 729 3164 730 3167 729 3169 734 3170 735 3171 734 3173 894 3174 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 542, "rivet/time.rivet", 704, "screen.rivet", 736, "main.rivet", 890}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -451,7 +451,7 @@ local rivet_zone_beat = nil
 local function rivet_body(player: any): (CFrame?, vector, number)
 	local body = player.Character
 
-	if body == nil then
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
 		return nil, vector.zero, 0
 	end
 
@@ -641,6 +641,122 @@ local function rivet_entered(part: BasePart): any
 			return {
 				Disconnect = function()
 					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+local rivet_in_heard = {}
+
+local function rivet_in_run(h: any, player: Player)
+	if h.live and h.stays[player] == nil then
+		local stay = rivet_life()
+		h.stays[player] = stay
+		task.spawn(h.f, player, stay)
+	end
+end
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+
+	for _, h in table.clone(rivet_in_heard) do
+		rivet_in_run(h, player)
+	end
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+
+	for _, h in table.clone(rivet_in_heard) do
+		local stay = h.stays[player]
+
+		if stay ~= nil then
+			h.stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
+end
+
+local function rivet_game_entered(): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, stays = {}, live = true }
+			table.insert(rivet_in_heard, h)
+
+			for _, player in table.clone(rivet_in_list) do
+				rivet_in_run(h, player)
+			end
+
+			return {
+				Disconnect = function()
+					if not h.live then
+						return
+					end
+
+					h.live = false
+					local i = table.find(rivet_in_heard, h)
+
+					if i ~= nil then
+						table.remove(rivet_in_heard, i)
+					end
+
+					for player, stay in h.stays do
+						h.stays[player] = nil
+						rivet_life_end(stay)
+					end
 				end,
 			}
 		end,
@@ -2663,7 +2779,7 @@ end
 @native local function players_near(at: vector, reach: number, except: {any})
 	local near: {any} = {}
 
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
 		if body == nil then
@@ -2813,7 +2929,7 @@ end, true))
 end
 
 @native local function wait_for_players(count: number)
-	while #Players:GetPlayers() < count do
+	while #rivet_playing() < count do
 		task.wait(1)
 	end
 end
@@ -2839,7 +2955,7 @@ rivet_syncs[3] = rivet_sync(function() return summit end, function(v) remote_syn
 	return _18
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:28", function(player)
+rivet_game_entered():Connect(rivet_thread("`on` at round.rivet:28", function(player)
 	table.insert(board, {name = player.Name, points = 0})
 	rivet_synced(2)
 end, true))
@@ -2953,7 +3069,7 @@ end
 		rivet_synced(2)
 	end
 
-	for i: number, player in Players:GetPlayers() do
+	for i: number, player in rivet_playing() do
 		put(player, start_of(i))
 	end
 end
@@ -2963,7 +3079,7 @@ end
 	round = {"Over", if top ~= nil then top.name else nil, workspace:GetServerTimeNow() + 8}
 	rivet_synced(1)
 
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		local row: {any} = row_of(player)
 
 		if row == nil then

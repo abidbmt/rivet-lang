@@ -62,7 +62,7 @@ on Players.PlayerAdded |player| {
 
 -- Five times a second, everyone holding a detector hears how near the nearest find is.
 every(0.2) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let comber = Comber.of(player) ?? continue
         let digger = Digger.of(player) ?? continue
         let character = player.Character ?? continue

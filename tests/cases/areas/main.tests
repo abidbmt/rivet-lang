@@ -1,5 +1,6 @@
 ok    standing on the pad is in it, and stepping off ends the stay
+ok    a player still loading, or watching an ad, is in no part and near nobody
 ok    a coin pays once, to the first in, and goes
 ok    a part outside the Workspace holds nobody, and dying ends a stay
 ok    a ray meets the first player in line, never the shooter, and walls stop it
-4 tests: 4 passed, 0 failed
+5 tests: 5 passed, 0 failed

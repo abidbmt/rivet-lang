@@ -102,7 +102,7 @@ Rivet's framework has it: `tell(player, text)` shows a player a line for 4 secon
 ```rivet
 use rivet.note.{tell, note}
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     tell(player, "Welcome, {player.Name}!")
 }
 
@@ -118,7 +118,7 @@ client {
 
 ## Waiting for players
 
-`wait_for_players(count)` waits until that many players are here, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last:
+`wait_for_players(count)` waits until that many players can play, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last:
 
 ```rivet
 use rivet.round.{count_down, wait_for_players}

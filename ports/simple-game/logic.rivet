@@ -85,7 +85,7 @@ pub fn init() {
     spawn_coin()
 
     every(60) until workspace {
-        for player in Players.GetPlayers() {
+        for player in Players.playing {
             await save(player)
         }
     }

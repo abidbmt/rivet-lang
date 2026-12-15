@@ -221,7 +221,7 @@ server remote fn paint(player: Player) {
 
 -- Every plant grows a little each second, on every plot.
 every(1) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let garden = Garden.of(player) ?? continue
         let plot = Gardener.of(player)?.plot ?? continue
 
