@@ -440,7 +440,7 @@ for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
 	say(name .. ":Destroy()", try(function()
 		folder:Destroy()
 	end))
-	say(name .. ".Parent = nil", try(function()
+	say(name .. ".Parent set to nil", try(function()
 		folder.Parent = nil
 	end))
 	say(name .. " still there", starter:FindFirstChild(name) == folder)

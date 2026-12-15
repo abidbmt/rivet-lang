@@ -585,8 +585,8 @@ pub fn kept_luau(kept: &[crate::project::Kept]) -> (String, String) {
 
 /// The bytes `S.kept` reads: strings by their number in one list; each
 /// property or attribute with its value, by its number in another, since
-/// most of a world's parts share most of theirs (Miner's Haven's 38,000
-/// parts hold 210,000 different ones of 700,000); then each kept file's
+/// most of a world's parts share most of theirs (Miner's Haven's 55,724
+/// instances hold 890,606, of which 63,322 differ); then each kept file's
 /// instances, parents first, each with its class, parent (by its number in
 /// the file, 0 for the file's Folder), name, properties, the properties that
 /// name another instance of the file, tags and attributes.

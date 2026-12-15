@@ -1290,7 +1290,7 @@ end
 local function set_parent(i, parent)
 	local r = rec[i]
 	if r.fixed then
-		fail(`The Parent property of {full_name(i)} is locked`)
+		fail(`Cannot change Parent of type {r.class.name}`)
 	end
 	if r.locked then
 		fail(
