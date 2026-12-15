@@ -54,6 +54,8 @@ pub fn publish(
         return Err("`--restart` moves players to a published version: add `--live`".into());
     }
     let universe = cloud::universe_of(place)?;
+    // The game's products first, so the build carries their ids.
+    crate::products::sync(dir, universe, &mut |line| println!("{line}"))?;
     let build = dir.join("build");
     std::fs::create_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
 

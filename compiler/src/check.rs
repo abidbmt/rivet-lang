@@ -78,6 +78,7 @@ pub fn check_names(
         const_reads: Vec::new(),
         below: Vec::new(),
         turned_away: Vec::new(),
+        product_names: HashMap::new(),
         in_test: false,
         plays: Vec::new(),
         in_bench: None,
@@ -396,6 +397,8 @@ struct Checker<'a> {
     below: Vec<String>,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
+    /// Each developer product's name, where it was declared.
+    product_names: HashMap<String, Span>,
     /// Checking a `test`'s block, where `expect` may be called.
     in_test: bool,
     /// Each `press`, `hold`, `release` or `tilt` in a test: its index in
@@ -2724,7 +2727,8 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 let product = self.product(attrs);
-                if let (Some(_), Some(a)) = (product, attrs.iter().find(|a| a.name.text == "limit"))
+                if let (Some(_), Some(a)) =
+                    (&product, attrs.iter().find(|a| a.name.text == "limit"))
                 {
                     self.diags.push(
                         Diagnostic::new(a.span, "a product takes no `@limit`".to_string())
@@ -4488,42 +4492,126 @@ impl<'a> Checker<'a> {
         self.p.fns[fid as usize].latest = seen;
     }
 
-    /// `@product(3412341234)`: the developer product's id, from the Creator
-    /// Dashboard, written out.
-    fn product(&mut self, attrs: &[tree::Attr]) -> Option<f64> {
+    /// `@product("250 coins", robux: 25)`: the developer product's name,
+    /// which players see, its price, and its `description:` if it has one,
+    /// each written out. `rivet products` makes it on Roblox; its id comes
+    /// from products.lock (`checked`).
+    fn product(&mut self, attrs: &[tree::Attr]) -> Option<Product> {
+        const FORM: &str =
+            "`@product(\"250 coins\", robux: 25)`: the name players see, and its price";
         let mut product = None;
         for a in attrs.iter().filter(|a| a.name.text == "product") {
             if product.is_some() {
                 self.error(a.span, "a remote takes one `@product`".to_string());
                 continue;
             }
-            let value = match a.args.as_deref() {
-                Some([tree::Arg { name: None, value }]) => *value,
-                _ => {
-                    self.diags.push(
-                        Diagnostic::new(a.span, "`@product` takes the product's id".to_string())
-                            .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
-                    );
-                    continue;
-                }
-            };
-            let e = self.tree.expr(value);
-            match e.kind {
-                ExprKind::Number(n, _)
-                    if n >= 1.0 && n.fract() == 0.0 && n < 9007199254740992.0 =>
-                {
-                    product = Some(n)
-                }
-                _ => {
-                    self.diags.push(
-                        Diagnostic::new(
-                            e.span,
-                            "a product's id is a whole number, written out".to_string(),
-                        )
-                        .help("`@product(3412341234)`, the id the Creator Dashboard gives it"),
-                    );
+            let args = a.args.as_deref().unwrap_or(&[]);
+            let mut name = None;
+            let mut robux = None;
+            let mut description = None;
+            let mut ok = true;
+            for (i, arg) in args.iter().enumerate() {
+                let e = self.tree.expr(arg.value);
+                let text = match &e.kind {
+                    ExprKind::String(t) => Some(t.clone()),
+                    _ => None,
+                };
+                match arg.name.as_ref().map(|n| n.text.as_str()) {
+                    None if i == 0 => match text {
+                        Some(t) if !t.trim().is_empty() => name = Some(t),
+                        None if matches!(e.kind, ExprKind::Number(..)) => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock"
+                                        .to_string(),
+                                )
+                                .help(FORM),
+                            );
+                            ok = false;
+                        }
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "a product's name is the text players see, written out"
+                                        .to_string(),
+                                )
+                                .help(FORM),
+                            );
+                            ok = false;
+                        }
+                    },
+                    Some("robux") => match e.kind {
+                        ExprKind::Number(n, _) if n >= 1.0 && n.fract() == 0.0 && n < 1e9 => {
+                            robux = Some(n as u64)
+                        }
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "a product's price is a whole number of Robux, 1 or more, written out"
+                                        .to_string(),
+                                )
+                                .help(FORM),
+                            );
+                            ok = false;
+                        }
+                    },
+                    Some("description") => match text {
+                        Some(t) => description = Some(t),
+                        None => {
+                            self.diags.push(
+                                Diagnostic::new(
+                                    e.span,
+                                    "a product's description is text, written out".to_string(),
+                                )
+                                .help("`description: \"Coins to spend in the shop\"`"),
+                            );
+                            ok = false;
+                        }
+                    },
+                    _ => {
+                        let span = arg.name.as_ref().map_or(e.span, |n| n.span);
+                        self.diags.push(
+                            Diagnostic::new(
+                                span,
+                                "`@product` takes the name players see, `robux:` and `description:`"
+                                    .to_string(),
+                            )
+                            .help(FORM),
+                        );
+                        ok = false;
+                    }
                 }
             }
+            if !ok {
+                continue;
+            }
+            let (Some(name), Some(robux)) = (name, robux) else {
+                let missing = if args.is_empty() || args[0].name.is_some() {
+                    "`@product` takes the name players see, and its price in Robux"
+                } else {
+                    "a product takes its price: `robux:`"
+                };
+                self.diags
+                    .push(Diagnostic::new(a.span, missing.to_string()).help(FORM));
+                continue;
+            };
+            if self.product_names.contains_key(&name) {
+                self.diags.push(
+                    Diagnostic::new(a.span, format!("two products are named \"{name}\""))
+                        .help("players tell products apart by their names, and products.lock keeps each one's id by its name"),
+                );
+                continue;
+            }
+            self.product_names.insert(name.clone(), a.span);
+            product = Some(Product {
+                name,
+                robux,
+                description: description.unwrap_or_default(),
+                id: None,
+            });
         }
         product
     }

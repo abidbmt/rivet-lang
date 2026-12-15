@@ -9,6 +9,7 @@ my-game/
   rivet.toml          the Rivet it needs, its packages, and settings for its place
   place/              what the game keeps of its place, built in Studio
   rivet.lock          written by rivet: the exact packages it builds with
+  products.lock       written by rivet: each developer product's id on Roblox
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
 ```
@@ -57,6 +58,17 @@ hill/
 ## rivet.lock and packages/
 
 `rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+
+## products.lock
+
+`rivet products` and `rivet publish` write it: the Roblox game the products were made in, and each `@product`'s id there, by the name players see. Every build reads it ([Robux purchases](../guides/saving.md#robux-purchases)). Keep it in version control.
+
+```toml
+game = 10787179085
+
+[products]
+"250 coins" = 3746135600
+```
 
 ## build
 

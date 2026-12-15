@@ -32,6 +32,11 @@ usage:
                                     through Open Cloud: a saved version, or with --live a
                                     published one; --restart then moves players on older
                                     versions to it. The key is $ROBLOX_API_KEY
+  rivet products <project> <place id>
+                                    make the game's developer products, each `@product`, in
+                                    the place's game through Open Cloud, or change them to
+                                    match the code, and write their ids into rivet.lock,
+                                    which every build reads. `rivet publish` does it first
   rivet errors <project> [<versions>]
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
@@ -172,6 +177,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             None => Err(USAGE.to_string()),
         },
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
+        ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),
         ["remove", name] => {
             rivet::packages::remove(Path::new("."), name, &mut log).map(|r| println!("{r}"))
@@ -324,15 +330,39 @@ fn add(args: &[&str]) -> Result<(), String> {
     rivet::packages::add(dir, spec, alias, &mut log).map(|r| println!("{r}"))
 }
 
+/// A place id, as `rivet publish` and `rivet products` take it.
+fn place_id(place: &str) -> Result<u64, String> {
+    place.parse().map_err(|_| {
+        format!(
+            "`{place}` is not a place id: copy it from the place's page on Creator Hub\n\n{USAGE}"
+        )
+    })
+}
+
+/// `rivet products`: the game's developer products, made in the place's
+/// game.
+fn products(dir: &str, place: &str) -> Result<(), String> {
+    let place = place_id(place)?;
+    let dir = Path::new(dir);
+    // A game of several places makes its products place by place.
+    rivet::project::game_of(dir)?;
+    let universe = rivet::cloud::universe_of(place)?;
+    let mut said = false;
+    rivet::products::sync(dir, universe, &mut |line| {
+        said = true;
+        println!("{line}")
+    })?;
+    if !said {
+        println!("the products of game {universe} already match the code");
+    }
+    Ok(())
+}
+
 /// `rivet publish`: the place, then `--live` and `--restart`.
 fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), String> {
     // A game of several places is published place by place.
     rivet::project::game_of(Path::new(dir))?;
-    let place: u64 = place.parse().map_err(|_| {
-        format!(
-            "`{place}` is not a place id: copy it from the place's page on Creator Hub\n\n{USAGE}"
-        )
-    })?;
+    let place = place_id(place)?;
     let (mut live, mut restart) = (false, false);
     for flag in flags {
         match *flag {

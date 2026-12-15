@@ -35,7 +35,7 @@ fn snapshot(dir: &Path) -> Snapshot {
                 .is_some_and(|x| x == "rivet" || x == "rbxmx")
                 || path
                     .file_name()
-                    .is_some_and(|n| n == crate::packages::MANIFEST))
+                    .is_some_and(|n| n == crate::packages::MANIFEST || n == crate::products::LOCK))
                 && let Ok(meta) = entry.metadata()
             {
                 let changed = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);

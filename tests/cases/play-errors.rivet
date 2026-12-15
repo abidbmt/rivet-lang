@@ -10,7 +10,7 @@ client remote fn note(text: string) {
     print(text)
 }
 
-@product(1234)
+@product("Coins", robux: 10)
 server remote fn coins(player: Player, wallet: Wallet) {
     wallet.coins += 100
 }

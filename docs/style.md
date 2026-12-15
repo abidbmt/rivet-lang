@@ -676,7 +676,7 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
-@product(3485522871)
+@product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
 }
