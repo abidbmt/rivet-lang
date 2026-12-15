@@ -66,6 +66,10 @@ pub struct Game<'a> {
     /// Names made from a Roblox value that may be `nil` and used as if it
     /// never is: `let store = DataStoreService.GetDataStore(name)!`.
     pub forced: HashSet<usize>,
+    /// A module's fields first set inside a function, never where the
+    /// module starts, by its table and the field's Luau name: a `var` at
+    /// the top of its file. Whether any code reads it.
+    pub state: HashMap<(usize, String), bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -260,6 +264,7 @@ impl<'a> Game<'a> {
             kept,
             sides: Vec::new(),
             forced: HashSet::new(),
+            state: HashMap::new(),
         };
         g.file_names();
         g.sides();
@@ -268,7 +273,122 @@ impl<'a> Game<'a> {
         g.unique_flat_names();
         g.find_yields();
         g.find_forced();
+        g.find_state();
         g
+    }
+
+    /// Each module field set only inside functions: its file's `var`.
+    fn find_state(&mut self) {
+        let t = self.t;
+        let of_table = |o: &Expr| -> Option<usize> {
+            let n = *t.expr_node.get(&o.id)?;
+            match t.final_ty(n).strip() {
+                Ty::Table(x) => Some(t.table_root(x)),
+                _ => None,
+            }
+        };
+        // Where each field is set: at a module's start, or in a function.
+        let mut at_start: HashSet<(usize, String)> = HashSet::new();
+        let mut in_fn: HashSet<(usize, String)> = HashSet::new();
+        let mut read: HashSet<(usize, String)> = HashSet::new();
+        for unit in self.units {
+            for s in &unit.chunk.body.stmts {
+                if let StmtKind::Assign { targets, .. } = &s.kind {
+                    for target in targets {
+                        if let ExprKind::Field(o, f) = &target.kind
+                            && let Some(r) = of_table(o)
+                        {
+                            at_start.insert((r, f.clone()));
+                        }
+                    }
+                }
+            }
+            walk_stmts(&unit.chunk.body, &mut |s| {
+                let targets: Vec<&Expr> = match &s.kind {
+                    StmtKind::Assign { targets, .. } => targets.iter().collect(),
+                    StmtKind::Compound { target, .. } => vec![target],
+                    _ => Vec::new(),
+                };
+                for target in targets {
+                    if let ExprKind::Field(o, f) = &target.kind
+                        && let Some(r) = of_table(o)
+                    {
+                        in_fn.insert((r, f.clone()));
+                    }
+                }
+            });
+            walk_all(&unit.chunk.body, &mut |e| {
+                if let ExprKind::Field(o, f) = &e.kind
+                    && let Some(r) = of_table(o)
+                {
+                    read.insert((r, f.clone()));
+                }
+            });
+        }
+        // A field read is also the target of a set: a read is one that is
+        // not only set. Compound sets read it too.
+        let mut only_set: HashMap<(usize, String), usize> = HashMap::new();
+        for unit in self.units {
+            walk_stmts(&unit.chunk.body, &mut |s| {
+                if let StmtKind::Assign { targets, .. } = &s.kind {
+                    for target in targets {
+                        if let ExprKind::Field(o, f) = &target.kind
+                            && let Some(r) = of_table(o)
+                        {
+                            *only_set.entry((r, f.clone())).or_default() += 1;
+                        }
+                    }
+                }
+            });
+        }
+        let mut reads: HashMap<(usize, String), usize> = HashMap::new();
+        for unit in self.units {
+            walk_all(&unit.chunk.body, &mut |e| {
+                if let ExprKind::Field(o, f) = &e.kind
+                    && let Some(r) = of_table(o)
+                {
+                    *reads.entry((r, f.clone())).or_default() += 1;
+                }
+            });
+        }
+        for key in &in_fn {
+            let (r, f) = key;
+            if at_start.contains(key)
+                || !matches!(self.roles.get(r), Some(Role::Namespace(_)))
+                || self
+                    .flat
+                    .get(key)
+                    .is_none_or(|(_, u)| self.kept.contains(u))
+            {
+                continue;
+            }
+            // Made with the table, or a function: not state.
+            let made = t.tables[*r].made_at.iter().any(|&id| {
+                let mut found = None;
+                for unit in self.units {
+                    find_expr(&unit.chunk.body, id, &mut found);
+                }
+                matches!(found, Some(Expr { kind: ExprKind::Table(ref fs), .. }) if fs.iter().any(|x| matches!(x, Field::Named(n, _) if n == f)))
+            });
+            let is_fn = t
+                .field_of(*r, f)
+                .is_some_and(|n| matches!(t.final_ty(n).strip(), Ty::Func(_)));
+            if made || is_fn {
+                continue;
+            }
+            let read_count = reads.get(key).copied().unwrap_or(0);
+            let set_count = only_set.get(key).copied().unwrap_or(0);
+            let _ = &read;
+            self.state.insert(key.clone(), read_count > set_count);
+        }
+    }
+
+    /// A module's field that is state: whether any code reads it.
+    pub fn state_of(&self, t: &Ty, field: &str) -> Option<bool> {
+        let (r, Role::Namespace(_)) = self.role_of(t)? else {
+            return None;
+        };
+        self.state.get(&(r, field.to_string())).copied()
     }
 
     fn find_forced(&mut self) {
@@ -1001,6 +1121,19 @@ impl<'a> Game<'a> {
             .unwrap_or_else(|| self.t.vars[v].name.clone())
     }
 
+    /// Whether a remote made by hand is written as Rivet's: its function's
+    /// file and every file that calls it are Rivet.
+    pub fn remote_live(&self, r: usize) -> bool {
+        let remote = &self.t.remotes[r];
+        !self.kept.contains(&remote.unit) && remote.callers.iter().all(|u| !self.kept.contains(u))
+    }
+
+    /// The remote made by hand a variable holds, when it is written as Rivet's.
+    fn remote_var(&self, v: usize) -> Option<usize> {
+        let r = *self.t.remote_vars.get(&v)?;
+        self.remote_live(r).then_some(r)
+    }
+
     pub fn func_yields(&self, f: usize) -> bool {
         self.yields.contains(&self.t.func_root(f))
     }
@@ -1218,8 +1351,11 @@ pub struct Writer<'g, 'a> {
     /// While a `pcall`'s `else` is written as `Err(e) =>`: its value's
     /// variable, which there holds the error, and the error's name.
     error_of: Option<(usize, String)>,
-    /// Field paths narrowed by an `if let`: the path and its name.
-    paths: Vec<(String, String)>,
+    /// Fields narrowed by an `if let`: the name's root variable and the
+    /// field, and the name the `if let` gives it.
+    paths: Vec<((usize, String), String)>,
+    /// Those the `if` just read will narrow, for its body.
+    pending_paths: Vec<((usize, String), String)>,
     /// Inside a function value, which can't wait.
     in_closure: u32,
     /// The current function's results, and whether it waits.
@@ -1257,6 +1393,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             shadowed: HashSet::new(),
             error_of: None,
             paths: Vec::new(),
+            pending_paths: Vec::new(),
             in_closure: 0,
             ret_stack: Vec::new(),
             temp: 0,
@@ -1383,7 +1520,30 @@ impl<'g, 'a> Writer<'g, 'a> {
         {
             return Ty::Opt(Box::new(t));
         }
+        // A module's field set inside a function is `nil` until then,
+        // unless it holds a plain value, which starts at its zero; one an
+        // `if let` narrowed isn't.
+        if let ExprKind::Field(obj, f) = &e.kind
+            && self.g.state_of(&self.ty(obj), f).is_some()
+            && !t.is_opt()
+            && !matches!(t, Ty::Int | Ty::Number | Ty::NumHint | Ty::Str | Ty::Bool)
+            && !self.path_narrowed(obj, f)
+        {
+            return Ty::Opt(Box::new(t));
+        }
         t
+    }
+
+    /// Whether an `if let` or a `?? return` narrowed `obj.f` here.
+    fn path_narrowed(&self, obj: &Expr, f: &str) -> bool {
+        let ExprKind::Name(_) = &obj.kind else {
+            return false;
+        };
+        let Some(&v) = self.g.t.expr_var.get(&obj.id) else {
+            return false;
+        };
+        let key = (root_var(self.g.t, v), f.to_string());
+        self.paths.iter().any(|(k, _)| *k == key)
     }
 
     fn node_ty(&self, n: N) -> Ty {
@@ -1405,6 +1565,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         for (t, name, fields) in &structs {
             self.struct_def(*t, name, fields, &body);
         }
+        self.state_vars();
         match unit.kind {
             UnitKind::Client => {
                 self.line("client {");
@@ -1449,6 +1610,88 @@ impl<'g, 'a> Writer<'g, 'a> {
             head.push('\n');
         }
         (head + &self.out, self.notes)
+    }
+
+    /// Each field of this file's module first set inside a function: a
+    /// `var` here, `nil` until it is set, or a plain value's zero.
+    fn state_vars(&mut self) {
+        let mut fields: Vec<(String, (usize, String))> = Vec::new();
+        for ((r, f), &read) in &self.g.state {
+            if !read {
+                continue;
+            }
+            if let Some((name, u)) = self.g.flat_name(*r, f)
+                && *u == self.unit
+            {
+                fields.push((name.clone(), (*r, f.clone())));
+            }
+        }
+        fields.sort();
+        for (name, (r, f)) in fields {
+            let Some(n) = self.g.t.field_of(r, &f) else {
+                continue;
+            };
+            let ty = self.node_ty(n).strip();
+            let (ty_text, value) = match &ty {
+                Ty::Int => (None, "0".to_string()),
+                Ty::Number | Ty::NumHint => (Some("number".to_string()), "0".into()),
+                Ty::Str => (None, "\"\"".into()),
+                Ty::Bool => (None, "false".into()),
+                t => (Some(format!("{}?", self.g.ty_text(t))), "nil".into()),
+            };
+            if value != "nil" {
+                let line = self.first_set_line(r, &f);
+                self.note(
+                    line,
+                    format!("`{f}` is first set inside a function: Rivet's `var {name}` starts at `{value}`, where Luau's field starts as `nil`"),
+                    false,
+                );
+            }
+            // Another file reads it.
+            let public = self.g.units.iter().enumerate().any(|(u, unit)| {
+                if u == self.unit {
+                    return false;
+                }
+                let mut found = false;
+                walk_all(&unit.chunk.body, &mut |e| {
+                    if let ExprKind::Field(o, f2) = &e.kind
+                        && *f2 == f
+                        && matches!(self.g.role_of(&self.ty(o)), Some((x, _)) if x == r)
+                    {
+                        found = true;
+                    }
+                });
+                found
+            });
+            let p = if public { "pub " } else { "" };
+            let side = if self.client_unit { "client " } else { "" };
+            let typed = ty_text.map(|t| format!(": {t}")).unwrap_or_default();
+            self.line(&format!("{p}{side}var {name}{typed} = {value}"));
+        }
+        if !self.out.is_empty() && !self.out.ends_with("\n\n") {
+            self.line("");
+        }
+    }
+
+    /// The line of the first set of a module's field in this file.
+    fn first_set_line(&self, r: usize, f: &str) -> u32 {
+        let mut line = u32::MAX;
+        walk_stmts(&self.g.units[self.unit].chunk.body, &mut |s| {
+            let targets: Vec<&Expr> = match &s.kind {
+                StmtKind::Assign { targets, .. } => targets.iter().collect(),
+                StmtKind::Compound { target, .. } => vec![target],
+                _ => Vec::new(),
+            };
+            for t in targets {
+                if let ExprKind::Field(o, f2) = &t.kind
+                    && f2 == f
+                    && matches!(self.g.role_of(&self.ty(o)), Some((x, _)) if x == r)
+                {
+                    line = line.min(s.line);
+                }
+            }
+        });
+        if line == u32::MAX { 1 } else { line }
     }
 
     fn table_unit(&self, t: usize) -> Option<usize> {
@@ -1693,6 +1936,12 @@ impl<'g, 'a> Writer<'g, 'a> {
     }
 
     fn block(&mut self, b: &Block) {
+        let paths = self.paths.len();
+        self.block_inner(b);
+        self.paths.truncate(paths);
+    }
+
+    fn block_inner(&mut self, b: &Block) {
         self.indent += 1;
         self.block_body(&b.stmts, b.end_line, false);
         self.indent -= 1;
@@ -1707,6 +1956,13 @@ impl<'g, 'a> Writer<'g, 'a> {
                 values,
                 is_const,
             } => {
+                // A remote made by hand, or found, is Rivet's own.
+                if let [b] = names.as_slice()
+                    && let Some(&v) = self.g.t.binding_var.get(&b.id)
+                    && self.g.remote_var(v).is_some()
+                {
+                    return 1;
+                }
                 if let Some(n) = self.lifetime_local(stmts, i) {
                     return n;
                 }
@@ -1780,6 +2036,16 @@ impl<'g, 'a> Writer<'g, 'a> {
                         _ => "+=",
                     };
                     let rhs = self.value(value, &v);
+                    // A number that changes an int, as Roblox's int
+                    // properties take one: its whole part.
+                    let rhs = if matches!(self.target_ty(target).strip(), Ty::Int)
+                        && matches!(self.ty(value).strip(), Ty::Number)
+                        && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul)
+                    {
+                        format!("math.floor({rhs})")
+                    } else {
+                        rhs
+                    };
                     self.line(&format!("{t} {sym} {rhs}"));
                 }
                 1
@@ -2120,10 +2386,13 @@ impl<'g, 'a> Writer<'g, 'a> {
         }
     }
 
-    /// Whether every read of `v` is in the path of a `require`.
+    /// Whether every read of `v` is in the path of a `require`, or in the
+    /// value of a `local` that is: `local modules = script.Parent.Modules`,
+    /// then `local m = modules.Coins` and `require(m)`.
     fn only_in_requires(&self, v: usize) -> bool {
+        let body = &self.g.units[self.unit].chunk.body;
         let mut inside: HashSet<u32> = HashSet::new();
-        walk_all(&self.g.units[self.unit].chunk.body, &mut |e| {
+        walk_all(body, &mut |e| {
             if let ExprKind::Call(f, args) = &e.kind
                 && matches!(&f.kind, ExprKind::Name(n) if n == "require")
             {
@@ -2134,14 +2403,48 @@ impl<'g, 'a> Writer<'g, 'a> {
                 }
             }
         });
-        let reads: Vec<u32> = self
-            .g
-            .t
-            .expr_var
-            .iter()
-            .filter(|(_, x)| root_var(self.g.t, **x) == v)
-            .map(|(&id, _)| id)
-            .collect();
+        let reads_of = |x: usize| -> Vec<u32> {
+            self.g
+                .t
+                .expr_var
+                .iter()
+                .filter(|(_, y)| root_var(self.g.t, **y) == x)
+                .map(|(&id, _)| id)
+                .collect()
+        };
+        // The top-level `local`s that only lead to a `require`, found until
+        // no more are.
+        let mut leads: HashSet<usize> = HashSet::new();
+        loop {
+            let mut more = false;
+            for s in &body.stmts {
+                let StmtKind::Local { names, values, .. } = &s.kind else {
+                    continue;
+                };
+                let ([b], [value]) = (names.as_slice(), values.as_slice()) else {
+                    continue;
+                };
+                let Some(&x) = self.g.t.binding_var.get(&b.id) else {
+                    continue;
+                };
+                let reads = reads_of(x);
+                if leads.contains(&x)
+                    || reads.is_empty()
+                    || !reads.iter().all(|id| inside.contains(id))
+                {
+                    continue;
+                }
+                leads.insert(x);
+                walk_expr(value, &mut |e| {
+                    inside.insert(e.id);
+                });
+                more = true;
+            }
+            if !more {
+                break;
+            }
+        }
+        let reads = reads_of(v);
         !reads.is_empty() && reads.iter().all(|id| inside.contains(id))
     }
 
@@ -2507,6 +2810,11 @@ impl<'g, 'a> Writer<'g, 'a> {
             ""
         };
         let public = if public { "pub " } else { "" };
+        // The function a remote made by hand answers with: Rivet's remote.
+        let side = match self.g.t.remotes.iter().position(|r| r.func_id == func.id) {
+            Some(r) if self.g.remote_live(r) => "server remote ",
+            _ => side,
+        };
         self.line(&format!(
             "{public}{side}fn {name}({}){ret} {{",
             ps.join(", ")
@@ -2613,6 +2921,30 @@ impl<'g, 'a> Writer<'g, 'a> {
     fn assign(&mut self, s: &Stmt, targets: &[Expr], values: &[Expr]) {
         if targets.len() == 1 && values.len() == 1 {
             let target = &targets[0];
+            // A remote made by hand: its name, parent and `OnServerInvoke`
+            // are Rivet's own.
+            if let Some(&r) = self.g.t.remote_sets.get(&target.id)
+                && self.g.remote_live(r)
+            {
+                return;
+            }
+            if let ExprKind::Field(obj, _) = &target.kind
+                && let ExprKind::Name(_) = &obj.kind
+                && let Some(&v) = self.g.t.expr_var.get(&obj.id)
+                && self.g.remote_var(root_var(self.g.t, v)).is_some()
+            {
+                return;
+            }
+            // A module's field nothing reads, set inside a function: what
+            // its value does, as a line of its own.
+            if let ExprKind::Field(obj, name) = &target.kind
+                && self.g.state_of(&self.ty(obj), name) == Some(false)
+            {
+                if matches!(values[0].kind, ExprKind::Call(..) | ExprKind::Method(..)) {
+                    self.call_stmt(s, &values[0]);
+                }
+                return;
+            }
             // `M.f = function() end` and `M.x = v` of a module's table.
             if let ExprKind::Field(obj, name) = &target.kind {
                 let ot = self.ty(obj);
@@ -2645,7 +2977,9 @@ impl<'g, 'a> Writer<'g, 'a> {
                                 } else {
                                     String::new()
                                 };
-                            self.line(&format!("{p}{kw} {fname}{typed} = {v}"));
+                            // A client module's names live on the client.
+                            let side = if self.client_unit { "client " } else { "" };
+                            self.line(&format!("{p}{side}{kw} {fname}{typed} = {v}"));
                             return;
                         }
                     }
@@ -2768,6 +3102,16 @@ impl<'g, 'a> Writer<'g, 'a> {
             },
             ExprKind::Field(obj, name) => {
                 let ot = self.ty(obj);
+                if let Some((r, Role::Namespace(_))) = self.g.role_of(&ot)
+                    && let Some((n, u)) = self.g.flat_name(r, name).cloned()
+                    && !self.g.kept.contains(&u)
+                {
+                    if u != self.unit {
+                        let file = self.g.files[u].clone();
+                        self.uses.insert((file, n.clone()));
+                    }
+                    return n;
+                }
                 let o = self.expr_needed(obj, L_POSTFIX);
                 match self.g.role_of(&ot) {
                     Some((_, Role::Map | Role::AnyMap)) => {
@@ -3345,6 +3689,38 @@ impl<'g, 'a> Writer<'g, 'a> {
         {
             return;
         }
+        // `if not M.x then return end` of a module's field: `let x = x ?? return`.
+        if arms.len() == 1
+            && otherwise.is_none()
+            && let ExprKind::Unary(UnOp::Not, x) = &arms[0].0.kind
+            && let ExprKind::Field(obj, f) = &x.kind
+            && let ExprKind::Name(_) = &obj.kind
+            && let Some(&v) = self.g.t.expr_var.get(&obj.id)
+            && self.ty(x).is_opt()
+            && !matches!(self.ty(x).strip(), Ty::Bool)
+            && self.g.state_of(&self.ty(obj), f).is_some()
+            && let [
+                Stmt {
+                    kind: StmtKind::Return(vs),
+                    ..
+                },
+            ] = arms[0].1.stmts.as_slice()
+        {
+            let leave = if vs.is_empty() {
+                "return".to_string()
+            } else {
+                format!("return {}", self.ret_values(vs))
+            };
+            let source = self.expr(x, L_COALESCE + 1).at(L_COALESCE + 1);
+            if !source.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                self.if_chain(arms, otherwise, false);
+                return;
+            }
+            let name = source.clone();
+            self.line(&format!("let {name} = {source} ?? {leave}"));
+            self.paths.push(((root_var(self.g.t, v), f.clone()), name));
+            return;
+        }
         self.if_chain(arms, otherwise, false);
     }
 
@@ -3354,6 +3730,7 @@ impl<'g, 'a> Writer<'g, 'a> {
     fn if_chain(&mut self, arms: &[(Expr, Block)], otherwise: Option<&Block>, chained: bool) {
         let (cond, body) = &arms[0];
         let (heads, narrowed) = self.if_heads(cond, body);
+        let paths = std::mem::take(&mut self.pending_paths);
         self.fold = None;
         if chained {
             self.line(&format!("}} else if {} {{", heads[0]));
@@ -3365,7 +3742,10 @@ impl<'g, 'a> Writer<'g, 'a> {
             self.line(&format!("if {h} {{"));
         }
         self.shadowed.extend(narrowed);
+        let before = self.paths.len();
+        self.paths.extend(paths);
         self.block(body);
+        self.paths.truncate(before);
         let rest = &arms[1..];
         // The `else` of each `if` inside, innermost first.
         for _ in &heads[1..] {
@@ -3408,6 +3788,7 @@ impl<'g, 'a> Writer<'g, 'a> {
     fn if_heads_len(&mut self, cond: &Expr, body: &Block) -> usize {
         let saved = (self.out.len(), self.notes.len(), self.uses.clone());
         let n = self.if_heads(cond, body).0.len();
+        self.pending_paths.clear();
         self.out.truncate(saved.0);
         self.notes.truncate(saved.1);
         self.uses = saved.2;
@@ -3493,6 +3874,16 @@ impl<'g, 'a> Writer<'g, 'a> {
                     continue;
                 }
             }
+            // `x.f` of a field never set after it is made, which the body
+            // reads: `if let f = x.f`.
+            if let Some((key, name)) = self.field_narrowing(p, body)
+                && !self.pending_paths.iter().any(|(k, _)| *k == key)
+            {
+                let text = self.expr(p_field(p), L_ANY).text;
+                lets.push((usize::MAX - lets.len(), format!("let {name} = {text}")));
+                self.pending_paths.push((key, name));
+                continue;
+            }
             let t = self.truth(p, true).at(L_AND + 1);
             // A value that is always there tests nothing.
             if t != "true" {
@@ -3548,6 +3939,76 @@ impl<'g, 'a> Writer<'g, 'a> {
             .first()
             .map(|&x| self.node_ty(self.g.t.vars[x].node))
             .unwrap_or(Ty::Number)
+    }
+
+    /// `x.f` or `x.f ~= nil` where `x` is a name of a struct whose field
+    /// `f` may be `nil`, is never set after the struct is made, and is read
+    /// in `body`: the name's root variable and the field, and the name an
+    /// `if let` gives it.
+    fn field_narrowing(&self, p: &Expr, body: &Block) -> Option<((usize, String), String)> {
+        let f = p_field(p);
+        let ExprKind::Field(obj, field) = &f.kind else {
+            return None;
+        };
+        let ExprKind::Name(_) = &obj.kind else {
+            return None;
+        };
+        let v = root_var(self.g.t, *self.g.t.expr_var.get(&obj.id)?);
+        let ft = self.ty(f);
+        if !ft.is_opt() || matches!(ft.strip(), Ty::Bool) {
+            return None;
+        }
+        let ot = self.ty(obj);
+        let Some((table, Role::Struct(sname) | Role::Class(sname))) = self.g.role_of(&ot) else {
+            return None;
+        };
+        let name = self
+            .g
+            .struct_fields(&sname)
+            .and_then(|fs| fs.iter().find(|(l, _, _)| l == field))
+            .map_or_else(|| snake(field), |(_, r, _)| r.clone());
+        // Set nowhere once made, in any file, and the name is set nowhere
+        // in the body.
+        let mut set = self.assigned_in(body, v);
+        for unit in self.g.units {
+            walk_stmts(&unit.chunk.body, &mut |s| {
+                let targets: Vec<&Expr> = match &s.kind {
+                    StmtKind::Assign { targets, .. } => targets.iter().collect(),
+                    StmtKind::Compound { target, .. } => vec![target],
+                    _ => Vec::new(),
+                };
+                for t in targets {
+                    if let ExprKind::Field(o, f2) = &t.kind
+                        && f2 == field
+                        && matches!(self.g.role_of(&self.ty(o)), Some((r, _)) if r == table)
+                    {
+                        set = true;
+                    }
+                }
+            });
+        }
+        if set {
+            return None;
+        }
+        let mut reads = 0;
+        walk_all(body, &mut |e| {
+            if let ExprKind::Field(o, f2) = &e.kind
+                && f2 == field
+                && let ExprKind::Name(_) = &o.kind
+                && self.g.t.expr_var.get(&o.id).map(|&x| root_var(self.g.t, x)) == Some(v)
+            {
+                reads += 1;
+            }
+        });
+        // A name the file already has stays as it was.
+        let taken = self
+            .g
+            .t
+            .vars
+            .iter()
+            .enumerate()
+            .any(|(i, x)| x.unit == self.unit && self.g.var_name(i) == name);
+        (reads > 0 && !taken).then_some(((v, field.clone()), name))
     }
 
     fn narrowing(&self, p: &Expr) -> Option<(usize, Filter)> {
@@ -4399,6 +4860,15 @@ impl<'g, 'a> Writer<'g, 'a> {
     }
 
     fn field(&mut self, e: &Expr, obj: &Expr, name: &str) -> R {
+        // A field an `if let` narrowed: its name.
+        if let ExprKind::Name(_) = &obj.kind
+            && let Some(&v) = self.g.t.expr_var.get(&obj.id)
+        {
+            let key = (root_var(self.g.t, v), name.to_string());
+            if let Some((_, n)) = self.paths.iter().rev().find(|(k, _)| *k == key) {
+                return R::new(n.clone(), L_POSTFIX);
+            }
+        }
         let ot = self.ty(obj);
         // `game.Players` and `game.Workspace`.
         if matches!(&obj.kind, ExprKind::Name(g) if g == "game" && !self.g.t.expr_var.contains_key(&obj.id))
@@ -4457,6 +4927,22 @@ impl<'g, 'a> Writer<'g, 'a> {
                 let o = self.expr_needed(obj, L_POSTFIX);
                 if api.member(k, name).is_some() {
                     return R::new(format!("{o}.{name}"), L_POSTFIX);
+                }
+                // A property of one class under this one, as `Shape` of a
+                // `Part` read on a `BasePart`: as Luau would, stop if it
+                // isn't one.
+                let under: Vec<usize> = (0..api.classes.len())
+                    .filter(|&c| {
+                        c != k
+                            && api.is_a(c, k)
+                            && matches!(api.classes[c].members.get(name), Some(Member::Prop { .. }))
+                    })
+                    .collect();
+                if let [c] = under.as_slice() {
+                    return R::new(
+                        format!("({o} as? {})!.{name}", api.classes[*c].name),
+                        L_POSTFIX,
+                    );
                 }
                 // A child by its name: as Luau would, stop if it is missing.
                 let et = self.ty(e);
@@ -5073,6 +5559,31 @@ impl<'g, 'a> Writer<'g, 'a> {
         } else {
             ""
         };
+        // A client's call of a remote made by hand: a call of the server's
+        // `server remote fn`.
+        if let Some(&r) = self.g.t.invokes.get(&e.id)
+            && self.g.remote_live(r)
+        {
+            let remote = &self.g.t.remotes[r];
+            let (name, unit) = match &remote.name {
+                super::remotes::FnName::Field(table, field) => {
+                    match self.g.flat_name(*table, field) {
+                        Some((n, u)) => (n.clone(), *u),
+                        None => (snake(field), remote.unit),
+                    }
+                }
+                super::remotes::FnName::Var(v) => (self.g.var_name(*v), remote.unit),
+            };
+            if unit != self.unit {
+                let file = self.g.files[unit].clone();
+                self.uses.insert((file, name.clone()));
+            }
+            let vs: Vec<String> = args.iter().map(|a| self.value_expr(a)).collect();
+            return R::new(
+                format!("{aw}{name}({})", vs.join(", ")),
+                if wait { L_UNARY } else { L_POSTFIX },
+            );
+        }
         match ot.strip() {
             Ty::Str => {
                 let o = self.expr_needed(obj, L_ANY);
@@ -5117,12 +5628,13 @@ impl<'g, 'a> Writer<'g, 'a> {
             _ => {
                 let o = self.expr_needed(obj, L_POSTFIX);
                 let params: Vec<roblox::ApiType> = match ot.strip() {
-                    Ty::Class(k) => match roblox::api().member(k, m) {
-                        Some((_, Member::Method(sig))) => {
-                            sig.params.iter().map(|p| p.ty.clone()).collect()
+                    Ty::Class(k) => {
+                        let forms = roblox::api().method_forms(k, m);
+                        match forms.iter().find(|f| f.params.len() >= args.len()) {
+                            Some(sig) => sig.params.iter().map(|p| p.ty.clone()).collect(),
+                            None => Vec::new(),
                         }
-                        _ => Vec::new(),
-                    },
+                    }
                     _ => Vec::new(),
                 };
                 let mut vs: Vec<String> = Vec::new();
@@ -5136,11 +5648,6 @@ impl<'g, 'a> Writer<'g, 'a> {
                     } else {
                         v
                     });
-                }
-                // Rivet's `WaitForChild` takes its time limit; Luau's waits
-                // for ever without one.
-                if m == "WaitForChild" && vs.len() == 1 {
-                    vs.push("math.huge".into());
                 }
                 R::new(
                     format!("{aw}{o}.{m}({})", vs.join(", ")),
@@ -5164,6 +5671,14 @@ impl<'g, 'a> Writer<'g, 'a> {
             return self.closure(f);
         }
         self.value_expr(a)
+    }
+}
+
+/// The field `x.f ~= nil` tests, or the test itself.
+fn p_field(p: &Expr) -> &Expr {
+    match &p.kind {
+        ExprKind::Binary(BinOp::Ne, a, b) if matches!(b.kind, ExprKind::Nil) => a,
+        _ => p,
     }
 }
 

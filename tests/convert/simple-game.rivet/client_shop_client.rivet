@@ -1,7 +1,5 @@
-use "@game/StarterPlayer/StarterPlayerScripts/Modules/ClientShop" as client_shop {
-    fn init()
-}
+use client_shop.{client_shop_init}
 
 client {
-    client_shop.init()
+    await client_shop_init()
 }

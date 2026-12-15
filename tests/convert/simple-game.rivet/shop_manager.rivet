@@ -1,0 +1,69 @@
+pub struct SHOPITEM {
+    name: string
+    base_cost: int
+    walk_speed_boost: int? = nil
+    jump_height_boost: int? = nil
+}
+
+-- Item database (baseCost - starting price)
+let SHOP_ITEMS = [
+    "Speed": SHOPITEM(name: "Walk Speed", base_cost: 10, walk_speed_boost: 4),
+    "Jump": SHOPITEM(name: "Jump Height", base_cost: 15, jump_height_boost: 5),
+]
+
+pub fn shop_init() {
+}
+
+pub server remote fn process_purchase(player: Player, item_id: string) -> (bool, string) {
+    let item = SHOP_ITEMS[item_id] ?? return (false, "Item not found!")
+
+    let purchases = player.GetAttribute("{item_id}Purchases") as? int ?? 0
+    let current_cost = item.base_cost * 2 ^ purchases
+
+    let leaderstats = player.FindFirstChild("leaderstats")
+
+    if let coins = leaderstats?.FindFirstChild("Coins") as? IntValue {
+        if coins.Value >= current_cost {
+            coins.Value -= math.floor(current_cost)
+            player.SetAttribute("{item_id}Purchases", purchases + 1)
+
+            let character = player.Character
+
+            if let humanoid = character?.FindFirstChild("Humanoid") as? Humanoid {
+                if let walk_speed_boost = item.walk_speed_boost {
+                    humanoid.WalkSpeed += walk_speed_boost
+                }
+
+                if let jump_height_boost = item.jump_height_boost {
+                    humanoid.UseJumpPower = false
+                    humanoid.JumpHeight += jump_height_boost
+                }
+            }
+
+            return (true, "Success!")
+        } else {
+            return (false, "Need {current_cost} coins!")
+        }
+    } else {
+        return (false, "Need {current_cost} coins!")
+    }
+}
+
+-- NEW FUNCTION: Applies all saved upgrades after death or joining the game
+pub fn apply_upgrades(player: Player, character: Model) {
+    let humanoid = await character.WaitForChild("Humanoid") as? Humanoid ?? return
+
+    let speed_purchases = player.GetAttribute("SpeedPurchases") as? int ?? 0
+    let jump_purchases = player.GetAttribute("JumpPurchases") as? int ?? 0
+
+    -- If the player has speed purchases, multiply the boost by their amount
+    if speed_purchases > 0 {
+        humanoid.WalkSpeed += SHOP_ITEMS["Speed"]!.walk_speed_boost! * speed_purchases
+    }
+
+    -- Same logic for jump height
+    if jump_purchases > 0 {
+        humanoid.UseJumpPower = false
+        humanoid.JumpHeight += SHOP_ITEMS["Jump"]!.jump_height_boost! * jump_purchases
+    }
+}

@@ -1,0 +1,5 @@
+ok    a swish played while the last plays is heard twice
+ok    a copy keeps the speed the game set
+ok    stopping a sound ends its copies
+ok    a looped sound played again starts over
+4 tests: 4 passed, 0 failed

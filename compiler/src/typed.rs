@@ -1060,6 +1060,9 @@ pub struct Program {
     /// update from the server runs.
     pub mine_shows: Vec<(StructId, Vec<u32>)>,
     pub locals: Vec<Local>,
+    /// Each `fn` written inside a block, by the local that holds it: it may
+    /// wait, as a top-level `fn` may, when it is only ever called.
+    pub inner_fns: HashSet<LocalId>,
     pub exprs: Vec<TExpr>,
     pub fns: Vec<Function>,
     /// Each `type X = ...` without children: its name and the type it names,
