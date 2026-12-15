@@ -1,0 +1,5 @@
+let loop_off = UserSettings().IsUserFeatureEnabled("UserNoUpdateOnLoop")
+let quality = UserSettings().GetService("UserGameSettings")
+
+print(loop_off)
+print(quality.Name)
