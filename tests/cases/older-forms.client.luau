@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 152 112 154 113 155 114 158 117 164 119 165 120 168 123 169 124 176 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 152 128 154 129 155 130 158 133 164 135 165 136 168 139 169 140 176 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -151,7 +151,7 @@ end
 
 do
 	local function _1()
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at older-forms.rivet:113", function(input)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at older-forms.rivet:129", function(input)
 			print(input.KeyCode == Enum.KeyCode.E)
 		end, true))
 
@@ -161,11 +161,11 @@ do
 			return
 		end
 
-		mouse.Button1Down:Connect(rivet_thread("`on` at older-forms.rivet:119", function()
+		mouse.Button1Down:Connect(rivet_thread("`on` at older-forms.rivet:135", function()
 			print(mouse.Hit.Position.X)
 		end, true))
 
-		UserInputService.InputChanged:Connect(rivet_thread("`on` at older-forms.rivet:123", function(input)
+		UserInputService.InputChanged:Connect(rivet_thread("`on` at older-forms.rivet:139", function(input)
 			print(input.Delta.X)
 		end, true))
 	end

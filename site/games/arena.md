@@ -64,10 +64,10 @@ end)
 ## beside: The cooldown bar, on each player's screen
 rivet: main.rivet "client fn waiting"
 
-`client` puts a function, a value or a remote on each player's side. The server calls `cooled(player, ability, seconds)` and the client's remote runs there.
+`Fighter.mine` is this player's own `Fighter` on their client, as the server last sent it. The server sends the fields the client reads each time they change, so no remote is written for it, and the bar follows the clock by itself.
 
 ```luau
--- In a LocalScript, beside the server's Script.
+-- In a LocalScript, beside the server's Script, which fires cooledRemote after each cast.
 local readyAt: { [string]: number } = {}
 
 cooledRemote.OnClientEvent:Connect(function(ability: string, seconds: number)
@@ -78,17 +78,22 @@ local function waiting(ability: string, now: number): string
 	local left = (readyAt[ability] or 0) - now
 	return if left <= 0 then `{ability} ready` else `{ability} {math.ceil(left)}`
 end
+
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	bar.Text = `{waiting("Sword", now)}    {waiting("Fireball", now)}    {waiting("Heal", now)}`
+end)
 ```
 
-## slip: A remote to a client that names no player
-main.rivet: `cooled(player, ability, ability.cooldown())` → `cooled(ability, ability.cooldown())`
+## slip: One side's clock where both sides read it
+main.rivet: `    fighter.ready[ability] = now + ability.cooldown()` → `    fighter.ready[ability] = os.clock() + ability.cooldown()`
 
-In Luau, `FireClient(ability, ...)` stops with "FireClient: player argument must be a Player object" the first time anyone casts.
+In Luau, the server's `os.clock()` reaches the client as a time its own clock never shows, and the bar says each ability is ready while the server still refuses it.
 
-## slip: The client's screen used on the server
-main.rivet: `    flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)` → `    ready_at.clear()`
+## slip: The client's copy used on the server
+main.rivet: `    flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)` → `    print(Fighter.mine.kills)`
 
-In Luau, the server's script has no `ready_at`: it is a global that reads `nil`, and the heal stops there.
+In Luau, the server's script has no client's copy: it is a global that reads `nil`, and the heal stops there.
 
 ## slip: A player where a body is wanted
 main.rivet: `        Heal => heal(body)` → `        Heal => heal(player)`

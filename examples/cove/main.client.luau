@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1021 394 1030 30 1031 38 1032 39 1033 38 1034 40 1035 38 1036 41 1037 38 1038 42 1039 38 1040 43 1041 38 1042 30 1045 48 1046 49 1047 48 1048 50 1049 48 1050 51 1051 48 1052 52 1053 48 1054 53 1055 48 1056 30 1059 69 1060 30 1062 79 1063 80 1064 81 1065 80 1066 82 1067 80 1068 83 1069 80 1070 84 1071 80 1072 79 1074 88 1075 89 1076 90 1077 89 1078 91 1079 89 1080 92 1081 89 1082 93 1083 89 1084 88 1086 108 1087 109 1088 108 1090 182 1091 183 1092 184 1093 185 1094 186 1096 188 1097 189 1098 190 1099 189 1100 191 1101 189 1102 192 1103 189 1104 193 1105 189 1106 194 1107 189 1108 188 1110 376 1111 377 1113 379 1114 380 1116 381 1117 382 1119 384 1120 385 1121 386 1127 379 1129 622 1130 623 1136 624 1138 625 1139 627 1140 628 1141 629 1142 630 1144 632 1145 633 1147 634 1148 635 1149 636 1150 637 1151 638 1152 639 1153 640 1154 633 1158 627 1160 644 1161 645 1162 646 1164 647 1168 622 1172 735 1174 737 1175 738 1179 737 1183 762 1184 763 1190 764 1191 763 1193 767 1194 768 1195 769 1196 770 1197 771 1198 772 1201 775 1204 776 1205 777 1206 778 1207 779 1208 780 1209 781 1211 783 1212 784 1216 788 1221 812 1222 813 1223 815 1224 813 1226 822 1227 823 1228 824 1229 825 1231 826 1241 827 1251 828 1252 829 1259 823 1260 829 1262 833 1263 834 1265 835 1270 836 1271 837 1272 838 1273 839 1274 840 1275 841 1276 842 1277 834 1278 833 1280 846 1282 847 1283 848 1289 850 1293 851 1296 852 1301 853 1302 854 1303 855 1304 856 1305 857 1306 858 1307 859 1308 860 1309 851 1312 863 1315 864 1320 865 1321 866 1322 867 1323 868 1324 869 1325 870 1326 871 1327 863 1330 874 1332 875 1337 876 1338 877 1340 878 1349 879 1350 880 1351 881 1353 882 1354 883 1361 874 1363 886 1364 887 1367 890 1368 891 1369 892 1370 893 1372 894 1373 895 1375 896 1380 890 1381 900 1382 901 1383 902 1384 903 1386 904 1387 905 1389 906 1394 900 1396 910 1398 911 1399 912 1400 913 1401 914 1402 915 1403 916 1404 917 1405 910 1408 920 1410 921 1416 922 1421 923 1422 924 1423 925 1424 926 1425 927 1426 928 1428 929 1429 930 1436 920 1437 850 1443 0", {"rivet/random.rivet", 0, "rules.rivet", 25, "look.rivet", 172, "beach.rivet", 196, "rivet/note.rivet", 375, "comber.rivet", 389, "treasure.rivet", 445, "detector.rivet", 672, "screen.rivet", 805, "main.rivet", 933}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1013 394 1022 406 1028 30 1029 38 1030 39 1031 38 1032 40 1033 38 1034 41 1035 38 1036 42 1037 38 1038 43 1039 38 1040 30 1043 48 1044 49 1045 48 1046 50 1047 48 1048 51 1049 48 1050 52 1051 48 1052 53 1053 48 1054 30 1057 69 1058 30 1060 79 1061 80 1062 81 1063 80 1064 82 1065 80 1066 83 1067 80 1068 84 1069 80 1070 79 1072 88 1073 89 1074 90 1075 89 1076 91 1077 89 1078 92 1079 89 1080 93 1081 89 1082 88 1084 108 1085 109 1086 108 1088 182 1089 183 1090 184 1091 185 1092 186 1094 188 1095 189 1096 190 1097 189 1098 191 1099 189 1100 192 1101 189 1102 193 1103 189 1104 194 1105 189 1106 188 1108 376 1109 377 1111 379 1112 380 1114 381 1115 382 1117 384 1118 385 1119 386 1125 379 1127 622 1128 623 1134 624 1136 625 1137 627 1138 628 1139 629 1140 630 1142 632 1143 633 1145 634 1146 635 1147 636 1148 637 1149 638 1150 639 1151 640 1152 633 1156 627 1158 644 1159 645 1160 646 1162 647 1166 622 1170 753 1171 754 1177 755 1178 754 1180 758 1181 759 1182 760 1183 761 1185 763 1186 764 1187 765 1190 768 1193 769 1194 770 1195 771 1196 772 1197 773 1198 774 1200 776 1201 777 1205 781 1210 804 1211 805 1212 807 1213 805 1215 814 1216 815 1217 816 1218 817 1220 818 1230 819 1240 820 1241 821 1248 815 1249 821 1251 825 1252 826 1254 827 1259 828 1260 829 1261 830 1262 831 1263 832 1264 833 1265 834 1266 826 1267 825 1269 838 1271 839 1272 840 1278 842 1282 843 1285 844 1290 845 1291 846 1292 847 1293 848 1294 849 1295 850 1296 851 1297 852 1298 843 1301 855 1304 856 1309 857 1310 858 1311 859 1312 860 1313 861 1314 862 1315 863 1316 855 1319 866 1321 867 1326 868 1327 869 1329 870 1338 871 1339 872 1340 873 1342 874 1343 875 1350 866 1352 878 1353 879 1356 882 1357 883 1358 884 1359 885 1361 886 1362 887 1364 888 1369 882 1370 892 1371 893 1372 894 1373 895 1375 896 1376 897 1378 898 1383 892 1385 902 1387 903 1388 904 1389 905 1390 906 1391 907 1392 908 1393 909 1394 902 1397 912 1399 913 1405 914 1410 915 1411 916 1412 917 1413 918 1414 919 1415 920 1417 921 1418 922 1425 912 1426 842 1432 0", {"rivet/random.rivet", 0, "rules.rivet", 25, "look.rivet", 172, "beach.rivet", 196, "rivet/note.rivet", 375, "comber.rivet", 389, "treasure.rivet", 445, "detector.rivet", 672, "screen.rivet", 798, "main.rivet", 925}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -359,11 +359,11 @@ end
 
 local rivet_shows = {
 	rivet_set(), -- note
-	rivet_set(), -- rate
 	rivet_set(), -- Comber.coins
 	rivet_set(), -- Comber.finds
 	rivet_set(), -- Comber.found
 	rivet_set(), -- Comber.level
+	rivet_set(), -- Digger.heard
 	rivet_set(), -- the entries of every [Find: int]
 }
 
@@ -494,7 +494,6 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_upgrade = rivet_remotes:WaitForChild("upgrade")
 local remote_unearthed = rivet_remotes:WaitForChild("unearthed")
-local remote_beep = rivet_remotes:WaitForChild("beep")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -627,13 +626,6 @@ do
 		local a1 = x[xn]
 		local a2 = buffer.readu8(b, at)
 		return a1, a2
-	end
-
-	function rivet_unpack.beep(b, x)
-		local len, at = buffer.len(b), 0
-		local a1
-		a1, at = readint(b, at, len)
-		return a1
 	end
 end
 
@@ -1025,7 +1017,13 @@ end, {
 	{"found", "int", nil},
 	{"level", "int", nil},
 	{"finds", {key = {cases = {"BottleCap", "OldCoin", "SilverRing", "Doubloon", "Crown"}}, map = "int"}, nil},
-}, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
+}, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[7])
+
+local Digger = rivet_mine("Digger", function()
+	return {heard = 0}
+end, {
+	{"heard", "int", nil},
+}, rivet_shows[6])
 
 local function Find_name(self: number)
 	if self == 0 then
@@ -1169,17 +1167,6 @@ remote_unearthed.OnClientEvent:Connect(rivet_thread("remote `unearthed`", functi
 	unearthed(rivet_unpack.unearthed(...))
 end))
 
-local rate: number = 0
-
-local function beep(now: number)
-	rate = now
-	rivet_show(rivet_shows[2])
-end
-
-remote_beep.OnClientEvent:Connect(rivet_thread("remote `beep`", function(...)
-	beep(rivet_unpack.beep(...))
-end, true))
-
 local function held()
 	local character = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
@@ -1191,8 +1178,10 @@ local function held()
 end
 
 do
-	task.spawn(rivet_thread("`spawn` at detector.rivet:96", @native function()
+	task.spawn(rivet_thread("`spawn` at detector.rivet:87", @native function()
 		while true do
+			local rate: number = Digger.record.heard
+
 			if rate == 0 then
 				task.wait(0.1)
 				continue
@@ -1204,11 +1193,11 @@ do
 				local lamp = rivet_child_sure(rivet_child_sure(detector, "Handle"), "Lamp")
 				lamp.Color = FAR:Lerp(NEAR, rate / 8)
 				lamp.Brightness = 5
-				local beep_ = rivet_asset(asset_Detecting.beep, rivet_child_sure(detector, "Handle"))
-				beep_.PlaybackSpeed = 0.9 + rate * 0.05
-				rivet_sound_play(beep_)
+				local beep = rivet_asset(asset_Detecting.beep, rivet_child_sure(detector, "Handle"))
+				beep.PlaybackSpeed = 0.9 + rate * 0.05
+				rivet_sound_play(beep)
 
-				task.delay(0.07, rivet_thread("`after` at detector.rivet:111", function()
+				task.delay(0.07, rivet_thread("`after` at detector.rivet:104", function()
 					lamp.Brightness = 0
 				end, true))
 			end
@@ -1229,24 +1218,24 @@ local function bar(i: number)
 	frame.Size = UDim2.new(0, 22, 0, 30)
 
 	local function _2()
-		if i <= rate then
+		if i <= Digger.record.heard then
 			frame.BackgroundColor3 = FAR:Lerp(NEAR, i / 8)
 		else
 			frame.BackgroundColor3 = PANEL
 		end
 	end
 
-	rivet_follow(frame, _2, rivet_shows[2])
+	rivet_follow(frame, _2, rivet_shows[6])
 
 	local function _3()
-		if i <= rate then
+		if i <= Digger.record.heard then
 			frame.BackgroundTransparency = 0
 		else
 			frame.BackgroundTransparency = 0.5
 		end
 	end
 
-	rivet_follow(frame, _3, rivet_shows[2])
+	rivet_follow(frame, _3, rivet_shows[6])
 
 	do
 		do
@@ -1266,7 +1255,7 @@ local function journal_row(find: number, index: number)
 		_5.Text = `{Find_name(find)}  {Comber.record.finds[find] or 0}`
 	end
 
-	rivet_follow(_5, _6, rivet_shows[4], rivet_shows[7])
+	rivet_follow(_5, _6, rivet_shows[3], rivet_shows[7])
 	_5.Position = UDim2.new(0, 0, 0, (index - 1) * 22)
 	_5.Size = UDim2.new(1, 0, 0, 20)
 	_5.BackgroundTransparency = 1
@@ -1280,7 +1269,7 @@ end
 do
 	local function _7()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:43")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:42")
 
 		if gui == nil then
 			return
@@ -1297,7 +1286,7 @@ do
 				_8.Text = `{Comber.record.coins} coins    {Comber.record.found} found`
 			end
 
-			rivet_follow(_8, _9, rivet_shows[3], rivet_shows[5])
+			rivet_follow(_8, _9, rivet_shows[2], rivet_shows[4])
 			_8.Position = UDim2.new(0, 16, 0, 16)
 			_8.Size = UDim2.new(0, 320, 0, 32)
 			_8.BackgroundTransparency = 1
@@ -1316,7 +1305,7 @@ do
 				_10.Text = `{title(Comber.record.found)}    detector {Comber.record.level}, hears {range(Comber.record.level)} studs`
 			end
 
-			rivet_follow(_10, _11, rivet_shows[5], rivet_shows[6])
+			rivet_follow(_10, _11, rivet_shows[4], rivet_shows[5])
 			_10.Position = UDim2.new(0, 16, 0, 50)
 			_10.Size = UDim2.new(0, 420, 0, 22)
 			_10.BackgroundTransparency = 1
@@ -1333,7 +1322,7 @@ do
 			shop.Text = shop_text()
 		end
 
-		rivet_follow(shop, _12, rivet_shows[6])
+		rivet_follow(shop, _12, rivet_shows[5])
 		shop.Position = UDim2.new(0, 16, 0, 80)
 		shop.Size = UDim2.new(0, 240, 0, 34)
 
@@ -1345,7 +1334,7 @@ do
 			end
 		end
 
-		rivet_follow(shop, _13, rivet_shows[3], rivet_shows[6])
+		rivet_follow(shop, _13, rivet_shows[2], rivet_shows[5])
 		shop.BackgroundTransparency = 0.15
 		shop.TextColor3 = LIGHT
 		shop.TextScaled = true
@@ -1360,7 +1349,7 @@ do
 
 		shop.Parent = screengui
 
-		shop.Activated:Connect(rivet_thread("`on` at screen.rivet:81", function()
+		shop.Activated:Connect(rivet_thread("`on` at screen.rivet:80", function()
 			remote_upgrade:FireServer()
 		end, true))
 

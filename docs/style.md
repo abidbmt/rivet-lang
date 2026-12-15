@@ -767,7 +767,7 @@ spawn {
 
 A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
-A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`.
+A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`; and the shared clock is `Moment.now()`, not `workspace.GetServerTimeNow()`, a bare number a moment's checks miss.
 
 ```rivet
 use rivet.time.{clock_to}
@@ -1013,7 +1013,7 @@ on coin.Touched |hit| {
 
 ## Areas and hits
 
-A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
 
 ```rivet
 use rivet.hits.{ray, players_near}
@@ -1161,7 +1161,7 @@ What a player has while they are here is a `player struct`; what they keep betwe
 ```rivet
 player struct Runner {
     laps: int = 0
-    boost_at: number = 0
+    boost_ready: Moment = Moment.now()
 }
 
 saved struct Racer {
@@ -1272,7 +1272,7 @@ fn gift_by_hand(from: Player, to: Player, coins: int) {
 
 ## Server and client
 
-A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state. A client that needs the server's answer waits on a server remote that gives it back, several values as a tuple, `-> (bool, string)`: not a RemoteFunction set up by hand with `OnServerInvoke`.
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`, and what one player's client shows of their own is a field of their `player struct`, which it reads as `Runner.mine`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state. A client that needs the server's answer waits on a server remote that gives it back, several values as a tuple, `-> (bool, string)`: not a RemoteFunction set up by hand with `OnServerInvoke`.
 
 ```rivet
 enum Stage {
@@ -1286,23 +1286,17 @@ synced var stage = Stage.Waiting
 @limit(per_second: 4)
 server remote fn boost(player: Player) {
     let runner = Runner.of(player) ?? return
+    let now = Moment.now()
 
-    if os.clock() < runner.boost_at {
+    if now < runner.boost_ready {
         return
     }
 
-    runner.boost_at = os.clock() + 5
-    boosted(player, 5)
+    runner.boost_ready = now + 5
 }
 
-client var boost_ready = true
-
-client remote fn boosted(seconds: number) {
-    boost_ready = false
-
-    after(seconds) {
-        boost_ready = true
-    }
+client fn boost_text() -> string {
+    if Moment.now() < Runner.mine.boost_ready { "Boost charging" } else { "Boost ready" }
 }
 
 fn start_race() {
@@ -1312,9 +1306,18 @@ fn start_race() {
 
 ```rivet,avoid
 client var stage = Stage.Waiting
+client var boost_ready = true
 
 client remote fn show_stage(now: Stage) {
     stage = now
+}
+
+client remote fn boosted(seconds: number) {
+    boost_ready = false
+
+    after(seconds) {
+        boost_ready = true
+    }
 }
 
 fn start_race() {
@@ -1552,7 +1555,7 @@ client {
 
     ScreenGui(Name: "Race", ResetOnSpawn: false, Parent: gui) {
         TextLabel(Text: stage_text(), Size: UDim2(0, 300, 0, 36), Visible: not scores_open)
-        TextLabel(Text: if boost_ready { "Boost ready" } else { "Boost charging" })
+        TextLabel(Text: boost_text())
 
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)

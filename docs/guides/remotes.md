@@ -159,12 +159,12 @@ What the server sent that player before the answer arrives first. If the server 
 
 ## State that only needs its newest value
 
-`@latest` before a client remote sends it unreliably: a call may be lost, and the client runs only a call newer than the last it ran. Use it for a value sent often where only the latest matters, such as a clock:
+`@latest` before a client remote sends it unreliably: a call may be lost, and the client runs only a call newer than the last it ran. Use it for a value the server changes every frame where only the latest matters, such as a gust it makes up as it goes. A time every side counts to, such as a round's end, is a `Moment` in a `synced var` instead, sent once ([a countdown everyone sees](screens.md#a-countdown-everyone-sees)):
 
 ```rivet
 @latest
-client remote fn show_clock(seconds: int) {
-    news = "{seconds} s"
+client remote fn show_wind(wind: Vector3) {
+    news = "the wind blows {wind.Magnitude}"
 }
 ```
 

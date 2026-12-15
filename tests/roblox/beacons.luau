@@ -74,7 +74,9 @@ local function client_part(expose_client)
 			elseif name == "ReplicatedStorage" then
 				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
-				return { RenderStepped = { Connect = function() end }, PreRender = { Connect = function() end } }
+				-- A client's frame before it is drawn, which moves the clock
+				-- its screens follow: here, the server's frame.
+				return { RenderStepped = { Connect = function() end }, PreRender = real:GetService("RunService").Heartbeat }
 			end
 			return real:GetService(name)
 		end,
@@ -343,13 +345,13 @@ check("nobody fires in the lobby", A.last("shots_flew", false) == nil)
 -- The lobby: both pick Red, and both are ready.
 A.fire("pick", ava, 0)
 A.fire("pick", bo, 0)
-check("each hears their pick", A.last("show_pick", ava) == 0 and A.last("show_pick", bo) == 0)
+check("each hears their pick", wait_for(function() return A.merged("Soldier", ava).pick == "Red" and A.merged("Soldier", bo).pick == "Red" end, 1))
 check("the lobby counts the picks", wait_for(function() return round().stage == 1 and round().red_players == 2 end, 3))
 A.fire("set_ready", ava, true)
 A.fire("set_ready", bo, true)
 check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and left() <= 3 end, 3))
 check("the match starts", wait_for(function() return round().stage == 2 end, 6))
-check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", A.last("show_side", ava) == 0 and A.last("show_side", bo) == 1)
+check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", wait_for(function() return A.merged("Soldier", ava).side == "Red" and A.merged("Soldier", bo).side == "Blue" end, 1))
 check("each joins Roblox's team", ava.Team ~= nil and ava.Team.Name == "Red" and bo.Team ~= nil and bo.Team.Name == "Blue")
 check("and goes to its base", ava_root.Position.X < -90 and bo_root.Position.X > 90)
 check("the clock runs from 4:00", left() > 230)
@@ -359,12 +361,13 @@ local humanoid = bo_body:FindFirstChildOfClass("Humanoid")
 A.fire("hold", ava, 1)
 ava_root.CFrame = CFrame.new(30, 3, 20)
 bo_root.CFrame = CFrame.new(45, 3, 20)
+local fired_at = workspace:GetServerTimeNow()
 A.fire("fire", ava, bo_root.Position)
 wait_for(function() return A.last("shots_flew", false) ~= nil end, 1)
 local flew = A.last("shots_flew", false)
 check("a scatter shot sends six pellets to every client", flew ~= nil and #flew == 6 and flew[1].weapon == 1 and flew[1].side == 0)
 check("pellets hit Bo up close", wait_for(function() return humanoid.Health < 100 end, 2) and humanoid.Health <= 100 - 8 * 4)
-check("the client hears the weapon charge", A.last("fired", ava) == 0.9)
+check("the client hears when the weapon charges", math.abs((A.merged("Soldier", ava).fire_ready or 0) - (fired_at + 0.9)) < 0.1)
 check("pellets land and the clients hear it", wait_for(function() return A.last("shots_landed", false) ~= nil end, 2))
 local before = humanoid.Health
 A.fire("fire", ava, bo_root.Position)
@@ -373,8 +376,10 @@ check("a second shot before the Scatter charges does nothing", humanoid.Health =
 
 -- Bo's shield stops Ava's shots.
 humanoid.Health = 100
+local shielded_at = workspace:GetServerTimeNow()
 A.fire("use_ability", bo)
-check("Bo's shield goes up", workspace:FindFirstChild("Shield") ~= nil and A.last("ability_used", bo) == 14)
+check("Bo's shield goes up", workspace:FindFirstChild("Shield") ~= nil)
+check("and his client hears when it charges again", wait_for(function() return math.abs((A.merged("Soldier", bo).ability_ready or 0) - (shielded_at + 14)) < 0.1 end, 1))
 A.fire("hold", ava, 0)
 for _ = 1, 4 do
 	A.fire("fire", ava, bo_root.Position)
@@ -480,12 +485,12 @@ check("it starts in the lobby", find("^Waiting for players$") ~= nil and find("^
 heard.synced_round({ stage = 1, ends = workspace:GetServerTimeNow() + 11.5, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
 task.wait()
 check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 0:12   1 of 3 ready$") ~= nil)
-heard.show_pick(1, true)
+heard.Soldier({ pick = "Blue", ready = true })
 check("your pick and ready show", find("^Ready!$") ~= nil)
 heard.synced_round({ stage = 2, ends = workspace:GetServerTimeNow() + 74.5, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
 heard.synced_red_kills(2)
 heard.synced_blue_kills(1)
-heard.show_side(0)
+heard.Soldier({ side = "Red" })
 check("the clock follows the match", find("^1:15$") ~= nil)
 check("your side shows", find("^You are Red: break the other beacon$") ~= nil)
 check("each beacon's bar reads its attributes", find("^Blue 0   relays down   1 kills$") ~= nil and find("^Red 1000   2 relays   2 kills$") ~= nil)
@@ -497,8 +502,7 @@ heard.Fighter({ coins = 45, wins = 3, guns = { Blaster = 2, Scatter = 1 }, power
 check("coins and wins follow the fighter", find("^45 coins    3 wins$") ~= nil)
 check("what you hold, and the keys for the rest", find("^Scatter 1: click$") ~= nil and find("^1 Blaster   2 Scatter$") ~= nil and find("^Q: Dash$") ~= nil)
 check("the shop shows prices and levels", find("^Shop: 45 coins$") ~= nil and find("^Level 3: 60$") ~= nil and find("^200$") ~= nil and find("^250 coins for Robux$") ~= nil)
-heard.fired(0.3)
-heard.ability_used(0.3)
+heard.Soldier({ fire_ready = workspace:GetServerTimeNow() + 0.3, ability_ready = workspace:GetServerTimeNow() + 0.3 })
 check("the weapon and ability show charging", find("^Q: Dash, charging$") ~= nil)
 task.wait(0.5)
 check("and ready again", find("^Q: Dash$") ~= nil)

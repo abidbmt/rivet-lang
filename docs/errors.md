@@ -565,6 +565,31 @@ main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
 
 The same for a struct made with a field missing or named twice, an enum case with values, and a pattern that names more values than its case holds.
 
+A pattern takes a case's values in order, so a name one of them has stands at its place:
+
+```rivet,fails
+enum Step {
+    Move(from: Vector3, to: Vector3)
+    Rest
+}
+
+fn length(step: Step) -> number {
+    match step {
+        Move(to, from) => (to - from).Magnitude
+        Rest => 0
+    }
+}
+```
+
+```text
+main.rivet:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
+  8 |         Move(to, from) => (to - from).Magnitude
+    |              ^^
+   help: write them in order, `Move(from, to)`, or take one by its name, `to: to`
+```
+
+A struct's pattern, `let Shot(to, from) = shot`, takes each field by its name, so there the order is free; a case's values may have no names, so a case's pattern goes by place, and a name in the wrong place would quietly swap them.
+
 ## `generic`: type parameters and traits
 
 ```rivet,fails
@@ -792,6 +817,8 @@ A new player starts with each field's default, so every field has one.
 
 ## `player`: player structs
 
+### a player's field needs a default
+
 ```rivet,fails
 player struct Bag {
     coins: int
@@ -806,6 +833,28 @@ main.rivet:2:5: error[player]: `coins` needs a default: each player's starts wit
 ```
 
 Rivet makes each player's `Bag` as they join, with no values given, so each field starts from its default ([players](guides/players.md)).
+
+### `.mine` can't hold it
+
+```rivet,fails
+player struct Cutter {
+    swings: int = 0
+    log: Part? = nil
+}
+
+client {
+    print(Cutter.mine.log == nil)
+}
+```
+
+```text
+main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
+  7 |     print(Cutter.mine.log == nil)
+    |           ^^^^^^^^^^^^^^^
+   help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
+```
+
+The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.
 
 ## `leaderboard`: a field on the leaderboard
 
