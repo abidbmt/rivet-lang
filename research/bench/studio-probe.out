@@ -1,0 +1,51 @@
+sent 7637 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 11 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/9441debd-36cd-4001-a696-b4cc96db7c55/tasks/9441debd-36cd-4001-a696-b4cc96db7c55
+--- what the task printed ---
+Roblox 0.751.0.7511587
+live | where | RunService:IsStudio() | gives false | 0 ms
+live | where | RunService:IsRunMode() | gives false | 0 ms
+live | where | RunService:IsServer() | gives true | 0 ms
+live | where | RunService:IsClient() | gives false | 0 ms
+live | where | RunService:IsEdit() | gives false | 0 ms
+live | where | RunService:IsRunning() | gives false | 0 ms
+live | where | game.PlaceId is the test place's | true | 
+live | where | game.GameId is the test game's | true | 
+live | where | game.JobId is empty | false | 
+live | where | game.PlaceVersion | 19 | 
+live | where | game.CreatorType | Enum.CreatorType.User | 
+live | where | game.CreatorId is a user's | true | 
+live | where | game.PrivateServerId is empty | false | 
+live | where | game.PrivateServerOwnerId | 0 | 
+live | where | #Players:GetPlayers() | 0 | 
+live | where | Players.MaxPlayers | 1 | 
+live | guard | RunService:IsStudio(), per call | 0.050 µs | 
+live | guard | a local that holds it, per read | 0.005 µs | 
+live | saving | GetDataStore(...):GetAsync of a key never written | gives nil | 57 ms
+live | saving | GetRequestBudgetForRequestType(GetAsync) | gives 579 | 0 ms
+live | saving | GetRequestBudgetForRequestType(SetIncrementAsync) | gives 580 | 0 ms
+live | saving | GetRequestBudgetForRequestType(UpdateAsync) | gives 579 | 0 ms
+live | saving | GetRequestBudgetForRequestType(SetIncrementSortedAsync) | gives 110 | 0 ms
+live | cross-server | MemoryStoreService:GetSortedMap(...):GetAsync of a key never written | gives nil | 33 ms
+live | cross-server | MemoryStoreService:GetHashMap(...):GetAsync of a key never written | gives nil | 33 ms
+live | cross-server | MessagingService:SubscribeAsync on a topic of its own | gives Connection | 100 ms
+live | cross-server | PublishAsync to it, 5 times a second apart | heard 5 of 5, middle 69 ms after sending | 
+live | text filtering | TextService:FilterStringAsync(text, the owner's id) | raises "The sender must be connected to the current server" | 0 ms
+live | purchases | GetProductInfo(the test place) | gives a table with AssetTypeId 9 | 50 ms
+live | teleports | TeleportService:ReserveServer(the test place) | gives a code of 36 characters | 33 ms
+live | http | HttpService.HttpEnabled | true | 
+live | http | HttpService:GetSecret of a name never set | raises "Can't find secret with given key" | 0 ms
+live | permissions | Players:GetNameFromUserIdAsync(game.CreatorId) works | gives true | 50 ms
+live | world | RunService.Heartbeat in 3 s | 181 | 
+live | world | RunService.Stepped in 3 s | 0 | 
+live | world | RunService.PreSimulation in 3 s | 0 | 
+live | world | RunService.PostSimulation in 3 s | 0 | 
+live | world | RunService.RunState | Enum.RunState.Stopped | 
+live | world | workspace:GetRealPhysicsFPS() | 0.0 | 
+live | world | an unanchored ball 19 studs above a floor, after 3 s, studs fallen | 0.0 | 
+live | world | floor.Touched fired | 0 | 
+live | world | a 0.5 s tween of Transparency to 1, after 3 s | 1.00 | 
+live | world | workspace:Raycast down onto the floor hits | true | 
+live | world | RunService:Run(), to start the simulation | raises "The current thread cannot call 'Run' (lacking capability Plugin)" | 0 ms
+live | world | workspace:StepPhysics(1/60, { ball }), to step it by hand | raises "The current thread cannot call 'StepPhysics' (lacking capability Plugin)" | 0 ms
+---
+returned: []
