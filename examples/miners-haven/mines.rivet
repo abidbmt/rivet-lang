@@ -1,4 +1,4 @@
-use mine.{Dropper, Mine, brick, drop}
+use mine.{Dropper, Mine, brick, drop, drop_at}
 
 use odd_mines.{
     Streak,
@@ -9,6 +9,7 @@ use odd_mines.{
         by_crystals,
         by_twitch,
         dragonglass,
+        firecrystal,
         for_the_poor,
         from_orbit,
         grow_later,
@@ -18,6 +19,8 @@ use odd_mines.{
         onyx,
         present,
         radiant,
+        rainbow_cycle,
+        rainbow_ore,
         red_or_green,
         scorpium,
         shot_burning,
@@ -115,6 +118,37 @@ let mines: [string: Mine] = [
         transparency: 0.5,
         quiet: true,
         then: shot_burning,
+    ),
+    "Industrial Diamond Mine": Mine(
+        worth: .Fixed(8000),
+        when: .Fueled,
+        material: .Foil,
+        color: brick("Toothpaste"),
+    ),
+    "Industrial Firecrystal Mine": Mine(
+        worth: .Between(50000, 5_000_000, times: 300),
+        when: .Fueled,
+        color: brick("Really red"),
+        below: 1,
+        then: firecrystal,
+    ),
+    "Industrial Osmium Mine": Mine(
+        worth: .Fixed(27000),
+        when: .Fueled,
+        material: .Pebble,
+        color: brick("White"),
+    ),
+    "Industrial Rainbow Mine": Mine(
+        worth: .Fixed(1),
+        when: .Fueled,
+        then: rainbow_ore,
+        runs: rainbow_cycle,
+    ),
+    "Industrial Ruby Mine": Mine(
+        worth: .Fixed(650),
+        when: .Fueled,
+        material: .Marble,
+        color: brick("Really red"),
     ),
     "Iron Excavator": Mine(
         worth: .Fixed(20),
@@ -263,6 +297,7 @@ let mines: [string: Mine] = [
         color: brick("Bright purple"),
         then: wub_ore,
         owned: true,
+        runs: wub,
     ),
     "Yunium Mine": Mine(
         worth: .Between(50000, 5_000_000, times: 500),
@@ -572,8 +607,8 @@ pub fn start_mine(item: Item) -> bool {
     let mine = mines[item.Name] ?? return false
     let parts = item.Model as? Dropper ?? return false
 
-    if item.Name == "Wubium Mine" {
-        wub(item)
+    if let runs = mine.runs {
+        runs(item)
     }
 
     match mine.when {
@@ -590,10 +625,37 @@ pub fn start_mine(item: Item) -> bool {
                 }
             }
         }
+        Fueled => fueled(mine, item)
         Clicked | Called => {}
     }
 
     true
+}
+
+-- An industrial mine drops an ore each time fuel ore falls into its lava,
+-- while its base is producing, and burns the fuel.
+fn fueled(mine: Mine, item: Item) {
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return
+
+    after(math.random() * mine.start) until item {
+        on lava.Touched until item |hit| {
+            burn_fuel(item, hit)
+        }
+    }
+}
+
+-- What an industrial mine does when `hit` falls into its lava.
+pub fn burn_fuel(item: Item, hit: BasePart) {
+    let mine = mines[item.Name] ?? return
+    let parts = item.Model as? Dropper ?? return
+
+    if hit.FindFirstChild("Fuel") == nil {
+        return
+    }
+
+    if drop_at(mine, item, parts.Drop.CFrame) != nil {
+        hit.Destroy()
+    }
 }
 
 -- An excavator's button: green while it can drop, red for half a second

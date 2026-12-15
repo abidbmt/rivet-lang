@@ -46,17 +46,25 @@ pub type Miner = Player {
     Clovers: IntValue?
     Crystals: NumberValue?
     Rebirths: IntValue?
+    Points: NumberValue?
+    Pumpkins: IntValue?
+    InnoEventProgress: IntValue?
+    InnoRocketComplete: BoolValue?
+    InnoElementPending: BoolValue?
+    InnoElementComplete: BoolValue?
     TwitchPoints: NumberValue?
 
     Crates: IntValue? {
         Inferno: IntValue?
         Pumpkin: IntValue?
+        Regular: IntValue?
     }
 }
 
 -- The remotes the original's screens fire.
 type Remotes = ReplicatedStorage {
     Click: RemoteEvent
+    Hint: RemoteEvent
     RemoteDrop: RemoteEvent
     Wub: RemoteEvent
     MOTD: IntValue
