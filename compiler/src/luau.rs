@@ -745,8 +745,25 @@ fn write_with(
         .fns
         .iter()
         .map(|f| {
-            // A method, `Signal.fire`, is the local function `Signal_fire`.
-            let n = free_name(&f.name.replace('.', "_"), &fn_taken, &HashSet::new());
+            // A method, `Signal.fire`, is the local function `Signal_fire`;
+            // an operator's, `Money.+`, is `Money_add`, by Luau's metamethods.
+            let name = match f.name.rsplit_once('.') {
+                Some((owner, op)) if crate::check::is_operator(op) => {
+                    let word = match op {
+                        "+" => "add",
+                        "-" if f.params.len() == 1 => "unm",
+                        "-" => "sub",
+                        "*" => "mul",
+                        "/" => "div",
+                        "//" => "idiv",
+                        "%" => "mod",
+                        _ => "pow",
+                    };
+                    format!("{owner}_{word}")
+                }
+                _ => f.name.replace('.', "_"),
+            };
+            let n = free_name(&name, &fn_taken, &HashSet::new());
             fn_taken.insert(n.clone());
             n
         })

@@ -78,6 +78,22 @@ A name is used that was never made, or is spelt differently. Rivet has no global
 
 A name made inside a block is gone after it, and a name made on the server is not on a client ([`side`](#side-the-server-and-the-client)).
 
+### a Luau global Rivet writes another way
+
+```rivet,fails
+let coins = 40
+let shown = tostring(coins)
+```
+
+```text
+main.rivet:2:13: error[no-name]: `tostring(x)` is `"{x}"` in Rivet
+  2 | let shown = tostring(coins)
+    |             ^^^^^^^^
+   help: a string's `{ }` shows any value as `print` does: a list, a map or a struct too
+```
+
+Luau's globals that Rivet has a form for are not there, and the error names the form: `tostring` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs`, `ipairs` and `next` are `for`, `select` and `unpack` are a parameter that takes any number of values and `list...`, `pcall` is `catch`, `wait` is `await task.wait`, `delay` is `after`, and Rivet has no metatables. Luau's `table` and `string` libraries are there, typed as Luau types them.
+
 ## `no-member`: a field, method, case or child that isn't there
 
 ### `T` has no field `f`

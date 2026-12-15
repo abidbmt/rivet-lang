@@ -181,7 +181,6 @@ local function round()
 	return {
 		stage = r.stage,
 		ends = r.ends,
-		seconds = if r.ends then r.ends - workspace:GetServerTimeNow() else nil,
 		red_players = r.red_players,
 		blue_players = r.blue_players,
 		ready = r.ready,
@@ -189,6 +188,11 @@ local function round()
 		red_kills = A.last("synced_red_kills", false),
 		blue_kills = A.last("synced_blue_kills", false),
 	}
+end
+
+-- Seconds until the countdown or the match ends.
+local function left()
+	return (round().ends or 0) - workspace:GetServerTimeNow()
 end
 
 if PART == "three" then
@@ -345,12 +349,12 @@ check("each hears their pick", wait_for(function() return A.merged("Soldier", av
 check("the lobby counts the picks", wait_for(function() return round().stage == 1 and round().red_players == 2 end, 3))
 A.fire("set_ready", ava, true)
 A.fire("set_ready", bo, true)
-check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and round().seconds <= 3 end, 3))
+check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and left() <= 3 end, 3))
 check("the match starts", wait_for(function() return round().stage == 2 end, 6))
 check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", wait_for(function() return A.merged("Soldier", ava).side == "Red" and A.merged("Soldier", bo).side == "Blue" end, 1))
 check("each joins Roblox's team", ava.Team ~= nil and ava.Team.Name == "Red" and bo.Team ~= nil and bo.Team.Name == "Blue")
 check("and goes to its base", ava_root.Position.X < -90 and bo_root.Position.X > 90)
-check("the clock runs from 4:00", round().seconds > 230)
+check("the clock runs from 4:00", left() > 230)
 
 -- Pellets: the Scatter fires six at once.
 local humanoid = bo_body:FindFirstChildOfClass("Humanoid")

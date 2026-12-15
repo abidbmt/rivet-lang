@@ -83,13 +83,12 @@ end)
 
 4. **No real cases with data.** A `Fitting` is a case with its own values, sent from the client and
    matched on the server, and every `match` covers every case. The race's `Stage` goes the other way,
-   to every screen: `.Racing(wind: 3, seconds: 12, finished: 1, boats: 4)`.
+   to every screen: `.Racing(wind: 3, started: Moment.now(), finished: 1, boats: 4)`.
 
 11. **A client can send a remote anything.** The client's values go packed into one buffer laid out
     by the type, and the server's reading takes back only what the type allows: a case past the last,
     a NaN colour, a list past 200 items or past the bytes sent, a byte left over, a table instead of a
     buffer are all dropped without an error. The design above is 25 bytes.
 
-It also uses what earlier games built: saved structs (21), `@limit` (16), Results (8), generic
-functions (10, `without_last`), screens that follow a `var` (40), and tests on Roblox with test
-players (28).
+It also uses what earlier games built: saved structs (21), `@limit` (16), Results (8), screens
+that follow a `var` (40), and tests on Roblox with test players (28).

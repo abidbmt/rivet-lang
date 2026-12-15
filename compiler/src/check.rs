@@ -285,6 +285,106 @@ fn client_attr(a: &tree::Attr) -> bool {
 /// plugin may.
 const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
 
+/// Whether a function's name is an operator, `fn +(self, other: Money)`.
+pub(crate) fn is_operator(name: &str) -> bool {
+    matches!(name, "+" | "-" | "*" | "/" | "//" | "%" | "^")
+}
+
+/// Luau's globals that Rivet writes another way: each name, what the error
+/// says, and its help.
+const LUAU_HABITS: &[(&str, &str, &str)] = &[
+    (
+        "tostring",
+        "`tostring(x)` is `\"{x}\"` in Rivet",
+        "a string's `{ }` shows any value as `print` does: a list, a map or a struct too",
+    ),
+    (
+        "tonumber",
+        "`tonumber(text)` is `int.parse(text)` or `number.parse(text)` in Rivet",
+        "each gives `nil` when the text holds no number of its kind",
+    ),
+    (
+        "typeof",
+        "`typeof(x) == \"...\"` is `x is T` in Rivet: `found is BasePart`",
+        "`found as? BasePart` gives it as one, or `nil`",
+    ),
+    (
+        "pairs",
+        "`for` walks a list, a map or a set as it is in Rivet: `for (key, value) in map`",
+        "`for item in list` walks a list, and `for i in 1..list.len()` counts its places",
+    ),
+    (
+        "ipairs",
+        "`for` walks a list as it is in Rivet: `for item in list`",
+        "`for i in 1..list.len()` counts its places",
+    ),
+    (
+        "next",
+        "`next` walks a table by hand, as `for` does in Rivet: `for (key, value) in map`",
+        "`map.len() == 0` tells an empty map",
+    ),
+    (
+        "select",
+        "`select` reads Luau's `...`, which is a list in Rivet: `fn f(values: int...)`",
+        "`values.len()` counts them, and `values[2]` reads one",
+    ),
+    (
+        "unpack",
+        "`unpack(list)` is `list...` in Rivet: `f(list...)`",
+        "a list's values go to a function that takes any number of them",
+    ),
+    (
+        "pcall",
+        "`pcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "it gives a `Result`; the game's own functions give back a `Result` with their errors",
+    ),
+    (
+        "xpcall",
+        "`xpcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "it gives a `Result`; the game's own functions give back a `Result` with their errors",
+    ),
+    (
+        "setmetatable",
+        "Rivet has no metatables: a struct holds its own functions",
+        "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
+    ),
+    (
+        "getmetatable",
+        "Rivet has no metatables: a struct holds its own functions",
+        "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
+    ),
+    (
+        "rawget",
+        "Rivet has no metatables, so `t[k]` is already raw",
+        "",
+    ),
+    (
+        "rawset",
+        "Rivet has no metatables, so `t[k] = v` is already raw",
+        "",
+    ),
+    (
+        "rawequal",
+        "Rivet has no metatables, so `==` is already raw",
+        "",
+    ),
+    (
+        "rawlen",
+        "Rivet has no metatables, so `t.len()` is already raw",
+        "",
+    ),
+    (
+        "wait",
+        "`wait(n)` is `await task.wait(n)` in Rivet",
+        "`after(n) { ... }` runs a block `n` seconds later, without waiting",
+    ),
+    (
+        "delay",
+        "`delay(n, f)` is `after(n) { ... }` in Rivet",
+        "the block runs once, `n` seconds later",
+    ),
+];
+
 /// The fewest bytes a value of this type packs into (luau/wire.rs): what a
 /// remote sends at least, whatever its values hold.
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
@@ -1117,7 +1217,14 @@ impl<'a> Checker<'a> {
         }
         if items.is_empty() {
             self.diags.push(
-                Diagnostic::new(span, format!("say what the game uses of `{}`", name.text)).help(
+                Diagnostic::new(
+                    span,
+                    format!(
+                        "a Luau module read with its own types is planned: say what the game uses of `{}`",
+                        name.text
+                    ),
+                )
+                .help(
                     format!(
                         "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
                         name.text
@@ -1142,6 +1249,9 @@ impl<'a> Checker<'a> {
                     seen.push(&n.text);
                 }
                 tree::LuauItem::Fn(f) => {
+                    if !self.not_operator(&f.name) {
+                        continue;
+                    }
                     if seen.contains(&f.name.text.as_str()) {
                         self.error(
                             f.name.span,
@@ -1946,6 +2056,11 @@ impl<'a> Checker<'a> {
                     self.parts[m].name
                 )
             });
+        } else if let Some((_, says, help)) = LUAU_HABITS.iter().find(|(n, ..)| *n == name) {
+            d = Diagnostic::new(span, *says);
+            if !help.is_empty() {
+                d = d.help(*help);
+            }
         } else if let Some(near) = near {
             let a_type = match self.top.get(&near) {
                 Some(Binding::Struct(_) | Binding::Enum(_)) => true,
@@ -2897,6 +3012,10 @@ impl<'a> Checker<'a> {
             {
                 let event = is_event(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
+                if !self.not_operator(&f.name) {
+                    self.turned_away.push(f.name.span);
+                    continue;
+                }
                 if self.top.contains_key(&f.name.text) {
                     self.error(
                         f.name.span,
@@ -3121,6 +3240,12 @@ impl<'a> Checker<'a> {
             if !saved {
                 // A player struct holds anything: it is never saved or sent.
             } else if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
+                if let Ty::Struct(s, _) = *self.p.types.get(what)
+                    && self.p.structs[s as usize].value
+                {
+                    self.planned(at, "a saved value struct");
+                    continue;
+                }
                 let msg = if what == *ty {
                     format!(
                         "a data store can't keep `{name}`, which is {}",
@@ -4334,6 +4459,9 @@ impl<'a> Checker<'a> {
             match name {
                 Some(n) if found.is_none() => found = Some((n, a.span)),
                 Some(_) => self.error(a.span, "a field takes one `@was`".to_string()),
+                None if a.args.as_ref().is_some_and(|args| args.len() == 2) => {
+                    self.planned(a.span, "a saved field's old value read through a function")
+                }
                 None => self.diags.push(
                     Diagnostic::new(a.span, "`@was` takes the field's old name".to_string())
                         .help("`@was(coins)`"),
@@ -4411,11 +4539,18 @@ impl<'a> Checker<'a> {
         }
         // With no `self`, it is called on the struct's name: `Coin.gold(5)`.
         let has_self = f.params.first().is_some_and(|p| p.is_self);
-        if self
-            .owner_methods(owner)
-            .iter()
-            .any(|(n, _)| *n == f.name.text)
-        {
+        if f.name.text == "<" {
+            self.planned(f.name.span, "comparing a struct or enum with `<`");
+            return;
+        }
+        let op = is_operator(&f.name.text);
+        if op && !self.operator_signature(&sname, f, has_self) {
+            return;
+        }
+        // `fn -(self)` and `fn -(self, other: T)` are two: `-a` and `a - b`.
+        if self.owner_methods(owner).iter().any(|(n, g)| {
+            *n == f.name.text && (!op || self.p.fns[*g as usize].params.len() == f.params.len())
+        }) {
             let msg = format!("`{}` is already a method of `{sname}`", f.name.text);
             self.error(f.name.span, msg);
             return;
@@ -5969,9 +6104,7 @@ impl<'a> Checker<'a> {
             } => {
                 let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
-                if let PatKind::Tuple(_) = &pat.kind
-                    && children.is_none()
-                {
+                if self.takes_apart(pat_id) && children.is_none() {
                     let from = out.stmts.len();
                     self.let_parts(pat_id, *ty, *value, client, span, out);
                     // `var (a, b) = f()`: each name it gives can change.
@@ -6248,13 +6381,22 @@ impl<'a> Checker<'a> {
         } else {
             Side::Server
         };
-        let whole = self.parts_local(pat, vty);
-        self.p.locals[whole as usize].side = side;
-        out.stmts.push(TStmt::Let {
-            local: whole,
-            value: v,
-            span,
-        });
+        // `let Tile(x, y) = tile` reads `tile` itself; anything else is held
+        // in a name first, so it runs once. A tuple's parts are written as
+        // one Luau line from a name of their own (`luau.rs`, `parts_let`).
+        let whole = match self.p.expr(v).kind {
+            TExprKind::Local(l) if declared.is_none() && self.struct_pat(pat).is_some() => l,
+            _ => {
+                let whole = self.parts_local(pat, vty);
+                self.p.locals[whole as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: whole,
+                    value: v,
+                    span,
+                });
+                whole
+            }
+        };
         let from = out.stmts.len();
         self.take_apart(pat, whole, side, span, out);
         for s in &out.stmts[from..] {
@@ -6264,15 +6406,21 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// A name for a whole tuple a pattern takes apart, named for its parts.
+    /// A name for a whole tuple or struct a pattern takes apart, named for
+    /// its parts.
     fn parts_local(&mut self, pat: tree::PatId, ty: TypeId) -> LocalId {
+        let part_name = |this: &Self, q: tree::PatId| match &this.tree.pat(q).kind {
+            PatKind::Name(n) if n != "_" => n.clone(),
+            PatKind::Named(_, r) => match &this.tree.pat(*r).kind {
+                PatKind::Name(n) if n != "_" => n.clone(),
+                _ => "x".to_string(),
+            },
+            _ => "x".to_string(),
+        };
         let name = match &self.tree.pat(pat).kind {
-            PatKind::Tuple(ps) => ps
+            PatKind::Tuple(ps) | PatKind::Case { args: Some(ps), .. } => ps
                 .iter()
-                .map(|&q| match &self.tree.pat(q).kind {
-                    PatKind::Name(n) if n != "_" => n.clone(),
-                    _ => "x".to_string(),
-                })
+                .map(|&q| part_name(self, q))
                 .collect::<Vec<_>>()
                 .join("_"),
             _ => "parts".to_string(),
@@ -6289,8 +6437,28 @@ impl<'a> Checker<'a> {
         id
     }
 
-    /// A `let` for each name of a tuple pattern, reading its part of
-    /// `whole`, which holds the tuple.
+    /// The struct a pattern takes apart, `Tile(x, y)`: a case's pattern whose
+    /// name is a struct's.
+    fn struct_pat(&self, pat: tree::PatId) -> Option<StructId> {
+        match &self.tree.pat(pat).kind {
+            PatKind::Case {
+                path,
+                args: Some(_),
+            } if path.len() == 1 => match self.lookup(&path[0].text) {
+                Some(Binding::Struct(sid)) => Some(sid),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Whether a pattern takes a tuple or a struct apart into names.
+    fn takes_apart(&self, pat: tree::PatId) -> bool {
+        matches!(self.tree.pat(pat).kind, PatKind::Tuple(_)) || self.struct_pat(pat).is_some()
+    }
+
+    /// A `let` for each name of a tuple or struct pattern, reading its part
+    /// of `whole`, which holds the tuple or the struct.
     fn take_apart(
         &mut self,
         pat: tree::PatId,
@@ -6299,6 +6467,9 @@ impl<'a> Checker<'a> {
         span: Span,
         out: &mut Block,
     ) {
+        if let Some(sid) = self.struct_pat(pat) {
+            return self.take_struct_apart(pat, sid, whole, side, span, out);
+        }
         let p = self.tree.pat(pat);
         let ty = self.p.locals[whole as usize].ty;
         let PatKind::Tuple(ps) = &p.kind else {
@@ -6329,34 +6500,137 @@ impl<'a> Checker<'a> {
             .zip(ts.iter().chain(std::iter::repeat(&ERROR)))
             .enumerate()
         {
-            let qp = self.tree.pat(q);
-            let qspan = qp.span;
+            let qspan = self.tree.pat(q).span;
             let held = self.p.add(TExprKind::Local(whole), ty, qspan);
             let part = self.p.add(TExprKind::TupleGet(held, i as u32), t, qspan);
-            match &qp.kind {
-                PatKind::Name(n) if n == "_" => {}
-                PatKind::Name(n) => {
-                    let n = n.clone();
-                    let l = self.new_local(&n, t, false, qspan);
-                    self.p.locals[l as usize].side = side;
-                    out.stmts.push(TStmt::Let {
-                        local: l,
-                        value: part,
-                        span,
-                    });
-                }
-                PatKind::Tuple(_) => {
-                    let inner = self.parts_local(q, t);
-                    self.p.locals[inner as usize].side = side;
-                    out.stmts.push(TStmt::Let {
-                        local: inner,
-                        value: part,
-                        span,
-                    });
-                    self.take_apart(q, inner, side, span, out);
-                }
-                _ => self.planned(qspan, "this pattern inside a tuple"),
+            self.bind_part(q, part, side, span, out, "a tuple");
+        }
+    }
+
+    /// `Tile(x, y: row)`: a `let` for each field the pattern names, by the
+    /// field's own name or the pattern after `:`.
+    fn take_struct_apart(
+        &mut self,
+        pat: tree::PatId,
+        sid: StructId,
+        whole: LocalId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let ty = self.p.locals[whole as usize].ty;
+        let PatKind::Case {
+            path,
+            args: Some(args),
+        } = &self.tree.pat(pat).kind
+        else {
+            return;
+        };
+        let (path, args) = (path.clone(), args.clone());
+        self.names.uses.push((path[0].span, Sym::Struct(sid)));
+        let sname = self.p.structs[sid as usize].name.clone();
+        match self.p.types.get(ty) {
+            Ty::Struct(s, _) if *s == sid => {}
+            Ty::Error => return,
+            _ => {
+                let msg = format!(
+                    "this is {}, and `{sname}(...)` takes a {sname} apart",
+                    self.name_of(ty)
+                );
+                self.error(path[0].span, msg);
+                return;
             }
+        }
+        let mut seen: Vec<String> = Vec::new();
+        for q in args {
+            let qp = self.tree.pat(q);
+            let qspan = qp.span;
+            let (field, sub) = match &qp.kind {
+                PatKind::Named(n, r) => (n.clone(), *r),
+                PatKind::Name(n) if n != "_" => (
+                    tree::Name {
+                        text: n.clone(),
+                        span: qspan,
+                    },
+                    q,
+                ),
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            qspan,
+                            format!("a struct's pattern names its fields: this names none of `{sname}`'s"),
+                        )
+                        .help(format!("`{sname}(x, y: row)` takes `x` into `x` and `y` into `row`; leave out a field it doesn't take")),
+                    );
+                    continue;
+                }
+            };
+            let def = &self.p.structs[sid as usize];
+            let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == field.text) else {
+                let near =
+                    Self::nearest(&field.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
+                let mut d = Diagnostic::new(
+                    field.span,
+                    format!("`{sname}` has no field `{}`", field.text),
+                );
+                if let Some(near) = near {
+                    d = d.did_you_mean(&near);
+                }
+                self.diags.push(d);
+                continue;
+            };
+            if seen.contains(&field.text) {
+                self.error(field.span, format!("`{}` is given twice", field.text));
+                continue;
+            }
+            seen.push(field.text.clone());
+            let t = self.of_args(ty, fty);
+            let held = self.p.add(TExprKind::Local(whole), ty, qspan);
+            let part = self
+                .p
+                .add(TExprKind::Field(held, field.text.clone()), t, qspan);
+            self.bind_part(sub, part, side, span, out, "a struct's pattern");
+        }
+    }
+
+    /// One part of a tuple or a struct, `part`, into the names pattern `q`
+    /// gives it: a name, nothing for `_`, or a tuple or struct taken apart
+    /// again.
+    fn bind_part(
+        &mut self,
+        q: tree::PatId,
+        part: TExprId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+        of: &str,
+    ) {
+        let t = self.p.expr(part).ty;
+        let qp = self.tree.pat(q);
+        let qspan = qp.span;
+        match &qp.kind {
+            PatKind::Name(n) if n == "_" => {}
+            PatKind::Name(n) => {
+                let n = n.clone();
+                let l = self.new_local(&n, t, false, qspan);
+                self.p.locals[l as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: l,
+                    value: part,
+                    span,
+                });
+            }
+            _ if self.takes_apart(q) => {
+                let inner = self.parts_local(q, t);
+                self.p.locals[inner as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: inner,
+                    value: part,
+                    span,
+                });
+                self.take_apart(q, inner, side, span, out);
+            }
+            _ => self.planned(qspan, &format!("this pattern inside {of}")),
         }
     }
 
@@ -6692,6 +6966,9 @@ impl<'a> Checker<'a> {
     /// `fn name(...) { }` inside a block: a function value in a local, which
     /// the code after it and its own body can call, as Luau's `local function`.
     fn inner_fn(&mut self, f: &tree::FnDecl, body: &tree::Block, span: Span, out: &mut Block) {
+        if !self.not_operator(&f.name) {
+            return;
+        }
         if !f.generics.is_empty() {
             self.planned(f.name.span, "a generic function inside a block");
             return;
@@ -8308,8 +8585,9 @@ impl<'a> Checker<'a> {
                 PatKind::Name(name) => {
                     (name != "_").then(|| self.new_local(name, item, false, p.span))
                 }
-                // `for (name, score) in scores`, over a list of tuples.
-                PatKind::Tuple(_) => {
+                // `for (name, score) in scores`, over a list of tuples, or
+                // `for Tile(x, y) in tiles`.
+                _ if self.takes_apart(pat) => {
                     let whole = self.parts_local(pat, item);
                     self.p.locals[whole as usize].made = Made::Read;
                     self.take_apart(pat, whole, Side::Both, span, &mut pre);
@@ -8510,13 +8788,23 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Neg, a) => {
                 let a = self.expr(*a, hint);
                 let ty = self.p.expr(a).ty;
+                if let Some(f) = self.op_method(ty, "-", 1) {
+                    return self.op_call(f, vec![a], span);
+                }
                 match self.p.types.get(ty) {
                     Ty::Int | Ty::Number | Ty::Error => self.p.add(TExprKind::Neg(a), ty, span),
                     Ty::Data(..) => self.p.add(TExprKind::Neg(a), ty, span),
                     _ => {
                         let msg = format!("`-` needs a number, and this is {}", self.name_of(ty));
                         let s = self.p.expr(a).span;
-                        self.error(s, msg);
+                        let mut d = Diagnostic::new(s, msg);
+                        if let Some(owner) = self.owner_of(ty) {
+                            let name = self.owner_name(owner).0;
+                            d = d.help(format!(
+                                "a struct or enum names its `-x`: `fn -(self) -> {name}` inside `{name}`"
+                            ));
+                        }
+                        self.diags.push(d);
                         self.err_expr(span)
                     }
                 }
@@ -8705,6 +8993,13 @@ impl<'a> Checker<'a> {
             ExprKind::Call(callee, args) => self.call(*callee, args, hint, span),
             ExprKind::Field(obj, field) => self.field(*obj, field, hint, span),
             ExprKind::Index(obj, keys) => {
+                if let ExprKind::Name(n) = &self.tree.expr(*obj).kind
+                    && let Some(Binding::Fn(f)) = self.lookup(n)
+                    && !self.p.fns[f as usize].generics.is_empty()
+                {
+                    self.planned(span, "writing a generic function's types at its call");
+                    return self.err_expr(span);
+                }
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
                 match self.p.types.get(oty).clone() {
@@ -9976,8 +10271,8 @@ impl<'a> Checker<'a> {
         let name = match &pat.kind {
             PatKind::Name(n) if n != "_" => n.clone(),
             // `if let (a, b) = f()`: the tuple in a name of its own,
-            // taken apart at the start of the block.
-            PatKind::Tuple(_) => {
+            // taken apart at the start of the block; a struct's the same.
+            _ if self.takes_apart(pat_id) => {
                 self.scopes.push(HashMap::new());
                 let whole = self.parts_local(pat_id, inner);
                 let mut parts = Block {
@@ -10250,9 +10545,9 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
             B::Range => {
-                self.error(
-                    span,
-                    "a range, `a..b`, goes after `for x in`, or in `list[a..b]`",
+                self.diags.push(
+                    Diagnostic::new(span, "a range as a value is planned, not built yet")
+                        .help("a range, `a..b`, goes after `for x in`, or in `list[a..b]`"),
                 );
                 self.err_expr(span)
             }
@@ -10271,6 +10566,9 @@ impl<'a> Checker<'a> {
         let (aty, bty) = (self.p.expr(a).ty, self.p.expr(b).ty);
         if aty == ERROR || bty == ERROR {
             return self.err_expr(span);
+        }
+        if let Some(f) = self.op_method(aty, op.symbol(), 2) {
+            return self.op_call(f, vec![a, b], span);
         }
         let top = match op {
             B::Add => BinOp::Add,
@@ -10337,10 +10635,118 @@ impl<'a> Checker<'a> {
                         self.name_of(bty)
                     )
                 };
-                self.error(span, msg);
+                let mut d = Diagnostic::new(span, msg);
+                if self.op_method(bty, op.symbol(), 2).is_some() {
+                    d = d.help(format!(
+                        "`{}` is {}'s own operator, so a {} goes first",
+                        op.symbol(),
+                        self.name_of(bty),
+                        self.name_of(bty)
+                    ));
+                } else if let Some(owner) = self.owner_of(aty) {
+                    let name = self.owner_name(owner).0;
+                    d = d.help(format!(
+                        "a struct or enum names its operators: `fn {}(self, other: {}) -> {name}` inside `{name}`",
+                        op.symbol(),
+                        self.name_of(bty)
+                    ));
+                }
+                self.diags.push(d);
                 self.err_expr(span)
             }
         }
+    }
+
+    /// Whether a function named by an operator is where one can be: a
+    /// struct's or an enum's method. Says why not.
+    fn not_operator(&mut self, name: &tree::Name) -> bool {
+        if !is_operator(&name.text) && name.text != "<" {
+            return true;
+        }
+        self.diags.push(
+            Diagnostic::new(
+                name.span,
+                format!("`fn {}` is a struct's or an enum's operator", name.text),
+            )
+            .help(format!(
+                "write it inside the struct, with `self` first: `fn {}(self, other: Money) -> Money`",
+                name.text
+            )),
+        );
+        false
+    }
+
+    /// Whether an operator's method takes what its operator gives it, `self`
+    /// and the value on its right (`self` alone for `-x`), and gives back a
+    /// value. Says what it should be when not.
+    fn operator_signature(&mut self, owner: &str, f: &tree::FnDecl, has_self: bool) -> bool {
+        let op = &f.name.text;
+        let shape = format!("`fn {op}(self, other: {owner}) -> {owner}`");
+        let others = f.params.len().saturating_sub(1);
+        let msg = if !has_self {
+            Some(format!(
+                "`{op}` is called on a `{owner}`, so it takes `self` first"
+            ))
+        } else if others > 1 || (others == 0 && op != "-") {
+            Some(if op == "-" {
+                "`-` takes `self` alone, for `-x`, or `self` and one value, for `a - b`".to_string()
+            } else {
+                format!("`{op}` takes `self` and one value, the one on its right")
+            })
+        } else if f.ret.is_none() {
+            Some(format!("`{op}` gives back a value, after `->`"))
+        } else if f.params.iter().any(|p| p.default.is_some() || p.many) {
+            Some(format!("`{op}` takes exactly the value on its right"))
+        } else {
+            None
+        };
+        match msg {
+            Some(m) => {
+                self.diags.push(Diagnostic::new(f.name.span, m).help(shape));
+                false
+            }
+            None => true,
+        }
+    }
+
+    /// The struct or enum a value of `ty` is, if it is one of the game's.
+    fn owner_of(&self, ty: TypeId) -> Option<Owner> {
+        match *self.p.types.get(ty) {
+            Ty::Struct(s, _) => Some(Owner::Struct(s)),
+            Ty::OwnEnum(e, _) => Some(Owner::Enum(e)),
+            _ => None,
+        }
+    }
+
+    /// The method of a value's struct or enum that an operator names, `fn
+    /// +(self, other: Money)`: one taking `values` values, `self` among them,
+    /// so 1 for `-money` and 2 for `a + b`.
+    fn op_method(&self, ty: TypeId, op: &str, values: usize) -> Option<FnId> {
+        let owner = self.owner_of(ty)?;
+        self.owner_methods(owner)
+            .iter()
+            .find(|(n, f)| n == op && self.p.fns[*f as usize].params.len() == values)
+            .map(|(_, f)| *f)
+    }
+
+    /// An operator a struct or enum names, as a call of its method: `a + b`
+    /// is `Money.+(a, b)`, each value after the first checked against its
+    /// parameter.
+    fn op_call(&mut self, f: FnId, values: Vec<TExprId>, span: Span) -> TExprId {
+        let recv = self.p.expr(values[0]).ty;
+        let func = &self.p.fns[f as usize];
+        let (locals, ret) = (func.params.clone(), func.ret);
+        let params: Vec<TypeId> = locals
+            .iter()
+            .map(|&l| self.of_args(recv, self.p.locals[l as usize].ty))
+            .collect();
+        let ret = self.of_args(recv, ret);
+        for (&v, &want) in values.iter().zip(&params).skip(1) {
+            self.expect(v, want);
+        }
+        let fty = self.p.types.add(Ty::Fn(params, ret));
+        let fe = self.p.add(TExprKind::Fn(f), fty, span);
+        self.p.add(TExprKind::Call(fe, values), ret, span)
     }
 
     /// An operator Roblox defines on its data types, such as `Vector3 * number`.
@@ -12552,6 +12958,7 @@ impl<'a> Checker<'a> {
             ExprKind::Number(..) => matches!(ty, A::Number | A::Int),
             ExprKind::Bool(_) => matches!(ty, A::Bool),
             ExprKind::List(_) => matches!(ty, A::List(_)),
+            ExprKind::Map(_) => matches!(ty, A::Map(..)),
             ExprKind::Name(n) => match self.lookup(n) {
                 Some(Binding::Local(l)) => {
                     let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
@@ -12559,6 +12966,8 @@ impl<'a> Checker<'a> {
                         A::String => have == STRING,
                         A::Number | A::Int => have == NUMBER || have == INT,
                         A::Bool => have == BOOL,
+                        A::List(_) => !matches!(self.p.types.get(have), Ty::Map(..)),
+                        A::Map(..) => !matches!(self.p.types.get(have), Ty::List(_)),
                         A::Named(n) => match self.p.types.get(have) {
                             Ty::Class(c) => api()
                                 .class_index
@@ -13480,6 +13889,13 @@ impl<'a> Checker<'a> {
                 | Ty::Result(..)
                 | Ty::Error
         );
+        if let Ty::Struct(..) = kind {
+            self.planned(
+                self.p.expr(s).span,
+                "testing a struct's fields with `match`",
+            );
+            return self.err_expr(span);
+        }
         if !ok {
             let msg = format!(
                 "`match` goes over an enum, a Result, a number, a string or a bool, and this is {}",
@@ -13805,7 +14221,12 @@ impl<'a> Checker<'a> {
                     self.error(span, format!("`{}` holds no values", last.text));
                     return Pattern::Case(c, Vec::new());
                 }
-                if args.len() != fields.len() {
+                // `Hitting(next_swing: t)` takes the values it names, by name;
+                // values in order name them all.
+                let named = args
+                    .iter()
+                    .any(|&a| matches!(self.tree.pat(a).kind, PatKind::Named(..)));
+                if args.len() != fields.len() && !named {
                     let msg = format!(
                         "`{}` holds {} value{}, and this names {}",
                         last.text,
@@ -13815,13 +14236,54 @@ impl<'a> Checker<'a> {
                     );
                     self.error(span, msg);
                 }
-                let mut binds = Vec::new();
-                for (i, &a) in args.iter().enumerate() {
-                    let ty = fields.get(i).map_or(ERROR, |(_, t)| *t);
-                    let ty = self.of_args(sty, ty);
-                    binds.push(self.value_pattern(a, ty, c, i, alternatives));
+                let mut binds: Vec<Option<LocalId>> = vec![None; fields.len()];
+                let mut taken = vec![false; fields.len()];
+                let mut after_name = false;
+                for (k, &a) in args.iter().enumerate() {
+                    let ap = self.tree.pat(a);
+                    let (i, q) = match &ap.kind {
+                        PatKind::Named(n, r) => {
+                            after_name = true;
+                            match fields.iter().position(|(f, _)| *f == n.text) {
+                                Some(i) => (i, *r),
+                                None => {
+                                    let near = Self::nearest(
+                                        &n.text,
+                                        fields.iter().map(|(f, _)| f.as_str()),
+                                    );
+                                    let mut d = Diagnostic::new(
+                                        n.span,
+                                        format!("`{}` has no value named `{}`", last.text, n.text),
+                                    );
+                                    if let Some(near) = near {
+                                        d = d.did_you_mean(&near);
+                                    }
+                                    self.diags.push(d);
+                                    continue;
+                                }
+                            }
+                        }
+                        _ if after_name => {
+                            self.diags.push(
+                                Diagnostic::new(ap.span, "a value after a named one is named too")
+                                    .help("values without names come first, in order"),
+                            );
+                            continue;
+                        }
+                        _ => (k, a),
+                    };
+                    if i >= fields.len() {
+                        continue;
+                    }
+                    if taken[i] {
+                        let msg = format!("`{}` is given twice", fields[i].0);
+                        self.error(ap.span, msg);
+                        continue;
+                    }
+                    taken[i] = true;
+                    let ty = self.of_args(sty, fields[i].1);
+                    binds[i] = self.value_pattern(q, ty, c, i, alternatives);
                 }
-                binds.resize(fields.len(), None);
                 Pattern::Case(c, binds)
             }
             PatKind::Lit(lit) => {
@@ -13949,6 +14411,10 @@ impl<'a> Checker<'a> {
                 self.names.uses.push((path[0].span, Sym::Enum(e)));
                 let k = self.case_index(e, &path[1].text, path[1].span)?;
                 self.inner_test(InValue::Own(e, k), ty, c, slot, span)
+            }
+            // `Ok(Tile(x, y))`: the struct in a name, taken apart as a tuple is.
+            PatKind::Case { .. } if !alternatives && self.struct_pat(q).is_some() => {
+                Some(self.tuple_in_pattern(q, ty))
             }
             PatKind::Case { args: Some(_), .. } => {
                 self.planned(span, "a case's values named inside another case's values");

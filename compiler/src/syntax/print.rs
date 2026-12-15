@@ -906,6 +906,10 @@ impl Printer<'_> {
                 }
                 self.out.push(')');
             }
+            PatKind::Named(n, q) => {
+                let _ = write!(self.out, "{}: ", n.text);
+                self.pat(*q);
+            }
             PatKind::Is(n, t) => {
                 let _ = write!(self.out, "{} is ", n.text);
                 self.ty(*t);

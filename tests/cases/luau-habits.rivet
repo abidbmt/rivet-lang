@@ -1,0 +1,17 @@
+let names = ["Ana", "Bo"]
+let scores = [3, 9]
+let at = table.find(names, 3)
+table.insert(scores, "ten")
+let first: int = string.split("a,b", ",")[1]
+let shown = tostring(scores)
+let typed = tonumber("12")
+let kind = typeof(names)
+
+for (i, name) in ipairs(names) {
+    print(name)
+}
+
+let wrapped = pcall(print)
+let raw = rawget(names, 1)
+let made = setmetatable(names, names)
+wait(1)
