@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
 use crate::source::{Part, Span};
@@ -20,7 +20,7 @@ use crate::syntax::tree::{
 };
 use crate::typed::*;
 use crate::types::{
-    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
+    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, MOMENT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
 };
 
 mod show;
@@ -256,7 +256,7 @@ fn client_attr(a: &tree::Attr) -> bool {
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
     match p.types.get(ty) {
         Ty::Int | Ty::Bool | Ty::String | Ty::Optional(_) | Ty::List(_) | Ty::Map(..) => 1,
-        Ty::Number => 8,
+        Ty::Number | Ty::Moment => 8,
         // The case's byte, then the values of the case that takes fewest.
         Ty::OwnEnum(e, _) => {
             let cases = &p.enums[*e as usize].cases;
@@ -1172,7 +1172,7 @@ impl<'a> Checker<'a> {
                         );
                         let mut d = Diagnostic::new(n.span, format!("{file} has no `{}`", n.text));
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                             self.use_near.insert((self.cur, near));
                         }
                         self.diags.push(d);
@@ -1711,7 +1711,8 @@ impl<'a> Checker<'a> {
                 span,
                 format!("`{name}` is a package of this game, not used here"),
             )
-            .help(format!("write `use {name}` at the top of this file"));
+            .help(format!("write `use {name}` at the top of this file"))
+            .fix(Fix::Use(name.to_string()));
         } else if self.below.iter().any(|n| n == name) {
             d = d.help(format!(
                 "`{name}` is made further down: a function inside a block is called after it"
@@ -1758,7 +1759,7 @@ impl<'a> Checker<'a> {
                     "`{near}` is a type: a value of it is named first, as a function's value `{name}: {near}` or with `let {name} = ...`"
                 ));
             } else {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
         }
         self.diags.push(d);
@@ -2171,6 +2172,7 @@ impl<'a> Checker<'a> {
             ["buffer"] => BUFFER,
             ["any"] => ANY,
             ["Lifetime"] => LIFETIME,
+            ["Moment"] => MOMENT,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -2218,7 +2220,7 @@ impl<'a> Checker<'a> {
                 );
                 let mut d = Diagnostic::new(span, format!("no type `{name}`"));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 ERROR
@@ -2248,7 +2250,7 @@ impl<'a> Checker<'a> {
                 let mut d =
                     Diagnostic::new(span, format!("the package `{pkg}` has no type `{name}`"));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 ERROR
@@ -2969,7 +2971,7 @@ impl<'a> Checker<'a> {
     /// Whether an attribute can hold a value of this type.
     fn attributable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
-            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => true,
             Ty::Data(d, _) => matches!(
                 api().datatypes[*d as usize].name.as_str(),
                 "Vector3" | "Vector2" | "CFrame" | "Color3" | "UDim" | "UDim2"
@@ -2984,9 +2986,9 @@ impl<'a> Checker<'a> {
     /// The first type inside `ty` that a data store can't keep, with a line
     /// on what to do. A struct is kept field by field.
     fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
-        let kept = "a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these";
+        let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these";
         match self.p.types.get(ty) {
-            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => None,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => None,
             Ty::Data(d, _) => {
                 let name = &api().datatypes[*d as usize].name;
                 if matches!(name.as_str(), "Vector3" | "CFrame" | "Color3") {
@@ -3306,7 +3308,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no asset `{}`", def.name, name.text),
         );
         d = match near {
-            Some(near) => d.help(format!("did you mean `{near}`?")),
+            Some(near) => d.did_you_mean(&near),
             None if names.is_empty() => d,
             None => d.help(format!("its assets are {}", names.join(", "))),
         };
@@ -3783,7 +3785,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no action `{}`", def.name, name.text),
         );
         d = match near {
-            Some(near) => d.help(format!("did you mean `{near}`?")),
+            Some(near) => d.did_you_mean(&near),
             None => d.help(format!("its actions are {}", names.join(", "))),
         };
         self.diags.push(d);
@@ -4752,7 +4754,7 @@ impl<'a> Checker<'a> {
     /// Whether a value of this type can cross a remote and be checked there.
     fn sendable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
-            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => true,
             Ty::Data(..) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.sendable(*t),
@@ -5738,6 +5740,9 @@ impl<'a> Checker<'a> {
         let x = self.p.expr(v);
         let ok = match &x.kind {
             TExprKind::Nil | TExprKind::NewList(_) | TExprKind::NewMap(_) => true,
+            // Every side reads the same clock: a client starts with its
+            // own now, the server's arrives as it joins.
+            TExprKind::Static(path, _) if path == "rivet_now" => true,
             TExprKind::NewStruct(sid, _) => {
                 if !seen.contains(sid) {
                     seen.push(*sid);
@@ -6083,7 +6088,7 @@ impl<'a> Checker<'a> {
                                     format!("`{}` has no field `{}`", def.name, field.text),
                                 );
                                 if let Some(near) = near {
-                                    d = d.help(format!("did you mean `{near}`?"));
+                                    d = d.did_you_mean(&near);
                                 }
                                 self.diags.push(d);
                                 return;
@@ -7422,6 +7427,11 @@ impl<'a> Checker<'a> {
                                 if let Some((_, help)) = self.nil_note(v, Some(*e), None, false) {
                                     self.diags.push(Diagnostic::new(at, msg).help(help));
                                 }
+                            } else if ty == MOMENT {
+                                self.diags.push(
+                                    Diagnostic::new(at, "a `{value}` in a string is never a moment's own number")
+                                        .help("a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`"),
+                                );
                             } else if !self.showable(ty) {
                                 let msg = format!(
                                     "a `{{value}}` in a string has a known type, and {} is a type parameter here",
@@ -7964,7 +7974,7 @@ impl<'a> Checker<'a> {
                 format!("`{}` has no case `{}`", def.name, name.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             if let Some(args) = args {
@@ -8133,7 +8143,7 @@ impl<'a> Checker<'a> {
                 format!("`Enum.{}` has no `{}`", en.name, item.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             return self.err_expr(span);
@@ -8154,7 +8164,7 @@ impl<'a> Checker<'a> {
             format!("{} has no `{}`", api.classes[class].name, field.text),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         }
         self.diags.push(d);
     }
@@ -8192,7 +8202,7 @@ impl<'a> Checker<'a> {
                             format!("`{n}` has no field `{}`", name.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                             meant.push(near);
                         }
                         self.diags.push(d);
@@ -8278,7 +8288,13 @@ impl<'a> Checker<'a> {
         );
         if let Some(near) = Self::nearest(&field.text, ["add", "remove", "has", "len"].into_iter())
         {
-            d = d.help(format!("did you mean `{n}.{near}`?"));
+            d = d
+                .help(format!("did you mean `{n}.{near}`?"))
+                .fix(Fix::Replace {
+                    title: format!("Change to `{near}`"),
+                    span: field.span,
+                    text: near.to_string(),
+                });
         }
         self.diags.push(d);
     }
@@ -8334,7 +8350,7 @@ impl<'a> Checker<'a> {
                             format!("`{n}` has no field `{}`", name.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         continue;
@@ -8392,7 +8408,7 @@ impl<'a> Checker<'a> {
             ),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         } else if def.children.is_some() && !def.fields.is_empty() {
             let kids: Vec<String> = def
                 .fields
@@ -8568,7 +8584,7 @@ impl<'a> Checker<'a> {
                         format!("`{}` has no `{}`", lib.name, field.text),
                     );
                     if let Some(near) = near {
-                        d = d.help(format!("did you mean `{near}`?"));
+                        d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
                 }
@@ -8602,7 +8618,7 @@ impl<'a> Checker<'a> {
                     let mut d =
                         Diagnostic::new(field.span, format!("Roblox has no enum `{}`", field.text));
                     if let Some(near) = near {
-                        d = d.help(format!("did you mean `{near}`?"));
+                        d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
                 }
@@ -8731,7 +8747,7 @@ impl<'a> Checker<'a> {
                     let mut diag =
                         Diagnostic::new(field.span, format!("{} has no `{}`", dt.name, field.text));
                     if let Some(near) = near {
-                        diag = diag.help(format!("did you mean `{near}`?"));
+                        diag = diag.did_you_mean(&near);
                     }
                     self.diags.push(diag);
                     self.err_expr(span)
@@ -8755,7 +8771,7 @@ impl<'a> Checker<'a> {
                             format!("`{}` has no field `{}`", def.name, field.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         self.err_expr(span)
@@ -9116,9 +9132,21 @@ impl<'a> Checker<'a> {
                 let b = self.expr(b, None);
                 let (aty, bty) = (self.p.expr(a).ty, self.p.expr(b).ty);
                 let num = |t: &Ty| matches!(t, Ty::Int | Ty::Number | Ty::Error);
+                let moment = |t: TypeId| t == MOMENT || t == ERROR;
                 let ok = (num(self.p.types.get(aty)) && num(self.p.types.get(bty)))
-                    || (aty == STRING && bty == STRING);
-                if !ok {
+                    || (aty == STRING && bty == STRING)
+                    || (moment(aty) && moment(bty));
+                if !ok && (aty == MOMENT || bty == MOMENT) {
+                    let msg = format!(
+                        "`{}` compares two moments, and these are {} and {}",
+                        op.symbol(),
+                        self.name_of(aty),
+                        self.name_of(bty)
+                    );
+                    self.diags.push(Diagnostic::new(span, msg).help(
+                        "a moment and seconds make a moment: `Moment.now() > started + 5`; two moments give the seconds between them: `ends - Moment.now()`",
+                    ));
+                } else if !ok {
                     let msg = format!(
                         "`{}` compares two numbers or two strings; these are {} and {}",
                         op.symbol(),
@@ -9179,6 +9207,23 @@ impl<'a> Checker<'a> {
                 Some(INT)
             }
             (Ty::Int | Ty::Number, Ty::Int | Ty::Number) => Some(NUMBER),
+            // A moment and seconds make a moment; two moments, the seconds
+            // between them.
+            (Ty::Moment, Ty::Int | Ty::Number) if matches!(op, B::Add | B::Sub) => Some(MOMENT),
+            (Ty::Int | Ty::Number, Ty::Moment) if op == B::Add => Some(MOMENT),
+            (Ty::Moment, Ty::Moment) if op == B::Sub => Some(NUMBER),
+            (Ty::Moment, _) | (_, Ty::Moment) => {
+                let msg = format!(
+                    "`{}` does not work on {} and {}",
+                    op.symbol(),
+                    self.name_of(aty),
+                    self.name_of(bty)
+                );
+                self.diags.push(Diagnostic::new(span, msg).help(
+                    "a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`",
+                ));
+                return self.err_expr(span);
+            }
             (Ty::String, Ty::String) if op == B::Add => {
                 return self
                     .p
@@ -9490,6 +9535,10 @@ impl<'a> Checker<'a> {
             ExprKind::OptField(obj, method) => {
                 return self.opt_field(*obj, method, Some(args), span);
             }
+            ExprKind::Field(obj, method) if matches!(&self.tree.expr(*obj).kind, ExprKind::Name(n) if n == "Moment" && self.lookup(n).is_none()) =>
+            {
+                return self.moment_call(method, args, span);
+            }
             ExprKind::Field(obj, method) => {
                 let space = self.space(*obj);
                 match space {
@@ -9563,7 +9612,7 @@ impl<'a> Checker<'a> {
                                 format!("`{}` has no function `{}`", dt.name, method.text),
                             );
                             if let Some(near) = near {
-                                d = d.help(format!("did you mean `{near}`?"));
+                                d = d.did_you_mean(&near);
                             }
                             self.diags.push(d);
                             return self.err_expr(span);
@@ -9645,6 +9694,30 @@ impl<'a> Checker<'a> {
         self.p.add(
             TExprKind::Static("rivet_life".into(), within.into_iter().collect()),
             LIFETIME,
+            span,
+        )
+    }
+
+    /// `Moment.now()`: now on the game's clock, which the server and every
+    /// client agree on.
+    fn moment_call(&mut self, method: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+        for a in args {
+            self.expr(a.value, None);
+        }
+        if method.text != "now" {
+            self.diags.push(
+                Diagnostic::new(method.span, format!("`Moment` has no `{}`", method.text))
+                    .help("`Moment.now()` is now; a moment later is `Moment.now() + 5`"),
+            );
+            return self.err_expr(span);
+        }
+        if !args.is_empty() {
+            self.error(span, "`Moment.now()` takes no values");
+            return self.err_expr(span);
+        }
+        self.p.add(
+            TExprKind::Static("rivet_now".into(), Vec::new()),
+            MOMENT,
             span,
         )
     }
@@ -9800,7 +9873,7 @@ impl<'a> Checker<'a> {
                             format!("`{fname}` has no value named `{}`", n.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         ok = false;
@@ -10010,7 +10083,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no method `{}`", def.name, name.text),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         }
         self.diags.push(d);
         for a in args {
@@ -10106,7 +10179,7 @@ impl<'a> Checker<'a> {
                 format!("`{sname}` has no function `{}`", name.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             for a in args {
@@ -10746,7 +10819,7 @@ impl<'a> Checker<'a> {
     fn shown(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
-            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Nil => true,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Nil => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.shown(*t),
             Ty::Data(d, _) => api().datatypes[*d as usize].name == "Vector3",
@@ -11150,7 +11223,7 @@ impl<'a> Checker<'a> {
                     let mut diag =
                         Diagnostic::new(n.span, format!("`{path}` takes no field `{}`", n.text));
                     if let Some(near) = near {
-                        diag = diag.help(format!("did you mean `{near}`?"));
+                        diag = diag.did_you_mean(&near);
                         meant.insert(near);
                     }
                     self.diags.push(diag);
@@ -11358,7 +11431,7 @@ impl<'a> Checker<'a> {
                         let mut d =
                             Diagnostic::new(name.span, format!("a list has no method `{other}`"));
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         self.err_expr(span)
@@ -11572,7 +11645,7 @@ impl<'a> Checker<'a> {
                     format!("`{}` has no field `{}`", def.name, name.text),
                 );
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                     meant.push(near);
                 }
                 self.diags.push(d);
@@ -11891,7 +11964,7 @@ impl<'a> Checker<'a> {
             other => {
                 let mut d = Diagnostic::new(name.span, format!("a set has no method `{other}`"));
                 if let Some(near) = Self::nearest(other, METHODS.into_iter()) {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 for a in args {
@@ -12129,9 +12202,19 @@ impl<'a> Checker<'a> {
                             .collect::<Vec<_>>()
                             .join(", ");
                         let first = &missing[0];
+                        let arms = def
+                            .cases
+                            .iter()
+                            .filter(|c| missing.contains(&c.name))
+                            .map(|c| match c.fields.len() {
+                                0 => c.name.clone(),
+                                n => format!("{}({})", c.name, vec!["_"; n].join(", ")),
+                            })
+                            .collect();
                         self.diags.push(
                             Diagnostic::new(span, format!("this `match` misses {list}"))
-                                .help(format!("add `{first} => ...`, or `_ => ...` for the rest")),
+                                .help(format!("add `{first} => ...`, or `_ => ...` for the rest"))
+                                .fix(Fix::Arms(arms)),
                         );
                     }
                 }
@@ -12157,7 +12240,20 @@ impl<'a> Checker<'a> {
                             None => format!("add `{first}(_) => ...`"),
                         };
                         self.diags.push(
-                            Diagnostic::new(span, format!("this `match` misses {list}")).help(help),
+                            Diagnostic::new(span, format!("this `match` misses {list}"))
+                                .help(help)
+                                .fix(Fix::Arms(
+                                    missing
+                                        .iter()
+                                        .map(|m| {
+                                            if m.contains('(') {
+                                                m.clone()
+                                            } else {
+                                                format!("{m}(_)")
+                                            }
+                                        })
+                                        .collect(),
+                                )),
                         );
                     }
                 }
@@ -12679,7 +12775,7 @@ impl<'a> Checker<'a> {
                 let near = Self::nearest(name, def.cases.iter().map(|c| c.name.as_str()));
                 let mut d = Diagnostic::new(span, format!("`{}` has no case `{name}`", def.name));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 None

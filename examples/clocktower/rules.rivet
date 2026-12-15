@@ -1,0 +1,121 @@
+pub let ROUND = 180             -- seconds
+pub let REST = 10               -- seconds
+pub let FASTEST = 15            -- seconds: no climb is quicker
+pub let BEAT = 2                -- seconds a beat step stands, then as long gone
+pub let SWING = 6               -- seconds a piston takes to rise and fall
+pub let LIFT = 3                -- studs a piston rises and falls
+pub let WIND = 12               -- seconds from one wind to the next
+pub let WOUND = 3               -- seconds a wind lasts
+pub let JUMP = 7.2              -- studs: Roblox's own jump
+pub let WOUND_JUMP = 16         -- studs
+pub let RING_COINS = 10
+pub let GIFT_COINS = 50
+pub let GIFT_EVERY = 72000      -- seconds: twenty hours
+
+pub let STEPS = 36
+pub let RISE = 3.5              -- studs each step climbs
+pub let TURN = 25               -- degrees round the tower from one step to the next
+pub let RADIUS = 18             -- studs from the middle of the tower
+pub let BELL_REACH = 12         -- studs
+
+pub let BASE = Vector3(0, 3, 34)
+pub let BELL_AT = Vector3(0, STEPS * RISE + 8, 0)
+
+-- What a step of the stair is: stone, one that stands on its beat, or a piston.
+pub enum Step {
+    Stone
+    Beat(odd: bool)
+    Piston(phase: number)
+}
+
+pub fn step_kind(n: int) -> Step {
+    if n <= 3 {
+        return .Stone
+    }
+
+    match n % 6 {
+        1 => .Beat(odd: false)
+        2 => .Beat(odd: true)
+        4 => .Piston(phase: n / 12)
+        _ => .Stone
+    }
+}
+
+-- Where a step sits, round and up the tower.
+pub fn step_at(n: int) -> CFrame {
+    let turn = math.rad(n * TURN)
+    CFrame(math.sin(turn) * RADIUS, n * RISE, math.cos(turn) * RADIUS) * CFrame.Angles(0, turn, 0)
+}
+
+-- Whether a beat step stands, so many seconds after the tower was wound: even ones on the
+-- first beat, odd ones on the second.
+pub fn standing(odd: bool, since: number) -> bool {
+    let first = since % (BEAT * 2) < BEAT
+    first != odd
+}
+
+-- How see-through a beat step is: solid while it stands, fading in its last half second, and a
+-- ghost while it is gone.
+pub fn step_look(odd: bool, since: number) -> number {
+    if not standing(odd, since) {
+        return 0.85
+    }
+
+    let left = BEAT - since % BEAT
+
+    if left < 0.5 {
+        0.6 - left
+    } else {
+        0
+    }
+}
+
+-- How far a piston has risen, so many seconds after the tower was wound.
+pub fn lift(phase: number, since: number) -> number {
+    LIFT * math.sin((since / SWING + phase) * 2 * math.pi)
+}
+
+-- How far round the tower's hand has swept: once round in a climb.
+pub fn sweep(left: number) -> number {
+    math.rad(360 * (1 - math.clamp(left, 0, ROUND) / ROUND))
+}
+
+test("the stair starts on stone, then beats and pistons take turns") {
+    expect(step_kind(1) == .Stone)
+    expect(step_kind(9) == .Stone)
+
+    match step_kind(7) {
+        Beat(odd) => expect(not odd)
+        _ => expect(false)
+    }
+
+    match step_kind(8) {
+        Beat(odd) => expect(odd)
+        _ => expect(false)
+    }
+
+    match step_kind(10) {
+        Piston(phase) => expect(phase == 10 / 12)
+        _ => expect(false)
+    }
+}
+
+test("odd and even beat steps stand in turn") {
+    expect(standing(false, 0.5))
+    expect(not standing(true, 0.5))
+    expect(not standing(false, 2.5))
+    expect(standing(true, 2.5))
+    expect(standing(false, 4.1))
+    expect(step_look(false, 0.2) == 0)
+    expect(step_look(false, 1.9) > 0.4)
+    expect(step_look(true, 0.2) == 0.85)
+}
+
+test("a piston rises and falls by its phase, and the hand sweeps once a climb") {
+    expect(lift(0, 0) == 0)
+    expect(math.abs(lift(0, SWING / 4) - LIFT) < 0.001)
+    expect(math.abs(lift(0.25, 0) - LIFT) < 0.001)
+    expect(sweep(ROUND) == 0)
+    expect(math.abs(sweep(ROUND / 2) - math.pi) < 0.001)
+    expect(math.abs(sweep(0) - 2 * math.pi) < 0.001)
+}

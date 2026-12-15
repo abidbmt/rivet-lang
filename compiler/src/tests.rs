@@ -51,6 +51,7 @@ const OFF_ROBLOX: &[&str] = &[
     "vector.",
     "os.clock",
     "os.time",
+    "rivet_now",
     "Vector3.new",
     "task.wait",
     "task.delay",

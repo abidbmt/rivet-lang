@@ -3482,3 +3482,129 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
            }
   why:     the owner, 2026-12-15: the games aren't ideal Rivet. The second pass, over what the warnings can't see: wave-defense's round reads in the order it is played, as keep's does; lobby's arena is one tree, its tiles fall once through a `Lifetime`, and `defer` takes it away however the match ends; coin-field's coin pays once the same way; arena names `by:` and `size:` at the call and lets `by` default; fireflies' meadow, timber's trees and apiary's flowers go in as one tree; fifteen games' clients read `Players.LocalPlayer!`, named `me`; five Instances written on one line take a line a property. docs/style.md gains the two forms. Left as they are, for forms being built (step 20): 19 loops that find one item, and 74 functions that match one enum, which become `find` and enum methods.
   undo:    easy: each game's own diff
+
+
+2026-12-15  Game 22 is Clocktower: climb a tower whose steps keep time, ring its bell, beat the fastest
+  before:  eleven games timed rounds with an int counted down once a second, sent each time
+           (`await task.wait(1)` then `left -= 1`), and three formatted it with their own `fn clock`
+  after:   examples/clocktower: about 860 lines in eleven files; a round, each climber's start, a wind's end and a
+           saved gift are moments, sent once; beat steps, pistons and the tower's face move on every client from the
+           shared clock with nothing sent
+  why:     Track 1 picks the highest-ranked open pain: 61, clocks between server and client (rank 30). Clocktower needs
+           every kind of time a game has: a round that ends at a moment, a stopwatch per player shown to everyone,
+           a cooldown the client shows, a time kept in a save across servers, and things that move in step on every
+           client. Played off Roblox (`rivet test examples/clocktower`, 11 of 11, six with players on the stand-in)
+           and on a real server.
+  undo:    easy: examples/clocktower
+
+2026-12-15  `Moment`: a point on the clock every side shares
+  before:  -- the server tells each client how long is left, every second
+           local left = 180
+           while left > 0 do
+               task.wait(1)
+               left -= 1
+               timeLeft:FireAllClients(left)
+           end
+
+           -- or sends a time, read on the client against its own clock
+           roundEnds.Value = os.time() + 180           -- whole seconds; a client's os.time() may differ
+           label.Text = roundEnds.Value - os.time()
+
+           -- or the right clock, and a number that mixes with every other number
+           local ends = workspace:GetServerTimeNow() + 180
+           local took = os.clock() - started            -- started was server time: wrong, and no error
+  after:   synced var ends = Moment.now()
+
+           ends = Moment.now() + 180
+           let took = Moment.now() - started          -- seconds, a number
+           let wrong = os.clock() - started           -- error: a moment and a number don't mix
+
+           -- Luau: ends = workspace:GetServerTimeNow() + 180
+  why:     pain 61. Roblox has one clock both sides share, `workspace:GetServerTimeNow()`, and its page says nothing of
+           it; staff on the DevForum say it is a Unix timestamp from the server's clock for clients to sync to
+           (devforum.roblox.com/t/1909687). Measured on a real server (Roblox 0.751, 2026-12-15, tools/roblox-run.py):
+           it is Unix time, matching DateTime to the millisecond; it moves within a frame (two reads in a row differ
+           by about 1 µs, so tests on Roblox compare with a tolerance); it never went back in 200,000 reads; a read
+           costs 0.26 µs against 0.06 for `os.clock()`. No project in the collection is for this (research/census.tsv files none under pain 61), so there is no library to read beside it. So a moment is that number, with its own type: a moment and
+           seconds make a moment, two moments the seconds between them, and a moment beside a plain number,
+           `os.clock()`, another moment's `+`, or `*` is a compile error with help. It is sent, synced and saved as
+           the number it is, so a gift saved by one server is due at the same time in the next. It is never shown
+           as its number (`"{ends}"` is an error that names `clock_to`). In tests it reads the test's own clock. Because it moves within a frame, `Moment.now() < (gift ?? Moment.now())` is true on Roblox and false off it: the first real-server run caught this in the game's gift, now read once into a `let`; language.md says so.
+  undo:    medium: types.rs MOMENT; check.rs `moment_call` and the arithmetic and comparison rules; luau.rs `rivet_now`
+
+2026-12-15  A screen that reads the clock is worked out every frame, and set only when it changed
+  before:  local label = Instance.new("TextLabel")
+           RunService.RenderStepped:Connect(function()
+               local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
+               label.Text = string.format("%d:%02d left", left // 60, left % 60)
+           end)
+  after:   TextLabel(Text: "{clock_to(ends)} left")
+
+           -- Luau: on PreRender, rivet_clock = workspace:GetServerTimeNow(); each property reading the clock is
+           -- worked out, and `if text ~= last then last = text; label.Text = text end`
+  why:     pain 61, and pain 45 in part: a screen follows what it reads (language.md, "Screens"), and the clock is
+           something it reads. The compiler finds `Moment.now()` through the functions a property calls, as it
+           finds a `var`. Setting `.Text` every frame would cost Roblox a layout each frame, so a property is set
+           only when its value changed: a countdown in whole seconds is set once a second. All of a side's clock
+           properties read one `GetServerTimeNow()` a frame. A `for`, `if` or `match` whose head reads the clock is
+           an error, since it would be made again every frame; the help says to read it in a property. Speed
+           (bench/targets/clocks, 20 stopwatches and a countdown, Luau 0.750, middle of nine): 13.8 µs a frame
+           interpreted against 12.5 by hand (1.12x), 14.2 against 11.5 native (1.25x). The gap is a closure and a
+           pcall per property, where the hand version runs one loop; left to step 12.
+  undo:    medium: typed.rs ShowKey::Clock; follow.rs read_key; luau.rs clock watcher and `setter`'s `last`
+
+2026-12-15  `rivet.time`: `clock`, `clock_to`, `clock_since`
+  before:  -- examples/beacons/rules.rivet, fireflies and timber each wrote this again
+           pub fn clock(seconds: int) -> string {
+               string.format("%d:%02d", seconds // 60, seconds % 60)
+           }
+  after:   use rivet.time.{clock, clock_to, clock_since}
+
+           clock(125)                        -- "2:05"; "1:02:05" past an hour
+           clock(41.37, places: 2)           -- "0:41.37"
+           clock_to(ends)                    -- counts down to a moment, rounding up: "0:00" only once it's here
+           clock_since(started, places: 1)   -- counts up from one
+  why:     pain 61's second half, timers formatted by hand. Three games had their own `fn clock`; Roblox has no
+           formatter for a span of time (DateTime formats a date). `clock_to` rounds up, so a countdown shows 0:01
+           for its last second and 0:00 only at the end, as every game's own did. Written in Rivet, in the framework.
+           The three games' own `fn clock` are left to the thread rewriting code in ideal Rivet.
+  undo:    easy: framework/time.rivet
+
+2026-12-15  An error's own fix is a quick fix, and the editor shows calls, types and an outline
+  before:  round.rivet:44:9: error: no name `lft` here
+             help: did you mean `left`?
+           -- fixed by hand; no signature help, type hints or outline
+  after:   the same error, with a light bulb: "Change to `left`", one click or Ctrl+.
+
+               let full: int = 10 + level * 3        -- `: int` shown by the editor, not written
+
+               orb_damage(level, |                    -- orb_damage(level: int, flown: number) -> int,
+                                                      -- `flown` marked
+  why:     plan step 18, items P13 and part of P19's "from the editor". A fix is part of the diagnostic (`Fix` in diag.rs),
+           set where the help is, so the help and the edit can't drift apart: `did_you_mean` sets both at all 27 places that
+           said it. Fixes are only offered where the help names one edit: a mistyped name, a `match` missing cases (each arm
+           added as `Case => error("not written yet")`, since `error` fits any type, as rust-analyzer's `todo!()` does), a
+           package not brought in, and six lint warnings (a name never read: its line out, or `_`, or `_name` for a value;
+           `var` to `let`; a `use` name for nothing; `x = x`). A fix whose text isn't as expected, such as a statement over
+           several lines, is not offered rather than offered wrong. Type hints leave out names whose value says the type
+           (`let shop = Shop(...)`), as rust-analyzer does. Signature help and the outline read tokens, so they work while a
+           call is half typed; for the game's own functions the last check that parsed names it. Checked in VS Code itself
+           headless (`editor.action.autoFix` makes the fix) and in `tests/lsp.rs`.
+  undo:    easy: editor/fixes.rs, outline.rs, signature.rs; `Fix` in diag.rs
+
+2026-12-15  Neovim is the second editor; GitHub colours .rivet as Luau
+  before:  only VS Code runs `rivet lsp`; .rivet is plain text on GitHub
+  after:   `rivet setup` puts editors/nvim in Neovim's packages: errors, quick fixes, hover, signature help, type hints,
+           outline, rename, format and the compiler's colours, from the same server; .gitattributes:
+
+               *.rivet linguist-language=Luau
+  why:     plan step 18, item P14. Neovim 0.11 has an LSP client with semantic tokens and inlay hints built in, so the plugin
+           is 30 lines and nothing to install beside it, and it runs headless in CI (`editors/nvim/test/run.sh`, on 0.13.0 and
+           0.11.6). Helix and Zed colour only through a tree-sitter grammar, which would be a second parser of Rivet to keep
+           in step; Sublime's LSP client is a package someone installs. Neovim's syntax file is written by the compiler from
+           the lexer's words, as the TextMate grammar is. GitHub: Linguist adds a language at 2,000 files in the last year
+           across many repositories (its CONTRIBUTING.md), which a private Rivet can't reach; `linguist-language` colours a
+           file as another language (docs/overrides.md). Luau's `--` comments, strings and numbers are Rivet's, so a file
+           reads right; Rust's would colour every comment as code. A game's own repository needs the same line; that is
+           `rivet new`'s to write (step 16).
+  undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes

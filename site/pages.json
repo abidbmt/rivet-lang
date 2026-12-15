@@ -1135,6 +1135,82 @@
           "error": "quests.rivet:40:16: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed\n  40 |             on brought |who, nectar| {\n     |                ^^^^^^^\n    help: say when it ends, as in `on brought until arena |...| { }`, or move it to the top level\n"
         }
       ]
+    },
+    {
+      "game": "clocktower",
+      "title": "Game 22: Clocktower",
+      "about": "A tower with a stair winding round it and a bell at the top. The glowing steps stand only on their beat and the iron pistons rise and fall, on every screen at once. Ring the bell fastest before the three-minute climb ends. Every time in the game is a `Moment`, on the clock the server and every client share, sent once and counted from on each screen.",
+      "beside": [
+        {
+          "title": "A climb ends at a moment, sent once",
+          "file": "round.rivet",
+          "line": 31,
+          "note": "The server sets when the climb ends and when each climber started, once. By hand, the server counts the seconds down and sends each one, or sends a time that each client reads against its own clock:",
+          "rivet": "pub fn begin_round() {\n    let now = Moment.now()\n    round = .Climbing(ends: now + ROUND)\n\n    for row in board {\n        row.started = now\n        row.best = nil\n        row.rings = 0\n    }\n\n    for player in Players.GetPlayers() {\n        to_base(player)\n    }\n}\n",
+          "server": "@native local function begin_round()\n\tlocal now: number = workspace:GetServerTimeNow()\n\tround = {\"Climbing\", now + 180}\n\trivet_synced(2)\n\n\tfor _, row: {any} in board do\n\t\trow.started = now\n\t\trow.best = nil\n\t\trow.rings = 0\n\t\trivet_synced(1)\n\tend\n\n\tfor _, player in Players:GetPlayers() do\n\t\tto_base(player)\n\tend\nend\n\n",
+          "client": null,
+          "by_hand": "local ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Players = game:GetService(\"Players\")\n\nlocal TimeLeft = ReplicatedStorage.Remotes.TimeLeft\nlocal ROUND = 180\n\nlocal function beginRound()\n\tlocal now = workspace:GetServerTimeNow()\n\n\tfor _, row in board do\n\t\trow.started = now\n\t\trow.best = nil\n\t\trow.rings = 0\n\tend\n\n\tBoardChanged:FireAllClients(board)\n\n\tfor _, player in Players:GetPlayers() do\n\t\ttoBase(player)\n\tend\n\n\tfor left = ROUND, 1, -1 do\n\t\tTimeLeft:FireAllClients(left)\n\t\ttask.wait(1)\n\tend\nend\n"
+        },
+        {
+          "title": "The screen counts down by itself",
+          "file": "screen.rivet",
+          "line": 15,
+          "note": "`clock_to(ends)` reads the shared clock, so the label is worked out every frame and set only when the text changes, once a second. By hand, a handler on every frame formats the time and sets the text:",
+          "rivet": "client fn round_text() -> string {\n    match round {\n        Waiting => \"Waiting for a climber\"\n        Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"\n        Resting(next, winner, took) => {\n            let who = if let name = winner { \"{name} rang fastest, in {clock(took, places: 2)}\" } else { \"Nobody rang the bell\" }\n            \"{who}. Next climb in {clock_to(next)}\"\n        }\n    }\n}\n",
+          "server": null,
+          "client": "local function round_text()\n\tlocal _33 = round\n\tlocal _34 = _33[1]\n\n\tif _34 == \"Waiting\" then\n\t\treturn \"Waiting for a climber\"\n\telseif _34 == \"Climbing\" then\n\t\tlocal ends = _33[2]\n\t\treturn `Ring the bell at the top: {clock_to(ends, 0)} left`\n\telse\n\t\tlocal next, winner, took = _33[2], _33[3], _33[4]\n\t\tlocal who: string = if winner ~= nil then `{winner} rang fastest, in {clock(took, 2)}` else \"Nobody rang the bell\"\n\t\treturn `{who}. Next climb in {clock_to(next, 0)}`\n\tend\nend\n\n",
+          "by_hand": "local RunService = game:GetService(\"RunService\")\n\nlocal function clock(seconds: number, places: number?): string\n\tlocal scale = 10 ^ (places or 0)\n\tlocal ticks = math.floor(math.max(seconds, 0) * scale + 0.000001)\n\tlocal whole = ticks // scale\n\tlocal text = string.format(\"%d:%02d\", whole // 60, whole % 60)\n\n\tif places and places > 0 then\n\t\ttext ..= string.format(\".%0\" .. places .. \"d\", ticks % scale)\n\tend\n\n\treturn text\nend\n\nlocal function clockTo(ends: number): string\n\treturn clock(math.ceil(ends - workspace:GetServerTimeNow() - 0.000001))\nend\n\nlocal last = nil\n\nRunService.PreRender:Connect(function()\n\tlocal text\n\n\tif round.kind == \"Waiting\" then\n\t\ttext = \"Waiting for a climber\"\n\telseif round.kind == \"Climbing\" then\n\t\ttext = `Ring the bell at the top: {clockTo(round.ends)} left`\n\telse\n\t\tlocal who = if round.winner\n\t\t\tthen `{round.winner} rang fastest, in {clock(round.took, 2)}`\n\t\t\telse \"Nobody rang the bell\"\n\t\ttext = `{who}. Next climb in {clockTo(round.next)}`\n\tend\n\n\tif text ~= last then\n\t\tlast = text\n\t\troundLabel.Text = text\n\tend\nend)\n"
+        },
+        {
+          "title": "Steps that stand on their beat, on every screen at once",
+          "file": "clockwork.rivet",
+          "line": 37,
+          "note": "Each client works out from the shared clock whether a step stands, so every player sees it vanish at the same moment and the server sends nothing. By hand, a loop on every frame sets each step:",
+          "rivet": "Beat(odd) => {\n    Part(\n        Name: \"Beat {n}\",\n        Size: Vector3(7, 1, 6),\n        CFrame: step_at(n),\n        Color: if odd { BEAT_ODD } else { BEAT_EVEN },\n        Material: .Neon,\n        Anchored: true,\n        Transparency: step_look(odd, since()),\n        CanCollide: standing(odd, since()),\n    )\n}\n",
+          "server": null,
+          "client": "do\n\tlocal _11 = Instance.new(\"Part\")\n\t_11.Name = `Beat {n}`\n\t_11.Size = Vector3.new(7, 1, 6)\n\t_11.CFrame = step_at(n)\n\t_11.Color = if odd then BEAT_ODD else BEAT_EVEN\n\t_11.Material = Enum.Material.Neon\n\t_11.Anchored = true\n\tlocal _12\n\n\tlocal function _13()\n\t\tlocal _14\n\t\t_14 = step_look(odd, since())\n\n\t\tif _14 ~= _12 then\n\t\t\t_12 = _14\n\t\t\t_11.Transparency = _14\n\t\tend\n\tend\n\n\trivet_follow(_11, _13, rivet_shows[3], rivet_shows[10])\n\tlocal _15\n\n\tlocal function _16()\n\t\tlocal _17\n\t\t_17 = standing(odd, since())\n\n\t\tif _17 ~= _15 then\n\t\t\t_15 = _17\n\t\t\t_11.CanCollide = _17\n\t\tend\n\tend\n\n\trivet_follow(_11, _16, rivet_shows[3], rivet_shows[10])\n\t_11.Parent = folder\nend\n",
+          "by_hand": "local RunService = game:GetService(\"RunService\")\n\nlocal beats = {}\n\nfor n = 1, STEPS do\n\tlocal kind = stepKind(n)\n\n\tif kind.kind == \"Beat\" then\n\t\tlocal part = Instance.new(\"Part\")\n\t\tpart.Name = `Beat {n}`\n\t\tpart.Size = Vector3.new(7, 1, 6)\n\t\tpart.CFrame = stepAt(n)\n\t\tpart.Color = if kind.odd then BEAT_ODD else BEAT_EVEN\n\t\tpart.Material = Enum.Material.Neon\n\t\tpart.Anchored = true\n\t\tpart.Parent = clockwork\n\t\ttable.insert(beats, { part = part, odd = kind.odd })\n\tend\nend\n\nRunService.PreRender:Connect(function()\n\tlocal since = workspace:GetServerTimeNow() - woundAt.Value\n\n\tfor _, beat in beats do\n\t\tlocal look = stepLook(beat.odd, since)\n\t\tlocal stands = standing(beat.odd, since)\n\n\t\tif beat.part.Transparency ~= look then\n\t\t\tbeat.part.Transparency = look\n\t\tend\n\n\t\tif beat.part.CanCollide ~= stands then\n\t\t\tbeat.part.CanCollide = stands\n\t\tend\n\tend\nend)\n"
+        },
+        {
+          "title": "A gift kept in a save, due at the same time on any server",
+          "file": "keeper.rivet",
+          "line": 39,
+          "note": "The save keeps a moment, so the next server reads the same time. By hand, `os.time()` is whole seconds and a different clock from the one clients read, and the remote's rate is limited by hand:",
+          "rivet": "pub server remote fn open_gift(player: Player) {\n    let keeper = Keeper.of(player) ?? return\n\n    if let next = keeper.gift {\n        if Moment.now() < next {\n            return\n        }\n    }\n\n    keeper.coins += GIFT_COINS\n    keeper.gift = Moment.now() + GIFT_EVERY\n    tell(player, \"A gift of {GIFT_COINS} coins\")\n}\n",
+          "server": "local keeper: {any} = Keeper.saves[player]\n\nif keeper == nil then\n\treturn\nend\n\nlocal next: number? = keeper.gift\n\nif next ~= nil then\n\tif workspace:GetServerTimeNow() < next then\n\t\treturn\n\tend\nend\n\nkeeper.coins += 50\nrivet_show(rivet_shows[6])\nrivet_dirty(Keeper, keeper)\nkeeper.gift = workspace:GetServerTimeNow() + 72000\nrivet_dirty(Keeper, keeper)\nremote_tell:FireClient(player, `A gift of {50} coins`)\n",
+          "client": null,
+          "by_hand": "local GIFT_EVERY = 72000\nlocal lastOpened: { [Player]: number } = {}\n\nOpenGift.OnServerEvent:Connect(function(player: Player)\n\tlocal now = os.clock()\n\n\tif lastOpened[player] and now - lastOpened[player] < 0.5 then\n\t\treturn\n\tend\n\n\tlastOpened[player] = now\n\tlocal data = profiles[player] and profiles[player].Data\n\n\tif not data then\n\t\treturn\n\tend\n\n\tif data.gift and os.time() < data.gift then\n\t\treturn\n\tend\n\n\tdata.coins += GIFT_COINS\n\tdata.gift = os.time() + GIFT_EVERY\n\tTell:FireClient(player, `A gift of {GIFT_COINS} coins`)\nend)\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A climb timed on one side's own clock",
+          "file": "climbers.rivet",
+          "line": 38,
+          "before": "let took = Moment.now() - started",
+          "after": "let took = os.clock() - started",
+          "note": "In Luau, `os.clock() - started` is a number like -1797300000, and the board shows a climb of minus fifty-seven years.",
+          "error": "climbers.rivet:38:16: error: `-` does not work on number and Moment\n  38 |     let took = os.clock() - started\n     |                ^^^^^^^^^^^^^^^^^^^^\n    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`\n"
+        },
+        {
+          "title": "A moment shown as its number",
+          "file": "screen.rivet",
+          "line": 18,
+          "before": "Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"",
+          "after": "Climbing(ends) => \"Ring the bell at the top: {ends} left\"",
+          "note": "In Luau, the label reads \"Ring the bell at the top: 1797302940.2 left\".",
+          "error": "screen.rivet:18:55: error: a `{value}` in a string is never a moment's own number\n  18 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
+        },
+        {
+          "title": "Seconds where a moment goes",
+          "file": "round.rivet",
+          "line": 48,
+          "before": "round = .Resting(next: Moment.now() + REST, winner: top?.name, took: top?.best ?? 0)",
+          "after": "round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)",
+          "note": "In Luau, the next climb is due in 1970, so the countdown reads 0:00 for the whole rest.",
+          "error": "round.rivet:48:28: error: expected Moment, and this is int\n  48 |     round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)\n     |                            ^^^^\n"
+        }
+      ]
     }
   ]
 }
