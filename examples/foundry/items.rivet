@@ -549,8 +549,10 @@ test("a thrown magazine flies at the hand's speed and lands") {
     expect(magazine.place == .Flying)
     await task.wait(2)
     expect(magazine.place == .Loose)
-    expect(magazine.GetPivot().Position.Z < -4)
-    expect(math.abs(magazine.GetPivot().Position.Y - 0.25) < 0.01)
+    let rest = magazine.GetPivot().Position
+    expect(rest.Z < -4)
+    let under = ray(rest, rest - Vector3(0, 5, 0), except: [magazine])!
+    expect(math.abs(rest.Y - under.at.Y - 0.25) < 0.01)
     floor.Destroy()
 }
 
