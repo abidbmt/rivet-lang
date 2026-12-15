@@ -92,7 +92,7 @@ It happens twice, and on Roblox the two orders leave the same place: no prompt.
       activation = Lifetime(within: instance)
   ```
 
-  What a Trove would destroy or undo is `on life.ended`.
+  An Instance a Trove would destroy is made `until life`, `ClickDetector(..., Parent: parent) until life`; what it would undo is `on life.ended`.
 - **Attributes are named at each read.** The original declares each once, `Attribute("Activatable", t.boolean, false)`, then reads `Activatable(instance)`. The port writes a function per attribute, `instance.GetAttribute("Activatable") as? bool ?? false`, and names it again in `GetAttributeChangedSignal("Activatable")`. A `tag struct` declares attributes once, but needs a tag, and only the server changes its fields: the kit sets `Activatable` on a client.
 - **Fixed here:** `as? Enum.KeyCode` from an attribute, which `as?` refused, and `on x.GetAttributeChangedSignal(...)`, which wasn't an event Rivet knew (decisions.md, 2026-12-14).
 

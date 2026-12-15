@@ -4,5 +4,7 @@ One file for each large game of plan.md's step 22, written before its Rivet: wha
 
 | File | Kind | Read at |
 |---|---|---|
+| [strategy.md](strategy.md) | Real-time strategy: Astro Force's and Conquest: Napoleonic Wars' posts on Roblox, Age of Empires' 1500 archers and its patches, SupCom 2's flow fields, Planetary Annihilation, Total War, Bannerlord; pains 71 and 72 | 2026-12-15 |
+| [traitor.md](traitor.md) | Tactical shooter: Traitor!'s 864 fix commits and its round library's 95, the DevForum on judging hits, Roblox's laser tag tutorial, VALORANT, Siege, Counter-Strike 2, Overwatch, Trouble in Terrorist Town; pains 68 to 70 | Traitor at `af1798d`, RoundRule at `87a817a`, 2026-12-15 |
 | [vesteria.md](vesteria.md) | MMO and RPG: Vesteria's code and its makers' posts (25 remotes called and never made, a start order that does nothing, six years of dupes), WoW, RuneScape, Fallout 76, Kingdom Come, SWTOR | Vesteria at `d99de18`, 2026-12-15 |
 | [zombie-strike.md](zombie-strike.md) | Survival and co-op: Zombie Strike's 170 fix commits, Zombie Uprising, Left 4 Dead, Helldivers 2, Deep Rock Galactic; the port's feature list | Zombie Strike at `9a3497e`, 2026-12-15 |

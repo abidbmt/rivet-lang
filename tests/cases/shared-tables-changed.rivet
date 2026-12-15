@@ -1,0 +1,7 @@
+let heard: [string] = []
+
+heard.push("a horn")
+
+client {
+    print(heard.len())
+}

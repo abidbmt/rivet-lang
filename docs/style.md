@@ -958,7 +958,7 @@ fn go(guard: Guard, to: string) {
 
 ## Cleaning up
 
-What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
+What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed, and destroys an Instance made with it, `PointLight(Parent: part) until lit`, rather than an `on lit.ended` block that destroys it by hand. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
 
 ```rivet
 fn run_match(seconds: int) {
@@ -980,14 +980,10 @@ fn run_match(seconds: int) {
 }
 
 fn glow_while(part: BasePart, lit: Lifetime) {
-    let light = PointLight(Parent: part)
+    let light = PointLight(Parent: part) until lit
 
     on RunService.Heartbeat until lit {
         light.Brightness = 1 + math.sin(os.clock() * 4)
-    }
-
-    on lit.ended {
-        light.Destroy()
     }
 }
 ```
@@ -1193,7 +1189,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
 
 ```rivet
 player struct Runner {

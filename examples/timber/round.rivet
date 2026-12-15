@@ -92,8 +92,8 @@ fn lift(cutter: Cutter, body: Character, life: Lifetime, log: Log) {
     log.CanCollide = false
     log.Massless = true
     log.CFrame = root.CFrame * CFrame(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)
-    let weld = WeldConstraint(Part0: root, Part1: log, Parent: log)
     let carrying = Lifetime(within: life)
+    WeldConstraint(Part0: root, Part1: log, Parent: log) until carrying
     cutter.log = log
     cutter.carrying = carrying
     let hold = Load.of(body).hold
@@ -106,7 +106,6 @@ fn lift(cutter: Cutter, body: Character, life: Lifetime, log: Log) {
     }
 
     on carrying.ended {
-        weld.Destroy()
         hold.Stop()
         cutter.log = nil
         cutter.carrying = nil
