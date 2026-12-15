@@ -265,6 +265,19 @@ pub fn count_down(seconds: int, shown: fn(int)) {
 
 What stays: `Moment` is the clock every side shares and the fastest way to read it short of a cache; `after` is `task.delay` with nothing a frame; `clock_to` rounds up, so a round starts at 3:00 and shows 0:00 only at its end; a cooldown on a `Moment` holds the right presses for 0.19 µs.
 
+**Taken** ([decisions/2026-12-15-0816-every-keeps-its-schedule.md](../decisions/2026-12-15-0816-every-keeps-its-schedule.md)): 1 and 3 are `every(0.25) until life { }`, 2 is `count_down` waiting to each whole second from its start, and 4 is in decisions.md. On Roblox, beside by hand on `task` (`ONLY="Rivet,by hand: task" ROBLOX=1 sh research/bench/clocks.sh`, 10 servers, the middle of each, [bench/clocks-every.out](bench/clocks-every.out)):
+
+| | Rivet `every` | by hand: `task` | Rivet's `spawn` loop before |
+|---|---|---|---|
+| Ran in 10.1 s (40 due) | 40 | 40 | 38 |
+| The 1st, the 40th late | 16.5 ms, 16.1 ms | 16.5 ms, 16.1 ms | 16.1 ms, 591 ms |
+| A block that stops every time: ran in 0.55 s | 5 | 1 | 1 |
+| A block that waits 0.3 s, every 0.1 s: started, at once | 3, 1 | 3, 1 | 3, 1 |
+| The server stops 1 s: ran in the 40 ms after; in 2.4 s | 1; 6 | 1; 6 | 1; 5 or 6 |
+| Start and cancel | 3.90 µs | 2.30 µs | 5.06 µs |
+| 2,000 waiting, a frame | 0 | 0 | 0 |
+| A count down from 5: its latest second | 16.5 ms | 16.5 ms | 83 ms (its 0) |
+
 ## Read, not run
 
 - **Screens' own timers**, which count for a screen and are pain 40's: Fusion's `Stopwatch` (and KyleHercegg's fusion-3.0 copy), FusionFoundation's `useClock`, vide's `timeout` (and littensy's, synttx's oss and scythe copies), vide-foundation's `useClock`, Chance's `setInterval` (a Heartbeat accumulator that keeps the overshoot), fluid's `interval`, ink's `timer`, promptifier's `Timer` (a bar), and the React hooks: pretty-react-hooks' and pretty-roact-hooks' `useInterval`, `useTimeout` and `useTimer`, roact-hooked-plus, howmanysmall's react-hooks, liquid's `useInterval` and `useOsClock`, hook-bag's `useTimeout`.

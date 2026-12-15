@@ -670,11 +670,14 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
-    /// `after(seconds) { ... }`.
+    /// `after(seconds) { ... }`; with `every`, `every(seconds) { ... }`: the
+    /// block runs at each `seconds` from now, one turn at a time, until its
+    /// `until` ends.
     After {
         delay: TExprId,
         until: Option<TExprId>,
         body: Block,
+        every: bool,
         span: Span,
     },
     /// `spawn { ... }`: the block runs now, on its own thread, so a wait in it

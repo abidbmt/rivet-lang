@@ -22,77 +22,110 @@ local function rivet_quote(text: string): string
 	return `"{escaped}"`
 end
 
-local rivet_ids = setmetatable({}, {__mode = "k"})
-local rivet_last_id = 0
+local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
 
-local function rivet_id(x: any): number
-	local id = rivet_ids[x]
+local rivet_value_up = setmetatable({}, {__mode = "k"})
 
-	if id == nil then
-		rivet_last_id += 1
-		id = rivet_last_id
-		rivet_ids[x] = id
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
 	end
 
-	return id
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
 end
 
-local rivet_pool_Cell = setmetatable({}, {__mode = "v"})
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end
+
+local rivet_pool_Cell = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Cell(v1: any, v2: any): any
-	local key = string.pack("<dd", v1 + 0, v2 + 0)
-	local made = rivet_pool_Cell[key]
+	local row = rivet_pool_Cell[v1]
+	local made = row and row[v2]
 
 	if made == nil then
-		made = {x = v1, y = v2}
-		rivet_pool_Cell[key] = made
+		made = rivet_value_find(rivet_pool_Cell, {x = v1, y = v2}, v1, v2)
 	end
 
 	return made
 end
 
-local rivet_pool_Spot = setmetatable({}, {__mode = "v"})
+local rivet_pool_Spot = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Spot(v1: any, v2: any, v3: any, v4: any, v5: any, v6: any): any
-	local key = string.pack("<dds4Bs4Bd", rivet_id(v1), v2, v3, if v4 == nil then 0 else 1, if v4 == nil then "" else v4, if v5 then 1 else 0, v6 + 0)
-	local made = rivet_pool_Spot[key]
+	local row = rivet_pool_Spot[v1]
+	row = row and row[v2]
+	row = row and row[v3]
+	row = row and row[if v4 == nil then rivet_value_none else v4]
+	row = row and row[v5]
+	local made = row and row[v6]
 
 	if made == nil then
-		made = {cell = v1, side = v2, name = v3, note = v4, open = v5, height = v6}
-		rivet_pool_Spot[key] = made
+		made = rivet_value_find(rivet_pool_Spot, {cell = v1, side = v2, name = v3, note = v4, open = v5, height = v6}, v1, v2, v3, v4, v5, v6)
 	end
 
 	return made
 end
 
-local rivet_pool_Label = setmetatable({}, {__mode = "v"})
+local rivet_pool_Label = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Label(v1: any): any
-	local key = string.pack("<s4", v1)
-	local made = rivet_pool_Label[key]
+	local made = rivet_pool_Label[v1]
 
 	if made == nil then
-		made = {text = v1}
-		rivet_pool_Label[key] = made
+		made = rivet_value_find(rivet_pool_Label, {text = v1}, v1)
 	end
 
 	return made
 end
 
-local rivet_pool_Pair = setmetatable({}, {__mode = "v"})
+local rivet_pool_Pair = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Pair(v1: any, v2: any): any
-	local key = string.pack("<s4s4", v1, v2)
-	local made = rivet_pool_Pair[key]
+	local row = rivet_pool_Pair[v1]
+	local made = row and row[v2]
 
 	if made == nil then
-		made = {left = v1, right = v2}
-		rivet_pool_Pair[key] = made
+		made = rivet_value_find(rivet_pool_Pair, {left = v1, right = v2}, v1, v2)
 	end
 
 	return made
 end
 
+local Cell_5_5 = rivet_make_Cell(5, 5)
+local Cell_3_0 = rivet_make_Cell(3, 0)
 local rivet_show_Cell, rivet_show_Side, rivet_show_string
 
 local function rivet_show_Spot(value: {any})
@@ -151,7 +184,7 @@ local _2
 local _3 = nil
 
 for _, c: {any} in path do
-	if c == rivet_make_Cell(5, 5) then
+	if c == Cell_5_5 then
 		_3 = c
 		break
 	end
@@ -209,7 +242,7 @@ print(rivet_make_Pair("ab", "c") == rivet_make_Pair("ab", "c"))
 local at: {any} = rivet_make_Cell(0, 0)
 local steps: number = 0
 
-while at ~= rivet_make_Cell(3, 0) do
+while at ~= Cell_3_0 do
 	at = Cell_right(at)
 	steps += 1
 end

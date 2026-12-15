@@ -56,10 +56,10 @@ let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
     its Rivet lines and where the thread started, in Studio's output and the game's error report:
 
 ```
-rules.rivet:131: an int // by 0
-  at rules.rivet:131, in share
-  at market.rivet:28, in share_chest
-  in the `spawn` at market.rivet:81
+rules.rivet:118: an int // by 0
+  at rules.rivet:118, in share
+  at market.rivet:33, in share_chest
+  in the `every` at market.rivet:79
 ```
 
 It also uses: 21 (the angler is saved), 40 (the screen and the stall's board follow), 11 and 16

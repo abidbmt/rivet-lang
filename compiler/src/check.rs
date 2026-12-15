@@ -2015,6 +2015,7 @@ impl<'a> Checker<'a> {
                     "game",
                     "Enum",
                     "after",
+                    "every",
                     "spawn",
                     "defer",
                     "client",
@@ -3098,7 +3099,7 @@ impl<'a> Checker<'a> {
 
     /// Whether a value struct's field can hold a value of `ty`: one that never
     /// changes, and that its pool can tell apart from every other
-    /// (`luau.rs`, `value_key`).
+    /// (`runtime::VALUE_POOL`).
     fn fixed_value(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
@@ -7767,26 +7768,64 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Call(f, args) = &c.kind
             && let ExprKind::Name(name) = &self.tree.expr(*f).kind
-            && name == "after"
+            && (name == "after" || name == "every")
             && self.lookup(name).is_none()
         {
+            let every = name == "every";
             if params.is_some() {
-                self.error(span, "`after` gives its block no values");
+                self.error(span, format!("`{name}` gives its block no values"));
             }
             if args.len() != 1 || args[0].name.is_some() {
                 self.error(
                     c.span,
-                    "`after` takes one value, the seconds to wait: `after(5)`",
+                    if every {
+                        "`every` takes one value, the seconds from one turn to the next: `every(5)`"
+                    } else {
+                        "`after` takes one value, the seconds to wait: `after(5)`"
+                    },
                 );
                 return;
             }
             let delay = self.expr_to(args[0].value, NUMBER);
+            if every {
+                let written = match self.p.expr(delay).kind {
+                    TExprKind::Number(n) => Some(n),
+                    TExprKind::Neg(a) => match self.p.expr(a).kind {
+                        TExprKind::Number(n) => Some(-n),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(n) = written.filter(|&n| n <= 0.0) {
+                    let at = self.p.expr(delay).span;
+                    self.diags.push(
+                        Diagnostic::new(
+                            at,
+                            format!(
+                                "`every` waits more than 0 seconds from one turn to the next, and this is {}",
+                                crate::luau::number(n)
+                            ),
+                        )
+                        .help("for a step every frame, `on RunService.Heartbeat |dt| { }`"),
+                    );
+                }
+                if until.is_none() && !self.fns.last().unwrap().once {
+                    self.diags.push(
+                        Diagnostic::new(
+                            c.span,
+                            "this repeat never ends, and these lines can run more than once: each run adds a repeat, and none is ever ended",
+                        )
+                        .help("say when it ends, as in `every(5) until arena { }`, or move it to the top level"),
+                    );
+                }
+            }
             let until = until.map(|u| self.until(u));
             let body = self.handler(&[], block, false);
             out.stmts.push(TStmt::After {
                 delay,
                 until,
                 body,
+                every,
                 span,
             });
             return;

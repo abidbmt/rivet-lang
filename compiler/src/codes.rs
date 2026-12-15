@@ -95,6 +95,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` gives back a value, after `->`",
             "`*` takes exactly the value on its right",
             "`fn *` is a struct's or an enum's operator",
+            "`every` waits more than 0 seconds*",
         ],
     ),
     (
@@ -358,6 +359,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* can't leave a `defer`*",
             "a `Lifetime` *",
             "a handler, timer or `spawn` block takes `until`*",
+            "this repeat never ends*",
         ],
     ),
     (
