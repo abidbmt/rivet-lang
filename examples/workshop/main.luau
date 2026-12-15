@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1709 83 1721 17 1722 24 1723 25 1724 24 1725 26 1726 24 1727 27 1728 24 1729 28 1730 24 1731 17 1734 34 1735 35 1736 34 1737 36 1738 34 1739 37 1740 34 1741 38 1742 34 1743 17 1746 43 1747 44 1748 43 1749 45 1750 43 1751 46 1752 43 1753 47 1754 43 1755 17 1758 52 1759 17 1761 62 1762 63 1764 65 1765 66 1768 69 1769 66 1771 73 1772 74 1774 76 1775 77 1778 80 1779 77 1781 83 1791 86 1804 94 1805 95 1806 97 1809 98 1812 101 1813 98 1815 104 1816 105 1817 104 1819 119 1820 120 1821 121 1822 122 1823 123 1824 124 1825 127 1827 130 1829 132 1830 133 1836 134 1838 135 1841 136 1845 139 1846 141 1849 140 1861 144 1883 146 1889 147 1890 148 1891 150 1894 151 1895 152 1898 155 1900 156 1902 157 1905 145 1908 160 1909 162 1915 163 1916 165 1919 166 1920 167 1923 170 1925 171 1927 172 1930 161 1942 176 1943 177 1945 179 1946 180 1952 181 1956 184 1962 185 1964 187 1965 188 1966 189 1971 193 1972 189 1974 197 1976 198 1977 199 1978 200 1979 201 1980 202 1981 203 1982 204 1983 197 1985 207 1987 208 1988 209 1989 210 1990 211 1991 207 1993 214 1994 215 1995 216 1996 217 1997 218 1998 219 1999 220 2000 223 2004 225 2005 226 2008 229 2014 230 2017 231 2022 232 2023 233 2024 234 2025 235 2026 236 2027 230 2031 229 2032 214 2034 242 2035 243 2036 244 2042 245 2043 246 2045 247 2048 248 2050 249 2055 253 2056 254 2060 258 2061 259 2064 260 2066 262 2067 263 2070 266 2072 268 2073 269 2075 270 2078 271 2082 275 2086 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1745 83 1757 17 1758 24 1759 25 1760 24 1761 26 1762 24 1763 27 1764 24 1765 28 1766 24 1767 17 1770 34 1771 35 1772 34 1773 36 1774 34 1775 37 1776 34 1777 38 1778 34 1779 17 1782 43 1783 44 1784 43 1785 45 1786 43 1787 46 1788 43 1789 47 1790 43 1791 17 1794 52 1795 17 1797 62 1798 63 1800 65 1801 66 1804 69 1805 66 1807 73 1808 74 1810 76 1811 77 1814 80 1815 77 1817 83 1827 86 1840 94 1841 95 1842 97 1845 98 1848 101 1849 98 1851 104 1852 105 1853 104 1855 119 1856 120 1857 121 1858 122 1859 123 1860 124 1861 127 1863 130 1865 132 1866 133 1872 134 1874 135 1877 136 1881 139 1882 141 1885 140 1897 144 1919 146 1925 147 1926 148 1927 150 1930 151 1931 152 1934 155 1936 156 1938 157 1941 145 1944 160 1945 162 1951 163 1952 165 1955 166 1956 167 1959 170 1961 171 1963 172 1966 161 1978 176 1979 177 1981 179 1982 180 1988 181 1992 184 1998 185 2000 187 2001 188 2002 189 2007 193 2008 189 2010 197 2012 198 2013 199 2014 200 2015 201 2016 202 2017 203 2018 204 2019 197 2021 207 2023 208 2024 209 2025 210 2026 211 2027 207 2029 214 2030 215 2031 216 2032 217 2033 218 2034 219 2035 220 2036 223 2040 225 2041 226 2044 229 2050 230 2053 231 2058 232 2059 233 2060 234 2061 235 2062 236 2063 230 2067 229 2068 214 2070 242 2071 243 2072 244 2078 245 2079 246 2081 247 2084 248 2086 249 2091 253 2092 254 2096 258 2097 259 2100 260 2102 262 2103 263 2106 266 2108 268 2109 269 2111 270 2114 271 2118 275 2122 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1277,6 +1277,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1287,7 +1299,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = open(saved.name)
 			stores[saved] = s
 		end
 
@@ -1298,10 +1310,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -1569,7 +1605,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
