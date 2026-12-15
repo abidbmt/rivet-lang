@@ -1,0 +1,11 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "images/coin.png"
+hash = "2d8f4481d17ce67666498d270d7a5a38abd0d5dfec01bc3f5f2c7fa5376caac6"
+id = 86471768414552
+
+[[asset]]
+file = "sounds/chime.wav"
+hash = "2828a9780f864a598241fd5259a0c154b9470bf9a3bc384622f4a1a969e8c0fd"
+id = 75946704103621
