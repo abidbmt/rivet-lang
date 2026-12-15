@@ -333,7 +333,9 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
                 } else if let Some(place) = &place {
                     match crate::studio::open(place) {
                         Ok(said) => {
-                            println!("{said}; the playtest starts once Rivet's plugin has the build")
+                            println!(
+                                "{said}; the playtest starts once Rivet's plugin has the build"
+                            )
                         }
                         Err(e) => println!("{e}"),
                     }
