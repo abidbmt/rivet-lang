@@ -317,6 +317,39 @@ function Sync.changes(state, key: string, instance: Instance): (string?, string?
 	return bytes, buffer.tostring(EncodingService:Base64Encode(buffer.fromstring(bytes)))
 end
 
+-- Puts a build into a running playtest: Rivet's folders are made again from
+-- the build, the client's first, and the old ones taken out, which stops the
+-- run their scripts started. The new server script then takes out what the
+-- last run made and starts the game again with the players in it; each client
+-- restarts when it says so (`follow`). Returns how long it took, in ms.
+function Sync.restart(build): number
+	local started = os.clock()
+	local wrappers = {}
+	for _, root in build.roots do
+		wrappers[root.Name] = root
+	end
+	-- Only Rivet's two folders, the first two `owns`: what the game keeps
+	-- in the place, its map, stays as the playtest has it.
+	for i = math.min(#build.owns, 2), 1, -1 do
+		local path = build.owns[i]
+		local name = path[#path]
+		local parent = at(path, #path - 1)
+		local wrapper = wrappers[tostring(i)]
+		local new = wrapper and wrapper:FindFirstChild(name)
+		local old = parent:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+		if new then
+			new.Parent = parent
+		end
+	end
+	for _, root in build.roots do
+		root:Destroy()
+	end
+	return math.round((os.clock() - started) * 1000)
+end
+
 -- What a build changed, as a few words.
 function Sync.said(counts): string
 	local parts = {}
@@ -561,8 +594,103 @@ local function start(plugin: Plugin)
 	end
 end
 
-if plugin and RunService:IsEdit() then
-	task.spawn(start, plugin)
+-- In a playtest's server: each build `rivet dev` makes restarts the game.
+local function live()
+	local mine = placeGame()
+	if not mine then
+		return
+	end
+	local place = `{game.Name} (playtest)`
+	local told = false
+	while true do
+		local info = nil
+		for _, found in find(true) do
+			if found.game == mine then
+				info = found
+			end
+		end
+		if info then
+			if not told then
+				told = true
+				print(`[Rivet] this playtest restarts {mine} with each build rivet dev makes`)
+			end
+			local version = info.version
+			while true do
+				local response = request(info.port, "GET", `/sync?after={version}&good=0&place={HttpService:UrlEncode(place)}`)
+				if not response then
+					if request(info.port, "GET", "/rivet") then
+						continue
+					end
+					break
+				end
+				if response.StatusCode == 200 then
+					local build = Sync.decode(response.Body)
+					version = build.version
+					if build.error then
+						warn(`[Rivet] not built, so the playtest keeps running build {build.good}:\n{build.error}`)
+						if build.roots then
+							for _, root in build.roots do
+								root:Destroy()
+							end
+						end
+					elseif build.roots then
+						local ms = Sync.restart(build)
+						local said = "the game restarted, players kept"
+						print(`[Rivet] build {build.good}: {said} ({ms} ms)`)
+						request(info.port, "POST", "/synced", HttpService:JSONEncode({
+							version = build.good,
+							place = place,
+							said = said,
+							ms = ms,
+							edited = {},
+						}))
+					end
+				elseif response.StatusCode ~= 204 then
+					break
+				end
+			end
+		end
+		task.wait(2)
+	end
+end
+
+-- In a playtest's client: when the server's game starts again, the client's
+-- part starts again too, from the client's folder the build put in.
+function Sync.follow(player: Player)
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local seen = ReplicatedStorage:GetAttribute("RivetRun") or 0
+	ReplicatedStorage:GetAttributeChangedSignal("RivetRun"):Connect(function()
+		local run = ReplicatedStorage:GetAttribute("RivetRun") or 0
+		if run <= math.max(seen, 1) then
+			seen = math.max(seen, run)
+			return
+		end
+		seen = run
+		local scripts = player:FindFirstChildOfClass("PlayerScripts")
+		local starter = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
+		local new = starter and starter:FindFirstChild("Rivet")
+		if not scripts or not new then
+			return
+		end
+		local old = scripts:FindFirstChild("Rivet")
+		if old then
+			old:Destroy()
+		end
+		new:Clone().Parent = scripts
+	end)
+end
+
+if plugin then
+	if RunService:IsEdit() then
+		task.spawn(start, plugin)
+	elseif RunService:IsRunning() then
+		local player = game:GetService("Players").LocalPlayer
+		if player then
+			Sync.follow(player)
+		elseif RunService:IsServer() then
+			task.spawn(live)
+		end
+	end
 end
 
 return Sync

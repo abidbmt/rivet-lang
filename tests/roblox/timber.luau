@@ -76,10 +76,11 @@ local own = {
 local function stand(at)
 	root.CFrame = CFrame.new(at + Vector3.new(0, 3, 0))
 end
-local function press(i)
-	A.fire_raw("input Net", ava, i, true)
+-- A press of an action the server hears pressed and no more, as her client
+-- sends it: one call with nothing in it.
+local function press(action)
+	A.fire_raw("input Net." .. action, ava)
 	task.wait(0.05)
-	A.fire_raw("input Net", ava, i, false)
 end
 local function playing(id)
 	local animator = humanoid:FindFirstChildOfClass("Animator")
@@ -104,7 +105,7 @@ for _, t in CollectionService:GetTagged("Tree") do
 end
 local foot = tree.Position - Vector3.new(0, tree.Size.X / 2, 0)
 stand(foot + Vector3.new(3, 0, 0))
-press(1)
+press("chop")
 local chop = playing("522635514")
 check("a swing plays the chop on her Animator", chop ~= nil and chop.Priority == Enum.AnimationPriority.Action)
 check("which Roblox loads", chop ~= nil and wait_for(function() return chop.Length > 0 end, 5))
@@ -117,9 +118,9 @@ local thunk = tree:FindFirstChild("thunk")
 check("with a thunk inside the tree", thunk ~= nil and loaded(thunk))
 local before = #humanoid.Animator:GetPlayingAnimationTracks()
 task.wait(0.8)
-press(1)
+press("chop")
 task.wait(0.8)
-press(1)
+press("chop")
 task.wait(0.4)
 check("each swing plays the same track again, loaded once", #humanoid.Animator:GetPlayingAnimationTracks() <= before + 1 and playing("522635514") == chop)
 check("three swings fell it", not CollectionService:HasTag(tree, "Tree"))
@@ -129,7 +130,7 @@ check("with a crash", loaded(tree:FindFirstChild("crash")))
 
 -- The log on her shoulder.
 stand(tree.Position - Vector3.new(0, 1, 2))
-press(2)
+press("lift")
 check("she lifts it", wait_for(function() return tree:FindFirstChildOfClass("WeldConstraint") ~= nil end, 1) and not tree.Anchored)
 local hold = playing("507768375")
 check("held, looped, as an action", hold ~= nil and hold.Looped and hold.Priority == Enum.AnimationPriority.Action)
@@ -141,7 +142,7 @@ check("she walks slower", humanoid.WalkSpeed == 9)
 
 -- At the mill it is sawn, and counts.
 stand(Vector3.new(2, 0, 0))
-press(2)
+press("lift")
 check("at the mill the log is sawn", wait_for(function() return tree.Parent == nil end, 1))
 local mill = workspace.Forest.Mill
 check("with the saw's sound, in the mill", loaded(mill:FindFirstChild("saw")) and mill.saw.Playing)
@@ -160,17 +161,17 @@ log.Position = Vector3.new(150, 1, 150)
 log.Parent = workspace
 CollectionService:AddTag(log, "Log")
 stand(Vector3.new(150, 0, 152))
-press(2)
+press("lift")
 check("she lifts another", wait_for(function() return animate.walk.WalkAnim.AnimationId == "rbxassetid://616168032" end, 1))
 stand(Vector3.new(160, 0, 170))
-press(2)
+press("lift")
 check("away from the mill she puts it down, where she stands", wait_for(function() return log.Anchored end, 1) and (log.Position - Vector3.new(160, 1, 167)).Magnitude < 1)
 check("with a thud", loaded(log:FindFirstChild("drop")))
 check("and walks as herself again", animate.walk.WalkAnim.AnimationId == own.walk and humanoid.WalkSpeed == 16)
 
 -- Lifted again, and then her body goes, as when she dies or leaves: the log
 -- is put down where it is.
-press(2)
+press("lift")
 check("she lifts it again", wait_for(function() return not log.Anchored end, 1))
 body:Destroy()
 check("when her body goes, the log lies where it was", wait_for(function() return log.Anchored end, 1) and log:FindFirstChildOfClass("WeldConstraint") == nil)

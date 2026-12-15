@@ -118,6 +118,8 @@ Within one base the rows compare fairly. Across bases, part of the gap is the st
 
 Every library's client sends one remote call with nothing in it, 14 bytes as the bench weighs a call ([bench/README.md](bench/README.md)): the game's `Swing:FireServer()`. Rivet's sends two calls of 25 bytes, 50 in all: the press and the release, each the action's number and its state, `remote:FireServer(1, true)` then `remote:FireServer(1, false)`. language.md: "Each client sends the server each change." The server may read `Net.of(player).swing` at any time; game 19's only listens for presses.
 
+Since 2026-12-15 (decisions.md, "An `input struct` sends what the server hears, and no more"), Rivet's client sends what the game's server reads of each action: game 19's sends each press alone, one call of 14 bytes on its own remote, `input Net.swing`. Run again by input.sh's steps for nothing, by hand on Roblox's input actions and Rivet ([bench/input-sends.out](bench/input-sends.out)), a swing on Roblox costs 11.2 µs in Rivet, against 17.1 before and 9.4 to 10.0 by hand in the same runs, on the faster servers. The tables above are as first measured.
+
 ## Roblox's own input actions
 
 [bench/input-ias.luau](bench/input-ias.luau) asks a server of the test place, 2026-12-15:

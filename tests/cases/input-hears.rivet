@@ -1,0 +1,79 @@
+input struct Moves {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys(.F, .ButtonL2, touch: "Block")
+    block: bool
+
+    @keys(.C, .ButtonB, touch: "Crouch")
+    crouch: bool
+
+    @keys(.H, .ButtonY, touch: "Wave")
+    wave: bool
+}
+
+var swings = 0
+var lowered = 0
+var crouches: [string] = []
+
+on Moves.swing.Pressed |player| {
+    swings += 1
+    print("{player.Name} swings")
+}
+
+on Moves.block.Released |player| {
+    lowered += 1
+    print("{player.Name} lowers the shield")
+}
+
+on Moves.crouch.Pressed {
+    crouches.push("down")
+}
+
+on Moves.crouch.Released {
+    crouches.push("up")
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Hints", Parent: gui) {
+        InputActionLabel(InputAction: Moves.wave)
+
+        TextLabel(Text: "waving {Moves.wave.GetState()}")
+    }
+}
+
+test("a swing is heard on each press, and holding it swings once") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton)
+    press(ana, "Swing")
+    hold(ana, .ButtonR2)
+    hold(ana, .MouseLeftButton)
+    release(ana, .ButtonR2)
+    release(ana, .MouseLeftButton)
+    expect(swings == 3)
+}
+
+test("a shield is heard when it is let go") {
+    let bo = await join("Bo")
+    hold(bo, .F)
+    expect(lowered == 0)
+    release(bo, .F)
+    expect(lowered == 1)
+    press(bo, .ButtonL2)
+    press(bo, "Block")
+    expect(lowered == 3)
+}
+
+test("a crouch is heard both ways, and two keys of one action are one state, as on Roblox") {
+    let cy = await join("Cy")
+    hold(cy, .C)
+    expect(crouches.join(" ") == "down")
+    press(cy, .ButtonB)
+    expect(crouches.join(" ") == "down up")
+    release(cy, .C)
+    press(cy, "Crouch")
+    expect(crouches.join(" ") == "down up down up")
+}

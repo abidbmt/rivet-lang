@@ -1,0 +1,29 @@
+client fn panel() -> Frame {
+    Frame(Size: UDim2(0, 100, 0, 40))
+}
+
+story("a panel") {
+    panel()
+}
+
+story("a panel") {
+    panel()
+}
+
+story(3) {
+    panel()
+}
+
+story("a number") {
+    3
+}
+
+story("") {
+    panel()
+}
+
+fn nested() {
+    story("inside") {
+        panel()
+    }
+}

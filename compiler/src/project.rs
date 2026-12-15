@@ -263,6 +263,207 @@ pub fn load(dir: &Path) -> Result<SourceFile, String> {
     load_with(dir, &std::collections::HashMap::new()).map_err(|e| e.render())
 }
 
+/// Where a game's files are. A game is a folder with `main.rivet`, or a
+/// game of several places: a folder whose `rivet.toml` names them,
+///
+/// ```toml
+/// places = ["lobby", "match"]
+/// ```
+///
+/// each a folder in it with its own `main.rivet`. The game's other `.rivet`
+/// files are shared: every place reads them as if they were in its own
+/// folder. Packages, `rivet.toml` and `rivet.lock` are the game's, and each
+/// place builds into its own `build/`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Game {
+    /// The game's folder.
+    pub root: PathBuf,
+    /// Its places, by folder name; empty for a game of one place.
+    pub places: Vec<String>,
+    /// The place being read, when the game has several.
+    pub place: Option<String>,
+}
+
+impl Game {
+    /// A file's name in the place being read, from its path in the game's
+    /// folder; none for a file of another place.
+    pub fn name_of(&self, path: &str) -> Option<String> {
+        let Some(place) = &self.place else {
+            return Some(path.to_string());
+        };
+        if let Some(rest) = path.strip_prefix(&format!("{place}/")) {
+            return Some(rest.to_string());
+        }
+        let first = path.split('/').next().unwrap_or(path);
+        (!self.places.iter().any(|p| p == first)).then(|| path.to_string())
+    }
+
+    /// The game's name, which its places carry for Rivet's Studio plugin:
+    /// the folder's, and the place's after a `/`.
+    pub fn name(&self) -> String {
+        let folder = self
+            .root
+            .canonicalize()
+            .ok()
+            .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| "rivet".to_string());
+        match &self.place {
+            Some(p) => format!("{folder}/{p}"),
+            None => folder,
+        }
+    }
+}
+
+/// The places a folder's `rivet.toml` names, each checked to be a folder of
+/// it with `main.rivet`; none when it names none.
+pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
+    use crate::packages::toml;
+    let path = dir.join(crate::packages::MANIFEST);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(None);
+    };
+    let at = |e: String| format!("{}: {e}", path.display());
+    let tables = toml::parse(&text).map_err(at)?;
+    let Some((_, value, line)) = tables[0].entries.iter().find(|(k, _, _)| k == "places") else {
+        return Ok(None);
+    };
+    let toml::Val::List(list) = value else {
+        return Err(at(format!(
+            "line {line}: `places` lists the game's places, each a folder: places = [\"lobby\", \"match\"]"
+        )));
+    };
+    if list.is_empty() {
+        return Err(at(format!("line {line}: `places` lists no place")));
+    }
+    if dir.join("main.rivet").is_file() {
+        return Err(at(format!(
+            "line {line}: a game of several places has no main.rivet of its own: each place's is in its folder"
+        )));
+    }
+    let mut seen: Vec<String> = Vec::new();
+    for name in list {
+        let ok = !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !ok {
+            return Err(at(format!(
+                "line {line}: `{name}` names a place by its folder: letters, digits, `-` and `_`"
+            )));
+        }
+        if name == "build"
+            || name == KEPT
+            || name == crate::packages::FOLDER
+            || name == crate::framework::NAME
+        {
+            return Err(at(format!(
+                "line {line}: `{name}` is a folder Rivet keeps for itself"
+            )));
+        }
+        if seen.contains(name) {
+            return Err(at(format!("line {line}: `{name}` is there twice")));
+        }
+        if !dir.join(name).join("main.rivet").is_file() {
+            return Err(at(format!(
+                "line {line}: the place `{name}` is {}, which has no main.rivet",
+                dir.join(name).display()
+            )));
+        }
+        seen.push(name.clone());
+    }
+    Ok(Some(seen))
+}
+
+/// The game a folder holds: a game of one place, or a place of a game of
+/// several, whose `rivet.toml` is in the folder above. The folder of a game
+/// of several places is not one place, so it is an error here: build each of
+/// `targets`.
+pub fn game_of(dir: &Path) -> Result<Game, String> {
+    if let Some(places) = places(dir)? {
+        return Err(format!(
+            "{} is a game of several places, {}: name one, as {}",
+            dir.display(),
+            places.join(" and "),
+            dir.join(&places[0]).display()
+        ));
+    }
+    // Absolute but not canonical, so the editor's paths still match.
+    let full = match std::path::absolute(dir) {
+        Ok(p) if p.file_name().is_some() => Ok(p),
+        _ => dir.canonicalize(),
+    };
+    if let Ok(full) = full
+        && let (Some(parent), Some(name)) = (full.parent(), full.file_name())
+        && let Some(places) = places(parent)?
+    {
+        let name = name.to_string_lossy().into_owned();
+        if places.contains(&name) {
+            let own = dir.join(crate::packages::MANIFEST);
+            if let Ok(text) = std::fs::read_to_string(&own) {
+                let tables = crate::packages::toml::parse(&text)
+                    .map_err(|e| format!("{}: {e}", own.display()))?;
+                for t in &tables {
+                    if t.name != "place" && !(t.name.is_empty() && t.entries.is_empty()) {
+                        return Err(format!(
+                            "{}: a place's own rivet.toml holds only `[place]`; packages go in the game's, {}",
+                            own.display(),
+                            parent.join(crate::packages::MANIFEST).display()
+                        ));
+                    }
+                }
+            }
+            return Ok(Game {
+                root: parent.to_path_buf(),
+                places,
+                place: Some(name),
+            });
+        }
+    }
+    Ok(Game {
+        root: dir.to_path_buf(),
+        places: Vec::new(),
+        place: None,
+    })
+}
+
+/// The folders a command builds for a folder: the folder of each place of a
+/// game of several, or the folder itself.
+pub fn targets(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    Ok(match places(dir)? {
+        Some(places) => places.iter().map(|p| dir.join(p)).collect(),
+        None => vec![dir.to_path_buf()],
+    })
+}
+
+/// Whether a folder holds a game: `main.rivet`, or places.
+pub fn is_game(dir: &Path) -> bool {
+    dir.join("main.rivet").is_file() || places(dir).is_ok_and(|p| p.is_some())
+}
+
+/// The folder of the game a folder is, or is a place of: where its
+/// `rivet.toml` and packages are.
+pub fn root_of(dir: &Path) -> Result<PathBuf, String> {
+    if places(dir)?.is_some() {
+        return Ok(dir.to_path_buf());
+    }
+    Ok(game_of(dir)?.root)
+}
+
+/// The files of a place, by their name in it: their path in the game's
+/// folder.
+#[derive(Default)]
+struct Files {
+    real: std::collections::BTreeMap<String, String>,
+}
+
+impl Files {
+    fn add(&mut self, names: Vec<String>, prefix: &str) {
+        for n in names {
+            self.real.insert(n.clone(), format!("{prefix}{n}"));
+        }
+    }
+}
+
 /// Why a project's files could not be read as one source.
 #[derive(Debug)]
 pub enum LoadError {
@@ -335,30 +536,63 @@ pub fn load_using(
     given: &std::collections::HashMap<String, String>,
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<SourceFile, LoadError> {
-    crate::version::check(dir).map_err(LoadError::Io)?;
-    let installed = crate::packages::installed(dir).map_err(LoadError::Io)?;
+    let game = game_of(dir).map_err(LoadError::Io)?;
+    let root = &game.root;
+    crate::version::check(root).map_err(LoadError::Io)?;
+    let installed = crate::packages::installed(root).map_err(LoadError::Io)?;
     let scopes = installed.scopes();
-    let mut all = Vec::new();
-    rivet_files(dir, dir, &mut all).map_err(LoadError::Io)?;
-    for folder in installed.rivet_folders() {
-        let at = dir.join(crate::packages::FOLDER).join(folder);
-        rivet_files(dir, &at, &mut all).map_err(LoadError::Io)?;
-    }
-    for name in given.keys() {
-        if !all.contains(name) {
-            all.push(name.clone());
+    // Each file by its name in the place, which `use` reads, and its path
+    // in the game's folder, which `given` and errors name: a place sees the
+    // game's shared files as if they were in its own folder.
+    let mut files = Files::default();
+    match &game.place {
+        None => {
+            let mut own = Vec::new();
+            rivet_files(root, root, &[], &mut own).map_err(LoadError::Io)?;
+            files.add(own, "");
+        }
+        Some(place) => {
+            let mut own = Vec::new();
+            rivet_files(dir, dir, &[], &mut own).map_err(LoadError::Io)?;
+            files.add(own, &format!("{place}/"));
+            let mut shared = Vec::new();
+            let skip: Vec<PathBuf> = game.places.iter().map(|p| root.join(p)).collect();
+            rivet_files(root, root, &skip, &mut shared).map_err(LoadError::Io)?;
+            for name in &shared {
+                if files.real.contains_key(name) {
+                    return Err(LoadError::Io(format!(
+                        "{name} is in {place}/ and among the game's shared files: rename one, since `use` can't tell them apart"
+                    )));
+                }
+            }
+            files.add(shared, "");
         }
     }
+    for folder in installed.rivet_folders() {
+        let at = root.join(crate::packages::FOLDER).join(folder);
+        let mut own = Vec::new();
+        rivet_files(root, &at, &[], &mut own).map_err(LoadError::Io)?;
+        files.add(own, "");
+    }
+    for path in given.keys() {
+        if let Some(name) = game.name_of(path)
+            && !files.real.contains_key(&name)
+        {
+            files.real.insert(name, path.clone());
+        }
+    }
+    let mut all: Vec<String> = files.real.keys().cloned().collect();
     all.sort();
     if !all.iter().any(|n| n == "main.rivet") {
         return Err(LoadError::Io(format!("{}: no main.rivet", dir.display())));
     }
     let mut texts: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for name in &all {
-        let text = match given.get(name) {
+        let real = &files.real[name];
+        let text = match given.get(real) {
             Some(t) => t.clone(),
             None => {
-                let path = dir.join(name);
+                let path = root.join(real);
                 std::fs::read_to_string(&path)
                     .map_err(|e| LoadError::Io(format!("{}: {e}", path.display())))?
             }
@@ -367,7 +601,24 @@ pub fn load_using(
     }
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
     let names = Aliases { scopes: &scopes };
-    let mut file = in_order(&all, texts, uses, &names)?;
+    let mut file = in_order(&all, texts, uses, &names).map_err(|e| match e {
+        LoadError::At { file, text, diag } => LoadError::At {
+            file: files.real.get(&file).cloned().unwrap_or(file),
+            text,
+            diag,
+        },
+        e => e,
+    })?;
+    // Named by their paths in the game's folder from here on, so errors and
+    // line maps say where each file is.
+    for part in file.parts.iter_mut() {
+        if let Some(real) = files.real.get(&part.name) {
+            part.name = real.clone();
+        }
+    }
+    if let Some(last) = file.parts.last() {
+        file.name = last.name.clone();
+    }
     file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
     if is_plugin(dir).map_err(LoadError::Io)? {
         let mut p = file.packages.as_deref().cloned().unwrap_or_default();
@@ -553,8 +804,13 @@ pub fn is_plugin(dir: &Path) -> Result<bool, String> {
 }
 
 /// Every `.rivet` file under `at`, by its path from `root` with `/`, leaving
-/// out the build folder.
-fn rivet_files(root: &Path, at: &Path, out: &mut Vec<String>) -> Result<(), String> {
+/// out the build folder and the folders in `skip`.
+fn rivet_files(
+    root: &Path,
+    at: &Path,
+    skip: &[PathBuf],
+    out: &mut Vec<String>,
+) -> Result<(), String> {
     for entry in std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))? {
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.is_dir() {
@@ -562,8 +818,9 @@ fn rivet_files(root: &Path, at: &Path, out: &mut Vec<String>) -> Result<(), Stri
             // put in, which `load` reads package by package.
             if path.file_name().is_some_and(|n| n != "build")
                 && path != root.join(crate::packages::FOLDER)
+                && !skip.contains(&path)
             {
-                rivet_files(root, &path, out)?;
+                rivet_files(root, &path, skip, out)?;
             }
         } else if path.extension().is_some_and(|x| x == "rivet") {
             let rel = path.strip_prefix(root).unwrap();
@@ -655,12 +912,9 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let dir = dir
         .canonicalize()
         .map_err(|e| format!("{}: {e}", dir.display()))?;
-    let name = dir
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("rivet")
-        .to_string();
-    crate::packages::install(&dir, &mut |line| eprintln!("{line}"))?;
+    let game = game_of(&dir)?;
+    let name = game.name();
+    crate::packages::install(&game.root, &mut |line| eprintln!("{line}"))?;
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
@@ -933,7 +1187,13 @@ pub fn baseplate() -> Dom {
 /// setting as it is.
 pub fn place_settings(dir: &Path) -> Result<bool, String> {
     use crate::packages::toml;
-    let path = dir.join(crate::packages::MANIFEST);
+    // A place of several takes its own rivet.toml's, or else the game's.
+    let mut path = dir.join(crate::packages::MANIFEST);
+    if !path.is_file()
+        && let Ok(game) = game_of(dir)
+    {
+        path = game.root.join(crate::packages::MANIFEST);
+    }
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(false);
     };
