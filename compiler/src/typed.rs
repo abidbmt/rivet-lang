@@ -242,6 +242,9 @@ pub struct StructDef {
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
+    /// For a player struct, the fields marked `@life`: each goes back to its
+    /// default when one of the player's lives ends.
+    pub life: Vec<String>,
     /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
     /// name, which stays the name of its data store or its tag, so the
     /// saves and the Instances tagged before the rename are still its own;
@@ -897,6 +900,14 @@ pub enum TExprKind {
     /// `Ready.reset()`: every player's `player struct` set back to its
     /// defaults, in place.
     PlayerReset(StructId),
+    /// Fires with a player and their `player struct` when one of their
+    /// lives ends: at death, when the character is removed, or as they
+    /// leave. Heard only by the handler `check` writes for its `@life`
+    /// fields.
+    PlayerLife(StructId),
+    /// That player's struct's `@life` fields set back to their defaults, in
+    /// place.
+    PlayerLifeReset(StructId, TExprId),
     /// `Enum.PartType.Cylinder`.
     EnumItem(String, String),
     /// `if cond { } else { }`; with `bind`, `if let bind = cond { }`, where
@@ -1454,6 +1465,7 @@ impl Program {
             | TExprKind::SavedMine(_)
             | TExprKind::PlayerAdded(_)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLife(_)
             | TExprKind::InputContext(_)
             | TExprKind::InputAction(..)
             | TExprKind::InputState(..)
@@ -1550,6 +1562,7 @@ impl Program {
             TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
             TExprKind::Remake { owner, body, .. } => vec![*owner, *body],
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
+            TExprKind::PlayerLifeReset(_, r) => vec![*r],
         }
     }
 
@@ -1595,6 +1608,7 @@ impl Program {
             | TExprKind::SavedTrade(..)
             | TExprKind::PlayerOf(..)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLifeReset(..)
             | TExprKind::AssetOf(..)
             | TExprKind::Animate(..)
             | TExprKind::Match { .. }

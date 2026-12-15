@@ -143,9 +143,17 @@ pub fn check_names(
         })
         .collect();
     body.stmts.splice(0..0, shows);
+    let lives = c.life_handlers();
+    let at = body
+        .stmts
+        .iter()
+        .take_while(|s| matches!(s, TStmt::Fn { .. }))
+        .count();
+    body.stmts.splice(at..at, lives);
     c.p.body = body;
     c.hidden_params();
     c.heard();
+    c.changed_tables();
     c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
@@ -1000,6 +1008,7 @@ impl<'a> Checker<'a> {
                 ty,
                 value,
                 children: None,
+                until: None,
                 mutable: false,
             } = decl
             else {
@@ -2256,6 +2265,81 @@ impl<'a> Checker<'a> {
         })
     }
 
+    /// A top-level `let` of a list or struct is on both sides, each its own
+    /// copy, only while no code changes it: one changed in place, `moves.push(x)`
+    /// or `best.score = 3`, is state, and the server's.
+    fn changed_tables(&mut self) {
+        let p = &self.p;
+        let root = |mut e: TExprId| loop {
+            match &p.expr(e).kind {
+                TExprKind::Field(o, _) | TExprKind::ListIndex(o, _) | TExprKind::Index(o, _) => {
+                    e = *o
+                }
+                TExprKind::Local(l) => return Some(*l),
+                _ => return None,
+            }
+        };
+        let mut changed: Vec<LocalId> = Vec::new();
+        for e in 0..p.exprs.len() as TExprId {
+            match &p.expr(e).kind {
+                TExprKind::Push(o, _)
+                | TExprKind::Clear(o)
+                | TExprKind::Retain(o, _)
+                | TExprKind::Sort(o, _)
+                | TExprKind::ListRemove(o, _)
+                | TExprKind::Pop(o)
+                | TExprKind::SetAdd(o, _) => changed.extend(root(*o)),
+                _ => {}
+            }
+        }
+        let mut blocks: Vec<&Block> = vec![&p.body];
+        blocks.extend(p.fns.iter().map(|f| &f.body));
+        for id in 0..p.exprs.len() as TExprId {
+            blocks.extend(p.inner_blocks(id));
+        }
+        while let Some(b) = blocks.pop() {
+            for s in &b.stmts {
+                match s {
+                    TStmt::Assign {
+                        place: Place::Field(o, _) | Place::Index(o, _) | Place::ListIndex(o, _),
+                        ..
+                    } => changed.extend(root(*o)),
+                    TStmt::While { body, .. }
+                    | TStmt::Range { body, .. }
+                    | TStmt::Each { body, .. }
+                    | TStmt::On { body, .. }
+                    | TStmt::After { body, .. }
+                    | TStmt::Spawn { body, .. }
+                    | TStmt::Client { body, .. }
+                    | TStmt::Defer { body, .. } => blocks.push(body),
+                    _ => {}
+                }
+            }
+        }
+        let top: HashSet<LocalId> = p
+            .body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Let { local, .. } => Some(*local),
+                _ => None,
+            })
+            .collect();
+        for l in changed {
+            let local = &mut self.p.locals[l as usize];
+            if top.contains(&l)
+                && !local.mutable
+                && local.side == Side::Both
+                && matches!(
+                    self.p.types.get(self.p.types.base(local.ty)),
+                    Ty::List(_) | Ty::Struct(..)
+                )
+            {
+                local.side = Side::Server;
+            }
+        }
+    }
+
     /// Reads of a name made further down whose function runs on the side
     /// the name doesn't live on: that is the mistake to tell, since moving
     /// the name up would not mend it.
@@ -2876,6 +2960,7 @@ impl<'a> Checker<'a> {
                         tag,
                         children: None,
                         was: Vec::new(),
+                        life: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3104,6 +3189,7 @@ impl<'a> Checker<'a> {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         // An asset struct's `Image` is the image's content id.
                         let image = self.p.structs[sid as usize].asset
@@ -3150,6 +3236,11 @@ impl<'a> Checker<'a> {
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
+                        if let Some(u) = until
+                            && self.field_until(sid, name, u)
+                        {
+                            self.p.structs[sid as usize].life.push(name.text.clone());
+                        }
                         let old = self.was(attrs);
                         if let Some((_, at)) = &old {
                             renamed.push((sid, *at));
@@ -3340,6 +3431,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: Some(class),
             was: Vec::new(),
+            life: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -3384,6 +3476,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: None,
             was: vec![None, None],
+            life: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -5274,6 +5367,95 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// For each player struct with `@life` fields, the handler that sets
+    /// them back as each life ends, as if the game had written
+    /// `on Guise.life |player, guise| { ... }` at its top.
+    fn life_handlers(&mut self) -> Vec<TStmt> {
+        let mut out = Vec::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            if !def.per_player || def.life.is_empty() {
+                continue;
+            }
+            let Some(fresh) = def.fresh else { continue };
+            let span = self.p.expr(fresh).span;
+            let record = def.name.to_lowercase();
+            let player = self
+                .p
+                .types
+                .add(Ty::Class(api().class("Player").unwrap() as u32));
+            let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+            let signal = self.p.types.add(Ty::Signal(vec![player, me], false));
+            let mut params = Vec::new();
+            for (name, ty) in [("player".to_string(), player), (record, me)] {
+                params.push(self.p.locals.len() as LocalId);
+                self.p.locals.push(Local {
+                    name,
+                    ty,
+                    mutable: false,
+                    span,
+                    side: Side::Both,
+                    made: Made::No,
+                });
+            }
+            let signal = self.p.add(TExprKind::PlayerLife(sid), signal, span);
+            let x = self.p.add(TExprKind::Local(params[1]), me, span);
+            let reset = self.p.add(TExprKind::PlayerLifeReset(sid, x), UNIT, span);
+            out.push(TStmt::On {
+                signal,
+                until: None,
+                params,
+                body: Block {
+                    stmts: vec![TStmt::Expr { expr: reset, span }],
+                    tail: None,
+                },
+                span,
+            });
+        }
+        out
+    }
+
+    /// `= false until life` after a field of a player struct: the field
+    /// goes back to its default when each of the player's lives ends.
+    /// Whether it is one.
+    fn field_until(&mut self, sid: StructId, name: &tree::Name, u: &tree::Until) -> bool {
+        let def = &self.p.structs[sid as usize];
+        let at = u.word.span.to(self.tree.expr(u.owner).span);
+        if def.saved {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("a saved field is kept between visits, so `{}` can't go back each life", name.text),
+                )
+                .help("what lasts one life goes in a `player struct`, as `disguised: bool = false until life`"),
+            );
+            return false;
+        }
+        if !def.per_player {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    "a field that lasts `until life` is a player's: it goes in a `player struct`"
+                        .to_string(),
+                )
+                .help(format!("`player struct {} {{ ... }}`", def.name)),
+            );
+            return false;
+        }
+        if !matches!(&self.tree.expr(u.owner).kind, tree::ExprKind::Name(n) if n == "life") {
+            let name = def.name.clone();
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    "a player's field lasts `until life`, one of their lives; nothing else ends it yet".to_string(),
+                )
+                .help(format!("a round's fields go back when the round ends with `{name}.reset()`, which sets every field back")),
+            );
+            return false;
+        }
+        true
+    }
+
     /// `@leaderboard` before a field or a method of a saved or player
     /// struct: the field, or what the method gives, is shown on Roblox's
     /// leaderboard (`crate::board` writes the handler that shows it).
@@ -6409,11 +6591,10 @@ impl<'a> Checker<'a> {
                     let at = self.tree.expr(*call).span;
                     let expr = self.asset_call(sid, &method, &args, Some(u), at);
                     out.stmts.push(TStmt::Expr { expr, span });
+                } else if self.makes_instance(*call) || self.clones(*call) {
+                    self.made_until(*call, u, span, out);
                 } else {
-                    self.diags.push(
-                        Diagnostic::new(u.word.span, "`until` after a call goes with an asset struct's `animate`".to_string())
-                            .help("a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`"),
-                    );
+                    self.not_made(u);
                     let expr = self.expr(*call, None);
                     out.stmts.push(TStmt::Expr { expr, span });
                 }
@@ -6696,6 +6877,7 @@ impl<'a> Checker<'a> {
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLifeReset(..)
             | TExprKind::Play(
                 Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash,
                 _,
@@ -6757,10 +6939,25 @@ impl<'a> Checker<'a> {
                 ty,
                 value,
                 children,
+                until,
                 mutable,
             } => {
                 let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
+                let until = match until {
+                    Some(u) if self.takes_apart(pat_id) => {
+                        self.error(
+                            u.word.span,
+                            "`until` after a value goes with an Instance made there, named whole: `let glow = Highlight(...) until round`",
+                        );
+                        None
+                    }
+                    Some(u) if !self.makes_instance(*value) && !self.clones(*value) => {
+                        self.not_made(u);
+                        None
+                    }
+                    u => u.as_ref(),
+                };
                 if self.takes_apart(pat_id) && children.is_none() {
                     let from = out.stmts.len();
                     self.let_parts(pat_id, *ty, *value, client, span, out);
@@ -6799,7 +6996,17 @@ impl<'a> Checker<'a> {
                             "an Instance made here has the type of its class: leave out the type",
                         );
                     }
-                    self.with_children(*value, block, Some((&name, name_span)), client, span, out);
+                    let made = self.with_children(
+                        *value,
+                        block,
+                        Some((&name, name_span)),
+                        client,
+                        span,
+                        out,
+                    );
+                    if let (Some(u), Some(local)) = (until, made) {
+                        self.lasts(local, u, client, span, out);
+                    }
                     return;
                 }
                 let before = out.stmts.len();
@@ -6826,6 +7033,19 @@ impl<'a> Checker<'a> {
                             span,
                         );
                         self.set_parent(l, value, owner, span, out);
+                    }
+                }
+                if let Some(u) = until {
+                    let made = out.stmts[before..].iter().find_map(|s| match s {
+                        TStmt::Let { local, value, .. } => Some((*local, *value)),
+                        _ => None,
+                    });
+                    match made {
+                        Some((local, value)) if self.made_here(value) || self.cloned(value) => {
+                            self.lasts(local, u, client, span, out)
+                        }
+                        Some(_) => self.not_made(u),
+                        None => {}
                     }
                 }
             }
@@ -8491,13 +8711,10 @@ impl<'a> Checker<'a> {
                     "an Instance's block holds its children, and is given no values",
                 );
             }
-            if let Some(u) = until {
-                self.error(
-                    u.word.span,
-                    "an Instance's children go with it: they take no `until`",
-                );
+            let made = self.with_children(callee, block, None, false, span, out);
+            if let (Some(u), Some(local)) = (until, made) {
+                self.lasts(local, u, false, span, out);
             }
-            self.with_children(callee, block, None, false, span, out);
             return;
         }
         let at = self.tree.expr(callee).span;
@@ -9193,6 +9410,140 @@ impl<'a> Checker<'a> {
         Some(local)
     }
 
+    /// `let glow = Highlight(...) until round`: the Instance `local` holds
+    /// is tied to the owner, which destroys it when it ends: in a table whose
+    /// `Disconnect` destroys it (`rivet_made` in luau.rs), held by a `Lifetime`
+    /// through `rivet_tie` and by an Instance through `rivet_until`, as a
+    /// handler is. One tied to what has ended already is destroyed at once.
+    fn lasts(
+        &mut self,
+        local: LocalId,
+        u: &tree::Until,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let owner = self.until(u);
+        let ty = self.p.locals[local as usize].ty;
+        if ty == ERROR || self.p.expr(owner).ty == ERROR {
+            return;
+        }
+        let tie = if self.p.expr(owner).ty == LIFETIME {
+            "rivet_tie"
+        } else {
+            "rivet_until"
+        };
+        let item = self.p.add(TExprKind::Local(local), ty, span);
+        let inner = self.p.types.strip_optional(ty);
+        let expr = if inner == ty {
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![item]),
+                ANY,
+                span,
+            );
+            self.p
+                .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span)
+        } else {
+            // A copy, `part.Clone()`, which may be nil: tied when it is there.
+            let there = self.p.locals.len() as LocalId;
+            self.p.locals.push(Local {
+                name: self.p.locals[local as usize].name.clone(),
+                ty: inner,
+                mutable: false,
+                span,
+                side: Side::Both,
+                made: Made::Read,
+            });
+            let read = self.p.add(TExprKind::Local(there), inner, span);
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![read]),
+                ANY,
+                span,
+            );
+            let then = self
+                .p
+                .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span);
+            self.opt_wrap(item, there, then, span)
+        };
+        if client && self.at_top() {
+            let body = Block {
+                stmts: vec![TStmt::Expr { expr, span }],
+                tail: None,
+            };
+            out.stmts.push(TStmt::Client { body, span });
+        } else {
+            out.stmts.push(TStmt::Expr { expr, span });
+        }
+    }
+
+    /// `Highlight(Parent: body) until round` on a line of its own: the
+    /// Instance, held by a local of its own, then tied.
+    fn made_until(&mut self, call: ExprId, u: &tree::Until, span: Span, out: &mut Block) {
+        let v = self.expr(call, None);
+        if !self.made_here(v) && !self.cloned(v) {
+            self.not_made(u);
+            out.stmts.push(TStmt::Expr { expr: v, span });
+            return;
+        }
+        let ty = self.p.expr(v).ty;
+        let name = match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::Class(c) => api().classes[*c as usize].name.to_lowercase(),
+            _ => "instance".into(),
+        };
+        let local = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name,
+            ty,
+            mutable: false,
+            span,
+            side: if self.at_top() {
+                Side::Server
+            } else {
+                Side::Both
+            },
+            made: Made::Read,
+        });
+        out.stmts.push(TStmt::Let {
+            local,
+            value: v,
+            span,
+        });
+        if let Some(owner) = self.owner {
+            let l = self.p.add(TExprKind::Local(local), ty, span);
+            self.set_parent(l, v, owner, span, out);
+        }
+        self.lasts(local, u, false, span, out);
+    }
+
+    /// `part.Clone()`, written: a copy of an Instance, made there.
+    fn clones(&self, value: ExprId) -> bool {
+        matches!(&self.tree.expr(value).kind, ExprKind::Call(f, args)
+            if args.is_empty()
+                && matches!(&self.tree.expr(*f).kind, ExprKind::Field(_, m) if m.text == "Clone"))
+    }
+
+    /// A copy of an Instance, `part.Clone()`, as checked: its class,
+    /// optional.
+    fn cloned(&self, v: TExprId) -> bool {
+        let x = self.p.expr(v);
+        matches!(&x.kind, TExprKind::Method(_, m, _) if m == "Clone")
+            && matches!(
+                self.p.types.get(self.p.types.strip_optional(x.ty)),
+                Ty::Class(_)
+            )
+    }
+
+    /// `until` after a value that is no Instance made there.
+    fn not_made(&mut self, u: &tree::Until) {
+        self.diags.push(
+            Diagnostic::new(
+                u.word.span,
+                "`until` after a value goes with an Instance made there, which it destroys when the owner ends, or an asset struct's `animate`",
+            )
+            .help("`let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`"),
+        );
+    }
+
     /// `until owner`: an Instance, whose destruction ends the handler, timer
     /// or thread.
     fn until(&mut self, u: &tree::Until) -> TExprId {
@@ -9351,9 +9702,10 @@ impl<'a> Checker<'a> {
                 self.p.expr(*o).kind,
                 TExprKind::Service(_) | TExprKind::Global(_)
             ),
-            TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::TagSignal(..) => {
-                true
-            }
+            TExprKind::SavedLoaded(_)
+            | TExprKind::PlayerAdded(_)
+            | TExprKind::PlayerLife(_)
+            | TExprKind::TagSignal(..) => true,
             TExprKind::Fn(f) => self.p.fns[*f as usize].event,
             TExprKind::Static(path, _) => {
                 path == "rivet_game_entered" || path == "rivet_live.spawned"
@@ -17443,17 +17795,28 @@ impl<'a> Checker<'a> {
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
         let ty = self.p.expr(v).ty;
-        let plain = matches!(
-            self.p.types.get(self.p.types.base(ty)),
+        let plain = match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int
-                | Ty::Number
-                | Ty::String
-                | Ty::Rich
-                | Ty::Bool
-                | Ty::Data(..)
-                | Ty::Enum(_)
-                | Ty::OwnEnum(..)
-        );
+            | Ty::Number
+            | Ty::String
+            | Ty::Rich
+            | Ty::Bool
+            | Ty::Data(..)
+            | Ty::Enum(_)
+            | Ty::OwnEnum(..) => true,
+            // A table of written values, such as a game's moves or prices:
+            // each side makes its own, as it does a number.
+            Ty::List(_) => true,
+            Ty::Struct(s, _) => {
+                let def = &self.p.structs[*s as usize];
+                !def.saved
+                    && !def.per_player
+                    && def.tag.is_none()
+                    && def.children.is_none()
+                    && def.entity.is_none()
+            }
+            _ => false,
+        };
         plain && self.pure(v)
     }
 
@@ -17473,7 +17836,9 @@ impl<'a> Checker<'a> {
             | TExprKind::Binary(..)
             | TExprKind::Neg(_)
             | TExprKind::Not(_)
-            | TExprKind::Interp(_) => true,
+            | TExprKind::Interp(_)
+            | TExprKind::NewStruct(..)
+            | TExprKind::NewList(_) => true,
             TExprKind::Local(l) => self.p.locals[*l as usize].side == Side::Both,
             TExprKind::Global(g) | TExprKind::Static(g, _) => {
                 api.datatype_index

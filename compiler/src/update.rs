@@ -25,70 +25,33 @@ fn asset_name() -> String {
     format!("rivet-{}.zip", std::env::consts::OS)
 }
 
-/// A GitHub login, since the repository is private: `$GITHUB_TOKEN` or
-/// `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com
-/// (Git Credential Manager on Windows), which may ask to sign in once.
-fn token() -> Result<String, String> {
+/// A GitHub login, if there is one: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the
+/// GitHub CLI's. Rivet's releases are public, so none is needed; with one,
+/// GitHub allows more requests an hour.
+fn token() -> Option<String> {
     for var in ["GITHUB_TOKEN", "GH_TOKEN"] {
         if let Ok(t) = std::env::var(var)
             && !t.trim().is_empty()
         {
-            return Ok(t.trim().to_string());
+            return Some(t.trim().to_string());
         }
     }
-    if let Ok(out) = Command::new("gh").args(["auth", "token"]).output()
-        && out.status.success()
-    {
-        let t = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if !t.is_empty() {
-            return Ok(t);
-        }
-    }
-    if let Some(t) = git_credential() {
-        return Ok(t);
-    }
-    Err(
-        "rivet update needs your GitHub login, since Rivet's repository is private. \
-         Sign in once with `git clone https://github.com/abidbmt/rivet-lang` (or `gh auth login`), \
-         or set GITHUB_TOKEN"
-            .to_string(),
-    )
-}
-
-fn git_credential() -> Option<String> {
-    use std::io::Write;
-    let mut child = Command::new("git")
-        .args(["credential", "fill"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::inherit())
-        .spawn()
-        .ok()?;
-    child
-        .stdin
-        .take()?
-        .write_all(b"protocol=https\nhost=github.com\n\n")
-        .ok()?;
-    let out = child.wait_with_output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .find_map(|l| l.strip_prefix("password="))
-        .map(|p| p.trim().to_string())
-        .filter(|p| !p.is_empty())
+    let out = Command::new("gh").args(["auth", "token"]).output().ok()?;
+    let t = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (out.status.success() && !t.is_empty()).then_some(t)
 }
 
 /// `rivet update`: says so and does nothing when this rivet is the newest.
 pub fn update() -> Result<String, String> {
-    let token = token()?;
-    let auth = format!("Bearer {token}");
-    let headers = [
-        ("Authorization", auth.as_str()),
-        ("Accept", "application/vnd.github+json"),
-        ("User-Agent", "rivet"),
-    ];
+    let auth = token().map(|t| format!("Bearer {t}"));
+    let with_auth = |accept: &'static str| {
+        let mut h = vec![("Accept", accept), ("User-Agent", "rivet")];
+        if let Some(a) = &auth {
+            h.push(("Authorization", a.as_str()));
+        }
+        h
+    };
+    let headers = with_auth("application/vnd.github+json");
     // The newest numbered release, as GitHub marks it.
     let url = format!("{}/repos/{REPO}/releases/latest", base());
     let answer = cloud::send_with("GET", &url, &headers, &cloud::Body::None, None)?;
@@ -96,8 +59,8 @@ pub fn update() -> Result<String, String> {
         200 => {}
         401 | 403 | 404 => {
             return Err(format!(
-                "GitHub gave {} for the release \"latest\": the login found can't see {REPO}, \
-                 or there is no release yet",
+                "GitHub gave {} for the release \"latest\": too many requests this hour \
+                 without a login (set GITHUB_TOKEN), or there is no release yet",
                 answer.status
             ));
         }
@@ -136,15 +99,7 @@ pub fn update() -> Result<String, String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let zip = dir.join(&name);
     let file_url = format!("{}/repos/{REPO}/releases/assets/{id}", base());
-    let got = cloud::get_following_with(
-        &file_url,
-        &[
-            ("Authorization", auth.as_str()),
-            ("Accept", "application/octet-stream"),
-            ("User-Agent", "rivet"),
-        ],
-        &zip,
-    )?;
+    let got = cloud::get_following_with(&file_url, &with_auth("application/octet-stream"), &zip)?;
     if got.status != 200 {
         return Err(format!("GitHub gave {} for {name}", got.status));
     }

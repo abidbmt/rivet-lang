@@ -265,6 +265,7 @@ impl Printer<'_> {
                 ty,
                 value,
                 children,
+                until,
                 mutable,
             } => {
                 self.out.push_str(if *mutable { "var " } else { "let " });
@@ -274,12 +275,14 @@ impl Printer<'_> {
                     self.ty(*t);
                 }
                 self.out.push_str(" = ");
-                match children {
-                    Some(b) => {
-                        self.expr(*value, L_POSTFIX);
-                        self.passed(&None, b);
-                    }
-                    None => self.expr(*value, L_ANY),
+                if children.is_none() && until.is_none() {
+                    self.expr(*value, L_ANY);
+                } else {
+                    self.expr(*value, L_POSTFIX);
+                    self.until(until);
+                }
+                if let Some(b) = children {
+                    self.passed(&None, b);
                 }
             }
             DeclKind::Var { name, ty, value } => {
@@ -313,6 +316,7 @@ impl Printer<'_> {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         p.attrs_mods(attrs, &[]);
                         let _ = write!(p.out, "{}: ", name.text);
@@ -321,6 +325,7 @@ impl Printer<'_> {
                             p.out.push_str(" = ");
                             p.expr(*d, L_ANY);
                         }
+                        p.until(until);
                     }
                     Member::Method(m) => p.method(m),
                 });

@@ -305,6 +305,33 @@ fn path_of(path: &[String], name: &str) -> String {
 }
 
 #[cfg(test)]
+mod shapes {
+    /// A list that holds itself, as Vesteria's tables do, once sent the
+    /// converter round forever writing its type.
+    #[test]
+    fn converts_a_list_that_holds_itself() {
+        let dir = std::env::temp_dir().join(format!("rivet-convert-shapes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("default.project.json"),
+            r#"{"name":"shapes","tree":{"$className":"DataModel","ServerScriptService":{"$className":"ServerScriptService","$path":"src"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("src/main.server.lua"),
+            "local nest = {}\ntable.insert(nest, nest)\nprint(#nest)\n",
+        )
+        .unwrap();
+        let out = super::convert(&dir, &[], &dir.join("scratch")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let main = &out.files.iter().find(|(n, _)| n == "main.rivet").unwrap().1;
+        assert!(main.contains("let nest: [any] = []"), "{main}");
+        assert!(out.kept.is_empty(), "{:?}", out.kept);
+    }
+}
+
+#[cfg(test)]
 mod corpus {
     /// Every Luau file under `$RIVET_LUAU_CORPUS` reads.
     #[test]
