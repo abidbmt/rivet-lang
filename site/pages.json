@@ -983,6 +983,82 @@
           "error": "round.rivet:6:11: error: `swing` is a `Vector2`\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |           ^^^^^^^^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:6:29: error: `swing` is a `Vector2`\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                             ^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:6:47: error: a `Vector2` has no touch button: a stick on the screen is planned\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                                               ^^^^^^^\n   help: write `touch: nil`; Roblox's own stick still moves the character\nround.rivet:62:14: error: `swing` is a `Vector2`: only a `bool` is pressed and released\n  62 | on Net.swing.Pressed |player| {\n     |              ^^^^^^^\n    help: `on Net.swing.StateChanged` runs on each change\nround.rivet:143:16: error: no action the server hears is bound to `.MouseLeftButton`\n  143 |     press(ana, .MouseLeftButton)\n      |                ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:146:16: error: no action the server hears is bound to `.ButtonR2`\n  146 |     press(ana, .ButtonR2)\n      |                ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:164:15: error: no action the server hears is bound to `.ButtonR2`\n  164 |     press(bo, .ButtonR2)\n      |               ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:171:14: error: no action the server hears is bound to `.ButtonR2`\n  171 |     hold(cy, .ButtonR2)\n      |              ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:172:12: error: `expect` takes a bool, what the test expects to be true, and this is Vector2\n  172 |     expect(Net.of(cy).swing)\n      |            ^^^^^^^^^^^^^^^^\nround.rivet:176:17: error: no action the server hears is bound to `.ButtonR2`\n  176 |     release(cy, .ButtonR2)\n      |                 ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:177:16: error: expected bool, and this is Vector2\n  177 |     expect(not Net.of(cy).swing)\n      |                ^^^^^^^^^^^^^^^^\nround.rivet:178:15: error: no action the server hears is bound to `.MouseLeftButton`\n  178 |     press(cy, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:198:15: error: no action the server hears is bound to `.MouseLeftButton`\n  198 |     press(bo, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
         }
       ]
+    },
+    {
+      "game": "timber",
+      "title": "Game 20: Timber",
+      "about": "A clearing in the woods with a mill in the middle. Swing your axe at a tree until it falls, lift the log onto your shoulder and walk it to the mill, slowly and heavily, to have it sawn. A tall tree takes more swings and walks further, and is worth nine times a small one. Two minutes a round. Every animation and sound is named once by its id, and plays by name.",
+      "beside": [
+        {
+          "title": "Every animation and sound, named once",
+          "file": "assets.rivet",
+          "line": 4,
+          "note": "Ids are numbers, checked when the game builds, with each sound's volume and range beside it. By hand, each id is a string somewhere in the code, each `Animation` and `Sound` is made by hand, and a typo plays nothing:",
+          "rivet": "pub asset struct Axe {\n    @id(522635514, priority: .Action)\n    chop: Animation\n\n    @id(9120972444, volume: 0.6, range: 60)\n    swish: Sound\n}\n\n-- How a woodcutter holds a log, and how they walk under it.\npub asset struct Load {\n    @id(507768375, priority: .Action, looped: true)\n    hold: Animation\n\n    @id(9120871244, volume: 0.8, range: 80)\n    drop: Sound\n}\n\npub asset struct Heavy {\n    @id(616168032)\n    walk: Animation\n\n    @id(616163682)\n    run: Animation\n\n    @id(616158929)\n    idle: Animation\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- Assets.luau\nlocal Assets = {}\n\nAssets.Chop = Instance.new(\"Animation\")\nAssets.Chop.AnimationId = \"rbxassetid://522635514\"\n\nAssets.Hold = Instance.new(\"Animation\")\nAssets.Hold.AnimationId = \"rbxassetid://507768375\"\n\nAssets.Swish = Instance.new(\"Sound\")\nAssets.Swish.SoundId = \"rbxassetid://9120972444\"\nAssets.Swish.Volume = 0.6\nAssets.Swish.RollOffMaxDistance = 60\n\nAssets.Drop = Instance.new(\"Sound\")\nAssets.Drop.SoundId = \"rbxassetid://9120871244\"\nAssets.Drop.Volume = 0.8\nAssets.Drop.RollOffMaxDistance = 80\n\nreturn Assets\n"
+        },
+        {
+          "title": "A swing: an animation from the body, sounds from the body and the tree",
+          "file": "round.rivet",
+          "line": 78,
+          "note": "`Axe.of(body).chop` loads the chop on that body's Animator the first time and gives the same track after, and a sound is put inside what it plays from, once, so it goes when that goes. By hand, the Animator is found or made, each track is cached by hand so a swing doesn't load a new one, and each sound is cloned in and cleaned up:",
+          "rivet": "on Net.chop.Pressed |player| {\n    let cutter = cutters[player] ?? return\n    let body = player.Character ?? return\n\n    if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {\n        return\n    }\n\n    cutter.swung = os.clock()\n    Axe.of(body).chop.Play()\n    Axe.of(body).swish.Play()\n\n    after(BITE) until body {\n        let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return\n        strike(tree)\n    }\n}\n",
+          "server": "input_Net.chop.Pressed:Connect(rivet_thread(\"`on` at round.rivet:78\", function(player)\n\tlocal cutter: {any} = cutters[player]\n\n\tif cutter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif round.stage ~= Stage_Chopping or cutter.carrying ~= nil or not ready(cutter.swung, os.clock()) then\n\t\treturn\n\tend\n\n\tcutter.swung = os.clock()\n\trivet_asset(asset_Axe.chop, body):Play()\n\trivet_asset(asset_Axe.swish, body):Play()\n\n\trivet_until(task.delay(0.25, rivet_thread(\"`after` at round.rivet:90\", function()\n\t\tlocal tree = nearest_tree(rivet_child_sure(body, \"HumanoidRootPart\").Position, 8)\n\n\t\tif tree == nil then\n\t\t\treturn\n\t\tend\n\n\t\tstrike(tree)\n\tend, true)), body)\nend, true))\n\n",
+          "client": null,
+          "by_hand": "local tracks = setmetatable({}, { __mode = \"k\" })\n\nlocal function trackOf(body: Model, animation: Animation, priority: Enum.AnimationPriority): AnimationTrack\n\tlocal humanoid = body:FindFirstChildOfClass(\"Humanoid\")\n\tlocal animator = humanoid:FindFirstChildOfClass(\"Animator\")\n\n\tif animator == nil then\n\t\tanimator = Instance.new(\"Animator\")\n\t\tanimator.Parent = humanoid\n\tend\n\n\ttracks[body] = tracks[body] or {}\n\tlocal track = tracks[body][animation]\n\n\tif track == nil then\n\t\ttrack = animator:LoadAnimation(animation)\n\t\ttrack.Priority = priority\n\t\ttracks[body][animation] = track\n\tend\n\n\treturn track\nend\n\nlocal function soundIn(x: Instance, sound: Sound): Sound\n\tlocal copy = x:FindFirstChild(sound.Name)\n\n\tif copy == nil then\n\t\tcopy = sound:Clone()\n\t\tcopy.Parent = x\n\tend\n\n\treturn copy\nend\n\ntrackOf(body, Assets.Chop, Enum.AnimationPriority.Action):Play()\nsoundIn(body, Assets.Swish):Play()\n"
+        },
+        {
+          "title": "A heavy walk, while the log is on the shoulder",
+          "file": "round.rivet",
+          "line": 98,
+          "note": "`Heavy.animate(body) until carrying` swaps the walk, run and idle in the character's own Animate script, and puts the character's own back when the log is sawn, put down or gone. Roblox's Animate is not forked, so its fixes still come. By hand, each value is changed, the old one remembered, and put back on every way the carrying can end:",
+          "rivet": "fn lift(player: Player, cutter: Cutter, body: Character, log: Log) {\n    let root = body.HumanoidRootPart\n    log.Anchored = false\n    log.CanCollide = false\n    log.Massless = true\n    log.CFrame = root.CFrame * CFrame(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)\n    let weld = WeldConstraint(Part0: root, Part1: log, Parent: log)\n    let carrying = Lifetime(within: body)\n    cutter.log = log\n    cutter.carrying = carrying\n    let hold = Load.of(body).hold\n    hold.Play()\n    Heavy.animate(body) until carrying\n    body.Humanoid.WalkSpeed = LADEN\n\n    on log.Destroying until carrying {\n        carrying.end()\n    }\n\n    on carrying.ended {\n        weld.Destroy()\n        hold.Stop()\n        cutter.log = nil\n        cutter.carrying = nil\n\n        if let humanoid = body.FindFirstChild(\"Humanoid\") as? Humanoid {\n            humanoid.WalkSpeed = WALK\n        }\n\n        if log.Parent != nil {\n            log.Anchored = true\n            log.CanCollide = true\n            log.CFrame = CFrame(log.Position.X, log.Size.Y / 2, log.Position.Z)\n        }\n    }\n}\n",
+          "server": "local function lift(player, cutter: {any}, body, log)\n\tlocal root = rivet_child_sure(body, \"HumanoidRootPart\")\n\tlog.Anchored = false\n\tlog.CanCollide = false\n\tlog.Massless = true\n\tlog.CFrame = root.CFrame * CFrame.new(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)\n\tlocal weld = Instance.new(\"WeldConstraint\")\n\tweld.Part0 = root\n\tweld.Part1 = log\n\tweld.Parent = log\n\tlocal carrying = rivet_life(body)\n\tcutter.log = log\n\tcutter.carrying = carrying\n\tlocal hold = rivet_asset(asset_Load.hold, body)\n\thold:Play()\n\trivet_tie(rivet_animate(asset_Heavy, body), carrying)\n\trivet_child_sure(body, \"Humanoid\").WalkSpeed = 9\n\n\trivet_tie(log.Destroying:Connect(rivet_thread(\"`on` at round.rivet:113\", function()\n\t\trivet_life_end(carrying)\n\tend, true)), carrying)\n\n\tcarrying:Connect(rivet_thread(\"`on` at round.rivet:117\", function()\n\t\tweld:Destroy()\n\t\thold:Stop()\n\t\tcutter.log = nil\n\t\tcutter.carrying = nil\n\t\tlocal humanoid = body:FindFirstChild(\"Humanoid\")\n\n\t\tif humanoid ~= nil and not humanoid:IsA(\"Humanoid\") then\n\t\t\thumanoid = nil\n\t\tend\n\n\t\tif humanoid ~= nil then\n\t\t\thumanoid.WalkSpeed = 16\n\t\tend\n\n\t\tif log.Parent ~= nil then\n\t\t\tlog.Anchored = true\n\t\t\tlog.CanCollide = true\n\t\t\tlog.CFrame = CFrame.new(log.Position.X, log.Size.Y / 2, log.Position.Z)\n\t\tend\n\tend, true))\nend\n\n",
+          "client": null,
+          "by_hand": "local function giveHeavyMoves(body: Model): () -> ()\n\tlocal animate = body:FindFirstChild(\"Animate\")\n\tlocal old = {}\n\n\tfor _, move in { { \"walk\", \"WalkAnim\", \"616168032\" }, { \"run\", \"RunAnim\", \"616163682\" }, { \"idle\", \"Animation1\", \"616158929\" } } do\n\t\tlocal value = animate:FindFirstChild(move[1])\n\t\told[move[1]] = {}\n\n\t\tfor _, a in value:GetChildren() do\n\t\t\ttable.insert(old[move[1]], a)\n\t\t\ta.Parent = nil\n\t\tend\n\n\t\tlocal heavy = Instance.new(\"Animation\")\n\t\theavy.Name = move[2]\n\t\theavy.AnimationId = \"rbxassetid://\" .. move[3]\n\t\theavy.Parent = value\n\tend\n\n\treturn function()\n\t\tfor name, animations in old do\n\t\t\tlocal value = animate:FindFirstChild(name)\n\t\t\tvalue:ClearAllChildren()\n\n\t\t\tfor _, a in animations do\n\t\t\t\ta.Parent = value\n\t\t\tend\n\t\tend\n\tend\nend\n"
+        },
+        {
+          "title": "A test that lifts, walks and saws",
+          "file": "round.rivet",
+          "line": 267,
+          "note": "The test runs off Roblox on Rivet's stand-in server, which loads animations and plays sounds as Roblox does: what it reads is what a player would see and hear. By hand, animations and sounds are checked by playing.",
+          "rivet": "test(\"a log on the shoulder is held, walked under slowly, and sawn at the mill\") {\n    let bo = await join(\"Bo\", at: Vector3(-300, 3, 0))\n    let body = bo.Character!\n    let log = a_log(Vector3(-302, 1, 0), 2)\n    press(bo, .E)\n    expect(not log.Anchored)\n    expect(Load.of(body).hold.IsPlaying)\n    expect(Heavy.animates(body))\n    expect(body.Humanoid.WalkSpeed == LADEN)\n    press(bo, .MouseLeftButton)\n    expect(not Axe.of(body).chop.IsPlaying)\n    body.HumanoidRootPart.Position = MILL_AT + Vector3(3, 3, 2)\n    press(bo, .ButtonX)\n    await task.wait(0.1)\n    expect(log.Parent == nil)\n    expect(score_of(\"Bo\") == 4)\n    expect(not Heavy.animates(body))\n    expect(not Load.of(body).hold.IsPlaying)\n    expect(body.Humanoid.WalkSpeed == WALK)\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- By hand: no test. In Studio, Play, chop a tree, lift the log, and watch the walk.\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "An id written as a string",
+          "file": "assets.rivet",
+          "line": 33,
+          "before": "@id(9120811299, volume: 0.9, range: 90)",
+          "after": "@id(\"rbxassetid://9120811299\", volume: 0.9, range: 90)",
+          "note": "In Luau, every id is a string like this one, and one with a letter missing loads nothing, with a warning in the output once the sound is played.",
+          "error": "assets.rivet:33:9: error: an asset id is written as its number\n  33 |     @id(\"rbxassetid://9120811299\", volume: 0.9, range: 90)\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: `@id(9120811299)`\n"
+        },
+        {
+          "title": "A misspelt sound",
+          "file": "forest.rivet",
+          "line": 86,
+          "before": "Wood.of(tree).thunk.Play()",
+          "after": "Wood.of(tree).thunck.Play()",
+          "note": "In Luau, `Assets.Thunck` is nil, and the swing stops with \"attempt to index nil\" when it lands.",
+          "error": "forest.rivet:86:19: error: `Wood` has no asset `thunck`\n  86 |     Wood.of(tree).thunck.Play()\n     |                   ^^^^^^\n    help: did you mean `thunk`?\n"
+        },
+        {
+          "title": "A walk given on a client",
+          "file": "round.rivet",
+          "line": 38,
+          "before": "Forest.of(SoundService).ding.Play()",
+          "after": "Heavy.animate(Players.LocalPlayer!.Character!)",
+          "note": "In Luau, a client that changes its own Animate script walks heavily on its own screen alone; every other player sees it walk as before.",
+          "error": "round.rivet:38:5: error: `Heavy.animate` is about a character's moves, which the server gives, so it runs on the server\n  38 |     Heavy.animate(Players.LocalPlayer!.Character!)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: call it from the server; a client plays its own with `Axe.of(x).chop.Play()`\n"
+        }
+      ]
     }
   ]
 }
