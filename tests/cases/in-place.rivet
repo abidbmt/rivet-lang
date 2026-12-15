@@ -80,6 +80,27 @@ let row = 1
 grid[row][row + 1] *= 10
 print(grid)
 
+-- A struct's own operator, with the index worked out once.
+struct Coins {
+    count: int
+
+    fn +(self, other: Coins) -> Coins {
+        Coins(count: self.count + other.count)
+    }
+}
+
+let purses = [Coins(count: 1), Coins(count: 2)]
+var picks = 0
+
+fn pick() -> int {
+    picks += 1
+    2
+}
+
+purses[pick()] += Coins(count: 10)
+print(purses[2].count)
+print(picks)
+
 -- A place past the end stops, naming the line.
 let short = [1, 2]
 let past = 3

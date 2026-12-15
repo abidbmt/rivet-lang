@@ -124,12 +124,6 @@ impl Checker<'_> {
     /// A local the checker makes, which no Rivet name reaches.
     fn made_local(&mut self, name: &str, ty: TypeId, mutable: bool, span: Span) -> LocalId {
         let id = self.p.locals.len() as LocalId;
-        // On the shown value's line, but never at its place: `print(parts)`
-        // names the game's `parts`, not this one.
-        let span = Span {
-            start: span.start,
-            end: span.start,
-        };
         self.p.locals.push(Local {
             name: name.to_string(),
             ty,

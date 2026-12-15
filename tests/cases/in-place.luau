@@ -242,6 +242,25 @@ local _9 = grid[1] or rivet_past_end(grid, 1)
 if _9[2] == nil then rivet_past_end(_9, 2) end
 _9[2] *= 10
 print(rivet_show_list_int_(grid))
+
+local function Coins_add(self: {any}, other: {any})
+	return {count = self.count + other.count}
+end
+
+local purses: {any} = {{count = 1}, {count = 2}}
+local picks: number = 0
+
+local function pick()
+	picks += 1
+	return 2
+end
+
+local _10 = pick()
+local _11 = Coins_add(purses[_10] or rivet_past_end(purses, _10), {count = 10})
+if purses[_10] == nil then rivet_past_end(purses, _10) end
+purses[_10] = _11
+print(purses[2].count)
+print(picks)
 local short: {any} = {1, 2}
 if short[3] == nil then rivet_past_end(short, 3) end
 short[3] += 1

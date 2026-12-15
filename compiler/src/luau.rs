@@ -5300,25 +5300,22 @@ impl Writer<'_> {
     }
 
     /// `list[i] += v` or `map[k] += v`: the list or map and the index the
-    /// place names and the value reads again, as the checker made it.
+    /// place names and the value reads again, as the checker made it, in an
+    /// operator or a struct's operator method.
     fn index_compound(&self, place: &Place, value: TExprId) -> Option<(TExprId, TExprId)> {
-        let TExprKind::Binary(_, current, _) = &self.p.expr(value).kind else {
+        let (Place::ListIndex(o, k) | Place::Index(o, k)) = place else {
             return None;
         };
-        let read = match (place, &self.p.expr(*current).kind) {
-            (Place::ListIndex(..), _) => *current,
-            (Place::Index(..), TExprKind::Coalesce(r, _)) => *r,
-            _ => return None,
-        };
-        match (place, &self.p.expr(read).kind) {
-            (Place::ListIndex(o, k), TExprKind::ListIndex(p, q))
-            | (Place::Index(o, k), TExprKind::Index(p, q))
-                if o == p && k == q =>
+        let mut found = false;
+        self.p.each_expr(value, &mut |x| {
+            if let TExprKind::ListIndex(p, q) | TExprKind::Index(p, q) = &self.p.expr(x).kind
+                && p == o
+                && q == k
             {
-                Some((*o, *k))
+                found = true;
             }
-            _ => None,
-        }
+        });
+        found.then_some((*o, *k))
     }
 
     /// `list[i] += v` and `map[k] += v`, with the list or map and the index
@@ -5326,11 +5323,14 @@ impl Writer<'_> {
     /// Luau's `+=`, when nothing in `v` can change the list or the index; a
     /// map's missing entry is 0.
     fn assign_index_compound(&mut self, place: &Place, o: TExprId, k: TExprId, value: TExprId) {
-        let TExprKind::Binary(op, current, rhs) = self.p.expr(value).kind.clone() else {
-            unreachable!("a compound is a binary")
+        // An operator on numbers, or else a struct's operator method.
+        let binary = match &self.p.expr(value).kind {
+            TExprKind::Binary(op, current, rhs) => Some((*op, *current, *rhs)),
+            _ => None,
         };
         let list = matches!(place, Place::ListIndex(..));
-        let quiet = self.reads_only(rhs) && !self.needs_stmts(rhs);
+        let quiet =
+            binary.is_some_and(|(_, _, rhs)| self.reads_only(rhs) && !self.needs_stmts(rhs));
         let vs = self.values(&[o, k]);
         let mut it = vs.into_iter();
         let (ov, kv) = (it.next().unwrap(), it.next().unwrap());
@@ -5355,21 +5355,25 @@ impl Writer<'_> {
         let tested = !list
             || self.tested_place(o, k)
             || self.p.proven.in_range_set.contains(&k)
-            || (quiet && self.p.proven.in_range.contains(&current));
-        let luau_op = match op {
-            BinOp::Add => Some("+"),
-            BinOp::Sub => Some("-"),
-            BinOp::Mul => Some("*"),
-            BinOp::Div => Some("/"),
-            BinOp::FloorDiv => Some("//"),
-            BinOp::Mod => Some("%"),
-            BinOp::Pow => Some("^"),
-            _ => None,
-        };
+            || binary
+                .is_some_and(|(_, current, _)| quiet && self.p.proven.in_range.contains(&current));
+        let luau_op = binary.and_then(|(op, _, rhs)| {
+            let sign = match op {
+                BinOp::Add => "+",
+                BinOp::Sub => "-",
+                BinOp::Mul => "*",
+                BinOp::Div => "/",
+                BinOp::FloorDiv => "//",
+                BinOp::Mod => "%",
+                BinOp::Pow => "^",
+                _ => return None,
+            };
+            Some((sign, rhs))
+        });
         if list
             && quiet
             && !checked_division(self.p, value)
-            && let Some(sign) = luau_op
+            && let Some((sign, rhs)) = luau_op
         {
             if !tested {
                 self.line(&format!(
