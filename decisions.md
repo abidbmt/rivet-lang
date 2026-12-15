@@ -3655,6 +3655,28 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            record of what Rivet would write instead. The screens bench's four functions are called by its Luau harness,
            so they stay.
   undo:    easy: each file's own diff
+2026-12-15  Numbered releases for Windows, macOS and Linux, and the Rivet a game needs in its rivet.toml
+  before:  # one release, "latest", Windows only, no number; rivet --version names a commit
+           rivet update        -- moves to whatever "latest" holds
+  after:   # every merge to main is Rivet 0.2.<run>, with notes from its pull requests,
+           # and rivet-windows.zip, rivet-macos.zip and rivet-linux.zip
+           rivet --version     -- rivet 0.2.31, main at 7a935885bcd3
+           rivet update        -- moves to a newer number only
+
+           # rivet.toml
+           rivet = "0.2.31"
+  why:     plan step 15. Every toolchain research/product read ships numbered releases with notes and `--version` (P3, P4), and Cargo, npm and rokit let a project name the tool it needs (P5). The number is the release workflow's run, so it only grows and needs no commit to bump it; its notes are GitHub's list of the pull requests merged since the last release, so nobody writes them. The check sits where a game is read (`project::load_using`), before any code, so every command and the editor give the same one line, with what to run; a newer Rivet is taken as fine, since Rivet keeps old forms working or `rivet fmt` moves them. A rivet built by hand has no number and is taken as new enough, so working on the compiler never trips it. Each system's build runs `cargo test` on that system first (Windows needs LF checkouts and msys2's bison for the grammar test, macOS Homebrew's), then builds, checks the build, zips it with Luau's own release for that system and the extension packaged for it, and runs `setup` from the zip and `update` from the newest release.
+  undo:    medium: delete .github/workflows/release.yml and compiler/src/version.rs, and the version check in project.rs
+
+2026-12-15  One line installs Rivet, through the GitHub CLI while Rivet is private
+  before:  # download rivet-windows.zip from the release, unzip it, run rivet.exe setup in it
+  after:   # Windows, PowerShell
+           gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.ps1 | Out-String | Invoke-Expression
+
+           # macOS and Linux
+           gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
+  why:     plan step 15 and research/product P1: rokit, Instar and the rest install in one line. A private repository's files and releases need a sign-in, and the GitHub CLI is the one sign-in that reads both from one line on every system; `rivet update` takes over after it, with git's sign-in too. `install.ps1` and `install.sh` download `rivet-<os>.zip` with `gh release download` and run `rivet setup` from it, so the one line installs what the zip does: rivet, luau, the extension and the Studio plugin. Without gh they download from the public release address, so the same scripts serve once Rivet is public, behind `irm …/install.ps1 | iex` and `curl … | sh`. The release workflow runs the exact line on each system.
+  undo:    easy: delete install.ps1 and install.sh
 
 2026-12-15  A Studio plugin is a Rivet folder with `[plugin]` in its rivet.toml
   before:  -- Tidy.server.lua, Luau by hand, saved into Studio's plugins folder by hand
