@@ -1,0 +1,46 @@
+value struct Cell {
+    x: int
+    y: int
+}
+
+value struct Mark {
+    at: Cell
+    note: string?
+    size: number
+}
+
+let kept: [Cell] = []
+let marks: [Mark: int] = [:]
+
+for i in 1..200000 {
+    let cell = Cell(x: i % 1000, y: i // 1000)
+
+    if i % 997 == 0 {
+        kept.push(cell)
+        marks[Mark(at: cell, note: nil, size: i / 2)] = i
+    }
+}
+
+var same = 0
+var found = 0
+
+for cell in kept {
+    if cell == Cell(x: cell.x, y: cell.y) {
+        same += 1
+    }
+
+    let i = cell.y * 1000 + cell.x
+
+    if marks[Mark(at: Cell(x: cell.x, y: cell.y), note: nil, size: i / 2)] == i {
+        found += 1
+    }
+}
+
+print("{kept.len()} {same} {found}")
+
+let none = 0 / 0
+let odd = Mark(at: Cell(x: 1, y: 1), note: nil, size: none)
+print(odd == Mark(at: Cell(x: 1, y: 1), note: nil, size: none))
+print(odd == Mark(at: Cell(x: 1, y: 1), note: "", size: none))
+print(Mark(at: Cell(x: 1, y: 1), note: "", size: 0) == Mark(at: Cell(x: 1, y: 1), note: "", size: -0))
+print(Mark(at: Cell(x: 1, y: 1), note: nil, size: 2) != Mark(at: Cell(x: 1, y: 2), note: nil, size: 2))

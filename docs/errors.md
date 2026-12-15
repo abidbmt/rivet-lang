@@ -568,6 +568,23 @@ main.rivet:3:9: error[lifetime]: `break` can't leave a `defer`: it runs every li
 
 A `defer` block runs when its block ends, however it ends, to clean up. So it runs to its last line. See [lifetimes and cleanup](guides/lifetimes.md).
 
+```rivet,fails
+fn start_round() {
+    every(5) {
+        print("five seconds more")
+    }
+}
+```
+
+```text
+main.rivet:2:5: error[lifetime]: this repeat never ends, and these lines can run more than once: each run adds a repeat, and none is ever ended
+  2 |     every(5) {
+    |     ^^^^^^^^
+   help: say when it ends, as in `every(5) until arena { }`, or move it to the top level
+```
+
+An `every` runs until its `until` ends, and each call of `start_round` would start one more. Say what it lasts until, `every(5) until arena`, with an Instance or a `Lifetime`. At the top level it runs once, so it needs none.
+
 ## `side`: the server and the client
 
 ### `x` lives on the server, and this runs on the client

@@ -20,19 +20,66 @@ local function rivet_quote(text: string): string
 	return `"{escaped}"`
 end
 
-local rivet_pool_Money = setmetatable({}, {__mode = "v"})
+local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
 
-local function rivet_make_Money(v1: any): any
-	local key = string.pack("<d", v1 + 0)
-	local made = rivet_pool_Money[key]
+local rivet_value_up = setmetatable({}, {__mode = "k"})
+
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
+	end
+
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
+end
+
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end
+
+local rivet_pool_Money = setmetatable({}, rivet_value_weak)
+
+@native local function rivet_make_Money(v1: any): any
+	local made = rivet_pool_Money[v1]
 
 	if made == nil then
-		made = {coins = v1}
-		rivet_pool_Money[key] = made
+		made = rivet_value_find(rivet_pool_Money, {coins = v1}, v1)
 	end
 
 	return made
 end
+
+local Money_0 = rivet_make_Money(0)
 
 local function rivet_show_Money(value: {any})
 	return `Money(coins: {value.coins})`
@@ -142,7 +189,7 @@ local joined: {any} = Pair_add({left = "a", right = "b"}, {left = "c", right = "
 print(rivet_show_Pair_string(joined))
 
 @native local function total(prices: {any})
-	local sum: {any} = rivet_make_Money(0)
+	local sum: {any} = Money_0
 
 	for _, price: {any} in prices do
 		sum = Money_add(sum, price)

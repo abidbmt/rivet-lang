@@ -24,6 +24,10 @@ fn start_match(seconds: int) {
         print("time is up")
     }
 
+    every(10) until arena {
+        print("ten seconds more")
+    }
+
     spawn until arena {
         await task.wait(seconds)
         arena.Destroy()
@@ -31,7 +35,7 @@ fn start_match(seconds: int) {
 }
 ```
 
-Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
+Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. So must an `every`, which never ends by itself. A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
 
 Roblox tells Rivet of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
 
