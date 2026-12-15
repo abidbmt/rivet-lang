@@ -383,6 +383,37 @@ pub fn at_each_drop(item: Item, mine: Mine, seconds: number, also_at_drop: bool)
     }
 }
 
+-- Mines whose `Drop` is a model of drop points: every `seconds`, an ore
+-- at each, `offset` below it, with that point's thump, `apart` seconds
+-- after the last.
+pub fn at_each_point(item: Item, mine: Mine, seconds: number, apart: number, offset: Vector3) {
+    let points = item.Model.FindFirstChild("Drop") ?? return
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+
+        loop {
+            await task.wait(seconds)
+
+            for child in points.GetChildren() {
+                let point = child as? BasePart ?? continue
+
+                if producing(item) {
+                    drop_at(mine, item, point.CFrame - offset)
+
+                    if let thump = point.FindFirstChild("Thump") as? Sound {
+                        thump.Play()
+                    }
+                }
+
+                if apart > 0 {
+                    await task.wait(apart)
+                }
+            }
+        }
+    }
+}
+
 -- Hades' Fang: one ore at a time that swallows every other ore it meets,
 -- with its upgrades, for its worth and a fifth more.
 pub fn hades_fang(item: Item) {

@@ -32,6 +32,9 @@ before it requires the copy.
 | [furnaces.rivet](furnaces.rivet) | Every furnace, by its name in `Items` |
 | [odd_furnaces.rivet](odd_furnaces.rivet) | What the furnaces that sell in a way of their own do |
 | [movers.rivet](movers.rivet) | The teleporters, each sender linked to its receiver, and the Ore Replicator |
+| [gear.rivet](gear.rivet) | What players touch: the infusers, particle pads, tool stands, jump pads and security gates |
+| [lights.rivet](lights.rivet) | Every lamp, lit by night |
+| [gadgets.rivet](gadgets.rivet) | The rest of the machines: belts a script sets, gates, pulsers, base paints, refineries, zombies and show pieces |
 | [money.rivet](money.rivet) | Money as the game shows it, `$1.5k`, as the original's `MoneyLib.HandleMoney` |
 | [place/](place) | The rest, as the place holds it: the world, each child of a service a model file (binary `.rbxm` past 2 MB), and every script as Luau at its path |
 | [original/](original) | The license, its notice and the item credits, from the original repository |
@@ -96,6 +99,16 @@ they go to the player's `Points`. These slips of the originals are not copied:
 - Shortcake's teleporter set its lava's colour twice and its small lava's never; Rivet's gives the
   second colour to the small lava, as the other teleporters do.
 - Equinox removed from its list in a loop and skipped entries.
+
+The other 124 machine scripts are Rivet too, by kind: what players touch, the lamps, and the rest
+([the decision](../../decisions/2026-12-15-2100-miners-haven-machines-by-kind.md)). Side by side on
+a real server, 468 looks of their parts, lights, screens and ore matched, but for chance and timing.
+Three slips are not copied: Arcane Lightning's belt follows its charge at once, where the original's
+handler sat after an endless loop; the Iron Turret Wall takes its turret back, where the server
+called a function only a client answers; and a particle pad touched by a character with no root
+part goes on working. The Party Boombox has no music in its model, so it only bounces, as the
+original did. The Iron Turret Wall's turret is a HopperBin, which Roblox deprecated, so its client
+script stays Luau.
 
 Every other script is still the original Luau. Saving, bases, the market and the screens come
 next.

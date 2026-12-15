@@ -1,0 +1,1358 @@
+use gear.{credit}
+use money.{money}
+use ore.{new_ore}
+use rivet.hits.{player_of}
+use world.{Island, Item, Miner, Tycoon, owner_of, purse_of, remotes, storage}
+
+-- Starts what `item` does besides mining, upgrading and selling, if it
+-- does: a belt whose speed a script sets, a gate, a pulser, a base's paint,
+-- a refinery, a show piece, a zombie's pad, the update board or a turret.
+pub fn start_gadget(item: Item) {
+    match item.Name {
+        "Advanced Ore Scanner" | "Banana Split Upgrader" | "Ore Scanner" | "Three Years Upgrader" | "Twitch Scanner" => {
+            belt(item, item.Model.FindFirstChild("Conv"), |_| 10)
+        }
+        "Permafrost Refiner" => belt(item, item.Hitbox, |_| 10)
+        "Ore Cannon" | "Ore Collider" => belt(item, item.Model.FindFirstChild("ConvGround"), |_| 1000)
+        "Arcane Lightning" => arcane_belt(item)
+        "Industrial Ore Welder" => welder_belt(item)
+        "Controlled Gate" | "Haunted House Gate" | "Spooky Control Gate" => start_door(item)
+        "Drawbridge Gate" => start_drawbridge(item)
+        "Timed Ore Gate" => start_timed_gate(item)
+        "Reversible Conveyor" => start_reversible(item)
+        "Ore Nebula" => start_pulser(item, .Nebula)
+        "Ore Pulsar" => start_pulser(item, .Pulsar)
+        "Ore Quasar" => start_pulser(item, .Quasar)
+        "Ore Supernova" => start_pulser(item, .Supernova)
+        "Base Colorizer" => start_colorizer(item)
+        "Base Materializer" => start_materializer(item)
+        "Ore Painter" => start_painter(item)
+        "Steel Refinery" => start_refinery(item)
+        "Assembly Unit" => start_assembly(item)
+        "Party Boombox" => start_boombox(item)
+        "RBXDev Statue" => start_statue(item)
+        "The Final Upgrader" => start_rainbow_screens(item)
+        "Candycorn Zombie" | "Undead Santa" | "Zombie Clown" => start_zombies(item, "Zombie")
+        "Easter Bunny" => start_zombies(item, "Bunny")
+        "Update Board" => populate_board(item)
+        "Iron Turret Wall" => start_turret(item)
+        _ => {}
+    }
+
+    if item.Name == "Three Years Upgrader" {
+        start_seasons(item)
+    }
+}
+
+-- The base `item` is placed on.
+fn base_of(item: Item) -> Tycoon? {
+    item.Parent as? Tycoon
+}
+
+-- Whether `player` owns the base `item` is on.
+fn owns(player: Player, item: Item) -> bool {
+    let base = base_of(item) ?? return false
+    player.Name == base.Owner.Value
+}
+
+-- Whether `player` is at the base `item` is on.
+fn at_base(player: Player, item: Item) -> bool {
+    let miner = player as? Miner ?? return false
+    let base = base_of(item) ?? return false
+    miner.ActiveTycoon?.Value == base
+}
+
+-- The folder of the ore of the base `item` is on.
+fn ore_folder(item: Item) -> Instance? {
+    let island = workspace as? Island ?? return nil
+    island.DroppedParts.FindFirstChild(base_of(item)?.Name ?? return nil)
+}
+
+-- A belt: `part` carries what is on it at the speed `speed` gives, set as
+-- it is placed and every 10 seconds after.
+fn belt(item: Item, part: Instance?, speed: fn(BasePart) -> number) {
+    let conveyor = part as? BasePart ?? return
+
+    spawn until item {
+        for _ in 1..3 {
+            conveyor.AssemblyLinearVelocity = conveyor.CFrame.LookVector * speed(conveyor)
+            await task.wait(0.1)
+        }
+
+        loop {
+            await task.wait(10)
+            conveyor.AssemblyLinearVelocity = conveyor.CFrame.LookVector * speed(conveyor)
+        }
+    }
+}
+
+-- Arcane Lightning's belt runs faster the more it is charged.
+fn arcane_belt(item: Item) {
+    let charge = item.Model.FindFirstChild("Charge") as? IntValue ?? return
+    let conveyor = item.Model.FindFirstChild("Conv") as? BasePart ?? return
+    belt(item, conveyor, |_| 1 + charge.Value)
+
+    on charge.Changed until item {
+        conveyor.AssemblyLinearVelocity = conveyor.CFrame.LookVector * (1 + charge.Value)
+    }
+}
+
+-- The Industrial Ore Welder's belt runs fast and smooth while it holds
+-- ore, and slow and wooden while it is empty.
+fn welder_belt(item: Item) {
+    let count = item.Model.FindFirstChild("Count") as? IntValue ?? return
+
+    belt(item, item.Model.FindFirstChild("Conv"), |conveyor| {
+        if count.Value > 0 {
+            conveyor.Material = .SmoothPlastic
+            40
+        } else {
+            conveyor.Material = .Wood
+            8
+        }
+    })
+}
+
+-- A gate its owner opens by walking onto its green part and closes by
+-- walking onto its red one: the door slides up or down 6 studs. It opens
+-- only for the owner who was in the game when it was placed.
+fn start_door(item: Item) {
+    let owner = owner_of(base_of(item) ?? return) ?? return
+    let open = item.Model.FindFirstChild("Open") as? BasePart ?? return
+    let close = item.Model.FindFirstChild("Close") as? BasePart ?? return
+    let door = item.Model.FindFirstChild("Door") as? BasePart ?? return
+    var opened = false
+    var busy = false
+
+    let slide = |up: bool, hit: BasePart| {
+        if opened == up or busy {
+            return
+        }
+
+        if player_of(hit) != owner {
+            return
+        }
+
+        busy = true
+        open.BrickColor = BrickColor.new("Black")
+        close.BrickColor = BrickColor.new("Black")
+        let step = if up { Vector3(0, 0.3, 0) } else { Vector3(0, -0.3, 0) }
+
+        spawn {
+            for _ in 1..20 {
+                door.CFrame += step
+                await task.wait()
+            }
+
+            opened = up
+            await task.wait(0.5)
+            open.BrickColor = BrickColor.new("Lime green")
+            close.BrickColor = BrickColor.new("Really red")
+            busy = false
+        }
+    }
+
+    on open.Touched until item |hit| {
+        slide(true, hit)
+    }
+
+    on close.Touched until item |hit| {
+        slide(false, hit)
+    }
+}
+
+-- The Drawbridge Gate: its owner walks onto its button to lower the bridge
+-- or raise it, a second apart.
+fn start_drawbridge(item: Item) {
+    let button = item.Model.FindFirstChild("Button") as? BasePart ?? return
+    let lowered = item.Model.FindFirstChild("Open") ?? return
+    let raised = item.Model.FindFirstChild("Closed") ?? return
+    var busy = false
+
+    show_parts(lowered, false)
+    show_parts(raised, true)
+    button.BrickColor = BrickColor.new("Really red")
+
+    on button.Touched until item |hit| {
+        if busy {
+            return
+        }
+
+        let player = player_of(hit) ?? return
+
+        if not owns(player, item) {
+            return
+        }
+
+        let down = button.BrickColor == BrickColor.new("Really red")
+
+        if not down and button.BrickColor != BrickColor.new("Lime green") {
+            return
+        }
+
+        busy = true
+        button.BrickColor = BrickColor.new("Really black")
+        show_parts(lowered, down)
+        show_parts(raised, not down)
+        await task.wait(1)
+        let color = if down { "Lime green" } else { "Really red" }
+        button.BrickColor = BrickColor.new(color)
+        busy = false
+    }
+}
+
+-- Each part in `group` shows and stops what touches it, or neither.
+fn show_parts(group: Instance, shown: bool) {
+    for child in group.GetChildren() {
+        let part = child as? BasePart ?? continue
+        part.Transparency = if shown { 0 } else { 1 }
+        part.CanCollide = shown
+    }
+}
+
+-- The Timed Ore Gate opens for 2 seconds, then stays shut for its timer,
+-- which its owner sets from 2 to 120 seconds with its two buttons.
+fn start_timed_gate(item: Item) {
+    let timer = item.Model.FindFirstChild("Timer") as? NumberValue ?? return
+    let open = item.Model.FindFirstChild("Open") as? BasePart ?? return
+    let closed = item.Model.FindFirstChild("Closed") as? BasePart ?? return
+    let label = item.Model.FindFirstChild("Number")?.FindFirstChild("SurfaceGui")?.FindFirstChild("Number") as? TextLabel
+
+    on timer.Changed until item {
+        if let label = label {
+            label.Text = "{timer.Value}"
+        }
+    }
+
+    spawn until item {
+        loop {
+            open.Transparency = 0
+            open.CanCollide = true
+            closed.CanCollide = false
+            closed.Transparency = 1
+            await task.wait(2)
+            open.Transparency = 1
+            open.CanCollide = false
+            closed.CanCollide = true
+            closed.Transparency = 0
+            await task.wait(timer.Value)
+        }
+    }
+}
+
+-- The Reversible Conveyor runs forward until its owner clicks it, then
+-- back, and so on, half a second apart.
+fn start_reversible(item: Item) {
+    after(0.3) until item {
+        let conveyor = item.Model.FindFirstChild("Conv") as? BasePart ?? return
+        conveyor.AssemblyLinearVelocity = conveyor.CFrame.LookVector * 10
+    }
+}
+
+-- Each base's machines that rest after a click.
+let resting: Set[Item] = Set([])
+
+-- The Ore Gate shuts when its button is clicked and opens when its open
+-- part is.
+fn ore_gate(item: Item, part: BasePart) {
+    let gate = item.Model.FindFirstChild("Gate") as? BasePart ?? return
+    let shut = part.Name == "Button"
+
+    if not shut and part.Name != "Open" {
+        return
+    }
+
+    if let light = gate.FindFirstChild("PointLight") as? PointLight {
+        light.Enabled = shut
+    }
+
+    gate.Transparency = if shut { 0.5 } else { 0.9 }
+    gate.CanCollide = shut
+}
+
+-- The Timed Ore Gate's timer goes up a second or down one, from 2 to 120.
+fn set_timer(item: Item, part: BasePart) {
+    let timer = item.Model.FindFirstChild("Timer") as? NumberValue ?? return
+
+    let step = match part.Name {
+        "ButtonDown" => -1
+        "Button" => 1
+        _ => 0
+    }
+
+    timer.Value = math.clamp(timer.Value + step, 2, 120)
+}
+
+-- The Reversible Conveyor turns round.
+fn reverse(item: Item) {
+    if resting.has(item) {
+        return
+    }
+
+    let forward = item.Model.FindFirstChild("Forward") as? BasePart ?? return
+    let backward = item.Model.FindFirstChild("Backward") as? BasePart ?? return
+    let fore = item.Model.FindFirstChild("Fore") as? BasePart ?? return
+    let back = item.Model.FindFirstChild("Back") as? BasePart ?? return
+    let conveyor = item.Model.FindFirstChild("Conv") as? BasePart ?? return
+    let ahead = forward.FindFirstChild("Light") as? PointLight ?? return
+    let behind = backward.FindFirstChild("Light") as? PointLight ?? return
+    resting.add(item)
+    let backwards = ahead.Enabled
+    ahead.Enabled = not backwards
+    behind.Enabled = backwards
+
+    if backwards {
+        forward.BrickColor = BrickColor.new("Cocoa")
+        backward.BrickColor = BrickColor.new("Really blue")
+    } else {
+        forward.BrickColor = BrickColor.new("Really red")
+        backward.BrickColor = BrickColor.new("Dark blue")
+    }
+
+    fore.Transparency = if backwards { 0.95 } else { 0.85 }
+    back.Transparency = if backwards { 0.85 } else { 0.95 }
+    conveyor.AssemblyLinearVelocity = conveyor.CFrame.LookVector * (if backwards { -10 } else { 10 })
+    await task.wait(0.5)
+    resting.remove(item)
+}
+
+-- What a pulser does to its base's ore when its owner pulses: the Nebula
+-- sends it to its receiver, or burns it all; the Pulsar and Quasar turn
+-- Gargantium ore and burn the rest, the Quasar hurting other teams nearby;
+-- the Supernova multiplies every ore once.
+enum Pulser {
+    Nebula
+    Pulsar
+    Quasar
+    Supernova
+
+    -- How long it rests after a pulse, in seconds.
+    fn rest(self) -> number {
+        match self {
+            Nebula | Supernova => 60
+            Pulsar => 30
+            Quasar => 0.5
+        }
+    }
+}
+
+-- A pulser bobs on its stand, and pulses when a player at its base asks.
+fn start_pulser(item: Item, pulser: Pulser) {
+    let pulse = item.Model.FindFirstChild("Pulse") as? Model ?? return
+    let core = pulse.FindFirstChild("PulseCore") as? BasePart ?? return
+    pulse.PrimaryPart = core
+
+    on remotes.Pulse.OnServerEvent until item |who| {
+        if not at_base(who, item) or resting.has(item) {
+            return
+        }
+
+        resting.add(item)
+        fire_pulse(item, pulser, who, core)
+        await fade(pulse, 0.1)
+
+        after(pulser.rest()) until item {
+            await fade(pulse, -0.1)
+            resting.remove(item)
+        }
+    }
+
+    spawn until item {
+        loop {
+            for (frames, rise) in [(30, 0.014), (60, -0.014), (30, 0.014)] {
+                for _ in 1..frames {
+                    pulse.PivotTo(core.CFrame + Vector3(0, rise, 0))
+                    await task.wait()
+                }
+            }
+        }
+    }
+}
+
+-- Every part of a pulser's pulse grows `step` clearer, eight times, a
+-- frame a part.
+fn fade(pulse: Model, step: number) {
+    for _ in 1..8 {
+        for child in pulse.GetChildren() {
+            let part = child as? BasePart ?? continue
+            part.Transparency += step
+            await task.wait()
+        }
+    }
+}
+
+-- What a pulse does to the base's ore.
+fn fire_pulse(item: Item, pulser: Pulser, who: Player, core: BasePart) {
+    let folder = ore_folder(item) ?? return
+    let sound = core.FindFirstChild("Sound") as? Sound
+
+    match pulser {
+        Nebula => {
+            let base = base_of(item) ?? return
+            let receiver = base.FindFirstChild("Nebula Receiver")?.FindFirstChild("Model")?.FindFirstChild("TargetPad") as? BasePart
+
+            if let pad = receiver {
+                if let teleport = core.FindFirstChild("Teleport") as? Sound {
+                    teleport.Play()
+                }
+
+                for child in folder.GetChildren() {
+                    let ore = child as? BasePart ?? continue
+                    ore.Position = pad.Position + Vector3(math.random(-2, 2), math.random(3, 7), math.random(-2, 2))
+                }
+            } else {
+                folder.ClearAllChildren()
+                Explosion(BlastPressure: 0, Position: core.Position, Parent: core)
+                sound?.Play()
+            }
+        }
+        Pulsar | Quasar => {
+            let quasar = pulser == .Quasar
+
+            for child in folder.GetChildren() {
+                let ore = child as? BasePart ?? continue
+
+                if not CollectionService.HasTag(ore, "Gargantium") {
+                    ore.Destroy()
+                    continue
+                }
+
+                CollectionService.RemoveTag(ore, "Gargantium")
+                ore.Color = if quasar { Color3.fromRGB(71, 255, 169) } else { Color3.fromRGB(213, 115, 61) }
+
+                if let cash = ore.FindFirstChild("Cash") as? NumberValue {
+                    cash.Value *= if quasar { 100 } else { 50 }
+                    ore.Reflectance += 0.1
+                }
+            }
+
+            let blast = Explosion(
+                BlastPressure: if quasar { 6000 } else { 0 },
+                Position: core.Position,
+            )
+
+            if quasar {
+                blast.DestroyJointRadiusPercent = 0
+                blast.BlastRadius = 25
+
+                on blast.Hit |hit, _| {
+                    let human = hit.Parent?.FindFirstChild("Humanoid") as? Humanoid ?? return
+                    let player = player_of(hit) ?? return
+
+                    if player.TeamColor != who.TeamColor {
+                        human.TakeDamage(10)
+                        credit(human, who, 0.2)
+                    }
+                }
+            }
+
+            blast.Parent = core
+            sound?.Play()
+        }
+        Supernova => {
+            let tag = core.FindFirstChild("Supernova") ?? return
+            sound?.Play()
+
+            for child in folder.GetChildren() {
+                let ore = child as? BasePart ?? continue
+                let cash = ore.FindFirstChild("Cash") as? NumberValue ?? continue
+
+                if ore.FindFirstChild("Supernova") != nil {
+                    continue
+                }
+
+                if CollectionService.HasTag(ore, "Gargantium") {
+                    CollectionService.RemoveTag(ore, "Gargantium")
+                    ore.Color = Color3.fromRGB(100, 42, 230)
+                    cash.Value = math.ceil(cash.Value * 5000)
+                    ore.Reflectance += 0.5
+                } else {
+                    cash.Value = math.ceil(cash.Value * 500)
+                    ore.Reflectance += 0.15
+                }
+
+                if let copy = tag.Clone() {
+                    copy.Parent = ore
+                }
+            }
+        }
+    }
+}
+
+-- The color a Base Colorizer keeps, as the original saves it.
+fn color_text(color: Color3) -> string {
+    HttpService.JSONEncode(["r": color.R, "g": color.G, "b": color.B])
+}
+
+-- The Base Colorizer paints its base the color kept in its `Special`, and
+-- its bulbs with it; a player at the base clicks a swatch to pick one.
+fn start_colorizer(item: Item) {
+    let base = base_of(item)?.Base ?? return
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+
+    let paint = || {
+        if special.Value == "" {
+            special.Value = color_text(base.Color)
+        }
+
+        let kept = HttpService.JSONDecode(special.Value) as? [string: any] ?? return
+        let part = |key: string| kept[key] as? number ?? 0
+        base.Color = Color3(part("r"), part("g"), part("b"))
+
+        for child in item.Model.GetChildren() {
+            let bulb = child as? BasePart ?? continue
+
+            if bulb.Name == "Bulb" {
+                bulb.Color = base.Color
+            }
+        }
+    }
+
+    on special.Changed until item {
+        paint()
+    }
+
+    paint()
+
+    on base.GetPropertyChangedSignal("Color") until item {
+        special.Value = color_text(base.Color)
+    }
+}
+
+-- The Base Colorizer keeps the swatch's color.
+fn colorize(item: Item, swatch: BasePart) {
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+    special.Value = color_text(swatch.Color)
+}
+
+-- Every material a part can be, to find one by its name.
+let materials: [Enum.Material] = [
+    .Plastic,
+    .SmoothPlastic,
+    .Neon,
+    .Wood,
+    .WoodPlanks,
+    .Marble,
+    .Basalt,
+    .Slate,
+    .CrackedLava,
+    .Concrete,
+    .Limestone,
+    .Granite,
+    .Pavement,
+    .Brick,
+    .Pebble,
+    .Cobblestone,
+    .Rock,
+    .Sandstone,
+    .CorrodedMetal,
+    .DiamondPlate,
+    .Foil,
+    .Metal,
+    .Grass,
+    .LeafyGrass,
+    .Sand,
+    .Fabric,
+    .Snow,
+    .Mud,
+    .Ground,
+    .Asphalt,
+    .Salt,
+    .Ice,
+    .Glacier,
+    .Glass,
+    .ForceField,
+    .Air,
+    .Water,
+    .Cardboard,
+    .Carpet,
+    .CeramicTiles,
+    .ClayRoofTiles,
+    .RoofShingles,
+    .Leather,
+    .Plaster,
+    .Rubber,
+]
+
+-- A material's name, as the original saves it: `"Plastic"`.
+fn material_name(material: Enum.Material) -> string {
+    string.sub("{material}", 15)
+}
+
+-- The material named `name`, if there is one.
+fn material_named(name: string) -> Enum.Material? {
+    for material in materials {
+        if material_name(material) == name {
+            return material
+        }
+    }
+
+    nil
+}
+
+-- The Base Materializer makes its base the material kept in its `Special`,
+-- shown on its rock; its buttons take the base's color.
+fn start_materializer(item: Item) {
+    let base = base_of(item)?.Base ?? return
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+
+    let set = || {
+        if special.Value == "" {
+            special.Value = material_name(base.Material)
+        }
+
+        for child in item.Model.GetChildren() {
+            let part = child as? BasePart ?? continue
+
+            if part.Name == "Button" or part.Name == "Rock" {
+                part.Color = base.Color
+            }
+        }
+
+        let material = material_named(special.Value) ?? return
+        base.Material = material
+        let rock = item.Model.FindFirstChild("Rock") as? BasePart ?? return
+        rock.Material = material
+    }
+
+    on special.Changed until item {
+        set()
+    }
+
+    on base.GetPropertyChangedSignal("Color") until item {
+        set()
+    }
+
+    on base.GetPropertyChangedSignal("Material") until item {
+        special.Value = material_name(base.Material)
+    }
+
+    set()
+}
+
+-- A click on a Base Materializer's button: a player at the base keeps its
+-- material, and the button goes dark; anyone else's goes red. It takes
+-- the base's color again a fifth of a second later.
+fn materialize(who: Player, item: Item, button: BasePart) {
+    let base = base_of(item)?.Base ?? return
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+
+    after(0.2) {
+        button.Color = base.Color
+    }
+
+    if at_base(who, item) {
+        special.Value = material_name(button.Material)
+        button.Color = Color3(0.1, 0.1, 0.1)
+    } else {
+        button.Color = Color3(1, 0.2, 0.2)
+    }
+}
+
+-- The Ore Painter paints each ore that touches it the color of the button
+-- named in its `Special`, and shows it on its color parts.
+fn start_painter(item: Item) {
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+    let upgrade = item.Model.FindFirstChild("Upgrade") as? BasePart ?? return
+    var color = Color3(1, 1, 1)
+
+    let set = || {
+        let button = item.Model.FindFirstChild(special.Value) as? BasePart ?? return
+        color = button.Color
+
+        for child in item.Model.GetChildren() {
+            let part = child as? BasePart ?? continue
+
+            if part.Name != "Color" {
+                continue
+            }
+
+            part.Color = color
+
+            if let emitter = part.FindFirstChild("Emitt") as? ParticleEmitter {
+                emitter.Color = ColorSequence.new(color)
+            }
+        }
+    }
+
+    on special.Changed until item {
+        set()
+    }
+
+    set()
+
+    on upgrade.Touched until item |hit| {
+        hit.Color = color
+    }
+}
+
+-- The Ore Painter keeps the button clicked.
+fn pick_paint(item: Item, button: BasePart) {
+    let special = item.FindFirstChild("Special") as? StringValue ?? return
+    special.Value = button.Name
+}
+
+-- How many grey ores each Steel Refinery holds.
+let steel: [Item: int] = [:]
+
+-- The Steel Refinery takes in grey ore and counts it; its owner's clicks
+-- give each back as steel ore, or, in the event, as event steel.
+fn start_refinery(item: Item) {
+    let absorb = item.Model.FindFirstChild("Absorb") as? BasePart ?? return
+
+    on absorb.Touched until item |hit| {
+        if hit.FindFirstChild("Cash") == nil or hit.BrickColor != BrickColor.new("Medium stone grey") {
+            return
+        }
+
+        hit.Destroy()
+        steel[item] += 1
+        show_steel(item)
+    }
+}
+
+-- The refinery's screen shows how many it holds.
+fn show_steel(item: Item) {
+    let screen = item.Model.FindFirstChild("Screen")?.FindFirstChild("SurfaceGui")?.FindFirstChild("TextLabel") as? TextLabel ?? return
+    screen.Text = "{steel[item] ?? 0}"
+}
+
+-- A click on the Steel Refinery by its owner gives back one it holds.
+fn refine(who: Player, item: Item) {
+    let owner = who as? Miner ?? return
+    let button = item.Model.FindFirstChild("Button") as? BasePart ?? return
+
+    if not owns(owner, item) or resting.has(item) {
+        return
+    }
+
+    if (steel[item] ?? 0) > 0 {
+        steel[item] -= 1
+        show_steel(item)
+
+        if owner.EventStage?.Value == 1 {
+            award_steel(owner, button)
+        } else if let ore = new_ore(item, item.Name) {
+            ore.Cash.Value = 500
+            ore.BrickColor = BrickColor.new("Dark stone grey")
+
+            if let back = item.Model.FindFirstChild("Return") as? BasePart {
+                ore.CFrame = back.CFrame
+            }
+        }
+    }
+
+    resting.add(item)
+    let light = button.FindFirstChild("PointLight") as? PointLight
+    button.BrickColor = BrickColor.new("Black")
+
+    if let light = light {
+        light.Enabled = false
+    }
+
+    await task.wait(0.2)
+    resting.remove(item)
+    button.BrickColor = BrickColor.new("Lime green")
+
+    if let light = light {
+        light.Enabled = true
+    }
+}
+
+-- One more event steel for `owner`, up to the 50 the Innovator takes.
+fn award_steel(owner: Miner, button: BasePart) {
+    let held = owner.EventSteel ?? return
+    held.Value += 1
+
+    if held.Value > 50 {
+        storage.Currency.Fire(owner, button, "Inventory Full", Color3(0.4, 0.4, 0.4), 1, 373341604)
+        return
+    }
+
+    storage.Currency.Fire(owner, button, "+1 Steel ({held.Value}/50)", Color3(0.7, 0.7, 0.7), 1, 373341604)
+
+    if held.Value == 50 {
+        remotes.Hint.FireClient(owner, "Visit the Innovator to claim your reward!")
+    }
+}
+
+-- How many shiny Hyper ores each Assembly Unit holds, and their worth.
+let assembled: [Item: (int, number)] = [:]
+
+-- The Assembly Unit takes in its base's ore, keeping each shiny Hyper ore
+-- at ten times its worth; at 150 its fuse lights, and a click pays it all.
+fn start_assembly(item: Item) {
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return
+
+    on lava.Touched until item |hit| {
+        let cash = hit.FindFirstChild("Cash") as? NumberValue ?? return
+
+        if hit.Parent == nil or hit.Parent != ore_folder(item) {
+            return
+        }
+
+        if hit.FindFirstChild("Hyper") != nil and hit.Reflectance > 0 {
+            gather(item, lava, hit, cash.Value)
+        }
+
+        hit.Destroy()
+    }
+}
+
+-- One more Hyper ore in the Assembly Unit.
+fn gather(item: Item, lava: BasePart, ore: BasePart, worth: number) {
+    let fuse = item.Model.FindFirstChild("Fuse") as? BasePart ?? return
+    var (count, amount) = assembled[item] ?? (0, 0)
+    count += 1
+    amount += worth * 10
+
+    if count >= 150 {
+        fuse.Transparency = 0
+        ClickDetector(Parent: fuse)
+
+        if let kept = fuse.FindFirstChild("Worth") as? NumberValue {
+            kept.Value = amount
+        }
+
+        for child in fuse.GetChildren() {
+            if let fire = child as? Fire {
+                fire.Enabled = true
+            } else if let light = child as? PointLight {
+                light.Enabled = true
+            } else if let sound = child as? Sound {
+                sound.Play()
+            }
+        }
+
+        count = 0
+        amount = 0
+    }
+
+    assembled[item] = (count, amount)
+
+    if let mesh = lava.FindFirstChild("Mesh") as? DataModelMesh {
+        mesh.Scale = Vector3(0.95, count / 15, 0.95)
+    }
+
+    lava.Transparency = 1 - count / 150
+    drip(item, ore.CFrame)
+}
+
+-- A drip where an ore fell into the Assembly Unit.
+fn drip(item: Item, at: CFrame) {
+    let part = Part(
+        Size: Vector3(1, 1, 1),
+        Transparency: 1,
+        CanCollide: false,
+        Name: "DripPart",
+    )
+
+    let sound = item.Model.FindFirstChild("Drip")?.Clone() as? Sound
+    let boom = item.Model.FindFirstChild("Boom")?.Clone() as? ParticleEmitter
+
+    if let sound = sound {
+        sound.Parent = part
+        sound.PlaybackSpeed = math.random(90, 110) / 100
+        sound.Volume = math.random(20, 40) / 100
+    }
+
+    if let boom = boom {
+        boom.Parent = part
+    }
+
+    part.Parent = item.Model
+    part.CFrame = at
+
+    spawn {
+        if let boom = boom {
+            boom.Enabled = true
+        }
+
+        sound?.Play()
+        await task.wait(0.1)
+
+        if let boom = boom {
+            boom.Enabled = false
+        }
+
+        await task.wait(0.6)
+        part.Destroy()
+    }
+}
+
+-- A click on the Assembly Unit's lit fuse pays its worth to the base's
+-- owner, with a badge.
+fn assemble(item: Item, fuse: BasePart) {
+    if fuse.Name != "Fuse" or resting.has(item) {
+        return
+    }
+
+    let detector = fuse.FindFirstChild("ClickDetector") ?? return
+    let owner = owner_of(base_of(item) ?? return) ?? return
+    let kept = fuse.FindFirstChild("Worth") as? NumberValue ?? return
+    resting.add(item)
+
+    for child in fuse.GetChildren() {
+        if let fire = child as? Fire {
+            fire.Enabled = false
+        } else if let light = child as? PointLight {
+            light.Enabled = false
+        }
+    }
+
+    detector.Destroy()
+
+    if let purse = purse_of(owner) {
+        purse.Value += kept.Value
+        storage.Currency.Fire(owner, fuse, "+{money(kept.Value)}", Color3(1, 1, 1), 1, 298181829)
+    }
+
+    let _ = catch await BadgeService.AwardBadgeAsync(owner.User, 685906217)
+    kept.Value = 0
+    fuse.Transparency = 0.9
+    await task.wait(0.5)
+    resting.remove(item)
+}
+
+-- The Party Boombox bounces and flashes a new color every fifth beat.
+fn start_boombox(item: Item) {
+    let disco = item.Model.FindFirstChild("Disco") as? BasePart ?? return
+    let speakers = item.Model.GetChildren().filter(|child| child.Name == "BoomBox" or child.Name == "BoomBox2")
+
+    after(2) until item {
+        spawn until item {
+            var beats = 0
+
+            loop {
+                await task.wait(math.random(1, 10) / 40)
+                stretch(speakers, 0.9)
+                await task.wait(math.random(1, 10) / 40)
+                beats += 1
+
+                if beats >= 5 {
+                    let color = BrickColor.random()
+                    disco.BrickColor = color
+
+                    if let light = disco.FindFirstChild("PointLight") as? PointLight {
+                        light.Color = color.Color
+                    }
+
+                    beats = 0
+                }
+
+                stretch(speakers, 1.3)
+            }
+        }
+    }
+}
+
+-- Each speaker's mesh is `height` tall.
+fn stretch(speakers: [Instance], height: number) {
+    for speaker in speakers {
+        if let mesh = speaker.FindFirstChild("Mesh") as? SpecialMesh {
+            mesh.Scale = Vector3(1, height, 1)
+        }
+    }
+}
+
+-- The RBXDev Statue's logo turns a degree each frame.
+fn start_statue(item: Item) {
+    let logo = item.Model.FindFirstChild("Logo") as? Model ?? return
+
+    on RunService.Heartbeat until item {
+        logo.PivotTo(logo.GetPivot() * CFrame.Angles(0, math.rad(1), 0))
+    }
+}
+
+-- The Final Upgrader's screens cycle through every hue, a step a frame.
+fn start_rainbow_screens(item: Item) {
+    let screens = item.Model.FindFirstChild("DO NOT UPGROUP") ?? return
+
+    spawn until item {
+        loop {
+            for i in 1..255 {
+                await task.wait()
+
+                for child in screens.GetChildren() {
+                    for gui in child.GetChildren() {
+                        if not (gui is SurfaceGui) {
+                            continue
+                        }
+
+                        if let frame = gui.FindFirstChild("Frame") as? Frame {
+                            frame.BackgroundColor3 = Color3.fromHSV(i / 255, 0.5, 0.5)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+-- The Three Years Upgrader's light fades through the rainbow, a color
+-- every 6 seconds, each fade 9 seconds long.
+fn start_seasons(item: Item) {
+    let light = item.Model.FindFirstChild("Light")?.FindFirstChild("PointLight") as? PointLight ?? return
+    let fade = TweenInfo.new(9, Enum.EasingStyle.Sine)
+
+    let colors = [
+        Color3.fromRGB(255, 0, 0),
+        Color3.fromRGB(255, 122, 0),
+        Color3.fromRGB(255, 255, 0),
+        Color3.fromRGB(0, 255, 0),
+        Color3.fromRGB(0, 0, 255),
+        Color3.fromRGB(200, 0, 255),
+        Color3.fromRGB(255, 0, 255),
+    ]
+
+    spawn until item {
+        loop {
+            for color in colors {
+                TweenService.Create(light, fade, ["Color": color])?.Play()
+                await task.wait(6)
+            }
+        }
+    }
+}
+
+-- A zombie's pad keeps one zombie, named `name`, on it: when it dies,
+-- another rises 3 to 32 seconds later.
+fn start_zombies(item: Item, name: string) {
+    let first = item.Model.FindFirstChild(name) as? Model ?? return
+    let backup = first.Clone() ?? return
+    rise(item, first, backup, name)
+}
+
+-- `zombie` hunts until it dies; then it goes, and another rises.
+fn rise(item: Item, zombie: Model, backup: Model, name: string) {
+    let human = zombie.FindFirstChild("Humanoid") as? Humanoid ?? return
+    hunt(item, zombie, human)
+
+    on human.Died until zombie {
+        await task.wait(2)
+        zombie.Destroy()
+        await task.wait(math.random(1, 30))
+
+        for child in item.Model.GetChildren() {
+            if child.Name == name {
+                child.Destroy()
+            }
+        }
+
+        let next = backup.Clone() ?? return
+        next.Parent = item.Model
+        rise(item, next, backup, name)
+    }
+}
+
+-- A zombie's mind: it heals 5 a beat, and chases a player near its pad
+-- who isn't at its owner's base, biting and taking a limb; with nobody to
+-- chase it goes back to its pad. With no owner in the game it bites only
+-- what isn't a player.
+fn hunt(item: Item, zombie: Model, human: Humanoid) {
+    let base = base_of(item) ?? return
+    let owner = owner_of(base) as? Miner
+    let pad = item.Model.FindFirstChild("Pad") as? BasePart ?? return
+    let torso = zombie.FindFirstChild("Torso") as? BasePart ?? return
+    let head = zombie.FindFirstChild("Head")
+    var biting = false
+
+    let spared = |player: Player| {
+        let miner = player as? Miner ?? return true
+        let keeper = owner ?? return true
+        player == keeper or miner.ActiveTycoon?.Value == keeper.PlayerTycoon?.Value
+    }
+
+    let bite = |part: BasePart| {
+        let body = part.Parent ?? return
+        let victim = body.FindFirstChild("Humanoid") as? Humanoid ?? return
+        let player = player_of(part)
+
+        if let player = player {
+            if spared(player) {
+                return
+            }
+        } else if part.IsDescendantOf(base) {
+            return
+        }
+
+        if biting {
+            return
+        }
+
+        biting = true
+
+        spawn {
+            if let sound = head?.FindFirstChild("Hit") as? Sound {
+                sound.Play()
+            }
+
+            victim.TakeDamage(30)
+
+            if let owner = owner {
+                credit(victim, owner, 1)
+            }
+
+            if let player = player {
+                if player.FindFirstChild("Bitten") == nil {
+                    await storage.AwardBadge.Invoke(player, 264703739)
+                }
+            }
+
+            if body.FindFirstChild("ForceField") == nil {
+                victim.WalkSpeed *= 0.7
+
+                for limb in ["Left Leg", "Right Leg", "Left Arm", "Right Arm"] {
+                    if let part = body.FindFirstChild(limb) {
+                        part.Destroy()
+                        break
+                    }
+                }
+            }
+
+            await task.wait(1)
+            biting = false
+        }
+    }
+
+    for limb in ["ArmA", "ArmB", "Left Leg", "Right Leg"] {
+        let part = zombie.FindFirstChild(limb) as? BasePart ?? continue
+
+        on part.Touched until zombie |hit| {
+            bite(hit)
+        }
+    }
+
+    on torso.Touched until zombie |hit| {
+        if not hit.IsDescendantOf(item.Model) {
+            human.Jump = true
+        }
+    }
+
+    spawn until zombie {
+        if let respawn = head?.FindFirstChild("Respawn") as? Sound {
+            respawn.Play()
+        }
+
+        await task.wait(1)
+        var idle = true
+
+        loop {
+            human.Health = math.min(human.Health + 5, human.MaxHealth)
+            let target = prey(torso, pad, spared)
+
+            if let target = target {
+                if idle {
+                    if let growl = head?.FindFirstChild("Growl") as? Sound {
+                        growl.PlaybackSpeed = math.random(90, 110) / 100
+                        growl.Play()
+                    }
+                }
+
+                idle = false
+                human.MoveTo(target.Position, target)
+            } else {
+                idle = true
+                human.MoveTo(pad.Position, pad)
+            }
+
+            await task.wait(if idle { 2 } else { 6 })
+        }
+    }
+}
+
+-- The player a zombie chases: the last one, in the server's order, within
+-- 75 studs of it and 90 of its pad, alive and not spared.
+fn prey(torso: BasePart, pad: BasePart, spared: fn(Player) -> bool) -> BasePart? {
+    var target: BasePart? = nil
+
+    for player in Players.playing {
+        if spared(player) {
+            continue
+        }
+
+        let body = player.Character ?? continue
+        let root = body.FindFirstChild("HumanoidRootPart") as? BasePart ?? continue
+        let alive = (body.FindFirstChild("Humanoid") as? Humanoid)?.Health ?? 0
+
+        if (root.Position - torso.Position).Magnitude < 75 and (root.Position - pad.Position).Magnitude <= 90 and alive > 0 {
+            target = root
+        }
+    }
+
+    target
+}
+
+-- The Update Board shows the newest items, as the original's message of
+-- the day lists them, on its screen.
+fn populate_board(item: Item) {
+    let screen = item.Model.FindFirstChild("Screen")?.FindFirstChild("SurfaceGui")?.FindFirstChild("MOTD") ?? return
+    let gui = StarterGui.FindFirstChild("GUI") ?? ReplicatedStorage.FindFirstChild("GUI") ?? return
+    let motd = gui.FindFirstChild("MOTD") ?? return
+    let items = ReplicatedStorage.FindFirstChild("Items") ?? return
+    let tiers = ReplicatedStorage.FindFirstChild("Tiers")
+
+    if let bg = motd.FindFirstChild("BG")?.Clone() {
+        bg.Parent = screen
+    }
+
+    let body = motd.FindFirstChild("Body")?.Clone() ?? return
+    body.Parent = screen
+    let shelf = body.FindFirstChild("newitems") as? GuiObject ?? return
+
+    if not shelf.Visible {
+        return
+    }
+
+    let shown = shelf.FindFirstChild("Items") as? GuiObject ?? return
+    let sample = shelf.FindFirstChild("SampleItem") as? ImageButton ?? return
+    let newest = motd.FindFirstChild("NewItemId") as? IntValue ?? return
+    let most = items.GetChildren().len()
+    let count = most - newest.Value + 1
+
+    if count <= 1 {
+        shelf.Visible = false
+        return
+    }
+
+    let by_id = |id: int| -> Instance? {
+        for child in items.GetChildren() {
+            if (child.FindFirstChild("ItemId") as? IntValue)?.Value == id {
+                return child
+            }
+        }
+
+        nil
+    }
+
+    var total = count
+
+    for i in 0..most - newest.Value {
+        if by_id(newest.Value + i)?.FindFirstChild("Omit") != nil {
+            total -= 1
+        }
+    }
+
+    for i in 0..most - newest.Value {
+        let found = by_id(newest.Value + i) ?? continue
+
+        if found.FindFirstChild("Omit") != nil {
+            continue
+        }
+
+        let button = sample.Clone() ?? continue
+        button.Name = found.Name
+
+        if let id = button.FindFirstChild("ItemId") as? IntValue {
+            id.Value = newest.Value + i
+        }
+
+        let thumbnail = button.FindFirstChild("Thumbnail") as? ImageLabel
+
+        if let picture = thumbnail {
+            let id = found.FindFirstChild("ThumbnailId") as? IntValue
+            picture.Image = "rbxassetid://{id?.Value ?? 0}"
+        }
+
+        let tier = found.FindFirstChild("Tier") as? IntValue
+        let look = tiers?.FindFirstChild("{tier?.Value ?? 0}")?.FindFirstChild("TierBackground") as? Color3Value
+
+        if let look = look {
+            button.ImageColor3 = look.Value
+
+            if let inner = button.FindFirstChild("Inner") as? ImageLabel {
+                inner.ImageColor3 = look.Value
+            }
+        }
+
+        button.Size = if count * 92 > shown.AbsoluteSize.X { UDim2(1 / total, 0, 1, 0) } else { UDim2(0, 92, 0, 92) }
+        button.Visible = true
+
+        if let picture = thumbnail {
+            picture.SizeConstraint = if button.AbsoluteSize.Y > button.AbsoluteSize.X { .RelativeYY } else { .RelativeXX }
+        }
+
+        button.Parent = shown
+    }
+}
+
+-- The Iron Turret Wall's seat hands whoever sits in it the turret, sits
+-- them in place, and takes the turret back when they stand.
+fn start_turret(item: Item) {
+    let turret = item.Model.FindFirstChild("Turret") ?? return
+    let seat = turret.FindFirstChild("Seat") as? Seat ?? return
+    let gun = turret.FindFirstChild("Turret") ?? return
+
+    on seat.DescendantAdded until item |added| {
+        let weld = added as? Weld ?? return
+
+        if weld.Name != "SeatWeld" {
+            return
+        }
+
+        let player = player_of(weld.Part1 ?? return) ?? return
+
+        if let copy = gun.Clone() {
+            copy.Parent = player.FindFirstChild("Backpack")
+        }
+    }
+
+    on seat.DescendantRemoving until item |removed| {
+        let weld = removed as? Weld ?? return
+        let player = player_of(weld.Part1 ?? return) ?? return
+        player.FindFirstChild("Backpack")?.FindFirstChild("Turret")?.Destroy()
+        player.Character?.FindFirstChild("Turret")?.Destroy()
+    }
+
+    on seat.ChildAdded until item |added| {
+        let weld = added as? Weld ?? return
+
+        if weld.Name != "SeatWeld" {
+            return
+        }
+
+        let root = weld.Part1
+        let body = root?.Parent
+        let torso = body?.FindFirstChild("Torso")
+        let human = body?.FindFirstChild("Humanoid") as? Humanoid
+
+        if root == nil or torso == nil or human == nil or player_of(root!) == nil {
+            spawn {
+                weld.Destroy()
+            }
+
+            return
+        }
+
+        root!.CFrame = seat.CFrame * CFrame.new(0, seat.Size.Y / 2 + 1.5, 0)
+        human!.Sit = true
+
+        for (joint, angle) in [("Left Hip", -1.57), ("Left Shoulder", -1.57), ("Right Hip", 1.57), ("Right Shoulder", 1.57)] {
+            if let motor = torso?.FindFirstChild(joint) as? Motor6D {
+                motor.DesiredAngle = angle
+            }
+        }
+    }
+}
+
+-- A click on one of a machine's parts, by any player.
+on remotes.Click.OnServerEvent |who, target| {
+    let part = target as? BasePart ?? return
+    let item = part.Parent?.Parent as? Item ?? return
+
+    if part.Parent != item.Model or not (item.Parent is Tycoon) {
+        return
+    }
+
+    match item.Name {
+        "Ore Gate" => if owns(who, item) { ore_gate(item, part) }
+        "Timed Ore Gate" => if owns(who, item) { set_timer(item, part) }
+        "Reversible Conveyor" => if owns(who, item) { await reverse(item) }
+        "Base Colorizer" => if at_base(who, item) { colorize(item, part) }
+        "Base Materializer" => materialize(who, item, part)
+        "Ore Painter" => if at_base(who, item) { pick_paint(item, part) }
+        "Steel Refinery" => await refine(who, item)
+        "Assembly Unit" => await assemble(item, part)
+        _ => {}
+    }
+}

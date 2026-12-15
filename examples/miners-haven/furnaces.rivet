@@ -38,6 +38,9 @@ use odd_furnaces.{
         dreamcatcher_start,
         dreamers_anguish,
         dreamers_fright,
+        electronic,
+        electronic_counts,
+        electronic_start,
         dreamers_fright_counts,
         dreamers_fright_leaves,
         easter_shrine,
@@ -256,6 +259,13 @@ let furnaces: [string: Furnace] = [
         least: 1_000_000_000_000,
         most: 20,
         shows_given: true,
+    ),
+    "Electronic Furnace": Furnace(
+        points: 5,
+        every: 80,
+        start: electronic_start,
+        sells: electronic,
+        counts: electronic_counts,
     ),
     "Elevated Furnace": Furnace(
         times: 5,

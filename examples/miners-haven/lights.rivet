@@ -1,0 +1,137 @@
+use world.{Item, storage}
+
+-- How a lamp lights at night and goes dark by day: one part named `Light`
+-- that turns `night` or `day` and switches what it holds; every part named
+-- `Light`, white at night; or each part in a `Lights` folder, `night` neon
+-- by night.
+enum Lamp {
+    One(night: string, day: string, switches: Switches)
+    Each
+    Strip(night: string)
+}
+
+-- What a lamp switches on and off.
+enum Switches {
+    Everything
+    Glowing
+    Lights
+}
+
+-- Every lamp, by its name in `Items`.
+let lamps: [string: Lamp] = [
+    "Aman the Survivior": .One("Institutional white", "Black", .Everything),
+    "Automatic Weaponry": .One("Institutional white", "Black", .Everything),
+    "Birthday Candle": .One("Institutional white", "Black", .Glowing),
+    "Birthday Floodlight": .Strip("Pink"),
+    "Bonfire": .One("Institutional white", "Black", .Everything),
+    "Easter Flood Light": .One("Institutional white", "Black", .Everything),
+    "Evil Flood Light": .One("Persimmon", "Black", .Everything),
+    "Festive Flood Light": .One("Institutional white", "Black", .Everything),
+    "Flood Light": .One("Institutional white", "Black", .Everything),
+    "Fuzzy Pink Flood Light": .One("Institutional white", "Black", .Everything),
+    "Giant Torch": .One("Institutional white", "Black", .Everything),
+    "Gold Flood Light": .One("Institutional white", "Black", .Everything),
+    "Icosahedron Flood Light": .Each,
+    "Jack-o-Latern": .One("Institutional white", "Black", .Everything),
+    "Lucky Flood Light": .One("Institutional white", "Black", .Everything),
+    "Magifyre": .One("Institutional white", "Black", .Everything),
+    "Magnificant Torch": .One("Institutional white", "Black", .Everything),
+    "Neon Gift of Glowing": .One("Institutional white", "Black", .Everything),
+    "Octo Flood Light": .Each,
+    "Pizza Flood Light": .One("Gold", "Black", .Everything),
+    "Pumpkin Aman": .One("Institutional white", "Black", .Everything),
+    "Worldy Illuminator": .One("Pastel orange", "Pastel orange", .Everything),
+]
+
+-- Starts the lamp `item` is, if it is one: lit now as the time of day says,
+-- and again each time night falls or ends.
+pub fn start_lamp(item: Item) {
+    let lamp = lamps[item.Name] ?? return
+
+    after(0) until item {
+        light(item, lamp)
+
+        on storage.NightTime.Changed until item {
+            light(item, lamp)
+        }
+    }
+}
+
+-- `item`'s lamp as the time of day says.
+fn light(item: Item, lamp: Lamp) {
+    let night = storage.NightTime.Value
+
+    match lamp {
+        One(lit, dark, switches) => {
+            let holder = lamp_part(item) ?? return
+            let color = if night { lit } else { dark }
+            holder.BrickColor = BrickColor.new(color)
+            switch(holder, night, switches)
+        }
+        Each => {
+            for child in item.Model.GetChildren() {
+                let part = child as? BasePart ?? continue
+
+                if part.Name != "Light" {
+                    continue
+                }
+
+                if night {
+                    part.Color = Color3(1, 1, 1)
+                } else {
+                    part.BrickColor = BrickColor.new("Black")
+                }
+
+                switch(part, night, .Lights)
+            }
+        }
+        Strip(lit) => {
+            let strip = item.Model.FindFirstChild("Lights") ?? return
+
+            for child in strip.GetChildren() {
+                if let part = child as? BasePart {
+                    part.Material = if night { .Neon } else { .SmoothPlastic }
+                    let color = if night { lit } else { "Black" }
+                    part.BrickColor = BrickColor.new(color)
+                }
+
+                switch(child, night, .Lights)
+            }
+        }
+    }
+}
+
+-- The part of a lamp that holds its lights: the model's own `Light`, or
+-- the one in the model inside it.
+fn lamp_part(item: Item) -> BasePart? {
+    if let part = item.Model.FindFirstChild("Light") as? BasePart {
+        return part
+    }
+
+    item.Model.FindFirstChild("Model")?.FindFirstChild("Light") as? BasePart
+}
+
+-- What `holder` holds turns on or off: its lights; its particles too,
+-- unless it switches only lights; and its fire and the like if it switches
+-- everything.
+fn switch(holder: Instance, on_now: bool, switches: Switches) {
+    for child in holder.GetChildren() {
+        if let light = child as? Light {
+            light.Enabled = on_now
+        } else if switches == .Lights {
+            continue
+        } else if let sparks = child as? ParticleEmitter {
+            sparks.Enabled = on_now
+        } else if switches == .Glowing {
+            continue
+        } else if let fire = child as? Fire {
+            fire.Enabled = on_now
+        } else if let smoke = child as? Smoke {
+            smoke.Enabled = on_now
+        } else if let glitter = child as? Sparkles {
+            glitter.Enabled = on_now
+        } else if let beam = child as? Beam {
+            beam.Enabled = on_now
+        }
+    }
+}

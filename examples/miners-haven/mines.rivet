@@ -4,6 +4,7 @@ use odd_mines.{
     Streak,
         autumn_breeze,
         at_each_drop,
+        at_each_point,
         boomite,
         by_clovers,
         by_crystals,
@@ -578,9 +579,23 @@ fn start_odd(item: Item) -> bool {
     )
 
     match item.Name {
+        "Arachnid Mine" => {
+            let web = Mine(worth: .Fixed(500_000), material: .Fabric, color: Color3(1, 1, 1))
+            at_each_point(item, web, 1, 0, Vector3(1, 1, 1))
+        }
         "Autumn Breeze" => autumn_breeze(item)
         "Boomite Mine" => boomite(item)
         "Hades' Fang" => hades_fang(item)
+        "Nightmare" => {
+            let dread = Mine(
+                worth: .Fixed(5_000_000_000),
+                material: .CorrodedMetal,
+                color: brick("Bright red"),
+                reflectance: -0.51,
+            )
+
+            at_each_point(item, dread, 0.2, 0.2, Vector3(0, 0.5, 0))
+        }
         "Onyx Mine" => onyx(item)
         "Scorpium Mine" => scorpium(item)
         "SpookDemon-66,666" => spook_demon(item)

@@ -1,0 +1,536 @@
+use rivet.hits.{player_of}
+use world.{Item, Tycoon, owner_of}
+
+-- What an infuser gives the character that steps on its pad, once until a
+-- Resetting Infuser takes it back: `tag` names it, and the character gains
+-- `speed`, `jump` and `health`, grows `scale` times, glows, or blows up as it
+-- dies.
+struct Infusion {
+    tag: string
+    speed: number = 0
+    jump: number = 0
+    health: number = 0
+    scale: number? = nil
+    glows: bool = false
+    explodes: bool = false
+}
+
+-- Every infuser, by its name in `Items`.
+let infusers: [string: Infusion] = [
+    "Cursed Infuser": Infusion(tag: "Speed -6; Jump + 32", speed: -6, jump: 32),
+    "Executive Infuser": Infusion(
+        tag: "Executive",
+        speed: 15,
+        jump: 20,
+        health: 50,
+        explodes: true,
+    ),
+    "Frog Infuser": Infusion(tag: "Frog", speed: 7, jump: 100),
+    "Giant Infuser": Infusion(tag: "BigBoye", speed: 5, jump: 25, scale: 2.5),
+    "Glow Infuser": Infusion(tag: "Glow", speed: 7, glows: true),
+    "Haste Infuser": Infusion(tag: "Speed +12", speed: 12),
+    "Haunted Infuser": Infusion(tag: "Spd + 9; Health - 25", speed: 9, health: -25),
+    "Heavenly Infuser": Infusion(tag: "Speed +8; Jump + 15", speed: 8, jump: 15),
+    "Infinite Infuser": Infusion(tag: "Speed +10; Jump + 27", speed: 10, jump: 27),
+    "Lucky Infuser": Infusion(tag: "Luck", speed: 5),
+    "Mini Infuser": Infusion(tag: "Mini", speed: 7, jump: -10, scale: 0.5),
+    "Righteous Will": Infusion(tag: "Righteous Will", speed: 12, jump: 25, health: 50),
+    "Speed Infuser": Infusion(tag: "Speed +9", speed: 9),
+    "Thrust Infuser": Infusion(tag: "JumpPower + 15", jump: 15),
+]
+
+-- Every particle pad, by its name in `Items`, and the name it tags the
+-- character with.
+let particles: [string: string] = [
+    "Candy Cane Particle": "Ghost",
+    "Easter Egg Particle": "Skulls",
+    "Filthy Rich Particle": "Hearts",
+    "Ghost Particle": "Ghost",
+    "Leafy Particle": "Hearts",
+    "Loominati Particle": "Loominati",
+    "Lovestruck Particle": "Hearts",
+    "Lucky Clover Particle": "Clovers",
+    "Spooky Particle": "Skulls",
+    "Superhero Particle": "Hearts",
+    "The Frog Particles": "Frog",
+]
+
+-- A stand that gives each player who touches one of its parts named `part`
+-- the tool `tool` from `Lighting`, every 3 seconds at most; `one` gives it
+-- only to a player who has none.
+struct Giver {
+    tool: string
+    part: string = "Giver"
+    one: bool = false
+}
+
+-- Every stand, by its name in `Items`.
+let givers: [string: Giver] = [
+    "Automatic Weaponry": Giver(tool: "AK47"),
+    "Close-Range Ordinance": Giver(tool: "Olympia"),
+    "Dr Berza Machine": Giver(tool: "DrBerza", one: true),
+    "Firework Pile": Giver(tool: "Fireworks"),
+    "Flintlock Table": Giver(tool: "Flintlock"),
+    "Freeze-Ray Tech": Giver(tool: "FreezeRay"),
+    "High-Velocity Energy": Giver(tool: "GatlingLaser"),
+    "Hunting Tent": Giver(tool: "Rifle"),
+    "Martian Friend": Giver(tool: "GravityCoil"),
+    "Plasma Sharpshooting": Giver(tool: "EnergyRifle"),
+    "Ray Guns": Giver(tool: "Raygun"),
+    "Revolver Rack": Giver(tool: "Revolver"),
+    "Rocket Launcher": Giver(tool: "RocketLauncher"),
+    "SMG Production": Giver(tool: "SMG"),
+    "Sacrad Katana Stand": Giver(tool: "Katana", part: "Sword"),
+    "Sword God Shrine": Giver(tool: "Darkheart", part: "Sword"),
+    "Swordmaster Statue": Giver(tool: "Sword", part: "Sword"),
+    "The Banhammer": Giver(tool: "Banhammer", part: "Handle"),
+    "UZI Manufacturer": Giver(tool: "UZI", part: "Sword"),
+    "Venomshank": Giver(tool: "Venomshank", part: "Handle"),
+    "Warhammer Stand": Giver(tool: "Hammer", part: "Sword"),
+    "Ze Chef Dogé": Giver(tool: "Burger", one: true),
+]
+
+-- How a security gate treats anyone but its owner: a plain one spares the
+-- owner's friends and takes their limbs, the others blow up beside them and
+-- take every part but the head and torso.
+enum Guard {
+    Friends
+    Explodes
+}
+
+-- Every security gate, by its name in `Items`.
+let guards: [string: Guard] = [
+    "Anti-Personnel Gate": .Explodes,
+    "Easter Security Gate": .Explodes,
+    "Security Gate": .Friends,
+    "Spooky Security Gate": .Explodes,
+]
+
+-- The pads, stands and gates resting after a touch.
+let resting: Set[Item] = Set([])
+
+-- Starts what `item` does to players who touch it, if it does.
+pub fn start_gear(item: Item) {
+    if let infusion = infusers[item.Name] {
+        let pad = item.Model.FindFirstChild("Pad") as? BasePart ?? return
+
+        on pad.Touched until item |hit| {
+            await infuse(item, infusion, hit)
+        }
+
+        return
+    }
+
+    if let tag = particles[item.Name] {
+        let pad = item.Model.FindFirstChild("Pad") as? BasePart ?? return
+
+        on pad.Touched until item |hit| {
+            await adorn(item, tag, hit)
+        }
+
+        return
+    }
+
+    if let giver = givers[item.Name] {
+        for child in item.Model.GetChildren() {
+            let part = child as? BasePart ?? continue
+
+            if part.Name != giver.part {
+                continue
+            }
+
+            on part.Touched until item |hit| {
+                await give(item, giver, hit)
+            }
+        }
+
+        return
+    }
+
+    if let guard = guards[item.Name] {
+        start_guard(item, guard)
+        return
+    }
+
+    match item.Name {
+        "Blinged Badge Giver" => start_badge(item)
+        "Circus Cannon" => start_cannon(item)
+        "High-Security Wall" => start_laser(item)
+        "Jump Pad" | "Thrust Pad" => start_jump_pad(item)
+        "Mysterious Teleporter" => start_teleporter(item)
+        "Reinforced Security Wall" => start_deadly(item)
+        _ => {}
+    }
+}
+
+-- The character and Humanoid of what `hit` is part of, if it is one.
+fn body_of(hit: BasePart) -> (Model, Humanoid)? {
+    let body = hit.Parent as? Model ?? return nil
+    let human = body.FindFirstChild("Humanoid") as? Humanoid ?? return nil
+    (body, human)
+}
+
+-- A pad's sound plays and its `Boom` puffs for a tenth of a second.
+fn puff(item: Item) {
+    let pad = item.Model.FindFirstChild("Pad") ?? return
+
+    if let sound = pad.FindFirstChild("Sound") as? Sound {
+        sound.Play()
+    }
+
+    let boom = pad.FindFirstChild("Boom") as? ParticleEmitter ?? return
+    boom.Enabled = true
+    await task.wait(0.1)
+    boom.Enabled = false
+}
+
+-- An infuser gives `hit`'s character its infusion, if it has none.
+fn infuse(item: Item, infusion: Infusion, hit: BasePart) {
+    if item.Name == "Resetting Infuser" {
+        await reset(item, hit)
+        return
+    }
+
+    if resting.has(item) {
+        return
+    }
+
+    let (body, human) = body_of(hit) ?? return
+
+    if body.FindFirstChild("Infusion") != nil {
+        return
+    }
+
+    resting.add(item)
+    StringValue(Name: "Infusion", Value: infusion.tag, Parent: body)
+    human.WalkSpeed += infusion.speed
+    human.JumpPower += infusion.jump
+    human.MaxHealth += infusion.health
+
+    if let scale = infusion.scale {
+        for name in ["BodyDepthScale", "BodyHeightScale", "BodyWidthScale"] {
+            if let value = human.FindFirstChild(name) as? NumberValue {
+                value.Value *= scale
+            } else if let template = item.Model.FindFirstChild(name) {
+                if let copy = template.Clone() {
+                    copy.Parent = human
+                }
+            }
+        }
+    }
+
+    if infusion.glows {
+        let root = body.FindFirstChild("HumanoidRootPart")
+        let lamp = item.Model.FindFirstChild("LightPart")?.FindFirstChild("PointLight")
+
+        if root != nil {
+            if let light = lamp?.Clone() as? PointLight {
+                light.Parent = root
+                light.Brightness = 0.5
+                light.Range = 32
+            }
+        }
+    }
+
+    if infusion.explodes {
+        explode_on_death(item, human)
+    }
+
+    await puff(item)
+    await task.wait(0.9)
+    resting.remove(item)
+}
+
+-- The Resetting Infuser takes a character's infusion back, once a life, so
+-- another may be given.
+fn reset(item: Item, hit: BasePart) {
+    let (body, _) = body_of(hit) ?? return
+    let infusion = body.FindFirstChild("Infusion") ?? return
+
+    if body.FindFirstChild("2ndInfuse") != nil {
+        return
+    }
+
+    BoolValue(Name: "2ndInfuse", Parent: body)
+    infusion.Destroy()
+    await puff(item)
+}
+
+-- The Executive Infuser's character blows up as it dies: whoever is caught
+-- takes 20 to 30 damage, 30 to 35 if Righteous Will, and nothing if
+-- otherwise infused, counted as the dead player's kill.
+fn explode_on_death(item: Item, human: Humanoid) {
+    if human.FindFirstChild("ExplodeOnDeath") != nil {
+        return
+    }
+
+    BoolValue(Name: "ExplodeOnDeath", Parent: human)
+
+    on human.Died {
+        let blast = Explosion()
+        blast.BlastRadius *= 2
+        blast.BlastPressure = 2_500_000
+        blast.DestroyJointRadiusPercent = 0
+
+        on blast.Hit |hit, _| {
+            let (_, other) = body_of(hit) ?? return
+
+            if let killer = player_of(human) {
+                credit(other, killer, 1)
+            }
+
+            let infusion = other.Parent?.FindFirstChild("Infusion") as? StringValue
+
+            if infusion == nil {
+                other.TakeDamage(math.random(20, 30))
+            } else if infusion?.Value == "Righteous Will" {
+                other.TakeDamage(math.random(30, 35))
+            }
+        }
+
+        let torso = (human.Parent as? Model)?.PrimaryPart ?? return
+        blast.Position = torso.Position
+        blast.Parent = workspace
+
+        if let sound = item.Model.FindFirstChild("Pad")?.FindFirstChild("Explode") as? Sound {
+            let copy = sound.Clone() ?? return
+            copy.Parent = torso
+            copy.Play()
+        }
+    }
+}
+
+-- `human` counts as hurt by `player` for `seconds`, so a death then is
+-- their kill.
+pub fn credit(human: Humanoid, player: Player, seconds: number) {
+    let tag = ObjectValue(Name: "creator", Value: player, Parent: human)
+
+    after(seconds) {
+        tag.Parent = nil
+    }
+}
+
+-- A particle pad hangs its particles on `hit`'s character, if it has none.
+fn adorn(item: Item, tag: string, hit: BasePart) {
+    if resting.has(item) {
+        return
+    }
+
+    let (body, _) = body_of(hit) ?? return
+    let root = body.FindFirstChild("HumanoidRootPart") ?? return
+    let torso = item.Model.FindFirstChild("Torso") ?? return
+
+    if body.FindFirstChild("Particle") != nil {
+        return
+    }
+
+    resting.add(item)
+    StringValue(Name: "Particle", Value: tag, Parent: body)
+
+    for child in torso.GetChildren() {
+        if let copy = child.Clone() {
+            copy.Parent = root
+        }
+    }
+
+    await puff(item)
+    await task.wait(0.9)
+    resting.remove(item)
+}
+
+-- A stand gives the player whose character touched it its tool.
+fn give(item: Item, giver: Giver, hit: BasePart) {
+    if resting.has(item) {
+        return
+    }
+
+    let player = player_of(hit) ?? return
+    let body = player.Character ?? return
+    let backpack = player.FindFirstChild("Backpack") ?? return
+
+    if giver.one and (backpack.FindFirstChild(giver.tool) != nil or body.FindFirstChild(giver.tool) != nil) {
+        return
+    }
+
+    let tool = Lighting.FindFirstChild(giver.tool) ?? return
+    resting.add(item)
+
+    if let copy = tool.Clone() {
+        copy.Parent = backpack
+    }
+
+    await task.wait(3)
+    resting.remove(item)
+}
+
+-- A security gate's door hurts anyone but its owner who walks into it. It
+-- guards only for the owner who was in the game when it was placed.
+fn start_guard(item: Item, guard: Guard) {
+    let owner = owner_of(item.Parent as? Tycoon ?? return) ?? return
+    let door = item.Model.FindFirstChild("Door") as? BasePart ?? return
+
+    on door.Touched until item |hit| {
+        if resting.has(item) {
+            return
+        }
+
+        let (body, human) = body_of(hit) ?? return
+        resting.add(item)
+
+        if let player = Players.GetPlayerFromCharacter(body) {
+            if player != owner and not (guard == .Friends and await player.IsFriendsWithAsync(owner.User)) {
+                maim(guard, body, human, hit)
+
+                if let sound = door.FindFirstChild("Hit") as? Sound {
+                    sound.Play()
+                }
+            }
+        }
+
+        await task.wait(0.1)
+        resting.remove(item)
+    }
+}
+
+-- What a security gate does to an intruder.
+fn maim(guard: Guard, body: Model, human: Humanoid, hit: BasePart) {
+    human.Health = 1
+
+    match guard {
+        Friends => {
+            for name in ["Left Leg", "Right Leg", "Left Arm", "Right Arm"] {
+                body.FindFirstChild(name)?.Destroy()
+            }
+        }
+        Explodes => {
+            for child in body.GetChildren() {
+                let part = child as? BasePart ?? continue
+
+                if part.Name != "Head" and part.Name != "Torso" and part.Name != "HumanoidRootPart" {
+                    part.Destroy()
+                }
+            }
+
+            Explosion(Position: hit.Position, BlastRadius: 10, Parent: workspace)
+        }
+    }
+
+    human.WalkSpeed *= 0.1
+}
+
+-- The badge giver's platform gives its badge to each player who touches it.
+fn start_badge(item: Item) {
+    let platform = item.Model.FindFirstChild("BadgeAwarder")?.FindFirstChild("Platform") as? BasePart ?? return
+    let badge = platform.FindFirstChild("BadgeID") as? IntValue ?? return
+
+    on platform.Touched until item |hit| {
+        let (body, _) = body_of(hit) ?? return
+        let player = Players.GetPlayerFromCharacter(body) ?? return
+        await BadgeService.AwardBadgeAsync(player.User, badge.Value)
+    }
+}
+
+-- The Circus Cannon fires a character, or an ore, from its barrel.
+fn start_cannon(item: Item) {
+    let barrel = item.Model.FindFirstChild("Boye") as? BasePart ?? return
+    let start = item.Model.FindFirstChild("TelePos") as? BasePart ?? return
+    let aim = item.Model.FindFirstChild("ShootDir") as? BasePart ?? return
+
+    on barrel.Touched until item |hit| {
+        if let (body, _) = body_of(hit) {
+            let root = body.PrimaryPart ?? return
+            root.CFrame = start.CFrame
+            root.AssemblyLinearVelocity = aim.CFrame.LookVector * 400
+        } else if hit.FindFirstChild("Cash") != nil {
+            hit.CFrame = start.CFrame
+            hit.AssemblyLinearVelocity = aim.CFrame.LookVector * 350
+        } else {
+            return
+        }
+
+        if let boing = aim.FindFirstChild("Boing") as? Sound {
+            boing.Play()
+        }
+    }
+}
+
+-- The High-Security Wall's laser takes 10 to 60 health from whoever
+-- touches it.
+fn start_laser(item: Item) {
+    let laser = item.Model.FindFirstChild("Laser") as? BasePart ?? return
+
+    on laser.Touched until item |hit| {
+        let (_, human) = body_of(hit) ?? return
+        human.TakeDamage(math.random(10, 60))
+    }
+}
+
+-- The Reinforced Security Wall's deadly part takes the part of a character
+-- that touches it.
+fn start_deadly(item: Item) {
+    let deadly = item.Model.FindFirstChild("Deadly part") as? BasePart ?? return
+
+    on deadly.Touched until item |hit| {
+        let (_, _) = body_of(hit) ?? return
+        hit.Destroy()
+    }
+}
+
+-- A jump pad throws the character that touches it, for a fifth of a second.
+fn start_jump_pad(item: Item) {
+    let pad = item.Model.FindFirstChild("Pad") as? BasePart ?? return
+    let thrust = item.Model.FindFirstChild("JumpPad")?.FindFirstChild("BodyThrust") ?? return
+
+    on pad.Touched until item |hit| {
+        if resting.has(item) {
+            return
+        }
+
+        let (body, _) = body_of(hit) ?? return
+        let root = body.PrimaryPart ?? return
+        resting.add(item)
+        let push = thrust.Clone() ?? return
+        push.Parent = root
+
+        if let sound = pad.FindFirstChild("Sound") as? Sound {
+            sound.Play()
+        }
+
+        await task.wait(0.2)
+        push.Destroy()
+        await task.wait(0.2)
+        resting.remove(item)
+    }
+}
+
+-- The Mysterious Teleporter takes a character to the market in a burst of
+-- fire, standing still for half a second first.
+fn start_teleporter(item: Item) {
+    let pad = item.Model.FindFirstChild("Pad") as? BasePart ?? return
+
+    on pad.Touched until item |hit| {
+        let (body, human) = body_of(hit) ?? return
+        let root = body.PrimaryPart ?? return
+        let market = workspace.FindFirstChild("Market")?.FindFirstChild("Torso") as? BasePart ?? return
+
+        if root.FindFirstChild("TeleFire") != nil {
+            return
+        }
+
+        let fire = pad.FindFirstChild("TeleFire")?.Clone() ?? return
+
+        if let sound = pad.FindFirstChild("Sound")?.Clone() as? Sound {
+            sound.Parent = root
+            sound.Play()
+        }
+
+        let speed = human.WalkSpeed
+        human.WalkSpeed = 0
+        fire.Parent = root
+        await task.wait(0.5)
+        root.CFrame = market.CFrame + Vector3(0, 2, 0) + market.CFrame.LookVector * 4
+        human.WalkSpeed = speed
+        await task.wait(0.5)
+        fire.Destroy()
+    }
+}

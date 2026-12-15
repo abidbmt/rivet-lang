@@ -45,6 +45,8 @@ pub type Miner = Player {
     PlayerTycoon: ObjectValue?
     Clovers: IntValue?
     Crystals: NumberValue?
+    EventStage: IntValue?
+    EventSteel: IntValue?
     Rebirths: IntValue?
     Points: NumberValue?
     Pumpkins: IntValue?
@@ -68,6 +70,7 @@ type Remotes = ReplicatedStorage {
     RemoteDrop: RemoteEvent
     Wub: RemoteEvent
     MOTD: IntValue
+    Pulse: RemoteEvent
 }
 
 pub let remotes = (ReplicatedStorage as? Remotes)!

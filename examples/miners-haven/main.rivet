@@ -1,4 +1,7 @@
 use furnaces.{start_furnace}
+use gadgets.{start_gadget}
+use gear.{start_gear}
+use lights.{start_lamp}
 use mines.{start_mine}
 use movers.{start_mover}
 use upgraders.{start_upgrader}
@@ -14,6 +17,10 @@ spawn {
             if not start_mine(item) and not start_upgrader(item) and not start_mover(item) {
                 start_furnace(item)
             }
+
+            start_gear(item)
+            start_lamp(item)
+            start_gadget(item)
         }
     }
 }
