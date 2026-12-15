@@ -153,6 +153,7 @@ const MODIFIERS: &[&str] = &[
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
     "spawn", "after", "defer", "test", "client", "Ok", "Err", "time", "require", "Lifetime",
+    "Moment",
 ];
 
 impl Analysis {
@@ -738,6 +739,13 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if prev == Some(&Tok::Dot)
+                        && i >= 2
+                        && name == "now"
+                        && matches!(&tokens[i - 2].tok, Tok::Name(m) if m == "Moment")
+                    {
+                        // `Moment.now()`, the clock every side shares.
+                        Some((Kind::Function, LIBRARY))
                     } else if prev == Some(&Tok::Dot)
                         && i >= 2
                         && matches!(&tokens[i - 2].tok, Tok::Name(e) if e == "Enum")

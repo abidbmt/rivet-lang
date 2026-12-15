@@ -360,6 +360,8 @@ if __standin then
 	-- A live server's answer; a benchmark sets __standin_studio to play a Studio playtest.
 	methods.IsStudio = function(self) return __standin_studio == true end
 	methods.IsRunning = function(self) return true end
+	-- Roblox's server time: Unix seconds, moving with the stand-in's clock.
+	methods.GetServerTimeNow = function(self) return 1765700000 + now end
 	methods.IsLoaded = function(self) return true end -- the DataModel's, as a client asks
 	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end

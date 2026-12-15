@@ -3236,3 +3236,89 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- rivet_fire(brought, player, 12)
   why:     pain 59. Read beside each other in the collection: sleitnick/signal 2.0.3 (GoodSignal), LuauSignal, LimeSignal, LastTalon's signal, Javelin, object-event, Beacon, ping, eventemitter, emitter and BetterSignal-ts, SignalsTooling and signal-plus (which re-export one), with Wire and AcidSignal counted (no license). They differ on the three things games trip on: order (GoodSignal, LimeSignal and LuauSignal call the newest handler first, LuauSignal despite its documentation saying oldest), a stop in a handler (GoodSignal's reused thread loses it to the next handler's; Javelin and AcidSignal pcall and warn; the BindableEvent wrappers and object-event start a thread per handler, which costs most of their time), and a handler that waits (only the thread-per-handler ones let the fire go on). Rivet calls them oldest first, in place, each in its own xpcall, so a stop ends that handler alone and is reported with its Rivet lines and the `on` it began at, as every other handler's is; the compiler knows which handlers can wait (waits.rs) and only those get a thread. The list is copied when it changes, not when it fires, so a handler that starts during a call hears the next one and one that ends is skipped. The values are typed both ways: a fire with a wrong value, or an `on` that names one too many, is an error, which no Luau library can give. `event fn` is a function with no body, so `brought(player, 12)` reads as the call it is, `use events.{brought}` imports it as any function, and the effects of every handler count as the call's effects, so the optimizer keeps no read across a fire. Speed (bench/targets/events, Luau 0.750, middle of nine): a fire to three handlers 0.147 µs interpreted, against 0.117 by hand, LuauSignal 0.250 and GoodSignal 0.336; connecting, firing once and ending 0.88 µs against 0.31 by hand and LuauSignal's 0.43, of which 0.45 is the `Lifetime` itself (an `on ... until life` without one runs 0.43). A struct with a list of functions (language.md, "Structs") still works for events on a value; an event of a struct's own is left for a game that needs one.
   undo:    medium: typed.rs Function `event`, TExprKind::EventWait; check.rs `event_signature`; luau.rs events in write_side and On; runtime.rs EVENTS; effects.rs Entry `event`
+
+2026-12-15  Game 22 is Clocktower: climb a tower whose steps keep time, ring its bell, beat the fastest
+  before:  eleven games timed rounds with an int counted down once a second, sent each time
+           (`await task.wait(1)` then `left -= 1`), and three formatted it with their own `fn clock`
+  after:   examples/clocktower: about 870 lines in eleven files; a round, each climber's start, a wind's end and a
+           saved gift are moments, sent once; beat steps, pistons and the tower's face move on every client from the
+           shared clock with nothing sent
+  why:     Track 1 picks the highest-ranked open pain: 61, clocks between server and client (rank 30). Clocktower needs
+           every kind of time a game has: a round that ends at a moment, a stopwatch per player shown to everyone,
+           a cooldown the client shows, a time kept in a save across servers, and things that move in step on every
+           client. Played off Roblox (`rivet test examples/clocktower`, 11 of 11, six with players on the stand-in)
+           and on a real server.
+  undo:    easy: examples/clocktower
+
+2026-12-15  `Moment`: a point on the clock every side shares
+  before:  -- the server tells each client how long is left, every second
+           local left = 180
+           while left > 0 do
+               task.wait(1)
+               left -= 1
+               timeLeft:FireAllClients(left)
+           end
+
+           -- or sends a time, read on the client against its own clock
+           roundEnds.Value = os.time() + 180           -- whole seconds; a client's os.time() may differ
+           label.Text = roundEnds.Value - os.time()
+
+           -- or the right clock, and a number that mixes with every other number
+           local ends = workspace:GetServerTimeNow() + 180
+           local took = os.clock() - started            -- started was server time: wrong, and no error
+  after:   synced var ends = Moment.now()
+
+           ends = Moment.now() + 180
+           let took = Moment.now() - started          -- seconds, a number
+           let wrong = os.clock() - started           -- error: a moment and a number don't mix
+
+           -- Luau: ends = workspace:GetServerTimeNow() + 180
+  why:     pain 61. Roblox has one clock both sides share, `workspace:GetServerTimeNow()`, and its page says nothing of
+           it; staff on the DevForum say it is a Unix timestamp from the server's clock for clients to sync to
+           (devforum.roblox.com/t/1909687). Measured on a real server (Roblox 0.751, 2026-12-15, tools/roblox-run.py):
+           it is Unix time, matching DateTime to the millisecond; it moves within a frame (two reads in a row differ
+           by about 1 µs, so tests on Roblox compare with a tolerance); it never went back in 200,000 reads; a read
+           costs 0.26 µs against 0.06 for `os.clock()`. No project in the collection is for this (research/census.tsv files none under pain 61), so there is no library to read beside it. So a moment is that number, with its own type: a moment and
+           seconds make a moment, two moments the seconds between them, and a moment beside a plain number,
+           `os.clock()`, another moment's `+`, or `*` is a compile error with help. It is sent, synced and saved as
+           the number it is, so a gift saved by one server is due at the same time in the next. It is never shown
+           as its number (`"{ends}"` is an error that names `clock_to`). In tests it reads the test's own clock.
+  undo:    medium: types.rs MOMENT; check.rs `moment_call` and the arithmetic and comparison rules; luau.rs `rivet_now`
+
+2026-12-15  A screen that reads the clock is worked out every frame, and set only when it changed
+  before:  local label = Instance.new("TextLabel")
+           RunService.RenderStepped:Connect(function()
+               local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
+               label.Text = string.format("%d:%02d left", left // 60, left % 60)
+           end)
+  after:   TextLabel(Text: "{clock_to(ends)} left")
+
+           -- Luau: on PreRender, rivet_clock = workspace:GetServerTimeNow(); each property reading the clock is
+           -- worked out, and `if text ~= last then last = text; label.Text = text end`
+  why:     pain 61, and pain 45 in part: a screen follows what it reads (language.md, "Screens"), and the clock is
+           something it reads. The compiler finds `Moment.now()` through the functions a property calls, as it
+           finds a `var`. Setting `.Text` every frame would cost Roblox a layout each frame, so a property is set
+           only when its value changed: a countdown in whole seconds is set once a second. All of a side's clock
+           properties read one `GetServerTimeNow()` a frame. A `for`, `if` or `match` whose head reads the clock is
+           an error, since it would be made again every frame; the help says to read it in a property. Speed
+           (bench/targets/clocks, 20 stopwatches and a countdown, Luau 0.750, middle of nine): 13.8 µs a frame
+           interpreted against 12.5 by hand (1.12x), 14.2 against 11.5 native (1.25x). The gap is a closure and a
+           pcall per property, where the hand version runs one loop; left to step 12.
+  undo:    medium: typed.rs ShowKey::Clock; follow.rs read_key; luau.rs clock watcher and `setter`'s `last`
+
+2026-12-15  `rivet.time`: `clock`, `clock_to`, `clock_since`
+  before:  -- examples/beacons/rules.rivet, fireflies and timber each wrote this again
+           pub fn clock(seconds: int) -> string {
+               string.format("%d:%02d", seconds // 60, seconds % 60)
+           }
+  after:   use rivet.time.{clock, clock_to, clock_since}
+
+           clock(125)                        -- "2:05"; "1:02:05" past an hour
+           clock(41.37, places: 2)           -- "0:41.37"
+           clock_to(ends)                    -- counts down to a moment, rounding up: "0:00" only once it's here
+           clock_since(started, places: 1)   -- counts up from one
+  why:     pain 61's second half, timers formatted by hand. Three games had their own `fn clock`; Roblox has no
+           formatter for a span of time (DateTime formats a date). `clock_to` rounds up, so a countdown shows 0:01
+           for its last second and 0:00 only at the end, as every game's own did. Written in Rivet, in the framework.
+           The three games' own `fn clock` are left to the thread rewriting code in ideal Rivet.
+  undo:    easy: framework/time.rivet

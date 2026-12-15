@@ -245,6 +245,16 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             continue;
         };
         let what = names(p, keys);
+        if keys.contains(&ShowKey::Clock) {
+            diags.push(
+                Diagnostic::new(
+                    p.expr(*e).span,
+                    "this block reads the clock, so it would be made again every frame",
+                )
+                .help("read the clock in a property, which is set again every frame: `Visible: Moment.now() < ends`"),
+            );
+            continue;
+        }
         let Some(b) = closure_body(p, *body) else {
             continue;
         };
@@ -909,7 +919,7 @@ fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
 /// Whether code, Roblox or a player changes what a key names: a service's
 /// property and an action's state change whenever Roblox says.
 fn changes(written: &BTreeSet<ShowKey>, k: &ShowKey) -> bool {
-    matches!(k, ShowKey::Prop(..) | ShowKey::Input(..)) || written.contains(k)
+    matches!(k, ShowKey::Prop(..) | ShowKey::Input(..) | ShowKey::Clock) || written.contains(k)
 }
 
 fn holds_instance(p: &Program, ty: TypeId) -> bool {
@@ -939,6 +949,7 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
                 let def = &p.structs[*s as usize];
                 format!("`{}.{}`", def.name, def.fields[*i as usize].0)
             }
+            ShowKey::Clock => "the clock".into(),
         })
         .collect();
     match named.len() {
@@ -978,6 +989,8 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
         // Roblox changes these, and says so through a signal.
         TExprKind::InputState(s, i) => return Some(ShowKey::Input(*s, *i)),
+        // The clock moves every frame.
+        TExprKind::Static(path, _) if path == "rivet_now" => return Some(ShowKey::Clock),
         _ => return None,
     };
     mk.contains(&k).then_some(k)

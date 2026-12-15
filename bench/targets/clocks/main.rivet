@@ -1,0 +1,26 @@
+use rivet.time.{clock_to, clock_since}
+
+struct Row {
+    name: string
+    started: Moment
+}
+
+var ends = Moment.now()
+var rows: [Row] = []
+
+fn board(holder: Instance, count: int) -> Frame {
+    ends = Moment.now() + 180
+    rows = []
+
+    for i in 1..count {
+        rows.push(Row(name: "Climber {i}", started: Moment.now() - i * 1.5))
+    }
+
+    Frame(Parent: holder) {
+        TextLabel(Text: "{clock_to(ends)} left")
+
+        for row in rows {
+            TextLabel(Text: "{row.name} {clock_since(row.started, places: 1)}")
+        }
+    }
+}
