@@ -1,0 +1,100 @@
+pub struct ActiveCoin {
+    part: Part
+    start_pos: Vector3
+    time_passed: number
+}
+
+client var is_initialized = false
+
+pub client let active_coins: [BasePart: ActiveCoin] = [:]
+
+-- Create a visual dummy for a given coin hitbox
+pub client fn on_coin_added(coin: BasePart) {
+    if active_coins[coin] != nil {
+        return -- Prevent duplicates
+    }
+
+    let target_size = coin.Size -- Remember original size
+
+    -- Generate purely visual replica
+
+    -- Start near zero
+
+    -- Optimization
+    let clone = Part(
+        Name: "Visual{coin.Name}",
+        Shape: (coin as? Part)!.Shape,
+        Size: Vector3(0.01, 0.01, 0.01),
+        BrickColor: coin.BrickColor,
+        Material: coin.Material,
+        Anchored: true,
+        CanCollide: false,
+        CastShadow: false,
+        Position: coin.Position,
+        Parent: workspace,
+    )
+
+    -- Configure and play the animation
+    let tween_info = TweenInfo(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+    -- Animation duration
+    -- "Spring" style: slightly overshoots and bounces back
+
+    let tween = TweenService.Create(clone, tween_info, ["Size": target_size])!
+    tween.Play()
+
+    active_coins[coin] = ActiveCoin(part: clone, start_pos: coin.Position, time_passed: 0)
+}
+
+-- Destroy the visual dummy when the server removes the hitbox
+pub client fn on_coin_removed(coin: BasePart) {
+    if let data = active_coins[coin] {
+        data.part.Destroy()
+        active_coins.remove(coin)
+    }
+}
+
+-- Animate all visual dummies every frame
+pub client fn on_render_stepped(delta_time: number) {
+    for (_, data) in active_coins {
+        data.time_passed += delta_time
+        let rotation = CFrame.Angles(0, math.rad(100) * data.time_passed, 0)
+        let hover_offset = Vector3(0, math.sin(data.time_passed * 3) * 0.5, 0)
+
+        -- Apply transformations to the purely visual clone
+        if data.part.Parent != nil {
+            data.part.CFrame = CFrame(data.start_pos + hover_offset) * rotation
+        }
+    }
+}
+
+pub client fn client_coin_animator_init() -> Lifetime {
+    if is_initialized {
+        return Lifetime()
+    }
+
+    is_initialized = true
+
+    let connections = Lifetime()
+
+    -- Animate all visual dummies every frame
+    on RunService.RenderStepped until connections |delta_time| {
+        on_render_stepped(delta_time)
+    }
+
+    -- Monitor the CollectionService for existing and new coins
+    on CollectionService.GetInstanceAddedSignal("AnimatedCoin") until connections |instance| {
+        on_coin_added(instance as? BasePart ?? return)
+    }
+
+    on CollectionService.GetInstanceRemovedSignal("AnimatedCoin") until connections |instance| {
+        on_coin_removed(instance as? BasePart ?? return)
+    }
+
+    -- Catch any coins that might have spawned before this specific script ran
+    for instance in CollectionService.GetTagged("AnimatedCoin") {
+        on_coin_added(instance as? BasePart ?? continue)
+    }
+
+    connections
+}
