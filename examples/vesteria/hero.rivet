@@ -12,6 +12,8 @@ let FALLEN_WAIT = 70        -- seconds before a fallen hero goes home by themsel
 let TOMBSTONE_TIME = 300    -- seconds
 let GOLD_LOST = 0.1         -- of the purse, at each fall
 let EXP_LOST = 0.2          -- of the next level's experience, at each fall
+let LEVEL_UP = Color3.fromRGB(255, 219, 12)   -- the level-up line in chat
+let POISONED = Color3.fromRGB(255, 130, 100)  -- the pufferfish's line in chat
 
 pub struct Stack {
     item: Item
@@ -281,7 +283,7 @@ pub server remote fn use_item(player: Player, place: int) {
             humanoid.Health -= health
 
             if humanoid.Health <= 0 {
-                said.all("☠ {player.Name} ate a Yellow Pufferfish ☠")
+                said.all("<font color={POISONED}><b>☠ {player.Name} ate a Yellow Pufferfish ☠</b></font>")
             }
         }
         Rune(town) => {
@@ -335,7 +337,7 @@ fn send_home(player: Player) {
 }
 
 pub client remote fn leveled(who: Player, level: int) {
-    say_in_chat("{who.Name} has reached Lvl.{level}!")
+    say_in_chat("<font color={LEVEL_UP}><b>{who.Name} has reached Lvl.{level}!</b></font>")
     let root = who.Character?.HumanoidRootPart ?? return
 
     let sign = BillboardGui(
@@ -362,11 +364,11 @@ pub client remote fn leveled(who: Player, level: int) {
 }
 
 -- A line in everyone's chat, as the original's alerts are.
-pub client remote fn said(text: string) {
+pub client remote fn said(text: Rich) {
     say_in_chat(text)
 }
 
-client fn say_in_chat(text: string) {
+client fn say_in_chat(text: Rich) {
     let channels = TextChatService.FindFirstChild("TextChannels") ?? return
     let general = channels.FindFirstChild("RBXGeneral") as? TextChannel ?? return
     general.DisplaySystemMessage(text)

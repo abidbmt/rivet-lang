@@ -1,0 +1,28 @@
+let GOLD = Color3.fromRGB(255, 219, 12)
+
+client fn general() -> TextChannel? {
+    let channels = TextChatService.FindFirstChild("TextChannels") ?? return nil
+    channels.FindFirstChild("RBXGeneral") as? TextChannel
+}
+
+client fn leveled(name: string, level: int) {
+    let channel = general() ?? return
+    let line: Rich = "<font color={GOLD}><b>{name}</b> has reached Lvl.{level}!</font>"
+    channel.DisplaySystemMessage(line)
+    channel.DisplaySystemMessage("<i>{name}</i> waves", "Wave")
+    channel.DisplaySystemMessage(name)
+}
+
+client fn shown(message: TextChatMessage) -> Rich {
+    "<b>{message.PrefixText}</b> {message.Text}"
+}
+
+client {
+    on TextChatService.MessageReceived |message| {
+        message.PrefixText = "<font color={GOLD}>[VIP]</font> {message.PrefixText}"
+        TextLabel(Text: shown(message), Parent: Players.LocalPlayer?.PlayerGui)
+        TextChatService.DisplayBubble(workspace, message.Text)
+    }
+
+    leveled("<Ana>", 12)
+}
