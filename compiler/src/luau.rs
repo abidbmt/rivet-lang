@@ -516,6 +516,7 @@ fn write_with(
         unchecked: HashSet::new(),
         taken,
         own_shows: HashMap::new(),
+        input_watches: Vec::new(),
         frames: Vec::new(),
         functions: Vec::new(),
         native: native_fns(program),
@@ -810,6 +811,11 @@ fn write_with(
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
                     }
                     ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
+                    ShowKey::Prop(service, prop) => format!("{service}.{prop}"),
+                    ShowKey::Input(s, f) => {
+                        let def = &program.structs[*s as usize];
+                        format!("{}.{}", def.name, def.fields[*f as usize].0)
+                    }
                 };
                 if followed.contains(&i) && !own_shows.contains(&i) {
                     w.line(&format!("rivet_set(), -- {what}"));
@@ -833,6 +839,18 @@ fn write_with(
         }
         if watched {
             w.lines(crate::runtime::TAG_WATCH);
+        }
+        // A service's property changes when Roblox says: its changed signal
+        // runs what follows it.
+        for &i in &shown {
+            match &program.shows[i as usize] {
+                ShowKey::Prop(service, prop) => w.line(&format!(
+                    "game:GetService(\"{service}\"):GetPropertyChangedSignal(\"{prop}\"):Connect(function() rivet_show(rivet_shows[{}]) end)",
+                    i + 1
+                )),
+                ShowKey::Input(s, a) => w.input_watches.push((*s, *a, i + 1)),
+                _ => {}
+            }
         }
         for &i in &shown {
             let (s, attr) = match &program.shows[i as usize] {
@@ -990,11 +1008,18 @@ fn write_with(
         w.line(&format!("local {n} = table.freeze({{\"{case}\"}})"));
     }
     w.declared_cases = consts.into_iter().collect();
-    if !remotes.is_empty() && !testing {
+    let heard = program
+        .inputs
+        .iter()
+        .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
+    if (!remotes.is_empty() || heard) && !testing {
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
+    }
+    if !program.inputs.is_empty() && !testing {
+        w.inputs();
     }
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
@@ -2376,6 +2401,9 @@ struct Writer<'a> {
     /// by the `var`: a local of its own, made where the `var` is, so each
     /// call's screen follows its own `var` and ends with it.
     own_shows: HashMap<LocalId, String>,
+    /// Each action's state a property on this side follows, with its set in
+    /// `rivet_shows`: its `StateChanged` runs them, once the action is made.
+    input_watches: Vec<(StructId, u32, u32)>,
     /// The loops over entity structs kept in groups being written,
     /// innermost last (`luau/entities.rs`).
     ent: Vec<entities::EntLoop>,
@@ -2437,6 +2465,20 @@ impl Writer<'_> {
                 self.line("rivet_reply.Name = \"rivet reply\"");
                 self.line("rivet_reply.Parent = rivet_remotes");
             }
+            for d in &self.p.inputs {
+                let def = &self.p.structs[d.sid as usize];
+                if def.input == Some(Side::Server) {
+                    self.line(&format!(
+                        "local remote_input_{} = Instance.new(\"RemoteEvent\")",
+                        def.name
+                    ));
+                    self.line(&format!(
+                        "remote_input_{}.Name = \"input {}\"",
+                        def.name, def.name
+                    ));
+                    self.line(&format!("remote_input_{}.Parent = rivet_remotes", def.name));
+                }
+            }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
             if asks {
                 self.lines(crate::runtime::ANSWER);
@@ -2484,6 +2526,15 @@ impl Writer<'_> {
                     ));
                 }
             }
+            for d in &self.p.inputs {
+                let def = &self.p.structs[d.sid as usize];
+                if def.input == Some(Side::Server) {
+                    self.line(&format!(
+                        "local remote_input_{} = rivet_remotes:WaitForChild(\"input {}\")",
+                        def.name, def.name
+                    ));
+                }
+            }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
             }
@@ -2491,6 +2542,92 @@ impl Writer<'_> {
                 self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
                 self.lines(crate::runtime::ASK);
             }
+        }
+    }
+
+    /// Each input struct: on the server, what each player's client sends of
+    /// the ones it hears (`runtime::HEARD`); on a client, each one's
+    /// `InputContext`, with its actions, bindings and touch buttons, which
+    /// send to the server what it hears (`runtime::INPUT`).
+    fn inputs(&mut self) {
+        let defs = self.p.inputs.clone();
+        if self.side == Side::Server {
+            let heard: Vec<&InputDef> = defs
+                .iter()
+                .filter(|d| self.p.structs[d.sid as usize].input == Some(Side::Server))
+                .collect();
+            if heard.is_empty() {
+                return;
+            }
+            self.lines(crate::runtime::INPUT_HEARD);
+            for d in heard {
+                let name = self.p.structs[d.sid as usize].name.clone();
+                let names: Vec<String> = d
+                    .actions
+                    .iter()
+                    .map(|a| format!("\"{}\"", a.name))
+                    .collect();
+                let kinds: Vec<String> = d
+                    .actions
+                    .iter()
+                    .map(|a| format!("\"{}\"", a.kind.name()))
+                    .collect();
+                self.line(&format!(
+                    "local input_{name} = rivet_heard(remote_input_{name}, {{{}}}, {{{}}})",
+                    names.join(", "),
+                    kinds.join(", ")
+                ));
+            }
+            return;
+        }
+        self.lines(crate::runtime::INPUT_CLIENT);
+        for d in &defs {
+            let def = &self.p.structs[d.sid as usize];
+            let name = def.name.clone();
+            let remote = if def.input == Some(Side::Server) {
+                format!("remote_input_{name}")
+            } else {
+                "nil".to_string()
+            };
+            self.line(&format!(
+                "local input_{name}, input_{name}_actions = rivet_input(\"{name}\", {{"
+            ));
+            self.indent += 1;
+            for a in &d.actions {
+                let keys: Vec<String> = a
+                    .keys
+                    .iter()
+                    .map(|k| match k {
+                        Keys::One(k) => format!("{{ KeyCode = Enum.KeyCode.{k} }}"),
+                        Keys::Two(m, p) => {
+                            format!("{{ Down = Enum.KeyCode.{m}, Up = Enum.KeyCode.{p} }}")
+                        }
+                        Keys::Four(u, l, dn, r) => format!(
+                            "{{ Up = Enum.KeyCode.{u}, Left = Enum.KeyCode.{l}, Down = Enum.KeyCode.{dn}, Right = Enum.KeyCode.{r} }}"
+                        ),
+                    })
+                    .collect();
+                let touch = match &a.touch {
+                    Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
+                    None => "nil".into(),
+                };
+                self.line(&format!(
+                    "{{ \"{}\", \"{}\", {{ {} }}, {touch} }},",
+                    a.name,
+                    a.kind.name(),
+                    keys.join(", ")
+                ));
+            }
+            self.indent -= 1;
+            self.line(&format!("}}, {remote})"));
+        }
+        for (sid, a, set) in std::mem::take(&mut self.input_watches) {
+            let def = &self.p.structs[sid as usize];
+            let line = format!(
+                "input_{}_actions.{}.StateChanged:Connect(function() rivet_show(rivet_shows[{set}]) end)",
+                def.name, def.fields[a as usize].0
+            );
+            self.line(&line);
         }
     }
 
@@ -7498,6 +7635,32 @@ impl Writer<'_> {
                         format!("rivet_play.join({})", args.join(", "))
                     }
                     Play::Leave => format!("rivet_play.leave({})", args[0]),
+                    // Each action the key is bound to gets what that
+                    // player's client would send for it.
+                    Play::Input(verb, k) => {
+                        let moves: Vec<String> = self.p.input_plays[*k as usize]
+                            .iter()
+                            .map(|&(sid, i, part)| {
+                                format!(
+                                    "{{input_{}, {}, \"{part}\"}}",
+                                    self.p.structs[sid as usize].name,
+                                    i + 1
+                                )
+                            })
+                            .collect();
+                        let verb = match verb {
+                            InputVerb::Press => "press",
+                            InputVerb::Hold => "hold",
+                            InputVerb::Release => "release",
+                            InputVerb::Tilt => "tilt",
+                        };
+                        let value = args.get(1).cloned().unwrap_or_else(|| "nil".into());
+                        format!(
+                            "rivet_play.input({}, \"{verb}\", {{{}}}, {value})",
+                            args[0],
+                            moves.join(", ")
+                        )
+                    }
                     Play::Call(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();
                         let player = args.remove(0);
@@ -7544,6 +7707,37 @@ impl Writer<'_> {
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.saved_names[*sid as usize]))
+            }
+            TExprKind::InputContext(sid) => {
+                Val::atom(format!("input_{}", self.p.structs[*sid as usize].name))
+            }
+            TExprKind::InputAction(sid, i) => {
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!("input_{}_actions.{}", def.name, def.fields[*i as usize].0))
+            }
+            TExprKind::InputState(sid, i) => {
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!(
+                    "input_{}_actions.{}:GetState()",
+                    def.name, def.fields[*i as usize].0
+                ))
+            }
+            TExprKind::InputOf(sid, i, player) => {
+                let v = self.value(*player);
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!(
+                    "input_{}.of({}).{}",
+                    def.name, v.text, def.fields[*i as usize].0
+                ))
+            }
+            TExprKind::InputSignal(sid, i, which) => {
+                let def = &self.p.structs[*sid as usize];
+                let event = ["Pressed", "Released", "StateChanged"][*which as usize];
+                let actions = if self.side == Side::Client { "_actions" } else { "" };
+                Val::atom(format!(
+                    "input_{}{actions}.{}.{event}",
+                    def.name, def.fields[*i as usize].0
+                ))
             }
             // A following property is written where its Instance is made; as
             // a value it is its value now.

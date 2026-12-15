@@ -189,6 +189,77 @@ pub struct StructDef {
     /// Its methods, `fn fire(self, value: T)`, by name: each a function
     /// whose first value is `self`.
     pub methods: Vec<(String, FnId)>,
+    /// For an `input struct`, the side that hears it: the server, which
+    /// each player's client sends their actions to, or the client alone
+    /// (`client input struct`). Its fields are the actions, each made on the
+    /// client as one of Roblox's `InputAction`s; their keys are in
+    /// `Program::inputs`.
+    pub input: Option<Side>,
+}
+
+/// An `input struct`'s actions, each with its keys: made on the client as
+/// an `InputContext` of `InputAction`s, each holding an `InputBinding` per
+/// key, and a touch button for `touch:`.
+#[derive(Debug, Clone)]
+pub struct InputDef {
+    pub sid: StructId,
+    pub actions: Vec<ActionDef>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ActionDef {
+    pub name: String,
+    /// What its state is: `Bool`, `Direction1D` or `Direction2D`, Roblox's
+    /// `InputActionType` for a `bool`, `number` or `Vector2` field.
+    pub kind: ActionKind,
+    pub keys: Vec<Keys>,
+    /// The text of the touch button Rivet makes for it, if any.
+    pub touch: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionKind {
+    Bool,
+    Direction1D,
+    Direction2D,
+}
+
+impl ActionKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            ActionKind::Bool => "Bool",
+            ActionKind::Direction1D => "Direction1D",
+            ActionKind::Direction2D => "Direction2D",
+        }
+    }
+}
+
+/// One binding of an action, by Roblox's `KeyCode` names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Keys {
+    /// A key, a button, a trigger or a stick: the binding's `KeyCode`.
+    One(String),
+    /// `(.Q, .E)`: the binding's `Down` and `Up`, so a `number` goes -1 or 1.
+    Two(String, String),
+    /// `(.W, .A, .S, .D)`: `Up`, `Left`, `Down` and `Right`, for a `Vector2`.
+    Four(String, String, String, String),
+}
+
+impl Keys {
+    /// Each key with the part of the state it moves: `""` for the whole of
+    /// it, or `-`, `+` for a pair and `up`, `left`, `down`, `right`.
+    pub fn parts(&self) -> Vec<(&str, &'static str)> {
+        match self {
+            Keys::One(k) => vec![(k.as_str(), "")],
+            Keys::Two(a, b) => vec![(a.as_str(), "-"), (b.as_str(), "+")],
+            Keys::Four(u, l, d, r) => vec![
+                (u.as_str(), "up"),
+                (l.as_str(), "left"),
+                (d.as_str(), "down"),
+                (r.as_str(), "right"),
+            ],
+        }
+    }
 }
 
 impl StructDef {
@@ -638,6 +709,20 @@ pub enum TExprKind {
     /// `Progress.mine`: on a client, its player's saved struct, as the server
     /// last sent it; the struct's defaults until then.
     SavedMine(StructId),
+    /// `Net`: on a client, an input struct's `InputContext`.
+    InputContext(StructId),
+    /// `Net.swing`: on a client, the action's `InputAction`.
+    InputAction(StructId, u32),
+    /// `Net.swing.GetState()`: on a client, the action's state, of the
+    /// field's type.
+    InputState(StructId, u32),
+    /// `Net.of(player).swing`: on the server, the state the player's client
+    /// last sent for the action; its default until then.
+    InputOf(StructId, u32, TExprId),
+    /// `Net.swing.Pressed`, `Released` or `StateChanged` (0, 1, 2): on the
+    /// server, with the player first; on a client, Roblox's own event, with
+    /// the state typed.
+    InputSignal(StructId, u32, u8),
     /// After a change on the server to a saved struct a client reads with
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
@@ -667,6 +752,20 @@ pub enum Play {
     Call(FnId),
     /// `tell.last(ana)`: the value a client remote last sent that player.
     Last(FnId),
+    /// `press(ana, .ButtonR2)`, `hold`, `release` or `tilt`: what that
+    /// player's client sends for each action the key or touch button is
+    /// bound to (`Program::input_plays`).
+    Input(InputVerb, u32),
+}
+
+/// What a test does with a key: presses it and lets go, holds it down, lets
+/// go of it, or moves a stick or trigger to a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputVerb {
+    Press,
+    Hold,
+    Release,
+    Tilt,
 }
 
 /// What a property or block can follow: a change to it runs them again.
@@ -688,6 +787,12 @@ pub enum ShowKey {
     Attr(StructId, u32),
     /// Which Instances have a tag.
     Tagged(StructId),
+    /// A property of a Roblox service, `UserInputService.PreferredInput`:
+    /// Roblox changes it, and its changed signal runs what follows it.
+    Prop(String, String),
+    /// An action's state, on a client: its `StateChanged` runs what follows
+    /// it.
+    Input(StructId, u32),
 }
 
 #[derive(Debug, Clone)]
@@ -723,9 +828,20 @@ pub struct Program {
     /// Each `synced var`, with the client remote the checker made for it,
     /// which sets the client's copy.
     pub synced: Vec<(LocalId, FnId)>,
+    /// Each `input struct`'s actions and their keys.
+    pub inputs: Vec<InputDef>,
+    /// What each `press`, `hold`, `release` or `tilt` in a test moves: for
+    /// each action its key is bound to, the struct, the action and the part
+    /// of its state (`Keys::parts`). `Play::Input` holds the index.
+    pub input_plays: Vec<Vec<(StructId, u32, &'static str)>>,
 }
 
 impl Program {
+    /// The keys of an input struct's actions.
+    pub fn input(&self, sid: StructId) -> &InputDef {
+        self.inputs.iter().find(|d| d.sid == sid).unwrap()
+    }
+
     /// Whether a field of an entity struct kept in groups sorts its things
     /// into them (`StructDef::keys`): a loop's group knows it, and setting
     /// it moves the thing to another group.
@@ -826,6 +942,10 @@ impl Program {
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
             | TExprKind::SavedMine(_)
+            | TExprKind::InputContext(_)
+            | TExprKind::InputAction(..)
+            | TExprKind::InputState(..)
+            | TExprKind::InputSignal(..)
             | TExprKind::Synced(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
@@ -852,7 +972,8 @@ impl Program {
             | TExprKind::MapLen(a)
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
-            | TExprKind::SavedOf(_, a) => vec![*a],
+            | TExprKind::SavedOf(_, a)
+            | TExprKind::InputOf(_, _, a) => vec![*a],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)

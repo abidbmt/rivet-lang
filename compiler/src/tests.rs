@@ -349,6 +349,7 @@ impl Walk<'_> {
                         Play::Last(f) => {
                             format!("the remote `{}`", self.p.fns[*f as usize].name)
                         }
+                        Play::Input(..) => "a player's input".into(),
                     },
                     span,
                 );

@@ -139,13 +139,13 @@ pub enum Meaning {
 
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "warn", "error", "expect", "join", "leave", "spawn", "after", "defer", "test",
-    "client", "Ok", "Err",
+    "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
+    "spawn", "after", "defer", "test", "client", "Ok", "Err",
 ];
 
 impl Analysis {
@@ -258,6 +258,8 @@ impl Analysis {
                 _ => None,
             },
             Recv::OwnEnum(e) => case(e),
+            // An input struct's actions: `Net.swing`.
+            Recv::Struct(s) if p.structs[s as usize].input.is_some() => field(s),
             Recv::Struct(s) => method(s),
             _ => None,
         }
@@ -417,6 +419,13 @@ impl Analysis {
                 Kind::EnumMember,
                 format!("Enum.{}.{name}", api.enums[e].name),
             )),
+            Recv::Struct(s) if p.structs[s as usize].input.is_some() && name == "of" => {
+                let n = &p.structs[s as usize].name;
+                Some((
+                    Kind::Method,
+                    format!("{n}.of(player): each action as the server last heard it from them"),
+                ))
+            }
             Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
                 let n = &p.structs[s as usize].name;
                 match name {

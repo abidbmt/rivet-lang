@@ -2509,6 +2509,61 @@ function rivet_play.last(r, p, unpack, sure)
 	end
 	return call[1]
 end
+-- A test's keys: what each player holds of each action, part by part, and
+-- the action's state worked out from it as Roblox's Input Action System
+-- does, sent as that player's client sends it.
+local rivet_held = {}
+function rivet_play.input(p, verb, moves, value)
+	for _, m in moves do
+		local heard, i, part = m[1], m[2], m[3]
+		local key = tostring(heard) .. "/" .. i
+		rivet_held[p] = rivet_held[p] or {}
+		local held = rivet_held[p][key] or {}
+		rivet_held[p][key] = held
+		local kind = heard.kinds[i]
+		local function state()
+			if kind == "Bool" then
+				for k, v in held do
+					if v == true or (type(v) == "number" and v >= 0.5) then
+						return true
+					end
+				end
+				return false
+			elseif kind == "Direction1D" then
+				if held[""] == true then
+					return 1
+				elseif type(held[""]) == "number" and held[""] ~= 0 then
+					return held[""]
+				end
+				return (if held["+"] then 1 else 0) - (if held["-"] then 1 else 0)
+			end
+			if typeof(held[""]) == "Vector2" and held[""] ~= Vector2.zero then
+				return held[""]
+			end
+			return Vector2.new(
+				(if held.right then 1 else 0) - (if held.left then 1 else 0),
+				(if held.up then 1 else 0) - (if held.down then 1 else 0)
+			)
+		end
+		local function send()
+			rivet_play.from(p, heard.remote):FireServer(i, state())
+		end
+		if verb == "tilt" then
+			held[part] = value
+			send()
+		elseif verb == "release" then
+			held[part] = nil
+			send()
+		else
+			held[part] = true
+			send()
+			if verb == "press" then
+				held[part] = nil
+				send()
+			end
+		end
+	end
+end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	if rivet_failed == nil then
@@ -2550,3 +2605,266 @@ for _, p in rivet_used do
 	end
 end
 return nil"#;
+
+/// What each player's client sends of an `input struct` the server hears:
+/// for each player, the state of each action, checked as its type says
+/// (a `bool`, a finite `number` from -1 to 1, a `Vector2` with both from -1
+/// to 1), and an action's `Pressed`, `Released` and `StateChanged`, with the
+/// player first. A call past 60 a second from one player, or one that
+/// doesn't fit, is dropped.
+pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
+	local heard = { states = {}, remote = remote, kinds = kinds }
+	local signals = {}
+
+	local function event()
+		local list = {}
+		local e = {}
+
+		function e.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
+			end
+		end
+
+		return e
+	end
+
+	for i, n in names do
+		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
+		heard[n] = signals[i]
+	end
+
+	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	local function fresh()
+		local t = {}
+
+		for i, n in names do
+			t[n] = rest[kinds[i]]
+		end
+
+		return t
+	end
+
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
+	end
+
+	local calls = {}
+
+	remote.OnServerEvent:Connect(function(player, i, v)
+		local now = os.clock()
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+
+		if c[2] > 60 then
+			return
+		end
+
+		local kind = type(i) == "number" and kinds[i]
+
+		if not kind then
+			return
+		elseif kind == "Bool" then
+			if type(v) ~= "boolean" then
+				return
+			end
+		elseif kind == "Direction1D" then
+			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+				return
+			end
+		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+			return
+		end
+
+		local state = heard.states[player]
+
+		if state == nil then
+			state = fresh()
+			heard.states[player] = state
+		end
+
+		local n = names[i]
+
+		if state[n] == v then
+			return
+		end
+
+		state[n] = v
+		local s = signals[i]
+
+		if kind == "Bool" then
+			if v then
+				s.Pressed.fire(player)
+			else
+				s.Released.fire(player)
+			end
+		end
+
+		s.StateChanged.fire(player, v)
+	end)
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
+end"#;
+
+/// An `input struct` on a client: its `InputContext` in ReplicatedStorage,
+/// an `InputAction` for each action with an `InputBinding` for each of its
+/// keys, and a touch button for each `touch:`, shown only while the player
+/// plays by touch. One the server hears sends each change: a `bool` at
+/// once, a `number` or `Vector2` at most 20 times a second, the newest last.
+pub const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end"#;

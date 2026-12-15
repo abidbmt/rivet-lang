@@ -2550,3 +2550,64 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            end
   why:     hard limit 2. A read a loop can't change is read once before the loop (share.rs), which is a gain for a loop that runs, and a loss for one that runs no turn. A `for` over a list or range nearly always runs; a `while` often doesn't, as in jecs's query, whose loop runs once per archetype while `next()` runs once per entity. When the `while`'s test reads only what can't fail or change anything, compared, the reads moved out go under an `if` of the same test, which costs one more test when the loop runs. jecs's port, 50,000 entities for 20 steps, middle of 5, Luau 0.750: interpreted 158 to 140 ms, native 119 to 109; jecs itself takes 127 and 78.
   undo:    easy: share.rs `guardable`, `copy_test`
+
+2026-12-15  Game 19 is Fireflies: catch fireflies in a meadow at night, with any device in hand
+  before:  -- pain 41, the top open pain from the 27 found on 14 December (plan.md): every game wrote its
+           -- controls by hand for the keyboard, and some for touch; none for the gamepad
+           on UserInputService.InputBegan |input, typing| {     -- examples/cinder/screen.rivet
+               if not typing and input.KeyCode == .E and holding() {
+                   pass()
+               }
+           }
+  after:   examples/fireflies: about 620 lines in seven files; three controls, each on a keyboard or
+           mouse, a gamepad and a touch button, written once; hints in each device's own pictures; a
+           screen that grows on a TV and shrinks on a phone
+  why:     Track 1 picks the highest-ranked open pain. Catching fireflies needs two buttons and a menu, few enough that the game is about the controls working everywhere, and every swing is checked by the server, so input reaches it as a game's would. Tests press every control as each device does, off Roblox; played on real Roblox through Roblox's own input actions (tests/roblox/run.py fireflies, 30 checks). Pain 42 in part: walking, jumping and the camera stay Roblox's own scripts.
+  undo:    easy: examples/fireflies
+
+2026-12-15  `input struct`: a player's controls, once for every device, made into Roblox's input actions
+  before:  -- on the client: a key, a button and a touch button, each by hand, then a remote
+           on UserInputService.InputBegan |input, typing| {
+               if not typing and (input.KeyCode == .Q or input.KeyCode == .ButtonY) {
+                   next_jar_remote()
+               }
+           }
+           let jar = TextButton(Text: "Jar", Visible: UserInputService.TouchEnabled)
+           on jar.Activated {
+               next_jar_remote()
+           }
+           -- on the server
+           remote fn next_jar_remote(player: Player) {
+               ...
+           }
+  after:   pub input struct Net {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+               swing: bool
+
+               @keys(.Q, .ButtonY, touch: "Jar")
+               jar: bool
+           }
+
+           on Net.jar.Pressed |player| {
+               ...
+           }
+
+           -- a client: InputActionLabel(InputAction: Net.jar); Net.jar.GetState()
+           -- a test:   press(ana, .ButtonY); press(ana, "Jar"); hold, release, tilt
+           -- Luau, client: rivet_input("Net", { { "jar", "Bool", { { KeyCode = Enum.KeyCode.Q }, ... }, "Jar" } }, remote)
+           -- Luau, server: rivet_heard(remote_input_Net, {"swing", "jar"}, {"Bool", "Bool"})
+  why:     pain 41. Read first: the 19 input projects in the collection (research/pains/new/projects.tsv) beside Roblox's Input Action System (create.roblox.com, read 2026-12-14; out of beta 2026-06-11). The libraries that bind by device key their bindings by device (Velover/input-actions, hephaistic/iasy, OmrezKeyBind: keyboard, gamepad, touch for each action), and the newest wrap Roblox's input actions rather than UserInputService (iasy, input-actions, InputContextHandler). So Rivet does the same with no new vocabulary: a struct's fields are InputActions, their types the action's Type (`bool` Bool, `number` Direction1D, `Vector2` Direction2D), `@keys` their InputBindings, and `Net`, `Net.swing`, `.Pressed`, `GetState()` are Roblox's own, so InputActionLabel, `Enabled` and Roblox's docs work as they are. Rivet adds three things none of them has together: a compile error for an action a device can't do, the server hearing it as each player's (it can't see input, so each client sends each change, checked: a bool, a number in -1 to 1, at most 60 a second, directions at most 20 a second, newest last), and tests that press it, since a test runs no client. Touch buttons are Rivet's, a column above Roblox's jump button, because Roblox's input actions make none of their own (a binding takes a button the game makes, `UIButton`), and pankiikust/input_src writes its own for the same reason. A `client input struct` stays on the client, for screens. Left out: VR's own bindings, ViewportPosition and CFrame actions, Direction3D, and players rebinding keys (Roblox's bindings can be changed at run time; no game here needs it).
+  undo:    medium: check.rs `action`, `keys`, `input_field`, `play_input`; luau.rs `inputs`; runtime.rs INPUT_HEARD, INPUT_CLIENT; examples/fireflies back to InputBegan
+
+2026-12-15  A screen follows a Roblox service's properties
+  before:  client var display = GuiService.ViewportDisplaySize
+           client {
+               GuiService.GetPropertyChangedSignal("ViewportDisplaySize").Connect(|| {
+                   display = GuiService.ViewportDisplaySize
+               })
+           }
+           UIScale(Scale: if display == .Large { 1.6 } else { 1 })
+  after:   UIScale(Scale: if GuiService.ViewportDisplaySize == .Large { 1.6 } else { 1 })
+           -- Luau: game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(...)
+  why:     pain 41: what device a player holds (`UserInputService.PreferredInput`) and how big their screen is (`GuiService.ViewportDisplaySize`) change while they play, and a screen must change with them. A property follows what it reads (Screens); now that covers a service's properties, which Roblox says it changes through `GetPropertyChangedSignal`, and an input action's state, through `StateChanged`. A property that holds an Instance, such as `Players.LocalPlayer`, is left out: it never changes for a script, and following it put a signal into every screen that names it.
+  undo:    easy: follow.rs `read_key`, `changes`; luau.rs Prop and Input watches
