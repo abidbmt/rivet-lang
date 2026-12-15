@@ -102,6 +102,8 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
         TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => true,
         // `await scored` waits until the event is next called.
         TExprKind::EventWait(..) => true,
+        // `await Hoard.trade(a, b, ...)` waits until both saves are written.
+        TExprKind::SavedTrade(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,

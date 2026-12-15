@@ -1,0 +1,166 @@
+use rules.{Gem, NECKLACE, BARTER, held}
+use look.{PANEL, LIGHT, DIM, GOLD, gem_colour}
+use hoard.{Hoard, Digger, diggers}
+use market.{Hands}
+use trading.{offered}
+use rivet.note.{note}
+
+client fn digger_text(digger: Digger) -> string {
+    "{digger.name} digs {digger.gem.name(2)}"
+}
+
+client fn own_text() -> string {
+    if let gem = Hoard.mine.gem {
+        "You dig {gem.name(2)}. A necklace takes {NECKLACE} of each; the merchant takes {BARTER} of yours for one"
+    } else {
+        "Finding you a vein"
+    }
+}
+
+-- A phone shows Rivet's touch buttons, so it needs no hints.
+client fn by_touch() -> bool {
+    UserInputService.PreferredInput == .Touch
+}
+
+client fn label(text: string, colour: Color3, high: int) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, high),
+        BackgroundTransparency: 1,
+        TextColor3: colour,
+        TextScaled: true,
+        TextXAlignment: .Left,
+    )
+}
+
+client fn gem_box(gem: Gem) -> Frame {
+    Frame(
+        Size: UDim2(0, 110, 0, 44),
+        BackgroundColor3: gem_colour(gem),
+        BackgroundTransparency: 0.15,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        TextLabel(
+            Text: "{held(Hoard.mine.gems, gem)}",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+
+client fn hint(action: InputAction, text: string) -> Frame {
+    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 22), BackgroundTransparency: 1) {
+        InputActionLabel(InputAction: action, Size: UDim2(0, 22, 0, 22), TextColor3: LIGHT)
+
+        TextLabel(
+            Text: text,
+            Position: UDim2(0, 28, 0, 0),
+            Size: UDim2(1, -28, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Bazaar", ResetOnSpawn: false, Parent: gui) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 10),
+            Size: UDim2(0, 350, 0, 44),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Padding: UDim(0, 10))
+
+            for gem in Gem.all() {
+                gem_box(gem)
+            }
+        }
+
+        TextLabel(
+            Text: "{Hoard.mine.necklaces} necklaces, {Hoard.mine.coins} coins",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 60),
+            Size: UDim2(0, 340, 0, 30),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.3,
+            TextColor3: GOLD,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        TextLabel(
+            Text: offered,
+            Visible: offered != "",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 96),
+            Size: UDim2(0, 420, 0, 36),
+            BackgroundColor3: GOLD,
+            BackgroundTransparency: 0.1,
+            TextColor3: PANEL,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 138),
+            Size: UDim2(0, 420, 0, 30),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.3,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        Frame(
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 16, 1, -16),
+            Size: UDim2(0, 320, 0, 150),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.35,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingTop: UDim(0, 8), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
+            UIListLayout(Padding: UDim(0, 4))
+            label(own_text(), GOLD, 36)
+            hint(Hands.swap, "Offer the nearest player a swap")
+            hint(Hands.accept, "Take a swap you're offered")
+            hint(Hands.decline, "Turn it down")
+            hint(Hands.work, "Make a necklace at the bench, barter at the stall")
+        }
+
+        Frame(
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -16, 0, 10),
+            Size: UDim2(0, 240, 0, 220),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.35,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingTop: UDim(0, 8), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
+            UIListLayout(Padding: UDim(0, 4))
+            label("Diggers", DIM, 24)
+
+            for digger in diggers {
+                label(digger_text(digger), gem_colour(digger.gem), 22)
+            }
+        }
+    }
+}

@@ -128,6 +128,69 @@ made "250 seeds" for 25 Robux: product 3746135600
 
 A product of that name made by hand is taken up, not made again. One the code no longer declares is taken off sale. Until a product is made, its button warns that it isn't on Roblox yet. The key needs Developer Products read and write.
 
+## Trades between players
+
+Two players' saves are two keys, and a data store can't write two keys together. Change both and let each save on its own, and a server that stops between the two writes keeps the trade in one save and not the other: a gem copied, or a gem gone. `Coffer.trade(a, b, |x, y| { ... })` changes both saves together and waits until both are written:
+
+```rivet,new
+saved struct Coffer {
+    coins: int = 0
+    gems: int = 0
+}
+
+fn sell(seller: Player, buyer: Player, gems: int, price: int) -> bool {
+    await Coffer.trade(seller, buyer, |from, to| {
+        if from.gems < gems or to.coins < price {
+            return
+        }
+
+        from.gems -= gems
+        to.gems += gems
+        from.coins += price
+        to.coins -= price
+    })
+}
+```
+
+Wherever the server stops, both saves hold the trade or neither does. The trade is marked "pending" in a data store of its own, `RivetTrades`, first; then each save is written holding it, with what it changed as it was before; then the mark says "done", and is removed. A save that holds a trade loads as it was before the trade unless the trade is done, and a server that loads one while its trade is still pending marks it "undone", so the server that began it can't finish it after. Five writes in all, and one more read when a save that holds a trade loads.
+
+The function runs once neither save is in another trade, with both as they are then, so the checks belong inside it: a trade whose lines change nothing was refused. It can't wait. The trade gives `true` once both saves are written, and `false` when it was refused, when either player left, or when it couldn't be written; then what it changed is put back. Tell the players after it, not inside it:
+
+```rivet
+fn swap(seller: Player, buyer: Player) {
+    if await sell(seller, buyer, 2, 10) {
+        print("{buyer.Name} bought 2 gems from {seller.Name}")
+    } else {
+        print("the sale didn't happen")
+    }
+}
+```
+
+In a test, `crash()` stops the server at once, as if Roblox lost it, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay, and its players' saves are gone from it. A player who joins again waits for the lock, as on a new server, and loads what the store holds:
+
+```rivet
+test("a sale stopped halfway is in neither save") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    Coffer.of(ana)!.gems = 3
+    Coffer.of(bo)!.coins = 20
+    await leave(ana)
+    await leave(bo)
+    let seller = await join("Ana")
+    let buyer = await join("Bo")
+    crash(after_writes: 2)
+
+    spawn {
+        await sell(seller, buyer, 2, 10)
+    }
+
+    await task.wait(5)
+    let back = Coffer.of(await join("Ana"))!
+    expect(back.gems == 3)
+    expect(back.coins == 0)
+}
+```
+
 ## Data stores by hand
 
 For data that isn't one player's, such as a global board, Roblox's data stores are there, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`. The value is `any`, so a `let` names its type, or `as?` asks:
@@ -204,6 +267,8 @@ $ rivet test my-game
 ok    coins stay after leaving
 1 test: 1 passed, 0 failed
 ```
+
+A test can stop the server in the middle of a trade with `crash`: [Trades between players](#trades-between-players).
 
 ## Where it is in the reference
 

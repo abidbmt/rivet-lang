@@ -226,8 +226,9 @@ fn send_opts(
 }
 
 /// Sends a request to Open Cloud and reads its JSON answer. A busy minute
-/// (429) and a server's hiccup (5xx) are waited out; any other answer but
-/// 2xx is an error that says what the key may lack.
+/// (429) and a server's hiccup (5xx) are waited out, a busy minute for up to
+/// five, since the key's 5 tasks a minute are shared by every run that uses
+/// it; any other answer but 2xx is an error that says what the key may lack.
 pub fn call(method: &str, path: &str, body: &Body, scope: &str) -> Result<Json, String> {
     let url = format!("{}{path}", base());
     let mut wait = 1;
@@ -242,7 +243,11 @@ pub fn call(method: &str, path: &str, body: &Body, scope: &str) -> Result<Json, 
                     Json::parse(&text).map_err(|e| format!("{method} {path}: {e}"))
                 };
             }
-            429 | 500 | 502..=504 if attempt < 9 => {
+            429 if attempt < 24 => {
+                std::thread::sleep(std::time::Duration::from_secs(wait));
+                wait = (wait * 2).min(15);
+            }
+            500 | 502..=504 if attempt < 9 => {
                 std::thread::sleep(std::time::Duration::from_secs(wait));
                 wait = (wait * 2).min(15);
             }

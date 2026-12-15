@@ -1,0 +1,11 @@
+ok    a sale changes both purses at once, and both saves
+ok    a trade its own lines refuse changes nothing, and gives false
+ok    a trade with a player who left gives false
+ok    two trades of one save run one after the other, each with the save as the last left it
+ok    a server that stops after none of a sale's writes leaves the sale in neither
+ok    a server that stops after one of a sale's writes leaves the sale in neither
+ok    a server that stops after two of a sale's writes leaves the sale in neither
+ok    a server that stops after three of a sale's writes leaves the sale in neither
+ok    a server that stops after four of a sale's writes leaves the sale in both
+ok    a server that stops after five of a sale's writes leaves the sale in both
+10 tests: 10 passed, 0 failed
