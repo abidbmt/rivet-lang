@@ -838,6 +838,9 @@ pub enum TExprKind {
     /// `map.len()`: how many keys a map holds, counted one by one; and
     /// `set.len()`, how many values a set holds.
     MapLen(TExprId),
+    /// `map.len() == 0`, or with `true` as false, `map.len() > 0`: whether a
+    /// map or set holds nothing, without counting its keys.
+    MapEmpty(TExprId, bool),
     /// `Set(list)`: a set of a list's values.
     NewSet(TExprId),
     /// `set.add(value)`. A set's `remove`, `clear` and `len` are a map's,
@@ -1380,6 +1383,7 @@ impl Program {
             TExprKind::ListLen(a)
             | TExprKind::Pop(a)
             | TExprKind::MapLen(a)
+            | TExprKind::MapEmpty(a, _)
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a)

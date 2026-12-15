@@ -3174,6 +3174,9 @@ fn reserved_names(p: &Program) -> HashSet<String> {
             TExprKind::Service(s) => {
                 r.insert(s.clone());
             }
+            TExprKind::MapEmpty(..) => {
+                r.insert("next".to_string());
+            }
             _ => {}
         }
     }
@@ -7605,6 +7608,7 @@ impl Writer<'_> {
             | K::ListLen(_)
             | K::Push(..)
             | K::MapLen(_)
+            | K::MapEmpty(..)
             | K::NewCase(..)
             | K::Coalesce(..)
             | K::If { .. }
@@ -10531,6 +10535,14 @@ impl Writer<'_> {
             TExprKind::MapLen(m) => {
                 let v = self.value(*m);
                 Val::atom(format!("rivet_map_len({})", v.text))
+            }
+            TExprKind::MapEmpty(m, is) => {
+                let v = self.value(*m);
+                let sym = if *is { "==" } else { "~=" };
+                Val {
+                    text: format!("next({}) {sym} nil", v.text),
+                    prec: P_CMP,
+                }
             }
             TExprKind::NewList(items) => {
                 let vs = self.values(items);
