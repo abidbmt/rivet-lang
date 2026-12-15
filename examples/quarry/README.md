@@ -16,7 +16,7 @@ of Rivet, in seven files:
 | [look.rivet](look.rivet) | Colors |
 | [quarry.rivet](quarry.rivet) | The tag structs `Rock`, `Gate` and `Cart`, the pit, cliffs, gates, rocks and carts, and regrowing |
 | [miner.rivet](miner.rivet) | The saved `Miner` with its leaderboard columns, and buying a pick |
-| [digging.rivet](digging.rivet) | The `strike`, `pay` and `sell` remotes, and the news of an opened gate |
+| [digging.rivet](digging.rivet) | Striking, paying and selling, from one press the server hears, and the news of an opened gate |
 | [screen.rivet](screen.rivet) | Each player's screen, and the labels over rocks, gates and carts |
 | [rivet.toml](rivet.toml) | `[place] authority = "server"`: the game runs under Roblox's Server Authority |
 | [main.rivet](main.rivet) | The start |
@@ -54,18 +54,20 @@ if let gate = shut_by(rock) { tell(player, "That rock is past the {gate.label}")
 TextLabel(Text: rock_text(rock))                         -- follows the attributes as they change
 ```
 
-29. **Multiplayer bugs are hard to reproduce.** A stop on the server names the remote, who sent it and
-    its values, and lists the last twelve calls the server heard, so the play that broke it can be
-    played again:
+29. **Multiplayer bugs are hard to reproduce.** A stop on the server names the press or remote, who
+    sent it and its values, and lists the last twelve calls the server heard, so the play that broke
+    it can be played again:
 
 ```text
-digging.rivet:7: the body is gone
-  at digging.rivet:7, in near
+digging.rivet:8: the body is gone
+  at digging.rivet:8, in near
   at digging.rivet:20, in strike
-  in the remote `strike`, sent by Cy (9943): strike(Workspace.Quarry.Rock)
+  at digging.rivet:108
+  in the `on` at digging.rivet:104, sent by Cy (9943): Pick.swing.Pressed(at: Vector3(-35, 2, 31), part: Workspace.Quarry.Rock)
   the last calls the server heard, oldest first:
-    Bo (9942): pay(Workspace.Quarry.Iron Gate), 3.1 s before
-    Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
+    Ava (9941): Pick.swing.Pressed(at: Vector3(30, 3, 100), part: Workspace.Quarry.Cart), 1.6 s before
+    Ava (9941): buy_pick(), 0.6 s before
+    Cy (9943): Pick.swing.Pressed(at: Vector3(-35, 2, 31), part: Workspace.Quarry.Rock), 0.0 s before
 ```
 
 39. **Slow code is invisible until you profile it.** A handler, timer, `spawn` or remote that can't
@@ -79,16 +81,16 @@ slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 attribute and tag name is checked by the compiler, so renaming one is one change.
 
 It also uses: 21 (the miner is saved), 40 (the screen and the labels over parts follow), 11 and 16
-(`strike`, `pay`, `sell` and `buy_pick` check every value, with `@limit`), 28, 31 and 35 (the rules'
+(the pick's press and `buy_pick` check every value, with `@limit`), 28, 31 and 35 (the rules'
 tests run off Roblox).
 
-Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py quarry`: the quarry is built with 28
+Checked on real Roblox, 2026-12-15, through `tests/roblox/run.py quarry`: the quarry is built with 28
 rocks, each holding an ore of its zone as attributes and painted by `on Rock.added`, and each past a
 gate holding that gate; a part tagged by hand is a rock; attributes of the wrong type read as the defaults; two test players load; strikes from
 afar or past a closed gate are turned away; of two strikes at a rock's last, the first breaks it and
 takes the ore; two players' coins open a gate together, nobody pays past its toll, and everyone hears
 who opened it; the deep cart pays half again; a full bag mines no more; a pick is bought; a stop in a
-remote names the remote, who sent it, and the calls before; the client's screen and the labels over
+press's handler names who pressed, at what, and the calls before; the client's screen and the labels over
 rocks, gates and carts follow the attributes, and a rock's label names the gate it holds; once the
 Crystal Gate is destroyed, the server and the client read the rocks' gate as nil and they can be mined;
-a broken rock grows back after 12 s; and leaving saves: 44 checks, all passed. `tests/roblox/run.py threads` checks a slow remote's warning.
+a broken rock grows back after 12 s; and leaving saves: 45 checks, all passed. `tests/roblox/run.py threads` checks a slow remote's warning.

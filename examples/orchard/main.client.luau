@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1473 150 1483 0 1485 3 1486 9 1489 10 1490 9 1491 11 1492 9 1493 12 1494 9 1496 15 1497 9 1499 3 1500 20 1501 21 1502 20 1503 22 1504 20 1505 23 1506 20 1507 3 1510 38 1511 39 1512 38 1513 40 1514 38 1515 41 1516 38 1517 3 1520 46 1521 3 1523 56 1524 57 1525 56 1527 60 1528 61 1530 63 1531 64 1534 67 1535 64 1537 71 1538 72 1540 74 1541 75 1544 78 1545 75 1547 103 1548 104 1549 103 1551 164 1552 165 1553 166 1554 167 1555 174 1557 176 1558 177 1559 178 1560 177 1561 179 1562 177 1563 180 1564 177 1565 176 1567 296 1568 297 1570 299 1571 300 1573 301 1574 302 1576 304 1577 305 1578 306 1584 299 1586 473 1587 474 1589 476 1590 477 1596 479 1597 480 1601 484 1606 485 1607 484 1609 488 1610 489 1616 490 1617 489 1619 509 1621 511 1622 512 1626 511 1628 673 1629 674 1630 675 1632 677 1633 678 1636 681 1638 683 1639 684 1640 685 1644 689 1645 690 1646 689 1648 694 1649 695 1650 694 1652 699 1653 700 1666 701 1667 702 1668 701 1670 705 1671 706 1673 707 1679 708 1684 709 1685 710 1686 711 1687 712 1688 713 1689 714 1690 715 1692 716 1693 717 1700 720 1701 721 1703 723 1704 724 1707 727 1710 728 1712 730 1717 734 1718 730 1720 742 1722 743 1723 744 1729 746 1734 747 1737 748 1742 749 1743 750 1744 751 1745 752 1746 753 1747 754 1748 755 1749 756 1750 747 1753 759 1756 760 1761 761 1762 762 1763 763 1764 764 1765 765 1766 766 1767 767 1768 759 1771 770 1773 771 1774 772 1775 773 1776 774 1777 775 1778 776 1779 777 1780 778 1781 770 1784 781 1785 782 1786 783 1787 785 1789 786 1794 787 1795 788 1796 789 1797 790 1799 791 1800 792 1806 794 1809 795 1814 796 1815 797 1816 798 1817 799 1818 800 1819 794 1822 803 1823 804 1824 805 1825 806 1826 807 1827 808 1828 809 1829 810 1831 811 1832 812 1839 803 1841 815 1842 816 1845 819 1846 820 1847 821 1848 822 1849 823 1850 824 1851 825 1852 826 1854 827 1855 828 1862 819 1864 831 1865 832 1869 785 1870 836 1872 837 1878 838 1883 839 1884 840 1885 841 1886 842 1887 843 1888 844 1890 845 1891 846 1898 836 1901 746 1903 851 1904 852 1905 853 1906 854 1907 855 1909 857 1910 858 1913 859 1923 860 1932 861 1933 862 1934 863 1935 864 1936 865 1937 858 1941 852 1944 870 1945 871 1946 872 1947 873 1948 874 1950 876 1951 877 1953 878 1954 879 1955 880 1956 881 1957 882 1958 883 1959 884 1960 877 1964 871 1967 889 1968 890 1974 892 1977 893 1979 894 1982 895 1984 893 1991 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 430, "trading.rivet", 491, "screen.rivet", 663, "main.rivet", 898}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1472 150 1482 0 1484 3 1485 9 1488 10 1489 9 1490 11 1491 9 1492 12 1493 9 1495 15 1496 9 1498 3 1499 20 1500 21 1501 20 1502 22 1503 20 1504 23 1505 20 1506 3 1509 38 1510 39 1511 38 1512 40 1513 38 1514 41 1515 38 1516 3 1519 46 1520 3 1522 56 1523 57 1524 56 1526 60 1527 61 1529 63 1530 64 1533 67 1534 64 1536 71 1537 72 1539 74 1540 75 1543 78 1544 75 1546 103 1547 104 1548 103 1550 164 1551 165 1552 166 1553 167 1554 174 1556 176 1557 177 1558 178 1559 177 1560 179 1561 177 1562 180 1563 177 1564 176 1566 296 1567 297 1569 299 1570 300 1572 301 1573 302 1575 304 1576 305 1577 306 1583 299 1585 488 1586 489 1588 491 1589 492 1595 494 1596 495 1600 499 1605 500 1606 499 1608 503 1609 504 1615 505 1616 504 1618 523 1620 525 1621 526 1625 525 1627 686 1628 687 1629 688 1631 690 1632 691 1635 694 1637 696 1638 697 1639 698 1643 702 1644 703 1645 702 1647 707 1648 708 1649 707 1651 712 1652 713 1665 714 1666 715 1667 714 1669 718 1670 719 1672 720 1678 721 1683 722 1684 723 1685 724 1686 725 1687 726 1688 727 1689 728 1691 729 1692 730 1699 733 1700 734 1702 736 1703 737 1706 740 1709 741 1711 743 1716 747 1717 743 1719 750 1721 751 1722 752 1728 754 1733 755 1736 756 1741 757 1742 758 1743 759 1744 760 1745 761 1746 762 1747 763 1748 764 1749 755 1752 767 1755 768 1760 769 1761 770 1762 771 1763 772 1764 773 1765 774 1766 775 1767 767 1770 778 1772 779 1773 780 1774 781 1775 782 1776 783 1777 784 1778 785 1779 786 1780 778 1783 789 1784 790 1785 791 1786 793 1788 794 1793 795 1794 796 1795 797 1796 798 1798 799 1799 800 1805 802 1808 803 1813 804 1814 805 1815 806 1816 807 1817 808 1818 802 1821 811 1822 812 1823 813 1824 814 1825 815 1826 816 1827 817 1828 818 1830 819 1831 820 1838 811 1840 823 1841 824 1844 827 1845 828 1846 829 1847 830 1848 831 1849 832 1850 833 1851 834 1853 835 1854 836 1861 827 1863 839 1864 840 1868 793 1869 844 1871 845 1877 846 1882 847 1883 848 1884 849 1885 850 1886 851 1887 852 1889 853 1890 854 1897 844 1900 754 1902 859 1903 860 1904 861 1905 862 1906 863 1908 865 1909 866 1912 867 1922 868 1931 869 1932 870 1933 871 1934 872 1935 873 1936 866 1940 860 1943 878 1944 879 1945 880 1946 881 1947 882 1949 884 1950 885 1952 886 1953 887 1954 888 1955 889 1956 890 1957 891 1958 892 1959 885 1963 879 1970 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 677, "main.rivet", 896}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -729,12 +729,11 @@ end
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_pick = rivet_remotes:WaitForChild("pick")
-local remote_sell = rivet_remotes:WaitForChild("sell")
 local remote_show_offer = rivet_remotes:WaitForChild("show_offer")
 local remote_offer = rivet_remotes:WaitForChild("offer")
 local remote_accept = rivet_remotes:WaitForChild("accept")
 local remote_decline = rivet_remotes:WaitForChild("decline")
+local remote_input_Hands_reach = rivet_remotes:WaitForChild("input Hands.reach")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -1212,7 +1211,7 @@ local input_Hands, input_Hands_actions = rivet_input("Hands", {
 })
 
 local input_Hands_aims = rivet_aims(input_Hands, input_Hands_actions, {
-	{ "reach", nil },
+	{ "reach", nil, "presses", remote_input_Hands_reach },
 })
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -1697,7 +1696,7 @@ local function offer_button(me, fruit: number, slot: number)
 		end
 	end
 
-	button.Activated:Connect(rivet_thread("`on` at screen.rivet:57", function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:56", function()
 		local count: number = held(Grower.record.basket, fruit)
 
 		if count == 0 then
@@ -1720,7 +1719,7 @@ end
 do
 	local function _5()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:81")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:75")
 
 		if gui == nil then
 			return
@@ -1838,7 +1837,7 @@ do
 
 				yes.Parent = frame
 
-				yes.Activated:Connect(rivet_thread("`on` at screen.rivet:152", function()
+				yes.Activated:Connect(rivet_thread("`on` at screen.rivet:146", function()
 					remote_accept:FireServer()
 				end, true))
 
@@ -1861,7 +1860,7 @@ do
 
 				no.Parent = frame
 
-				no.Activated:Connect(rivet_thread("`on` at screen.rivet:168", function()
+				no.Activated:Connect(rivet_thread("`on` at screen.rivet:162", function()
 					remote_decline:FireServer()
 				end, true))
 			end
@@ -1900,7 +1899,7 @@ do
 
 		screengui.Parent = gui
 
-		rivet_tag_signal("Tree", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:188", function(tree_)
+		rivet_tag_signal("Tree", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:182", function(tree_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 140, 0, 28)
 			billboardgui.StudsOffset = Vector3.new(0, 6, 0)
@@ -1941,7 +1940,7 @@ do
 			billboardgui.Parent = tree_
 		end, true))
 
-		rivet_tag_signal("Stall", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:207", function(stall)
+		rivet_tag_signal("Stall", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:201", function(stall)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 300, 0, 32)
 			billboardgui_.StudsOffset = Vector3.new(0, 9, 0)
@@ -1962,26 +1961,6 @@ do
 			end
 
 			billboardgui_.Parent = stall
-		end, true))
-
-		input_Hands_aims.reach:Connect(rivet_thread("`on` at screen.rivet:226", function(aim: {any})
-			local target = aim.part
-
-			if target == nil then
-				return
-			end
-
-			local tree_ = rivet_as_tag(target, "Tree", "BasePart")
-
-			if tree_ ~= nil then
-				remote_pick:FireServer(tree_)
-			else
-				local stall = rivet_as_tag(target, "Stall", "BasePart")
-
-				if stall ~= nil then
-					remote_sell:FireServer(stall)
-				end
-			end
 		end, true))
 	end
 

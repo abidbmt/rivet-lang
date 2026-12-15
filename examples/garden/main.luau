@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1806 69 1817 0 1903 111 1907 0 1910 134 1920 22 1921 29 1922 30 1923 29 1924 31 1925 29 1926 32 1927 29 1928 22 1931 37 1932 38 1933 37 1934 39 1935 37 1936 40 1937 37 1938 22 1941 45 1942 46 1943 45 1944 47 1945 45 1946 48 1947 45 1948 22 1951 53 1952 54 1953 53 1954 55 1955 53 1956 56 1957 53 1958 22 1960 69 1970 75 1983 82 1985 83 1986 84 1987 85 1988 86 1989 87 1990 88 1991 89 1992 82 1994 92 1996 93 1997 94 1998 95 1999 96 2000 92 2002 99 2003 100 2004 101 2005 100 2007 115 2009 117 2010 118 2011 117 2013 123 2014 124 2020 125 2021 126 2022 127 2023 128 2024 129 2027 132 2028 133 2030 134 2035 135 2036 136 2037 137 2038 138 2039 139 2040 142 2041 143 2044 147 2045 149 2051 150 2064 151 2065 153 2068 154 2069 155 2072 158 2079 160 2080 161 2082 163 2083 164 2084 165 2087 168 2088 169 2089 170 2093 174 2094 175 2097 177 2098 178 2099 179 2102 182 2104 183 2105 184 2107 185 2110 148 2126 188 2127 189 2130 191 2131 192 2132 193 2135 196 2154 197 2161 198 2162 199 2163 200 2165 201 2169 204 2170 205 2177 209 2195 210 2201 211 2205 209 2208 214 2209 216 2215 217 2217 219 2220 220 2221 221 2224 224 2226 225 2232 215 2244 228 2245 230 2251 231 2264 232 2267 233 2270 229 2282 237 2283 238 2284 239 2290 240 2303 242 2304 243 2309 249 2310 250 2316 252 2317 253 2318 254 2321 257 2323 258 2340 259 2341 261 2342 262 2343 263 2344 264 2346 265 2351 266 2352 267 2353 268 2354 271 2355 272 2356 273 2358 275 2359 276 2360 277 2363 280 2364 281 2367 284 2370 285 2374 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1867 69 1878 0 1964 111 1968 0 1971 134 1981 22 1982 29 1983 30 1984 29 1985 31 1986 29 1987 32 1988 29 1989 22 1992 37 1993 38 1994 37 1995 39 1996 37 1997 40 1998 37 1999 22 2002 45 2003 46 2004 45 2005 47 2006 45 2007 48 2008 45 2009 22 2012 53 2013 54 2014 53 2015 55 2016 53 2017 56 2018 53 2019 22 2021 69 2031 75 2044 82 2046 83 2047 84 2048 85 2049 86 2050 87 2051 88 2052 89 2053 82 2055 92 2057 93 2058 94 2059 95 2060 96 2061 92 2063 99 2064 100 2065 101 2066 100 2068 115 2070 117 2071 118 2072 117 2074 123 2075 124 2081 125 2082 126 2083 127 2084 128 2085 129 2088 132 2089 133 2091 134 2096 135 2097 136 2098 137 2099 138 2100 139 2101 142 2102 143 2105 147 2106 148 2112 149 2125 150 2127 152 2128 153 2129 154 2132 157 2139 159 2140 160 2142 162 2143 163 2144 164 2147 167 2148 168 2149 169 2153 173 2154 174 2156 176 2157 177 2158 178 2161 181 2163 182 2164 183 2166 184 2169 187 2170 188 2173 190 2174 191 2175 192 2178 195 2197 196 2203 197 2204 198 2205 199 2207 200 2211 203 2212 204 2219 208 2220 209 2226 210 2230 213 2231 214 2237 215 2239 217 2242 218 2243 219 2246 222 2248 223 2254 226 2255 227 2261 228 2274 229 2277 230 2280 234 2281 235 2282 236 2288 237 2301 239 2302 240 2307 246 2308 247 2314 249 2315 250 2316 251 2319 254 2321 255 2338 256 2339 258 2340 259 2341 260 2342 261 2344 262 2349 263 2350 264 2351 265 2352 268 2353 269 2354 270 2356 272 2357 273 2358 274 2361 277 2362 278 2365 281 2368 282 2372 310 2373 311 2376 314 2377 315 2380 318 2381 319 2384 322 2385 323 2388 326 2389 327 2392 330 2393 331 2396 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -792,18 +792,24 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_tap = Instance.new("RemoteEvent")
-remote_tap.Name = "tap"
-remote_tap.Parent = rivet_remotes
-local remote_pick = Instance.new("RemoteEvent")
-remote_pick.Name = "pick"
-remote_pick.Parent = rivet_remotes
-local remote_buy = Instance.new("RemoteEvent")
-remote_buy.Name = "buy"
-remote_buy.Parent = rivet_remotes
-local remote_paint = Instance.new("RemoteEvent")
-remote_paint.Name = "paint"
-remote_paint.Parent = rivet_remotes
+local remote_input_Gardening_tap = Instance.new("RemoteEvent")
+remote_input_Gardening_tap.Name = "input Gardening.tap"
+remote_input_Gardening_tap.Parent = rivet_remotes
+local remote_input_Gardening_carrot = Instance.new("RemoteEvent")
+remote_input_Gardening_carrot.Name = "input Gardening.carrot"
+remote_input_Gardening_carrot.Parent = rivet_remotes
+local remote_input_Gardening_pumpkin = Instance.new("RemoteEvent")
+remote_input_Gardening_pumpkin.Name = "input Gardening.pumpkin"
+remote_input_Gardening_pumpkin.Parent = rivet_remotes
+local remote_input_Gardening_sunflower = Instance.new("RemoteEvent")
+remote_input_Gardening_sunflower.Name = "input Gardening.sunflower"
+remote_input_Gardening_sunflower.Parent = rivet_remotes
+local remote_input_Gardening_buy = Instance.new("RemoteEvent")
+remote_input_Gardening_buy.Name = "input Gardening.buy"
+remote_input_Gardening_buy.Parent = rivet_remotes
+local remote_input_Gardening_paint = Instance.new("RemoteEvent")
+remote_input_Gardening_paint.Name = "input Gardening.paint"
+remote_input_Gardening_paint.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -836,156 +842,211 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 
-local remote_tap_limit = rivet_limit(8)
-local remote_buy_limit = rivet_limit(4)
-local remote_paint_limit = rivet_limit(2)
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local remote_input_Gardening_tap_limit = rivet_limit(8)
+local remote_input_Gardening_buy_limit = rivet_limit(4)
+local remote_input_Gardening_paint_limit = rivet_limit(2)
 
-do
-	local out, room = buffer.create(256), 256
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
-	@native local function grow(need: number)
-		while room < need do
-			room *= 2
-		end
+	local function event()
+		local list = {}
 
-		local bigger = buffer.create(room)
-		buffer.copy(bigger, 0, out)
-		out = bigger
-	end
+		local e = {}
 
-	local function taken(at: number): buffer
-		local b = buffer.create(at)
-		buffer.copy(b, 0, out, 0, at)
-		return b
-	end
+		function e.Connect(_, f)
+			local c = { Connected = true }
 
-	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	@native local function uint(b: buffer, at: number, n: number): number
-		while n >= 128 do
-			buffer.writeu8(b, at, n % 128 + 128)
-			n //= 128
-			at += 1
-		end
-
-		buffer.writeu8(b, at, n)
-		return at + 1
-	end
-
-	-- The bytes a count takes.
-	@native local function uintsize(n: number): number
-		local size = 1
-
-		while n >= 128 do
-			n //= 128
-			size += 1
-		end
-
-		return size
-	end
-
-	-- An int: zigzag, so a small negative int is small too, then as a count.
-	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	@native local function int(at: number, n: number): number
-		if n >= 0 then
-			if n < 64 then
-				buffer.writeu8(out, at, n + n)
-				return at + 1
-			elseif n < 4503599627370496 then
-				return uint(out, at, n + n)
-			end
-		elseif n >= -64 then
-			buffer.writeu8(out, at, -n - n - 1)
-			return at + 1
-		elseif n > -4503599627370496 then
-			return uint(out, at, -n - n - 1)
-		end
-
-		buffer.writeu32(out, at, 0x80808080)
-		buffer.writeu32(out, at + 4, 0x80808080)
-		buffer.writef64(out, at + 8, n)
-		return at + 16
-	end
-
-	@native local function str(at: number, s: string): number
-		local n = #s
-
-		if at + n + 8 > room then
-			grow(at + n + 8)
-		end
-
-		at = uint(out, at, n)
-		buffer.writestring(out, at, s, n)
-		return at + n
-	end
-
-	-- A count at `at`, and where the next value starts; nil past the end, or
-	-- when all eight bytes go on.
-	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
-		local n, scale = 0, 1
-
-		for i = at, math.min(at + 7, len - 1) do
-			local c = buffer.readu8(b, i)
-
-			if c < 128 then
-				return n + c * scale, i + 1
+			function c.Disconnect()
+				c.Connected = false
 			end
 
-			n += (c - 128) * scale
-			scale *= 128
+			table.insert(list, { c, f })
+			return c
 		end
 
-		return nil, at
-	end
-
-	@native local function readint(b: buffer, at: number, len: number): (number?, number)
-		if at < len then
-			local c = buffer.readu8(b, at)
-
-			if c < 128 then
-				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
 			end
 		end
 
-		local z, after = readuint(b, at, len)
+		return e
+	end
 
-		if z ~= nil then
-			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
 		end
 
-		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
-			local n = buffer.readf64(b, at + 8)
+		return { at = at, part = part }
+	end
 
-			if n // 1 == n and n * 0 == 0 then
-				return n, at + 16
+	local function fresh()
+		local t = {}
+
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
 			end
 		end
 
-		return nil, at
+		return t
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
-
-	function rivet_unpack.pick(b, x)
-		if type(b) ~= "buffer" then
-			return false
-		end
-
-		if buffer.len(b) ~= 1 then
-			return false
-		end
-
-		local at = 0
-		local a1 = buffer.readu8(b, at)
-
-		if a1 > 2 then
-			return false
-		end
-
-		return true, a1
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
 	end
+
+	local calls = {}
+
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
+		local now = os.clock()
+
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+	end
+
+	for _, a in actions do
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
+
+		if remote == nil then
+			continue
+		end
+
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+
+		heard[n] = s
+
+		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player, limit) and aim ~= nil then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, pressed)
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player, limit) then
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+				return
+			end
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
+				return
+			end
+
+			state[n] = v
+
+			if kind == "Bool" or kind == "Aim" then
+				if v then
+					noted(player, pressed, aim)
+					s.Pressed.fire(player, aim)
+				else
+					noted(player, released)
+					s.Released.fire(player)
+				end
+			end
+
+			s.StateChanged.fire(player, v)
+		end)
+	end
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
 end
+
+local input_Gardening = rivet_heard({
+	{ "tap", "Aim", "presses", remote_input_Gardening_tap, remote_input_Gardening_tap_limit, 1 },
+	{ "carrot", "Bool", "presses", remote_input_Gardening_carrot, nil, 2 },
+	{ "pumpkin", "Bool", "presses", remote_input_Gardening_pumpkin, nil, 3 },
+	{ "sunflower", "Bool", "presses", remote_input_Gardening_sunflower, nil, 4 },
+	{ "buy", "Bool", "presses", remote_input_Gardening_buy, remote_input_Gardening_buy_limit, 5 },
+	{ "paint", "Bool", "presses", remote_input_Gardening_paint, remote_input_Gardening_paint_limit, 6 },
+})
+
+rivet_said[1] = {"Gardening.tap.Pressed", false, "a"}
+rivet_said[2] = {"Gardening.carrot.Pressed", false}
+rivet_said[3] = {"Gardening.pumpkin.Pressed", false}
+rivet_said[4] = {"Gardening.sunflower.Pressed", false}
+rivet_said[5] = {"Gardening.buy.Pressed", false}
+rivet_said[6] = {"Gardening.paint.Pressed", false}
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -2062,14 +2123,13 @@ end
 	end
 
 	local offset: vector = at - plot.center
-	local offset_X: number = offset.X
 
-	if math.abs(offset_X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
+	if math.abs(offset.X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
 		remote_tell:FireClient(player, "Click on your own plot")
 		return
 	end
 
-	local _7 = math.round(offset_X)
+	local _7 = math.round(offset.X)
 	if _7 * 0 ~= 0 then rivet_whole("math.round") end
 	local _8 = _7
 	local _9 = math.round(offset.Z)
@@ -2091,37 +2151,20 @@ end
 	end
 
 	local seed: number = garden.chosen
-	local garden_seeds: {any} = garden.seeds
-	local have: number = garden_seeds[seed] or 0
+	local have: number = garden.seeds[seed] or 0
 
 	if have == 0 then
 		remote_tell:FireClient(player, `No {rivet_show_Seed(seed)} seeds: press B to buy one for {Seed_price(seed)} coins`)
 		return
 	end
 
-	garden_seeds[seed] = have - 1
+	garden.seeds[seed] = have - 1
 	rivet_dirty(Garden, garden)
 	local plant: {any} = {seed = seed, spot = spot, planted = os.time()}
 	table.insert(garden.plants, plant)
 	rivet_dirty(Garden, garden)
 	show_plant(plot, plant)
 end
-
-remote_tap.OnServerEvent:Connect(rivet_thread("remote `tap`", function(player, at)
-	if not remote_tap_limit(player) then
-		return
-	end
-
-	if not (typeof(at) == "Vector3" and (at.X + at.Y + at.Z) * 0 == 0) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, at
-	tap(player, at)
-end, true, nil, 1))
-
-rivet_said[1] = {"tap", false, "v"}
 
 @native function harvest(player, garden: {any}, plot: {any}, plant: {any})
 	local plant_seed: number = plant.seed
@@ -2151,47 +2194,29 @@ rivet_said[1] = {"tap", false, "v"}
 	end
 
 	rivet_dirty(Garden, garden)
-	local plot_shown: {any} = plot.shown
-	local part = plot_shown[plant]
+	local part = plot.shown[plant]
 
 	if part == nil then
 		return
 	end
 
 	part:Destroy()
-	plot_shown[plant] = nil
-	garden.coins += Seed_worth(plant_seed)
+	plot.shown[plant] = nil
+	garden.coins += Seed_worth(plant.seed)
 	rivet_dirty(Garden, garden)
 	garden.harvested += 1
 	rivet_show(rivet_shows[6])
 	rivet_dirty(Garden, garden)
 
 	if math.random(1, 3) == 1 then
-		local garden_seeds_: {any} = garden.seeds
+		local garden_seeds: {any} = garden.seeds
 		local plant_seed_: number = plant.seed
-		garden_seeds_[plant_seed_] = (garden_seeds_[plant_seed_] or 0) + 1
+		garden_seeds[plant_seed_] = (garden_seeds[plant_seed_] or 0) + 1
 		rivet_dirty(Garden, garden)
 	end
 end
 
-local function pick(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
-		return
-	end
-
-	if buffer.len(rivet_b) ~= 1 then
-		return
-	end
-
-	local rivet_at = 0
-	local seed = buffer.readu8(rivet_b, rivet_at)
-
-	if seed > 2 then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
+local function pick(player, seed: number)
 	local garden: {any} = Garden.saves[player]
 
 	if garden == nil then
@@ -2201,9 +2226,6 @@ local function pick(player, rivet_b)
 	garden.chosen = seed
 	rivet_dirty(Garden, garden)
 end
-
-remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", pick, true, nil, 2))
-rivet_said[2] = {"pick", rivet_unpack.pick, {"Carrot", "Pumpkin", "Sunflower"}}
 
 local function buy(player)
 	local garden: {any} = Garden.saves[player]
@@ -2221,25 +2243,13 @@ local function buy(player)
 		return
 	end
 
-	garden.coins = garden_coins - cost
+	garden.coins -= cost
 	rivet_dirty(Garden, garden)
-	local garden_seeds__: {any} = garden.seeds
+	local garden_seeds_: {any} = garden.seeds
 	local garden_chosen_: number = garden.chosen
-	garden_seeds__[garden_chosen_] = (garden_seeds__[garden_chosen_] or 0) + 1
+	garden_seeds_[garden_chosen_] = (garden_seeds_[garden_chosen_] or 0) + 1
 	rivet_dirty(Garden, garden)
 end
-
-remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player)
-	if not remote_buy_limit(player) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 3
-	buy(player)
-end, true, nil, 3))
-
-rivet_said[3] = {"buy", false}
 
 local function paint(player)
 	local garden: {any} = Garden.saves[player]
@@ -2267,19 +2277,7 @@ local function paint(player)
 	plot.ground.Color = garden.color
 end
 
-remote_paint.OnServerEvent:Connect(rivet_thread("remote `paint`", function(player)
-	if not remote_paint_limit(player) then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 4
-	paint(player)
-end, true, nil, 4))
-
-rivet_said[4] = {"paint", false}
-
-task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:223", @native function()
+task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:220", @native function()
 	for _, player in rivet_playing() do
 		local garden: {any} = Garden.saves[player]
 
@@ -2306,7 +2304,7 @@ task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:223", @native func
 	end
 end, true)))
 
-Garden.loaded:Connect(rivet_thread("`on` at main.rivet:235", @native function(player, garden: {any})
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(player, garden: {any})
 	local gardener: {any} = Gardener.of[player]
 
 	if gardener == nil then
@@ -2355,7 +2353,7 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:235", @native function(pl
 	gardener.plot = plot
 	local here = rivet_life(player)
 
-	here:Connect(rivet_thread("`on` at main.rivet:261", function()
+	here:Connect(rivet_thread("`on` at main.rivet:258", function()
 		ground:Destroy()
 		table.insert(free, slot)
 	end, true))
@@ -2370,6 +2368,30 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:235", @native function(pl
 		character:PivotTo(CFrame.new(center + Vector3.new(0, 4, 21)))
 	end
 end, true))
+
+input_Gardening.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:296", function(player, aim: {any})
+	tap(player, aim.at)
+end, true, nil, 1))
+
+input_Gardening.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:300", function(player)
+	pick(player, 0)
+end, true, nil, 2))
+
+input_Gardening.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:304", function(player)
+	pick(player, 1)
+end, true, nil, 3))
+
+input_Gardening.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:308", function(player)
+	pick(player, 2)
+end, true, nil, 4))
+
+input_Gardening.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:312", function(player)
+	buy(player)
+end, true, nil, 5))
+
+input_Gardening.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:316", function(player)
+	paint(player)
+end, true, nil, 6))
 
 rivet_saved_start({Garden})
 return nil

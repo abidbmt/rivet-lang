@@ -45,8 +45,9 @@ The pains it removes (plan.md):
 45. **What belongs to one round is reset by hand.** Each player's `Score` is a `player struct`:
     `Score.reset()` starts every one again at the round's start, and a player who leaves takes
     theirs with them.
-11, 16. **Remotes checked by hand.** `bolt(player, at: Vector3)`, `nova(player)` and
-    `buy(player, power: Power)` check every value first, with `@limit` on each.
+11, 16. **Remotes checked by hand.** A bolt and a nova are presses the server hears, a bolt's with
+    where the player aimed, each with a `@limit` of its own; `buy(player, power: Power)` checks every
+    value first, with `@limit`.
 17, 21. **Waits and saving.** The round is one `run_rounds()` with `await` at every wait; the hero
     is saved with a session lock.
 
