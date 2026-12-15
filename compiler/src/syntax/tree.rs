@@ -1018,7 +1018,12 @@ impl Tree {
                 children,
                 distinct,
             } => {
-                let _ = write!(out, "type{} {} ", if *distinct { ":" } else { "" }, name.text);
+                let _ = write!(
+                    out,
+                    "type{} {} ",
+                    if *distinct { ":" } else { "" },
+                    name.text
+                );
                 self.sx_generics(out, generics);
                 out.push(' ');
                 self.sx_type(out, *ty);

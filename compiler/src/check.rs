@@ -1824,7 +1824,28 @@ impl<'a> Checker<'a> {
                 ),
             );
             let inner = self.p.types.strip_optional(ty);
-            if self.p.types.fits(inner, want) {
+            let wanted = self.p.types.strip_optional(want);
+            if matches!(self.p.types.get(wanted), Ty::Distinct(_))
+                && self
+                    .p
+                    .types
+                    .fits(self.p.types.base(inner), self.p.types.base(wanted))
+                && inner != ERROR
+            {
+                let text = from
+                    .map(|f| self.text_of(f))
+                    .filter(|t| t.chars().count() <= 30);
+                let what = match text {
+                    Some(t) if from.is_some_and(|f| self.postfix(f)) => t,
+                    Some(t) => format!("({t})"),
+                    None => "x".to_string(),
+                };
+                d = d.help(format!(
+                    "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                    self.name_of(wanted),
+                    self.name_of(wanted)
+                ));
+            } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
                     None => return,
@@ -11468,7 +11489,11 @@ impl<'a> Checker<'a> {
         if !da && !db {
             return None;
         }
-        let (own, base) = if da { (aty, t.base(aty)) } else { (bty, t.base(bty)) };
+        let (own, base) = if da {
+            (aty, t.base(aty))
+        } else {
+            (bty, t.base(bty))
+        };
         let top = match op {
             B::Add => BinOp::Add,
             B::Sub => BinOp::Sub,
@@ -11500,7 +11525,10 @@ impl<'a> Checker<'a> {
                 || (ka.is_some() && matches!(self.p.expr(b).kind, TExprKind::String(_)))
                 || (kb.is_some() && matches!(self.p.expr(a).kind, TExprKind::String(_)));
             if op == B::Add && same {
-                return Some(self.p.add(TExprKind::Binary(BinOp::Join, a, b), STRING, span));
+                return Some(
+                    self.p
+                        .add(TExprKind::Binary(BinOp::Join, a, b), STRING, span),
+                );
             }
             None
         } else {
@@ -11515,7 +11543,11 @@ impl<'a> Checker<'a> {
                         return None;
                     }
                     let r = plain(pa, pb).unwrap_or(NUMBER);
-                    let r = if op == B::Div || op == B::Pow || !(pa == INT && pb == INT) { NUMBER } else { r };
+                    let r = if op == B::Div || op == B::Pow || !(pa == INT && pb == INT) {
+                        NUMBER
+                    } else {
+                        r
+                    };
                     return Some(self.p.add(TExprKind::Binary(top, a, b), r, span));
                 }
                 (B::Add | B::Sub, Some(x), Some(y)) if x == y => Some(own),
@@ -11561,7 +11593,11 @@ impl<'a> Checker<'a> {
                     op.symbol(),
                     self.name_of(aty),
                     self.name_of(bty),
-                    if op == B::Mod { "taken modulo" } else { "divided" },
+                    if op == B::Mod {
+                        "taken modulo"
+                    } else {
+                        "divided"
+                    },
                     self.name_of(bty)
                 )
             } else {
@@ -11612,7 +11648,7 @@ impl<'a> Checker<'a> {
             let mut d = Diagnostic::new(span, msg);
             if t.base(target) == INT && t.fits(t.base(have), NUMBER) {
                 d = d.help(format!(
-                    "round it first: `math.floor(x) as {}`",
+                    "round it first: `math.round(x) as {}`",
                     self.name_of(target)
                 ));
             }

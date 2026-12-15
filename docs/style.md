@@ -83,6 +83,31 @@ let standings: Standings = ["Ana": 3, "Bo": 1]
 print(standings)
 ```
 
+Two amounts, units or ids that a game keeps apart, coins and tickets, degrees and studs, are each a type of its own, `type Coins: int`, not two ints that a comment tells apart. The kind goes on the field and the `let` that tunes it, and where one kind becomes another, `as` says so beside the rule.
+
+```rivet
+type Coins: int
+type Tickets: int
+
+let FARE: Coins = 5
+let LOT: Tickets = 2
+
+fn exchange(coins: Coins) -> Tickets {
+    LOT * (coins // FARE)
+}
+
+print(exchange(17))
+```
+
+```rivet,avoid
+let FARE = 5    -- coins
+let LOT = 2     -- tickets
+
+fn exchange(coins: int) -> int {
+    coins // FARE * LOT
+}
+```
+
 A value made of parts that add up together, a load of ores or a wallet of two coins, is a struct that names its operators, `fn +(self, other: Load) -> Load`, so it adds as a number does, never through a function that takes two.
 
 ```rivet
