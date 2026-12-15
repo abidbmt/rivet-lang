@@ -23,6 +23,7 @@ A new rule has to earn its place here.
 |---|---|
 | [plan.md](plan.md) | The plan, the sheet and the pains. Only the owner changes the sheet. |
 | [language.md](language.md) | Every form of Rivet. |
+| [docs/](docs/README.md) | Rivet's documentation: getting started, the tour from a first script to a whole game, guides for each job, the reference, coming from Luau, and every error explained. Every sample is checked by `cargo test` (`compiler/tests/docs.rs`): it compiles, gives no warning, and what it prints is what the page says. `RIVET_DOCS=tour cargo test --test docs` checks some pages. A change to a form or a message changes the pages that show it. |
 | [docs/style.md](docs/style.md) | Writing Rivet well: for each job a game does, the form to write and the Luau habit it replaces. |
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
