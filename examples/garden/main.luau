@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1639 69 1650 0 1736 111 1740 0 1743 134 1753 22 1754 29 1755 30 1756 29 1757 31 1758 29 1759 32 1760 29 1761 22 1764 37 1765 38 1766 37 1767 39 1768 37 1769 40 1770 37 1771 22 1774 45 1775 46 1776 45 1777 47 1778 45 1779 48 1780 45 1781 22 1784 53 1785 54 1786 53 1787 55 1788 53 1789 56 1790 53 1791 22 1793 69 1803 75 1816 82 1818 83 1819 84 1820 85 1821 86 1822 87 1823 88 1824 89 1825 82 1827 92 1829 93 1830 94 1831 95 1832 96 1833 92 1835 99 1836 100 1837 101 1838 100 1840 115 1842 117 1843 118 1844 117 1846 123 1847 124 1853 125 1854 126 1855 127 1856 128 1857 129 1860 132 1861 133 1863 134 1868 135 1869 136 1870 137 1871 138 1872 139 1873 142 1874 143 1877 147 1878 149 1884 150 1897 151 1898 153 1901 154 1902 155 1905 158 1912 160 1913 161 1915 163 1916 164 1917 165 1920 168 1921 169 1922 170 1926 174 1927 175 1930 177 1931 178 1932 179 1935 182 1937 183 1938 184 1940 185 1943 148 1959 188 1960 189 1963 191 1964 192 1965 193 1968 196 1987 197 1994 198 1995 199 1996 200 1998 201 2002 204 2003 205 2010 209 2028 210 2034 211 2038 209 2041 214 2042 216 2048 217 2050 219 2053 220 2054 221 2057 224 2059 225 2065 215 2077 228 2078 230 2084 231 2097 232 2100 233 2103 229 2115 237 2116 238 2117 239 2123 240 2136 242 2137 243 2142 249 2143 250 2149 252 2150 253 2151 254 2154 257 2156 258 2173 259 2174 261 2175 262 2176 263 2177 264 2179 265 2184 266 2185 267 2186 268 2187 271 2188 272 2189 273 2191 275 2192 276 2193 277 2196 280 2197 281 2200 284 2203 285 2207 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1740 69 1751 0 1837 111 1841 0 1844 134 1854 22 1855 29 1856 30 1857 29 1858 31 1859 29 1860 32 1861 29 1862 22 1865 37 1866 38 1867 37 1868 39 1869 37 1870 40 1871 37 1872 22 1875 45 1876 46 1877 45 1878 47 1879 45 1880 48 1881 45 1882 22 1885 53 1886 54 1887 53 1888 55 1889 53 1890 56 1891 53 1892 22 1894 69 1904 75 1917 82 1919 83 1920 84 1921 85 1922 86 1923 87 1924 88 1925 89 1926 82 1928 92 1930 93 1931 94 1932 95 1933 96 1934 92 1936 99 1937 100 1938 101 1939 100 1941 115 1943 117 1944 118 1945 117 1947 123 1948 124 1954 125 1955 126 1956 127 1957 128 1958 129 1961 132 1962 133 1964 134 1969 135 1970 136 1971 137 1972 138 1973 139 1974 142 1975 143 1978 147 1979 149 1985 150 1998 151 1999 153 2002 154 2003 155 2006 158 2013 160 2014 161 2016 163 2017 164 2018 165 2021 168 2022 169 2023 170 2027 174 2028 175 2031 177 2032 178 2033 179 2036 182 2038 183 2039 184 2041 185 2044 148 2060 188 2061 189 2064 191 2065 192 2066 193 2069 196 2088 197 2095 198 2096 199 2097 200 2099 201 2103 204 2104 205 2111 209 2129 210 2135 211 2139 209 2142 214 2143 216 2149 217 2151 219 2154 220 2155 221 2158 224 2160 225 2166 215 2178 228 2179 230 2185 231 2198 232 2201 233 2204 229 2216 237 2217 238 2218 239 2224 240 2237 242 2238 243 2243 249 2244 250 2250 252 2251 253 2252 254 2255 257 2257 258 2274 259 2275 261 2276 262 2277 263 2278 264 2280 265 2285 266 2286 267 2287 268 2288 271 2289 272 2290 273 2292 275 2293 276 2294 277 2297 280 2298 281 2301 284 2304 285 2308 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -295,6 +295,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -309,7 +310,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -319,45 +322,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -371,19 +468,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end

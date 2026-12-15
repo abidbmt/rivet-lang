@@ -1,0 +1,27 @@
+1 tied: block 1 runs
+2 tied: block 2 runs
+2 tied: block 1 runs
+3 tied: block 3 runs
+3 tied: block 2 runs
+3 tied: block 1 runs
+inner over
+outer: tied third, runs first
+outer: tied second, runs last
+1: always
+1: handler 1
+1: handler 2
+1: handler 3
+1: handler 4
+1: handler 5
+1: handler 6
+2: always
+2: handler 3
+2: handler 4
+2: handler 6
+3: always
+3: handler 6
+3: late
+4: always
+5: always
+5: ended the next one
+6: always

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 358 5 360 7 361 8 362 9 365 12 366 13 369 16 370 17 371 18 372 19 376 23 378 25 379 26 381 28 382 29 386 33 387 34 388 35 391 38 392 39 393 40 394 41 396 43 397 44 398 45 399 46 400 47 403 50 404 51 405 52 407 57 408 58 409 59 412 62 415 65 416 66 419 69 420 70 421 71 422 81 424 83 425 84 428 87 429 88 430 89 431 90 434 93 435 0", {"events.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 484 5 486 7 487 8 488 9 491 12 492 13 495 16 496 17 497 18 498 19 502 23 504 25 505 26 507 28 508 29 512 33 513 34 514 35 517 38 518 39 519 40 520 41 522 43 523 44 524 45 525 46 526 47 529 50 530 51 531 52 533 57 534 58 535 59 538 62 541 65 542 66 545 69 546 70 547 71 548 81 550 83 551 84 554 87 555 88 556 89 557 90 560 93 561 0", {"events.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -185,6 +185,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -199,7 +200,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -209,45 +212,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -261,19 +358,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
@@ -283,11 +384,9 @@ end
 
 local rivet_events = {}
 rivet_events.__index = rivet_events
-local rivet_hearing = {}
-rivet_hearing.__index = rivet_hearing
 
 local function rivet_event(): any
-	return setmetatable({ list = {} }, rivet_events)
+	return setmetatable({ list = {}, dead = 0 }, rivet_events)
 end
 
 local function rivet_fire(event: any, ...: any)
@@ -307,25 +406,52 @@ local function rivet_fire(event: any, ...: any)
 	end
 end
 
-local function rivet_event_on(event: any, started: string, f: any): any
-	local list = table.clone(event.list)
-	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
-	table.insert(list, node)
-	event.list = list
-	return node
-end
-
--- Ends a handler: a call going over the list now skips it.
-function rivet_hearing.Disconnect(node: any)
+local function rivet_hearing_off(node: any)
 	if not node.f then
 		return
 	end
 
 	node.f = false
 	local event = node.event
-	local list = table.clone(event.list)
-	table.remove(list, table.find(list, node))
-	event.list = list
+	local list = event.list
+	local dead = event.dead + 1
+	local n = #list
+
+	if dead * 2 > n then
+		local live = table.create(n)
+		local k = 0
+
+		for i = 1, n do
+			local x = list[i]
+
+			if x.f then
+				k += 1
+				live[k] = x
+			end
+		end
+
+		event.list = live
+		event.dead = 0
+	else
+		event.dead = dead
+	end
+end
+
+local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+	local list = event.list
+	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	list[#list + 1] = node
+
+	-- `until life`: the runtime of `Lifetime`s comes first in the module.
+	if life ~= nil then
+		if not life.items and not life.a then
+			life.a = node
+		else
+			rivet_tie(node, life)
+		end
+	end
+
+	return node
 end
 
 rivet_events.Connect = rivet_event_on
@@ -357,28 +483,28 @@ local fell = rivet_event()
 local brought = rivet_event()
 local total: number = 0
 
-scored:Connect("`on` at events.rivet:7", function(name: string, points: number)
+rivet_event_on(scored, "`on` at events.rivet:7", function(name: string, points: number)
 	total += points
 	print(`first: {name} +{points}, {total} in all`)
 end)
 
-scored:Connect("`on` at events.rivet:12", function(name: string)
+rivet_event_on(scored, "`on` at events.rivet:12", function(name: string)
 	print("second: " .. name)
 end)
 
 local function listen_once(life)
-	rivet_tie(scored:Connect("`on` at events.rivet:17", function(name: string)
+	rivet_event_on(scored, "`on` at events.rivet:17", function(name: string)
 		print("once: " .. name)
 		rivet_life_end(life)
-	end), life)
+	end, life)
 end
 
-listen_once(rivet_life())
+listen_once(setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
-rang:Connect("`on` at events.rivet:25", function()
+rivet_event_on(rang, "`on` at events.rivet:25", function()
 	print("rang, and a handler that begins now hears the next ring")
 
-	rivet_until(rang:Connect("`on` at events.rivet:28", function()
+	rivet_until(rivet_event_on(rang, "`on` at events.rivet:28", function()
 		print("late")
 	end), workspace)
 end)
@@ -404,7 +530,7 @@ rivet_fire(scored, "Cy", 5)
 rivet_fire(rang)
 print(total)
 
-fell:Connect("`on` at events.rivet:57", function(height: number)
+rivet_event_on(fell, "`on` at events.rivet:57", function(height: number)
 	if height > 10 then
 		error(`too high: {height}`)
 	end
@@ -412,7 +538,7 @@ fell:Connect("`on` at events.rivet:57", function(height: number)
 	print(`fell {height}`)
 end)
 
-fell:Connect("`on` at events.rivet:65", function(height: number)
+rivet_event_on(fell, "`on` at events.rivet:65", function(height: number)
 	print(`still heard: {height}`)
 end)
 
@@ -421,7 +547,7 @@ rivet_fire(fell, 12)
 print("the call went on")
 local hive: {any} = {nectar = 0}
 
-brought:Connect("`on` at events.rivet:83", function(amount: number)
+rivet_event_on(brought, "`on` at events.rivet:83", function(amount: number)
 	hive.nectar += amount
 end)
 
