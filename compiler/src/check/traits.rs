@@ -289,8 +289,11 @@ impl Checker<'_> {
         }
         if bound && name.as_deref() == Some("Iterator") {
             self.diags.push(
-                Diagnostic::new(span, "`Iterator` can't bound a type parameter yet".to_string())
-                    .help("`for` walks the struct itself: take it as its own type"),
+                Diagnostic::new(
+                    span,
+                    "`Iterator` can't bound a type parameter yet".to_string(),
+                )
+                .help("`for` walks the struct itself: take it as its own type"),
             );
             return None;
         }
