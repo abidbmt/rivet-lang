@@ -505,7 +505,7 @@ test("a newcomer joins the smaller side") {
 
 | Luau | Rivet |
 |---|---|
-| Rojo, `rojo serve` and its plugin | `rivet dev`, with Studio's own Script Sync |
+| Rojo, `rojo serve` and its plugin | `rivet dev`, with Rivet's plugin, which finds it by itself |
 | `rojo build` | `rivet place` |
 | Wally, pesde | `rivet add` |
 | luau-lsp | `rivet lsp`, and the VS Code extension |

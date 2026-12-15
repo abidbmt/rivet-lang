@@ -10,7 +10,7 @@ A `<project>` is a game's folder, the one holding `main.rivet`. Where a command 
 
 ### `rivet setup`
 
-Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet\bin` on Windows or `~/.rivet/bin` elsewhere; puts that folder on your PATH on Windows, or says the line to add elsewhere; and installs the VS Code extension beside it, replacing an older one, when VS Code's `code` command is there. A `rivet` that is running is moved out of the way, so `setup` from a newer download replaces it. Run it from the unzipped `rivet-windows.zip` to install or to update. See [Get started](../start.md).
+Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet\bin` on Windows or `~/.rivet/bin` elsewhere; puts that folder on your PATH on Windows, or says the line to add elsewhere; and installs the VS Code extension beside it, replacing an older one, when VS Code's `code` command is there; and puts Rivet's plugin in Studio's plugins folder, when Studio is installed. A `rivet` that is running is moved out of the way, so `setup` from a newer download replaces it. Run it from the unzipped `rivet-windows.zip` to install or to update. See [Get started](../start.md).
 
 ### `rivet new <folder>`
 
@@ -20,11 +20,11 @@ Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as 
 
 ### `rivet dev [<project>] [-O0|-O1]`
 
-Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Studio's own Script Sync shows each build in the place: the first time, it says which Rivet folder to sync with which build folder. A build with a mistake writes nothing, so Studio keeps the last one that compiled. The project is the current folder when none is given.
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. The project is the current folder when none is given.
 
 ### `rivet build <project> [-O0|-O1]`
 
-Writes the project's `build/` folder: the Luau of each side, its line maps, and the scripts as Studio's Script Sync names them ([a game's files](project.md#build)). It rewrites only the files whose text changed.
+Writes the project's `build/` folder: the Luau of each side and its line maps ([a game's files](project.md#build)). It rewrites only the files whose text changed.
 
 ### `rivet place <project> [-O0|-O1] [--template <place>] [--archive]`
 

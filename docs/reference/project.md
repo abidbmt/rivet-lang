@@ -40,8 +40,6 @@ authority = "server"
 | Path | What it holds |
 |---|---|
 | `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line |
-| `build/studio/server/` | the server's scripts, as Studio's Script Sync names them: `main.luau`, a ModuleScript holding the game, and `start.legacy.luau`, a Script that requires it |
-| `build/studio/client/` | the client's, when any of the game runs there: `client.luau` and `start.local.luau`, a LocalScript |
 | `build/place.rbxl` | from `rivet place`: a whole place to open in Studio, or your template with Rivet's scripts in it |
 | `build/place.rbx` | the same as a Roblox Archive, with `--archive` or an archive template |
 | `build/rivet.rbxm` | the `Rivet` folder alone, as a model |

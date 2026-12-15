@@ -15,13 +15,14 @@ Rivet is one program, `rivet.exe`. Every change to Rivet builds it again, with L
 $ .\rivet.exe setup
 ```
 
-`setup` copies `rivet.exe` and `luau.exe` into `%LOCALAPPDATA%\Rivet\bin`, puts that folder on your PATH, and installs the VS Code extension when VS Code is there. Each step says what it did:
+`setup` copies `rivet.exe` and `luau.exe` into `%LOCALAPPDATA%\Rivet\bin`, puts that folder on your PATH, installs the VS Code extension when VS Code is there, and puts Rivet's plugin in Studio's plugins folder. Each step says what it did:
 
 ```text
 copied rivet.exe to C:\Users\you\AppData\Local\Rivet\bin
 copied luau.exe to C:\Users\you\AppData\Local\Rivet\bin
 added C:\Users\you\AppData\Local\Rivet\bin to your PATH
 installed the VS Code extension; reload any open VS Code window
+put Rivet's Studio plugin in C:\Users\you\AppData\Local\Roblox\Plugins\Rivet.rbxm: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it
 
 Open a new terminal, then: rivet new my-game
 ```
@@ -35,7 +36,7 @@ Not on Windows? Build it from the repository: `cargo build --release` in `compil
 ```text
 $ rivet new my-game
 made my-game/main.rivet
-next: rivet place my-game, open my-game/build/place.rbxl in Studio, then rivet dev my-game
+next: rivet dev my-game, which makes my-game/build/place.rbxl: open it in Studio
 ```
 
 A game is a folder with a `main.rivet` in it. Here is the one `rivet new` writes:
@@ -105,41 +106,39 @@ ok    the bar fills up and stops at the goal
 
 The test ran off Roblox, on Luau, in a moment. No Studio needed.
 
-## Open it in Studio
-
-```text
-$ rivet place my-game
-built C:\Users\you\my-game\build\place.rbxl
-built C:\Users\you\my-game\build\rivet.rbxm
-```
-
-Open `my-game/build/place.rbxl` in Studio and press Play. Step on the blue pad.
-
-Rivet's scripts are in a folder named `Rivet` in `ServerScriptService`, and, once your game has code for players' screens, another in `StarterPlayer.StarterPlayerScripts`. Rivet owns those folders and nothing else in the place.
-
-## Change it as you save
+## Open it in Studio, and change it as you save
 
 ```text
 $ rivet dev my-game
 ```
 
-`rivet dev` builds the game and runs its tests, then does both again each time you save a `.rivet` file. Leave it running.
-
-The first time, connect Studio to the build with its own Script Sync. `rivet dev` says how:
+`rivet dev` builds the game and runs its tests, then does both again each time you save a `.rivet` file. Leave it running. Rivet's plugin in Studio finds it by itself and puts each build into the open place: there is nothing to connect or press.
 
 ```text
-built my-game in 36 ms: no script changed
+built my-game in 36 ms: main changed
 tests: all 1 passed
-In Studio, sync each Rivet folder once: right-click it in the Explorer, then
-Script Sync > Sync with Directory, and pick its folder ("Keep Disk" if asked):
-  ServerScriptService.Rivet                 C:\Users\you\my-game\build\studio\server
-Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes build/place.rbxl with them: open it in Studio.
+made C:\Users\you\my-game\build\place.rbxl
+syncing with Studio on 127.0.0.1:34890: open C:\Users\you\my-game\build\place.rbxl in Studio, and Rivet's plugin syncs it by itself
 watching my-game (Ctrl+C stops)
 ```
 
-Now change `GOAL = 10` to `GOAL = 3` and save. The terminal builds and tests again, and the script in Studio changes with it. Press Play again to try it.
+With the place open, Studio's output says so:
 
-A mistake builds nothing: the terminal shows the error, and Studio keeps the last build that compiled.
+```text
+[Rivet] syncing my-game with rivet dev in C:\Users\you\my-game
+```
+
+Now change `GOAL = 10` to `GOAL = 3` and save. The terminal builds and tests again, and the script in Studio changes with it, in a fraction of a second:
+
+```text
+[Rivet] build 2: 1 script changed (0 ms)
+```
+
+Press Play and step on the blue pad.
+
+Rivet's scripts are in a folder named `Rivet` in `ServerScriptService`, and, once your game has code for players' screens, another in `StarterPlayer.StarterPlayerScripts`. Rivet owns those folders and nothing else in the place. `rivet place my-game` makes the place again on its own, without watching.
+
+A mistake builds nothing: the terminal shows the error, Studio's output says the place keeps the last build that compiled, and the game in Studio runs on. A script changed in Studio by hand is put back, and named, since the `.rivet` files are the game.
 
 ## Your editor
 
