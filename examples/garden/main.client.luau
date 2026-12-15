@@ -3,11 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 881 77 892 1 893 2 895 4 896 5 898 6 899 7 901 9 902 10 903 11 909 4 911 28 912 29 913 30 914 29 915 31 916 29 917 32 918 29 919 28 921 298 922 299 924 300 925 301 926 302 927 301 929 305 931 306 937 307 943 309 948 310 950 311 951 312 952 313 953 314 955 315 964 310 967 318 969 319 970 320 971 321 972 322 973 323 974 318 978 309 979 327 985 329 986 330 987 331 990 334 991 335 993 337 997 339 1001 341 1005 343 1007 345 1015 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1026 77 1037 1 1038 2 1040 4 1041 5 1043 6 1044 7 1046 9 1047 10 1048 11 1054 4 1056 28 1057 29 1058 30 1059 29 1060 31 1061 29 1062 32 1063 29 1064 28 1066 302 1067 303 1069 304 1070 305 1071 306 1072 305 1074 329 1076 330 1077 331 1083 333 1088 334 1090 335 1091 336 1092 337 1093 338 1095 339 1104 334 1107 342 1109 343 1110 344 1111 345 1112 346 1113 347 1114 342 1118 333 1119 351 1125 353 1126 354 1129 357 1130 358 1135 361 1136 362 1141 365 1142 366 1147 369 1148 370 1151 373 1152 374 1159 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -615,6 +614,152 @@ do
 	end
 end
 
+local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end
+
+local input_Gardening, input_Gardening_actions = rivet_input("Gardening", {
+	{ "tap", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Plant" },
+	{ "carrot", "Bool", { { KeyCode = Enum.KeyCode.One }, { KeyCode = Enum.KeyCode.DPadLeft } }, "Carrot" },
+	{ "pumpkin", "Bool", { { KeyCode = Enum.KeyCode.Two }, { KeyCode = Enum.KeyCode.DPadUp } }, "Pumpkin" },
+	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower" },
+	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy" },
+	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint" },
+}, nil)
+
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -928,13 +1073,8 @@ end
 
 do
 	local function _1()
-		local player = Players.LocalPlayer
-
-		if player == nil then
-			return
-		end
-
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:293")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:317")
 
 		if gui == nil then
 			return
@@ -976,36 +1116,40 @@ do
 		end
 
 		screengui.Parent = gui
-		local mouse = player:GetMouse()
+		local mouse = me:GetMouse()
 
 		if mouse == nil then
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:315", function(input, typing: boolean)
-			if typing then
-				return
-			end
+		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
+			remote_tap:FireServer(mouse.Hit.Position)
+		end, true))
 
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				remote_tap:FireServer(mouse.Hit.Position)
-			elseif input.KeyCode == Enum.KeyCode.One then
-				local _5 = buffer.create(1)
-				buffer.writeu8(_5, 0, 0)
-				remote_pick:FireServer(_5)
-			elseif input.KeyCode == Enum.KeyCode.Two then
-				local _6 = buffer.create(1)
-				buffer.writeu8(_6, 0, 1)
-				remote_pick:FireServer(_6)
-			elseif input.KeyCode == Enum.KeyCode.Three then
-				local _7 = buffer.create(1)
-				buffer.writeu8(_7, 0, 2)
-				remote_pick:FireServer(_7)
-			elseif input.KeyCode == Enum.KeyCode.B then
-				remote_buy:FireServer()
-			elseif input.KeyCode == Enum.KeyCode.C then
-				remote_paint:FireServer()
-			end
+		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
+			local _5 = buffer.create(1)
+			buffer.writeu8(_5, 0, 0)
+			remote_pick:FireServer(_5)
+		end, true))
+
+		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
+			local _6 = buffer.create(1)
+			buffer.writeu8(_6, 0, 1)
+			remote_pick:FireServer(_6)
+		end, true))
+
+		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:351", function()
+			local _7 = buffer.create(1)
+			buffer.writeu8(_7, 0, 2)
+			remote_pick:FireServer(_7)
+		end, true))
+
+		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:355", function()
+			remote_buy:FireServer()
+		end, true))
+
+		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:359", function()
+			remote_paint:FireServer()
 		end, true))
 	end
 

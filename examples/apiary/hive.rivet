@@ -11,10 +11,13 @@ pub struct Hive {
 pub synced var hive = Hive()
 
 -- What each bee brought since the last jar.
-var shares: [Player: int] = [:]
+player struct Share {
+    nectar: int = 0
+}
 
 on brought |player, nectar| {
-    shares[player] = (shares[player] ?? 0) + nectar
+    let share = Share.of(player) ?? return
+    share.nectar += nectar
     hive.nectar += nectar
 
     if hive.nectar < FULL {
@@ -22,10 +25,19 @@ on brought |player, nectar| {
     }
 
     let jars = hive.nectar // FULL
-    hive.nectar = hive.nectar % FULL
+    hive.nectar %= FULL
     hive.jars += jars
-    let paid = shares
-    shares = [:]
+    let paid: [Player: int] = [:]
+
+    for bee in Players.GetPlayers() {
+        let given = Share.of(bee)?.nectar ?? 0
+
+        if given > 0 {
+            paid[bee] = given
+        }
+    }
+
+    Share.reset()
     honey_made(jars, paid)
 }
 

@@ -60,6 +60,11 @@ client fn play_text() -> string {
     if waiting() { "Not ready" } else { "Play" }
 }
 
+client input struct Hands {
+    @keys(.E, .ButtonX, touch: "Pass")
+    pass: bool
+}
+
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -194,8 +199,8 @@ client {
         }
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if not typing and input.KeyCode == .E and holding() {
+    on Hands.pass.Pressed {
+        if holding() {
             pass()
         }
     }

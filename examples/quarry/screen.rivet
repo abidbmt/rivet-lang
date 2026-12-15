@@ -29,6 +29,11 @@ client fn pick_ready() -> bool {
     pick < MAX_PICK and Miner.mine.coins >= pick_price(pick)
 }
 
+client input struct Pick {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+}
+
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
@@ -163,11 +168,7 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Pick.swing.Pressed {
         let target = mouse.Target ?? return
 
         if let rock = target as? Rock {

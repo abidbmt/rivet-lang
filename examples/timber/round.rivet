@@ -169,7 +169,7 @@ fn best() -> string? {
     var top: Row? = nil
 
     for row in board {
-        if row.score > 0 and (top == nil or row.score > top!.score) {
+        if row.score > (top?.score ?? 0) {
             top = row
         }
     }
