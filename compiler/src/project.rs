@@ -552,6 +552,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             });
         }
         // A game's lines show through `rivet.text`'s `Language`.
+        // (The prelude, below, comes with a name it gives.)
         if let crate::syntax::tree::StmtKind::Decl {
             decl: crate::syntax::tree::DeclKind::Text { name, .. },
             ..
@@ -564,6 +565,26 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
                 first: name.span,
             });
         }
+    }
+    // The prelude, for a file that names what it gives.
+    let names = tree.exprs.iter().any(|e| {
+        matches!(&e.kind, crate::syntax::tree::ExprKind::Name(n)
+            if crate::framework::PRELUDE_NAMES.contains(&n.as_str()))
+    });
+    if names {
+        let file = crate::framework::PRELUDE.to_string();
+        let path: Vec<String> = file
+            .trim_end_matches(".rivet")
+            .split('/')
+            .map(String::from)
+            .collect();
+        let at = crate::source::Span { start: 0, end: 0 };
+        out.push(Use {
+            file,
+            path,
+            span: at,
+            first: at,
+        });
     }
     Ok(out)
 }

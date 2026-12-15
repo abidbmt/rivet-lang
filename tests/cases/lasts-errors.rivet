@@ -1,0 +1,59 @@
+-- What a function that lasts `until`, or is given a block, can't be.
+fn twice(turn: block, n: int) {
+    await turn()
+    await turn()
+}
+
+fn hold(seconds: number, turn: block(Player)) until life {
+    life.end()
+}
+
+fn plain(n: int) {
+    print(n)
+}
+
+fn given(turn: block(number)) {
+    await turn(1)
+}
+
+fn given_twice(n: number, turn: block) until n {
+    await turn()
+}
+
+server remote fn ask(player: Player) until life {
+    print(player.Name)
+}
+
+fn start_round() {
+    every(5) {
+        print("five seconds more")
+    }
+}
+
+plain(1) until workspace
+
+plain(2) {
+    print("never")
+}
+
+math.max(1, 2) until workspace
+
+spawn {
+    await given() |a, b| {
+        print(a)
+    }
+
+    await given() |a: string| {
+        print(a)
+    }
+}
+
+every(0) {
+    print("never")
+}
+
+every(-0.5) {
+    print("never")
+}
+
+let x: thing(int) = 1

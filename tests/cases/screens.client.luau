@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1092 11 1099 16 1100 95 1101 96 1103 98 1104 99 1108 98 1112 102 1113 103 1114 102 1116 107 1117 108 1121 109 1128 108 1129 109 1131 113 1133 114 1139 115 1145 117 1149 118 1161 120 1175 121 1182 120 1184 124 1185 125 1187 126 1190 129 1199 130 1204 132 1206 133 1218 136 1220 137 1231 129 1232 117 1238 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1105 11 1112 16 1113 95 1114 96 1116 98 1117 99 1121 98 1125 102 1126 103 1127 102 1129 107 1130 108 1134 109 1141 108 1142 109 1144 113 1146 114 1152 115 1158 117 1162 118 1174 120 1188 121 1195 120 1197 124 1198 125 1200 126 1203 129 1212 130 1217 132 1219 133 1231 136 1233 137 1244 129 1245 117 1251 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
