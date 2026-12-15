@@ -11,6 +11,8 @@ wrote client_coin_animator.rivet, 65 lines
 wrote client_shop.rivet, 131 lines
 wrote music_player.rivet, 25 lines
 wrote music_player_client.rivet, 4 lines
+kept place/ServerScriptService/Modules.rbxmx, 1 KB of the place
+kept place/StarterPlayer/StarterPlayerScripts/Modules.rbxmx, 1 KB of the place
 left Packages: not in the folder
 left ReplicatedStorage/Packages: packages, used as they are
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out

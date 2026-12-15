@@ -1,42 +1,50 @@
 #!/usr/bin/env python3
-"""Lands pull requests on main one at a time, each tested as it lands.
+"""Lands pull requests on main in batches, each batch tested as it lands.
 
     python3 tools/land.py 217            put pull request 217 in the queue (a thread runs this)
     python3 tools/land.py --queue        the queue, oldest first
     python3 tools/land.py --run          land every pull request in the queue (land.yml runs this)
-    python3 tools/land.py --run --only 217 --dry-run
-                                         the same for 217 alone, pushing and merging nothing
-    python3 tools/land.py 217 --here     land 217 from this container, when the lander can't run
+    python3 tools/land.py --run --here   the same from this container, when the lander can't run
+    python3 tools/land.py --run --dry-run
+                                         test the next batch, pushing and merging nothing
+    python3 tools/land.py 217 --here     land 217 alone from this container
 
-The queue is the open pull requests labelled `land`, oldest label first. For
-each, the lander:
+The queue is the open pull requests labelled `land`, in the order they were
+first put in it: one sent back and put back keeps its place. The lander:
 
-1. waits for the pull request's own checks on its head. One that fails sends
-   it back, except a check that stopped because the branch conflicts with
-   main: that conflict is the lander's to settle.
-2. merges main into it with tools/catch-up.py, which writes every file the
-   compiler writes again from the merged code. Any other conflict sends it
-   back.
-3. runs `sh tools/check.sh` on the merge. A failure sends it back.
-4. merges the pull request (squash) if main is still the main it merged; if
-   main moved, it goes back to 2. Where GitHub's own merge of the branch
-   would not be the tree the checks passed on (a conflict settled, a file
-   written again), the merge goes on the branch first.
+1. takes pull requests from the front of the queue. It doesn't wait for
+   their own checks: one whose checks have failed is sent back, except a
+   check that stopped because the branch conflicts with main.
+2. merges each into main, one after the other, until ten are in. Conflicts
+   in files the compiler writes are settled as tools/catch-up.py settles
+   them. One that conflicts with main in a file a person writes is sent
+   back; one that conflicts only with another in the batch waits for the
+   next batch.
+3. writes every file the compiler writes again from the whole batch, and runs
+   `sh tools/check.sh` on it, once.
+4. lands each pull request of the batch in order (squash), if main is still
+   the main it merged. Each lands as main with it and those before it merged
+   in, so the last leaves main the tree the checks passed on.
+5. if the checks fail, tries the first half of the batch, and so on down to
+   one pull request, which is sent back with the checks' last lines.
 
 Sending back is a comment on the pull request saying why, and the label taken
 off; a thread subscribed to its pull request wakes on the comment. Only the
-lander merges, so main is always a tree the checks passed on.
+lander merges.
 """
 
 import base64
 import calendar
+import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 LABEL = "land"
@@ -49,8 +57,21 @@ CONFLICT_STEP = "Check out the branch, merged with main"
 # A pull request's checks that have not started this long after its head
 # was pushed are not waited for.
 NO_CHECKS_AFTER = 15 * 60
-# The lander stops taking new pull requests after this long, and starts itself again.
-RUN_FOR = 150 * 60
+# The most pull requests a batch takes.
+BATCH = 10
+# The lander stops taking new batches after this long, and starts itself again.
+RUN_FOR = 35 * 60
+# A lander whose job GitHub shows running this long is dead: land.yml stops
+# it at 50 minutes.
+STALE = 55 * 60
+# Or whose steps have all ended this long ago: its runner was lost.
+ENDED_AGO = 2 * 60
+# On a pull request while the lander works on it; a run that finds it there
+# when it starts knows the last lander died on it.
+LANDING, DIED = "landing", "land-died"
+# A check is stopped when the runner has less than this left, memory or disk,
+# so that it fails with a reason instead of taking the runner down with it.
+LEAST_LEFT = 1 << 30
 
 LANDED, SENT_BACK, WAIT = "landed", "sent back", "waiting"
 
@@ -126,16 +147,28 @@ def comment(n, text):
     api("POST", f"repos/{REPO}/issues/{n}/comments", {"body": text})
 
 
-def unlabel(n):
+def label(n, name):
+    api("POST", f"repos/{REPO}/issues/{n}/labels", {"labels": [name]})
+
+
+def unlabel(n, name=LABEL):
     try:
-        api("DELETE", f"repos/{REPO}/issues/{n}/labels/{LABEL}")
+        api("DELETE", f"repos/{REPO}/issues/{n}/labels/{name}")
     except ApiError as e:
         if e.status != 404:
             raise
 
 
+def labels_of(n):
+    return {l["name"] for l in api("GET", f"repos/{REPO}/issues/{n}")["labels"]}
+
+
+def stamp(text):
+    return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
+
+
 def queued():
-    """The open pull requests labelled `land`, oldest label first."""
+    """The open pull requests labelled `land`, in the order they were first labelled."""
     out = []
     for issue in pages(f"repos/{REPO}/issues?state=open&labels={LABEL}"):
         if "pull_request" not in issue:
@@ -144,7 +177,7 @@ def queued():
         at = ""
         for event in pages(f"repos/{REPO}/issues/{n}/events"):
             if event.get("event") == "labeled" and event.get("label", {}).get("name") == LABEL:
-                at = event["created_at"]
+                at = at or event["created_at"]
         out.append((at, n))
     return [n for _, n in sorted(out)]
 
@@ -169,25 +202,66 @@ def remote_main():
     return out[0] if out else ""
 
 
-def push(branch, here):
+def push(branch, here, sha="HEAD"):
     if here:
-        git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        git("push", "-q", "origin", f"{sha}:refs/heads/{branch}")
         return
     auth = base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode()
     git("-c", f"http.https://github.com/.extraheader=AUTHORIZATION: basic {auth}",
-        "push", "-q", f"https://github.com/{REPO}.git", f"HEAD:refs/heads/{branch}")
+        "push", "-q", f"https://github.com/{REPO}.git", f"{sha}:refs/heads/{branch}")
 
 
-def run_logged(args, log):
-    """Runs a step of the checks, its output to the log as it goes; True if it passed."""
+class Starved(Exception):
+    """A check that left the runner too little memory or disk, and was stopped."""
+
+
+def left():
+    """The memory and disk the runner has left, in bytes."""
+    memory = None
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    memory = int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return memory, shutil.disk_usage(ROOT).free
+
+
+def run_logged(args, log, env=None):
+    """Runs a step of the checks, its output to the log as it goes; True if it passed.
+    Stopped, with Starved, if it leaves the runner too little memory or disk."""
     say(f"$ {' '.join(args)}")
     with open(log, "a", encoding="utf-8") as f:
-        p = subprocess.Popen(args, cwd=ROOT, env=CLEAN_ENV, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, errors="replace")
+        p = subprocess.Popen(args, cwd=ROOT, env={**CLEAN_ENV, **(env or {})}, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, errors="replace",
+                             start_new_session=True)
+        starved = []
+
+        def watch():
+            while p.poll() is None:
+                memory, disk = left()
+                if (memory is not None and memory < LEAST_LEFT) or disk < LEAST_LEFT:
+                    starved.append(f"{memory / 2**30:.1f} GB of memory and {disk / 2**30:.1f} GB of disk left"
+                                   if memory is not None else f"{disk / 2**30:.1f} GB of disk left")
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    return
+                time.sleep(1)
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
         for line in p.stdout:
             sys.stdout.write(line)
             f.write(line)
-        return p.wait() == 0
+        passed = p.wait() == 0
+        watcher.join(timeout=5)
+        if starved:
+            f.write(f"\nStopped by the lander: {starved[0]}\n")
+            raise Starved(starved[0])
+        return passed
 
 
 def listed_after(text, heading):
@@ -266,6 +340,7 @@ def send_back(n, why, log=None, dry=False):
     text += f"\n\nFix it, push, and put it back in the queue: `python3 tools/land.py {n}`"
     comment(n, text)
     unlabel(n)
+    unlabel(n, DIED)
     return SENT_BACK
 
 
@@ -283,13 +358,9 @@ def attempt(n, tools, here=False, dry=False):
     branch, head = pr["head"]["ref"], pr["head"]["sha"]
     say(f"\n== #{n} {pr['title']} ({branch} at {head[:10]})")
 
-    commit = api("GET", f"repos/{REPO}/commits/{head}")
-    pushed = calendar.timegm(time.strptime(commit["commit"]["committer"]["date"], "%Y-%m-%dT%H:%M:%SZ"))
-    checks = checks_of(head, pushed)
-    if checks == WAIT:
-        say(f"#{n}: its checks are still running")
-        return WAIT
-    if checks:
+    # As in a batch: its own checks are not waited for, only a failure already seen sends it back.
+    checks = checks_of(head, 0)
+    if checks not in (None, WAIT):
         return send_back(n, checks, dry=dry)
 
     if here:
@@ -298,6 +369,22 @@ def attempt(n, tools, here=False, dry=False):
             sys.exit("Commit or stash your changes first.")
         if rev("HEAD") != head:
             sys.exit(f"Push your branch first: HEAD is not {branch}'s head on GitHub, {head[:10]}.")
+    marked = not (here or dry)
+    if marked:
+        label(n, LANDING)
+    try:
+        return merged(n, pr, branch, head, tools, here, dry)
+    except Starved as e:
+        return send_back(n, f"merged with main, its checks nearly used up the runner ({e}), so the lander "
+                            "stopped them before they took the runner down. Run `sh tools/check.sh` yourself "
+                            "and watch what it takes", dry=dry)
+    finally:
+        if marked:
+            unlabel(n, LANDING)
+
+
+def merged(n, pr, branch, head, tools, here, dry):
+    """Main merged in, every check, and the merge: LANDED, SENT_BACK or WAIT."""
     for tries in range(3):
         log = os.path.join(tempfile.mkdtemp(prefix="land-"), "log")
         if not here:
@@ -387,10 +474,317 @@ def attempt(n, tools, here=False, dry=False):
                      f"(`git show {done['sha'][:10]} -- <file>`):\n\n" + "\n".join(f"- `{p}`" for p in neither))
         comment(n, note)
         unlabel(n)
+        unlabel(n, DIED)
         say(f"#{n}: landed as {done['sha'][:10]}")
         return LANDED
     say(f"#{n}: main moved three times while its checks ran; it stays in the queue")
     return WAIT
+
+
+# ---------------------------------------------------------------- a batch
+
+
+def load_catch_up(tools):
+    """tools/catch-up.py as a module: how it settles a conflict, and what the compiler writes."""
+    spec = importlib.util.spec_from_file_location("catch_up", os.path.join(tools, "catch-up.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def lines_of(*args):
+    return [l for l in git(*args).stdout.splitlines() if l]
+
+
+def takeable(n, dry=False):
+    """The pull request, if a batch can take it now; else SENT_BACK, once it is sent back."""
+    pr = api("GET", f"repos/{REPO}/pulls/{n}")
+    if pr["state"] != "open":
+        say(f"#{n} is {'merged' if pr.get('merged_at') else 'closed'}; out of the queue")
+        if not dry:
+            unlabel(n)
+        return SENT_BACK
+    if pr["base"]["ref"] != "main":
+        return send_back(n, f"it is based on `{pr['base']['ref']}`; only pull requests into main land", dry=dry)
+    if (pr["head"]["repo"] or {}).get("full_name") != REPO:
+        return send_back(n, "its branch is not in this repository", dry=dry)
+    # Its own checks are not waited for: tools/check.sh runs on the batch, and
+    # main's own runs follow every landing. Only a failure already seen sends it back.
+    checks = checks_of(pr["head"]["sha"], 0)
+    if checks not in (None, WAIT):
+        return send_back(n, checks, dry=dry)
+    return pr
+
+
+def stack(batch, catch, dry=False):
+    """Main with each pull request merged in, one after the other.
+    Gives main, [(n, pr, head, its merge)], and those that wait for the next batch."""
+    git("merge", "--abort", check=False)
+    git("reset", "-q", "--hard")
+    git("clean", "-fdq")
+    git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    base = rev("origin/main")
+    git("checkout", "-q", "--detach", base)
+    stacked, later = [], []
+    for n, pr in batch:
+        if len(stacked) == BATCH:
+            break
+        branch, head = pr["head"]["ref"], pr["head"]["sha"]
+        git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        if rev(f"origin/{branch}") != head:
+            say(f"#{n}: its branch moved; the next batch takes it")
+            later.append(n)
+            continue
+        git("merge", "--no-ff", "--no-commit", head, check=False)
+        if git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
+            if git("merge-base", "--is-ancestor", head, "HEAD", check=False).returncode == 0:
+                say(f"#{n}: already in main")
+                stacked.append((n, pr, head, rev("HEAD")))
+                continue
+            raise RuntimeError(f"git merge of #{n} did not start:\n{git('status').stdout}")
+        unmerged = lines_of("diff", "--name-only", "--diff-filter=U")
+        left = [p for p in unmerged if not catch.settle(p)]
+        if left:
+            git("merge", "--abort")
+            alone = git("merge-tree", "--write-tree", "--name-only", base, head, check=False)
+            names = alone.stdout.split("\n\n")[0].splitlines()[1:] if alone.returncode == 1 else []
+            mine = [p for p in names if not catch.made(p) and p != "decisions.md"]
+            if mine:
+                listed = "\n".join(f"- `{p}`" for p in mine)
+                send_back(n, f"it conflicts with main in files a person writes:\n\n{listed}\n\n"
+                             "Merge main with `python3 tools/catch-up.py`, settle these", dry=dry)
+            else:
+                say(f"#{n}: conflicts with one before it in this batch ({', '.join(left)}); the next batch takes it")
+                later.append(n)
+            continue
+        git("commit", "-q", "--no-verify", "-m", f"#{n} merged in")
+        say(f"#{n}: merged in ({pr['title']})")
+        stacked.append((n, pr, head, rev("HEAD")))
+    return base, stacked, later
+
+
+def written_again(catch, log):
+    """Every file the compiler writes, written again from the whole batch, as one commit.
+    False if the batch doesn't build."""
+    for name in catch.move_late_decisions():
+        say(f"Moved into its own file: {name}")
+    if not run_logged(["cargo", "test", "-q", "--manifest-path", "compiler/Cargo.toml",
+                       *[a for t in catch.WRITERS for a in ("--test", t)]], log, {"RIVET_ACCEPT": "1"}):
+        return False
+    git("add", "-A", "--", *[p for p in catch.MADE_DIRS if os.path.exists(os.path.join(ROOT, p))])
+    if git("diff", "--cached", "--quiet", check=False).returncode != 0:
+        git("commit", "-q", "--no-verify", "-m", "The files the compiler writes, written again")
+    return True
+
+
+def changed_from_all(before, heads, base):
+    """What a program prints or reports that came out different from main and from
+    every pull request of the batch: worth a look."""
+    out = []
+    for p in lines_of("diff", "--name-only", before, "HEAD"):
+        if not p.endswith((".out", ".err", ".tests", ".warn")):
+            continue
+        now = git("rev-parse", f"HEAD:{p}", check=False).stdout.strip()
+        if all(git("rev-parse", f"{c}:{p}", check=False).stdout.strip() != now for c in [base, *heads]):
+            out.append(p)
+    return out
+
+
+def try_batch(batch, catch, here, dry):
+    """Lands a batch: ([landed], None), or ([], (the pull requests it tried, log)) if the checks fail."""
+    base, stacked, _ = stack(batch, catch, dry)
+    if not stacked:
+        return [], None
+    log = os.path.join(tempfile.mkdtemp(prefix="land-"), "log")
+    numbers = [n for n, *_ in stacked]
+    say(f"\n== The batch: {', '.join(f'#{n}' for n in numbers)} on main {base[:10]}")
+    marked = not (here or dry)
+    if marked:
+        for n in numbers:
+            label(n, LANDING)
+    try:
+        before = rev("HEAD")
+        if not written_again(catch, log):
+            say("The batch doesn't build, or its tests fail with RIVET_ACCEPT=1")
+            return [], (stacked, log)
+        if not run_logged(["sh", "tools/check.sh"], log):
+            return [], (stacked, log)
+    except Starved as e:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"\nThe checks nearly used up the runner ({e}), so the lander stopped them.\n")
+        return [], (stacked, log)
+    finally:
+        if marked:
+            for n in numbers:
+                unlabel(n, LANDING)
+    if rev("origin/main") != base or remote_main() != base:
+        say("Main moved while the checks ran; the next batch takes these")
+        return [], None
+    final = rev("HEAD^{tree}")
+    neither = changed_from_all(before, [h for _, _, h, _ in stacked], base)
+    landed, parent = [], base
+    for i, (n, pr, head, merge) in enumerate(stacked):
+        tree = final if i == len(stacked) - 1 else rev(f"{merge}^{{tree}}")
+        if remote_main() != parent:
+            say(f"Main moved; #{n} and those after it wait for the next batch")
+            break
+        now = api("GET", f"repos/{REPO}/pulls/{n}")
+        if now["head"]["sha"] != head or now["state"] != "open":
+            say(f"#{n}: its branch moved while the checks ran; it and those after it wait for the next batch")
+            break
+        # Main with this one and those before it merged in. Where GitHub's own
+        # merge of the head is that tree, the head lands as it is; else the
+        # tree goes on the branch first, as a merge of main and the head.
+        plain = git("merge-tree", "--write-tree", parent, head, check=False)
+        if plain.returncode == 0 and plain.stdout.split()[0] == tree:
+            landing = head
+        else:
+            landing = git("commit-tree", tree, "-p", parent, "-p", head,
+                          "-m", "Main merged in, with the pull requests landing before this one").stdout.strip()
+        if dry:
+            how = "as it is" if landing == head else f"after pushing {landing[:10]} to {pr['head']['ref']}"
+            say(f"#{n}: would land {how}")
+            landed.append(n)
+            continue
+        if landing != head:
+            try:
+                push(pr["head"]["ref"], here, landing)
+            except RuntimeError as e:
+                if "workflow" in str(e):
+                    send_back(n, "main changed a workflow since this branch began, and the lander may not "
+                                 "push a workflow; merge main yourself with `python3 tools/catch-up.py` and push")
+                else:
+                    say(f"#{n}: couldn't push to its branch: {e}")
+                break
+        if now["draft"]:
+            subprocess.run(["gh", "pr", "ready", str(n), "--repo", REPO],
+                           env={**CLEAN_ENV, "GH_TOKEN": TOKEN or ""}, capture_output=True)
+        body = {"merge_method": "squash", "sha": landing, "commit_title": f"{pr['title']} (#{n})",
+                "commit_message": message_of(n, pr["title"])}
+        done = None
+        for wait in (0, 3, 6, 12, 24):
+            time.sleep(wait)
+            try:
+                done = api("PUT", f"repos/{REPO}/pulls/{n}/merge", body)
+                break
+            except ApiError as e:
+                if e.status == 409:
+                    say(f"#{n}: its branch moved as it merged; it and those after it wait for the next batch")
+                    break
+                if e.status != 405 or wait == 24:
+                    send_back(n, f"GitHub would not merge it: {e.message}")
+                    break
+        if not done:
+            break
+        others = [f"#{m}" for m in numbers if m != n]
+        note = f"Landed as {done['sha'][:10]}: main {base[:10]} merged in"
+        note += f", tested together with {', '.join(others)}" if others else ""
+        note += ", and `sh tools/check.sh` passed."
+        if neither and i == len(stacked) - 1:
+            note += ("\n\nWhat these programs print came out different from main and from every pull request "
+                     f"of the batch; read their diff (`git show {done['sha'][:10]} -- <file>`):\n\n"
+                     + "\n".join(f"- `{p}`" for p in neither))
+        comment(n, note)
+        unlabel(n)
+        unlabel(n, DIED)
+        say(f"#{n}: landed as {done['sha'][:10]}")
+        landed.append(n)
+        parent = done["sha"]
+        git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+        if rev("origin/main") == parent and rev(f"{parent}^{{tree}}") != tree:
+            say(f"#{n} landed as {parent[:10]}, but that is not the tree it was to be; the batch stops here")
+            break
+    return landed, None
+
+
+def run_batches(here=False, dry=False):
+    """Lands the queue a batch at a time, until it is empty or nothing more can land."""
+    if git("status", "--porcelain").stdout.strip():
+        sys.exit("Run this in a clone of its own, with nothing changed: it checks out each batch there.")
+    tools = tempfile.mkdtemp(prefix="land-tools-")
+    shutil.copy(os.path.join(ROOT, "tools", "catch-up.py"), tools)  # main's, not a branch's
+    catch = load_catch_up(tools)
+    if not git("config", "user.email", check=False).stdout.strip():
+        git("config", "user.name", "github-actions[bot]")
+        git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    start, landed, settled, stumbled = time.time(), [], set(), 0
+    if not (here or dry):
+        for n in queued():
+            marks = labels_of(n)
+            if LANDING not in marks:
+                continue
+            unlabel(n, LANDING)
+            if DIED in marks:
+                send_back(n, "the lander's runner stopped twice while landing it, the second time with it "
+                             "alone. GitHub gave no reason; a test that needs more memory or disk than a runner "
+                             "has (16 GB, 14 GB) is the likeliest, so run `sh tools/check.sh` yourself and "
+                             "watch what it takes")
+            else:
+                say(f"#{n}: the last lander's runner stopped while landing it; it goes alone next")
+                label(n, DIED)
+    while True:
+        if time.time() - start > RUN_FOR and not dry:
+            say("Run long enough; starting again for the rest.")
+            api("POST", f"repos/{REPO}/actions/workflows/land.yml/dispatches", {"ref": "main"})
+            break
+        line = [n for n in queued() if n not in settled]
+        if not line:
+            say("The queue is empty.")
+            break
+        say("The queue: " + ", ".join(f"#{n}" for n in line))
+        batch = []
+        try:
+            for n in line:
+                pr = takeable(n, dry)
+                if pr == SENT_BACK:
+                    settled.add(n)
+                    continue
+                if DIED in {l["name"] for l in pr["labels"]}:
+                    # Its runner died under it once: alone, so it takes no one with it.
+                    if not batch:
+                        batch = [(n, pr)]
+                        break
+                    continue
+                # More than a batch: those that conflict drop out as it is merged.
+                batch.append((n, pr))
+                if len(batch) == 3 * BATCH:
+                    break
+            if not batch:
+                break
+            # Half the batch on a failure, down to one, which goes back.
+            while batch:
+                done, failed = try_batch(batch, catch, here, dry)
+                landed += done
+                settled.update(done)
+                if not failed:
+                    break
+                tried, log = failed
+                if len(tried) == 1:
+                    n = tried[0][0]
+                    send_back(n, f"merged with main ({rev('origin/main')[:10]}), `sh tools/check.sh` fails",
+                              log, dry)
+                    settled.add(n)
+                    break
+                batch = [(n, pr) for n, pr, *_ in tried[:len(tried) // 2]]
+                say(f"The checks fail on the batch; trying {', '.join(f'#{n}' for n, _ in batch)}")
+        except (ApiError, RuntimeError) as e:
+            # Something not the pull requests' doing: twice, and the lander stops until the next run.
+            stumbled += 1
+            say(f"The lander stumbled: {e}")
+            if stumbled >= 2:
+                break
+            continue
+        if dry:
+            break
+    if landed and not dry and not here:
+        # A merge by the lander's token starts no workflow by itself: main's own runs, started here.
+        for workflow in ("tests.yml", "release.yml"):
+            try:
+                api("POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", {"ref": "main"})
+            except ApiError as e:
+                say(f"Couldn't start {workflow} on main: {e}")
+    say(f"Landed: {', '.join(f'#{n}' for n in landed) or 'none'}")
+    return 0
 
 
 # ---------------------------------------------------------------- the commands
@@ -403,9 +797,22 @@ def run(only=None, here=False, dry=False):
     if not git("config", "user.email", check=False).stdout.strip():
         git("config", "user.name", "github-actions[bot]")
         git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    start, landed, errors = time.time(), [], {}
+    start, landed, errors, settled = time.time(), [], {}, set()
+    if not (here or dry or only):
+        for n in queued():
+            marks = labels_of(n)
+            if LANDING not in marks:
+                continue
+            unlabel(n, LANDING)
+            if DIED in marks:
+                send_back(n, "the lander's runner stopped twice while landing it. GitHub gave no reason; "
+                             "a test that needs more memory or disk than a runner has (16 GB, 14 GB) is the "
+                             "likeliest, so run `sh tools/check.sh` yourself and watch what it takes")
+            else:
+                say(f"#{n}: the last lander's runner stopped while landing it; trying once more")
+                label(n, DIED)
     while True:
-        todo = [only] if only else queued()
+        todo = [only] if only else [n for n in queued() if n not in settled]
         if not todo:
             say("The queue is empty.")
             break
@@ -426,6 +833,7 @@ def run(only=None, here=False, dry=False):
             if result == LANDED:
                 landed.append(n)
             if result != WAIT:
+                settled.add(n)
                 moved = True
                 break
         if only or not moved:
@@ -442,6 +850,41 @@ def run(only=None, here=False, dry=False):
             except ApiError as e:
                 say(f"Couldn't start {workflow} on main: {e}")
     say(f"Landed: {', '.join(f'#{n}' for n in landed) or 'none'}")
+    return 0
+
+
+def dead_landers():
+    """Lander runs GitHub shows running whose runner is gone."""
+    me = os.environ.get("GITHUB_RUN_ID", "")
+    now, dead = time.time(), []
+    for run in pages(f"repos/{REPO}/actions/workflows/land.yml/runs?status=in_progress"):
+        if str(run["id"]) == me:
+            continue
+        for job in pages(f"repos/{REPO}/actions/runs/{run['id']}/jobs"):
+            if job["name"] != "land" or job["status"] != "in_progress" or not job.get("started_at"):
+                continue
+            steps = job.get("steps") or []
+            ended = [stamp(s["completed_at"]) for s in steps if s.get("completed_at")]
+            all_ended = steps and len(ended) == len(steps)
+            if (all_ended and now - max(ended) > ENDED_AGO) or now - stamp(job["started_at"]) > STALE:
+                dead.append(run["id"])
+    return dead
+
+
+def lock():
+    """For land.yml: the lock a lander takes, past any dead one, and the queue's length."""
+    dead = dead_landers()
+    for run_id in dead:
+        print(f"Run {run_id} is dead: its runner is gone, but GitHub shows it running.", file=sys.stderr)
+        for how in ("cancel", "force-cancel"):
+            try:
+                api("POST", f"repos/{REPO}/actions/runs/{run_id}/{how}")
+            except ApiError as e:
+                print(f"  {how}: {e}", file=sys.stderr)
+    line = queued()
+    print(f"The queue: {', '.join(f'#{n}' for n in line) or 'empty'}", file=sys.stderr)
+    print(f"name=land-{max(dead)}" if dead else "name=land")
+    print(f"count={len(line)}")
     return 0
 
 
@@ -467,13 +910,17 @@ def main():
     numbers = [int(a) for a in args if a.isdigit()]
     if "--only" in args:
         numbers = [int(args[args.index("--only") + 1])]
+    if "--lock" in args:
+        return lock()
     if "--queue" in args:
         for n in queued():
             pr = api("GET", f"repos/{REPO}/pulls/{n}")
             say(f"#{n}  {pr['title']}")
         return 0
     if "--run" in args:
-        return run(only=numbers[0] if numbers else None, dry=dry)
+        if numbers:
+            return run(only=numbers[0], dry=dry)
+        return run_batches(here=here, dry=dry)
     if here and numbers:
         return run(only=numbers[0], here=True, dry=dry)
     if len(numbers) == 1:

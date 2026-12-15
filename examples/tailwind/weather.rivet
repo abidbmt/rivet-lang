@@ -1,0 +1,71 @@
+use units.{metres}
+
+-- The air over the islands, the same for everyone.
+pub struct Weather {
+    wind: Vector3 = Vector3(-5, 0, 1)   -- m/s, the way the air moves, near the sea
+    gusts: number = 1.5                 -- m/s
+    seed: number = 0.5
+}
+
+pub synced var weather = Weather()
+
+-- The wind at a point and a time: stronger higher up, with gusts that come and go.
+pub fn wind_at(air: Weather, at: Vector3, now: number) -> Vector3 {
+    let height = math.max(metres(at.Y), 0)
+    let grows = 1 + math.min(height, 1500) / 1500
+
+    let gust = Vector3(
+        math.noise(now * 0.35, air.seed, 0.5),
+        math.noise(now * 0.5, air.seed, 3.5) * 0.3,
+        math.noise(now * 0.35, air.seed, 7.5),
+    )
+
+    air.wind * grows + gust * air.gusts * 2
+}
+
+-- Where the wind blows from, in degrees, as a pilot says it.
+pub fn wind_from(air: Weather) -> int {
+    let from = -air.wind
+    math.round(math.deg(math.atan2(from.X, -from.Z)) + 360) % 360
+}
+
+-- New weather, from two rolls between 0 and 1 and a strength.
+pub fn change(turn: number, strength: number) -> Weather {
+    let angle = turn * 2 * math.pi
+    let speed = 2 + strength * 10
+
+    Weather(
+        wind: Vector3(math.sin(angle), 0, -math.cos(angle)) * speed,
+        gusts: 0.5 + strength * 3,
+        seed: turn * 97.3,
+    )
+}
+
+Lighting.ClockTime = 9
+
+every(240) {
+    weather = change(math.random(), math.random())
+}
+
+-- A day passes in 48 minutes.
+every(1) {
+    Lighting.ClockTime = (Lighting.ClockTime + 1 / 120) % 24
+}
+
+test("the wind blows from where a pilot says") {
+    expect(wind_from(Weather(wind: Vector3(0, 0, 5))) == 0)
+    expect(wind_from(Weather(wind: Vector3(-5, 0, 0))) == 90)
+    expect(wind_from(change(0.5, 0.2)) == 0)
+}
+
+test("the wind is stronger aloft, and gusts stay within their strength") {
+    let air = Weather(wind: Vector3(-4, 0, 0), gusts: 2)
+    let low = wind_at(air, Vector3(0, 0, 0), 10)
+    let high = wind_at(air, Vector3(0, 6000, 0), 10)
+    expect(high.X < low.X)
+
+    for t in 1..50 {
+        let near = wind_at(air, Vector3(0, 0, 0), t * 1.7)
+        expect((near - air.wind).Magnitude < 2 * 2 * 1.2)
+    }
+}

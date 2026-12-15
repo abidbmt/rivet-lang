@@ -61,3 +61,5 @@ library math
   static random(m: int, n: int) -> int
 global workspace: Workspace
 ```
+
+`saved.txt` comes from the same dump too: every property a place file holds, `Class Property type`, the type it is saved as. `rivet convert` reads Rojo's `$properties` and `.meta.json` with it (`src/place/rojo.rs`), so `"Gravity": 50` goes into the place as the float Roblox saves. A few a place file holds under another name, `Workspace.SignalBehavior` as `SignalBehavior2`, are listed in `rojo.rs` from a place the owner saved.

@@ -1,0 +1,7 @@
+<roblox version="4">
+  <Item class="RemoteEvent" referent="RBX0">
+    <Properties>
+      <string name="Name">UpdateReserveAmmo</string>
+    </Properties>
+  </Item>
+</roblox>

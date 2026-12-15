@@ -14,9 +14,12 @@
 //! name.json, name.toml          ModuleScript that gives back the file's table
 //! name.txt                      StringValue holding the file's text
 //! name.rbxm, name.rbxmx         the model's one instance, named `name`
+//! name.model.json               the instance and children it writes as JSON
+//! name.meta.json                the class and properties of the script `name`
+//! init.meta.json                the class and properties of its folder
 //! ```
 //!
-//! What Rojo makes and Rivet doesn't yet (`.csv`, `.yaml`, `.model.json`,
+//! What Rojo makes and Rivet doesn't yet (`.csv`, `.yaml`,
 //! `.plugin.luau`, a project inside the package) is left out and named, so
 //! `rivet add` can say so. Any other file Rojo leaves out too.
 
@@ -63,6 +66,12 @@ pub struct Item {
     /// A model file's instances, for `Kind::Model`: its one top instance
     /// goes into the place under the item's name.
     pub model: Option<Model>,
+    /// The class a Rojo project or `.meta.json` gives it, when not its
+    /// kind's own: a folder that is a service or a `Configuration`.
+    pub class: Option<String>,
+    /// The properties a Rojo project or `.meta.json` sets on it, as a place
+    /// file holds them.
+    pub props: Vec<(String, crate::place::Value)>,
 }
 
 /// A model file a package ships, as read.
@@ -84,6 +93,8 @@ impl Item {
             file: None,
             children,
             model: None,
+            class: None,
+            props: Vec::new(),
         }
     }
 
@@ -95,6 +106,8 @@ impl Item {
             file: None,
             children: Vec::new(),
             model: None,
+            class: None,
+            props: Vec::new(),
         }
     }
 
@@ -217,16 +230,29 @@ pub fn package(dir: &Path, name: &str) -> Result<Package, String> {
 /// A game's instances, as its `default.project.json` lays them out, the
 /// top one named `name`: a `$path` the folder doesn't hold, as `Packages`
 /// before Wally installs them, is left out and named.
+/// `dir` may be a project file itself, as `build.project.json`.
 pub fn game(dir: &Path, name: &str) -> Result<Package, String> {
-    let project = dir.join("default.project.json");
+    let (dir, project) = if dir.is_file() {
+        (dir.parent().unwrap_or(Path::new(".")), dir.to_path_buf())
+    } else {
+        (dir, dir.join("default.project.json"))
+    };
+    let file = project
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut left = Vec::new();
     let top = if project.is_file() {
         let text = std::fs::read_to_string(&project).map_err(|e| e.to_string())?;
-        let json = Json::parse(&text).map_err(|e| format!("default.project.json: {e}"))?;
-        let tree = json
-            .get("tree")
-            .ok_or("default.project.json has no `tree`")?;
-        node(dir, name, tree, &mut left, true)?
+        let json = Json::parse(&strip_json_comments(&text)).map_err(|e| format!("{file}: {e}"))?;
+        let tree = json.get("tree").ok_or(format!("{file} has no `tree`"))?;
+        let mut top = node(dir, name, tree, &mut left, true)?;
+        if matches!(json.get("emitLegacyScripts"), Some(Json::Bool(false))) {
+            for c in &mut top.children {
+                run_contexts(c, &[]);
+            }
+        }
+        top
     } else {
         path(dir, dir, name, &mut left, Some(&[]))?
     };
@@ -235,6 +261,38 @@ pub fn game(dir: &Path, name: &str) -> Result<Package, String> {
         left,
         lib: Vec::new(),
     })
+}
+
+/// A project with `"emitLegacyScripts": false` makes each `.server.luau` and
+/// `.client.luau` a Script whose `RunContext` is Server or Client, which
+/// runs wherever it sits (Rojo 7.7.1, `src/project.rs` at `1b7c43d`). Where
+/// a plain Script or LocalScript runs the same, under ServerScriptService,
+/// or StarterPlayerScripts, StarterCharacterScripts, StarterGui and
+/// ReplicatedFirst, it stays one; anywhere else it keeps its `RunContext`.
+fn run_contexts(item: &mut Item, at: &[&str]) {
+    use crate::place::Value;
+    let top = at.first().copied().unwrap_or("");
+    let client_runs = matches!(top, "StarterGui" | "ReplicatedFirst")
+        || (top == "StarterPlayer"
+            && matches!(
+                at.get(1).copied(),
+                Some("StarterPlayerScripts" | "StarterCharacterScripts")
+            ));
+    match item.kind {
+        Kind::Script if top != "ServerScriptService" => {
+            item.props.push(("RunContext".into(), Value::Enum(1)))
+        }
+        Kind::Local if !client_runs => {
+            item.class = Some("Script".into());
+            item.props.push(("RunContext".into(), Value::Enum(2)));
+        }
+        _ => {}
+    }
+    let mut below = at.to_vec();
+    below.push(&item.name);
+    for c in &mut item.children {
+        run_contexts(c, &below);
+    }
 }
 
 /// A game's own Luau files, which go into the place where they sit under
@@ -269,14 +327,31 @@ fn node(
             Item::folder(name, Vec::new())
         }
         Some(p) => path(dir, &dir.join(p), name, left, None)?,
-        None => {
-            let class = j.get_str("$className").unwrap_or("Folder");
-            if class != "Folder" {
-                left.push(format!("`{name}`, a {class} in default.project.json"));
-            }
-            Item::folder(name, Vec::new())
-        }
+        None => Item::folder(name, Vec::new()),
     };
+    // `$className` names a service, or any class that isn't a Folder;
+    // `$properties` are its properties, written as a `.meta.json` writes them.
+    if let Some(class) = j.get_str("$className")
+        && class != "Folder"
+        && class != "DataModel"
+    {
+        item.class = Some(class.to_string());
+    } else if j.get_str("$className").is_none() && item.kind == Kind::Folder {
+        // Rojo infers a service's class from its name.
+        item.class = item.class.take().or_else(|| service_named(name));
+    }
+    if let Some(Json::Obj(fields)) = j.get("$properties") {
+        let class = item
+            .class
+            .clone()
+            .unwrap_or_else(|| item.kind.class().to_string());
+        for (prop, v) in fields {
+            match crate::place::rojo::value(&class, prop, v) {
+                Ok(pv) => item.props.push(pv),
+                Err(e) => left.push(format!("`{name}`: {e}")),
+            }
+        }
+    }
     if let Json::Obj(fields) = j {
         for (k, v) in fields {
             if !k.starts_with('$') {
@@ -285,6 +360,14 @@ fn node(
         }
     }
     Ok(item)
+}
+
+/// The service a name is, as Rojo infers a class from a name.
+fn service_named(name: &str) -> Option<String> {
+    let api = crate::roblox::base_for(true);
+    api.class(name)
+        .filter(|&c| api.classes[c].service)
+        .map(|_| name.to_string())
 }
 
 /// The instance a file or folder makes. At the package's `top`, its own
@@ -319,12 +402,26 @@ fn path(
     if !at.is_dir() {
         return Err(format!("{} is not in the package", rel(at)));
     }
+    // A folder holding a Rojo project is that project, as Rojo reads a git
+    // submodule such as Traitor's RoundRule.
+    let project = at.join("default.project.json");
+    if top.is_none() && project.is_file() {
+        let text = strip_json_comments(&read(&project)?);
+        let json = Json::parse(&text).map_err(|e| format!("{}: {e}", rel(&project)))?;
+        let tree = json
+            .get("tree")
+            .ok_or_else(|| format!("{} has no `tree`", rel(&project)))?;
+        let mut item = node(at, name, tree, left, false)?;
+        item.name = name.to_string();
+        return Ok(item);
+    }
     let mut entries: Vec<PathBuf> = std::fs::read_dir(at)
         .map_err(|e| format!("{}: {e}", at.display()))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .collect();
     entries.sort();
     let mut item = Item::folder(name, Vec::new());
+    let mut metas = Vec::new();
     for p in entries {
         let file = p.file_name().unwrap().to_string_lossy().into_owned();
         if file.starts_with('.') {
@@ -345,6 +442,10 @@ fn path(
             item.children.push(path(root, &p, &file, left, None)?);
             continue;
         }
+        if file.ends_with(".meta.json") || file.ends_with(".meta.jsonc") {
+            metas.push(p);
+            continue;
+        }
         if let Some((kind, "init")) = script_file(&file) {
             item.kind = kind;
             item.source = read(&p)?;
@@ -354,6 +455,39 @@ fn path(
         if let Some(made) = file_item(&p, &file, left, &rel(&p))? {
             item.children.push(made);
         }
+    }
+    // A `.meta.json` names the class and properties of the instance its
+    // folder (`init.meta.json`) or the script of its name makes.
+    for p in metas {
+        let file = p.file_name().unwrap().to_string_lossy().into_owned();
+        let stem = file
+            .strip_suffix(".meta.json")
+            .or_else(|| file.strip_suffix(".meta.jsonc"))
+            .unwrap_or_default();
+        let target = if stem == "init" {
+            Some(&mut item)
+        } else {
+            item.children.iter_mut().find(|c| c.name == stem)
+        };
+        let Some(target) = target else {
+            left.push(format!("{}: names no instance here", rel(&p)));
+            continue;
+        };
+        let text = strip_json_comments(&read(&p)?);
+        let mut why = Vec::new();
+        // A folder named as a service is that service, as Rojo infers it.
+        let class = target
+            .class
+            .clone()
+            .or_else(|| service_named(&target.name).filter(|_| target.kind == Kind::Folder))
+            .unwrap_or_else(|| target.kind.class().to_string());
+        let meta = crate::place::rojo::meta(&text, &class, &mut why)
+            .map_err(|e| format!("{}: {e}", rel(&p)))?;
+        left.extend(why.into_iter().map(|w| format!("{}: {w}", rel(&p))));
+        if meta.class.as_deref().is_some_and(|c| c != "Folder") {
+            target.class = meta.class;
+        }
+        target.props.extend(meta.props);
     }
     Ok(item)
 }
@@ -388,6 +522,8 @@ fn file_item(
         file: Some(p.to_path_buf()),
         children: Vec::new(),
         model: None,
+        class: None,
+        props: Vec::new(),
     };
     if let Some(n) = file
         .strip_suffix(".plugin.luau")
@@ -403,8 +539,6 @@ fn file_item(
     for (ext, what) in [
         (".project.json", "a Rojo project inside the package"),
         (".project.jsonc", "a Rojo project inside the package"),
-        (".model.json", "a model written as JSON"),
-        (".model.jsonc", "a model written as JSON"),
     ] {
         if file.ends_with(ext) {
             left.push(format!("{rel}: {what}, which Rivet doesn't read yet"));
@@ -413,6 +547,19 @@ fn file_item(
     }
     if file.ends_with(".meta.json") || file.ends_with(".meta.jsonc") {
         return Ok(None);
+    }
+    if let Some(n) = file
+        .strip_suffix(".model.json")
+        .or_else(|| file.strip_suffix(".model.jsonc"))
+    {
+        let text = strip_json_comments(&read(p)?);
+        let mut why = Vec::new();
+        let dom =
+            crate::place::rojo::model(&text, n, &mut why).map_err(|e| format!("{rel}: {e}"))?;
+        left.extend(why.into_iter().map(|w| format!("{rel}: {w}")));
+        let mut it = item(n, Kind::Model, String::new());
+        it.model = Some(Model(std::sync::Arc::new(dom)));
+        return Ok(Some(it));
     }
     let stem = |ext: &str| file.strip_suffix(ext);
     if let Some(n) = stem(".json").or_else(|| stem(".jsonc")) {

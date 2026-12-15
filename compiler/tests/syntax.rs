@@ -514,34 +514,31 @@ fn recognize(bin: &Path, programs: &[Vec<Token>]) -> Vec<Option<usize>> {
 
 /// The token lists one step from `toks`: each token dropped, doubled, swapped
 /// with the next, or with a line break before it.
-fn neighbours(toks: &[Token]) -> Vec<Vec<Token>> {
+fn neighbours(toks: &[Token]) -> impl Iterator<Item = Vec<Token>> + '_ {
+    // Made one at a time as they are read: held all at once, a file of
+    // 5,000 tokens is 20,000 lists of 5,000, past 10 GB.
     let n = toks.len() - 1; // the last is Eof, kept
-    let mut out = Vec::with_capacity(4 * n);
-    for i in 0..n {
-        let mut v = toks.to_vec();
-        v.remove(i);
-        out.push(v);
-        let mut v = toks.to_vec();
-        v.insert(i, toks[i].clone());
-        out.push(v);
-        if i + 1 < n {
+    (0..n).flat_map(move |i| {
+        (0..4).filter_map(move |change| {
             let mut v = toks.to_vec();
-            v.swap(i, i + 1);
-            out.push(v);
-        }
-        if toks[i].tok != Tok::Newline {
-            let mut v = toks.to_vec();
-            v.insert(
-                i,
-                Token {
-                    tok: Tok::Newline,
-                    span: toks[i].span,
-                },
-            );
-            out.push(v);
-        }
-    }
-    out
+            match change {
+                0 => {
+                    v.remove(i);
+                }
+                1 => v.insert(i, toks[i].clone()),
+                2 if i + 1 < n => v.swap(i, i + 1),
+                3 if toks[i].tok != Tok::Newline => v.insert(
+                    i,
+                    Token {
+                        tok: Tok::Newline,
+                        span: toks[i].span,
+                    },
+                ),
+                _ => return None,
+            }
+            Some(v)
+        })
+    })
 }
 
 /// The grammar has no ambiguity, and the parser reads exactly its language:
@@ -555,6 +552,10 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // limits: their lists one token away would add a fifth to this test's
     // time, and no form the other files lack.
     programs.retain(|p| !p.label.contains("tests/cases/limits-"));
+    // A program's lists one token away grow with the square of its length: a
+    // 2,800-line file took 45 minutes and all a runner's memory. A long one is
+    // read in pieces of whole top-level parts, each a program of its own.
+    programs = programs.into_iter().flat_map(pieces).collect();
     programs.extend(nesting());
     // Every core takes the next program, longest first, and reads it with a
     // recognizer of its own: on one core this took three minutes.
@@ -601,6 +602,45 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// A program over `LONG` lines, cut before a part that starts a line after a
+/// blank one, into pieces of at most about `LONG` lines; a shorter one whole.
+fn pieces(p: Program) -> Vec<Program> {
+    const LONG: usize = 400;
+    let lines: Vec<&str> = p.text.lines().collect();
+    if lines.len() <= LONG {
+        return vec![p];
+    }
+    let starts_part = |i: usize| {
+        i > 0
+            && lines[i - 1].is_empty()
+            && lines[i]
+                .chars()
+                .next()
+                .is_some_and(|c| !c.is_whitespace() && !"}])".contains(c))
+    };
+    let mut out = Vec::new();
+    let mut from = 0;
+    for i in 1..=lines.len() {
+        if i == lines.len()
+            || (i - from >= LONG / 2 && starts_part(i) && {
+                // The next part's end, to keep a piece under LONG when it can.
+                let next = (i + 1..lines.len())
+                    .find(|&j| starts_part(j))
+                    .unwrap_or(lines.len());
+                next - from > LONG
+            })
+        {
+            out.push(Program {
+                label: format!("{}:{}", p.label, from + 1),
+                text: lines[from..i].join("\n") + "\n",
+                must_parse: p.must_parse,
+            });
+            from = i;
+        }
+    }
+    out
 }
 
 /// Reads each program and every program one token away with both the

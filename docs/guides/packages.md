@@ -164,6 +164,13 @@ print(shop.VERSION)
 
 Calls are checked against what you wrote. When the game starts, it stops at once if the module is missing or lacks one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
 
+A module that starts itself when required, and that the game calls nothing of, is named by its path alone. The server requires each as the game starts, in the order written:
+
+```rivet,new
+use "@game/ServerScriptService/RoundHandler"
+use "@game/ServerScriptService/Chat/FilterDead"
+```
+
 ## Rivet from Luau
 
 Luau that stays, beside a game moving to Rivet, uses the game's files with their types. Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
