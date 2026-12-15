@@ -259,3 +259,147 @@ fn every_game_converts_builds_and_plays() {
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+/// A Luau game that builds Instances by hand: made, their properties set,
+/// their children put in them, then put in their parent.
+const TREES: &str = r#"local function spawnDummy(home: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "Dummy"
+
+	-- The root, welded to the head
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Position = home
+	root.Anchored = true
+	local weld = Instance.new("WeldConstraint", root)
+	weld.Part0 = root
+	root.Parent = model
+
+	local head = Instance.new("Part", model)
+	head.Name = "Head"
+	Instance.new("Humanoid", model)
+	model.PrimaryPart = root -- what moves it
+	model.Parent = workspace
+	return head
+end
+
+local function sign()
+	local board = Instance.new("Part")
+	board.Name = "Sign"
+	board.Anchored = true
+	Instance.new("SurfaceGui", board).Face = Enum.NormalId.Front
+	local light = Instance.new("PointLight")
+	light.Brightness = 2
+	light.Parent = board
+	board.Parent = workspace
+end
+
+local function tag(target: Instance)
+	local value = Instance.new("StringValue")
+	value.Name = "Tag"
+	Instance.new("ObjectValue", value).Name = "Source"
+	print("tagged")
+	value.Parent = target
+end
+
+workspace.ChildAdded:Connect(function(child)
+	print("in:", child.Name, #child:GetChildren())
+end)
+local head = spawnDummy(Vector3.new(0, 3, 0))
+sign()
+tag(head)
+local model = workspace:FindFirstChild("Dummy") :: Model
+print(model.PrimaryPart == model:FindFirstChild("HumanoidRootPart"), head.Parent == model)
+for _, child in model:GetChildren() do
+	print(child.Name, child.ClassName, #child:GetChildren())
+end
+for _, child in (workspace:FindFirstChild("Sign") :: Part):GetChildren() do
+	print(child.ClassName)
+end
+print(#head:GetChildren())
+"#;
+
+/// What `rivet convert` writes from `TREES`: each tree one tree, its
+/// children in its block, the names read after it made there; the one with
+/// another line between stays as it was, and warns.
+const TREES_RIVET: &str = r#"fn spawn_dummy(home: Vector3) -> Part {
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        -- The root, welded to the head
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Position: home,
+            Anchored: true,
+        ) {
+            WeldConstraint(Part0: root)
+        }
+
+        let head = Part(Name: "Head")
+        Humanoid()
+        model.PrimaryPart = root -- what moves it
+    }
+
+    head
+}
+
+fn sign() {
+    Part(
+        Name: "Sign",
+        Anchored: true,
+        Parent: workspace,
+    ) {
+        SurfaceGui(Face: Enum.NormalId.Front)
+        PointLight(Brightness: 2)
+    }
+}
+
+fn tag(target: Instance) {
+    let value = StringValue(Name: "Tag")
+    ObjectValue(Parent: value).Name = "Source"
+    print("tagged")
+    value.Parent = target
+}
+"#;
+
+#[test]
+fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-trees-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Trees", "tree": {"$className": "DataModel", "ServerScriptService": {"$className": "ServerScriptService", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("game/src/Main.server.lua"), TREES).unwrap();
+    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    assert!(out.kept.is_empty(), "kept as Luau: {:?}", out.kept);
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    assert!(
+        main.starts_with(TREES_RIVET),
+        "rivet convert wrote:\n{main}"
+    );
+    let warned: Vec<&String> = out
+        .warnings
+        .iter()
+        .filter(|w| w.contains("built by hand"))
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", out.warnings);
+    assert!(warned[0].contains("`value` is built by hand"), "{warned:?}");
+
+    std::fs::create_dir_all(dir.join("rivet")).unwrap();
+    std::fs::write(dir.join("rivet/main.rivet"), main).unwrap();
+    let file = rivet::project::load(&dir.join("rivet")).unwrap();
+    let luau = luau_binary();
+    let want = rivet::standin::run_file(TREES, &luau).unwrap();
+    assert!(
+        want.contains("in: Dummy 3"),
+        "the original printed:\n{want}"
+    );
+    for &level in &Level::ALL {
+        let sides = rivet::compile_sides(&file, level)
+            .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
+        let printed = rivet::standin::run_file(&sides.server.text, &luau).unwrap();
+        assert_eq!(printed, want, "at {}", level.name());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

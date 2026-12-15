@@ -12,7 +12,9 @@
 --   pad        standing on a 12 x 1 x 12 pad for 30 frames, then 30 studs away for 30
 --   walk       walking through a 12 x 10 x 12 area at 16 studs a second: where it came and left;
 --              and again with the area CanQuery off, so rays pass it
---   dash       through a 2-stud-thick area in one frame (a dash, a fall, a lag spike)
+--   dash       through a 2-stud-thick area in one frame (a dash, a fall, a lag spike), the root's
+--              speed what physics would give it: 1,200 studs a second
+--   put        the same move by code, with no speed, as a teleport moves a body
 --   turned     the area turned 45 degrees: a body inside its box but outside the area, then in
 --   lift       a 6 x 1 x 6 lift rising 6 studs a second with a body on it, for 1 s
 --   gone       a body in the area destroyed
@@ -216,16 +218,34 @@ local function checks(name: string, version)
 		world.probe(name, "walk, through an area rays pass (CanQuery off): came", if first(e, "came") then "yes" else "no")
 	end
 
-	-- dash
+	-- dash: 20 studs in one frame, at the speed that takes it there, as physics would move it
+	local root = body:FindFirstChild("HumanoidRootPart") :: BasePart
 	local thin = world.area(CFrame.new(0, Y + 5, 0), Vector3.new(2, 10, 12), "Dash")
 	world.stand(body, Vector3.new(-10, Y, 0))
 	e = check(name, version, "dash", thin, body, 30, function(i)
+		if i == 11 then
+			root.AssemblyLinearVelocity = Vector3.new(1200, 0, 0)
+			world.stand(body, Vector3.new(10, Y, 0))
+		elseif i == 12 then
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end)
+	root.AssemblyLinearVelocity = Vector3.zero
+	if e then
+		world.probe(name, "dash: through 2 studs in one frame, came", if first(e, "came") then "yes" else "no")
+		world.probe(name, "dash: came, went", `{frames_after(first(e, "came"), 11)}, {frames_after(first(e, "went"), 11)}`)
+	end
+
+	-- put: the same 20 studs by code, with no speed, as a teleport moves a body
+	local past = world.area(CFrame.new(0, Y + 5, 0), Vector3.new(2, 10, 12), "Put")
+	world.stand(body, Vector3.new(-10, Y, 0))
+	e = check(name, version, "put", past, body, 30, function(i)
 		if i == 11 then
 			world.stand(body, Vector3.new(10, Y, 0))
 		end
 	end)
 	if e then
-		world.probe(name, "dash: through 2 studs in one frame, came", if first(e, "came") then "yes" else "no")
+		world.probe(name, "put past it by code, no speed: came", if first(e, "came") then "yes" else "no")
 	end
 
 	-- turned: the area's corner pokes out of its box at (5.5, 5.5); (3, 3) is inside

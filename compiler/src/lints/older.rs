@@ -549,7 +549,8 @@ impl<'a> Linter<'a> {
     }
 
     /// Whether a line puts an Instance in `name`: `Part(..., Parent: name)`,
-    /// alone, named or with a block, or `x.Parent = name`.
+    /// alone, named, with a block or set once (`UICorner(Parent: name).CornerRadius = r`),
+    /// or `x.Parent = name`.
     fn puts_in(&self, s: tree::StmtId, name: &str) -> bool {
         let made = match &self.tree.stmt(s).kind {
             StmtKind::Expr(e) => *e,
@@ -559,8 +560,13 @@ impl<'a> Linter<'a> {
                 ..
             } => *value,
             StmtKind::Assign(AssignOp::Set, target, value) => {
-                return matches!(&self.tree.expr(*target).kind, ExprKind::Field(_, f) if f.text == "Parent")
-                    && self.is_name(*value, name);
+                let ExprKind::Field(made, f) = &self.tree.expr(*target).kind else {
+                    return false;
+                };
+                if f.text == "Parent" {
+                    return self.is_name(*value, name);
+                }
+                *made
             }
             _ => return false,
         };

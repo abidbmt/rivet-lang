@@ -401,6 +401,24 @@ on RunService.Heartbeat |dt| {
 
 What stays: `on part.entered` and `part.players` (the only version right in every check but the dash: it counts a player standing on a pad, follows a part that moves, lets rays pass, and lets go of the dead and the destroyed at once), `ray` (the same part as Roblox's own ray, and the only one that names the player), and `players_near` (with the loop by hand, the only version that gives the nearest first and leaves out the dead).
 
+## Asks 1 to 4, done
+
+Done on 2026-12-15 by the thread "Make hits and areas faster and exact", and run again on Roblox, by hand and Rivet in the same tasks, three each ([bench/hits-after.out](bench/hits-after.out)):
+
+| The job | Rivet before | Rivet after | By hand, in the same tasks |
+|---|---|---|---|
+| Near: one ask, 50 players | 38.5 µs | 21.7 µs | 18.9 µs, the loop |
+| Near: a frame, 50 players each asking | 2,131 µs | 1,232 µs | 1,088 µs, the loop |
+| Swings: a swing's start | 167 µs | 130 µs | 171 µs, the box in front |
+| Rays: a ray that meets a body | 2.01 µs | 1.92 µs | 0.94 µs |
+| Shots: a frame, about 600 flying | 643 µs | 520 µs | 432 µs |
+| Areas: a frame, 100 pads and 24 bodies | 633 µs | 319 µs | 453 µs, the query |
+| Areas: a frame, one area and 24 bodies | 54.5 µs | 59.6 µs | 12.3 µs, the query |
+
+`players_near` keeps each body's distance for its sort, and a `let` that checks a type with children now keeps the children it found for the lines after it that read them, while nothing has run that could move them (decisions/2026-12-15-1031), so a body is looked at once; what is left over the loop by hand is Rivet's check of each child's class. `ray` keeps one RaycastParams; the rest over by hand on a hit is naming the player. An area reads its part once a frame: on 100 pads Rivet is now under the query by hand. On one area it costs a little more than before, since a body that moved more than half a stud since the last frame has its speed read, and the bench's walkers, moved by code, go 15 to 75 studs a second.
+
+The dash check now gives the body the speed physics would, 1,200 studs a second for 20 studs in a frame, and a new check, put, makes the same move by code with no speed, as a teleport does. Rivet's area follows a body along the way it went when its speed explains the move (decisions/2026-12-15-1030): the dash comes in and goes out in the frame it crosses, the put never comes in, and every other check is as it was. The bench's test players can play now (`Presence`), as `players_near` and areas count only those since `Players.playing` (PR 167).
+
 ## Read, not run
 
 - **For parallel Luau**: synpixel's Lumiere ("a projectile management library for parallel Luau") and 1Axen's Secure-Cast (archived; server-authoritative projectiles run in Actors). A Luau execution task runs one script; the others run in it.
