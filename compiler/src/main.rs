@@ -56,11 +56,12 @@ usage:
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
                                     publish` does it first
-  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]
+  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
                                     a player's save, as the game in that place keeps it, read
                                     through Open Cloud and shown as Rivet writes it; with a
                                     field and a value, change it, unless the player is in a
-                                    server of the game, which would save over the change
+                                    server of the game, which would save over the change;
+                                    with --studio, the save Studio's playtests keep instead
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
                                     `@1.2` for a version, for a Luau package; for a Rivet
@@ -246,6 +247,12 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["convert", from, to, flags @ ..] => convert(from, to, flags),
         ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
             (Ok(place), Ok(user)) => {
+                let studio = change.contains(&"--studio");
+                let change: Vec<&str> = change
+                    .iter()
+                    .copied()
+                    .filter(|w| *w != "--studio")
+                    .collect();
                 let change = change.join(" ");
                 rivet::data::data(
                     Path::new(dir),
@@ -253,6 +260,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                     name,
                     user,
                     (!change.is_empty()).then_some(change.as_str()),
+                    studio,
                 )
                 .map(|r| print!("{r}"))
             }
@@ -925,6 +933,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         detail: if s.passed { String::new() } else { s.detail },
                         on_roblox: false,
                         skipped: false,
+                        physics: false,
                     })
                     .collect(),
                 None => Vec::new(),
@@ -961,20 +970,30 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     };
                     let place = rivet::tests::test_place(dir)
                         .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
-                    if run.next {
+                    // A test that needs physics needs it there too, since a
+                    // Luau execution task runs none: it stays skipped.
+                    let (physics, stand_in): (Vec<_>, Vec<_>) =
+                        stand_in.into_iter().partition(|s| s.physics);
+                    let picks: Vec<usize> = (0..names.len())
+                        .filter(|&i| !physics.iter().any(|s| s.name == names[i]))
+                        .collect();
+                    let mut real = if run.next {
                         let scratch = rivet::tests::scratch_place(dir)
                             .or_else(|| rivet::tests::scratch_place(Path::new(".")));
-                        let (real, met, n) = test_next(module, names, place, scratch)?;
+                        let (real, met, n) = test_next(module, names, &picks, place, scratch)?;
                         server = met;
                         turned_on = Some(n);
                         // The stand-in is today's Roblox: a test that
                         // fails only on the next is the news, not a fault.
-                        Some(real)
+                        real
                     } else {
-                        let (real, met) = rivet::tests::run_on_roblox(module, names, place)?;
+                        let (real, met) =
+                            rivet::tests::run_picked(module, names, &picks, place, None)?;
                         server = met;
-                        Some(rivet::standin::compare(real, &stand_in))
-                    }
+                        rivet::standin::compare(real, &stand_in)
+                    };
+                    real.extend(physics);
+                    Some(real)
                 } else {
                     Some(stand_in)
                 }
@@ -1012,6 +1031,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
 fn test_next(
     module: &rivet::luau::Luau,
     names: &[String],
+    picks: &[usize],
     test: (u64, u64),
     scratch: Option<u64>,
 ) -> Result<
@@ -1026,7 +1046,6 @@ fn test_next(
     let left = trial.left.clone();
     type Ran = (Vec<rivet::tests::Outcome>, Option<rivet::tests::Server>);
     let tried = (|| -> Result<Ran, String> {
-        let all: Vec<usize> = (0..names.len()).collect();
         let version = trial.save_with(&left)?;
         let named: Vec<String> = left.iter().map(|s| s.to_string()).collect();
         eprintln!(
@@ -1037,7 +1056,7 @@ fn test_next(
             trial.place.1
         );
         let (mut outcomes, server) =
-            rivet::tests::run_picked(module, names, &all, trial.place, Some(version))?;
+            rivet::tests::run_picked(module, names, picks, trial.place, Some(version))?;
         let failed: Vec<usize> = (0..outcomes.len())
             .filter(|&k| !outcomes[k].passed)
             .collect();
@@ -1045,11 +1064,12 @@ fn test_next(
             return Ok((outcomes, server));
         }
         // Each failure again, with one switch on at a time.
+        let again: Vec<usize> = failed.iter().map(|&k| picks[k]).collect();
         let mut needs: Vec<Vec<String>> = vec![Vec::new(); failed.len()];
         for switch in &left {
             let version = trial.save_with(std::slice::from_ref(switch))?;
             let (alone, _) =
-                rivet::tests::run_picked(module, names, &failed, trial.place, Some(version))?;
+                rivet::tests::run_picked(module, names, &again, trial.place, Some(version))?;
             for (n, o) in alone.iter().enumerate() {
                 if !o.passed {
                     needs[n].push(switch.to_string());
