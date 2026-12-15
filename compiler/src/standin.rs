@@ -341,12 +341,26 @@ fn outcome(name: &str, text: &str) -> Outcome {
         } else {
             format!(", at {at}")
         };
+        if let Some(doing) = what.strip_prefix("needs physics to ") {
+            return Outcome {
+                name: name.to_string(),
+                passed: true,
+                detail: format!(
+                    "needs physics{at}: neither the stand-in nor a Luau execution task can {doing}; \
+                     a playtest or a live server can"
+                ),
+                on_roblox: false,
+                skipped: true,
+                physics: true,
+            };
+        }
         return Outcome {
             name: name.to_string(),
             passed: true,
             detail: format!("runs on Roblox, with --roblox: the stand-in server {what}{at}"),
             on_roblox: true,
             skipped: true,
+            physics: false,
         };
     }
     // A Roblox method of a vector, which a Luau vector has none of.
@@ -361,6 +375,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
             ),
             on_roblox: true,
             skipped: true,
+            physics: false,
         };
     }
     let (printed, result) = match text.rsplit_once("--rivet--\n") {
@@ -388,6 +403,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         detail,
         on_roblox: false,
         skipped: false,
+        physics: false,
     }
 }
 
