@@ -89,6 +89,10 @@ impl Checker<'_> {
                 self.planned(g.name.span, "a generic method");
                 continue;
             }
+            if super::is_operator(&f.name.text) || f.name.text == "<" {
+                self.planned(f.name.span, "a trait's operator");
+                continue;
+            }
             if self.traits[tid as usize]
                 .methods
                 .iter()
