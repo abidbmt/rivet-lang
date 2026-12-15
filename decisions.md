@@ -3411,6 +3411,25 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     plan step 20, rank 5 (L12): 55% of Roblox projects call Luau's `assert` (4.85 a thousand lines), and six of eight languages have one. It gives no value, unlike Luau's, which gives back what it checked: what may be `nil` is taken out with `!` or `?? error(...)`, which say so where it is read. With no message it stops with the check as written, as Rust's `assert!` does, so the stop names the line and what was false. It is written `if not (ok) then error(...) end`, not Luau's `assert`, whose stop names no line and whose message is made even when the check holds. In a test, `expect` stays the form: it reports and shows both sides of a comparison, where `assert` stops.
   undo:    easy: check.rs `assert`
 
+2026-12-15  A case named among a case's values matches that case: `Err(TooPoor)`
+  before:  match buy(25) {
+               Ok(left) => print("left: {left}")
+               Err(TooPoor) => print("too poor")
+               Err(SoldOut) => print("sold out")
+           }
+
+           -- `TooPoor` was a new name, so every error printed "too poor", and the lint said:
+           warning: this arm never runs: `` is taken by the arm on line 3
+  after:   match buy(25) {
+               Ok(left) => print("left: {left}")
+               Err(TooPoor) => print("too poor")
+               Err(SoldOut) => print("sold out")
+           }
+
+           -- Luau: elseif type(r) == "table" and r[2] == 1 then ... else ... end
+  why:     the docs thread found it in language.md's own Errors sample. The form was the Result entry's (2026-12-14) from the start, but the checker read any name among a case's values as a new name, at -O0 and -O1 alike. A name alone already names a case at an arm's start (`Walking =>`), so among values it does too, in every case's values (`Hitting(Sword, swing)`) and a Roblox enum's items (`Ok(Neon)`): one form, as Rust reads a variant in scope and OCaml and Haskell read a capital letter. Swift's `.tooPoor` would be a second spelling of the same case, so `Err(.TooPoor)` stays an error that now says a pattern names a case alone. A capitalised name that is no case is an error with the nearest case, since taking it as a name would match every value without a word, the bug's own shape. The arm's guard tests the value where it is (`r[2] == 1`, nothing made), arms that name every case cover the case, and the last one runs untested; `match` says what is left, `misses Err(Locked)`. The lint named no case for a Result; it says `Err` now, and finds an arm whose case an arm above named. Not built: a case's values named inside another case's (`Err(Roblox(message))`), and `|` between `Ok(_)` and `Err(TooPoor)`.
+  undo:    easy: check.rs value_pattern, case_in_value, inner_test, join_inner; typed.rs Within; luau.rs `covers`; lints.rs dead_arms
+
 2026-12-15  Traits and bounds: `trait Priced`, `struct Ware: Priced`, `fn cheapest[T: Priced]`
   before:  fn cheapest[T](items: [T], price: fn(T) -> int) -> T? {
                var low: T? = nil
