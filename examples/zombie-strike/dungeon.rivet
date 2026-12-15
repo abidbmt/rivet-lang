@@ -1,0 +1,31 @@
+use campaigns.{Campaign, CAMPAIGNS, DifficultyInfo}
+
+-- How a mission is played.
+pub enum Mode {
+    Mission
+    Arena
+    Boss
+    WaveDefense
+}
+
+-- The mission a lobby starts: its campaign and difficulty, each counted from 1, how it is played,
+-- and whether a death is the end.
+pub struct Dungeon {
+    campaign: int
+    difficulty: int
+    mode: Mode = .Mission
+    hardcore: bool = false
+
+    fn info(self) -> Campaign {
+        CAMPAIGNS[self.campaign]
+    }
+
+    fn level(self) -> DifficultyInfo {
+        self.info().difficulties[self.difficulty]
+    }
+
+    -- The tutorial: the first campaign on its first difficulty.
+    fn tutorial(self) -> bool {
+        self.campaign == 1 and self.difficulty == 1
+    }
+}
