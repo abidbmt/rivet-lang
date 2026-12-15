@@ -424,7 +424,7 @@ impl Debuggee {
                 .file_name()
                 .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
             let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-            (SourceFile::new(name, text), dir)
+            (SourceFile::alone(name, text), dir)
         };
         let (program, module) = crate::debug_tests(&file)
             .map_err(|d| crate::diag::render_all(&d, &file))?

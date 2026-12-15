@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 161 7 162 8 163 9 164 10 166 12 167 13 168 14 170 16 171 17 172 18 173 19 176 22 180 26 181 27 182 28 185 31 188 34 189 35 191 37 192 38 195 41 196 42 197 41 199 45 200 46 201 47 202 48 206 52 207 53 210 54 211 53 212 55 213 53 214 56 215 53 216 52 218 60 219 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 174 7 175 8 176 9 177 10 179 12 180 13 181 14 183 16 184 17 185 18 186 19 189 22 193 26 194 27 195 28 198 31 201 34 202 35 204 37 205 38 208 41 209 42 210 41 212 45 213 46 214 47 215 48 219 52 220 53 223 54 224 53 225 55 226 53 227 56 228 53 229 52 231 60 232 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

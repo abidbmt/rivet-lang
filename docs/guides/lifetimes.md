@@ -35,7 +35,7 @@ fn start_match(seconds: int) {
 }
 ```
 
-Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. So must an `every`, which never ends by itself. A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
+Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. So must an `every`, which never ends by itself, and any function that lasts `until` (below). A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
 
 Roblox tells Rivet of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
 
@@ -173,6 +173,33 @@ fn shield(character: Model, arena: Folder) {
 
 The bubble goes after 10 seconds, or as soon as the arena does, whichever is first. Several `defer`s run last first. A `defer` can't wait, nothing in it leaves it, and it goes inside a function, handler, timer or `spawn` block, never straight in the top level, which ends while the game goes on.
 
+## A function that lasts
+
+A function that starts something which outlasts its call says so, `until life` after its values. Inside, `life` is what the call's `until` names, as a `Lifetime`, and what the function starts is tied to it. A function given lines after its call takes them as a `block`, its last value, and runs them with `await`:
+
+```rivet
+fn patrol(stops: [string], seconds: number, at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(seconds)
+            }
+        }
+    }
+}
+
+fn guard_arena() {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+
+    patrol(["gate", "tower"], 5) until arena |stop| {
+        print("the guard is at the {stop}")
+    }
+}
+```
+
+The call reads like `every`, and is checked like it: inside a function, a call without `until` is a compile error, and `life.end()` inside `patrol` is one too, since the life is the caller's. `every` itself is written this way, in Rivet's framework. A stop in the lines given ends that run alone, and the patrol goes on.
+
 ## Which to use
 
 - Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
@@ -180,6 +207,7 @@ The bubble goes after 10 seconds, or as soon as the arena does, whichever is fir
 - Something that belongs to one state of a thing, such as a dropped gem's way home: `until` the state's place.
 - Something for one life of a character, such as a regen or a carried log: `until life`, from `on Players.spawned` or `player.life`.
 - Something one thread holds while it runs: `defer`.
+- A function that starts something for its caller: `until life` after its values, and the caller says what it lasts until.
 
 ## Where it is in the reference
 

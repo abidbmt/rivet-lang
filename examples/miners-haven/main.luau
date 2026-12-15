@@ -43,7 +43,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 573 29 575 32 576 33 579 32 581 37 582 38 585 37 587 64 588 76 589 77 591 81 592 82 598 83 604 85 605 86 608 89 614 90 620 92 621 93 622 94 623 95 624 96 625 97 627 98 628 99 635 101 639 102 646 103 654 101 657 107 658 108 659 109 660 110 666 111 668 113 669 114 670 115 671 116 676 121 677 116 679 127 680 132 684 133 685 132 687 134 688 132 689 127 691 188 692 189 693 188 695 193 696 194 702 195 703 196 704 198 707 199 710 202 711 203 712 204 714 205 716 207 717 208 725 211 728 212 731 215 734 216 735 217 739 221 742 222 745 225 746 222 748 229 749 230 750 231 751 232 754 235 760 237 761 238 770 247 771 248 772 247 774 252 775 253 781 254 787 255 793 256 799 258 800 256 802 262 803 263 826 262 828 267 829 268 832 269 836 274 837 275 838 276 842 281 843 282 844 283 845 284 850 289 851 290 861 291 867 292 868 293 871 297 872 298 875 302 876 303 879 307 880 308 886 309 887 310 890 314 891 315 892 316 895 320 896 321 899 325 900 326 907 327 917 329 927 330 928 331 931 334 934 338 935 339 947 340 960 341 961 342 964 346 965 347 977 348 990 350 992 362 995 366 996 367 997 368 998 369 1010 371 1012 373 1013 374 1014 375 1015 376 1018 379 1019 381 1021 392 1026 393 1027 394 1028 395 1029 396 1033 400 1034 401 1035 402 1038 406 1039 407 1051 408 1069 409 1071 410 1078 414 1079 415 1080 416 1081 417 1082 418 1099 419 1105 420 1106 421 1107 422 1110 426 1111 427 1112 428 1113 429 1116 434 1117 435 1129 436 1135 438 1143 439 1144 440 1145 441 1146 438 1149 444 1150 445 1151 446 1153 448 1154 449 1155 450 1165 451 1166 452 1167 453 1173 461 1174 462 1176 464 1177 465 1178 466 1181 469 1182 470 1183 471 1186 474 1187 475 1189 477 1190 478 1191 479 1194 482 1195 483 1196 484 1197 485 1198 486 1199 487 1201 489 1202 490 1208 492 1216 493 1217 494 1218 495 1219 492 1222 498 1224 500 1225 501 1227 502 1231 506 1232 507 1237 514 1238 515 1244 516 1246 518 1247 519 1249 521 1250 522 1252 524 1253 525 1256 528 1262 529 1266 530 1267 531 1268 532 1269 533 1270 534 1271 535 1277 537 1278 538 1284 545 1285 546 1291 548 1293 556 1294 557 1295 558 1307 560 1308 561 1310 563 1311 564 1317 565 1327 572 1328 573 1329 574 1331 576 1332 577 1334 579 1335 580 1338 583 1339 584 1349 585 1355 586 1356 587 1357 588 1358 589 1359 590 1360 591 1361 592 1375 599 1376 600 1383 601 1389 603 1390 604 1392 606 1393 607 1395 609 1396 610 1399 613 1400 614 1403 617 1404 618 1414 619 1417 622 1426 629 1427 630 1433 632 1435 639 1436 640 1438 642 1439 643 1440 644 1441 645 1444 648 1446 650 1447 651 1448 652 1451 655 1452 657 1453 658 1459 660 1460 661 1466 663 1467 664 1468 665 1471 668 1473 670 1474 671 1476 672 1483 673 1505 674 1512 675 1534 673 1535 671 1538 679 1544 681 1545 682 1548 685 1551 688 1556 695 1557 696 1564 697 1576 699 1578 706 1579 707 1581 709 1582 710 1583 711 1584 712 1587 715 1588 716 1589 718 1591 720 1592 721 1593 722 1596 725 1597 727 1598 728 1604 729 1611 730 1613 732 1614 733 1615 734 1618 737 1624 738 1630 740 1631 741 1634 744 1635 745 1636 746 1638 747 1639 749 1642 750 1644 752 1651 755 1654 758 1655 759 1660 766 1661 767 1667 769 1669 776 1670 777 1680 779 1681 780 1683 782 1684 783 1685 784 1688 785 1689 786 1702 788 1705 789 1708 792 1718 794 1719 795 1720 796 1723 799 1725 800 1731 801 1737 803 1738 804 1740 805 1743 806 1744 807 1746 805 1749 811 1753 815 1759 823 1760 824 1767 825 1779 826 1781 828 1782 829 1783 830 1790 831 1795 836 1796 837 1798 839 1799 840 1801 842 1802 843 1805 846 1811 848 1812 849 1815 852 1816 853 1826 854 1827 855 1828 856 1829 857 1835 858 1836 859 1837 860 1839 862 1840 863 1842 865 1843 866 1846 869 1847 870 1849 871 1851 873 1858 882 1859 883 1865 884 1871 885 1873 887 1874 888 1876 890 1877 891 1878 892 1882 896 1883 897 1884 898 1886 900 1887 901 1888 902 1897 904 1898 905 1899 906 1902 909 1909 910 1910 911 1911 912 1918 916 1921 919 1927 920 1933 921 1934 922 1943 923 1944 924 1945 925 1946 926 1947 927 1953 928 1954 929 1959 946 1960 947 1967 948 1973 950 1975 959 1976 960 1982 961 1983 962 1984 963 1985 964 1986 965 1988 967 1989 968 1995 970 2003 971 2004 972 2005 970 2008 975 2009 976 2015 977 2016 978 2020 979 2024 983 2025 984 2026 985 2028 987 2029 988 2030 989 2033 992 2034 993 2042 997 2043 998 2044 999 2056 1001 2057 1002 2059 1004 2060 1005 2063 1008 2064 1009 2067 1012 2073 1013 2087 1014 2100 1015 2113 1016 2115 1018 2116 1019 2117 1020 2120 1023 2121 1024 2122 1025 2128 1033 2129 1034 2136 1035 2142 1037 2143 1038 2144 1039 2156 1041 2157 1042 2159 1044 2160 1045 2163 1048 2164 1049 2165 1050 2168 1053 2174 1054 2194 1055 2207 1056 2208 1057 2209 1058 2210 1059 2212 1061 2213 1062 2214 1063 2216 1065 2217 1066 2218 1067 2219 1068 2220 1069 2222 1070 2223 1071 2226 1074 2227 1075 2230 1078 2236 1079 2237 1080 2238 1081 2240 1083 2241 1084 2247 1086 2248 1087 2254 1088 2258 1089 2262 1093 2263 1094 2270 1103 2271 1104 2274 1105 2277 1108 2280 1110 2281 1111 2282 1112 2286 1116 2288 1123 2289 1124 2295 1126 2296 1127 2299 1130 2305 1131 2309 1142 2310 1143 2323 1145 2324 1146 2334 1148 2335 1156 2336 1157 2346 1158 2347 1159 2351 1199 2353 1696 2354 1697 2355 1706 2358 1707 2360 1708 2362 1709 2364 1710 2366 1711 2368 1712 2370 1713 2372 1714 2374 1715 2376 1716 2378 1717 2380 1718 2382 1719 2384 1720 2386 1721 2389 1724 2390 1721 2392 1728 2393 1729 2394 1730 2397 1733 2403 1734 2409 1736 2410 1737 2413 1740 2419 1742 2420 1743 2428 1745 2429 1746 2432 1749 2433 1750 2439 1757 2440 1750 2442 1762 2443 1763 2453 1764 2468 1765 2475 1766 2481 1768 2482 1769 2485 1772 2486 1773 2489 1776 2490 1777 2491 1778 2492 1779 2495 1784 2496 1785 2498 1787 2499 1788 2505 1789 2520 1791 2536 1792 2539 1795 2540 1796 2546 1797 2552 1798 2562 1799 2564 1801 2565 1802 2568 1805 2570 1807 2571 1808 2572 1809 2575 1812 2592 1814 2593 1815 2594 1816 2595 1817 2597 1819 2599 1821 2600 1822 2608 1827 2610 1837 2611 1838 2612 1839 2614 1841 2615 1842 2616 1843 2617 1844 2618 1845 2619 1846 2623 1850 2626 1846 2628 1854 2629 1855 2630 1854 2632 1875 2633 1876 2639 1878 2640 1879 2641 1880 2647 1881 2652 0", {"world.rivet", 0, "ore.rivet", 64, "mine.rivet", 122, "odd_mines.rivet", 241, "mines.rivet", 1161, "money.rivet", 1826, "main.rivet", 1871}, debug.info(1, "l") - 46
+	local map, files, shift = "1 0 771 29 773 32 774 33 777 32 779 37 780 38 783 37 785 64 786 76 787 77 789 81 790 82 796 83 802 85 803 86 806 89 812 90 818 92 819 93 820 94 821 95 822 96 823 97 825 98 826 99 833 101 837 102 844 103 852 101 855 107 856 108 857 109 858 110 864 111 866 113 867 114 868 115 869 116 874 121 875 116 877 127 878 132 882 133 883 132 885 134 886 132 887 127 889 188 890 189 891 188 893 193 894 194 900 195 901 196 902 198 905 199 908 202 909 203 910 204 912 205 914 207 915 208 923 211 926 212 929 215 932 216 933 217 937 221 940 222 943 225 944 222 946 229 947 230 948 231 949 232 952 235 958 237 959 238 968 247 969 248 970 247 972 252 973 253 979 254 985 255 991 256 997 258 998 256 1000 262 1001 263 1024 262 1026 267 1027 268 1030 269 1034 274 1035 275 1036 276 1040 281 1041 282 1042 283 1043 284 1048 289 1049 290 1059 291 1065 292 1066 293 1069 297 1070 298 1073 302 1074 303 1077 307 1078 308 1084 309 1085 310 1088 314 1089 315 1090 316 1093 320 1094 321 1097 325 1098 326 1105 327 1115 329 1125 330 1126 331 1129 334 1132 338 1133 339 1145 340 1158 341 1159 342 1162 346 1163 347 1175 348 1188 350 1190 362 1193 366 1194 367 1195 368 1196 369 1208 371 1210 373 1211 374 1212 375 1213 376 1216 379 1217 381 1219 392 1224 393 1225 394 1226 395 1227 396 1231 400 1232 401 1233 402 1236 406 1237 407 1249 408 1267 409 1269 410 1276 414 1277 415 1278 416 1279 417 1280 418 1297 419 1303 420 1304 421 1305 422 1308 426 1309 427 1310 428 1311 429 1314 434 1315 435 1327 436 1333 438 1341 439 1342 440 1343 441 1344 438 1347 444 1348 445 1349 446 1351 448 1352 449 1353 450 1363 451 1364 452 1365 453 1371 461 1372 462 1374 464 1375 465 1376 466 1379 469 1380 470 1381 471 1384 474 1385 475 1387 477 1388 478 1389 479 1392 482 1393 483 1394 484 1395 485 1396 486 1397 487 1399 489 1400 490 1406 492 1414 493 1415 494 1416 495 1417 492 1420 498 1422 500 1423 501 1425 502 1429 506 1430 507 1435 514 1436 515 1442 516 1444 518 1445 519 1447 521 1448 522 1450 524 1451 525 1454 528 1460 529 1464 530 1465 531 1466 532 1467 533 1468 534 1469 535 1475 537 1476 538 1482 545 1483 546 1489 548 1491 556 1492 557 1493 558 1505 560 1506 561 1508 563 1509 564 1515 565 1525 572 1526 573 1527 574 1529 576 1530 577 1532 579 1533 580 1536 583 1537 584 1547 585 1553 586 1554 587 1555 588 1556 589 1557 590 1558 591 1559 592 1573 599 1574 600 1581 601 1587 603 1588 604 1590 606 1591 607 1593 609 1594 610 1597 613 1598 614 1601 617 1602 618 1612 619 1615 622 1624 629 1625 630 1631 632 1633 639 1634 640 1636 642 1637 643 1638 644 1639 645 1642 648 1644 650 1645 651 1646 652 1649 655 1650 657 1651 658 1657 660 1658 661 1664 663 1665 664 1666 665 1669 668 1671 670 1672 671 1674 672 1681 673 1703 674 1710 675 1732 673 1733 671 1736 679 1742 681 1743 682 1746 685 1749 688 1754 695 1755 696 1762 697 1774 699 1776 706 1777 707 1779 709 1780 710 1781 711 1782 712 1785 715 1786 716 1787 718 1789 720 1790 721 1791 722 1794 725 1795 727 1796 728 1802 729 1809 730 1811 732 1812 733 1813 734 1816 737 1822 738 1828 740 1829 741 1832 744 1833 745 1834 746 1836 747 1837 749 1840 750 1842 752 1849 755 1852 758 1853 759 1858 766 1859 767 1865 769 1867 776 1868 777 1878 779 1879 780 1881 782 1882 783 1883 784 1886 785 1887 786 1900 788 1903 789 1906 792 1916 794 1917 795 1918 796 1921 799 1923 800 1929 801 1935 803 1936 804 1938 805 1941 806 1942 807 1944 805 1947 811 1951 815 1957 823 1958 824 1965 825 1977 826 1979 828 1980 829 1981 830 1988 831 1993 836 1994 837 1996 839 1997 840 1999 842 2000 843 2003 846 2009 848 2010 849 2013 852 2014 853 2024 854 2025 855 2026 856 2027 857 2033 858 2034 859 2035 860 2037 862 2038 863 2040 865 2041 866 2044 869 2045 870 2047 871 2049 873 2056 882 2057 883 2063 884 2069 885 2071 887 2072 888 2074 890 2075 891 2076 892 2080 896 2081 897 2082 898 2084 900 2085 901 2086 902 2095 904 2096 905 2097 906 2100 909 2107 910 2108 911 2109 912 2116 916 2119 919 2125 920 2131 921 2132 922 2141 923 2142 924 2143 925 2144 926 2145 927 2151 928 2152 929 2157 946 2158 947 2165 948 2171 950 2173 959 2174 960 2180 961 2181 962 2182 963 2183 964 2184 965 2186 967 2187 968 2193 970 2201 971 2202 972 2203 970 2206 975 2207 976 2213 977 2214 978 2218 979 2222 983 2223 984 2224 985 2226 987 2227 988 2228 989 2231 992 2232 993 2240 997 2241 998 2242 999 2254 1001 2255 1002 2257 1004 2258 1005 2261 1008 2262 1009 2265 1012 2271 1013 2285 1014 2298 1015 2311 1016 2313 1018 2314 1019 2315 1020 2318 1023 2319 1024 2320 1025 2326 1033 2327 1034 2334 1035 2340 1037 2341 1038 2342 1039 2354 1041 2355 1042 2357 1044 2358 1045 2361 1048 2362 1049 2363 1050 2366 1053 2372 1054 2392 1055 2405 1056 2406 1057 2407 1058 2408 1059 2410 1061 2411 1062 2412 1063 2414 1065 2415 1066 2416 1067 2417 1068 2418 1069 2420 1070 2421 1071 2424 1074 2425 1075 2428 1078 2434 1079 2435 1080 2436 1081 2438 1083 2439 1084 2445 1086 2446 1087 2452 1088 2456 1089 2460 1093 2461 1094 2468 1103 2469 1104 2472 1105 2475 1108 2478 1110 2479 1111 2480 1112 2484 1116 2486 1123 2487 1124 2493 1126 2494 1127 2497 1130 2503 1131 2507 1142 2508 1143 2521 1145 2522 1146 2532 1148 2533 1156 2534 1157 2544 1158 2545 1159 2549 1168 2550 1169 2551 1170 2554 1173 2555 1174 2556 1175 2558 1177 2559 1178 2560 1179 2561 1180 2566 1221 2568 1718 2569 1719 2570 1728 2573 1729 2575 1730 2577 1731 2579 1732 2581 1733 2583 1734 2585 1735 2587 1736 2589 1737 2591 1738 2593 1739 2595 1740 2597 1741 2599 1742 2601 1743 2604 1746 2605 1743 2607 1750 2608 1751 2609 1752 2612 1755 2618 1756 2624 1758 2625 1759 2628 1762 2634 1764 2635 1765 2643 1767 2644 1768 2647 1771 2648 1772 2656 1779 2657 1772 2659 1784 2660 1785 2670 1786 2685 1787 2692 1788 2698 1790 2699 1791 2702 1794 2703 1795 2706 1798 2707 1799 2708 1800 2709 1801 2712 1806 2713 1807 2715 1809 2716 1810 2722 1811 2737 1813 2753 1814 2756 1817 2757 1818 2763 1819 2769 1820 2779 1821 2781 1823 2782 1824 2785 1827 2787 1829 2788 1830 2789 1831 2792 1834 2809 1836 2810 1837 2811 1838 2812 1839 2814 1841 2816 1843 2817 1844 2825 1849 2827 1859 2828 1860 2829 1861 2831 1863 2832 1864 2833 1865 2834 1866 2835 1867 2836 1868 2840 1872 2843 1868 2845 1876 2846 1877 2847 1876 2849 1897 2850 1898 2856 1900 2857 1901 2858 1902 2864 1903 2869 0", {"world.rivet", 0, "ore.rivet", 64, "mine.rivet", 122, "odd_mines.rivet", 241, "rivet/prelude.rivet", 1161, "mines.rivet", 1183, "money.rivet", 1848, "main.rivet", 1893}, debug.info(1, "l") - 46
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -85,13 +85,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -103,13 +104,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -225,24 +238,11 @@ do
 	end
 end
 
-local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-	return function()
-		local start, n = os.clock(), 1
-
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -315,6 +315,204 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		rivet_end(item)
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	local items = life.items
+
+	if items == true then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
+	else
+		items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
+local function rivet_life_end(life: any)
+	local items = life.items
+
+	if items == true then
+		return
+	end
+
+	life.items = true
+	local up = life.up
+
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
+	end
+
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
+	end
+
+	local ending = {}
+
+	for item, n in items do
+		table.insert(ending, { n, item })
+	end
+
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
+	end
+
+	table.sort(ending, rivet_last_first)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			rivet_loose(life, f)
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
+
+	if getmetatable(within) == rivet_lives then
+		life.up = within
+		rivet_tie(life, within)
+	else
+		life.up = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
 end
 
 local rivet_tags = game:GetService("CollectionService")
@@ -2348,6 +2546,23 @@ end
 	end
 end
 
+local function every(seconds: number, turn, life)
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
+	end
+
+	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+		local start: number = os.clock()
+		local n: number = 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			rivet_run(turn)
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end)), life))
+end
+
 local mines: {any} = {["'Ol Faithful"] = {worth = {"Fixed", 25000000}, material = Enum.Material.CorrodedMetal, below = 1, ["then"] = grow_later, when = {"Every", 2}, start = 2, count = 1, apart = 0, color = nil, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Clovium Mine"] = {worth = {"Fixed", 2500}, when = {"Every", 1}, material = Enum.Material.Cobblestone, color = brick("Bright green"), below = 1, ["then"] = by_clovers, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Copper Mine"] = {worth = {"Fixed", 20}, when = {"Every", 7}, count = 3, apart = 0.1, material = Enum.Material.Slate, color = brick("Nougat"), below = 1, start = 2, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Crucible Iron Mine"] = {worth = {"Fixed", 2}, when = {"Every", 3}, ["then"] = twin_at_drop2, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Diamond Mine"] = {worth = {"Fixed", 500}, material = Enum.Material.Foil, color = brick("Teal"), size = 0.7, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Emerald Mine"] = {worth = {"Fixed", 4000}, when = {"Every", 2.5}, material = Enum.Material.Foil, color = Color3.new(0, 1, 0.5490196078431373), size = 1.4, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Gargantium Mine"] = {worth = {"Fixed", 1e22}, when = {"Every", 0.3}, start = 0.6, material = Enum.Material.Neon, color = Color3.fromRGB(190, 104, 98), reflectance = -0.2, transparency = 0.3, size = 1.8, tag = "Gargantium", ["then"] = heavy, count = 1, apart = 0, below = 0, marks = {}, lasts = nil, quiet = false, owned = false}, ["Giftium Mine"] = {worth = {"Fixed", 5000}, when = {"Every", 1}, material = Enum.Material.Granite, below = 1, ["then"] = red_or_green, start = 2, count = 1, apart = 0, color = nil, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Gold Excavator"] = {worth = {"Fixed", 250}, when = When_Clicked, material = Enum.Material.Foil, color = brick("New Yeller"), size = 2, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Incendium Mine"] = {worth = {"Between", 9000000, 90000000, 50000}, when = {"Every", 0.13}, material = Enum.Material.Neon, color = brick("Dark blue"), reflectance = 1, transparency = 0.5, quiet = true, ["then"] = shot_burning, start = 2, count = 1, apart = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, owned = false}, ["Iron Excavator"] = {worth = {"Fixed", 20}, when = When_Clicked, size = 2, below = 1, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Newtonium Excavator"] = {worth = {"Fixed", 45000000000000}, when = When_Clicked, material = Enum.Material.Foil, color = brick("Lime green"), reflectance = 0.4, transparency = 0.2, size = 2, start = 2, count = 1, apart = 0, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Noobite Mine"] = {worth = {"Fixed", 10000}, color = brick("Bright yellow"), below = 1, ["then"] = for_the_poor, when = {"Every", 2}, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Orbital Antimatter Uplink"] = {worth = {"Fixed", 100000}, color = brick("Royal purple"), transparency = 0.7, ["then"] = from_orbit, when = {"Every", 2}, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, reflectance = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Osmium Excavator"] = {worth = {"Fixed", 40000}, when = When_Clicked, material = Enum.Material.Pebble, color = brick("White"), size = 2, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Plutonium Excavator"] = {worth = {"Fixed", 20000}, when = When_Clicked, material = Enum.Material.Granite, color = brick("Royal purple"), size = 2, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Precursor Mine"] = {worth = {"Between", 1000000, 5000000, 1000}, material = Enum.Material.Neon, color = Color3.fromRGB(226, 155, 64), transparency = 0.2, tag = "Precursor", when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, size = 1, below = 0, marks = {}, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Radium Mine"] = {worth = {"Fixed", 0}, when = {"Every", 4}, count = 5, material = Enum.Material.Foil, color = brick("New Yeller"), transparency = 0.2, below = 1, ["then"] = radiant, owned = true, start = 2, apart = 0, reflectance = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false}, ["Remote Ambrosia Mine"] = {worth = {"Fixed", 800000000}, when = When_Called, material = Enum.Material.Granite, color = brick("Bright yellow"), size = 1.4, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Remote Diamond Mine"] = {worth = {"Fixed", 1000}, when = When_Called, material = Enum.Material.Foil, color = brick("Teal"), size = 1.2, below = 2, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Remote Iron Mine"] = {worth = {"Fixed", 10}, when = When_Called, size = 1.4, below = 2, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Remote Opal Mine"] = {worth = {"Fixed", 16000}, when = When_Called, material = Enum.Material.CorrodedMetal, color = brick("Alder"), size = 0.8, below = 2, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Remote Osmium Mine"] = {worth = {"Fixed", 25000}, when = When_Called, material = Enum.Material.Pebble, color = brick("Light stone grey"), size = 1.4, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Santa's Workshop"] = {worth = {"Fixed", 550000000}, when = {"Every", 0.6}, material = Enum.Material.Fabric, reflectance = 0.1, below = 1, quiet = true, ["then"] = present, start = 2, count = 1, apart = 0, color = nil, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, owned = false}, ["Spinnerite Mine"] = {worth = {"Fixed", 500}, below = 1, ["then"] = spinner, when = {"Every", 2}, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Spookmaster-5000"] = {worth = {"Fixed", 950000000}, when = {"Every", 0.3}, color = Color3.new(0, 0, 0), reflectance = 0.1, transparency = 0.99, below = 1, quiet = true, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, size = 1, marks = {}, tag = nil, lasts = nil, owned = false, ["then"] = nil}, ["Twitchite Mine"] = {worth = {"Between", 50000, 3000000, 200}, when = {"Every", 0.7}, material = Enum.Material.Sand, color = brick("Magenta"), below = 1, ["then"] = by_twitch, owned = true, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false}, ["Unobtanium Mine"] = {worth = {"Fixed", 1}, material = Enum.Material.Foil, color = brick("Hot pink"), reflectance = 0.7, below = 1, ["then"] = by_crystals, owned = true, when = {"Every", 2}, start = 2, count = 1, apart = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false}, ["Wubium Mine"] = {worth = {"Between", 300000, 800000, 1000}, when = {"Every", 0.1}, count = 3, color = brick("Bright purple"), ["then"] = wub_ore, owned = true, start = 2, apart = 0, material = Enum.Material.Plastic, reflectance = 0, transparency = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false}, ["Yunium Mine"] = {worth = {"Between", 50000, 5000000, 500}, when = {"Every", 1}, material = Enum.Material.Neon, transparency = 0.3, color = brick("New Yeller"), ["then"] = thrown, start = 2, count = 1, apart = 0, reflectance = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false}, ["Ambrosia Mine"] = {worth = {"Fixed", 495000000}, when = {"Every", 1}, material = Enum.Material.Granite, color = brick("Bright yellow"), size = 0.7, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Atomium Mine"] = {worth = {"Between", 700000, 5000000, 5000}, when = {"Every", 0.3}, material = Enum.Material.Neon, color = brick("Electric blue"), reflectance = 0.12, transparency = 0.3, start = 2, count = 1, apart = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Basic Iron Mine"] = {worth = {"Fixed", 2}, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Berezium Mine"] = {worth = {"Between", 3000, 5000, 1}, when = {"Every", 1}, material = Enum.Material.Pebble, color = brick("Bright orange"), below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Bismuth Mine"] = {worth = {"Fixed", 45000}, when = {"Every", 4}, material = Enum.Material.CorrodedMetal, color = brick("Toothpaste"), size = 0.8, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Breech Loader"] = {worth = {"Between", 9000000, 90000000, 10000}, when = {"Every", 0.2}, material = Enum.Material.Neon, color = brick("Bright blue"), reflectance = 0.11, transparency = 0.2, start = 2, count = 1, apart = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Coal Mine"] = {worth = {"Fixed", 0}, when = {"Every", 3}, material = Enum.Material.Slate, color = brick("Black"), below = 1, marks = {"Fuel"}, lasts = 20, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, tag = nil, quiet = false, owned = false, ["then"] = nil}, ["Crystal Mine"] = {worth = {"Fixed", 35}, when = {"Every", 3}, color = brick("Hot pink"), transparency = 0.5, below = 1, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, reflectance = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Cupcakium Mine"] = {worth = {"Fixed", 20000}, when = {"Every", 1}, material = Enum.Material.Sand, color = Color3.fromRGB(255, 152, 220), below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Darkmatter Mine"] = {worth = {"Fixed", 14000000}, material = Enum.Material.Foil, color = brick("Royal purple"), transparency = 0.5, size = 0.5, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Diamond Breech Loader"] = {worth = {"Fixed", 1000000000000000}, when = {"Every", 0.2}, material = Enum.Material.Foil, color = brick("Toothpaste"), reflectance = 0.9, transparency = 0, size = 1.5, start = 2, count = 1, apart = 0, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Fire Mine"] = {worth = {"Fixed", 700}, when = {"Every", 4}, material = Enum.Material.Granite, color = Color3.fromRGB(255, 0, 0), reflectance = 0.12, below = 1, start = 2, count = 1, apart = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Firecrystal Mine"] = {worth = {"Fixed", 473000}, when = {"Every", 3}, color = brick("Really red"), transparency = 0.5, below = 1, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, reflectance = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Fool's Gold Mine"] = {worth = {"Fixed", 100000}, material = Enum.Material.Foil, color = brick("New Yeller"), below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Frostarium Mine"] = {worth = {"Between", 1000, 5000, 1}, when = {"Every", 4}, material = Enum.Material.Granite, color = brick("Institutional white"), below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Gold Mine"] = {worth = {"Fixed", 75}, material = Enum.Material.Foil, color = brick("New Yeller"), below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Hyper MIne"] = {worth = {"Fixed", 500}, material = Enum.Material.Neon, below = 1, marks = {"Hyper"}, when = {"Every", 2}, start = 2, count = 1, apart = 0, color = nil, reflectance = 0, transparency = 0, size = 1, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Ice Mine"] = {worth = {"Fixed", 500}, when = {"Every", 3}, material = Enum.Material.Marble, color = Color3.fromRGB(0, 255, 255), reflectance = 0.07, transparency = 0.3, below = 1, start = 2, count = 1, apart = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Iron Mine-Chan"] = {worth = {"Fixed", 50000}, when = {"Every", 3}, below = 1, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Lightning Mine"] = {worth = {"Fixed", 300}, when = {"Every", 1}, material = Enum.Material.Slate, color = Color3.fromRGB(255, 255, 0), reflectance = 0.06, below = 1, start = 2, count = 1, apart = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Massive Diamond Drill"] = {worth = {"Fixed", 9500000}, when = {"Every", 0.7}, start = 2, material = Enum.Material.Foil, color = brick("Toothpaste"), reflectance = -0.1, size = 4, below = 1, count = 1, apart = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Massive Diamond Mine"] = {worth = {"Fixed", 750000}, when = {"Every", 10}, start = 6, material = Enum.Material.Foil, color = brick("Toothpaste"), reflectance = -0.07, size = 3, below = 1, count = 1, apart = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Massive Gold Mine"] = {worth = {"Fixed", 20700}, when = {"Every", 12}, start = 6, material = Enum.Material.Foil, color = brick("New Yeller"), size = 3, below = 1, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Massive Iron Mine"] = {worth = {"Fixed", 10000}, when = {"Every", 9}, start = 6, size = 4, below = 1, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Mithril Mine"] = {worth = {"Fixed", 75000}, material = Enum.Material.Marble, color = brick("Deep blue"), size = 0.8, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Newtonium Mine"] = {worth = {"Between", 100000, 5000000, 1000}, when = {"Every", 0.5}, material = Enum.Material.Foil, color = brick("Lime green"), reflectance = 0.12, transparency = 0.2, start = 2, count = 1, apart = 0, size = 1, below = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Ninja Diamond Mine"] = {worth = {"Fixed", 1000}, material = Enum.Material.Foil, color = brick("Teal"), size = 0.7, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Opal Mine"] = {worth = {"Fixed", 8000}, material = Enum.Material.CorrodedMetal, color = brick("Alder"), below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Osmium Mine"] = {worth = {"Fixed", 15000}, when = {"Every", 3}, material = Enum.Material.Pebble, color = brick("Light stone grey"), below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Painite Mine"] = {worth = {"Fixed", 56000}, when = {"Every", 0.8}, material = Enum.Material.Granite, color = brick("Really red"), below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Platinum Mine"] = {worth = {"Fixed", 200}, material = Enum.Material.Granite, color = brick("Institutional white"), size = 1.2, below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Plutonium Mine"] = {worth = {"Fixed", 5500}, material = Enum.Material.Granite, color = brick("Royal purple"), below = 1, when = {"Every", 2}, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Silver Mine"] = {worth = {"Fixed", 5}, when = {"Every", 0.7}, color = brick("White"), below = 1, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, reflectance = 0, transparency = 0, size = 1, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Tiny Iron Mine"] = {worth = {"Fixed", 100000}, when = {"Every", 1}, start = 6, size = 12, below = 1, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Uranium Mine"] = {worth = {"Fixed", 3000}, when = {"Every", 3}, material = Enum.Material.Granite, color = brick("Lime green"), size = 1.3, below = 1, start = 2, count = 1, apart = 0, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}, ["Yuge Iron Mine"] = {worth = {"Fixed", 1000}, below = 0.2, size = 0.2, when = {"Every", 2}, start = 2, count = 1, apart = 0, material = Enum.Material.Plastic, color = nil, reflectance = 0, transparency = 0, marks = {}, tag = nil, lasts = nil, quiet = false, owned = false, ["then"] = nil}}
 
 local function start_odd(item)
@@ -2429,9 +2644,11 @@ local function start_mine(item)
 				return
 			end
 
-			task.spawn(rivet_until(coroutine.create(rivet_every(seconds, rivet_thread("`every` at mines.rivet:588", function()
+			local _63 = rivet_thread("`every` at mines.rivet:588", function()
 				drop(mine, item, parts)
-			end))), item))
+			end)
+
+			every(seconds, _63, rivet_life(item))
 		end, true)), item)
 	else
 	end
@@ -2450,22 +2667,22 @@ rivet_child_sure(remotes, "Click").OnServerEvent:Connect(rivet_thread("`on` at m
 		return
 	end
 
-	local _63
+	local _64
 	local it_________________________________________ = button.Parent
 
 	if it_________________________________________ ~= nil then
-		_63 = it_________________________________________.Parent
+		_64 = it_________________________________________.Parent
 	else
-		_63 = nil
+		_64 = nil
 	end
 
-	local item, _64, _65 = rivet_is_Item(_63)
+	local item, _65, _66 = rivet_is_Item(_64)
 
 	if item == nil then
 		return
 	end
 
-	local item_Model = _65
+	local item_Model = _66
 	local parts = rivet_as_kids(item_Model, rivet_kids_Dropper, false)
 
 	if parts == nil then
@@ -2502,63 +2719,63 @@ rivet_child_sure(remotes, "RemoteDrop").OnServerEvent:Connect(rivet_thread("`on`
 		return
 	end
 
-	local _66
+	local _67
 	local it__________________________________________ = rivet_child(player, "ActiveTycoon", "ObjectValue")
 
 	if it__________________________________________ ~= nil then
-		_66 = it__________________________________________.Value
+		_67 = it__________________________________________.Value
 	else
-		_66 = nil
+		_67 = nil
 	end
 
-	local base = rivet_as_kids(_66, rivet_kids_Tycoon)
+	local base = rivet_as_kids(_67, rivet_kids_Tycoon)
 
 	if base == nil then
 		return
 	end
 
-	local _68
+	local _69
 	local it___________________________________________ = rivet_child(base, "Producing", "BoolValue")
 
 	if it___________________________________________ ~= nil then
-		_68 = it___________________________________________.Value
+		_69 = it___________________________________________.Value
 	else
-		_68 = nil
+		_69 = nil
 	end
 
-	local _67 = _68
+	local _68 = _69
 
-	if _67 == nil then
-		_67 = false
+	if _68 == nil then
+		_68 = false
 	end
 
-	if not _67 then
+	if not _68 then
 		return
 	end
 
 	for _, child in base:GetChildren() do
-		local item, _69, _70 = rivet_is_Item(child)
+		local item, _70, _71 = rivet_is_Item(child)
 
 		if item == nil then
 			continue
 		end
 
-		local parts = rivet_as_kids(_70, rivet_kids_Dropper, false)
+		local parts = rivet_as_kids(_71, rivet_kids_Dropper, false)
 
 		if parts == nil then
 			continue
 		end
 
-		local _71
+		local _72
 		local it____________________________________________: {any}? = mines[item.Name]
 
 		if it____________________________________________ ~= nil then
-			_71 = it____________________________________________.when
+			_72 = it____________________________________________.when
 		else
-			_71 = nil
+			_72 = nil
 		end
 
-		local called: boolean = _71 == When_Called
+		local called: boolean = _72 == When_Called
 		local odd: boolean = item.Name == "Dragonglass Mine" or item.Name == "Remote Octagnium Mine"
 
 		if not (called or odd) or busy[item] ~= nil then
@@ -2568,7 +2785,7 @@ rivet_child_sure(remotes, "RemoteDrop").OnServerEvent:Connect(rivet_thread("`on`
 		busy[item] = true
 
 		task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at mines.rivet:646", function()
-			local _72 = rivet_defer(function()
+			local _73 = rivet_defer(function()
 				busy[item] = nil
 			end)
 
@@ -2600,7 +2817,7 @@ rivet_child_sure(remotes, "RemoteDrop").OnServerEvent:Connect(rivet_thread("`on`
 				task.wait(0.3)
 			end
 
-			rivet_done(_72)
+			rivet_done(_73)
 		end)), item))
 	end
 end, true))
@@ -2620,9 +2837,9 @@ local suffixes: {any} = {"k", "M", "B", "T", "qd", "Qn", "sx", "Sp", "O", "N", "
 		end
 	end
 
-	local _73 = math.floor(size)
-	if _73 * 0 ~= 0 then rivet_whole("math.floor") end
-	return `{sign}{_73}`
+	local _74 = math.floor(size)
+	if _74 * 0 ~= 0 then rivet_whole("math.floor") end
+	return `{sign}{_74}`
 end
 
 local function money(amount: number)

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1275 43 1281 0 1367 47 1371 0 1373 2 1374 3 1375 2 1377 12 1378 13 1379 14 1380 15 1383 16 1386 19 1389 16 1391 24 1392 25 1393 26 1396 25 1398 30 1399 31 1400 30 1402 40 1404 41 1407 57 1408 59 1414 61 1415 62 1418 65 1420 66 1423 58 1439 69 1440 70 1444 0", {"rivet/time.rivet", 0, "main.rivet", 32}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1288 43 1294 0 1380 47 1384 0 1386 2 1387 3 1388 2 1390 12 1391 13 1392 14 1393 15 1396 16 1399 19 1402 16 1404 24 1405 25 1406 26 1409 25 1411 30 1412 31 1413 30 1415 40 1417 41 1420 57 1421 59 1427 61 1428 62 1431 65 1433 66 1436 58 1452 69 1453 70 1457 0", {"rivet/time.rivet", 0, "main.rivet", 32}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
