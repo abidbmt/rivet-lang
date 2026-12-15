@@ -3331,6 +3331,86 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
   undo:    easy: docs/ but style.md, compiler/tests/docs.rs
 
+2026-12-15  Type aliases: `type PlayerId = int`, the same type under a second name
+  before:  let arrowsShotByPlayers: [Player: [Arrow]] = [:]      -- ports/vesteria-damage
+           let magicBallsByPlayer: [Player: [Arrow]] = [:]
+
+           type PlayerId = int
+           planned-form.rivet:1:1: error: `type` is planned, not built yet
+  after:   type Shots = [Player: [Arrow]]
+
+           let arrowsShotByPlayers: Shots = [:]
+           let magicBallsByPlayer: Shots = [:]
+
+           type Pair[T] = (T, T)
+           let span: Pair[number] = (0.5, 2)
+  why:     plan step 20, rank 1 (L6): all eight languages read have them, and 84% of the collected Roblox projects write Luau's `type X = ...`, 14.5 a thousand lines. An alias is the type itself, not a new one, as in Luau, TypeScript, Go's `type A = B`, Rust and Gleam: a `PlayerId` fits where an `int` goes and back. A new type that doesn't mix (Rust's newtype, Go's `type A B`) would be a second form for what a struct of one field already does. It takes type parameters, as a struct does, since Luau's and every other language's do. It is declared at a file's top level and named in any order; `pub type` shares it; one that names itself, at any distance, is an error at its name. `type X = Model { ... }` stays the form for an Instance with children. Messages name the type itself, `int`, as Luau's do. Hover in the editor shows `type PlayerId = int`.
+  undo:    easy: check.rs `alias_type`, `alias_use`, `Binding::Alias`
+
+2026-12-15  `print` and `{}` show any value, as Rivet writes it
+  before:  print(spot)
+           error: `print` takes a number, a string or a bool, and this is [int]
+
+           print("{spot.X}, {spot.Y}, {spot.Z}")
+  after:   print(board)
+           [Row(name: "Ana", points: 3, goal: Walking), Row(name: "Bo", points: 9, goal: Hitting(wall: Wall(health: 40), next_swing: 2.5))]
+
+           print(["Cy": 4, "Ana": 9])
+           ["Ana": 9, "Cy": 4]
+
+           print("marks: {Set([3, 1])}")
+           marks: Set([1, 3])
+  why:     plan step 20, rank 2 (L3): seven of eight languages print any value (Rust's `{:?}`, Go's `%v`, Gleam's `inspect`, Swift's and Kotlin's `print`), and Luau prints a table as `table: 0x...`. The text is Rivet's own way of writing the value, as Swift and Gleam do, so what a test or the output shows can be pasted back as code: a struct by its fields named, a case as its `match` arm names it, a string inside in quotes with Rivet's escapes. A map's keys and a set's values come in order (by number, else by text), as Go's `fmt` does since 1.12, so the same value prints the same at every optimization level and in every `.out`. Each type shown gets one function, `rivet_show_Row`, made by the checker from the program's own parts (check/show.rs), so a case kept in a struct's fields or an enum that is its case's number is read as anywhere else, and the optimizer and writer need nothing new. An Instance shows its name and a Roblox value as Roblox writes it, as `print` always did. `{}` in a string still refuses a value that may be `nil`, with the same help: a string usually goes on a screen, and `nil` there is a slip; `print(x)` of an optional shows `nil`. A generic function's `T` is shown where it is called, since Luau has one function for every `T`. A struct that holds itself in a loop prints until Luau's stack runs out, as Rust's `{:?}` and Kotlin's `toString` do; none of our code makes one.
+  undo:    easy: check/show.rs, `builtin` and the `{}` arm in check.rs, runtime.rs `QUOTE`
+
+2026-12-15  Lists: `find`, `contains`, `filter`, `map` and `pop`
+  before:  fn row_of(player: Player) -> Row? {        -- examples/fireflies/round.rivet
+               for row in board {
+                   if row.name == player.Name {
+                       return row
+                   }
+               }
+
+               nil
+           }
+
+           fn names(list: [Player]) -> [string] {     -- examples/cinder/round.rivet
+               let out: [string] = []
+
+               for p in list {
+                   out.push(p.DisplayName)
+               }
+
+               out
+           }
+  after:   fn row_of(player: Player) -> Row? {
+               board.find(|row| row.name == player.Name)
+           }
+
+           fn names(list: [Player]) -> [string] {
+               list.map(|p| p.DisplayName)
+           }
+
+           let has_bo = names.contains("Bo")
+           let busy = board.filter(|row| row.caught > 0)
+           let newest = scores.pop() ?? 0
+  why:     plan step 20, rank 3 (L2): 19 loops in our games find an item by hand, and 54% of Roblox projects call `table.find` (1.28 a thousand lines). Rust, Gleam, TypeScript, Swift and Kotlin all name these five; Go's `slices` has `Index`, `Contains` and `IndexFunc`. Each is a method, as `retain` and `sort` are: `filter` makes a new list where `retain` changes the one it is called on, and both stay, since a game does both. A function written in place runs in place: `find` is the loop a game writes by hand, `for _, row in board do if row.name == name then found = row break end end`, with no function made or called (luau.rs `list_fn`), so it is as fast as the loop it replaces; another function value is called once an item. `map` makes its list at its length, `table.create(#list)`. `contains` is Luau's own `table.find(list, x) ~= nil`, which compares as `==` does. `pop` is `table.remove(list)`, `nil` on an empty list as `list[1]` never is. Left out: `any`, `all`, `index_of`, `first`, `last`, `sum`: none of the 19 loops needs one, and each can come when a game does.
+  undo:    easy: typed.rs `ListFn`, `Contains`, `Pop`, and their arms in each pass
+
+2026-12-15  `assert(ok)` and `assert(ok, "why")`
+  before:  if players <= 0 {
+               error("a pot is shared by someone")
+           }
+
+           assert(players > 0)
+           error: no name `assert` here
+  after:   assert(players > 0, "a pot is shared by someone")
+           assert(coins >= 0)
+
+           main.rivet:12: `coins >= 0` is false
+  why:     plan step 20, rank 5 (L12): 55% of Roblox projects call Luau's `assert` (4.85 a thousand lines), and six of eight languages have one. It gives no value, unlike Luau's, which gives back what it checked: what may be `nil` is taken out with `!` or `?? error(...)`, which say so where it is read. With no message it stops with the check as written, as Rust's `assert!` does, so the stop names the line and what was false. It is written `if not (ok) then error(...) end`, not Luau's `assert`, whose stop names no line and whose message is made even when the check holds. In a test, `expect` stays the form: it reports and shows both sides of a comparison, where `assert` stops.
+  undo:    easy: check.rs `assert`
+
 2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
   before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
                Lobby(starts: number)

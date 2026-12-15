@@ -21,6 +21,9 @@ pub enum Sym {
     Case(EnumId, u32),
     /// `T` in `fn first[T]`, by its `Ty::Param`.
     TypeParam(TypeId),
+    /// `type PlayerId = int`, by its index among the program's aliases, with
+    /// the type it names.
+    Alias(u32),
 }
 
 /// What a name after a `.` is looked up in: `enemy.health`, `math.floor`,

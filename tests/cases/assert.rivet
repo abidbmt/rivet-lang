@@ -1,0 +1,8 @@
+fn heal(hp: int, by: int) -> int {
+    assert(by >= 0, "healing by {by}")
+    assert(hp + by <= 100)
+    hp + by
+}
+
+print(heal(10, 5))
+print(heal(90, 20))
