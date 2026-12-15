@@ -106,6 +106,22 @@ on Players.PlayerAdded |player| {
 print(Players.GetPlayers().len())
 print(Players.playing.len())
 
+let pad = Part(Name: "Pad", Anchored: true, Parent: workspace)
+
+on pad.Touched |hit| {
+    let body = hit.Parent as? Model ?? return
+    let toucher = Players.GetPlayerFromCharacter(body) ?? return
+    print(toucher.Name)
+}
+
+on pad.Touched |hit| {
+    print("{hit.Name} bumped the pad")
+}
+
+print(workspace.GetServerTimeNow() > 0)
+let shared_now = Moment.now()
+print(shared_now - 1 < shared_now)
+
 let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
 ding.SoundId = "rbxassetid://9120972445"
 

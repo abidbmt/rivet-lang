@@ -657,6 +657,31 @@ impl<'a> Linter<'a> {
                     },
                 );
             }
+            TExprKind::Method(o, name, args)
+                if name == "GetPlayerFromCharacter"
+                    && matches!(&p.expr(*o).kind, TExprKind::Service(s) if s == "Players")
+                    && args.first().is_some_and(|&a| self.reads_parent(a)) =>
+            {
+                self.warn(
+                    Lint::PlayerFromParent,
+                    x.span,
+                    "a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody".into(),
+                    "a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`",
+                );
+            }
+            TExprKind::Method(o, name, args)
+                if name == "GetServerTimeNow"
+                    && args.is_empty()
+                    && matches!(p.types.get(p.expr(*o).ty), Ty::Class(c)
+                        if crate::roblox::api().classes[*c as usize].name == "Workspace") =>
+            {
+                self.warn(
+                    Lint::ServerTime,
+                    x.span,
+                    "`GetServerTimeNow()` is the clock every side shares, as a bare number".into(),
+                    "write `Moment.now()`, the same clock as a moment: seconds added to one give a moment, two compare, and a screen that reads it follows the clock",
+                );
+            }
             TExprKind::Method(o, name, _)
                 if (name == "GetTagged" || name == "GetInstanceAddedSignal")
                     && matches!(&p.expr(*o).kind, TExprKind::Service(s) if s == "CollectionService") =>
@@ -1099,6 +1124,22 @@ impl<'a> Linter<'a> {
                 "name it once in an `asset struct`, `@id(...) name: {kind}`, and play it by name"
             ),
         );
+    }
+
+    /// Whether a value is a part's `Parent`, through `as?`, `??` and the
+    /// `let`s it was named by: where a hand-written touch looks for the
+    /// character.
+    fn reads_parent(&self, e: TExprId) -> bool {
+        let p = self.p;
+        match &p.expr(e).kind {
+            TExprKind::Field(_, name) => name == "Parent",
+            TExprKind::AsClass(x, _)
+            | TExprKind::AsKids(x, _)
+            | TExprKind::Coalesce(x, _)
+            | TExprKind::OrElse(x, _) => self.reads_parent(*x),
+            TExprKind::Local(l) => self.lets.get(l).is_some_and(|&v| self.reads_parent(v)),
+            _ => false,
+        }
     }
 
     /// `on UserInputService.InputBegan` and a Mouse's buttons: controls read
