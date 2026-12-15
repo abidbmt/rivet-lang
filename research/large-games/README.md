@@ -1,7 +1,8 @@
-# What the makers of each kind of game struggled with
+# What each large game's makers struggled with
 
-plan.md, step 22: before a large game starts, its thread studies the games of its kind ([large-games.md](../large-games.md)) and writes each difficulty down with its source, whether it holds on Roblox, and what Rivet could do about it. One file per large game, in the order the kinds are listed there.
+One file for each large game of plan.md's step 22, written before its Rivet: what the makers of its kind of game struggled with, from post-mortems, talks, developer blogs, patch notes and, for Roblox games, their DevForum posts and their own commits. Each difficulty says whether it holds on Roblox and what Rivet could do. [large-games.md](../large-games.md) sorts the owner's games into these kinds.
 
-| File | Large game | Kind |
+| File | Kind | Read at |
 |---|---|---|
-| [miners-haven.md](miners-haven.md) | Miner's Haven, ported | Automation and building |
+| [miners-haven.md](miners-haven.md) | Automation and building: Miner's Haven's own code, Factorio's developer blog, Industrialist; the port's feature list | Miner's Haven at `d5c8b41`, 2026-12-15 |
+| [zombie-strike.md](zombie-strike.md) | Survival and co-op: Zombie Strike's 170 fix commits, Zombie Uprising, Left 4 Dead, Helldivers 2, Deep Rock Galactic; the port's feature list | Zombie Strike at `9a3497e`, 2026-12-15 |

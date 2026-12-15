@@ -158,7 +158,25 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             if kept.contains(&i) {
                 continue;
             }
-            let (text, unit_notes) = write::Writer::new(&game, i).write();
+            // A file the writer can't take yet is kept as Luau, with the
+            // reason, so one file never stops the whole game.
+            let written = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                write::Writer::new(&game, i).write()
+            }));
+            let (text, unit_notes) = match written {
+                Ok(w) => w,
+                Err(e) => {
+                    let what = e
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| e.downcast_ref::<String>().cloned())
+                        .unwrap_or_default();
+                    kept.insert(i);
+                    why[i] = Some(format!("rivet convert can't write it yet ({what})"));
+                    refused = true;
+                    continue;
+                }
+            };
             if let Ok(d) = std::env::var("RIVET_CONVERT_DUMP") {
                 let _ = std::fs::create_dir_all(&d);
                 let _ = std::fs::write(

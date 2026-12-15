@@ -1,6 +1,5 @@
-use rules.{Bird, FEED_LINES, BOARD_ROWS, odds, income}
-use look.{bird_colour}
-use rivet.text.{grouped}
+use rules.{Bird, FEED_LINES, BOARD_ROWS, income}
+use say.{Say}
 
 -- What a player keeps between visits: their coins, the eggs in their basket, their birds, and
 -- what they bought.
@@ -21,15 +20,10 @@ pub struct Row {
 }
 
 -- The rare hatches everyone hears of, newest last, and the richest flocks.
-pub synced var feed: [Rich] = []
+pub synced var feed: [Say] = []
 pub synced var board: [Row] = []
 
--- The line the feed shows for a rare hatch.
-pub fn hatch_line(player: Player, bird: Bird, warmth: int) -> Rich {
-    "<b>{player.DisplayName}</b> hatched <font color={bird_colour(bird)}>{bird.one()}</font>, 1 in {grouped(odds(bird, warmth))}"
-}
-
-pub fn tell_all(line: Rich) {
+pub fn tell_all(line: Say) {
     feed.push(line)
 
     if feed.len() > FEED_LINES {

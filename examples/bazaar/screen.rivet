@@ -2,7 +2,7 @@ use rules.{Gem, NECKLACE, BARTER, held}
 use look.{PANEL, LIGHT, DIM, GOLD, gem_colour}
 use hoard.{Hoard, Digger, diggers}
 use market.{Hands}
-use trading.{offered}
+use trading.{Trader}
 use rivet.note.{note}
 
 client fn digger_text(digger: Digger) -> string {
@@ -82,7 +82,7 @@ client {
         ) {
             UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Padding: UDim(0, 10))
 
-            for gem in Gem.all() {
+            for gem in Gem.cases {
                 gem_box(gem)
             }
         }
@@ -101,8 +101,8 @@ client {
         }
 
         TextLabel(
-            Text: offered,
-            Visible: offered != "",
+            Text: Trader.mine.offered,
+            Visible: Trader.mine.offered != "",
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 96),
             Size: UDim2(0, 420, 0, 36),
