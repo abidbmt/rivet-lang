@@ -54,19 +54,23 @@ older-forms.rivet:101:5: warning: a leaderboard made by hand
   101 |     Folder(Name: "leaderstats", Parent: player) {
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
-older-forms.rivet:106:12: warning: a Sound's id written where it plays
-  106 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
+older-forms.rivet:106:7: warning: `Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet
+  106 | print(Players.GetPlayers().len())
+      |       ^^^^^^^^^^^^^^^^^^^^
+     help: write `Players.playing`, who can play now; `on Players.entered` runs as each one can
+older-forms.rivet:109:12: warning: a Sound's id written where it plays
+  109 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
       |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:107:1: warning: a Sound's id written where it plays
-  107 | ding.SoundId = "rbxassetid://9120972445"
+older-forms.rivet:110:1: warning: a Sound's id written where it plays
+  110 | ding.SoundId = "rbxassetid://9120972445"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:110:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
-  110 |     on UserInputService.InputBegan |input| {
+older-forms.rivet:113:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  113 |     on UserInputService.InputBegan |input| {
       |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:116:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
-  116 |     on mouse.Button1Down {
+older-forms.rivet:119:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  119 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button

@@ -112,7 +112,7 @@ fn burst(shot: Shot, radius: number) {
         }
     }
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if Soldier.of(player)?.side != enemy {
             continue
         }
@@ -181,7 +181,7 @@ fn strike(shot: Shot) {
         }
     }
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if Soldier.of(player)?.side != enemy or shot.last == player {
             continue
         }

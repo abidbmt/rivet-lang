@@ -37,7 +37,7 @@ client fn nearest(me: Player) -> Player? {
     var best: Player? = nil
     var best_distance = 60.0
 
-    for other in Players.GetPlayers() {
+    for other in Players.playing {
         if other == me {
             continue
         }

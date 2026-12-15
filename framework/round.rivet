@@ -10,8 +10,9 @@ pub fn count_down(seconds: int, shown: fn(int)) {
     shown(0)
 }
 
+-- Waits until `count` players can play: one still loading, or watching an ad, isn't counted.
 pub fn wait_for_players(count: int) {
-    while Players.GetPlayers().len() < count {
+    while Players.playing.len() < count {
         await task.wait(1)
     }
 }

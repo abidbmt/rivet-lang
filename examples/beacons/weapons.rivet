@@ -162,7 +162,7 @@ fn shield(soldier: Soldier, root: BasePart) {
 
 -- Heals you and your side near you.
 fn mend(root: BasePart, side: Side) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if Soldier.of(player)?.side != side {
             continue
         }
@@ -226,7 +226,7 @@ fn nearest(from: Vector3, enemy: Side) -> Vector3? {
     var best: Vector3? = nil
     var near = TURRET_REACH * 1.0
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if Soldier.of(player)?.side != enemy {
             continue
         }

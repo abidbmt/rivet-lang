@@ -42,6 +42,7 @@ local players = {}
 local function join(name, id)
 	local p = world.make("Player", name)
 	instances[p].UserId = id
+	instances[p].Presence = Enum.PlayerPresence.Connected -- loaded at once: nobody here watches an ad
 	instances[p].CharacterAdded = world.make("Folder").Touched -- a signal of its own
 	p.Parent = world.Players
 	instances[world.Players].PlayerAdded:Fire(p)

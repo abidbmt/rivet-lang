@@ -6725,7 +6725,7 @@ impl<'a> Checker<'a> {
                             self.error(field.span, format!("`{}` is not a property", field.text));
                             return;
                         }
-                        None if zone_member(c, &field.text) => {
+                        None if zone_member(c, &field.text) || game_member(c, &field.text) => {
                             self.error(
                                 field.span,
                                 format!("`{}` can be read but not set", field.text),
@@ -7833,6 +7833,7 @@ impl<'a> Checker<'a> {
                 true
             }
             TExprKind::Fn(f) => self.p.fns[*f as usize].event,
+            TExprKind::Static(path, _) => path == "rivet_game_entered",
             _ => false,
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
@@ -9567,6 +9568,11 @@ impl<'a> Checker<'a> {
         {
             return self.zone_field(o, field, span);
         }
+        if let Ty::Class(c) = found
+            && game_member(c, &field.text)
+        {
+            return self.game_field(field, span);
+        }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
                 Some((_, Member::Prop { ty, .. })) => {
@@ -10625,6 +10631,31 @@ impl<'a> Checker<'a> {
             .add(TExprKind::Static("rivet_inside".into(), vec![o]), ty, span)
     }
 
+    /// `Players.entered`, the event a player coming into the game fires once
+    /// they can play (`Presence` is `Connected`: loaded, past any pre-roll
+    /// ad), with a `Lifetime` that ends when they leave; and
+    /// `Players.playing`, who can play now (`runtime::PLAYING`).
+    fn game_field(&mut self, field: &tree::Name, span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        if field.text == "entered" {
+            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
+            return self.p.add(
+                TExprKind::Static("rivet_game_entered".into(), Vec::new()),
+                ty,
+                span,
+            );
+        }
+        let ty = self.p.types.add(Ty::List(player));
+        self.p.add(
+            TExprKind::Static("rivet_playing".into(), Vec::new()),
+            ty,
+            span,
+        )
+    }
+
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
     fn life_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
         if field.text != "ended" {
@@ -11480,28 +11511,48 @@ impl<'a> Checker<'a> {
             .add(Ty::Class(api().class("Player").unwrap() as u32));
         let mut values = Vec::new();
         let mut bad = false;
+        // `join`'s name, then where the body stands and how long they load,
+        // each `nil` when not given.
+        let mut at = None;
+        let mut loading = None;
         for (i, a) in args.iter().enumerate() {
             let name = a.name.as_ref().map(|n| n.text.as_str());
             let want = match (join, i, name) {
                 (true, 0, None) => Some(STRING),
-                (true, 1, Some("at")) => {
+                (true, 1 | 2, Some("at")) if at.is_none() => {
                     let d = api().datatype_index["Vector3"];
                     Some(self.p.types.add(Ty::Data(d as u32, Vec::new())))
                 }
+                (true, 1 | 2, Some("loading")) if loading.is_none() => Some(NUMBER),
                 (false, 0, None) => Some(player),
                 _ => None,
             };
             match want {
-                Some(t) => values.push(self.expr_to(a.value, t)),
+                Some(t) => {
+                    let v = self.expr_to(a.value, t);
+                    match name {
+                        Some("at") => at = Some(v),
+                        Some("loading") => loading = Some(v),
+                        _ => values.push(v),
+                    }
+                }
                 None => {
                     self.expr(a.value, None);
                     bad = true;
                 }
             }
         }
+        if join && !values.is_empty() && (at.is_some() || loading.is_some()) {
+            let nil = |c: &mut Self| c.p.add(TExprKind::Nil, NIL, span);
+            let at = at.unwrap_or_else(|| nil(self));
+            values.push(at);
+            if let Some(loading) = loading {
+                values.push(loading);
+            }
+        }
         if bad || values.is_empty() {
             let msg = if join {
-                "`join` takes the player's name, and where their body stands if they have one: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`"
+                "`join` takes the player's name, where their body stands if they have one, and how many seconds they are still loading, as behind a pre-roll ad: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`, `join(\"Ana\", loading: 8)`"
             } else {
                 "`leave` takes the player who leaves: `leave(ana)`"
             };
@@ -14805,6 +14856,15 @@ pub(crate) fn zone_member(class: u32, name: &str) -> bool {
     let api = api();
     matches!(name, "entered" | "players")
         && api.is_a(class as usize, api.class("BasePart").unwrap())
+        && api.member(class as usize, name).is_none()
+}
+
+/// Whether `name` is one of Rivet's own members of `Players`, `entered` and
+/// `playing`, which Roblox's class has no member of that name for.
+pub(crate) fn game_member(class: u32, name: &str) -> bool {
+    let api = api();
+    matches!(name, "entered" | "playing")
+        && api.is_a(class as usize, api.class("Players").unwrap())
         && api.member(class as usize, name).is_none()
 }
 

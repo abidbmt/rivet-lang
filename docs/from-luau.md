@@ -27,6 +27,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
+| `player.Presence == Enum.PlayerPresence.Connected`, waited for on `GetPropertyChangedSignal("Presence")` | `on Players.entered \|player\|`, and `Players.playing` for who can play now |
 
 A block's last line is its value, so most functions have no `return`.
 

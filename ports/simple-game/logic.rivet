@@ -88,7 +88,7 @@ pub fn init() {
         loop {
             await task.wait(60)
 
-            for player in Players.GetPlayers() {
+            for player in Players.playing {
                 await save(player)
             }
         }

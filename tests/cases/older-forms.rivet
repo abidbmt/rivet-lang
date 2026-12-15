@@ -103,6 +103,9 @@ on Players.PlayerAdded |player| {
     }
 }
 
+print(Players.GetPlayers().len())
+print(Players.playing.len())
+
 let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
 ding.SoundId = "rbxassetid://9120972445"
 

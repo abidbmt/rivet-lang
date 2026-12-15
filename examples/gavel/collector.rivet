@@ -41,7 +41,7 @@ pub fn pay_allowances() {
         loop {
             await task.wait(10)
 
-            for player in Players.GetPlayers() {
+            for player in Players.playing {
                 if let collector = Collector.of(player) {
                     collector.coins += INCOME
                 }

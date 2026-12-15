@@ -57,7 +57,7 @@ fn row_of(player: Player) -> Row? {
     board.find(|row| row.name == player.Name)
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     board.push(Row(name: player.Name))
 }
 
@@ -187,7 +187,7 @@ pub fn rounds(forest: Folder) {
             round.ends = Moment.now() + ROUND
             await task.wait(ROUND)
 
-            for player in Players.GetPlayers() {
+            for player in Players.playing {
                 Cutter.of(player)?.carrying?.end()
             }
 

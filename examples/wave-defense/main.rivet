@@ -318,7 +318,7 @@ fn spawn_wave(wave: int) {
 }
 
 fn end_round(held: int) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let progress = Progress.of(player) ?? continue
 
         if held > progress.best_wave {
@@ -353,7 +353,7 @@ fn play_waves() -> int {
             return wave - 1
         }
 
-        for player in Players.GetPlayers() {
+        for player in Players.playing {
             pay(player, WAVE_COINS)
         }
 

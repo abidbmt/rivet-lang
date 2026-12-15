@@ -15,4 +15,4 @@ client {
     }
 }
 
-print(share(10, Players.GetPlayers().len()))
+print(share(10, Players.playing.len()))

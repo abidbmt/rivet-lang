@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use super::{Lint, Linter};
+use crate::diag::Fix;
 use crate::source::Span;
 use crate::syntax::tree::{
     self, AssignOp, BinOp as TBinOp, Block as TBlock, Cond, DeclKind, Else, ExprId, ExprKind,
@@ -448,6 +449,23 @@ impl<'a> Linter<'a> {
                         &format!("write {instead}: its block can wait, ends with `until`, and its stops name their lines"),
                     );
                 }
+            }
+            TExprKind::Method(o, name, args)
+                if name == "GetPlayers"
+                    && args.is_empty()
+                    && matches!(&p.expr(*o).kind, TExprKind::Service(s) if s == "Players") =>
+            {
+                self.warn_fix(
+                    Lint::LoadingPlayers,
+                    x.span,
+                    "`Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet".into(),
+                    "write `Players.playing`, who can play now; `on Players.entered` runs as each one can",
+                    Fix::Replace {
+                        title: "Write `Players.playing`".to_string(),
+                        span: x.span,
+                        text: "Players.playing".to_string(),
+                    },
+                );
             }
             TExprKind::Method(_, name, _) if name == "WaitForChild" => {
                 self.warn(

@@ -653,6 +653,15 @@ fn write_with(
         "rivet_now",
         "rivet_entered",
         "rivet_inside",
+        "rivet_in_players",
+        "rivet_in_list",
+        "rivet_in_heard",
+        "rivet_in_waits",
+        "rivet_in_run",
+        "rivet_in_come",
+        "rivet_in_join",
+        "rivet_playing",
+        "rivet_game_entered",
         "rivet_zones",
         "rivet_zone_players",
         "rivet_zone_beat",
@@ -1193,7 +1202,17 @@ fn write_with(
         matches!(&program.expr(e).kind,
             TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
     });
+    let game_entered = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_game_entered")
+    });
+    let playing = game_entered
+        || used.iter().any(|&e| {
+            matches!(&program.expr(e).kind,
+                TExprKind::Static(path, _) if path == "rivet_playing")
+        });
     if zones
+        || game_entered
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
@@ -1202,6 +1221,9 @@ fn write_with(
     }
     if zones {
         w.lines(crate::runtime::ZONES);
+    }
+    if playing {
+        w.lines(&crate::runtime::playing(game_entered));
     }
     let mine_sent = side == Side::Server
         && !testing

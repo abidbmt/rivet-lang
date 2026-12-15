@@ -140,7 +140,7 @@ fn body_of(player: Player) -> Body? {
 fn bodies() -> [Body] {
     let found: [Body] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if let body = body_of(player) {
             found.push(body)
         }
@@ -231,7 +231,7 @@ for spot in DUMMY_SPOTS {
 fn step_dummies(now: number, dt: number) {
     let players: [Body] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if let body = body_of(player) {
             players.push(body)
         }

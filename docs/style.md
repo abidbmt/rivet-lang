@@ -70,7 +70,7 @@ Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the bl
 
 ```rivet
 fn heal_all(amount: number) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let character = player.Character ?? continue
         let humanoid = character.Humanoid
         humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
@@ -506,8 +506,8 @@ on workspace.ChildAdded |child| {
 `on` runs a block each time an event fires, `after(n)` once later, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
 
 ```rivet
-on Players.PlayerAdded |player| {
-    print("{player.Name} joined")
+on Players.entered |player| {
+    print("{player.Name} can play")
 
     after(30) {
         print("{player.Name} has been here 30 seconds")
@@ -576,7 +576,7 @@ on delivered |player, crates| {
     print("{player.Name} delivered {crates}")
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     delivered(player, 2)
 }
 ```
@@ -648,7 +648,7 @@ fn run_match(seconds: int) {
         print(dt)
     }
 
-    if Players.GetPlayers().len() < 2 {
+    if Players.playing.len() < 2 {
         return
     }
 
@@ -679,7 +679,7 @@ fn run_match(seconds: int) {
         }
     }
 
-    if Players.GetPlayers().len() < 2 {
+    if Players.playing.len() < 2 {
         running = false
         arena.Destroy()
         return
@@ -837,6 +837,38 @@ on Players.PlayerRemoving |player| {
 on Players.PlayerAdded |player| {
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Wins", Value: 0)
+    }
+}
+```
+
+Play starts when a player can play: `on Players.entered`, not `on Players.PlayerAdded`, which fires while their device may still be loading, or showing a pre-roll ad, with their character in the world. Who is in a round is `Players.playing`, not `Players.GetPlayers()`, which counts them too. What a player needs before they can play, a tool or a row on a board, may still come on `PlayerAdded`.
+
+```rivet
+player struct Climb {
+    started: number = 0
+}
+
+on Players.entered |player| {
+    let climb = Climb.of(player) ?? return
+    climb.started = os.clock()
+}
+
+fn to_start(spot: CFrame) {
+    for player in Players.playing {
+        player.Character?.PivotTo(spot)
+    }
+}
+```
+
+```rivet,avoid
+on Players.PlayerAdded |player| {
+    let climb = Climb.of(player) ?? return
+    climb.started = os.clock()
+}
+
+fn to_start(spot: CFrame) {
+    for player in Players.GetPlayers() {
+        player.Character?.PivotTo(spot)
     }
 }
 ```

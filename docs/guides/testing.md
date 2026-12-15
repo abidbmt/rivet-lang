@@ -72,8 +72,9 @@ Only in a test:
 
 | | |
 |---|---|
-| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded` and `.added` handlers run |
+| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded`, `.added` and `Players.entered` handlers run |
 | `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
+| `await join("Cy", loading: 8)` | Cy joins still loading, or watching a pre-roll ad: `PlayerAdded` runs at once, `on Players.entered` after 8 seconds |
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |

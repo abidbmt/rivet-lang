@@ -112,7 +112,7 @@ pub fn ranked(rows: [Row]) -> [Row] {
 fn refresh_board(gone: Player?) {
     let rows: [Row] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if player == gone {
             continue
         }
@@ -227,7 +227,7 @@ fn strike(gavel: Part) {
 pub fn run_auction(hall: Folder, gavel: Part) {
     spawn {
         loop {
-            if Players.GetPlayers().len() == 0 {
+            if Players.playing.len() == 0 {
                 lot.stage = .Waiting
                 await wait_for_players(1)
             }

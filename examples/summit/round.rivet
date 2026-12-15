@@ -25,7 +25,7 @@ pub fn row_of(player: Player) -> Row? {
     board.find(|row| row.name == player.Name)
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     board.push(Row(name: player.Name))
 }
 
@@ -75,7 +75,7 @@ fn begin_round() {
         row.points = 0
     }
 
-    let players = Players.GetPlayers()
+    let players = Players.playing
 
     for i in 1..players.len() {
         put(players[i], start_of(i))
@@ -86,7 +86,7 @@ fn end_round() {
     let top = leader()
     round = .Over(winner: top?.name, next: Moment.now() + REST)
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let row = row_of(player) ?? continue
         let won = row.name == top?.name
         reward(player, row.points, won)
