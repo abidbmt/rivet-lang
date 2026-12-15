@@ -4389,6 +4389,10 @@ local function rivet_person(name, id, locale)
 	function p.GetFullName()
 		return "Players." .. name
 	end
+	-- A test player sends nothing over a network, so its ping is none.
+	function p.GetNetworkPing()
+		return 0
+	end
 	function p.IsDescendantOf(_, x)
 		return x == rivet_stand or x == rivet_stand_game
 	end
