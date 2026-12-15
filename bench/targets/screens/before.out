@@ -1,0 +1,31 @@
+screens: Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                         0.382 us a label   (9 runs: 0.382, 0.395, 0.383, 0.377, 0.381, 0.378, 0.381, 0.389, 0.394)
+                         over the target, run by run: middle 1.180, faster in 1 of 9
+target                        0.327 us a label   (9 runs: 0.338, 0.316, 0.318, 0.319, 0.317, 0.516, 0.327, 0.342, 0.334)
+rivet                         0.634 us a price   (9 runs: 0.639, 0.619, 0.615, 0.639, 0.611, 0.614, 0.643, 0.634, 0.636)
+                         over the target, run by run: middle 1.737, faster in 0 of 9
+target                        0.361 us a price   (9 runs: 0.373, 0.35, 0.354, 0.361, 0.356, 0.355, 0.368, 0.375, 0.365)
+rivet                       841.389 us a shop   (9 runs: 880.524, 811.125, 817.56, 826.104, 842.818, 882.66, 822.506, 841.389, 843.955)
+                         over the target, run by run: middle 1.254, faster in 0 of 9
+target                      671.010 us a shop   (9 runs: 706.161, 646.454, 649.031, 685.638, 665.801, 677.714, 668.633, 671.01, 686.045)
+== off Roblox, native, --codegen -O2
+rivet                         0.356 us a label   (9 runs: 0.388, 0.395, 0.358, 0.337, 0.368, 0.356, 0.347, 0.339, 0.352)
+                         over the target, run by run: middle 1.309, faster in 0 of 9
+target                        0.275 us a label   (9 runs: 0.272, 0.287, 0.28, 0.299, 0.275, 0.264, 0.265, 0.28, 0.271)
+rivet                         0.596 us a price   (9 runs: 0.598, 0.614, 0.596, 0.589, 0.62, 0.6, 0.576, 0.567, 0.587)
+                         over the target, run by run: middle 1.923, faster in 0 of 9
+target                        0.309 us a price   (9 runs: 0.311, 0.379, 0.304, 0.309, 0.304, 0.293, 0.313, 0.292, 0.309)
+rivet                       825.452 us a shop   (9 runs: 810.155, 860.722, 825.452, 853.036, 825.975, 788.45, 812.897, 776.45, 841.603)
+                         over the target, run by run: middle 1.240, faster in 1 of 9
+target                      670.937 us a shop   (9 runs: 670.937, 670.95, 715.753, 676.829, 667.273, 636.007, 639.702, 805.278, 654.843)
+== on Roblox 0.750, Luau execution tasks, each the middle of 7 turns
+rivet                         6.117 us a label   (9 runs: 6.117, 6.995, 6.729, 6.35, 3.33, 6.108, 3.194, 6.692, 3.288)
+                         over the target, run by run: middle 1.057, faster in 0 of 9
+target                        5.875 us a label   (9 runs: 6.055, 5.935, 6.285, 5.875, 3.273, 5.829, 3.021, 6.09, 3.154)
+rivet                        11.434 us a price   (9 runs: 11.074, 13.137, 11.991, 11.434, 6.049, 11.525, 6.612, 11.77, 5.895)
+                         over the target, run by run: middle 1.184, faster in 1 of 9
+target                        9.597 us a price   (9 runs: 10.211, 10.656, 10.483, 9.597, 6.257, 9.307, 4.881, 9.944, 5.259)
+rivet                      3489.723 us a shop   (9 runs: 3489.723, 4567.944, 3802.756, 3626.106, 2092.864, 3304.723, 1885.937, 4314.423, 1858.807)
+                         over the target, run by run: middle 1.165, faster in 0 of 9
+target                     3005.949 us a shop   (9 runs: 3314.483, 3412.253, 3005.949, 3058.216, 1812.992, 2835.482, 1664.724, 3262.858, 1671.88)

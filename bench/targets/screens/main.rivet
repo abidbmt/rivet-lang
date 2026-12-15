@@ -1,0 +1,46 @@
+struct Item {
+    id: int
+    name: string
+    price: int
+}
+
+fn item_list() -> [Item] {
+    let list: [Item] = []
+
+    for i in 1..50 {
+        list.push(Item(id: i, name: "Item {i}", price: i))
+    }
+
+    list
+}
+
+var items: [Item] = []
+var coins = 0
+
+fn shop(holder: Instance) -> Frame {
+    items = item_list()
+
+    Frame(Parent: holder) {
+        TextLabel(Text: "Shop")
+
+        for item in items {
+            Frame() {
+                TextLabel(Text: item.name)
+                TextLabel(Text: "{item.price} coins")
+            }
+        }
+    }
+}
+
+fn coins_label(holder: Instance) -> TextLabel {
+    coins = 0
+    TextLabel(Text: "Coins: {coins}", Parent: holder)
+}
+
+fn set_coins(n: int) {
+    coins = n
+}
+
+fn set_price(i: int, price: int) {
+    items[i].price = price
+}
