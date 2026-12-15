@@ -1,0 +1,31 @@
+asset struct Look {
+    @id(29202694692)
+    coin: Image
+
+    @id(86471768414552)
+    sign: Image
+}
+
+asset struct Axe {
+    @id(522635514)
+    swish: Sound
+
+    @id(9120972444, volume: 0.6)
+    thunk: Sound
+}
+
+let board = Decal(Texture: Look.sign, Parent: workspace)
+let gem = Decal(Texture: Look.coin, Parent: workspace)
+
+fn swing(at: BasePart) {
+    Axe.of(at).swish.Play()
+    Axe.of(at).thunk.Play()
+}
+
+test("each image is named once, by its id, and each sound played by name") {
+    expect(board.Texture == "rbxassetid://86471768414552")
+    expect(gem.Texture == "rbxassetid://29202694692")
+    let log = Part(Parent: workspace)
+    swing(log)
+    expect(Axe.of(log).thunk.Volume == 0.6)
+}

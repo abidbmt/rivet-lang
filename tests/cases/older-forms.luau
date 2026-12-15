@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 293 135 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 432 110 433 128 434 129 435 130 436 131 452 132 453 133 454 134 455 135 456 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 293 140 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 432 110 433 112 435 113 438 114 439 115 440 133 441 134 442 135 443 136 459 137 460 138 461 139 462 140 463 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -430,6 +430,13 @@ local ding = Instance.new("Sound")
 ding.SoundId = "rbxassetid://9120972444"
 ding.Parent = workspace
 ding.SoundId = "rbxassetid://9120972445"
+local hud = Instance.new("ScreenGui")
+hud.Parent = workspace
+local coin = Instance.new("ImageLabel")
+coin.Image = "rbxassetid://86471768414552"
+coin.Parent = hud
+coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+coin.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
 print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
 print(rivet_map_len(scores) + local_scores())

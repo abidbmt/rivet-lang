@@ -103,8 +103,8 @@ pub enum Lint {
     LoadingPlayers,
     /// A `leaderstats` folder made by hand, which `@leaderboard` says.
     Leaderstats,
-    /// A `SoundId` or `AnimationId` written where it plays, which an
-    /// `asset struct` says.
+    /// A `SoundId` or `AnimationId` written where it plays, or an image's id
+    /// where it shows, which an `asset struct` says.
     AssetId,
     /// An Instance made with no `Parent`, its parts put in it one by one,
     /// then put in its own parent: a tree built by hand, which one tree says.

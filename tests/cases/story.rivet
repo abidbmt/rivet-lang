@@ -4,6 +4,11 @@ struct Lot {
     leader: string?
 }
 
+asset struct Look {
+    @id(86471768414552)
+    gavel: Image
+}
+
 synced var lot = Lot(number: 0, bid: 0, leader: nil)
 
 client fn bid_text() -> string {
@@ -65,7 +70,7 @@ story("the whole screen, between lots") {
         bid_button(10)
 
         ImageLabel(
-            Image: "rbxassetid://1234",
+            Image: Look.gavel,
             Size: UDim2(0, 64, 0, 64),
         )
     }

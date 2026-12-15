@@ -47,6 +47,12 @@ pub struct SourceFile {
     /// The id on Roblox of each file an asset struct's `@file` names, by its
     /// path in the game, from `assets.lock` (`crate::assets`).
     pub assets: std::collections::HashMap<String, u64>,
+    /// For `rivet dev`'s build alone, which goes to Studio: the folder under
+    /// Studio's content folder that holds the game's files no `assets.lock`
+    /// id is kept for yet, `rivet/<game>`. Each such `@file` is then
+    /// `rbxasset://rivet/<game>/<path>`, which `rivet dev` copies there; in
+    /// any other build it is empty.
+    pub in_studio: Option<String>,
     /// Those packages and the Luau modules of the place the files use
     /// (`api`), worked out once.
     api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
@@ -132,6 +138,7 @@ impl SourceFile {
             scopes: std::collections::HashMap::new(),
             products: std::collections::HashMap::new(),
             assets: std::collections::HashMap::new(),
+            in_studio: None,
             api: std::sync::OnceLock::new(),
         }
     }

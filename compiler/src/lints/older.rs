@@ -17,6 +17,41 @@ use crate::types::Ty;
 
 /// The Mouse's buttons, which an `input struct` binds as `.MouseLeftButton`
 /// and `.MouseRightButton`.
+/// The properties that show an image by its id, each one an `Image` field of
+/// an `asset struct` fills: Roblox's API types them `ContentId`.
+const IMAGES: [&str; 30] = [
+    "ActivatedCursorIcon",
+    "BottomImage",
+    "CameraButtonIcon",
+    "ColorMap",
+    "CursorIcon",
+    "FallbackImage",
+    "Graphic",
+    "HoverImage",
+    "Icon",
+    "Image",
+    "MetalnessMap",
+    "MidImage",
+    "MoonTextureId",
+    "MouseIcon",
+    "NormalMap",
+    "PantsTemplate",
+    "PressedImage",
+    "RoughnessMap",
+    "ShirtTemplate",
+    "SkyboxBk",
+    "SkyboxDn",
+    "SkyboxFt",
+    "SkyboxLf",
+    "SkyboxRt",
+    "SkyboxUp",
+    "SunTextureId",
+    "Texture",
+    "TextureID",
+    "TextureId",
+    "TopImage",
+];
+
 const MOUSE_BUTTONS: [&str; 4] = ["Button1Down", "Button1Up", "Button2Down", "Button2Up"];
 
 impl<'a> Linter<'a> {
@@ -594,6 +629,11 @@ impl<'a> Linter<'a> {
                 span,
                 ..
             } if name == "SoundId" || name == "AnimationId" => self.asset_id(*span, name),
+            TStmt::Assign {
+                place: Place::Field(_, name),
+                value,
+                span,
+            } if IMAGES.contains(&name.as_str()) => self.image_id(*span, *value),
             _ => {}
         }
     }
@@ -698,6 +738,9 @@ impl<'a> Linter<'a> {
                 for (name, value) in props {
                     if name == "SoundId" || name == "AnimationId" {
                         self.asset_id(x.span, name);
+                    }
+                    if IMAGES.contains(&name.as_str()) {
+                        self.image_id(p.expr(*value).span, *value);
                     }
                     if name == "Name"
                         && class == "Folder"
@@ -1099,6 +1142,28 @@ impl<'a> Linter<'a> {
                 "name it once in an `asset struct`, `@id(...) name: {kind}`, and play it by name"
             ),
         );
+    }
+
+    /// An image's id written as a string where it shows: an `Image` field of
+    /// an `asset struct` names it once. Only a written id warns, not a
+    /// string the code makes, such as a player's thumbnail.
+    fn image_id(&mut self, span: Span, value: TExprId) {
+        let TExprKind::String(s) = &self.p.expr(value).kind else {
+            return;
+        };
+        let id = s
+            .strip_prefix("rbxassetid://")
+            .is_some_and(|n| !n.is_empty())
+            || s.starts_with("rbxasset://")
+            || s.contains("roblox.com/asset");
+        if id {
+            self.warn(
+                Lint::AssetId,
+                span,
+                "an image's id written where it shows".into(),
+                "name it once in an `asset struct`, `@id(...) name: Image`, and show it by name",
+            );
+        }
     }
 
     /// `on UserInputService.InputBegan` and a Mouse's buttons: controls read

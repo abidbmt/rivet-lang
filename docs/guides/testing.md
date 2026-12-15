@@ -70,6 +70,8 @@ A test that reaches anything only Roblox has, such as `workspace`, a new Instanc
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
 ```
 
+The first test's server also asks Roblox about every asset id the game names, and one more line says whether each is there and of its field's kind ([animations and sounds](assets.md#each-id-checked-on-roblox)).
+
 With `--verbose`, the place's switches follow, one a line: how the place sets each change Roblox is rolling out, as the server read it.
 
 ### The Roblox that is coming

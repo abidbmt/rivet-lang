@@ -741,6 +741,10 @@ pub fn report(outcomes: &[Outcome]) -> String {
 pub struct Server {
     pub version: String,
     pub switches: Vec<(String, String)>,
+    /// What Roblox said each asset id asked about is (`assets_head`): the
+    /// name of its `Enum.AssetType`, `none` when Roblox doesn't have it, or
+    /// `error` and what went wrong.
+    pub assets: Vec<(u64, String)>,
 }
 
 /// `report`, its last line naming the Roblox the tests on it ran on:
@@ -800,12 +804,170 @@ pub fn take_server(printed: &str) -> (String, Option<Server>) {
                 .get_or_insert_with(Server::default)
                 .switches
                 .push((name.to_string(), value.to_string()));
+        } else if let Some(a) = line.strip_prefix("--rivet-asset-- ") {
+            let (id, said) = a.split_once(' ').unwrap_or((a, ""));
+            if let Ok(id) = id.parse() {
+                server
+                    .get_or_insert_with(Server::default)
+                    .assets
+                    .push((id, said.trim().to_string()));
+            }
         } else {
             rest.push_str(line);
             rest.push('\n');
         }
     }
     (rest, server)
+}
+
+/// An id an asset struct names, as `rivet test --roblox` asks Roblox about
+/// it: `Look.coin`, its field, the id, and the field's kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssetId {
+    pub name: String,
+    pub field: String,
+    pub id: u64,
+    pub kind: &'static str,
+}
+
+/// Each id on Roblox the program's asset structs name, by `@id` or by
+/// `@file` from `assets.lock`, in the order written. Roblox's own files
+/// (`rbxasset://`) and files not yet uploaded have none.
+pub fn asset_ids(program: &Program) -> Vec<AssetId> {
+    let mut out = Vec::new();
+    for d in &program.assets {
+        let name = &program.structs[d.sid as usize].name;
+        for item in &d.items {
+            let Some(id) = item
+                .id
+                .strip_prefix("rbxassetid://")
+                .and_then(|n| n.parse().ok())
+            else {
+                continue;
+            };
+            out.push(AssetId {
+                name: format!("{name}.{}", item.name),
+                field: item.name.clone(),
+                id,
+                kind: if item.image {
+                    "Image"
+                } else if item.sound {
+                    "Sound"
+                } else {
+                    "Animation"
+                },
+            });
+        }
+    }
+    out
+}
+
+/// The Luau, on one line, that asks `MarketplaceService:GetProductInfo`
+/// about each id, 8 at a time, and prints a line for each that
+/// `take_server` reads: `--rivet-asset-- 522635514 Animation`. A request
+/// Roblox refuses for too many is asked again, up to 4 times; it waits a
+/// minute at most. On the test place in 2026-12, each took 33 to 50 ms in
+/// the middle, 2 s at worst (research/assets.md).
+pub fn assets_head(ids: &[u64]) -> String {
+    if ids.is_empty() {
+        return String::new();
+    }
+    let mut seen = BTreeSet::new();
+    let list: Vec<String> = ids
+        .iter()
+        .filter(|id| seen.insert(**id))
+        .map(|id| id.to_string())
+        .collect();
+    format!(
+        "do local m, kinds, ids, k, left = game:GetService(\"MarketplaceService\"), {{}}, {{{}}}, 0, 0; \
+         for _, e in Enum.AssetType:GetEnumItems() do kinds[e.Value] = e.Name end; \
+         local function ask() while true do k += 1; local id = ids[k]; if id == nil then break end; local said; \
+         for try = 1, 4 do local ok, info = pcall(m.GetProductInfo, m, id, Enum.InfoType.Asset); \
+         if ok then said = kinds[info.AssetTypeId] or `type {{info.AssetTypeId}}`; break end; \
+         local why = (string.gsub(tostring(info), \"%s+\", \" \")); \
+         if string.find(why, \"HTTP 404\") or string.find(why, \"not a valid assetId\") then said = \"none\"; break end; \
+         said = `error {{why}}`; task.wait(try) end; \
+         print(`--rivet-asset-- {{id}} {{said}}`) end; left -= 1 end; \
+         for _ = 1, math.min(8, #ids) do left += 1; task.spawn(ask) end; \
+         local t = os.clock(); while left > 0 and os.clock() - t < 60 do task.wait() end end; ",
+        list.join(", ")
+    )
+}
+
+/// Runs `assets_head` alone in a task of its own, for a program none of
+/// whose tests runs on Roblox: the server it met, with the answers.
+pub fn ask_assets(ids: &[u64], place: (u64, u64)) -> Result<Option<Server>, String> {
+    let script = format!("{SERVER_HEAD}{}", assets_head(ids));
+    let (printed, _, _) = run_luau(&script, "the asset ids", place, None, None)?;
+    Ok(take_server(&printed).1)
+}
+
+/// How the asset ids went on Roblox: one outcome, failed with a line for
+/// each id Roblox doesn't have, or has as another kind than its field's.
+pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
+    let mut wrong = Vec::new();
+    for a in ids {
+        let Some((_, is)) = said.iter().find(|(id, _)| *id == a.id) else {
+            wrong.push(format!(
+                "Roblox didn't answer about `{}`, asset {}",
+                a.name, a.id
+            ));
+            continue;
+        };
+        let want = match a.kind {
+            "Sound" => "Audio",
+            k => k,
+        };
+        if is == want {
+            continue;
+        }
+        if is == "none" {
+            wrong.push(format!(
+                "`{}` is asset {}, which Roblox doesn't have",
+                a.name, a.id
+            ));
+        } else if let Some(why) = is.strip_prefix("error") {
+            wrong.push(format!(
+                "Roblox didn't answer about `{}`, asset {}: {}",
+                a.name,
+                a.id,
+                why.trim()
+            ));
+        } else {
+            let is = if is == "Audio" { "Sound" } else { is.as_str() };
+            let an = if is.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                "an"
+            } else {
+                "a"
+            };
+            let mut line = format!(
+                "`{}` is asset {}, {an} {is}, but `{}` is {} {}",
+                a.name,
+                a.id,
+                a.field,
+                if a.kind == "Sound" { "a" } else { "an" },
+                a.kind
+            );
+            if is == "Decal" && a.kind == "Image" {
+                line.push_str(
+                    ": a decal holds its image under another id, which a script must use",
+                );
+            }
+            wrong.push(line);
+        }
+    }
+    let n = ids.len();
+    Outcome {
+        name: format!(
+            "{} asset id{}, each one Roblox has, of its field's kind",
+            n,
+            if n == 1 { "" } else { "s" }
+        ),
+        passed: wrong.is_empty(),
+        detail: wrong.join("\n"),
+        on_roblox: true,
+        skipped: false,
+    }
 }
 
 /// The test place's game and place: `$RIVET_UNIVERSE_ID` and
@@ -864,24 +1026,29 @@ const ROBLOX_LIMIT: u32 = 240;
 /// with the game started as it starts there. Open Cloud lets a key's owner
 /// start 5 tasks a minute, so 5 run at once and the rest wait their turn.
 /// Nothing is saved to the place, and the data stores keep nothing.
+/// The first test's task also asks Roblox about each of `assets`
+/// (`assets_head`), and the server it met holds the answers.
 pub fn run_on_roblox(
     module: &crate::luau::Luau,
     names: &[String],
     place: (u64, u64),
+    assets: &[u64],
 ) -> Result<(Vec<Outcome>, Option<Server>), String> {
     let all: Vec<usize> = (0..names.len()).collect();
-    run_picked(module, names, &all, place, None)
+    run_picked(module, names, &all, place, None, assets)
 }
 
 /// Runs the tests numbered in `picks` on Roblox, as `run_on_roblox` runs
 /// them all, on the place's saved `version` when one is named, else its
-/// latest; gives their outcomes in that order, and the Roblox they met.
+/// latest; gives their outcomes in that order, and the Roblox they met. The
+/// first pick's task asks about `assets` too.
 pub fn run_picked(
     module: &crate::luau::Luau,
     names: &[String],
     picks: &[usize],
     place: (u64, u64),
     version: Option<u64>,
+    assets: &[u64],
 ) -> Result<(Vec<Outcome>, Option<Server>), String> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -902,7 +1069,9 @@ pub fn run_picked(
                         break;
                     }
                     let i = picks[k];
-                    let ran = run_task(module, i, &names[i], place, version, input.as_deref());
+                    let asks = if k == 0 { assets } else { &[] };
+                    let ran =
+                        run_task(module, i, &names[i], place, version, input.as_deref(), asks);
                     results.lock().unwrap()[k] = Some(ran);
                 }
             });
@@ -1008,15 +1177,75 @@ fn run_task(
     module: &crate::luau::Luau,
     i: usize,
     name: &str,
+    place: (u64, u64),
+    version: Option<u64>,
+    input: Option<&str>,
+    assets: &[u64],
+) -> Result<(Outcome, Option<Server>), String> {
+    let script = format!("{}{}", assets_head(assets), task_script(module, i, true));
+    let (printed, state, task) = run_luau(&script, name, place, version, input)?;
+    let (printed, server) = take_server(&printed);
+    let printed = module.map.translate(&printed, "TaskScript");
+    let (before, result) = match printed.rsplit_once("--rivet--\n") {
+        Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
+        None => {
+            let err = task
+                .get("error")
+                .and_then(|e| e.get_str("message"))
+                .unwrap_or("")
+                .to_string();
+            (
+                printed.clone(),
+                format!(
+                    "error\nthe task {state}: {}",
+                    module.map.translate(&err, "TaskScript")
+                ),
+            )
+        }
+    };
+    let (passed, why) = match result.split_once('\n') {
+        None if result == "ok" => (true, String::new()),
+        // A warning Roblox printed after the outcome, such as a data
+        // store's queue, doesn't change it.
+        Some(("ok", _)) => (true, String::new()),
+        Some(("expect", why)) => (false, why.to_string()),
+        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+        _ => (false, result.clone()),
+    };
+    let mut detail = why;
+    // What the game and the test printed, without the errors already named.
+    let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
+    if !passed && !before.is_empty() {
+        detail.push_str("\nit printed:\n");
+        detail.push_str(&before.join("\n"));
+    }
+    Ok((
+        Outcome {
+            name: name.to_string(),
+            passed,
+            detail,
+            on_roblox: true,
+            skipped: false,
+        },
+        server,
+    ))
+}
+
+/// Runs a script as a Luau execution task on the place, on its saved
+/// `version` when one is named, and gives what it printed, the state it
+/// ended in and the task as Open Cloud last gave it.
+fn run_luau(
+    script: &str,
+    name: &str,
     (universe, place): (u64, u64),
     version: Option<u64>,
     input: Option<&str>,
-) -> Result<(Outcome, Option<Server>), String> {
+) -> Result<(String, String, crate::json::Json), String> {
     use crate::cloud::{Body, call};
     use crate::json::Json;
     const SCOPE: &str = "universe.place.luau-execution-session:write";
     let mut fields = vec![
-        ("script".into(), Json::Str(task_script(module, i, true))),
+        ("script".into(), Json::Str(script.to_string())),
         (
             "timeout".into(),
             Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
@@ -1090,51 +1319,7 @@ fn run_task(
             break;
         }
     }
-    let (printed, server) = take_server(&printed);
-    let printed = module.map.translate(&printed, "TaskScript");
-    let (before, result) = match printed.rsplit_once("--rivet--\n") {
-        Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
-        None => {
-            let err = task
-                .get("error")
-                .and_then(|e| e.get_str("message"))
-                .unwrap_or("")
-                .to_string();
-            (
-                printed.clone(),
-                format!(
-                    "error\nthe task {state}: {}",
-                    module.map.translate(&err, "TaskScript")
-                ),
-            )
-        }
-    };
-    let (passed, why) = match result.split_once('\n') {
-        None if result == "ok" => (true, String::new()),
-        // A warning Roblox printed after the outcome, such as a data
-        // store's queue, doesn't change it.
-        Some(("ok", _)) => (true, String::new()),
-        Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
-        _ => (false, result.clone()),
-    };
-    let mut detail = why;
-    // What the game and the test printed, without the errors already named.
-    let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
-    if !passed && !before.is_empty() {
-        detail.push_str("\nit printed:\n");
-        detail.push_str(&before.join("\n"));
-    }
-    Ok((
-        Outcome {
-            name: name.to_string(),
-            passed,
-            detail,
-            on_roblox: true,
-            skipped: false,
-        },
-        server,
-    ))
+    Ok((printed, state, task))
 }
 
 /// How one `bench` went under `rivet bench`: on Luau's interpreter and with

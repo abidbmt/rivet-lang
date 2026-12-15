@@ -109,6 +109,11 @@ print(Players.playing.len())
 let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
 ding.SoundId = "rbxassetid://9120972445"
 
+let hud = ScreenGui(Parent: workspace)
+let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+coin.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
+
 client {
     on UserInputService.InputBegan |input| {
         print(input.KeyCode == .E)

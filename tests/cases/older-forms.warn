@@ -70,19 +70,27 @@ older-forms.rivet:110:1: warning: a Sound's id written where it plays
   110 | ding.SoundId = "rbxassetid://9120972445"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:113:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
-  113 |     on UserInputService.InputBegan |input| {
+older-forms.rivet:113:30: warning: an image's id written where it shows
+  113 | let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
+older-forms.rivet:114:1: warning: an image's id written where it shows
+  114 | coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
+older-forms.rivet:118:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  118 |     on UserInputService.InputBegan |input| {
       |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:119:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
-  119 |     on mouse.Button1Down {
+older-forms.rivet:124:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  124 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:120:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
-  120 |         print(mouse.Hit.Position.X)
+older-forms.rivet:125:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
+  125 |         print(mouse.Hit.Position.X)
       |               ^^^^^^^^^
      help: make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device
-older-forms.rivet:133:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
-  133 | caught["cod"] = (caught["cod"] ?? 0) + 1
+older-forms.rivet:138:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
+  138 | caught["cod"] = (caught["cod"] ?? 0) + 1
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: write `caught["cod"] += 1`
