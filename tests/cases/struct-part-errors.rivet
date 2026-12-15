@@ -1,0 +1,24 @@
+struct Tile {
+    x: int
+    y: int
+}
+
+enum Goal {
+    Walking
+    Hitting(wall: Tile, next_swing: number)
+}
+
+let tile = Tile(x: 1, y: 2)
+let Tile(z) = tile
+let Tile(x, x: again) = tile
+let Tile(_) = tile
+let Tile(3) = tile
+let Tile(a) = 5
+let goal = Goal.Hitting(tile, next_swing: 2)
+
+match goal {
+    Hitting(swing: s) => print("swing")
+    Hitting(next_swing: t, w) => print(t)
+    Hitting(wall: w, wall: v) => print(w.x)
+    Walking => print("walking")
+}

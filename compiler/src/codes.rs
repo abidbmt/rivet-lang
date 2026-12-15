@@ -569,6 +569,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* holds no values: *",
             "this value of `*` is `*`, not `*`",
             "this is *, and `(a, b)` takes a tuple apart",
+            "this is *, and `*(...)` takes a * apart",
+            "a struct's pattern names its fields*",
             "a tuple holds values, and `()` is none",
             "* takes the * first*",
         ],
