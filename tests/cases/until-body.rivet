@@ -1,0 +1,37 @@
+-- Work tied to a body heard from `CharacterAdded` runs on in a dead body: it warns. A corpse's
+-- glow lasts as long as the body, and a life from `Players.spawned` ends at the death.
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded until player |body| {
+        let character = body as? Character ?? return
+        let root = character.HumanoidRootPart
+        let carrying = Lifetime(within: body)
+
+        on RunService.Heartbeat until character {
+            character.Humanoid.Health += 1
+        }
+
+        after(3) until root {
+            print("{player.Name} still standing")
+        }
+
+        on carrying.ended {
+            print("{player.Name} put it down")
+        }
+    }
+}
+
+on Players.spawned |player, character, life| {
+    let glow = Highlight(Parent: character)
+
+    on RunService.Heartbeat until life {
+        character.Humanoid.Health += 1
+    }
+
+    after(3) until life {
+        print("{player.Name} still standing")
+    }
+
+    on life.ended {
+        glow.FillColor = Color3(0.4, 0.4, 0.4)
+    }
+}

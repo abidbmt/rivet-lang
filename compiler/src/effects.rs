@@ -393,7 +393,11 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         TExprKind::Static(path, _) if path == "rivet_entered" => true,
         // A player comes into the game, and an input struct's action arrives
         // through a remote, or from the engine's input, between steps.
-        TExprKind::Static(path, _) if path == "rivet_game_entered" => true,
+        TExprKind::Static(path, _)
+            if path == "rivet_game_entered" || path == "rivet_live.spawned" =>
+        {
+            true
+        }
         TExprKind::InputSignal(..) => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
