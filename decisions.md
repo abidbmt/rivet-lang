@@ -3194,3 +3194,35 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
 
            How each is written instead is step 20's choice, one entry each.
   undo:    easy: plan.md's section "The part after"
+
+2026-12-15  A Studio plugin is a Rivet folder with `[plugin]` in its rivet.toml
+  before:  -- Tidy.server.lua, Luau by hand, saved into Studio's plugins folder by hand
+           local Selection = game:GetService("Selection")
+           local toolbar = plugin:CreateToolbar("Tidy")
+           local snap = toolbar:CreateButton("TidySnap", "Move each selected part onto the grid", "", "Snap")
+
+           snap.Click:Connect(function()
+               for _, picked in Selection:Get() do
+                   if picked:IsA("BasePart") then
+                       picked.Position = snapped(picked.Position, plugin.GridSize)
+                   end
+               end
+           end)
+  after:   # rivet.toml
+           [plugin]
+
+           -- main.rivet
+           let toolbar = plugin.CreateToolbar("Tidy")!
+           let snap = toolbar.CreateButton("TidySnap", "Move each selected part onto the grid", "", "Snap")!
+
+           on snap.Click {
+               for picked in Selection.Get() {
+                   if let part = picked as? BasePart {
+                       part.Position = snapped(part.Position, plugin.GridSize)
+                   }
+               }
+           }
+
+           rivet dev tidy     -- builds, tests, and puts tidy.rbxm in Studio's plugins folder on every save
+  why:     plan step 19, item P7: 74 of the 1,046 collected projects are plugins, and every one is Luau, unchecked. A plugin is a program of its own, so it is a folder of its own, as a game is, with the same `rivet test`, `rivet fmt`, `rivet check` and `rivet dev`; marking it in rivet.toml, where Server Authority and packages already are, uses no word or symbol in the language. Roblox's API for plugins is the game's plus 422 members marked PluginSecurity (`Selection.Get`, `ChangeHistoryService`, `plugin`), which api.txt now keeps, marked `plugin`: a game that uses one is told that only a plugin may, rather than "Selection has no `Get`". What a plugin can't do is an error at its line: it runs in Studio's editor, with no players, client, remotes or saves. It builds into one Script, `main`, holding the whole program, since Studio passes `plugin` to a plugin's Scripts and not its ModuleScripts. Checked on a real server (`python3 tests/roblox/run.py tidy`, 6 checks), with Selection, ChangeHistoryService and `plugin` stood in for, since a server lacks the Plugin capability ("The current thread cannot call 'Get' (lacking capability Plugin)", 2026-12-15); not yet in Studio itself, which threads can't open.
+  undo:    easy: plugin.rs, `is_plugin`, and api.txt's `plugin` marks (tools/roblox-api.py `usable`)
