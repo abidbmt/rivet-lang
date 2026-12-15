@@ -207,6 +207,11 @@ pub fn load_using(
     let names = Aliases { scopes: &scopes };
     let mut file = in_order(&all, texts, uses, &names)?;
     file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
+    if is_plugin(dir).map_err(LoadError::Io)? {
+        let mut p = file.packages.as_deref().cloned().unwrap_or_default();
+        p.plugin = true;
+        file.packages = Some(std::sync::Arc::new(p));
+    }
     let has_packages = scopes.values().any(|s| !s.is_empty());
     if has_packages {
         let shared: std::collections::HashMap<String, std::sync::Arc<_>> = scopes
@@ -352,7 +357,36 @@ pub fn luau_packages(
         luau,
         key,
         layout,
+        plugin: false,
     })))
+}
+
+/// Whether a folder is a Studio plugin rather than a game: its `rivet.toml`
+/// has a `[plugin]` table.
+///
+/// ```toml
+/// [plugin]
+/// ```
+pub fn is_plugin(dir: &Path) -> Result<bool, String> {
+    use crate::packages::toml;
+    let path = dir.join(crate::packages::MANIFEST);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(false);
+    };
+    let at = |e: String| format!("{}: {e}", path.display());
+    let mut plugin = false;
+    for t in toml::parse(&text).map_err(at)? {
+        if t.name != "plugin" {
+            continue;
+        }
+        plugin = true;
+        if let Some((key, _, line)) = t.entries.first() {
+            return Err(at(format!(
+                "line {line}: `{key}` is not a setting `[plugin]` has; it has none"
+            )));
+        }
+    }
+    Ok(plugin)
 }
 
 /// Every `.rivet` file under `at`, by its path from `root` with `/`, leaving
@@ -536,7 +570,12 @@ pub const PUBLISHED: &str = "published";
 
 /// What `rivet place` makes at the top of the build folder, which a build
 /// leaves where it is: the owner may have it open in Studio.
-pub const PLACE_FILES: [&str; 3] = ["place.rbxl", "place.rbx", "rivet.rbxm"];
+pub const PLACE_FILES: [&str; 4] = [
+    "place.rbxl",
+    "place.rbx",
+    "rivet.rbxm",
+    crate::plugin::MODEL,
+];
 
 /// Makes `folder` hold exactly `files`: each written only when its text
 /// changed, and anything else in the folder removed. Gives the paths that
@@ -662,7 +701,7 @@ pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>,
 }
 
 /// A package's instance and everything in it.
-fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
+pub fn item(dom: &mut Dom, it: &crate::packages::tree::Item, parent: usize) {
     use crate::packages::tree::Kind;
     if let (Kind::Model, Some(model)) = (it.kind, &it.model) {
         // The model's one instance, named for its file, as Rojo names it.
@@ -901,6 +940,20 @@ pub fn place(
     archive: bool,
 ) -> Result<Outputs, String> {
     let built = build(dir, level)?;
+    if is_plugin(dir)? {
+        if template.is_some() || archive {
+            return Err(
+                "a Studio plugin builds into a model, not a place: `rivet place` takes no template"
+                    .into(),
+            );
+        }
+        let model = crate::plugin::write(&built.build, &built.layout)?;
+        return Ok(Outputs {
+            place: model.clone(),
+            model,
+            warnings: built.warnings,
+        });
+    }
     let mut outputs = Outputs {
         place: built.build.join(PLACE_FILES[0]),
         model: built.build.join(PLACE_FILES[2]),
