@@ -1,0 +1,25 @@
+first: Ana +3, 3 in all
+second: Ana
+once: Ana
+first: Bo +2, 5 in all
+second: Bo
+rang, and a handler that begins now hears the next ring
+the ring went on at once
+first: Cy +5, 10 in all
+second: Cy
+waited for Cy, 5
+rang, and a handler that begins now hears the next ring
+late
+waited for a ring
+10
+fell 3
+still heard: 3
+error: events.rivet:59: too high: 12
+  at events.rivet:59
+  at events.rivet:70, in program
+  in the `on` at events.rivet:57
+still heard: 12
+the call went on
+the hive went from 0 to 5
+a second after the ring
+a second after the ring

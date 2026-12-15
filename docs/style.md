@@ -362,6 +362,30 @@ task.spawn(|| {
 })
 ```
 
+Parts of a game tell each other what happened through the game's own events: `event fn`, with its values and no body, in one file the others `use`. Fire it by calling it, hear it with `on`, for a while with `until`, and wait for the next with `await`. Not a signal library, a `BindableEvent`, or a struct holding a list of functions.
+
+```rivet
+pub event fn delivered(player: Player, crates: int)
+
+on delivered |player, crates| {
+    print("{player.Name} delivered {crates}")
+}
+
+on Players.PlayerAdded |player| {
+    delivered(player, 2)
+}
+```
+
+```rivet,avoid
+let delivered = BindableEvent()
+
+on delivered.Event |who, crates| {
+    print("{who} delivered {crates}")
+}
+
+delivered.Fire(player, 2)
+```
+
 ## Cleaning up
 
 What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
