@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1036 76 1043 3 1044 12 1046 31 1047 32 1048 33 1049 32 1050 34 1051 32 1052 31 1054 38 1055 39 1056 40 1057 39 1058 41 1059 39 1060 38 1062 81 1063 82 1064 83 1065 84 1066 85 1068 88 1069 89 1070 90 1072 92 1074 93 1075 94 1076 95 1077 96 1078 97 1079 98 1080 99 1081 92 1084 103 1085 104 1086 105 1087 106 1089 107 1090 108 1091 109 1092 112 1093 113 1094 114 1095 115 1096 116 1097 117 1098 120 1099 121 1100 122 1101 123 1102 124 1103 125 1104 126 1106 129 1107 130 1108 131 1112 136 1114 138 1115 139 1118 140 1125 143 1126 144 1129 147 1130 148 1136 149 1138 150 1144 151 1147 155 1148 156 1151 155 1153 159 1177 160 1183 161 1184 163 1187 164 1188 165 1191 168 1193 170 1194 171 1195 172 1198 175 1199 181 1200 183 1201 184 1202 185 1203 186 1204 187 1205 188 1206 189 1207 192 1208 193 1209 194 1210 195 1213 159 1216 199 1217 200 1218 202 1226 203 1229 205 1232 206 1233 207 1234 208 1237 211 1241 212 1242 213 1245 216 1248 218 1249 219 1250 220 1252 222 1256 226 1259 227 1261 229 1262 230 1267 234 1268 235 1275 243 1276 244 1277 245 1278 246 1281 249 1288 250 1291 251 1294 254 1295 255 1297 256 1299 258 1300 259 1303 262 1305 263 1306 264 1307 265 1308 266 1309 267 1310 268 1311 269 1313 272 1314 273 1317 276 1323 281 1324 282 1328 283 1329 284 1334 288 1363 290 1366 291 1367 292 1368 293 1372 297 1390 300 1391 301 1395 302 1400 307 1401 308 1404 310 1405 311 1406 313 1407 314 1408 315 1409 316 1410 317 1411 318 1412 319 1413 320 1414 321 1415 322 1417 325 1430 329 1431 330 1432 331 1438 333 1439 334 1443 338 1444 339 1445 340 1447 342 1451 343 1455 346 1456 347 1459 350 1462 353 1463 354 1468 356 1472 358 1473 359 1474 360 1479 364 1480 365 1482 367 1483 368 1486 371 1487 372 1489 374 1492 377 1496 381 1501 383 1502 384 1503 385 1508 389 1509 390 1510 391 1515 397 1516 398 1517 399 1518 400 1519 401 1520 402 1521 403 1524 0", {"main.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1249 76 1256 3 1257 12 1259 31 1260 32 1261 33 1262 32 1263 34 1264 32 1265 31 1267 38 1268 39 1269 40 1270 39 1271 41 1272 39 1273 38 1275 81 1276 82 1277 83 1278 84 1279 85 1281 88 1282 89 1283 90 1285 92 1287 93 1288 94 1289 95 1290 96 1291 97 1292 98 1293 99 1294 92 1297 103 1298 104 1299 105 1300 106 1302 107 1303 108 1304 109 1305 112 1306 113 1307 114 1308 115 1309 116 1310 117 1311 120 1312 121 1313 122 1314 123 1315 124 1316 125 1317 126 1319 129 1320 130 1321 131 1325 136 1327 138 1328 139 1331 140 1343 143 1344 144 1347 147 1348 148 1354 149 1356 150 1362 151 1365 155 1366 156 1369 155 1371 159 1395 160 1401 161 1402 163 1405 164 1406 165 1409 168 1411 170 1412 171 1413 172 1416 175 1417 181 1418 183 1419 184 1420 185 1421 186 1422 187 1423 188 1424 189 1425 192 1426 193 1427 194 1428 195 1431 159 1434 199 1435 200 1436 202 1441 203 1444 205 1447 206 1448 207 1449 208 1452 211 1456 212 1457 213 1460 216 1463 218 1464 219 1465 220 1467 222 1471 226 1474 227 1476 229 1477 230 1482 234 1483 235 1489 243 1490 244 1491 245 1492 246 1495 249 1496 250 1499 251 1502 254 1503 255 1505 256 1507 258 1508 259 1511 262 1514 263 1515 264 1516 265 1517 266 1518 267 1519 268 1520 269 1522 272 1523 273 1526 276 1531 281 1532 282 1533 283 1534 284 1538 288 1555 290 1558 291 1559 292 1560 293 1564 297 1582 300 1583 301 1584 302 1588 307 1589 308 1591 310 1594 311 1595 313 1596 314 1597 315 1598 316 1599 317 1600 318 1601 319 1602 320 1603 321 1604 322 1605 325 1609 329 1610 330 1611 331 1617 333 1618 334 1622 338 1623 339 1624 340 1626 342 1627 343 1630 346 1631 347 1634 350 1637 353 1638 354 1643 356 1647 358 1648 359 1649 360 1654 364 1655 365 1657 367 1658 368 1661 371 1662 372 1664 374 1667 377 1671 381 1676 383 1677 384 1678 385 1683 389 1684 390 1685 391 1690 397 1691 398 1692 399 1693 400 1694 401 1695 402 1696 403 1699 0", {"main.rivet", 0}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -243,6 +243,219 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- Progress.coins
+}
 
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
@@ -1059,7 +1272,7 @@ local function name(kind: number)
 	end
 end
 
-local enemies = {part = {}, position = {}, next = {}, health = {}, goal = {}, goal_1 = {}, goal_2 = {}}
+local enemies: {any} = {}
 local buildings: {any} = {}
 local grid: {any} = {}
 local base_health: number = 10
@@ -1117,7 +1330,12 @@ Progress.loaded:Connect(rivet_thread("`on` at main.rivet:138", function(player, 
 	stats.Parent = player
 	local _3 = Instance.new("IntValue")
 	_3.Name = "Coins"
-	_3.Value = progress.coins
+
+	local function _4()
+		_3.Value = progress.coins
+	end
+
+	rivet_follow(_3, _4, rivet_shows[1])
 	_3.Parent = stats
 	counters[player] = _3
 end, true))
@@ -1133,21 +1351,21 @@ end, true))
 		return
 	end
 
-	local progress_coins: number = progress.coins + coins
-	progress.coins = progress_coins
+	progress.coins += coins
+	rivet_show(rivet_shows[1])
 	local counter = counters[player]
 
 	if counter == nil then
 		return
 	end
 
-	counter.Value = progress_coins
+	counter.Value = progress.coins
 end
 
 @native local function key_of(at: vector)
-	local _4 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
-	if _4 * 0 ~= 0 then rivet_whole("math.floor") end
-	return _4
+	local _5 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
+	if _5 * 0 ~= 0 then rivet_whole("math.floor") end
+	return _5
 end
 
 local function build(player, rivet_b)
@@ -1181,10 +1399,10 @@ local function build(player, rivet_b)
 	end
 
 	local cost: number = price(kind)
-	local progress_coins_: number = progress.coins
+	local progress_coins: number = progress.coins
 
-	if progress_coins_ < cost then
-		remote_say:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins_}`)
+	if progress_coins < cost then
+		remote_say:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)
 		return
 	end
 
@@ -1219,54 +1437,50 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 	local PATH_len: number = #PATH
 	local grid: {any} = grid
 
-	do
-		local enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
+	for _, enemy: {any} in enemies do
+		local _6 = enemy.goal
 
-		for enemy = 1, #enemies.part do
-			local _5 = enemies_goal[enemy]
+		if _6 == "Walking" then
+			local enemy_next: number = enemy.next
 
-			if _5 == "Walking" then
-				local enemy_next: number = enemies_next[enemy]
+			if enemy_next > PATH_len then
+				base_health -= 1
+				enemy.health = 0
+				continue
+			end
 
-				if enemy_next > PATH_len then
-					base_health -= 1
-					enemies_health[enemy] = 0
-					continue
-				end
+			local enemy_position: vector = enemy.position
+			local building: {any}? = grid[key_of(enemy_position)]
 
-				local enemy_position: vector = enemies_position[enemy]
-				local building: {any}? = grid[key_of(enemy_position)]
+			if building ~= nil then
+				enemy.goal, enemy.goal_1, enemy.goal_2 = "Hitting", building, now + 1
+				continue
+			end
 
-				if building ~= nil then
-					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Hitting", building, now + 1
-					continue
-				end
+			local PATH_item: vector = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)
+			local offset: vector = PATH_item - enemy_position
 
-				local PATH_item: vector = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)
-				local offset: vector = PATH_item - enemy_position
-
-				if vector.magnitude(offset) <= reach then
-					enemies_position[enemy] = PATH_item
-					enemies_next[enemy] = enemy_next + 1
-				else
-					enemies_position[enemy] = enemy_position + vector.normalize(offset) * reach
-				end
-			elseif _5 == "Hitting" then
-				local building, next_swing = enemies_goal_1[enemy], enemies_goal_2[enemy]
-				local building_health: number = building.health
-
-				if building_health <= 0 then
-					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Walking", false, false
-				elseif now >= next_swing then
-					building.health = building_health - 10
-					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Hitting", building, now + 1
-				end
+			if vector.magnitude(offset) <= reach then
+				enemy.position = PATH_item
+				enemy.next = enemy_next + 1
 			else
-				local ends = enemies_goal_1[enemy]
+				enemy.position = enemy_position + vector.normalize(offset) * reach
+			end
+		elseif _6 == "Hitting" then
+			local building, next_swing = enemy.goal_1, enemy.goal_2
+			local building_health: number = building.health
 
-				if now >= ends then
-					enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Walking", false, false
-				end
+			if building_health <= 0 then
+				enemy.goal, enemy.goal_1, enemy.goal_2 = "Walking", false, false
+			elseif now >= next_swing then
+				building.health = building_health - 10
+				enemy.goal, enemy.goal_1, enemy.goal_2 = "Hitting", building, now + 1
+			end
+		else
+			local ends = enemy.goal_1
+
+			if now >= ends then
+				enemy.goal, enemy.goal_1, enemy.goal_2 = "Walking", false, false
 			end
 		end
 	end
@@ -1278,85 +1492,63 @@ end
 			continue
 		end
 
-		local turret_center: vector = turret.center
-		local turret_owner = turret.owner
+		for _, enemy: {any} in enemies do
+			local enemy_health: number = enemy.health
 
-		do
-			local enemies_position: {vector}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.position, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
-
-			for enemy = 1, #enemies.part do
-				local enemy_health: number = enemies_health[enemy]
-
-				if enemy_health <= 0 or vector.magnitude(enemies_position[enemy] - turret_center) > 20 then
-					continue
-				end
-
-				turret.next_shot = now + 0.6
-				local enemy_health_: number = enemy_health - 5
-				enemies_health[enemy] = enemy_health_
-				enemies_goal[enemy], enemies_goal_1[enemy], enemies_goal_2[enemy] = "Stunned", now + 0.3, false
-
-				if enemy_health_ <= 0 then
-					pay(turret_owner, 2)
-				end
-
-				local enemy_position_: vector = enemies_position[enemy]
-				local shot = Instance.new("Part")
-				shot.Size = Vector3.new(0.3, 0.3, vector.magnitude(enemy_position_ - turret_center))
-				shot.CFrame = CFrame.lookAt((enemy_position_ + turret_center) / 2, enemy_position_)
-				shot.Color = Color3.fromRGB(255, 240, 120)
-				shot.Material = Enum.Material.Neon
-				shot.Anchored = true
-				shot.CanCollide = false
-				shot.Parent = workspace
-
-				task.delay(0.1, rivet_thread("`after` at main.rivet:272", function()
-					shot:Destroy()
-				end, true))
-
-				break
+			if enemy_health <= 0 or vector.magnitude(enemy.position - turret.center) > 20 then
+				continue
 			end
+
+			turret.next_shot = now + 0.6
+			local enemy_health_: number = enemy_health - 5
+			enemy.health = enemy_health_
+			enemy.goal, enemy.goal_1, enemy.goal_2 = "Stunned", now + 0.3, false
+
+			if enemy_health_ <= 0 then
+				pay(turret.owner, 2)
+			end
+
+			local enemy_position_: vector = enemy.position
+			local turret_center: vector = turret.center
+			local shot = Instance.new("Part")
+			shot.Size = Vector3.new(0.3, 0.3, vector.magnitude(enemy_position_ - turret_center))
+			shot.CFrame = CFrame.lookAt((enemy_position_ + turret_center) / 2, enemy_position_)
+			shot.Color = Color3.fromRGB(255, 240, 120)
+			shot.Material = Enum.Material.Neon
+			shot.Anchored = true
+			shot.CanCollide = false
+			shot.Parent = workspace
+
+			task.delay(0.1, rivet_thread("`after` at main.rivet:272", function()
+				shot:Destroy()
+			end, true))
+
+			break
 		end
 	end
 end
 
 @native local function clear()
-	do
-		local enemies_part: {any}, enemies_health: {number} = enemies.part, enemies.health
-
-		for enemy = 1, #enemies_part do
-			if enemies_health[enemy] <= 0 then
-				enemies_part[enemy]:Destroy()
-			end
+	for _, enemy: {any} in enemies do
+		if enemy.health <= 0 then
+			enemy.part:Destroy()
 		end
 	end
 
 	do
-		local enemies_part: {any}, enemies_position: {vector}, enemies_next: {number}, enemies_health: {number}, enemies_goal: {any}, enemies_goal_1: {any}, enemies_goal_2: {any} = enemies.part, enemies.position, enemies.next, enemies.health, enemies.goal, enemies.goal_1, enemies.goal_2
-		local _6 = 0
-		local _7 = #enemies_part
+		local _7 = 0
 
-		for enemy = 1, _7 do
-			if enemies_health[enemy] > 0 then
-				_6 += 1
-				enemies_part[_6] = enemies_part[enemy]
-				enemies_position[_6] = enemies_position[enemy]
-				enemies_next[_6] = enemies_next[enemy]
-				enemies_health[_6] = enemies_health[enemy]
-				enemies_goal[_6] = enemies_goal[enemy]
-				enemies_goal_1[_6] = enemies_goal_1[enemy]
-				enemies_goal_2[_6] = enemies_goal_2[enemy]
+		for _8 = 1, #enemies do
+			local enemy = enemies[_8]
+
+			if enemy.health > 0 then
+				_7 += 1
+				enemies[_7] = enemy
 			end
 		end
 
-		for _8 = _7, _6 + 1, -1 do
-			enemies_part[_8] = nil
-			enemies_position[_8] = nil
-			enemies_next[_8] = nil
-			enemies_health[_8] = nil
-			enemies_goal[_8] = nil
-			enemies_goal_1[_8] = nil
-			enemies_goal_2[_8] = nil
+		for _8 = #enemies, _7 + 1, -1 do
+			enemies[_8] = nil
 		end
 	end
 
@@ -1388,18 +1580,15 @@ end
 end
 
 @native local function draw()
-	do
-		local enemies_part: {any}, enemies_position: {vector} = enemies.part, enemies.position
-
-		for enemy = 1, #enemies_part do
-			enemies_part[enemy].CFrame = CFrame.new(enemies_position[enemy])
-		end
+	for _, enemy: {any} in enemies do
+		enemy.part.CFrame = CFrame.new(enemy.position)
 	end
 end
 
 @native local function spawn_wave(wave: number)
 	local PATH_item_: vector = PATH[1]
 	local back: vector = vector.normalize(PATH_item_ - PATH[2])
+	local enemies: {any} = enemies
 
 	for i = 1, WAVES[wave] or rivet_past_end(WAVES, wave) do
 		local position: vector = PATH_item_ + back * (i * 4)
@@ -1413,17 +1602,7 @@ end
 		part.CanCollide = false
 		part.CFrame = CFrame.new(position)
 		part.Parent = workspace
-
-		do
-			local _11 = #enemies.part + 1
-			enemies.part[_11] = part
-			enemies.position[_11] = position
-			enemies.next[_11] = 1
-			enemies.health[_11] = 20
-			enemies.goal[_11] = "Walking"
-			enemies.goal_1[_11] = false
-			enemies.goal_2[_11] = false
-		end
+		table.insert(enemies, {part = part, position = position, next = 1, health = 20, goal = "Walking", goal_1 = false, goal_2 = false})
 	end
 end
 
@@ -1444,12 +1623,8 @@ end
 	remote_say:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
 	show(if won then "The base held!" else "The base fell")
 
-	do
-		local enemies_health: {number} = enemies.health
-
-		for enemy = 1, #enemies.part do
-			enemies_health[enemy] = 0
-		end
+	for _, enemy: {any} in enemies do
+		enemy.health = 0
 	end
 
 	for _, building: {any} in buildings do
@@ -1460,25 +1635,25 @@ end
 end
 
 @native local function step_round(now: number)
-	local _12 = round
-	local _13 = _12[1]
+	local _11 = round
+	local _12 = _11[1]
 
-	if _13 == "Lobby" then
-		local starts = _12[2]
-		local _14 = math.ceil(starts - now)
-		if _14 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave 1 in {_14}`)
+	if _12 == "Lobby" then
+		local starts = _11[2]
+		local _13 = math.ceil(starts - now)
+		if _13 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave 1 in {_13}`)
 
 		if now >= starts then
 			round = {"Fighting", 1}
 			spawn_wave(1)
 		end
-	elseif _13 == "Fighting" then
-		local wave = _12[2]
+	elseif _12 == "Fighting" then
+		local wave = _11[2]
 
 		if base_health <= 0 then
 			end_round(now, wave - 1)
-		elseif #enemies.part == 0 then
+		elseif #enemies == 0 then
 			for _, player in Players:GetPlayers() do
 				pay(player, 10)
 			end
@@ -1491,19 +1666,19 @@ end
 		else
 			show(`Wave {wave} of {#WAVES}, base {base_health}`)
 		end
-	elseif _13 == "Resting" then
-		local wave, ends = _12[2], _12[3]
-		local _15 = wave + 1
-		local _16 = math.ceil(ends - now)
-		if _16 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave {_15} in {_16}`)
+	elseif _12 == "Resting" then
+		local wave, ends = _11[2], _11[3]
+		local _14 = wave + 1
+		local _15 = math.ceil(ends - now)
+		if _15 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave {_14} in {_15}`)
 
 		if now >= ends then
 			round = {"Fighting", wave + 1}
 			spawn_wave(wave + 1)
 		end
 	else
-		local again = _12[2]
+		local again = _11[2]
 
 		if now >= again then
 			base_health = 10

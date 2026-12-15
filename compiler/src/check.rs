@@ -44,6 +44,9 @@ pub fn check_names(
     at: Option<u32>,
 ) -> (Program, Vec<Diagnostic>, Names) {
     let modules = parts.len().max(1);
+    // `@leaderboard` adds a handler after its struct (`board.rs`).
+    let shown = crate::board::add(tree);
+    let tree = shown.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
         p: Program::default(),
@@ -152,6 +155,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
         DeclKind::Struct { .. } => matches!(
             words.as_slice(),
             ["saved"]
+                | ["player"]
                 | ["tag"]
                 | ["entity"]
                 | ["client", "entity"]
@@ -2076,19 +2080,20 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } => {
-                    let (saved, tagged, entity, input) =
-                        match mods.iter().map(|m| m.text.as_str()).collect::<Vec<_>>()[..] {
-                            [] => (false, false, None, None),
-                            ["saved"] => (true, false, None, None),
-                            ["tag"] => (false, true, None, None),
-                            ["entity"] => (false, false, Some(Side::Server), None),
-                            ["client", "entity"] => (false, false, Some(Side::Client), None),
-                            ["input"] => (false, false, None, Some(Side::Server)),
-                            ["client", "input"] => (false, false, None, Some(Side::Client)),
-                            _ => continue,
-                        };
+                    let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
+                    let per_player = words == ["player"];
+                    let (saved, tagged, entity, input) = match words[..] {
+                        [] | ["player"] => (false, false, None, None),
+                        ["saved"] => (true, false, None, None),
+                        ["tag"] => (false, true, None, None),
+                        ["entity"] => (false, false, Some(Side::Server), None),
+                        ["client", "entity"] => (false, false, Some(Side::Client), None),
+                        ["input"] => (false, false, None, Some(Side::Server)),
+                        ["client", "input"] => (false, false, None, Some(Side::Client)),
+                        _ => continue,
+                    };
                     if (!generics.is_empty()
-                        && (saved || tagged || entity.is_some() || input.is_some()))
+                        && (saved || per_player || tagged || entity.is_some() || input.is_some()))
                         || (!supers.is_empty() && !tagged)
                     {
                         continue;
@@ -2107,6 +2112,7 @@ impl<'a> Checker<'a> {
                         name: name.text.clone(),
                         fields: Vec::new(),
                         saved,
+                        per_player,
                         fresh: None,
                         tag,
                         children: None,
@@ -2259,6 +2265,7 @@ impl<'a> Checker<'a> {
                         let d = default.map(|d| self.expr_to(d, t));
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
+                        self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         let old = self.was(attrs);
                         if let Some((_, at)) = &old {
                             renamed.push((sid, *at));
@@ -2295,7 +2302,7 @@ impl<'a> Checker<'a> {
             if let Some(base) = self.p.structs[sid as usize].tag {
                 self.tag_fields(base, &fields, members);
             }
-            if self.p.structs[sid as usize].saved {
+            if self.p.structs[sid as usize].saved || self.p.structs[sid as usize].per_player {
                 let spans: Vec<Span> = members
                     .iter()
                     .filter_map(|m| match m {
@@ -2382,6 +2389,7 @@ impl<'a> Checker<'a> {
             name: name.to_string(),
             fields: Vec::new(),
             saved: false,
+            per_player: false,
             fresh: None,
             tag: None,
             children: Some(class),
@@ -2534,10 +2542,13 @@ impl<'a> Checker<'a> {
         span: Span,
     ) {
         let mut given = Vec::new();
+        let saved = self.p.structs[sid as usize].saved;
         for (i, (name, ty, default)) in fields.iter().enumerate() {
             let at = spans.get(i).copied().unwrap_or(span);
             let mut seen = vec![sid];
-            if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
+            if !saved {
+                // A player struct holds anything: it is never saved or sent.
+            } else if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
                 let msg = if what == *ty {
                     format!(
                         "a data store can't keep `{name}`, which is {}",
@@ -2554,7 +2565,13 @@ impl<'a> Checker<'a> {
             match default {
                 Some(d) => given.push((name.clone(), *d)),
                 None => {
-                    let msg = format!("`{name}` needs a default: a new player starts with it");
+                    let msg = if saved {
+                        format!("`{name}` needs a default: a new player starts with it")
+                    } else {
+                        format!(
+                            "`{name}` needs a default: each player's starts with it as they join"
+                        )
+                    };
                     self.diags
                         .push(Diagnostic::new(at, msg).help(format!("`{name}: int = 0`")));
                 }
@@ -3167,10 +3184,13 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
+            if a.name.text == "leaderboard" {
+                continue;
+            }
             if a.name.text != "was" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
-                        .help("a saved field can say its old name: `@was(coins)`"),
+                        .help("a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`"),
                 );
                 continue;
             }
@@ -3233,7 +3253,8 @@ impl<'a> Checker<'a> {
         let f = &m.f;
         let def = &self.p.structs[sid as usize];
         let (sname, sparams) = (def.name.clone(), def.params.clone());
-        if let Some(a) = m.attrs.first() {
+        let board = m.attrs.iter().find(|a| a.name.text == "leaderboard");
+        if let Some(a) = m.attrs.iter().find(|a| a.name.text != "leaderboard") {
             self.planned(a.span, "an attribute on a method");
             return;
         }
@@ -3338,6 +3359,88 @@ impl<'a> Checker<'a> {
         self.p.structs[sid as usize]
             .methods
             .push((f.name.text.clone(), fid));
+        if let Some(a) = board {
+            let alone = has_self && self.p.fns[fid as usize].params.len() == 1;
+            if !alone {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "a method on the leaderboard takes `self` alone: the leaderboard shows what it gives".to_string(),
+                    )
+                    .help(format!("`fn {}(self) -> int`", f.name.text)),
+                );
+            }
+            self.leaderboard_attr(sid, &m.attrs, ret, f.ret, &f.name);
+        }
+    }
+
+    /// `@leaderboard` before a field or a method of a saved or player
+    /// struct: the field, or what the method gives, is shown on Roblox's
+    /// leaderboard (`crate::board` writes the handler that shows it).
+    fn leaderboard_attr(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        ty: TypeId,
+        written: Option<tree::TypeId>,
+        name: &tree::Name,
+    ) {
+        let mut seen = false;
+        for a in attrs.iter().filter(|a| a.name.text == "leaderboard") {
+            if seen {
+                self.error(a.span, "a field takes one `@leaderboard`".to_string());
+                continue;
+            }
+            seen = true;
+            let def = &self.p.structs[sid as usize];
+            if !def.saved && !def.per_player {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "`@leaderboard` shows a player's own value: it goes in a `saved struct` or a `player struct`".to_string(),
+                    )
+                    .help(format!("`player struct {} {{ ... }}`", def.name)),
+                );
+                continue;
+            }
+            match a.args.as_deref() {
+                None => {}
+                Some([tree::Arg { name: None, value }])
+                    if matches!(self.tree.expr(*value).kind, tree::ExprKind::String(_)) => {}
+                Some(_) => self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "`@leaderboard` takes the column's name, or none to name it after the field".to_string(),
+                    )
+                    .help("`@leaderboard(\"Fish\")`"),
+                ),
+            }
+            if !matches!(
+                self.p.types.get(ty),
+                Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
+            ) {
+                self.diags.push(
+                    Diagnostic::new(
+                        name.span,
+                        format!(
+                            "the leaderboard shows ints, numbers, strings and bools, and `{}` is {}",
+                            name.text,
+                            self.name_of(ty)
+                        ),
+                    )
+                    .help("show a number worked out from it, with a method: `@leaderboard fn worth(self) -> int`"),
+                );
+            } else if !matches!(self.p.types.get(ty), Ty::Error)
+                && crate::board::class_of(self.tree, written).is_none()
+            {
+                self.diags.push(
+                    Diagnostic::new(
+                        name.span,
+                        format!("write `{}`'s type as int, number, string or bool, so the leaderboard knows the column's kind", name.text),
+                    ),
+                );
+            }
+        }
     }
 
     /// A parameter's default, `radius: number = 10`: worked out before any
@@ -3768,6 +3871,7 @@ impl<'a> Checker<'a> {
                 key && self.sendable_to_client(*v, seen)
             }
             Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => false,
+            Ty::Struct(s, _) if self.p.structs[*s as usize].per_player => false,
             Ty::Struct(s, _) => {
                 seen.push(ty);
                 let ok = self.p.structs[*s as usize]
@@ -3865,9 +3969,10 @@ impl<'a> Checker<'a> {
             }
             Ty::Struct(s, _) => {
                 let def = &self.p.structs[*s as usize];
-                if def.saved {
+                if def.saved || def.per_player {
+                    let what = if def.saved { "saved" } else { "a player's own" };
                     return Some(format!(
-                        "`{}` is saved, so only the server makes one: send the values it should change",
+                        "`{}` is {what}, so only the server makes one: send the values it should change",
                         def.name
                     ));
                 }
@@ -4245,6 +4350,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
+            | TExprKind::Sort(..)
             | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::TagAdd(..)
@@ -4252,6 +4358,7 @@ impl<'a> Checker<'a> {
             | TExprKind::SetAttr(..)
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
+            | TExprKind::PlayerReset(_)
             | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_) | Play::Input(..), _)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
@@ -4420,7 +4527,12 @@ impl<'a> Checker<'a> {
                 let special = mods
                     .iter()
                     .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "entity"));
-                if !generics.is_empty() && special {
+                if !generics.is_empty() && mods.iter().any(|m| m.text == "player") {
+                    self.error(
+                        name.span,
+                        format!("`{}` is each player's own, made as they join, so it has no types to be given", name.text),
+                    );
+                } else if !generics.is_empty() && special {
                     let word = &mods.last().unwrap().text;
                     self.planned(name.span, &format!("a generic {word} struct"));
                 } else if !supers.is_empty() && !mods.iter().any(|m| m.text == "tag") {
@@ -6002,7 +6114,9 @@ impl<'a> Checker<'a> {
                 self.p.expr(*o).kind,
                 TExprKind::Service(_) | TExprKind::Global(_)
             ),
-            TExprKind::SavedLoaded(_) | TExprKind::TagSignal(..) => true,
+            TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::TagSignal(..) => {
+                true
+            }
             _ => false,
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
@@ -7362,6 +7476,24 @@ impl<'a> Checker<'a> {
                         .add(Ty::Class(api.class("InputAction").unwrap() as u32));
                     return self.p.add(TExprKind::InputAction(sid, i), ty, span);
                 }
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].per_player => {
+                    if field.text == "added" {
+                        let player = self
+                            .p
+                            .types
+                            .add(Ty::Class(api.class("Player").unwrap() as u32));
+                        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+                        let ty = self.p.types.add(Ty::Signal(vec![player, me], false));
+                        return self.p.add(TExprKind::PlayerAdded(sid), ty, span);
+                    }
+                    self.error(
+                        field.span,
+                        format!(
+                            "a player struct has `{n}.of(player)`, `{n}.added` and `{n}.reset()`"
+                        ),
+                    );
+                    return self.err_expr(span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if field.text == "mine" {
                         let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
@@ -8175,6 +8307,34 @@ impl<'a> Checker<'a> {
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].entity.is_some() => {
                     return self.entity_call(sid, method, args, span);
                 }
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].per_player => {
+                    if method.text == "reset" {
+                        if !args.is_empty() {
+                            self.error(span, format!("`{n}.reset()` takes no values"));
+                            return self.err_expr(span);
+                        }
+                        return self.p.add(TExprKind::PlayerReset(sid), UNIT, span);
+                    }
+                    if method.text != "of" {
+                        self.error(
+                            method.span,
+                            format!("a player struct has `{n}.of(player)`, `{n}.added` and `{n}.reset()`"),
+                        );
+                        return self.err_expr(span);
+                    }
+                    if args.len() != 1 || args[0].name.is_some() {
+                        self.error(span, format!("`{n}.of` takes one value, the player"));
+                        return self.err_expr(span);
+                    }
+                    let player = self
+                        .p
+                        .types
+                        .add(Ty::Class(api.class("Player").unwrap() as u32));
+                    let p = self.expr_to(args[0].value, player);
+                    let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+                    let ty = self.p.types.optional(me);
+                    return self.p.add(TExprKind::PlayerOf(sid, p), ty, span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if method.text != "of" {
                         self.error(
@@ -8880,6 +9040,8 @@ impl<'a> Checker<'a> {
             let def = &self.p.structs[sid as usize];
             let kind = if def.saved {
                 Some("a saved struct is each player's own, and a copy would be saved nowhere")
+            } else if def.per_player {
+                Some("a player struct is each player's own, and a copy would be nobody's")
             } else {
                 None
             };
@@ -10043,6 +10205,11 @@ impl<'a> Checker<'a> {
                         let f = self.expr_to(args[0].value, keep);
                         self.p.add(TExprKind::Retain(o, f), UNIT, span)
                     }
+                    "sort" if arity(self, 1, "list.sort(|a, b| a.score > b.score)") => {
+                        let before = self.p.types.add(Ty::Fn(vec![t, t], BOOL));
+                        let f = self.expr_to(args[0].value, before);
+                        self.p.add(TExprKind::Sort(o, f), UNIT, span)
+                    }
                     "remove" if arity(self, 1, "list.remove(i)") => {
                         let i = self.expr_to(args[0].value, INT);
                         self.p.add(TExprKind::ListRemove(o, i), t, span)
@@ -10063,14 +10230,16 @@ impl<'a> Checker<'a> {
                         let sep = self.expr_to(args[0].value, STRING);
                         self.p.add(TExprKind::Join(o, sep), STRING, span)
                     }
-                    "len" | "push" | "clear" | "retain" | "remove" | "join" | "copy" => {
+                    "len" | "push" | "clear" | "retain" | "sort" | "remove" | "join" | "copy" => {
                         self.err_expr(span)
                     }
                     other => {
                         let near = Self::nearest(
                             other,
-                            ["len", "push", "clear", "retain", "remove", "join", "copy"]
-                                .into_iter(),
+                            [
+                                "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+                            ]
+                            .into_iter(),
                         );
                         let mut d =
                             Diagnostic::new(name.span, format!("a list has no method `{other}`"));
@@ -10208,12 +10377,16 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         let def = self.p.structs[s as usize].clone();
-        if def.entity.is_some() {
+        if def.entity.is_some() || def.per_player {
             let n = &def.name;
-            self.error(
-                span,
-                format!("a `{n}` is an entity: make one with `{n}.add(field: value)`"),
-            );
+            let msg = if def.per_player {
+                format!(
+                    "a `{n}` is each player's own: Rivet makes one as each joins, and `{n}.of(player)` reads it"
+                )
+            } else {
+                format!("a `{n}` is an entity: make one with `{n}.add(field: value)`")
+            };
+            self.error(span, msg);
             for a in args {
                 self.expr(a.value, None);
             }
@@ -11707,6 +11880,20 @@ impl<'a> Checker<'a> {
                                 format!("`{name}.mine` is a client's copy of its own player's; this runs on the server"),
                             )
                             .help(format!("the server reads a player's with `{name}.of(player)`")),
+                        );
+                    }
+                    TExprKind::PlayerOf(sid, _)
+                    | TExprKind::PlayerAdded(sid)
+                    | TExprKind::PlayerReset(sid)
+                        if side != Side::Server =>
+                    {
+                        let name = &p.structs[*sid as usize].name;
+                        errors.push(
+                            Diagnostic::new(
+                                x.span,
+                                format!("each player's `{name}` is the server's, and this runs on {here}"),
+                            )
+                            .help("send a client what it shows, with a client remote or a `synced var`"),
                         );
                     }
                     TExprKind::SavedOf(sid, _) | TExprKind::SavedLoaded(sid)

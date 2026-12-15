@@ -1,0 +1,3 @@
+use rivet.notes.{tell}
+
+print("hi")

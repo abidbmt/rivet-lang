@@ -71,6 +71,15 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
                 .cloned(),
         );
     }
+    // A player's own state, saved or not, is the server's to change: a
+    // property that reads it follows it, as one that reads a `var` does.
+    for (s, def) in p.structs.iter().enumerate() {
+        if (def.saved || def.per_player)
+            && let Some(ty) = p.types.find(&Ty::Struct(s as StructId, Vec::new()))
+        {
+            mk.extend(type_keys(p, ty));
+        }
+    }
     let mk = &mk;
 
     // What each function changes and reads, through what it calls. A
@@ -1075,6 +1084,7 @@ fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
         TExprKind::Push(l, _)
         | TExprKind::Clear(l)
         | TExprKind::Retain(l, _)
+        | TExprKind::Sort(l, _)
         | TExprKind::ListRemove(l, _) => Some((ShowKey::List(p.expr(*l).ty), *l)),
         TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
             Some((ShowKey::Map(p.expr(*m).ty), *m))
@@ -1094,6 +1104,15 @@ fn change_keys(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<(Vec<S
 /// at each call of the function, where the value given is written.
 fn is_fn_param(p: &Program, l: LocalId) -> bool {
     p.fns.iter().any(|f| f.params.contains(&l))
+}
+
+/// What `Ready.reset()` changes: every field of every player's.
+fn reset_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
+    p.structs[s as usize]
+        .fields
+        .iter()
+        .map(|(f, _, _)| ShowKey::Field(s, f.clone()))
+        .collect()
 }
 
 fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
@@ -1127,6 +1146,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         TExprKind::TagRemove(s, _) => {
             t.keys.insert(ShowKey::Tagged(*s));
         }
+        TExprKind::PlayerReset(s) => t.keys.extend(reset_keys(p, *s)),
         _ => {}
     }
     for c in p.children(e) {
@@ -1408,6 +1428,11 @@ impl Mark<'_> {
                 TStmt::Assign { place, span, .. } => {
                     let (k, t) = place_keys(p, self.mk, place);
                     (k, t, *span)
+                }
+                TStmt::Expr { expr, span }
+                    if let TExprKind::PlayerReset(sid) = p.expr(*expr).kind =>
+                {
+                    (reset_keys(p, sid), None, *span)
                 }
                 TStmt::Expr { expr, span } => match change_keys(p, self.mk, *expr) {
                     Some((k, t)) => (k, Some(t), *span),

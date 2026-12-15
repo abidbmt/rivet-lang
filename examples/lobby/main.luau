@@ -12,7 +12,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 865 32 872 0 873 4 874 5 876 14 878 15 879 16 880 17 881 18 882 19 883 20 884 21 885 14 887 24 889 25 890 26 891 27 892 28 893 24 895 37 897 39 898 40 901 41 908 44 909 45 912 48 913 49 919 50 921 51 927 52 930 55 931 56 937 57 940 61 941 62 947 63 948 62 950 66 951 67 957 68 960 73 961 74 965 77 966 78 967 79 968 81 969 82 970 83 971 84 972 85 973 86 974 87 975 88 976 91 978 93 979 94 980 95 983 98 993 100 996 101 997 102 999 104 1000 105 1001 106 1008 113 1009 106 1011 118 1012 119 1013 120 1015 122 1016 123 1019 124 1020 125 1021 126 1025 130 1026 131 1027 132 1030 135 1032 137 1033 138 1051 143 1052 144 1053 145 1054 146 1055 147 1056 148 1057 149 1058 150 1059 151 1060 154 1061 155 1062 156 1064 158 1065 159 1066 160 1067 161 1068 162 1070 164 1071 165 1072 166 1075 169 1081 170 1082 171 1083 172 1085 174 1086 175 1087 176 1088 177 1093 182 1094 183 1095 184 1097 186 1098 187 1100 188 1117 190 1120 191 1123 194 1128 197 1129 198 1130 199 1131 200 1133 202 1138 204 1141 205 1142 206 1144 208 1146 210 1147 211 1150 214 1152 204 1154 217 1156 219 1157 220 1161 225 1162 226 1168 228 1169 229 1172 232 1173 233 1174 234 1175 233 1177 239 1178 240 1180 242 1181 243 1182 244 1183 245 1185 247 1186 248 1189 251 1193 305 1194 306 1195 307 1196 308 1197 309 1201 0", {"main.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1045 32 1052 0 1053 4 1054 5 1056 14 1058 15 1059 16 1060 17 1061 18 1062 19 1063 20 1064 21 1065 14 1067 24 1069 25 1070 26 1071 27 1072 28 1073 24 1075 37 1077 39 1078 40 1081 41 1093 44 1094 45 1097 48 1098 49 1104 50 1106 51 1112 52 1115 55 1116 56 1122 57 1125 61 1126 62 1132 63 1133 62 1135 66 1136 67 1142 68 1145 73 1146 74 1150 77 1151 78 1152 79 1153 81 1154 82 1155 83 1156 84 1157 85 1158 86 1159 87 1160 88 1161 91 1163 93 1164 94 1165 95 1168 98 1178 100 1181 101 1182 102 1184 104 1185 105 1186 106 1193 113 1194 106 1196 118 1197 119 1198 120 1200 122 1201 123 1204 124 1205 125 1206 126 1210 130 1211 131 1212 132 1215 135 1217 137 1218 138 1236 143 1237 144 1238 145 1239 146 1240 147 1241 148 1242 149 1243 150 1244 151 1245 154 1246 155 1247 156 1249 158 1250 159 1251 160 1252 161 1253 162 1255 164 1256 165 1257 166 1260 169 1266 170 1267 171 1268 172 1270 174 1271 175 1272 176 1273 177 1278 182 1279 183 1280 184 1282 186 1283 187 1285 188 1302 190 1305 191 1308 194 1313 197 1314 198 1315 199 1316 200 1318 202 1323 204 1326 205 1327 206 1329 208 1331 210 1332 211 1335 214 1337 204 1339 217 1341 219 1342 220 1346 225 1347 226 1353 228 1354 229 1357 232 1358 233 1359 234 1360 233 1362 239 1363 240 1365 242 1366 243 1367 244 1368 245 1370 247 1371 248 1374 251 1378 305 1379 306 1380 307 1381 308 1382 309 1386 0", {"main.rivet", 0}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -190,6 +190,186 @@ local function rivet_until<T>(item: T, owner: Instance): T
 
 	return item
 end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- Record.wins
+}
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -900,7 +1080,12 @@ Record.loaded:Connect(rivet_thread("`on` at main.rivet:39", function(player, rec
 	stats.Parent = player
 	local _3 = Instance.new("IntValue")
 	_3.Name = "Wins"
-	_3.Value = record.wins
+
+	local function _4()
+		_3.Value = record.wins
+	end
+
+	rivet_follow(_3, _4, rivet_shows[1])
 	_3.Parent = stats
 	counters[player] = _3
 end, true))
@@ -916,15 +1101,15 @@ end, true))
 		return
 	end
 
-	local record_wins: number = record.wins + 1
-	record.wins = record_wins
+	record.wins += 1
+	rivet_show(rivet_shows[1])
 	local counter = counters[player]
 
 	if counter == nil then
 		return
 	end
 
-	counter.Value = record_wins
+	counter.Value = record.wins
 end
 
 @native local function add_played(player)
@@ -1031,19 +1216,19 @@ end
 
 	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:137", @native function(player)
 		do
-			local _4 = 0
+			local _5 = 0
 
-			for _5 = 1, #alive do
-				local p = alive[_5]
+			for _6 = 1, #alive do
+				local p = alive[_6]
 
 				if p ~= player then
-					_4 += 1
-					alive[_4] = p
+					_5 += 1
+					alive[_5] = p
 				end
 			end
 
-			for _5 = #alive, _4 + 1, -1 do
-				alive[_5] = nil
+			for _6 = #alive, _5 + 1, -1 do
+				alive[_6] = nil
 			end
 		end
 	end, true)), arena)
@@ -1098,19 +1283,19 @@ end
 		task.wait(0.25)
 
 		do
-			local _6 = 0
+			local _7 = 0
 
-			for _7 = 1, #alive do
-				local player = alive[_7]
+			for _8 = 1, #alive do
+				local player = alive[_8]
 
 				if standing(player) then
-					_6 += 1
-					alive[_6] = player
+					_7 += 1
+					alive[_7] = player
 				end
 			end
 
-			for _7 = #alive, _6 + 1, -1 do
-				alive[_7] = nil
+			for _8 = #alive, _7 + 1, -1 do
+				alive[_8] = nil
 			end
 		end
 
@@ -1120,9 +1305,9 @@ end
 			break
 		end
 
-		local _8 = math.ceil(ends - os.clock())
-		if _8 * 0 ~= 0 then rivet_whole("math.ceil") end
-		remote_status:FireAllClients(`{alive_len} standing, {_8} s left`)
+		local _9 = math.ceil(ends - os.clock())
+		if _9 * 0 ~= 0 then rivet_whole("math.ceil") end
+		remote_status:FireAllClients(`{alive_len} standing, {_9} s left`)
 	end
 
 	if alone then
@@ -1130,9 +1315,9 @@ end
 			remote_shout:FireAllClients("You lasted the whole match!")
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		else
-			local _9 = math.floor(os.clock() - start)
-			if _9 * 0 ~= 0 then rivet_whole("math.floor") end
-			remote_shout:FireAllClients(`You lasted {_9} s`)
+			local _10 = math.floor(os.clock() - start)
+			if _10 * 0 ~= 0 then rivet_whole("math.floor") end
+			remote_shout:FireAllClients(`You lasted {_10} s`)
 		end
 	else
 		local alive_len_: number = #alive

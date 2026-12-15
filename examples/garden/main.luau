@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1097 61 1108 0 1110 12 1111 13 1112 14 1113 13 1114 15 1115 13 1116 16 1117 13 1118 12 1120 21 1121 22 1122 23 1123 22 1124 24 1125 22 1126 25 1127 22 1128 21 1130 29 1131 30 1132 31 1133 30 1134 32 1135 30 1136 33 1137 30 1138 29 1140 37 1141 38 1142 39 1143 38 1144 40 1145 38 1146 41 1147 38 1148 37 1150 45 1151 46 1152 47 1153 46 1154 48 1155 46 1156 49 1157 46 1158 45 1160 71 1162 72 1163 73 1164 74 1165 75 1166 76 1167 77 1168 78 1169 71 1171 81 1173 82 1174 83 1175 84 1176 85 1177 81 1179 88 1180 89 1181 90 1182 89 1184 100 1185 101 1187 103 1188 104 1189 103 1191 109 1192 110 1198 111 1199 112 1200 113 1201 114 1202 115 1205 118 1206 119 1207 120 1208 121 1209 122 1210 123 1211 124 1212 125 1213 128 1214 129 1217 133 1218 134 1220 135 1221 136 1222 137 1225 141 1226 143 1232 144 1238 145 1239 147 1242 148 1243 149 1246 152 1252 154 1255 155 1257 157 1258 158 1259 159 1262 162 1263 163 1264 164 1268 168 1269 169 1272 171 1273 172 1274 173 1277 176 1278 177 1279 178 1280 179 1281 180 1284 142 1300 183 1301 184 1304 186 1305 187 1306 188 1309 191 1327 192 1334 193 1335 194 1336 195 1337 196 1339 199 1340 200 1344 203 1350 204 1360 205 1361 206 1364 209 1382 210 1388 211 1389 212 1392 209 1395 215 1396 217 1402 218 1404 220 1407 221 1408 222 1411 225 1412 226 1415 227 1418 216 1430 230 1431 232 1437 233 1443 234 1445 235 1448 231 1460 239 1461 240 1462 241 1464 243 1465 244 1471 245 1477 247 1478 248 1484 275 1485 276 1486 277 1487 278 1490 281 1492 282 1509 283 1510 285 1511 286 1512 287 1513 288 1514 289 1515 290 1516 291 1517 292 1518 295 1519 296 1521 298 1522 299 1525 302 1529 303 1536 305 1539 306 1542 309 1545 312 1546 313 1552 314 1553 315 1554 316 1557 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1311 61 1322 0 1324 12 1325 13 1326 14 1327 13 1328 15 1329 13 1330 16 1331 13 1332 12 1334 21 1335 22 1336 23 1337 22 1338 24 1339 22 1340 25 1341 22 1342 21 1344 29 1345 30 1346 31 1347 30 1348 32 1349 30 1350 33 1351 30 1352 29 1354 37 1355 38 1356 39 1357 38 1358 40 1359 38 1360 41 1361 38 1362 37 1364 45 1365 46 1366 47 1367 46 1368 48 1369 46 1370 49 1371 46 1372 45 1374 71 1376 72 1377 73 1378 74 1379 75 1380 76 1381 77 1382 78 1383 71 1385 81 1387 82 1388 83 1389 84 1390 85 1391 81 1393 88 1394 89 1395 90 1396 89 1398 100 1399 101 1401 103 1402 104 1403 103 1405 109 1406 110 1412 111 1413 112 1414 113 1415 114 1416 115 1419 118 1420 119 1421 120 1422 121 1423 122 1424 123 1425 124 1426 125 1427 128 1428 129 1431 133 1432 134 1434 135 1435 136 1436 137 1439 141 1440 143 1446 144 1452 145 1454 147 1455 148 1456 149 1459 152 1466 154 1467 155 1469 157 1470 158 1471 159 1474 162 1475 163 1476 164 1480 168 1481 169 1483 171 1484 172 1485 173 1488 176 1489 177 1490 178 1491 179 1492 180 1495 142 1511 183 1512 184 1515 186 1516 187 1517 188 1520 191 1538 192 1544 193 1545 194 1546 195 1547 196 1550 199 1551 200 1556 203 1562 204 1572 205 1573 206 1576 209 1594 210 1600 211 1601 212 1604 209 1607 215 1608 217 1614 218 1616 220 1619 221 1620 222 1623 225 1624 226 1627 227 1630 216 1642 230 1643 232 1649 233 1655 234 1657 235 1660 231 1672 239 1673 240 1674 241 1676 243 1677 244 1683 245 1689 247 1690 248 1696 275 1697 276 1698 277 1699 278 1702 281 1704 282 1721 283 1722 285 1723 286 1724 287 1725 288 1727 289 1732 290 1733 291 1734 292 1735 295 1736 296 1738 298 1739 299 1742 302 1746 303 1758 305 1761 306 1764 309 1767 312 1768 313 1774 314 1775 315 1776 316 1779 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -237,6 +237,220 @@ end
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
+
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- Garden.color
+	rivet_set(), -- Garden.harvested
+}
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -1236,22 +1450,20 @@ end
 	end
 
 	local offset: vector = at - plot.center
-	local offset_X: number = offset.X
 
-	if math.abs(offset_X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
+	if math.abs(offset.X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
 		remote_say:FireClient(player, "Click on your own plot")
 		return
 	end
 
-	local _3 = math.round(offset_X)
+	local _3 = math.round(offset.X)
 	if _3 * 0 ~= 0 then rivet_whole("math.round") end
 	local _4 = _3
 	local _5 = math.round(offset.Z)
 	if _5 * 0 ~= 0 then rivet_whole("math.round") end
 	local spot: vector = Vector3.new(_4, 0, _5)
-	local garden_plants: {any} = garden.plants
 
-	for _, plant: {any} in garden_plants do
+	for _, plant: {any} in garden.plants do
 		local gap: number = vector.magnitude(plant.spot - spot)
 
 		if gap < 2.5 then
@@ -1266,17 +1478,16 @@ end
 	end
 
 	local seed: number = garden.chosen
-	local garden_seeds_: {any} = garden.seeds
-	local have: number = garden_seeds_[seed] or 0
+	local have: number = garden.seeds[seed] or 0
 
 	if have == 0 then
 		remote_say:FireClient(player, `No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins`)
 		return
 	end
 
-	garden_seeds_[seed] = have - 1
+	garden.seeds[seed] = have - 1
 	local plant: {any} = {seed = seed, spot = spot, planted = os.time()}
-	table.insert(garden_plants, plant)
+	table.insert(garden.plants, plant)
 	show_plant(plot, plant)
 	tell(player, garden)
 end
@@ -1324,21 +1535,22 @@ rivet_said[1] = {"tap", false, "v"}
 		end
 	end
 
-	local plot_shown: {any} = plot.shown
-	local part = plot_shown[plant]
+	local part = plot.shown[plant]
 
 	if part == nil then
 		return
 	end
 
 	part:Destroy()
-	plot_shown[plant] = nil
-	garden.coins += worth(plant_seed)
+	plot.shown[plant] = nil
+	garden.coins += worth(plant.seed)
 	garden.harvested += 1
+	rivet_show(rivet_shows[2])
 
 	if math.random(1, 3) == 1 then
-		local garden_seeds__: {any} = garden.seeds
-		garden_seeds__[plant_seed] = (garden_seeds__[plant_seed] or 0) + 1
+		local garden_seeds_: {any} = garden.seeds
+		local plant_seed_: number = plant.seed
+		garden_seeds_[plant_seed_] = (garden_seeds_[plant_seed_] or 0) + 1
 	end
 
 	local stats = player:FindFirstChild("leaderstats")
@@ -1409,9 +1621,9 @@ local function buy(player)
 	end
 
 	garden.coins -= cost
-	local garden_seeds___: {any} = garden.seeds
+	local garden_seeds__: {any} = garden.seeds
 	local garden_chosen_: number = garden.chosen
-	garden_seeds___[garden_chosen_] = (garden_seeds___[garden_chosen_] or 0) + 1
+	garden_seeds__[garden_chosen_] = (garden_seeds__[garden_chosen_] or 0) + 1
 	tell(player, garden)
 end
 
@@ -1440,9 +1652,9 @@ local function paint(player)
 		return
 	end
 
-	local garden_color: Color3 = Color3.fromHSV(math.random(), 0.45, 0.6)
-	garden.color = garden_color
-	plot.ground.Color = garden_color
+	garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
+	rivet_show(rivet_shows[1])
+	plot.ground.Color = garden.color
 end
 
 remote_paint.OnServerEvent:Connect(rivet_thread("remote `paint`", function(player)
@@ -1511,7 +1723,12 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:275", @native function(pl
 	ground.Name = `{player.Name}'s garden`
 	ground.Size = Vector3.new(36, 1, 36)
 	ground.CFrame = CFrame.new(center)
-	ground.Color = garden.color
+
+	local function _11()
+		ground.Color = garden.color
+	end
+
+	rivet_follow(ground, _11, rivet_shows[1])
 	ground.Material = Enum.Material.Ground
 	ground.Anchored = true
 	ground.Parent = workspace
@@ -1527,10 +1744,15 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:275", @native function(pl
 	stats.Parent = player
 
 	do
-		local _11 = Instance.new("IntValue")
-		_11.Name = "Harvested"
-		_11.Value = garden.harvested
-		_11.Parent = stats
+		local _12 = Instance.new("IntValue")
+		_12.Name = "Harvested"
+
+		local function _13()
+			_12.Value = garden.harvested
+		end
+
+		rivet_follow(_12, _13, rivet_shows[2])
+		_12.Parent = stats
 	end
 
 	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)

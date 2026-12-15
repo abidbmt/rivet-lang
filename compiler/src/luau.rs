@@ -322,7 +322,7 @@ fn write_with(
         .structs
         .iter()
         .map(|s| {
-            if s.saved {
+            if s.saved || s.per_player {
                 reserved.insert(s.name.clone());
             }
             s.name.clone()
@@ -646,6 +646,12 @@ fn write_with(
         .any(|&e| matches!(program.expr(e).kind, TExprKind::ListRemove(..)))
     {
         w.lines(crate::runtime::LIST_REMOVE);
+    }
+    if used
+        .iter()
+        .any(|&e| matches!(program.expr(e).kind, TExprKind::Sort(..)))
+    {
+        w.lines(crate::runtime::SORT);
     }
     if used
         .iter()
@@ -1066,6 +1072,20 @@ fn write_with(
         for &s in &saved {
             w.saved(s, mine.contains(&s));
         }
+    }
+    let per_player: Vec<StructId> = (0..program.structs.len() as StructId)
+        .filter(|&s| program.structs[s as usize].per_player)
+        .collect();
+    if side == Side::Server && !per_player.is_empty() && !testing {
+        w.lines(crate::runtime::PER_PLAYER);
+        for &s in &per_player {
+            w.per_player(s);
+        }
+        if w.play {
+            // A test player's join and leave wait for these to be made and gone.
+            w.line("rivet_play.joined = rivet_joined");
+        }
+        w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
         w.lines(crate::runtime::CODEC);
@@ -2869,6 +2889,30 @@ impl Writer<'_> {
         self.at = outer;
     }
 
+    /// A player struct's registration: a fresh one, and the Luau keys a
+    /// reset sets again.
+    fn per_player(&mut self, s: StructId) {
+        let def = &self.p.structs[s as usize];
+        let name = self.saved_names[s as usize].clone();
+        let fresh = def.fresh.unwrap();
+        // The lines are the struct's, so a line map names it.
+        let outer = self.at;
+        self.at = self.rivet_line(fresh);
+        self.line(&format!("local {name} = rivet_per_player(function()"));
+        self.indent += 1;
+        let v = self.value(fresh);
+        self.line(&format!("return {}", v.text));
+        self.indent -= 1;
+        let keys: Vec<String> = self
+            .storage
+            .keys(self.p, s)
+            .iter()
+            .map(|k| format!("\"{k}\""))
+            .collect();
+        self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        self.at = outer;
+    }
+
     /// A client's copy of its player's saved struct, `Progress.mine`: its
     /// defaults until the server sends it, and the sets of what follows it.
     fn mine(&mut self, s: StructId) {
@@ -3468,7 +3512,9 @@ impl Writer<'_> {
                     | TExprKind::NewInstance(..)
                     | TExprKind::Push(..)
                     | TExprKind::Clear(_)
+                    | TExprKind::PlayerReset(_)
                     | TExprKind::Retain(..)
+                    | TExprKind::Sort(..)
                     | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
                     | TExprKind::SetAdd(..)
@@ -4312,7 +4358,9 @@ impl Writer<'_> {
             | TExprKind::Match { .. }
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
-            | TExprKind::Retain(..) => true,
+            | TExprKind::PlayerReset(_)
+            | TExprKind::Retain(..)
+            | TExprKind::Sort(..) => true,
             TExprKind::Closure { .. } => false,
             TExprKind::If {
                 cond,
@@ -6085,7 +6133,15 @@ impl Writer<'_> {
                 let v = self.value(*l);
                 self.line(&format!("table.clear({})", v.text));
             }
+            TExprKind::PlayerReset(sid) => {
+                let name = self.saved_names[*sid as usize].clone();
+                self.line(&format!("rivet_reset({name})"));
+            }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
+            TExprKind::Sort(l, before) => {
+                let vs = self.values(&[*l, *before]);
+                self.line(&format!("rivet_sort({}, {})", vs[0].text, vs[1].text));
+            }
             TExprKind::Show(shows) => {
                 let here: Vec<String> = shows
                     .iter()
@@ -7865,7 +7921,8 @@ impl Writer<'_> {
             | TExprKind::SetAdd(..)
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
-            | TExprKind::Retain(..) => {
+            | TExprKind::Retain(..)
+            | TExprKind::Sort(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
@@ -8104,6 +8161,18 @@ impl Writer<'_> {
                 let v = self.value(*player);
                 let name = &self.saved_names[*sid as usize];
                 Val::atom(format!("{name}.saves[{}]", v.text))
+            }
+            TExprKind::PlayerOf(sid, player) => {
+                let v = self.value(*player);
+                let name = &self.saved_names[*sid as usize];
+                Val::atom(format!("{name}.of[{}]", v.text))
+            }
+            TExprKind::PlayerAdded(sid) => {
+                Val::atom(format!("{}.added", self.saved_names[*sid as usize]))
+            }
+            TExprKind::PlayerReset(_) => {
+                self.expr_stmt(e, false);
+                Val::atom("nil".into())
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.saved_names[*sid as usize]))

@@ -449,7 +449,7 @@ pub struct Pat {
     pub span: Span,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Tree {
     pub exprs: Vec<Expr>,
     pub stmts: Vec<Stmt>,
