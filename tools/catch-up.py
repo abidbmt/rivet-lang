@@ -84,8 +84,9 @@ def settle(path):
     if path == "decisions.md":
         tmp = os.path.join(ROOT, ".git", "catch-up")
         os.makedirs(tmp, exist_ok=True)
+        # Main's side first: its entries were merged before this branch's.
         names = []
-        for n in (2, 1, 3):
+        for n in (3, 1, 2):
             f = os.path.join(tmp, f"decisions.{n}")
             with open(f, "wb") as w:
                 w.write(stage(n, path))
@@ -132,6 +133,7 @@ def move_late_decisions():
         keep.pop()
     open(path, "w", encoding="utf-8").write("\n".join(keep))
     now = datetime.datetime.now(datetime.timezone.utc)
+    os.makedirs(os.path.join(ROOT, "decisions"), exist_ok=True)
     names = []
     for i, (date, title, body) in enumerate(moved):
         while body and body[-1] == "":
