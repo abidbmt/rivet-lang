@@ -49,6 +49,9 @@ usage:
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
+  rivet logs <project> [<versions>]  the live prints and warnings of the same versions, each
+                                    kind once by its template, with how many, the latest
+                                    values and the Rivet line that writes it
   rivet assets <project> <place id>  upload each file an asset struct names with @file that
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
@@ -231,6 +234,13 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             .map(|r| print!("{r}")),
         ["errors", dir, n] => match n.parse() {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
+            _ => Err(USAGE.to_string()),
+        },
+        ["logs", dir] => rivet::project::game_of(Path::new(dir))
+            .and_then(|_| rivet::publish::logs(Path::new(dir), 3))
+            .map(|r| print!("{r}")),
+        ["logs", dir, n] => match n.parse() {
+            Ok(n) if n > 0 => rivet::publish::logs(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
         ["convert", from, to, flags @ ..] => convert(from, to, flags),

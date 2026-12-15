@@ -6,7 +6,7 @@
 //! functions are numbered; names matter only for messages and for the Luau
 //! writer's choice of names.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::source::Span;
 use crate::types::{Ty, TypeId, Types};
@@ -1205,6 +1205,11 @@ pub struct Program {
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
     pub exports: Vec<Export>,
+    /// Each string with values that a `print` or `warn` shows as written,
+    /// by its `Interp`, with each value's text as written between its
+    /// braces: on Roblox the line is structured, the template and the
+    /// values apart, with these as the keys (`runtime::LOGS`).
+    pub logged: HashMap<TExprId, Vec<String>>,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside

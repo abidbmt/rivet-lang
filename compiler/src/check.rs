@@ -13530,6 +13530,26 @@ impl<'a> Checker<'a> {
         }
         let mut arg = self.expr(args[0].value, None);
         let ty = self.p.expr(arg).ty;
+        if matches!(b, Builtin::Print | Builtin::Warn)
+            && let ExprKind::Interp(pieces) = &self.tree.expr(args[0].value).kind
+            && let TExprKind::Interp(typed) = &self.p.expr(arg).kind
+        {
+            // Each value's text, the key of a structured line on Roblox.
+            let keys: Vec<String> = pieces
+                .iter()
+                .filter_map(|p| match p {
+                    tree::Piece::Expr(e) => Some(self.text_of(*e)),
+                    tree::Piece::Text(_) => None,
+                })
+                .collect();
+            let values = typed
+                .iter()
+                .filter(|p| matches!(p, Piece::Value(_)))
+                .count();
+            if !keys.is_empty() && keys.len() == values {
+                self.p.logged.insert(arg, keys);
+            }
+        }
         if matches!(b, Builtin::Print | Builtin::Warn) && !self.plain_shown(ty) {
             if !self.showable(ty) {
                 let at = self.p.expr(arg).span;

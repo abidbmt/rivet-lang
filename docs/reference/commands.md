@@ -201,6 +201,10 @@ Makes each `@product` the game declares in the place's game through Open Cloud, 
 
 Lists the live errors of the last versions published from here, 3 unless given, from server and client logs, each Luau line named by the Rivet line it was built from.
 
+### `rivet logs <project> [<versions>]`
+
+Lists the live prints and warnings of the same versions, from the same logs: each kind once, by its template (a `print` or `warn` of a string with values keeps it on Roblox) or by its text, with how many, the latest values, and the Rivet line that writes it. Stops are left to `rivet errors`. See [live prints and warnings](../guides/shipping.md#live-prints-and-warnings-grouped).
+
 ### `rivet assets <project> <place id>`
 
 Uploads each sound and image an asset struct names with `@file` that isn't on Roblox yet, or whose file changed, through Open Cloud, as the owner of the place's game, and keeps each id in `assets.lock`. `rivet publish` does it first. The key needs the Assets permission, Read and Write. See [animations, sounds and images](../guides/assets.md#sounds-and-images-from-the-games-files).

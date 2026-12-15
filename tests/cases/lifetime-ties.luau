@@ -9,7 +9,7 @@ end
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 453 6 454 7 456 9 457 10 458 11 462 15 465 18 466 19 467 20 468 24 469 25 471 27 472 28 475 31 476 32 479 35 481 37 482 38 485 41 487 44 488 45 491 48 493 50 494 51 496 53 497 54 500 57 503 60 504 61 505 62 506 63 507 64 508 66 510 68 511 69 514 72 515 73 516 74 517 75 518 76 519 77 520 80 522 82 523 83 524 84 525 85 529 89 530 90 533 93 534 94 535 0", {"lifetime-ties.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 514 6 515 7 517 9 518 10 519 11 523 15 526 18 527 19 528 20 529 24 530 25 532 27 533 28 536 31 537 32 540 35 542 37 543 38 546 41 548 44 549 45 552 48 554 50 555 51 557 53 558 54 561 57 564 60 565 61 566 62 567 63 568 64 569 66 571 68 572 69 575 72 576 73 577 74 578 75 579 76 580 77 581 80 583 82 584 83 585 84 586 85 590 89 591 90 594 93 595 94 596 0", {"lifetime-ties.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -97,6 +97,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -115,7 +118,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -151,6 +162,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_tied = 0
@@ -455,7 +516,7 @@ local rang = rivet_event()
 
 	for i = 1, count do
 		life:Connect(rivet_thread("`on` at lifetime-ties.rivet:10", function()
-			print(`{count} tied: block {i} runs`)
+			rivet_logs:Output("{count} tied: block {i} runs", { count = count, i = i })
 		end, true))
 	end
 
@@ -485,7 +546,7 @@ end, true))
 rivet_life_end(outer)
 
 rivet_event_on(rang, "`on` at lifetime-ties.rivet:44", function(n: number)
-	print(`{n}: always`)
+	rivet_logs:Output("{n}: always", { n = n })
 end)
 
 local lives: {any} = {}
@@ -494,7 +555,7 @@ for i = 1, 6 do
 	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
 	rivet_event_on(rang, "`on` at lifetime-ties.rivet:53", function(n: number)
-		print(`{n}: handler {i}`)
+		rivet_logs:Output("{n}: handler {i}", { n = n, i = i })
 	end, life)
 
 	table.insert(lives, life)
@@ -508,7 +569,7 @@ rivet_fire(rang, 2)
 local late = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
 rivet_event_on(rang, "`on` at lifetime-ties.rivet:68", function(n: number)
-	print(`{n}: late`)
+	rivet_logs:Output("{n}: late", { n = n })
 end, late)
 
 rivet_life_end(lives[3] or rivet_past_end(lives, 3))
@@ -527,7 +588,7 @@ rivet_event_on(rang, "`on` at lifetime-ties.rivet:82", function(n: number)
 end)
 
 rivet_event_on(rang, "`on` at lifetime-ties.rivet:89", function(n: number)
-	print(`{n}: never at 5`)
+	rivet_logs:Output("{n}: never at 5", { n = n })
 end, skipped)
 
 rivet_fire(rang, 5)

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 348 6 349 8 352 7 359 11 360 13 363 12 370 39 371 40 374 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 409 6 410 8 413 7 420 11 421 13 424 12 431 39 432 40 435 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -146,6 +157,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
@@ -346,7 +407,7 @@ do
 end
 
 local function show_score(score: {any})
-	print(`{(Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name} sees wave {score.wave}`)
+	rivet_logs:Output("{Players.LocalPlayer!.Name} sees wave {score.wave}", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["score.wave"] = score.wave })
 end
 
 local remote_show_score_heard = rivet_thread("remote `show_score`", rivet_newest(function(...)
@@ -357,7 +418,7 @@ remote_show_score.OnClientEvent:Connect(remote_show_score_heard)
 remote_show_score_sure.OnClientEvent:Connect(remote_show_score_heard)
 
 local function show_names(names_: {any})
-	print(`{(Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name} sees {#names_} names`)
+	rivet_logs:Output("{Players.LocalPlayer!.Name} sees {names.len()} names", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["names.len()"] = #names_ })
 end
 
 local remote_show_names_heard = rivet_thread("remote `show_names`", rivet_newest(function(...)

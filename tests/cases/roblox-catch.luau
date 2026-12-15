@@ -5,6 +5,56 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
+end
+
 local rivet_err = table.freeze({})
 
 local function rivet_result_eq(a: any, b: any): boolean
@@ -51,7 +101,7 @@ local function load(key: string)
 		return 1
 	else
 		local message = _6[2]
-		warn("not loaded: " .. message)
+		rivet_logs:Warn("not loaded: {message}", { message = message })
 		return 0
 	end
 end
@@ -74,7 +124,7 @@ if not (type(bad) == "table" and bad[1] == rivet_err) then
 	print("decoded")
 else
 	local message = bad[2]
-	print(`failed: {string.len(message) > 0}`)
+	rivet_logs:Output("failed: {string.len(message) > 0}", { ["string.len(message) > 0"] = tostring(string.len(message) > 0) })
 end
 
 local _9, _10, _11 = pcall(model.GetBoundingBox, model)
@@ -84,7 +134,7 @@ if not (type(size) == "table" and size[1] == rivet_err) then
 	local frame_extent = size
 	local frame: CFrame = frame_extent[1]
 	local extent: vector = frame_extent[2]
-	print(`box {extent.X}`)
+	rivet_logs:Output("box {extent.X}", { ["extent.X"] = extent.X })
 else
 	local message = size[2]
 	print(message)
