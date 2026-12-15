@@ -21,7 +21,7 @@ So the fix is **less method**, not a better one.
 
 The whole method. It stays short and plain. A new rule has to earn its place, and clear wording matters more than a word count.
 
-1. **One goal at a time: the next game you can play.** A small game is a few hundred lines of Rivet, built into a place file you open in Studio. One large game, the size of a real one, grows beside them and takes every form (step 22).
+1. **One goal at a time: the next game you can play.** A small game is a few hundred lines of Rivet, built into a place file you open in Studio. Large games, each the size of a real one and each a different kind of game, grow beside them and take every form whose job they do (step 22).
 2. **Claude makes the small choices** and writes each as one entry, a file of its own in `decisions/`. No branches, pages, pick notes, reviews or look-backs.
 3. **Two ways only when Claude is truly unsure**, and both fit in an afternoon. The same thread tries both and writes one line on the result.
 4. **One cheat sheet, `language.md`.** Every form of Rivet as short code. Any change to how code looks changes this file. Nothing changes the look of Rivet without showing up here.
@@ -304,7 +304,7 @@ Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
 
 **7. The whole game.** Game 8, Beacons, grown into the round-based team game above: more weapons and abilities, many projectiles, the full screens, and a purchase with Robux. A few thousand lines, in many files. Done when: two test players on opposite teams play a whole match on real Roblox, and a test purchase gives its item exactly once. **Done 14 December** (PR 39): `examples/beacons`, with four weapons, four abilities, relays, turrets, a lobby, a board, a shop and a Robux coin pack; a whole match and a purchase pass on real Roblox (`tests/roblox/run.py beacons`).
 
-Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down. They are where new ideas come from. What one adds also lands in the large game (step 22), and is condensed after every five games ("Ideas first, then condensed", below).
+Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down. They are where new ideas come from. What one adds also lands in every large game that does its job (step 22), and is condensed after every five games ("Ideas first, then condensed", below).
 
 **Track 2, working in Rivet day to day**
 
@@ -351,14 +351,14 @@ Each game meets a pain and may add a form for it, judged on its own. That is how
 
 The questions say where to look, never what to do. Nothing is condensed by force, and nothing is kept by default:
 
-- **Both answers need the same proof.** Two forms are merged only when they are one idea and the merged form reads at least as well in every game that uses either. Two forms a question flagged stay apart only when the game code shows why. Either way, the pass shows that game code, the large game's first, beside how it would read the other way. A line of why alone is not enough.
+- **Both answers need the same proof.** Two forms are merged only when they are one idea and the merged form reads at least as well in every game that uses either. Two forms a question flagged stay apart only when the game code shows why. Either way, the pass shows that game code, the large games' first, beside how it would read the other way. A line of why alone is not enough.
 - **What a reader has to learn is a cost.** Each form is one more thing to learn before a game reads easily, and the sheet asks that Rivet's own forms never get in the way day to day. It is weighed beside how each game reads, and never wins alone.
 - **A form no game uses comes out** of the language and language.md until a game needs it. Its decision says what it was, and git keeps the code, so bringing it back is cheap. Step 20's standard parts are exempt: every language ships them.
-- **Every pass looks at the whole language,** not only what came since the last. What an earlier pass kept is evidence, never a lock: the large game may show what small games could not.
+- **Every pass looks at the whole language,** not only what came since the last. What an earlier pass kept is evidence, never a lock: the large games may show what small games could not.
 
 A pass may change nothing, as long as every keep is shown on game code.
 
-Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form has been looked at beside all the others on the large game's code, you get one note with every change as before and after, and every test passes. The first two passes, on 15 December, changed four small things and merged no two forms: they wrote a line of why for each keep, the second looked only at what was new, and both had only small games to look at. The third pass comes after steps 22 and 23.
+Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form has been looked at beside all the others on the large games' code, you get one note with every change as before and after, and every test passes. The first two passes, on 15 December, changed four small things and merged no two forms: they wrote a line of why for each keep, the second looked only at what was new, and both had only small games to look at. The third pass comes after steps 22 and 23.
 
 ### So the map never runs out
 
@@ -395,13 +395,26 @@ Seven steps, each a thread, side by side where their files allow. Inside a step,
 
 **21. Move to Rivet, and try it.** Luau converted to Rivet, Luau code requiring Rivet's with its types, packages updated and listed when out of date, Rivet packages published for others, a REPL, code changed while a playtest runs, `rivet bench`, screens seen without playing, `rivet fix` when a form changes, and roblox-ts packages from npm. Done when: a Luau game from the collection converts to Rivet that builds and plays as before.
 
-## The part after that: one large game
+## The part after that: large games of every kind
 
 Written 15 December. Rivet's games are about 800 lines each, and the largest, Beacons, is 2,546. The 21 Luau games in the collection average about 13,000. The rarer forms never meet: entity structs, trades, products, value structs and `defer` are each in one game, and no game has two of them. A small game shows a form where it helps, on its own. It can't show how the forms work together, or what a game of real size asks of the language and the tools. The sheet asks for both: code that keeps working as the game grows, and no form that gets in the way day to day.
 
-**22. The large game.** A real game from the collection, under a license, about the size of the collection's games, ported whole with `rivet convert` and then rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. If no licensed game in the collection is that size, Beacons grows to it instead. From then on, every form a small game adds lands in the large game too, in the same pull request or the next. Its compile time, `rivet check` time and the editor's response on it are measured beside its speed. Done when: it builds into its places, plays as the original does on real Roblox, its tests pass, and no Luau is left in it that Rivet can write.
+One large game isn't enough either. You, 15 December: "Vesteria is something completely different from a high fidelity flight simulator and that is also completely different from a shooter." Each kind of game leans on different parts of Rivet: where its state lives, what runs every frame, how much it saves, how it is split into files.
 
-**23. Blocks that let forms leave the compiler.** The second condensing pass found why forms pile up: `entered`, `players` and `Players.entered` are the compiler's because Rivet code can't add to Roblox's classes, and `every` and `trade` because only the compiler can check `until` and "can't wait". Rust gives a library the same power through building blocks: `impl` for a type it doesn't own, lifetimes, and traits such as `Send`. Build Rivet's: `impl` for Roblox's classes, and a way for Rivet code to say "lasts until" and "can't wait". Then each form they let leave moves into the framework, where it reads as well in the large game. Done when: each of those forms is the framework's, or the large game's code shows why it stays.
+**22. The large games.** Several, each the size of a real game, each a different genre, built on a different architecture. Where the collection has a licensed game of that kind, it is ported whole with `rivet convert` and rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. Where none exists, Claude writes one, and its list of features is written first, from what real games of its kind do, before any Rivet, so the game isn't picked to fit the forms. The first set, each its own thread:
+
+| Game | Kind | Leans on | From |
+|---|---|---|---|
+| Vesteria | Fantasy MMORPG | saved data, many systems and files, screens | ported, Apache-2.0, about 54,000 lines |
+| Traitor! | Round-based hidden roles, after Trouble in Terrorist Town, six modes | rounds, teams, remotes, native code | ported, MPL-2.0, about 39,000 lines |
+| Zombie Strike | Co-op shooter against zombies | enemies on a step, a store and screens built on it | ported, MPL-2.0, about 37,000 lines |
+| Miner's Haven | Tycoon | placing on a grid, saved layouts | ported, Apache-2.0, about 19,000 lines |
+| A flight simulator | High fidelity: flight model, instruments, joysticks | physics and arithmetic every frame on the client, what the server trusts | written |
+| A real-time strategy game | Thousands of units fighting | entities by the thousand, pathfinding, sending many units' state | written |
+
+A new form lands in every large game that does its job, in the same pull request or the next. Each large game's compile time, `rivet check` time and the editor's response on it are measured beside its speed. Done when, for each: it builds into its places, plays as the original does (or as its feature list says) on real Roblox, its tests pass, and no Luau is left in it that Rivet can write. A kind of game none of them covers can join the list later, with the reason.
+
+**23. Blocks that let forms leave the compiler.** The second condensing pass found why forms pile up: `entered`, `players` and `Players.entered` are the compiler's because Rivet code can't add to Roblox's classes, and `every` and `trade` because only the compiler can check `until` and "can't wait". Rust gives a library the same power through building blocks: `impl` for a type it doesn't own, lifetimes, and traits such as `Send`. Build Rivet's: `impl` for Roblox's classes, and a way for Rivet code to say "lasts until" and "can't wait". Then each form they let leave moves into the framework, where it reads as well in the large games. Done when: each of those forms is the framework's, or the large games' code shows why it stays.
 
 ## Rivet's own framework and tools
 
