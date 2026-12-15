@@ -84,6 +84,11 @@ middle of the fight with 120 shots a second:
 
 Of those 2,639: tracers 1,675, the team view 360, trucks 164, the points 120, squads 117.
 
+On real Roblox the same test can't yet run whole: a Luau execution task's data store budget is
+the server's own, which test players don't raise as real ones do, so 200 saves loading at once
+are throttled and only 179 of the 200 were in after the task's 4 minutes (2026-12-15, Roblox
+0.751). The server's work a frame there waits for test players whose saves can be left out.
+
 ## Pains it answers
 
 By number from plan.md's list: 11 and 16 (every remote's values checked, limits), 13 (state
