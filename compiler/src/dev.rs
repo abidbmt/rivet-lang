@@ -166,8 +166,8 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     // Looked at before the first build, so a save during it is not missed.
     let mut seen = snapshot(dir);
     let (text, outcome) = step(dir, level);
-    let _ = write!(stdout, "{text}");
     send(&server, dir, &outcome);
+    let _ = write!(stdout, "{text}");
     if outcome.is_ok() {
         let _ = write!(stdout, "{}", tests(dir, level, luau));
     }
@@ -223,9 +223,10 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
         }
         seen = settled;
         let (text, outcome) = step(dir, level);
+        // The build is the plugin's before the line saying so is printed.
+        send(&server, dir, &outcome);
         let _ = write!(stdout, "\n{text}");
         let _ = stdout.flush();
-        send(&server, dir, &outcome);
         if outcome.is_ok() {
             let _ = write!(stdout, "{}", tests(dir, level, luau));
         }
