@@ -1,0 +1,20 @@
+pub asset struct Heavy: Moves {
+    @id(616168032)
+    walk: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+pub struct Countdown: Iterator {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+
+        self.left -= 1
+        self.left + 1
+    }
+}

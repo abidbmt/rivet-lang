@@ -15,6 +15,9 @@ pub struct Diagnostic {
     /// The edits that make the fix `help` names, when it names one edit:
     /// the editor offers each as a quick fix.
     fixes: Vec<Fix>,
+    /// Whether it marks a form Rivet changed, whose first fix writes the
+    /// form that replaced it: `rivet fix` makes that fix (`crate::fix`).
+    old_form: bool,
 }
 
 /// One fix a diagnostic offers, as edits to the file. Those that need the
@@ -39,13 +42,22 @@ pub enum Fix {
     Unname(Span),
     /// Add `use <name>` above the file's first line of code.
     Use(String),
+    /// Say the struct whose name is at `name` is `what` too: `: what`
+    /// after its name, or `+ what` after the traits it already names.
+    Is {
+        title: String,
+        name: Span,
+        what: String,
+    },
 }
 
 impl Fix {
     /// What the editor's menu says.
     pub fn title(&self) -> String {
         match self {
-            Fix::Replace { title, .. } | Fix::RemoveLine { title, .. } => title.clone(),
+            Fix::Replace { title, .. } | Fix::RemoveLine { title, .. } | Fix::Is { title, .. } => {
+                title.clone()
+            }
             Fix::Arms(pats) => match pats.as_slice() {
                 [one] => format!("Add `{one} => ...`"),
                 _ => format!("Add the {} missing arms", pats.len()),
@@ -64,6 +76,7 @@ impl Diagnostic {
             help: None,
             lint: None,
             fixes: Vec::new(),
+            old_form: false,
         }
     }
 
@@ -102,6 +115,21 @@ impl Diagnostic {
     /// The fixes the editor offers, the first the one `help` names.
     pub fn fixes(&self) -> &[Fix] {
         &self.fixes
+    }
+
+    /// An error for a form Rivet changed, with the fix that writes the form
+    /// that replaced it: the editor offers it first, and `rivet fix` makes
+    /// it in every file of a game.
+    pub fn old_form(mut self, fix: Fix) -> Diagnostic {
+        self.fixes.insert(0, fix);
+        self.old_form = true;
+        self
+    }
+
+    /// The fix that writes an old form as Rivet writes it now, if this
+    /// marks one.
+    pub fn new_form(&self) -> Option<&Fix> {
+        self.fixes.first().filter(|_| self.old_form)
     }
 
     /// `help: did you mean `near`?`, with the fix that writes `near` in

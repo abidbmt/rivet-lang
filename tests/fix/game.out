@@ -1,0 +1,5 @@
+game/main.rivet:7:11: Write `on Garden.added`
+game/main.rivet:30:22: Write `coin_pack.buy()`
+game/moves.rivet:1:23: Say `asset struct Heavy: Moves`
+game/moves.rivet:9:21: Say `struct Countdown: Iterator`
+rewrote 4 old forms in 2 files
