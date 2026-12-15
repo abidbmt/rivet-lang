@@ -5,4 +5,5 @@ One file for each large game of plan.md's step 22, written before its Rivet: wha
 | File | Kind | Read at |
 |---|---|---|
 | [miners-haven.md](miners-haven.md) | Automation and building: Miner's Haven's own code, Factorio's developer blog, Industrialist; the port's feature list | Miner's Haven at `d5c8b41`, 2026-12-15 |
+| [vesteria.md](vesteria.md) | MMO and RPG: Vesteria's code and its makers' posts (25 remotes called and never made, a start order that does nothing, six years of dupes), WoW, RuneScape, Fallout 76, Kingdom Come, SWTOR | Vesteria at `d99de18`, 2026-12-15 |
 | [zombie-strike.md](zombie-strike.md) | Survival and co-op: Zombie Strike's 170 fix commits, Zombie Uprising, Left 4 Dead, Helldivers 2, Deep Rock Galactic; the port's feature list | Zombie Strike at `9a3497e`, 2026-12-15 |
