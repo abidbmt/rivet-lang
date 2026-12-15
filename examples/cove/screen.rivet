@@ -86,7 +86,7 @@ client {
             Size: UDim2(0, 200, 0, 110),
             BackgroundTransparency: 1,
         ) {
-            for (i, find) in Find.all().enumerate() {
+            for (i, find) in Find.cases.enumerate() {
                 journal_row(find, i)
             }
         }

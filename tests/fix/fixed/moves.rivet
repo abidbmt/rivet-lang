@@ -18,3 +18,9 @@ pub struct Countdown: Iterator {
         self.left + 1
     }
 }
+
+pub enum Step {
+    Walk
+    Run
+    Leap
+}

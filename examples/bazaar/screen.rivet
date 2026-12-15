@@ -82,7 +82,7 @@ client {
         ) {
             UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Padding: UDim(0, 10))
 
-            for gem in Gem.all() {
+            for gem in Gem.cases {
                 gem_box(gem)
             }
         }

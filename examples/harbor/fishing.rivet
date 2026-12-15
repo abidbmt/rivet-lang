@@ -35,7 +35,7 @@ fn reel(player: Player, angler: Angler, line: Line) {
         return
     }
 
-    let fish = pick(Fish.all(), |f| f.chance(angler.rod), math.random()) ?? .Sardine
+    let fish = pick(Fish.cases, |f| f.chance(angler.rod), math.random()) ?? .Sardine
     let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
     angler.bucket.push(caught)
     angler.caught[fish] += 1
