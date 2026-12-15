@@ -75,6 +75,16 @@ jobs:
         working-directory: compiler
         run: cargo build
 
+      # For `rivet debug`, which runs the game's tests.
+      - name: Keep Luau between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
       - name: Node 22
         uses: actions/setup-node@v4
         with:
