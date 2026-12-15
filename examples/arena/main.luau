@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 896 179 900 0 903 162 913 25 914 26 915 27 916 28 922 30 926 39 927 40 929 42 933 43 940 44 943 45 947 49 949 42 953 52 954 42 956 57 957 58 959 60 960 61 966 63 967 64 971 68 976 69 977 68 979 72 980 73 986 74 987 73 989 82 991 103 992 109 993 110 994 109 995 111 996 109 997 112 998 109 999 103 1001 117 1002 118 1003 119 1004 118 1005 120 1006 118 1007 121 1008 118 1009 122 1010 118 1011 117 1013 127 1015 128 1016 129 1017 130 1018 131 1019 132 1020 133 1021 134 1022 135 1023 127 1025 138 1026 139 1028 141 1030 142 1031 143 1032 144 1033 146 1034 147 1035 148 1036 149 1037 141 1040 153 1042 154 1043 155 1044 156 1045 157 1046 153 1048 161 1049 162 1054 163 1056 164 1057 165 1058 166 1059 167 1060 168 1061 169 1062 163 1066 162 1069 174 1070 175 1071 176 1073 179 1083 180 1096 202 1098 204 1099 205 1105 206 1106 207 1108 209 1109 210 1112 213 1113 210 1115 216 1116 217 1118 219 1119 220 1122 221 1126 225 1127 226 1130 227 1134 236 1135 227 1137 239 1138 240 1141 241 1144 244 1146 246 1147 247 1150 250 1156 251 1162 252 1164 253 1167 256 1168 257 1169 258 1170 259 1171 260 1172 261 1173 262 1174 263 1175 264 1176 265 1177 266 1178 267 1180 270 1181 271 1185 276 1186 277 1188 279 1189 280 1190 281 1191 282 1192 283 1193 284 1194 285 1195 288 1196 289 1197 290 1198 291 1199 292 1200 293 1202 296 1209 297 1214 298 1215 299 1216 300 1219 303 1220 304 1223 307 1224 308 1225 309 1226 310 1229 313 1231 314 1233 316 1234 317 1237 320 1243 321 1244 322 1245 324 1248 325 1249 326 1251 328 1252 329 1257 335 1258 336 1259 337 1260 338 1263 341 1264 342 1265 343 1267 345 1268 346 1272 350 1290 362 1292 364 1293 365 1295 367 1296 368 1297 369 1300 372 1302 374 1303 375 1307 379 1310 382 1311 383 1312 384 1314 386 1315 387 1318 390 1320 392 1321 393 1322 394 1323 395 1324 396 1325 397 1326 398 1327 399 1328 400 1329 401 1330 402 1331 405 1334 414 1335 415 1337 416 1340 419 1368 421 1374 422 1380 423 1381 425 1384 426 1387 429 1388 430 1393 432 1394 433 1396 434 1398 435 1402 420 1405 439 1406 440 1408 442 1409 443 1411 444 1413 446 1414 447 1417 448 1420 451 1421 452 1422 453 1423 454 1424 455 1428 459 1429 460 1433 464 1451 467 1452 468 1453 469 1454 470 1455 471 1458 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 917 179 921 0 924 162 934 24 936 28 937 29 938 30 944 32 948 41 949 42 951 44 955 45 962 46 965 47 969 51 971 44 975 54 976 44 978 59 979 60 980 61 982 63 983 64 989 65 991 67 992 68 993 69 997 73 1002 74 1003 73 1005 82 1007 103 1008 109 1009 110 1010 109 1011 111 1012 109 1013 112 1014 109 1015 103 1017 117 1018 118 1019 119 1020 118 1021 120 1022 118 1023 121 1024 118 1025 122 1026 118 1027 117 1029 127 1031 128 1032 129 1033 130 1034 131 1035 132 1036 133 1037 134 1038 135 1039 127 1041 138 1042 139 1044 141 1046 142 1047 143 1048 144 1049 146 1050 147 1051 148 1052 149 1053 141 1056 153 1058 154 1059 155 1060 156 1061 157 1062 153 1064 161 1065 162 1070 163 1072 164 1073 165 1074 166 1075 167 1076 168 1077 169 1078 163 1082 162 1085 174 1086 175 1087 176 1089 179 1099 180 1112 202 1114 204 1115 205 1121 206 1122 207 1124 209 1125 210 1128 213 1129 210 1131 216 1132 217 1134 219 1135 220 1138 221 1142 225 1143 226 1146 227 1150 236 1151 227 1153 239 1154 240 1157 241 1160 244 1162 246 1163 247 1166 250 1172 251 1178 252 1180 253 1183 256 1184 257 1185 258 1186 259 1187 260 1188 261 1189 262 1190 263 1191 264 1192 265 1193 266 1194 267 1196 270 1197 271 1201 276 1202 277 1204 279 1205 280 1206 281 1207 282 1208 283 1209 284 1210 285 1211 288 1212 289 1213 290 1214 291 1215 292 1216 293 1218 296 1225 297 1230 298 1231 299 1232 300 1235 303 1236 304 1239 307 1240 308 1241 309 1242 310 1245 313 1247 314 1249 316 1250 317 1253 320 1259 321 1260 322 1261 324 1264 325 1265 326 1267 328 1268 329 1273 335 1274 336 1275 337 1276 338 1279 341 1280 342 1281 343 1283 345 1284 346 1288 350 1306 362 1308 364 1309 365 1311 367 1312 368 1313 369 1316 372 1318 374 1319 375 1323 379 1326 382 1327 383 1328 384 1330 386 1331 387 1334 390 1336 392 1337 393 1338 394 1339 395 1340 396 1341 397 1342 398 1343 399 1344 400 1345 401 1346 402 1347 405 1350 414 1351 415 1353 416 1356 419 1384 421 1390 422 1396 423 1397 425 1400 426 1403 429 1404 430 1409 432 1410 433 1412 434 1414 435 1418 420 1421 439 1422 440 1424 442 1425 443 1427 444 1429 446 1430 447 1433 448 1436 451 1437 452 1438 453 1439 454 1440 455 1444 459 1445 460 1449 464 1467 467 1468 468 1469 469 1470 470 1471 471 1474 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -602,6 +602,27 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+
+local function rivet_is_Character(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("Model") then
+		return nil, nil, nil
+	end
+
+	local c1 = x:FindFirstChild("Humanoid")
+
+	if c1 == nil or not c1:IsA("Humanoid") then
+		return nil, nil, nil
+	end
+
+	local c2 = x:FindFirstChild("HumanoidRootPart")
+
+	if c2 == nil or not c2:IsA("BasePart") then
+		return nil, nil, nil
+	end
+
+	return x, c1, c2
+end
+
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
@@ -898,7 +919,7 @@ local Fighter = rivet_per_player(function()
 end, { "kills", "ready" })
 
 rivet_per_player_start()
-local player_of, distance
+local player_of
 
 local function rivet_show_Ability(value: number)
 	if value == 0 then
@@ -910,8 +931,9 @@ local function rivet_show_Ability(value: number)
 	end
 end
 
+local params: RaycastParams = RaycastParams.new()
+
 local function ray(from: vector, to: vector, except: {any})
-	local params: RaycastParams = RaycastParams.new()
 	params.ExcludeInstances = except
 	local found: RaycastResult = workspace:Raycast(from, to - from, params)
 
@@ -955,35 +977,29 @@ end
 
 @native local function players_near(at: vector, reach: number, except: {any})
 	local near: {any} = {}
+	local away: {any} = {}
 
 	for _, player in rivet_playing() do
-		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+		local body, _1, _2 = rivet_is_Character(player.Character, false)
 
 		if body == nil then
 			continue
 		end
 
-		if rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) <= reach and not (table.find(except, player) ~= nil) then
+		local distance: number = vector.magnitude(_2.Position - at)
+
+		if distance <= reach and _1.Health > 0 and not (table.find(except, player) ~= nil) then
 			table.insert(near, player)
+			away[player] = distance
 		end
 	end
 
-	local function _1(a, b)
-		return distance(a, at) < distance(b, at)
+	local function _3(a, b)
+		return (away[a] or error("`away[a]` is nil")) < (away[b] or error("`away[b]` is nil"))
 	end
 
-	rivet_sort(near, _1)
+	rivet_sort(near, _3)
 	return near
-end
-
-function distance(player, at: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if body == nil then
-		return math.huge
-	end
-
-	return vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at)
 end
 
 local DUMMY_SPOTS: {any} = {Vector3.new(24, 1, 0), Vector3.new(-24, 1, 0), Vector3.new(0, 1, 24), Vector3.new(0, 1, -24)}
@@ -1011,38 +1027,38 @@ local function ability_named(name: string)
 end
 
 do
-	local _2 = Instance.new("Part")
-	_2.Name = "Arena"
-	_2.Shape = Enum.PartType.Cylinder
-	_2.Size = Vector3.new(1, 120, 120)
-	_2.CFrame = CFrame.new(Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	_2.Color = Color3.fromRGB(90, 90, 110)
-	_2.Material = Enum.Material.Slate
-	_2.Anchored = true
-	_2.Parent = workspace
+	local _4 = Instance.new("Part")
+	_4.Name = "Arena"
+	_4.Shape = Enum.PartType.Cylinder
+	_4.Size = Vector3.new(1, 120, 120)
+	_4.CFrame = CFrame.new(Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	_4.Color = Color3.fromRGB(90, 90, 110)
+	_4.Material = Enum.Material.Slate
+	_4.Anchored = true
+	_4.Parent = workspace
 end
 
 for i = 1, 24 do
 	local angle: number = i * math.pi / 12
 
 	do
-		local _3 = Instance.new("Part")
-		_3.Name = "Wall"
-		_3.Size = Vector3.new(2, 6, 60 * math.pi / 12 + 1)
-		_3.CFrame = CFrame.new(Vector3.new(math.cos(angle) * 60, 4, math.sin(angle) * 60)) * CFrame.Angles(0, -angle, 0)
-		_3.Color = Color3.fromRGB(60, 60, 75)
-		_3.Material = Enum.Material.Brick
-		_3.Anchored = true
-		_3.Parent = workspace
+		local _5 = Instance.new("Part")
+		_5.Name = "Wall"
+		_5.Size = Vector3.new(2, 6, 60 * math.pi / 12 + 1)
+		_5.CFrame = CFrame.new(Vector3.new(math.cos(angle) * 60, 4, math.sin(angle) * 60)) * CFrame.Angles(0, -angle, 0)
+		_5.Color = Color3.fromRGB(60, 60, 75)
+		_5.Material = Enum.Material.Brick
+		_5.Anchored = true
+		_5.Parent = workspace
 	end
 end
 
 do
-	local _4 = Instance.new("SpawnLocation")
-	_4.Size = Vector3.new(8, 1, 8)
-	_4.Position = Vector3.new(0, 1.5, 0)
-	_4.Anchored = true
-	_4.Parent = workspace
+	local _6 = Instance.new("SpawnLocation")
+	_6.Size = Vector3.new(8, 1, 8)
+	_6.Position = Vector3.new(0, 1.5, 0)
+	_6.Anchored = true
+	_6.Parent = workspace
 end
 
 local function give(ability: number, handle: Color3)
@@ -1052,14 +1068,14 @@ local function give(ability: number, handle: Color3)
 
 	do
 		do
-			local _5 = Instance.new("Part")
-			_5.Name = "Handle"
-			_5.Size = Vector3.new(0.6, 0.6, 2)
-			_5.Color = handle
-			_5.Material = Enum.Material.Neon
-			_5.CanCollide = false
-			_5.Massless = true
-			_5.Parent = tool_
+			local _7 = Instance.new("Part")
+			_7.Name = "Handle"
+			_7.Size = Vector3.new(0.6, 0.6, 2)
+			_7.Color = handle
+			_7.Material = Enum.Material.Neon
+			_7.CanCollide = false
+			_7.Massless = true
+			_7.Parent = tool_
 		end
 	end
 
@@ -1074,36 +1090,36 @@ Fighter.added:Connect(rivet_thread("`on` at main.rivet:104", function(rivet_play
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _6 = Instance.new("Folder")
-		_6.Name = "leaderstats"
-		_6.Parent = rivet_player
-		rivet_board = _6
+		local _8 = Instance.new("Folder")
+		_8.Name = "leaderstats"
+		_8.Parent = rivet_player
+		rivet_board = _8
 	end
 
 	do
-		local _7 = Instance.new("IntValue")
-		_7.Name = "Kills"
+		local _9 = Instance.new("IntValue")
+		_9.Name = "Kills"
 
-		local function _8()
-			_7.Value = rivet_it.kills
+		local function _10()
+			_9.Value = rivet_it.kills
 		end
 
-		rivet_follow(_7, _8, rivet_shows[3])
-		_7.Parent = rivet_board
+		rivet_follow(_9, _10, rivet_shows[3])
+		_9.Parent = rivet_board
 	end
 end, true))
 
 local dummies: {any} = {}
 
 @native local function body_of(player)
-	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
+	local character, _11, _12 = rivet_is_Character(player.Character, false)
 
 	if character == nil then
 		return nil
 	end
 
-	local humanoid = rivet_child_sure(character, "Humanoid")
-	local root = rivet_child_sure(character, "HumanoidRootPart")
+	local humanoid = _11
+	local root = _12
 
 	if humanoid.Health <= 0 then
 		return nil
@@ -1200,10 +1216,10 @@ end
 	head.Parent = model
 
 	do
-		local _9 = Instance.new("WeldConstraint")
-		_9.Part0 = root
-		_9.Part1 = head
-		_9.Parent = root
+		local _13 = Instance.new("WeldConstraint")
+		_13.Part0 = root
+		_13.Part1 = head
+		_13.Parent = root
 	end
 
 	local humanoid = Instance.new("Humanoid")
@@ -1270,19 +1286,19 @@ end
 	end
 
 	do
-		local _10 = 0
+		local _14 = 0
 
-		for _11 = 1, #dummies do
-			local dummy = dummies[_11]
+		for _15 = 1, #dummies do
+			local dummy = dummies[_15]
 
 			if dummy.humanoid.Health > 0 then
-				_10 += 1
-				dummies[_10] = dummy
+				_14 += 1
+				dummies[_14] = dummy
 			end
 		end
 
-		for _11 = #dummies, _10 + 1, -1 do
-			dummies[_11] = nil
+		for _15 = #dummies, _14 + 1, -1 do
+			dummies[_15] = nil
 		end
 	end
 end
@@ -1385,10 +1401,10 @@ local function cast(player, rivet_b)
 	end
 
 	fighter_ready[ability] = now + Ability_cooldown(ability)
-	local _12 = buffer.create(9)
-	buffer.writeu8(_12, 0, ability)
-	buffer.writef64(_12, 1, Ability_cooldown(ability))
-	remote_cooled:FireClient(player, _12)
+	local _16 = buffer.create(9)
+	buffer.writeu8(_16, 0, ability)
+	buffer.writef64(_16, 1, Ability_cooldown(ability))
+	remote_cooled:FireClient(player, _16)
 
 	if ability == 0 then
 		swing(player, body)
@@ -1431,19 +1447,19 @@ rivet_said[1] = {"cast", rivet_unpack.cast, {"Sword", "Fireball", "Heal"}, "v"}
 	end
 
 	do
-		local _13 = 0
+		local _17 = 0
 
-		for _14 = 1, #fireballs do
-			local ball = fireballs[_14]
+		for _18 = 1, #fireballs do
+			local ball = fireballs[_18]
 
 			if now < ball.ends then
-				_13 += 1
-				fireballs[_13] = ball
+				_17 += 1
+				fireballs[_17] = ball
 			end
 		end
 
-		for _14 = #fireballs, _13 + 1, -1 do
-			fireballs[_14] = nil
+		for _18 = #fireballs, _17 + 1, -1 do
+			fireballs[_18] = nil
 		end
 	end
 end

@@ -1,0 +1,3 @@
+ok    a child swapped by a call between two reads is read again
+ok    a model without its children is no body
+2 tests: 2 passed, 0 failed

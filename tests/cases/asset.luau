@@ -36,6 +36,20 @@ end
 local rivet_kids_Animate__walk = {"StringValue", "WalkAnim", "Animation"}
 local rivet_kids_Animate = {"LocalScript", "walk", rivet_kids_Animate__walk}
 
+local function rivet_is_Animate(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("LocalScript") then
+		return nil, nil
+	end
+
+	local c1 = x:FindFirstChild("walk")
+
+	if rivet_as_kids(c1, rivet_kids_Animate__walk) == nil then
+		return nil, nil
+	end
+
+	return x, c1
+end
+
 local function rivet_template(item: any): Instance
 	local t = item.template
 
@@ -202,21 +216,21 @@ local function rig(name: string)
 end
 
 local function walk_of(body)
-	local moves = rivet_as_kids(body:FindFirstChild("Animate"), rivet_kids_Animate)
+	local moves, _3 = rivet_is_Animate(body:FindFirstChild("Animate"))
 
 	if moves == nil then
 		return "none"
 	end
 
-	local _4 = rivet_child_sure(rivet_child_sure(moves, "walk"), "WalkAnim").AnimationId
-	if type(_4) ~= "string" then _4 = nil end
-	local _3 = _4
+	local _5 = rivet_child_sure(_3, "WalkAnim").AnimationId
+	if type(_5) ~= "string" then _5 = nil end
+	local _4 = _5
 
-	if _3 == nil then
-		_3 = "none"
+	if _4 == nil then
+		_4 = "none"
 	end
 
-	return _3
+	return _4
 end
 
 local function chop(body)
