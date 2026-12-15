@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 348 6 349 8 367 7 374 11 375 13 393 12 400 39 401 40 404 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 348 6 349 8 352 7 359 11 360 13 363 12 370 39 371 40 374 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -346,22 +346,7 @@ do
 end
 
 local function show_score(score: {any})
-	local _2
-	local it = Players.LocalPlayer
-
-	if it ~= nil then
-		_2 = it.Name
-	else
-		_2 = nil
-	end
-
-	local _1 = _2
-
-	if _1 == nil then
-		_1 = ""
-	end
-
-	print(`{_1} sees wave {score.wave}`)
+	print(`{(Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name} sees wave {score.wave}`)
 end
 
 local remote_show_score_heard = rivet_thread("remote `show_score`", rivet_newest(function(...)
@@ -372,22 +357,7 @@ remote_show_score.OnClientEvent:Connect(remote_show_score_heard)
 remote_show_score_sure.OnClientEvent:Connect(remote_show_score_heard)
 
 local function show_names(names_: {any})
-	local _4
-	local it_ = Players.LocalPlayer
-
-	if it_ ~= nil then
-		_4 = it_.Name
-	else
-		_4 = nil
-	end
-
-	local _3 = _4
-
-	if _3 == nil then
-		_3 = ""
-	end
-
-	print(`{_3} sees {#names_} names`)
+	print(`{(Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name} sees {#names_} names`)
 end
 
 local remote_show_names_heard = rivet_thread("remote `show_names`", rivet_newest(function(...)

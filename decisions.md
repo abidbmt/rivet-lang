@@ -3607,6 +3607,55 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            `rivet new`'s to write (step 16).
   undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes
 
+2026-12-15  The ports, the cases and the bench harnesses in the guide's forms; a port keeps what its original prints
+  before:  pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               for e in playerData[player]?.equipment ?? [] {
+                   if e.position == position {
+                       return e
+                   }
+               }
+
+               nil
+           }
+
+           manifest.health.Value = manifest.health.Value - damageData.damage
+
+           if animationName == "strike1" { ... } else if animationName == "strike2" { ... } else if ...
+
+           fn middle(times: [number]) -> number {                -- every bench: an insertion sort by hand
+               for i in 2..times.len() {
+                   ...
+               }
+
+               times[(times.len() + 1) // 2]
+           }
+  after:   pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+               playerData[player]?.equipment.find(|e| e.position == position)
+           }
+
+           manifest.health.Value -= damageData.damage
+
+           match animationName {
+               "strike1" => { ... }
+               "strike2" => { ... }
+               _ => {}
+           }
+
+           fn middle(times: [number]) -> number {
+               times.sort(|a, b| a < b)
+
+               times[(times.len() + 1) // 2]
+           }
+  why:     the owner, 2026-12-15: the ports and the code Claude wrote aren't ideal Rivet. Vesteria's and WTH's ports take
+           `+=`, `find` and `match`; seven cases read `Players.LocalPlayer!` once as `me`, build a model as one tree and
+           take `pop()`; the benches' set-up and timing lines take `sort`, `_` and `match`, and the timed lines are
+           unchanged, so every bench's world is the same as before. A port still prints exactly what its original prints,
+           so it keeps the original's shape where that shows: simple-game's hand-made leaderstats and Sound, Vesteria's
+           per-player maps and animation ids, WTH's `InputBegan`. Their warnings stay in each `warnings.out`, as the
+           record of what Rivet would write instead. The screens bench's four functions are called by its Luau harness,
+           so they stay.
+  undo:    easy: each file's own diff
+
 2026-12-15  Traits and bounds: `trait Priced`, `struct Ware: Priced`, `fn cheapest[T: Priced]`
   before:  fn cheapest[T](items: [T], price: fn(T) -> int) -> T? {
                var low: T? = nil
