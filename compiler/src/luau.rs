@@ -108,6 +108,7 @@ const LUAU_GLOBALS_USED: &[&str] = &[
     "pcall",
     "tostring",
     "warn",
+    "setmetatable",
 ];
 
 pub fn write(program: &Program, file: &SourceFile, header: &str) -> Luau {
@@ -675,6 +676,15 @@ fn write_with(
         "rivet_tie",
         "rivet_tied",
         "rivet_untie",
+        "rivet_loose",
+        "rivet_weak",
+        "rivet_last_first",
+        "rivet_events",
+        "rivet_event",
+        "rivet_event_on",
+        "rivet_hearing_off",
+        "rivet_fire",
+        "rivet_wait_event",
         "rivet_shows",
         "rivet_show",
         "rivet_show_sets",
@@ -879,6 +889,7 @@ fn write_with(
         clock_follows: false,
         ticks: HashMap::new(),
         tick_order: Vec::new(),
+        tick_fields: HashMap::new(),
         ticks_written: 0,
         at_top: false,
         waiting: crate::waits::waiting_fns(program),
@@ -1294,7 +1305,13 @@ fn write_with(
             let lists: Vec<String> = w
                 .tick_order
                 .iter()
-                .map(|v| format!("{{ {} }}", vec!["{}"; 3 + w.ticks[v].caps.len()].join(", ")))
+                .map(|v| {
+                    let t = &w.ticks[v];
+                    format!(
+                        "{{ {} }}",
+                        vec!["{}"; 3 + t.caps.len() + t.fields.len()].join(", ")
+                    )
+                })
                 .collect();
             w.line(&format!("local rivet_ticks = {{ {} }}", lists.join(", ")));
         }
@@ -3195,6 +3212,69 @@ fn op_info(op: BinOp) -> (&'static str, u8) {
     }
 }
 
+/// Of the names a clock property reads from around it (`caps`), each plain
+/// struct it reads only fields of, none of which code writes, so none the
+/// property follows: taken out of `caps`, and its fields given, each with a
+/// read of it, to keep as columns of their own (`Tick::fields`).
+fn field_columns(
+    p: &Program,
+    f: TExprId,
+    follows: &[u32],
+    caps: &mut Vec<LocalId>,
+) -> Vec<(LocalId, String, TExprId)> {
+    let mut fields = Vec::new();
+    caps.retain(|&l| {
+        let Ty::Struct(s, _) = p.types.get(p.locals[l as usize].ty) else {
+            return true;
+        };
+        let s = *s;
+        let def = &p.structs[s as usize];
+        if def.saved
+            || def.per_player
+            || def.tag.is_some()
+            || def.children.is_some()
+            || def.entity.is_some()
+            || def.input.is_some()
+            || def.asset
+        {
+            return true;
+        }
+        let mut uses = 0;
+        let mut reads: Vec<(String, TExprId)> = Vec::new();
+        p.each_expr(f, &mut |e| match &p.expr(e).kind {
+            TExprKind::Local(x) if *x == l => uses += 1,
+            TExprKind::Field(o, name) if matches!(p.expr(*o).kind, TExprKind::Local(x) if x == l) =>
+            {
+                reads.push((name.clone(), e));
+            }
+            _ => {}
+        });
+        let followed = |name: &str| {
+            follows.iter().any(
+                |&i| matches!(&p.shows[i as usize], ShowKey::Field(t, n) if *t == s && n == name),
+            )
+        };
+        if uses == 0
+            || uses != reads.len()
+            || reads
+                .iter()
+                .any(|(name, _)| followed(name) || !def.fields.iter().any(|x| x.0 == *name))
+        {
+            return true;
+        }
+        for (name, e) in reads {
+            if !fields
+                .iter()
+                .any(|x: &(LocalId, String, TExprId)| x.0 == l && x.1 == name)
+            {
+                fields.push((l, name, e));
+            }
+        }
+        false
+    });
+    fields
+}
+
 /// A property that follows the clock, worked out each frame with the others
 /// of its line in one loop, from a row of its own (`runtime::TICK`), rather
 /// than as a function of its own in the clock's set.
@@ -3208,6 +3288,11 @@ struct Tick {
     prop: String,
     /// The names it reads from around it, kept in its row from `r[4]`.
     caps: Vec<LocalId>,
+    /// The fields it reads of a struct named from around it, when it reads
+    /// nothing else of it and code writes none of them: each kept in its
+    /// row as a column of its own, after `caps`, rather than the struct,
+    /// with one read of it to write where the row is made.
+    fields: Vec<(LocalId, String, TExprId)>,
     /// The names it declares itself.
     inner: Vec<LocalId>,
 }
@@ -3284,6 +3369,9 @@ struct Writer<'a> {
     /// each frame, by their `Follow` (`plan_ticks`), and that order.
     ticks: HashMap<TExprId, Tick>,
     tick_order: Vec<TExprId>,
+    /// Inside a tick's loop, the local each of its field columns is read
+    /// into, by struct and field (`Tick::fields`).
+    tick_fields: HashMap<(LocalId, String), String>,
     /// How many of `tick_order` have their loop written.
     ticks_written: usize,
     /// The next block written is the module's top level, before whose
@@ -6351,8 +6439,8 @@ impl Writer<'_> {
                 let inside = event && !self.can_wait(body) && !has_defer(self.p, body);
                 let head = if inside {
                     format!(
-                        "{}:Connect({started}, {native}function({})",
-                        s.at(P_ATOM),
+                        "rivet_event_on({}, {started}, {native}function({})",
+                        s.text,
                         params.join(", ")
                     )
                 } else {
@@ -6364,22 +6452,26 @@ impl Writer<'_> {
                     )
                 };
                 // A handler of a press the server hears names the press
-                // when it stops: its number among the calls heard.
+                // when it stops: its number among the calls heard. One that
+                // runs inside the call is tied to a `Lifetime` by
+                // `rivet_event_on` itself.
                 let heard = match self.p.expr(*signal).kind {
                     TExprKind::InputSignal(sid, i, which) if self.heard_row > 0 => {
                         self.heard_input_number(sid, i, which)
                     }
                     _ => None,
                 };
-                let close = if inside {
-                    "end)".to_string()
-                } else if event {
-                    "end))".to_string()
-                } else if let Some(n) = heard {
-                    let timed = if self.can_wait(body) { "nil" } else { "true" };
-                    format!("end, {timed}, nil, {n}))")
-                } else {
-                    self.thread_close(body)
+                let (close, owner) = match owner {
+                    Some((life, "rivet_tie")) if inside => (format!("end, {})", life.text), None),
+                    owner if inside => ("end)".to_string(), owner),
+                    owner if event => ("end))".to_string(), owner),
+                    owner => match heard {
+                        Some(n) => {
+                            let timed = if self.can_wait(body) { "nil" } else { "true" };
+                            (format!("end, {timed}, nil, {n}))"), owner)
+                        }
+                        None => (self.thread_close(body), owner),
+                    },
                 };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
@@ -7506,6 +7598,10 @@ impl Writer<'_> {
             if !fits || player {
                 continue;
             }
+            let TExprKind::Follow(follows, _) = &p.expr(v).kind else {
+                continue;
+            };
+            let fields = field_columns(p, f, follows, &mut caps);
             let mut inner: Vec<LocalId> = inner.into_iter().collect();
             inner.sort();
             self.tick_order.push(v);
@@ -7516,6 +7612,7 @@ impl Writer<'_> {
                     stmt,
                     prop,
                     caps,
+                    fields,
                     inner,
                 },
             );
@@ -7547,9 +7644,10 @@ impl Writer<'_> {
             let (list, insts, lasts, i) = (self.temp(), self.temp(), self.temp(), self.temp());
             self.line(&format!("local {list} = rivet_ticks[{}]", tick.list));
             let columns: Vec<String> = tick.caps.iter().map(|_| self.temp()).collect();
+            let field_columns: Vec<String> = tick.fields.iter().map(|_| self.temp()).collect();
             let mut names = vec![insts.clone(), lasts.clone()];
             let mut reads = vec![format!("{list}[1]"), format!("{list}[2]")];
-            for (k, c) in columns.iter().enumerate() {
+            for (k, c) in columns.iter().chain(&field_columns).enumerate() {
                 names.push(c.clone());
                 reads.push(format!("{list}[{}]", k + 4));
             }
@@ -7573,6 +7671,14 @@ impl Writer<'_> {
                 let typed = self.typed_name(l);
                 self.line(&format!("local {typed} = {c}[{i}]"));
             }
+            for ((l, field, read), c) in tick.fields.iter().zip(&field_columns) {
+                let own = self.temp();
+                match self.luau_type(self.p.expr(*read).ty) {
+                    Some(t) => self.line(&format!("local {own}: {t} = {c}[{i}]")),
+                    None => self.line(&format!("local {own} = {c}[{i}]")),
+                }
+                self.tick_fields.insert((*l, field.clone()), own);
+            }
             let ent = std::mem::take(&mut self.ent);
             let row = self.row.take();
             let fuse = self.fuse.take();
@@ -7585,6 +7691,7 @@ impl Writer<'_> {
             self.ent = ent;
             self.row = row;
             self.fuse = fuse;
+            self.tick_fields.clear();
             for (l, name, spilled) in outer {
                 self.names[l as usize] = name;
                 if spilled {
@@ -7613,11 +7720,14 @@ impl Writer<'_> {
         let TExprKind::Closure { body, .. } = &self.p.expr(f).kind else {
             unreachable!("a following property's value is a function value")
         };
-        let caps: Vec<String> = tick
+        let mut caps: Vec<String> = tick
             .caps
             .iter()
             .map(|&l| self.names[l as usize].clone())
             .collect();
+        for &(_, _, read) in &tick.fields {
+            caps.push(self.value(read).text);
+        }
         let others: Vec<String> = shows
             .iter()
             .filter(|&&i| !matches!(self.p.shows[i as usize], ShowKey::Clock))
@@ -9853,6 +9963,9 @@ impl Writer<'_> {
                     "workspace:GetServerTimeNow()".into()
                 })
             }
+            TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
+                Val::atom(crate::runtime::NEW_LIFE.into())
+            }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
@@ -9888,6 +10001,11 @@ impl Writer<'_> {
                 Val::atom(z.fields[f].clone())
             }
             TExprKind::Field(o, f) => {
+                if let TExprKind::Local(l) = self.p.expr(*o).kind
+                    && let Some(own) = self.tick_fields.get(&(l, f.clone()))
+                {
+                    return Val::atom(own.clone());
+                }
                 // A Vector3 is Luau's vector on Roblox: the vector library gives the same
                 // results, and fast calls make it two to three times faster (decisions.md).
                 if let Ty::Data(d, _) = self.p.types.get(self.p.expr(*o).ty)

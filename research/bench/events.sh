@@ -21,8 +21,8 @@ rivet="$root/compiler/target/release/rivet"
 (cd "$root/compiler" && cargo build --release -q)
 "$rivet" luau "$here/events.rivet" 2> /dev/null > "$T/rivet-whole.luau"
 fns=$(grep -o '^pub fn [a-z_]*' "$here/events.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-whole.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { reset' "$T/game/rivet-program.luau" || { echo "events.sh: Rivet's program did not end in return nil"; exit 1; }
+awk -v r="return { $fns }" '/^return (nil|\{)$/ { print r; exit } { print }' "$T/rivet-whole.luau" > "$T/game/rivet-program.luau"
+grep -q '^return { reset' "$T/game/rivet-program.luau" || { echo "events.sh: Rivet's program did not end in return nil or its module's table"; exit 1; }
 
 # The roblox-ts versions.
 rm -rf "$T/ts" && cp -r "$here/events/ts" "$T/ts"

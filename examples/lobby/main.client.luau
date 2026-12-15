@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 728 1 729 2 731 4 732 5 734 6 735 7 737 9 738 10 739 11 745 4 747 35 748 36 749 37 750 38 753 39 756 42 759 44 760 42 762 53 763 54 764 55 767 54 769 104 780 302 781 303 785 304 786 303 787 305 788 303 790 306 791 303 793 307 794 303 795 302 797 313 798 314 811 315 814 313 816 329 830 319 832 320 833 321 839 323 844 324 846 325 847 326 848 327 849 328 850 329 864 324 867 332 869 333 870 334 871 335 872 336 873 337 874 338 876 339 881 332 885 323 891 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 32, "main.rivet", 61}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 728 1 729 2 731 4 732 5 734 6 735 7 737 9 738 10 739 11 745 4 747 34 748 35 749 34 751 44 752 45 753 46 754 47 757 48 760 51 763 48 765 56 766 57 767 58 770 57 772 107 783 305 784 306 788 307 789 306 790 308 791 306 793 309 794 306 796 310 797 306 798 305 800 316 801 317 814 318 817 316 819 332 833 322 835 323 836 324 842 326 847 327 849 328 850 329 851 330 852 331 853 332 867 327 870 335 872 336 873 337 874 338 875 339 876 340 877 341 879 342 884 335 888 326 894 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 32, "main.rivet", 64}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -744,19 +744,22 @@ end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _1
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _2
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_2)
 end
 
 @native local function clock_to(ends: number, places: number)
