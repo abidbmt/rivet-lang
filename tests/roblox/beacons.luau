@@ -74,7 +74,7 @@ local function client_part(expose_client)
 			elseif name == "ReplicatedStorage" then
 				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
-				return { RenderStepped = { Connect = function() end } }
+				return { RenderStepped = { Connect = function() end }, PreRender = { Connect = function() end } }
 			end
 			return real:GetService(name)
 		end,
@@ -186,6 +186,11 @@ local function round()
 		red_kills = A.last("synced_red_kills", false),
 		blue_kills = A.last("synced_blue_kills", false),
 	}
+end
+
+-- Seconds until the countdown or the match ends.
+local function left()
+	return (round().ends or 0) - workspace:GetServerTimeNow()
 end
 
 if PART == "three" then
@@ -342,12 +347,12 @@ check("each hears their pick", A.last("show_pick", ava) == 0 and A.last("show_pi
 check("the lobby counts the picks", wait_for(function() return round().stage == 1 and round().red_players == 2 end, 3))
 A.fire("set_ready", ava, true)
 A.fire("set_ready", bo, true)
-check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and round().seconds <= 3 end, 3))
+check("everyone ready cuts the countdown to 3", wait_for(function() return round().ready == 2 and left() <= 3 end, 3))
 check("the match starts", wait_for(function() return round().stage == 2 end, 6))
 check("Ava is Red; Bo picked Red too but Red was ahead, so Bo is Blue", A.last("show_side", ava) == 0 and A.last("show_side", bo) == 1)
 check("each joins Roblox's team", ava.Team ~= nil and ava.Team.Name == "Red" and bo.Team ~= nil and bo.Team.Name == "Blue")
 check("and goes to its base", ava_root.Position.X < -90 and bo_root.Position.X > 90)
-check("the clock runs from 4:00", round().seconds > 230)
+check("the clock runs from 4:00", left() > 230)
 
 -- Pellets: the Scatter fires six at once.
 local humanoid = bo_body:FindFirstChildOfClass("Humanoid")

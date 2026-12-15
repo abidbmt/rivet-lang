@@ -1,4 +1,4 @@
-use rules.{MIDDLE, Cell, inside, is_open, spot_of, cell_of, grid_of, route}
+use rules.{MIDDLE, Cell, spot_of, cell_of, grid_of, route}
 use look.{PANEL, LANTERN}
 use keeper.{Keeper}
 use rivet.note.{tell}
@@ -10,7 +10,7 @@ let REACH = 5     -- studs from the gardener that catch a player
 
 -- The gardener walks the maze after the nearest player carrying fireflies, and home to the fountain
 -- when nobody is. A player caught drops their jar and is put back at the gate.
-pub fn start_gardener(open: [bool], garden: Folder) {
+pub fn start_gardener(open: Set[Cell], garden: Folder) {
     let grid = grid_of(open)
     var at = Cell(x: MIDDLE, y: MIDDLE + 1)
 
@@ -68,14 +68,14 @@ pub fn start_gardener(open: [bool], garden: Folder) {
 }
 
 -- Where a player stands, when they are in the maze's open cells.
-fn cell_of_player(player: Player, open: [bool]) -> Cell? {
+fn cell_of_player(player: Player, open: Set[Cell]) -> Cell? {
     let root = player.Character?.HumanoidRootPart ?? return nil
     let cell = cell_of(root.Position)
-    if inside(cell.x, cell.y) and is_open(open, cell.x, cell.y) { cell } else { nil }
+    if open.has(cell) { cell } else { nil }
 }
 
 -- The cell of the nearest player in the maze with fireflies in their jar.
-fn hunted(open: [bool], from: Vector3) -> Cell? {
+fn hunted(open: Set[Cell], from: Vector3) -> Cell? {
     var best: Cell? = nil
     var near = 0.0
 

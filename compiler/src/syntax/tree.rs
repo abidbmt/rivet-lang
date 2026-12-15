@@ -451,6 +451,9 @@ pub enum PatKind {
         args: Option<Vec<PatId>>,
     },
     Tuple(Vec<PatId>),
+    /// `x: col` among a struct's or a case's values: the value named `x`,
+    /// taken by the pattern after `:`.
+    Named(Name, PatId),
     Is(Name, TypeId),
     Lit(Lit),
     Range(Lit, Lit),
@@ -1126,6 +1129,11 @@ impl Tree {
             PatKind::Tuple(xs) => {
                 out.push_str("(tuple ");
                 self.sx_list(out, xs, |t, o, &x| t.sx_pat(o, x));
+                out.push(')');
+            }
+            PatKind::Named(n, q) => {
+                let _ = write!(out, "(named {} ", n.text);
+                self.sx_pat(out, *q);
                 out.push(')');
             }
             PatKind::Is(n, t) => {

@@ -32,13 +32,7 @@ client remote fn fell(line: Fell) {
     feed.push(Line(fell: line, ends: os.clock() + 8))
 
     if feed.len() > 5 {
-        let last: [Line] = []
-
-        for i in (feed.len() - 4)..feed.len() {
-            last.push(feed[i])
-        }
-
-        feed = last
+        feed = feed[feed.len() - 4..feed.len()]
     }
 
     after(8.1) {
