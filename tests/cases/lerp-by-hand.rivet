@@ -1,0 +1,31 @@
+-- A lerp written out, `a + (b - a) * t`, can miss `b` at `t = 1` by the
+-- last digit, and warns; `math.lerp(a, b, t)` is exact at both ends. A
+-- start written as a number, ints alone, or an end that calls a function
+-- give none.
+struct Range {
+    low: number
+    high: number
+}
+
+fn next_goal() -> number {
+    0.9
+}
+
+fn lerped(range: Range, start: number, goal: number, t: number) {
+    print(range.low + (range.high - range.low) * t)
+    print(math.lerp(range.low, range.high, t))
+    print(start + t * (goal - start))
+    print(((goal - start) * t + start) * 10)
+    print(math.lerp(start, goal, t))
+}
+
+lerped(Range(low: 0.2, high: 0.9), -0.1, 0.3, 1)
+lerped(Range(low: 0.1, high: 0.1), 0.1, 0.1, 0.2)
+
+fn grown(level: int, start: number, from: int, to: int) {
+    print(1 + (level - 1) * 0.12)
+    print(from + (to - from) * level)
+    print(start + (next_goal() - start) * 0.5)
+}
+
+grown(3, 0.2, 2, 6)

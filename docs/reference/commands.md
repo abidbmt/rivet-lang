@@ -183,7 +183,7 @@ Turns a Luau game laid out for Rojo (`default.project.json` and its files) into 
 
 ### `rivet fix <path>...`
 
-Rewrites each form Rivet has changed as Rivet writes it now. When a form changes, the old one is an error that names the new one, and carries the fix that writes it: `rivet fix` makes those fixes, in a game's every file; in one file of a game, only there; in any other folder, in every game and file in it. A fix may change another file than its error's: `: Moves` goes where the asset struct is declared. It prints each rewrite by file, line and column, then the errors left, as `rivet check` prints them, and fails if any are left. It makes no other fix: a near name for a typo is a guess, which only the editor offers, for you to pick.
+Rewrites each form Rivet has changed as Rivet writes it now. When a form changes, the old one is an error that names the new one, and carries the fix that writes it: `rivet fix` makes those fixes, in a game's every file; in one file of a game, only there; in any other folder, in every game and file in it. A fix may change another file than its error's: `: Moves` goes where the asset struct is declared. Once the game checks, it makes each warning's fix that is sure too: a sort's `>=` becomes `>`, and a lerp written out `math.lerp(a, b, t)`. It prints each rewrite by file, line and column, then the errors left, as `rivet check` prints them, and fails if any are left. It makes no other fix: a near name for a typo is a guess, which only the editor offers, for you to pick.
 
 ## Live
 

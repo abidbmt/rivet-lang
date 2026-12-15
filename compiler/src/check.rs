@@ -11595,11 +11595,11 @@ impl<'a> Checker<'a> {
                     let (args, ret) = self.sig_args(&path, &forms, args, span);
                     return self.p.add(TExprKind::Static(path, args), ret, span);
                 }
-                if let Some(cl) = api.class(name) {
-                    return self.new_instance(cl, args, span);
-                }
                 if let Some(made) = self.global_call(name, c.span, args, span) {
                     return made;
+                }
+                if let Some(cl) = api.class(name) {
+                    return self.new_instance(cl, args, span);
                 }
             }
             ExprKind::Name(name) => {
@@ -11897,15 +11897,13 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> Option<TExprId> {
         match name {
-            "time" => {
-                let Some(roblox::Global::Function(sig)) = api().globals.get("time") else {
+            // `UserSettings()` is Roblox's global function, not the class made.
+            "time" | "UserSettings" => {
+                let Some(roblox::Global::Function(sig)) = api().globals.get(name) else {
                     return None;
                 };
-                let (args, ret) = self.sig_args("time", &[sig], args, span);
-                Some(
-                    self.p
-                        .add(TExprKind::Static("time".into(), args), ret, span),
-                )
+                let (args, ret) = self.sig_args(name, &[sig], args, span);
+                Some(self.p.add(TExprKind::Static(name.into(), args), ret, span))
             }
             "tick" => {
                 for a in args {

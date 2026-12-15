@@ -1065,6 +1065,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
+| a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 
 ```rivet,warns
 fn struck(target: Model, power: int) {
@@ -1092,6 +1093,28 @@ main.rivet:5:10: warning: this loop never runs: `10..1` counts up, and starts pa
 ```
 
 Read each one: `struck` is never called, `power` is never read (call it `_power` if `struck` must take it), and the loop never runs.
+
+A sort's function says whether `a` goes before `b`. Items it puts neither way keep the order they had, so a tie must be a no both ways:
+
+```rivet,warns
+struct Player {
+    name: string
+    score: int
+}
+
+let board = [Player(name: "Ana", score: 3), Player(name: "Bo", score: 3)]
+board.sort(|a, b| a.score >= b.score)
+print(board[1].name)
+```
+
+```text
+main.rivet:7:27: warning: a sort's `>=` puts a tie both ways, so the sort turns tied items around
+  7 | board.sort(|a, b| a.score >= b.score)
+    |                           ^^
+   help: write `>`: items it puts neither way keep the order they had
+```
+
+`>=` says yes for Ana before Bo and for Bo before Ana, so Bo comes first. Luau's `table.sort` stops on such a function, "invalid order function for sorting"; Rivet's sort goes on, so the warning says it. `a.score > b.score` keeps Ana first, and `rivet fix` writes it.
 
 ## Stops
 

@@ -113,8 +113,9 @@ usage:
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
   rivet fix <path>...               rewrite each form Rivet has changed as Rivet writes it
-                                    now, in a game, a file, or every game and file in a
-                                    folder; then list the errors left, as `rivet check` does
+                                    now, and each warning whose fix is sure, in a game, a
+                                    file, or every game and file in a folder; then list the
+                                    errors left, as `rivet check` does
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
@@ -618,13 +619,18 @@ fn fix(paths: &[&str]) -> ExitCode {
     let mut files: Vec<&Path> = fixed.iter().map(|f| f.path.as_path()).collect();
     files.sort();
     files.dedup();
-    match (fixed.len(), files.len()) {
-        (0, _) => println!("no old forms: nothing to rewrite"),
-        (n, k) => println!(
-            "rewrote {n} old form{} in {k} file{}",
-            if n == 1 { "" } else { "s" },
-            if k == 1 { "" } else { "s" }
-        ),
+    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    let warnings = fixed.iter().filter(|f| f.warning).count();
+    let what = match (fixed.len() - warnings, warnings) {
+        (0, 0) => String::new(),
+        (n, 0) => count(n, "old form"),
+        (0, w) => count(w, "warning"),
+        (n, w) => format!("{} and {}", count(n, "old form"), count(w, "warning")),
+    };
+    if what.is_empty() {
+        println!("nothing to rewrite");
+    } else {
+        println!("rewrote {what} in {}", count(files.len(), "file"));
     }
     if failed {
         ExitCode::FAILURE
