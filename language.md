@@ -1905,6 +1905,61 @@ the gardener's way across a maze
       native        38.3 µs a run   ±0.7%   26,111 runs
 ```
 
+### Stories
+
+`story("what it shows") { ... }` at the top level of a file is a story: one screen shown on its own, with values made up for it, as UI Labs' stories do. The game never runs it. It runs on the client, and its last line gives the screen: a ScreenGui, or a Frame or any GUI object, which `rivet story` puts in a ScreenGui named `Story`. The lines before it set what the screen reads, a `synced var` and `.mine` included, so a screen written as a `client fn` shows in each state without playing to it. The player who sees it, `Players.LocalPlayer`, is named You.
+
+```rivet
+struct Auction {
+    number: int
+    bid: int
+    leader: string?
+}
+
+synced var auction = Auction(number: 0, bid: 0, leader: nil)
+
+client fn auction_panel() -> Frame {
+    Frame(Size: UDim2(0, 460, 0, 132)) {
+        TextLabel(
+            Text: "Lot {auction.number}",
+            Size: UDim2(1, 0, 0, 34),
+        )
+
+        TextLabel(
+            Text: if let leader = auction.leader { "{auction.bid} coins, {leader}" } else { "No bids yet" },
+            Position: UDim2(0, 0, 0, 40),
+            Size: UDim2(1, 0, 0, 50),
+        )
+    }
+}
+
+story("a lot with no bids") {
+    auction = Auction(number: 3, bid: 0, leader: nil)
+    auction_panel()
+}
+
+story("a lot Ana leads") {
+    auction = Auction(number: 4, bid: 120, leader: "Ana")
+    auction_panel()
+}
+```
+
+`rivet story` shows each on Rivet's stand-in server, an Instance a line, with its name where it isn't its class, its text or image, its place where it isn't the corner, its size, and `hidden` when it isn't visible; `rivet story auction "a lot Ana leads"` shows one. `rivet test` shows each once, as a test, so a story that stops fails.
+
+```text
+$ rivet story auction
+a lot with no bids
+  ScreenGui  "Story"
+    Frame  size {0, 460}, {0, 132}
+      TextLabel  text "Lot 3"  size {1, 0}, {0, 34}
+      TextLabel  text "No bids yet"  at {0, 0}, {0, 40}  size {1, 0}, {0, 50}
+a lot Ana leads
+  ScreenGui  "Story"
+    Frame  size {0, 460}, {0, 132}
+      TextLabel  text "Lot 4"  size {1, 0}, {0, 34}
+      TextLabel  text "120 coins, Ana"  at {0, 0}, {0, 40}  size {1, 0}, {0, 50}
+```
+
 ### Warnings
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
