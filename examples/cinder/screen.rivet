@@ -5,7 +5,7 @@ use rivet.note.{note}
 use round.{Stage, round, headline, ready, pass}
 
 client fn me() -> string {
-    Players.LocalPlayer?.DisplayName ?? ""
+    Players.LocalPlayer!.DisplayName
 }
 
 client fn holding() -> bool {
