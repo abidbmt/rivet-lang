@@ -178,6 +178,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`@was*",
             "* can't be copied: a saved struct*",
             "a saved struct's handler is *",
+            "`*.trade` takes two players*",
         ],
     ),
     (
@@ -348,6 +349,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a `test` *",
             "the game already has a test named*",
             "`join` plays a test player*",
+            "`crash` *",
             "`join` takes the player's name*",
             "* reads a client remote that sends one value*",
             "a test *",

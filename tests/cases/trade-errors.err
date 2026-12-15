@@ -12,9 +12,9 @@ trade-errors.rivet:16:45: error[wrong-type]: this place wants a function of 2 va
 trade-errors.rivet:16:45: error[wrong-type]: expected fn(Purse, Purse), and this is fn(Purse)
   16 |     let one = await Purse.trade(player, to, |a| {
      |                                             ^^^^^
-trade-errors.rivet:20:23: error: `Purse.trade` takes two players and a function that changes both their saves: `Purse.trade(seller, buyer, |from, to| { ... })`
+trade-errors.rivet:20:23: error[save]: `Purse.trade` takes two players and a function that changes both their saves: `Purse.trade(seller, buyer, |from, to| { ... })`
   20 |     let three = await Purse.trade(player, |a, b| {
      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-trade-errors.rivet:26:5: error: `crash` stops the server, now or just after its next writes to a data store: `crash()`, `crash(after_writes: 2)`
+trade-errors.rivet:26:5: error[test]: `crash` stops the server, now or just after its next writes to a data store: `crash()`, `crash(after_writes: 2)`
   26 |     crash(after: 2)
      |     ^^^^^^^^^^^^^^^
