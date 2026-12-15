@@ -13,8 +13,10 @@ let pad = Part(
 )
 
 on pad.Touched |hit| {
-    let character = hit.Parent as? Model ?? return
-    let player = Players.GetPlayerFromCharacter(character) ?? return
+    print("{hit.Name} touched the pad")
+}
+
+on pad.entered |player| {
     print("{player.Name} stepped on the pad")
 }
 
@@ -22,6 +24,8 @@ on Players.PlayerAdded |player| {
     print("{player.Name} joined")
 }
 ```
+
+`Touched` is Roblox's: it fires for every part that bumps the pad, many times a step. `entered` is Rivet's: it runs once when a player's body comes into the pad, and not again until they step off. It runs the same off Roblox, so a test can play it.
 
 A handler can leave out values it doesn't use, or all of them. An event a method gives works the same:
 

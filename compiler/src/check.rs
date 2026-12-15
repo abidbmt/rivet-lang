@@ -6408,6 +6408,13 @@ impl<'a> Checker<'a> {
                             self.error(field.span, format!("`{}` is not a property", field.text));
                             return;
                         }
+                        None if zone_member(c, &field.text) => {
+                            self.error(
+                                field.span,
+                                format!("`{}` can be read but not set", field.text),
+                            );
+                            return;
+                        }
                         None => {
                             self.no_member(c as usize, field);
                             return;
@@ -8615,6 +8622,8 @@ impl<'a> Checker<'a> {
                 ),
             )
             .help(PLUGIN_HELP);
+        } else if matches!(field.text.as_str(), "entered" | "players") {
+            d = d.help("a part holds players: `entered` and `players` are a `BasePart`'s");
         } else if let Some(near) = near {
             d = d.did_you_mean(&near);
         }
@@ -9107,7 +9116,7 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Attr(o, sid, i as u32), ty, span);
             }
             let base = def.tag.unwrap();
-            if api.member(base as usize, &field.text).is_none() {
+            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -9120,7 +9129,7 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
             }
             let base = def.children.unwrap();
-            if api.member(base as usize, &field.text).is_none() {
+            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -9153,6 +9162,11 @@ impl<'a> Checker<'a> {
                     return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
                 }
             }
+        }
+        if let Ty::Class(c) = found
+            && zone_member(c, &field.text)
+        {
+            return self.zone_field(o, field, span);
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
@@ -10184,6 +10198,26 @@ impl<'a> Checker<'a> {
             MOMENT,
             span,
         )
+    }
+
+    /// `part.entered`, the event a player's body coming into a part fires,
+    /// with the player and a `Lifetime` that ends when they leave it; and
+    /// `part.players`, who is in it now. Rivet's own, worked out each frame
+    /// from where bodies and the part are (`runtime::ZONES`), never `Touched`.
+    fn zone_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        if field.text == "entered" {
+            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
+            return self
+                .p
+                .add(TExprKind::Static("rivet_entered".into(), vec![o]), ty, span);
+        }
+        let ty = self.p.types.add(Ty::List(player));
+        self.p
+            .add(TExprKind::Static("rivet_inside".into(), vec![o]), ty, span)
     }
 
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
@@ -14301,6 +14335,15 @@ fn title(name: &str) -> String {
             .replace('_', " "),
         None => String::new(),
     }
+}
+
+/// Whether `name` is one of Rivet's own members of a part, `entered` and
+/// `players`, on a class that is a `BasePart` and has no member of that name.
+pub(crate) fn zone_member(class: u32, name: &str) -> bool {
+    let api = api();
+    matches!(name, "entered" | "players")
+        && api.is_a(class as usize, api.class("BasePart").unwrap())
+        && api.member(class as usize, name).is_none()
 }
 
 /// The file `@file` names, checked: a path in the game's folder, with `/`

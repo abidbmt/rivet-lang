@@ -531,6 +531,25 @@ main.rivet:15:12: error: the game never reads `Controls.of(player).swing`, so no
 
 Each client sends the server what the game hears of an action, and no more: here each press, with no state. A test that reads the state, or hears `Released`, would check what no client sends, so it is an error. Test what the game does with a press: count the swings.
 
+### a Model has no `entered`
+
+```rivet,fails
+let hut = Model(Parent: workspace)
+
+on hut.entered |player| {
+    print("{player.Name} came in")
+}
+```
+
+```text
+main.rivet:3:8: error: Model has no `entered`
+  3 | on hut.entered |player| {
+    |        ^^^^^^^
+   help: a part holds players: `entered` and `players` are a `BasePart`'s
+```
+
+A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.
+
 ## Planned forms
 
 ### `x` is planned, not built yet

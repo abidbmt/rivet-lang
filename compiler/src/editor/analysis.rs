@@ -332,6 +332,20 @@ impl Analysis {
         let api = api();
         let p = &self.program;
         let class_member = |c: usize| -> Option<(Kind, String)> {
+            if crate::check::zone_member(c as u32, name) {
+                return Some(if name == "entered" {
+                    (
+                        Kind::Event,
+                        "BasePart.entered: an event giving (player: Player, stay: Lifetime), once each time a player's body comes in; `stay` ends when they leave".to_string(),
+                    )
+                } else {
+                    (
+                        Kind::Property,
+                        "BasePart.players: [Player], who is in the part now (read only)"
+                            .to_string(),
+                    )
+                });
+            }
             let (owner, m) = api.member(c, name)?;
             let owner = &api.classes[owner].name;
             Some(match m {
