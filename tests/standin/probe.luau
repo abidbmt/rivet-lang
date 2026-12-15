@@ -287,4 +287,44 @@ track:Play()
 say("Play sets the speed", track.Speed)
 rig:Destroy()
 
+-- Raycast: the nearest part, its face, what's skipped.
+local wallA = Instance.new("Part")
+wallA.Name = "RayWall"
+wallA.Anchored = true
+wallA.Size = Vector3.new(1, 10, 10)
+wallA.Position = Vector3.new(500, 5, 0)
+wallA.Parent = workspace
+local ghost = Instance.new("Part")
+ghost.Name = "RayGhost"
+ghost.Anchored = true
+ghost.Size = Vector3.new(1, 10, 10)
+ghost.Position = Vector3.new(495, 5, 0)
+ghost.CanCollide = false
+ghost.CanQuery = false
+ghost.Parent = workspace
+local ball = Instance.new("Part")
+ball.Name = "RayBall"
+ball.Shape = Enum.PartType.Ball
+ball.Anchored = true
+ball.Size = Vector3.new(4, 4, 4)
+ball.Position = Vector3.new(490, 6.8, 1.8)
+ball.Parent = workspace
+local hit = workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast hits", hit and `{hit.Instance.Name} {hit.Position} {hit.Normal} {hit.Distance}`)
+say("Raycast misses the ball's corner", hit and hit.Instance ~= ball)
+local params = RaycastParams.new()
+say("RaycastParams.FilterType", params.FilterType)
+params.ExcludeInstances = { wallA }
+say("Raycast past what's left out", workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0), params))
+ghost.CanCollide = true
+local solid = workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast: CanQuery counts only where CanCollide is false", solid and solid.Instance.Name)
+local inside = workspace:Raycast(Vector3.new(500, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast from inside a part", inside)
+local round = workspace:Raycast(Vector3.new(480, 6.8, 1.8), Vector3.new(40, 0, 0))
+say("Raycast meets a ball", round and `{round.Instance.Name} {round.Position}`)
+wallA:Destroy()
+ghost:Destroy()
+ball:Destroy()
+
 print(table.concat(out, "\n"))

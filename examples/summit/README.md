@@ -52,7 +52,7 @@ on lava.entered |player, stay| {
     }
 }
 
-let hit = ray(from, from + aim * SLING_REACH, except: [body]) ?? return
+let hit = ray(from, to, except: [body])
 ```
 
 45. **What belongs to one life or one round is reset by hand,** in part: a burn, a heal and a
