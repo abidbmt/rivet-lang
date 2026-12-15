@@ -7,7 +7,9 @@ my-game/
   main.rivet          the game starts here, and runs last
   rules.rivet         any other .rivet files, in folders too: shared/look.rivet
   rivet.toml          the packages the game uses, and settings for its place
+  place/              what the game keeps of its place, built in Studio
   rivet.lock          written by rivet: the exact packages it builds with
+  products.lock       written by rivet: each developer product's id on Roblox
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
 ```
@@ -31,9 +33,24 @@ authority = "server"
 
 `[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
 
+## place/
+
+A map, a model or anything else built in Studio that the game keeps is a file here, at the path where it sits in the place: `place/Workspace/Map.rbxmx` is `workspace.Map`. Each is Roblox's own model format as text, one property a line, so a diff shows what moved. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to one in Studio is written back to its file, and Rivet's Keep button, in Studio's Plugins tab, starts keeping the instance selected. When the file changed in the project since Studio had it, the file wins and goes to Studio. Keep the folder in version control.
+
 ## rivet.lock and packages/
 
 `rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+
+## products.lock
+
+`rivet products` and `rivet publish` write it: the Roblox game the products were made in, and each `@product`'s id there, by the name players see. Every build reads it ([Robux purchases](../guides/saving.md#robux-purchases)). Keep it in version control.
+
+```toml
+game = 10787179085
+
+[products]
+"250 coins" = 3746135600
+```
 
 ## build
 

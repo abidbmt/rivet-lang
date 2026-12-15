@@ -18,14 +18,14 @@ product-errors.rivet:27:1: error: `@product` goes before a `server remote fn`
   27 | @product("Plain", robux: 5)
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: a client's call opens Roblox's purchase prompt, and the server runs it once the player pays
-product-errors.rivet:32:10: error: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in rivet.lock
+product-errors.rivet:32:10: error: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
   32 | @product(12)
      |          ^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
 product-errors.rivet:37:1: error: two products are named "Seeds"
   37 | @product("Seeds", robux: 5)
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: players tell products apart by their names, and rivet.lock keeps each one's id by its name
+    help: players tell products apart by their names, and products.lock keeps each one's id by its name
 product-errors.rivet:42:1: error: a product takes its price: `robux:`
   42 | @product("Rain")
      | ^^^^^^^^^^^^^^^^

@@ -48,7 +48,7 @@ python3 ../tests/roblox/run.py beacons     # a whole match and a purchase on rea
 
 Saving needs a published place with Studio access to API services on. The coin pack is a
 developer product of the test game, product 3746135600, made by `rivet products` from its
-`@product` in fighter.rivet; rivet.lock keeps its id. For another game, run
+`@product` in fighter.rivet; products.lock keeps its id. For another game, run
 `cargo run -- products ../examples/beacons <place id>` (or `rivet publish`, which does it first).
 
 ## The purchase

@@ -341,16 +341,6 @@ pub struct Lock {
     pub game: Vec<(String, String)>,
     pub luau: Vec<LockedLuau>,
     pub rivet: Vec<LockedRivet>,
-    /// The game's developer products, made in one Roblox game (`products`).
-    pub products: Option<LockedProducts>,
-}
-
-/// The developer products `rivet products` made in one Roblox game, by the
-/// name players see, as `[products.<game id>]`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct LockedProducts {
-    pub game: u64,
-    pub ids: Vec<(String, u64)>,
 }
 
 /// `alias = target`, as a list entry of `rivet.lock` writes it.
@@ -420,37 +410,6 @@ impl Lock {
                     commit: t.str("commit").map(str::to_string),
                     uses: pairs(t.get("uses"), &at)?,
                 }),
-                (name, false) if name.starts_with("products.") => {
-                    let game = name["products.".len()..]
-                        .trim()
-                        .parse::<u64>()
-                        .map_err(|_| {
-                            at(format!(
-                                "line {}: `[{name}]` names no game: it is `[products.<game id>]`",
-                                t.line
-                            ))
-                        })?;
-                    if lock.products.is_some() {
-                        return Err(at(format!(
-                            "line {}: rivet.lock holds the products of one game; `rivet products` writes them again",
-                            t.line
-                        )));
-                    }
-                    let mut ids = Vec::new();
-                    for (k, v, line) in &t.entries {
-                        match v {
-                            toml::Val::Num(n) if n.parse::<u64>().is_ok() => {
-                                ids.push((k.clone(), n.parse().unwrap()))
-                            }
-                            _ => {
-                                return Err(at(format!(
-                                    "line {line}: `{k}` takes the product's id, a whole number"
-                                )));
-                            }
-                        }
-                    }
-                    lock.products = Some(LockedProducts { game, ids });
-                }
                 (name, _) => {
                     return Err(at(format!(
                         "line {}: `{name}` is not a table rivet.lock has",
@@ -463,11 +422,9 @@ impl Lock {
     }
 
     pub fn write(&self, dir: &Path) -> Result<(), String> {
-        let mut out = String::from(if self.products.is_some() {
-            "# Written by rivet: the exact packages and products this game builds with. Keep it beside rivet.toml.\n"
-        } else {
-            "# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.\n"
-        });
+        let mut out = String::from(
+            "# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.\n",
+        );
         if !self.game.is_empty() {
             out.push_str("\n[game]\n");
             for (k, v) in &self.game {
@@ -493,16 +450,6 @@ impl Lock {
                 out.push_str(&format!("commit = {}\n", toml::quote(c)));
             }
             write_pairs("uses", &r.uses, &mut out);
-        }
-        if let Some(p) = &self.products {
-            out.push_str(&format!(
-                "\n# The developer products of Roblox game {}, by the name players see.\n",
-                p.game
-            ));
-            out.push_str(&format!("[products.{}]\n", p.game));
-            for (name, id) in &p.ids {
-                out.push_str(&format!("{} = {id}\n", toml::key(name)));
-            }
         }
         let path = dir.join(LOCK);
         if std::fs::read_to_string(&path).is_ok_and(|old| old == out) {
@@ -1138,7 +1085,6 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
     lock.rivet = rivet.clone();
     if !lock.answers_luau(&luau_wants) {
         lock = relock(&luau_wants, &old, rivet, &mut |n| fetch_index(n))?;
-        lock.products = old.products.clone();
     }
     lock.game = wants
         .iter()
@@ -1207,8 +1153,7 @@ pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, Strin
             }
         }
     }
-    if wants.is_empty() && lock.luau.is_empty() && lock.rivet.is_empty() && lock.products.is_none()
-    {
+    if wants.is_empty() && lock.luau.is_empty() && lock.rivet.is_empty() {
         let _ = std::fs::remove_file(dir.join(LOCK));
         let _ = std::fs::remove_dir_all(&root);
         return Ok(Installed {
@@ -1273,12 +1218,7 @@ fn relock(
             }
         }
     }
-    Ok(Lock {
-        game,
-        luau,
-        rivet,
-        products: None,
-    })
+    Ok(Lock { game, luau, rivet })
 }
 
 fn resolve_path(dir: &Path, p: &str) -> PathBuf {

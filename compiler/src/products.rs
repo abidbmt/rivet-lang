@@ -1,13 +1,21 @@
 //! Developer products through Open Cloud: `rivet products` and `rivet
 //! publish` make each product a game declares, `@product("250 coins",
-//! robux: 25)`, in a Roblox game, and keep its id in rivet.lock, where the
-//! build reads it.
+//! robux: 25)`, in a Roblox game, and keep its id in the game's
+//! `products.lock`, where the build reads it, as `assets.lock` keeps the ids
+//! of uploaded files:
 //!
-//! A product is found by the id rivet.lock holds for that game, or else by
+//! ```toml
+//! game = 10787179085
+//!
+//! [products]
+//! "250 coins" = 3746135600
+//! ```
+//!
+//! A product is found by the id the lock holds for that game, or else by
 //! its name among the game's products, so one made by hand on Creator Hub is
 //! taken up rather than made again. One found whose name, price or
 //! description differs from the code is changed to match, and put on sale.
-//! One rivet.lock names that the code no longer declares is taken off sale,
+//! One the lock names that the code no longer declares is taken off sale,
 //! never removed (Open Cloud can't remove one), and nothing else in the game
 //! is touched.
 //!
@@ -18,8 +26,88 @@ use std::path::Path;
 
 use crate::cloud::{self, Body, Part};
 use crate::json::Json;
-use crate::packages::{Lock, LockedProducts};
+use crate::packages::toml;
 use crate::typed::Product;
+
+/// The file beside `rivet.toml` that keeps the ids.
+pub const LOCK: &str = "products.lock";
+
+/// The products made in one Roblox game, by the name players see.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Locked {
+    pub game: u64,
+    pub ids: Vec<(String, u64)>,
+}
+
+/// The lock, or `None` when there is none.
+pub fn read(dir: &Path) -> Result<Option<Locked>, String> {
+    let path = dir.join(LOCK);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(None);
+    };
+    let at = |e: String| format!("{}: {e}", path.display());
+    let whole = |v: &toml::Val| match v {
+        toml::Val::Num(n) => n.parse::<u64>().ok(),
+        _ => None,
+    };
+    let mut locked = Locked::default();
+    for t in toml::parse(&text).map_err(at)? {
+        match (t.name.as_str(), t.array) {
+            ("", false) => {
+                for (k, v, line) in &t.entries {
+                    match (k.as_str(), whole(v)) {
+                        ("game", Some(g)) => locked.game = g,
+                        _ => {
+                            return Err(at(format!(
+                                "line {line}: products.lock begins with `game = <game id>`"
+                            )));
+                        }
+                    }
+                }
+            }
+            ("products", false) => {
+                for (k, v, line) in &t.entries {
+                    let id = whole(v).ok_or_else(|| {
+                        at(format!(
+                            "line {line}: `{k}` takes the product's id, a whole number"
+                        ))
+                    })?;
+                    locked.ids.push((k.clone(), id));
+                }
+            }
+            (name, _) => {
+                return Err(at(format!(
+                    "line {}: `[{name}]` is not a table products.lock has",
+                    t.line
+                )));
+            }
+        }
+    }
+    if locked.game == 0 {
+        return Err(at("it names no game: `game = <game id>`".into()));
+    }
+    Ok(Some(locked))
+}
+
+fn write(dir: &Path, locked: Option<&Locked>) -> Result<(), String> {
+    let path = dir.join(LOCK);
+    let Some(locked) = locked else {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(format!("{}: {e}", path.display()))
+            }
+            _ => Ok(()),
+        };
+    };
+    let mut out = String::from(
+        "# Written by rivet: each developer product, by the name players see, and its id in the game. Keep it beside rivet.toml.\n\n",
+    );
+    out.push_str(&format!("game = {}\n\n[products]\n", locked.game));
+    for (name, id) in &locked.ids {
+        out.push_str(&format!("{} = {id}\n", toml::key(name)));
+    }
+    std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))
+}
 
 const READ: &str = "developer-product:read";
 const WRITE: &str = "developer-product:write";
@@ -76,14 +164,13 @@ fn list(universe: u64) -> Result<Vec<OnRoblox>, String> {
 }
 
 /// Makes the game's products match what `dir`'s code declares in the game
-/// `universe`, and writes their ids into rivet.lock. Says what it did on
+/// `universe`, and writes their ids into products.lock. Says what it did on
 /// `log`, one line a product it made or changed.
 pub fn sync(dir: &Path, universe: u64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     crate::packages::install(dir, log)?;
     let file = crate::project::load(dir)?;
     let declared = crate::products(&file).map_err(|d| crate::diag::render_all(&d, &file))?;
-    let mut lock = Lock::read(dir)?.unwrap_or_default();
-    let before = lock.products.clone();
+    let before = read(dir)?;
     if declared.is_empty() && before.is_none() {
         return Ok(());
     }
@@ -155,12 +242,12 @@ pub fn sync(dir: &Path, universe: u64, log: &mut dyn FnMut(&str)) -> Result<(), 
             ));
         }
     }
-    lock.products = (!ids.is_empty()).then_some(LockedProducts {
+    let after = (!ids.is_empty()).then_some(Locked {
         game: universe,
         ids,
     });
-    if lock.products != before {
-        lock.write(dir)?;
+    if after != before {
+        write(dir, after.as_ref())?;
     }
     Ok(())
 }
