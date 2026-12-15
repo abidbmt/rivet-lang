@@ -1,0 +1,8 @@
+plugin-only.rivet:1:25: error: only a Studio plugin may use `Selection.Get`
+  1 | for picked in Selection.Get() {
+    |                         ^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
+plugin-only.rivet:5:15: error: `plugin` is there only in a Studio plugin
+  5 | let toolbar = plugin.CreateToolbar("Tools")
+    |               ^^^^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`

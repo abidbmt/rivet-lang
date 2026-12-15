@@ -34,7 +34,7 @@ Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as 
 
 ### `rivet dev [<project>] [-O0|-O1]`
 
-Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. The project is the current folder when none is given.
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
 
 ### `rivet build <project> [-O0|-O1]`
 
@@ -42,7 +42,7 @@ Writes the project's `build/` folder: the Luau of each side and its line maps ([
 
 ### `rivet place <project> [-O0|-O1] [--template <place>] [--archive]`
 
-Builds, then makes `build/place.rbxl`, a whole place to open in Studio, and `build/rivet.rbxm`, Rivet's folder alone. With `--template`, the place is that place file or Roblox Archive with Rivet's scripts put in and everything else kept. With `--archive`, or an archive as the template, the place is `build/place.rbx`, an archive. See [Shipping](../guides/shipping.md).
+Builds, then makes `build/place.rbxl`, a whole place to open in Studio, and `build/rivet.rbxm`, Rivet's folder alone. With `--template`, the place is that place file or Roblox Archive with Rivet's scripts put in and everything else kept. With `--archive`, or an archive as the template, the place is `build/place.rbx`, an archive. A Studio plugin builds into `build/plugin.rbxm`, a model to put in Studio's plugins folder. See [Shipping](../guides/shipping.md).
 
 ### `rivet check <project|file.rivet>`
 

@@ -5,12 +5,12 @@ struct Score {
 
 @latest
 client remote fn show_score(score: Score) {
-    print("{Players.LocalPlayer?.Name ?? ""} sees wave {score.wave}")
+    print("{Players.LocalPlayer!.Name} sees wave {score.wave}")
 }
 
 @latest
 client remote fn show_names(names: [string]) {
-    print("{Players.LocalPlayer?.Name ?? ""} sees {names.len()} names")
+    print("{Players.LocalPlayer!.Name} sees {names.len()} names")
 }
 
 var wave = 0

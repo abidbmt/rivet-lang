@@ -1,21 +1,36 @@
 name: tests
 
+# By hand only. Every check runs in the thread's own container before it
+# merges, with `sh tools/check.sh`: nothing waits on GitHub Actions' minutes.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
+
+# A push to a pull request ends its run that is still going; every merge to
+# main runs to the end.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      - name: Check out the branch
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
-        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
@@ -29,18 +44,14 @@ jobs:
       - name: Luau, at the release in tools/luau-version
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
-      - name: Bison, for the grammar test
-        run: |
-          command -v bison || { sudo apt-get update -q && sudo apt-get install -y -q bison; }
-          bison --version | head -1
-
       - name: Format and lint
         working-directory: compiler
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
 
+      # All but the grammar test, which the job `grammar` runs beside this one.
       - name: Tests
         working-directory: compiler
-        run: cargo test
+        run: cargo test -- --skip grammar_has_no_conflict_and_agrees_with_the_parser
 
       - name: Every example's tests, off Roblox
         run: |
@@ -57,16 +68,64 @@ jobs:
           done
           cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive
 
-  editor:
+  # The grammar and the parser read every program one token away the same:
+  # the longest test, so three jobs of its own, each a third of the programs.
+  grammar:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      - name: Check out the branch
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
-        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Bison
+        run: |
+          command -v bison || { sudo apt-get update -q && sudo apt-get install -y -q bison; }
+          bison --version | head -1
+
+      - name: The grammar test
+        working-directory: compiler
+        env:
+          RIVET_GRAMMAR_SHARD: ${{ matrix.shard }}/3
+        run: cargo test --test syntax grammar_has_no_conflict_and_agrees_with_the_parser
+
+  editor:
+    runs-on: ubuntu-latest
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
@@ -99,12 +158,21 @@ jobs:
         nvim: [v0.13.0, v0.11.6]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      - name: Check out the branch
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
-        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install

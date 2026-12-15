@@ -300,6 +300,32 @@ static const char *names[] = {
 #undef T
 };
 
+/* The names by a hash of their letters, so a token is found in a step or
+ * two: the grammar test reads tens of millions. */
+#define SLOTS 512
+static int slots[SLOTS];
+
+static unsigned hash(const char *s) {
+    unsigned h = 2166136261u;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+
+static void index_names(void) {
+    for (int k = 0; k < SLOTS; k++) slots[k] = -1;
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+        unsigned k = hash(names[i]) % SLOTS;
+        while (slots[k] >= 0) k = (k + 1) % SLOTS;
+        slots[k] = (int)i;
+    }
+}
+
+static int lookup(const char *s) {
+    for (unsigned k = hash(s) % SLOTS; slots[k] >= 0; k = (k + 1) % SLOTS)
+        if (strcmp(s, names[slots[k]]) == 0) return slots[k];
+    return -1;
+}
+
 static int token_no = 0;   /* tokens read in this program */
 static int at_end = 0;     /* this program's EOF has been read */
 static int input_done = 0; /* standard input has ended */
@@ -318,8 +344,8 @@ int yylex(void) {
         return 0;
     }
     token_no++;
-    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
-        if (strcmp(buf, names[i]) == 0) return NAME + (int)i;
+    int i = lookup(buf);
+    if (i >= 0) return NAME + i;
     fprintf(stderr, "unknown token name `%s`\n", buf);
     exit(2);
 }
@@ -329,6 +355,7 @@ void yyerror(const char *msg) {
 }
 
 int main(void) {
+    index_names();
     for (;;) {
         int c = getchar();
         if (c == EOF) return 0;
@@ -345,7 +372,6 @@ int main(void) {
         }
         if (failed) printf("reject %s\n", message);
         else printf("accept\n");
-        fflush(stdout);
         if (input_done) return 0;
     }
 }

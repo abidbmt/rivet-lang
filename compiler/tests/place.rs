@@ -269,6 +269,7 @@ fn the_sync_holds_what_the_place_holds() {
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.join("main.rivet").exists())
+        .filter(|p| !rivet::project::is_plugin(p).unwrap())
         .collect();
     names.sort();
     assert!(names.len() >= 11);
@@ -494,4 +495,32 @@ fn copy(from: &Path, to: &Path) {
             std::fs::copy(&path, to.join(name)).unwrap();
         }
     }
+}
+
+/// A Studio plugin builds into one model: a Folder named for it, holding the
+/// program as the Script `main`, which Studio runs with `plugin` set.
+#[test]
+fn a_plugin_builds_into_a_model_studio_runs() {
+    let tmp = std::env::temp_dir().join(format!("rivet-plugin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    copy(&root().join("examples/tidy"), &tmp);
+    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false).unwrap();
+    assert_eq!(out.place, out.model);
+    assert!(out.place.ends_with(rivet::plugin::MODEL));
+    let model = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
+    let folder = model.roots[0];
+    assert_eq!(model.instances[folder].class, "Folder");
+    let main = model.child(Some(folder), "main").unwrap();
+    assert_eq!(model.instances[main].class, "Script");
+    let luau = std::fs::read_to_string(tmp.join("build/luau/main.luau")).unwrap();
+    assert_eq!(
+        model.instances[main].get("Source"),
+        Some(&Value::String(luau.into_bytes()))
+    );
+    assert!(!tmp.join("build/place.rbxl").exists());
+    // A template is a place's, which a plugin has none of.
+    assert!(
+        rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&out.place), false).is_err()
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
 }
