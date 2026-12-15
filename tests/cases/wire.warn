@@ -1,0 +1,92 @@
+wire.rivet:18:48: warning: `n` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                ^
+    help: take it out of `every` and its calls, or call it `_n` if `every` must take it
+wire.rivet:18:59: warning: `s` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                           ^
+    help: take it out of `every` and its calls, or call it `_s` if `every` must take it
+wire.rivet:18:70: warning: `b` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                      ^
+    help: take it out of `every` and its calls, or call it `_b` if `every` must take it
+wire.rivet:18:79: warning: `k` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                               ^
+    help: take it out of `every` and its calls, or call it `_k` if `every` must take it
+wire.rivet:18:88: warning: `v` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                        ^
+    help: take it out of `every` and its calls, or call it `_v` if `every` must take it
+wire.rivet:18:100: warning: `v2` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                    ^^
+    help: take it out of `every` and its calls, or call it `_v2` if `every` must take it
+wire.rivet:18:113: warning: `c` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                 ^
+    help: take it out of `every` and its calls, or call it `_c` if `every` must take it
+wire.rivet:18:124: warning: `f` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                            ^
+    help: take it out of `every` and its calls, or call it `_f` if `every` must take it
+wire.rivet:18:135: warning: `m` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                       ^
+    help: take it out of `every` and its calls, or call it `_m` if `every` must take it
+wire.rivet:18:153: warning: `part` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                                         ^^^^
+    help: take it out of `every` and its calls, or call it `_part` if `every` must take it
+wire.rivet:18:165: warning: `spot` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                                                     ^^^^
+    help: take it out of `every` and its calls, or call it `_spot` if `every` must take it
+wire.rivet:18:177: warning: `u` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                                                                 ^
+    help: take it out of `every` and its calls, or call it `_u` if `every` must take it
+wire.rivet:18:187: warning: `maybe` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                                                                           ^^^^^
+    help: take it out of `every` and its calls, or call it `_maybe` if `every` must take it
+wire.rivet:18:200: warning: `none` is never read
+  18 | server remote fn every(player: Player, i: int, n: number, s: string, b: bool, k: Kind, v: Vector3, v2: Vector2, c: Color3, f: CFrame, m: Enum.Material, part: Part, spot: Spot, u: UDim2, maybe: int?, none: Kind?) {
+     |                                                                                                                                                                                                        ^^^^
+    help: take it out of `every` and its calls, or call it `_none` if `every` must take it
+wire.rivet:22:38: warning: `k` is never read
+  22 | server remote fn aim(player: Player, k: Kind, at: Vector3, held: bool) {
+     |                                      ^
+    help: take it out of `aim` and its calls, or call it `_k` if `aim` must take it
+wire.rivet:22:60: warning: `held` is never read
+  22 | server remote fn aim(player: Player, k: Kind, at: Vector3, held: bool) {
+     |                                                            ^^^^
+    help: take it out of `aim` and its calls, or call it `_held` if `aim` must take it
+wire.rivet:31:18: warning: the server never calls the client remote `show`
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                  ^^^^
+    help: call it from the server, or remove it
+wire.rivet:31:36: warning: `counts` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                    ^^^^^^
+    help: take it out of `show` and its calls, or call it `_counts` if `show` must take it
+wire.rivet:31:59: warning: `by_kind` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                                           ^^^^^^^
+    help: take it out of `show` and its calls, or call it `_by_kind` if `show` must take it
+wire.rivet:31:84: warning: `first` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                                                                    ^^^^^
+    help: take it out of `show` and its calls, or call it `_first` if `show` must take it
+wire.rivet:31:96: warning: `last` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                                                                                ^^^^
+    help: take it out of `show` and its calls, or call it `_last` if `show` must take it
+wire.rivet:31:108: warning: `grid` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                                                                                            ^^^^
+    help: take it out of `show` and its calls, or call it `_grid` if `show` must take it
+wire.rivet:31:123: warning: `parts` is never read
+  31 | client remote fn show(rows: [Row], counts: [string: int], by_kind: [Kind: number], first: Row, last: Row?, grid: [[int]], parts: [Part]) {
+     |                                                                                                                           ^^^^^
+    help: take it out of `show` and its calls, or call it `_parts` if `show` must take it

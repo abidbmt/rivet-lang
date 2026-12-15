@@ -60,6 +60,32 @@ check("an error shows under a mistake as it is typed, before saving", async () =
   await until("the error to go", () => vscode.languages.getDiagnostics(doc.uri).length === 0);
 });
 
+check("a warning shows beside its lint, and code that does nothing is faded", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const editor = await vscode.window.showTextDocument(doc);
+  await until("the first check", async () => {
+    await sleep(300);
+    return vscode.languages.getDiagnostics(doc.uri).length === 0;
+  });
+  const at = find(doc, "    let full = 10 + level * 3").translate(1, 0);
+  await editor.edit((e) => e.insert(at, "    let spare = full * 2\n"));
+  const diags = await until("the warning", () => {
+    const d = vscode.languages.getDiagnostics(doc.uri);
+    return d.length ? d : null;
+  });
+  assert.strictEqual(diags.length, 1);
+  assert.strictEqual(diags[0].message, "`spare` is never read\nhelp: remove it");
+  assert.strictEqual(diags[0].severity, vscode.DiagnosticSeverity.Warning);
+  assert.strictEqual(diags[0].code, "unused");
+  assert.deepStrictEqual(diags[0].tags, [vscode.DiagnosticTag.Unnecessary]);
+  assert.deepStrictEqual(
+    [diags[0].range.start.line, diags[0].range.start.character, diags[0].range.end.character],
+    [at.line, 8, 13],
+  );
+  await vscode.commands.executeCommand("undo");
+  await until("the warning to go", () => vscode.languages.getDiagnostics(doc.uri).length === 0);
+});
+
 check("colours come from the compiler", async () => {
   const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
   await vscode.window.showTextDocument(doc);

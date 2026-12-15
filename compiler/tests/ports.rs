@@ -16,6 +16,10 @@
 //!   Rivet refuses to compile: what the port prints instead, which must differ
 //!   from `expected.out`. The port's README names each line and why.
 //!
+//! - `warnings.out`, where the port gives warnings: what `rivet check` says.
+//!   A port keeps its original's slips, such as a value worked out and never
+//!   read, so the warnings name them; RIVET_ACCEPT=1 writes the file.
+//!
 //! - In either, a line `--#include path` is that file of the port's folder,
 //!   so a harness and an original are written once and kept unchanged; in
 //!   the stand-in, a line `--#program` is where the port runs, if not last.
@@ -153,6 +157,22 @@ fn every_port_prints_what_its_original_prints() {
             }
         }
         let file = rivet::project::load(dir).unwrap();
+        if let Ok(warnings) = rivet::warnings(&file) {
+            let said = rivet::diag::render_all(&warnings, &file);
+            let pinned = dir.join("warnings.out");
+            let want = std::fs::read_to_string(&pinned).unwrap_or_default();
+            if std::env::var_os("RIVET_ACCEPT").is_some() {
+                if said.is_empty() {
+                    let _ = std::fs::remove_file(&pinned);
+                } else {
+                    std::fs::write(&pinned, &said).unwrap();
+                }
+            } else if said != want {
+                failures.push(format!(
+                    "ports/{name}: warns differently from warnings.out\n--- said\n{said}---"
+                ));
+            }
+        }
         let stand_in = std::fs::read_to_string(dir.join("stand-in.luau"))
             .ok()
             .map(|t| expand(dir, &t));

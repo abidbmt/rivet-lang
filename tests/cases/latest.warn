@@ -1,0 +1,4 @@
+latest.rivet:29:18: warning: no client calls the server remote `names`
+  29 | server remote fn names(player: Player, count: int) {
+     |                  ^^^^^
+    help: call it from a client, or remove it

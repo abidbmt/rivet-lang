@@ -13,7 +13,7 @@
 --bg:light-dark(#ffffff,#121314);--ink:light-dark(#17191c,#e8e6e3);--soft:light-dark(#5b6067,#a3a6aa);
 --band:light-dark(#23272d,#1b1d20);--bandink:#f1efe9;--line:light-dark(#dfe1e4,#2c2f33);
 --code:light-dark(#f5f5f3,#1a1c1f);--accent:#e0561b;--accentsoft:light-dark(#fde9df,#3a2116);
---bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdecea,#3b1715);--good:light-dark(#1d6b3a,#7fd69b);--goodbg:light-dark(#e6f4ea,#14301e);
+--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdecea,#3b1715);--warn:light-dark(#8a5300,#f2c46d);--good:light-dark(#1d6b3a,#7fd69b);--goodbg:light-dark(#e6f4ea,#14301e);
 --kw:light-dark(#a1340c,#ff9e6b);--str:light-dark(#1d6b3a,#9bd5a6);--num:light-dark(#6b3fa0,#c7a6ef);--com:light-dark(#7d8288,#7d8288);--attr:light-dark(#0b6b8a,#7cc7e0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -55,13 +55,14 @@ button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .lit{background:var(--accentsoft)}
 .err-line{background:var(--badbg)}
 .err-mark{text-decoration:underline wavy var(--bad);text-decoration-skip-ink:none}
+.warn-mark{text-decoration:underline wavy var(--warn);text-decoration-skip-ink:none}
 .fold{color:var(--soft);font-style:italic;cursor:pointer;font-family:"IBM Plex Sans",sans-serif}
 #errors{grid-column:1/-1;max-height:32vh;overflow:auto;border-top:1px solid var(--line);background:var(--code)}
 #errors:empty{display:none}
 #errors pre{margin:0;padding:10px 18px;font-size:13px;line-height:1.45;cursor:pointer;border-bottom:1px solid var(--line);white-space:pre}
 #errors pre:hover{background:var(--badbg)}
 #errors .state{padding:10px 18px;color:var(--soft);font-size:14px}
-.ok{color:var(--good)}.bad{color:var(--bad)}
+.ok{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
 @media(max-width:860px){#play{height:auto}#play.on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 60vh auto 60vh}.pane{border-right:0;border-bottom:1px solid var(--line)}#errors{grid-row:3}}
 /* Game pages */
 .page{max-width:1240px;margin:0 auto;padding:28px 18px 80px}
@@ -89,6 +90,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 .diff small{display:block;font:12px "IBM Plex Sans",sans-serif;color:var(--soft);padding:4px 12px 0}
 .said{background:var(--band);color:#f1efe9;border-radius:6px;padding:12px 14px;font-size:12.5px;line-height:1.5;margin:0}
 .said .e{color:#ff8a65;font-weight:600}.said .h{color:#8fd3a8}
+#errors .w{color:var(--warn);font-weight:600}
 .luau{font-size:15px;color:var(--soft);margin:10px 0 0}
 @media(max-width:860px){.slip{grid-template-columns:minmax(0,1fr)}.page h1{font-size:34px}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
@@ -209,7 +211,10 @@ function run() {
   const t = performance.now();
   result = compile(files);
   const ms = Math.round(performance.now() - t);
-  if (result.ok) {
+  const warned = result.ok && result.warnings ? result.warnings.length : 0;
+  if (warned) {
+    $('status').innerHTML = `<span class="ok">Compiled</span> in ${ms} ms, with <span class="warn">${warned} ${warned === 1 ? 'warning' : 'warnings'}</span> below. Click a line to see what it became.`;
+  } else if (result.ok) {
     $('status').innerHTML = `<span class="ok">Compiled</span> in ${ms} ms. Click a line to see what it became.`;
   } else {
     $('status').innerHTML = `<span class="bad">${result.errors.length} ${result.errors.length === 1 ? 'mistake' : 'mistakes'}</span>, as Rivet says them below.`;
@@ -251,26 +256,28 @@ function showErrors() {
   const box = $('errors');
   for (let l = 0; l < edit.lineCount(); l++) edit.removeLineClass(l, 'background', 'err-line');
   for (const m of edit.getAllMarks()) m.clear();
-  if (!result || result.ok) { box.innerHTML = ''; return; }
-  box.innerHTML = result.errors.map((e, k) => `<pre data-k="${k}">${said(e.text)}</pre>`).join('');
+  // Errors stop the build; with none, the warnings show the same way.
+  const list = !result ? [] : result.ok ? result.warnings || [] : result.errors;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map((e, k) => `<pre data-k="${k}">${said(e.text)}</pre>`).join('');
   for (const p of box.querySelectorAll('pre')) p.onclick = () => {
-    const e = result.errors[+p.dataset.k];
+    const e = list[+p.dataset.k];
     if (!e.file) return;
     openFile(e.file);
     edit.setCursor({line: e.line - 1, ch: e.col - 1});
     edit.focus();
   };
-  for (const e of result.errors) {
+  for (const e of list) {
     if (!e.file || e.file !== current.open) continue;
-    edit.addLineClass(e.line - 1, 'background', 'err-line');
+    if (!result.ok) edit.addLineClass(e.line - 1, 'background', 'err-line');
     const to = e.end_line === e.line && e.end_col > e.col ? {line: e.end_line - 1, ch: e.end_col - 1} : {line: e.line - 1, ch: e.col};
-    edit.markText({line: e.line - 1, ch: e.col - 1}, to, {className: 'err-mark'});
+    edit.markText({line: e.line - 1, ch: e.col - 1}, to, {className: result.ok ? 'warn-mark' : 'err-mark'});
   }
 }
 
 // An error as Rivet prints it, coloured.
 function said(text) {
-  return esc(text).replace(/(error:)/g, '<span class="e">$1</span>').replace(/^(\s*help:.*)$/gm, '<span class="h">$1</span>');
+  return esc(text).replace(/(error:)/g, '<span class="e">$1</span>').replace(/(warning:)/g, '<span class="w">$1</span>').replace(/^(\s*help:.*)$/gm, '<span class="h">$1</span>');
 }
 
 // The Luau lines the Rivet line under the cursor wrote.

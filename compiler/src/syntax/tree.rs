@@ -512,6 +512,20 @@ impl Tree {
         out
     }
 
+    /// A block as `sexp` writes it: two blocks that read the same give the
+    /// same text, whatever their layout and comments.
+    pub fn sexp_block(&self, b: &Block) -> String {
+        let mut out = String::new();
+        self.sx_block(&mut out, b);
+        out
+    }
+
+    pub fn sexp_stmt(&self, s: StmtId) -> String {
+        let mut out = String::new();
+        self.sx_stmt(&mut out, s);
+        out
+    }
+
     fn sx_list<T>(&self, out: &mut String, items: &[T], f: impl Fn(&Self, &mut String, &T)) {
         out.push('[');
         for (i, x) in items.iter().enumerate() {

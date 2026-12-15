@@ -1,0 +1,1580 @@
+//! Lints: code that checks, and is likely a mistake. They run on what the
+//! checker gives, before the optimizer, so every level gives the same
+//! warnings (hard limit 1). A warning never stops a build: the game is built
+//! and played as written. `rivet check` lists them and fails on any, for CI;
+//! the editor shows them as you type.
+//!
+//! Each lint has one fix that changes the code, so nothing turns one off: a
+//! name that starts with `_` is kept on purpose, and every other warning goes
+//! when the code says what it means. Only the game's own files are linted,
+//! never a package's.
+
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use crate::diag::Diagnostic;
+use crate::names::{Names, Sym};
+use crate::source::{SourceFile, Span};
+use crate::syntax::tree::{
+    self, BinOp as TBinOp, Block as TBlock, ClosureBody, Cond, DeclKind, Else, ExprId, ExprKind,
+    Member, PrefixOp, StmtId, StmtKind, Tree,
+};
+use crate::typed::*;
+use crate::types::Ty;
+
+/// Every lint, each with its own name, which the editor shows beside the
+/// warning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Lint {
+    /// A name nothing reads: a `let`, a `var` only ever set, a parameter, a
+    /// name in a pattern.
+    Unused,
+    /// A `var` nothing sets again, which `let` says.
+    NeverSet,
+    /// A function, method or remote nothing calls.
+    Uncalled,
+    /// A name a `use` brings in that its file never uses.
+    UnusedUse,
+    /// Lines after a `return`, `break`, `continue` or `error`.
+    Unreachable,
+    /// A `match` arm an arm above it already takes, or a `_` after arms that
+    /// take every case.
+    DeadArm,
+    /// An `else if` that tests what a test above it did.
+    SameTest,
+    /// An `if` whose two branches are the same.
+    SameBranches,
+    /// `if true`, `if false`, `while true`, `while false`.
+    FixedTest,
+    /// A block with nothing in it, after an `if`, `else` or loop.
+    Empty,
+    /// `x = x`.
+    SelfSet,
+    /// `a = b` then `b = a`: a swap that loses `a`.
+    HalfSwap,
+    /// `for i in 10..1`, which never runs.
+    Backward,
+    /// A call that only gives back a value, whose value nothing keeps.
+    Dropped,
+    /// `Color3.new(255, 0, 0)`: a part past 1.
+    ColorRange,
+}
+
+impl Lint {
+    pub fn name(self) -> &'static str {
+        match self {
+            Lint::Unused => "unused",
+            Lint::NeverSet => "never_set",
+            Lint::Uncalled => "uncalled",
+            Lint::UnusedUse => "unused_use",
+            Lint::Unreachable => "unreachable",
+            Lint::DeadArm => "dead_arm",
+            Lint::SameTest => "same_test",
+            Lint::SameBranches => "same_branches",
+            Lint::FixedTest => "fixed_test",
+            Lint::Empty => "empty",
+            Lint::SelfSet => "self_set",
+            Lint::HalfSwap => "half_swap",
+            Lint::Backward => "backward",
+            Lint::Dropped => "dropped",
+            Lint::ColorRange => "color_range",
+        }
+    }
+
+    /// Whether it marks code that does nothing, which an editor fades.
+    pub fn unnecessary(self) -> bool {
+        matches!(
+            self,
+            Lint::Unused | Lint::Uncalled | Lint::UnusedUse | Lint::Unreachable | Lint::DeadArm
+        )
+    }
+}
+
+/// The warnings of a program that checked: the typed program, what each
+/// name in it means, and its syntax tree. Sorted by where each is.
+pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<Diagnostic> {
+    let mut l = Linter {
+        tree,
+        p,
+        names,
+        file,
+        out: Vec::new(),
+        uses: HashMap::new(),
+        sets: HashSet::new(),
+        matches: HashMap::new(),
+    };
+    for &(span, sym) in &names.uses {
+        l.uses.entry(sym).or_default().push(span);
+    }
+    l.tree_lints();
+    l.names_lints();
+    l.typed_lints();
+    let mut out = l.out;
+    out.retain(|d| l_in_game(file, d.span));
+    out.sort_by_key(|d| (d.span.start, d.span.end));
+    out.dedup_by(|a, b| a.span == b.span && a.message == b.message);
+    out
+}
+
+/// Whether a span is code of the game's own files, not a package's, and
+/// written in the source rather than made by the checker.
+fn l_in_game(file: &SourceFile, span: Span) -> bool {
+    span.end > span.start && file.parts[file.part_at(span.start)].root.is_empty()
+}
+
+struct Linter<'a> {
+    tree: &'a Tree,
+    p: &'a Program,
+    names: &'a Names,
+    file: &'a SourceFile,
+    out: Vec<Diagnostic>,
+    /// Each use of a name, by what it means.
+    uses: HashMap<Sym, Vec<Span>>,
+    /// Where a name is set, `x = v` or `x += v`: the name's span.
+    sets: HashSet<(u32, u32)>,
+    /// Each `match` of the tree, by its span.
+    matches: HashMap<(u32, u32), ExprId>,
+}
+
+impl<'a> Linter<'a> {
+    fn text(&self, span: Span) -> &'a str {
+        let (s, e) = (span.start as usize, span.end as usize);
+        self.file.text.get(s..e).unwrap_or("")
+    }
+
+    fn line(&self, span: Span) -> u32 {
+        self.file.line(span.start)
+    }
+
+    fn warn(&mut self, lint: Lint, span: Span, message: String, help: &str) {
+        let mut d = Diagnostic::warning(lint, span, message);
+        if !help.is_empty() {
+            d = d.help(help);
+        }
+        self.out.push(d);
+    }
+
+    // ---- The syntax tree: lints on how the code is written. ----
+
+    fn tree_lints(&mut self) {
+        let top = self.tree.top.clone();
+        self.stmts(&top);
+    }
+
+    /// A block's lines: what never runs after a leave, and swaps that lose a
+    /// value, then each line.
+    fn stmts(&mut self, stmts: &[StmtId]) {
+        if let Some(i) = stmts[..stmts.len().saturating_sub(1)]
+            .iter()
+            .position(|&s| self.leaves(s))
+        {
+            let next = self.tree.stmt(stmts[i + 1]).span;
+            let last = self.tree.stmt(*stmts.last().unwrap()).span;
+            let what = self.leave_word(stmts[i]);
+            self.warn(
+                Lint::Unreachable,
+                Span {
+                    start: next.start,
+                    end: next.end.max(next.start + 1),
+                },
+                format!("this never runs: the line above {what}",),
+                if last.start > next.start {
+                    "remove the lines after it, or move them before it"
+                } else {
+                    "remove it, or move it before that line"
+                },
+            );
+        }
+        for w in stmts.windows(2) {
+            self.half_swap(w[0], w[1]);
+        }
+        for &s in stmts {
+            self.stmt(s);
+        }
+    }
+
+    /// Whether a line always leaves its block: `return`, `break`,
+    /// `continue`, `error(...)`, or an `if` or `match` each of whose
+    /// branches does.
+    fn leaves(&self, s: StmtId) -> bool {
+        match &self.tree.stmt(s).kind {
+            StmtKind::Expr(e) => self.expr_leaves(*e),
+            _ => false,
+        }
+    }
+
+    fn expr_leaves(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Return(_) | ExprKind::Break | ExprKind::Continue => true,
+            ExprKind::Call(callee, _) => self.is_error_call(*callee),
+            ExprKind::If {
+                then,
+                els: Some(els),
+                ..
+            } => {
+                self.block_leaves(then)
+                    && match els {
+                        Else::Block(b) => self.block_leaves(b),
+                        Else::If(e) => self.expr_leaves(*e),
+                    }
+            }
+            ExprKind::Match { arms, .. } => {
+                !arms.is_empty() && arms.iter().all(|a| self.leaves_or_is(a.body))
+            }
+            _ => false,
+        }
+    }
+
+    /// A match arm's body: a line, or a block whose last line leaves.
+    fn leaves_or_is(&self, s: StmtId) -> bool {
+        match &self.tree.stmt(s).kind {
+            StmtKind::Block(b) => self.block_leaves(b),
+            _ => self.leaves(s),
+        }
+    }
+
+    fn block_leaves(&self, b: &TBlock) -> bool {
+        b.stmts.last().is_some_and(|&s| self.leaves(s))
+    }
+
+    /// `error` as Rivet's own, not a function of the game's named so.
+    fn is_error_call(&self, callee: ExprId) -> bool {
+        let c = self.tree.expr(callee);
+        matches!(&c.kind, ExprKind::Name(n) if n == "error")
+            && !self.names.uses.iter().any(|(s, _)| *s == c.span)
+    }
+
+    fn leave_word(&self, s: StmtId) -> &'static str {
+        let StmtKind::Expr(e) = &self.tree.stmt(s).kind else {
+            return "always leaves";
+        };
+        match &self.tree.expr(*e).kind {
+            ExprKind::Return(_) => "returns",
+            ExprKind::Break => "breaks out of the loop",
+            ExprKind::Continue => "goes on to the loop's next turn",
+            ExprKind::Call(..) => "stops with an error",
+            _ => "always leaves",
+        }
+    }
+
+    fn block(&mut self, b: &TBlock) {
+        self.stmts(&b.stmts.clone());
+    }
+
+    fn stmt(&mut self, s: StmtId) {
+        let span = self.tree.stmt(s).span;
+        match &self.tree.stmt(s).kind {
+            StmtKind::Expr(e) => self.expr(*e),
+            StmtKind::Block(b) => self.block(b),
+            StmtKind::Assign(op, target, value) => {
+                if let ExprKind::Name(_) = &self.tree.expr(*target).kind {
+                    let t = self.tree.expr(*target).span;
+                    self.sets.insert((t.start, t.end));
+                }
+                if *op == tree::AssignOp::Set
+                    && self.tree.sexp_expr(*target) == self.tree.sexp_expr(*value)
+                    && self.is_place(*target)
+                {
+                    let what = self.text(self.tree.expr(*target).span).to_string();
+                    self.warn(
+                        Lint::SelfSet,
+                        span,
+                        format!("this sets `{what}` to itself, which changes nothing"),
+                        "remove the line, or set it to the value meant",
+                    );
+                }
+                self.expr(*target);
+                self.expr(*value);
+            }
+            StmtKind::Passed {
+                callee,
+                until,
+                params: _,
+                block,
+            } => {
+                self.expr(*callee);
+                if let Some(u) = until {
+                    self.expr(u.owner);
+                }
+                self.block(block);
+            }
+            StmtKind::On {
+                signal,
+                until,
+                params: _,
+                block,
+            } => {
+                self.expr(*signal);
+                if let Some(u) = until {
+                    self.expr(u.owner);
+                }
+                self.block(block);
+            }
+            StmtKind::While(cond, body) => {
+                if let Cond::Expr(c) = cond
+                    && let ExprKind::Bool(b) = self.tree.expr(*c).kind
+                {
+                    let at = self.tree.expr(*c).span;
+                    if b {
+                        self.warn(
+                            Lint::FixedTest,
+                            at,
+                            "`while true` is a loop with no test".into(),
+                            "write it `loop { ... }`",
+                        );
+                    } else {
+                        self.warn(
+                            Lint::FixedTest,
+                            at,
+                            "this loop never runs: its test is `false`".into(),
+                            "remove it, or test what was meant",
+                        );
+                    }
+                }
+                self.empty_loop(body, span);
+                self.cond(cond);
+                self.block(body);
+            }
+            StmtKind::For(_, iter, body) => {
+                self.backward(*iter);
+                self.empty_loop(body, span);
+                self.expr(*iter);
+                self.block(body);
+            }
+            StmtKind::Loop(body) => {
+                self.empty_loop(body, span);
+                self.block(body);
+            }
+            StmtKind::Decl { decl, .. } => self.decl(decl),
+        }
+    }
+
+    fn decl(&mut self, decl: &DeclKind) {
+        match decl {
+            DeclKind::Let {
+                value, children, ..
+            } => {
+                self.expr(*value);
+                if let Some(b) = children {
+                    self.block(b);
+                }
+            }
+            DeclKind::Var { value, .. } => {
+                if let Some(v) = value {
+                    self.expr(*v);
+                }
+            }
+            DeclKind::Fn(f) => self.fn_decl(f),
+            DeclKind::Struct { members, .. } => {
+                for m in members {
+                    match m {
+                        Member::Field { default, .. } => {
+                            if let Some(d) = default {
+                                self.expr(*d);
+                            }
+                        }
+                        Member::Method(m) => self.fn_decl(&m.f),
+                    }
+                }
+            }
+            DeclKind::Enum { members, .. } => {
+                for m in members {
+                    if let tree::CaseMember::Method(m) = m {
+                        self.fn_decl(&m.f);
+                    }
+                }
+            }
+            DeclKind::Trait { methods, .. } | DeclKind::Impl { methods, .. } => {
+                for m in methods {
+                    self.fn_decl(&m.f);
+                }
+            }
+            DeclKind::TypeAlias { .. } | DeclKind::Use { .. } | DeclKind::UseLuau { .. } => {}
+        }
+    }
+
+    fn fn_decl(&mut self, f: &tree::FnDecl) {
+        for p in &f.params {
+            if let Some(d) = p.default {
+                self.expr(d);
+            }
+        }
+        if let Some(b) = &f.body {
+            self.block(b);
+        }
+    }
+
+    fn cond(&mut self, c: &Cond) {
+        match c {
+            Cond::Expr(e) | Cond::Let(_, e) => self.expr(*e),
+        }
+    }
+
+    fn expr(&mut self, e: ExprId) {
+        let span = self.tree.expr(e).span;
+        match &self.tree.expr(e).kind {
+            ExprKind::Number(..)
+            | ExprKind::String(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Nil
+            | ExprKind::Name(_)
+            | ExprKind::SelfValue
+            | ExprKind::Unit
+            | ExprKind::Case(_)
+            | ExprKind::Break
+            | ExprKind::Continue => {}
+            ExprKind::Interp(pieces) => {
+                for p in pieces {
+                    if let tree::Piece::Expr(x) = p {
+                        self.expr(*x);
+                    }
+                }
+            }
+            ExprKind::Tuple(items) | ExprKind::List(items) => {
+                for &x in items {
+                    self.expr(x);
+                }
+            }
+            ExprKind::Map(entries) => {
+                for &(k, v) in entries {
+                    self.expr(k);
+                    self.expr(v);
+                }
+            }
+            ExprKind::If { cond, then, els } => {
+                self.if_chain(e);
+                self.cond(cond);
+                self.block(then);
+                match els {
+                    Some(Else::Block(b)) => self.block(b),
+                    Some(Else::If(x)) => self.expr(*x),
+                    None => {}
+                }
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.matches.insert((span.start, span.end), e);
+                self.expr(*scrutinee);
+                for a in arms {
+                    if let Some(g) = a.guard {
+                        self.expr(g);
+                    }
+                    self.stmt(a.body);
+                }
+            }
+            ExprKind::Closure { params, body, .. } => {
+                for p in params {
+                    if let Some(d) = p.default {
+                        self.expr(d);
+                    }
+                }
+                match body {
+                    ClosureBody::Expr(x) => self.expr(*x),
+                    ClosureBody::Block(b) => self.block(b),
+                }
+            }
+            ExprKind::Return(v) => {
+                if let Some(v) = v {
+                    self.expr(*v);
+                }
+            }
+            ExprKind::Binary(_, a, b) => {
+                self.expr(*a);
+                self.expr(*b);
+            }
+            ExprKind::Prefix(_, a)
+            | ExprKind::Is(a, _)
+            | ExprKind::As(a, _)
+            | ExprKind::AsOpt(a, _)
+            | ExprKind::Field(a, _)
+            | ExprKind::OptField(a, _)
+            | ExprKind::Unwrap(a) => self.expr(*a),
+            ExprKind::Call(callee, args) => {
+                self.color_range(*callee, args, span);
+                self.expr(*callee);
+                for a in args {
+                    self.expr(a.value);
+                }
+            }
+            ExprKind::Index(o, keys) => {
+                self.expr(*o);
+                for &k in keys {
+                    self.expr(k);
+                }
+            }
+        }
+    }
+
+    /// A name, a field or an index of one: a place a line can set.
+    fn is_place(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Name(_) | ExprKind::SelfValue => true,
+            ExprKind::Field(o, _) => self.is_place(*o),
+            ExprKind::Index(o, keys) => {
+                self.is_place(*o) && keys.iter().all(|&k| self.calls_nothing(k))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether an expression calls nothing, so working it out twice gives
+    /// the same value when nothing between changes what it reads.
+    fn calls_nothing(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Call(..) | ExprKind::Closure { .. } | ExprKind::Match { .. } => false,
+            ExprKind::If { .. } => false,
+            ExprKind::Number(..)
+            | ExprKind::String(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Nil
+            | ExprKind::Name(_)
+            | ExprKind::SelfValue
+            | ExprKind::Unit
+            | ExprKind::Case(_)
+            | ExprKind::Break
+            | ExprKind::Continue
+            | ExprKind::Return(None) => true,
+            ExprKind::Return(Some(x)) => self.calls_nothing(*x),
+            ExprKind::Interp(pieces) => pieces.iter().all(|p| match p {
+                tree::Piece::Expr(x) => self.calls_nothing(*x),
+                tree::Piece::Text(_) => true,
+            }),
+            ExprKind::Tuple(items) | ExprKind::List(items) => {
+                items.iter().all(|&x| self.calls_nothing(x))
+            }
+            ExprKind::Map(entries) => entries
+                .iter()
+                .all(|&(k, v)| self.calls_nothing(k) && self.calls_nothing(v)),
+            ExprKind::Binary(_, a, b) => self.calls_nothing(*a) && self.calls_nothing(*b),
+            ExprKind::Prefix(_, a)
+            | ExprKind::Is(a, _)
+            | ExprKind::As(a, _)
+            | ExprKind::AsOpt(a, _)
+            | ExprKind::Field(a, _)
+            | ExprKind::OptField(a, _)
+            | ExprKind::Unwrap(a) => self.calls_nothing(*a),
+            ExprKind::Index(o, keys) => {
+                self.calls_nothing(*o) && keys.iter().all(|&k| self.calls_nothing(k))
+            }
+        }
+    }
+
+    /// An `if` and the `else if`s after it: a test that repeats one above,
+    /// a test written as `true` or `false`, two branches that are the same,
+    /// and an empty branch.
+    fn if_chain(&mut self, e: ExprId) {
+        let ExprKind::If { cond, then, els } = &self.tree.expr(e).kind else {
+            return;
+        };
+        if let Cond::Expr(c) = cond
+            && let ExprKind::Bool(b) = self.tree.expr(*c).kind
+        {
+            let at = self.tree.expr(*c).span;
+            let (message, help) = if b {
+                (
+                    "this test is always `true`, so only its first branch runs",
+                    "drop the `if` and keep the lines it runs",
+                )
+            } else {
+                (
+                    "this test is always `false`, so its first branch never runs",
+                    "remove the branch, or test what was meant",
+                )
+            };
+            self.warn(Lint::FixedTest, at, message.into(), help);
+        }
+        match els {
+            Some(Else::Block(b)) => {
+                if !then.stmts.is_empty() && self.tree.sexp_block(then) == self.tree.sexp_block(b) {
+                    let at = self.tree.expr(e).span;
+                    self.warn(
+                        Lint::SameBranches,
+                        Span {
+                            start: at.start,
+                            end: at.start + 2,
+                        },
+                        "both branches of this `if` do the same".into(),
+                        "drop the `if` and keep one branch, or change the one that is wrong",
+                    );
+                }
+                if b.stmts.is_empty() {
+                    self.warn(
+                        Lint::Empty,
+                        b.span,
+                        "this `else` is empty".into(),
+                        "remove it",
+                    );
+                } else if then.stmts.is_empty() {
+                    self.warn(
+                        Lint::Empty,
+                        then.span,
+                        "this branch is empty, and only the `else` does something".into(),
+                        "test the opposite with `not`, and drop the empty branch",
+                    );
+                }
+            }
+            None if then.stmts.is_empty() => {
+                self.warn(
+                    Lint::Empty,
+                    then.span,
+                    "this `if` does nothing: its block is empty".into(),
+                    "remove it, or fill it in",
+                );
+            }
+            _ => {}
+        }
+        // Only the first `if` of a chain looks at the whole chain.
+        let mut tests: Vec<(String, Span)> = Vec::new();
+        let mut at = e;
+        while let ExprKind::If { cond, els, .. } = &self.tree.expr(at).kind {
+            let (key, span, pure) = match cond {
+                Cond::Expr(c) => (
+                    self.tree.sexp_expr(*c),
+                    self.tree.expr(*c).span,
+                    self.calls_nothing(*c),
+                ),
+                Cond::Let(pat, c) => {
+                    let mut key = String::from("let ");
+                    self.tree.sx_pat(&mut key, *pat);
+                    key.push(' ');
+                    key.push_str(&self.tree.sexp_expr(*c));
+                    (key, self.tree.expr(*c).span, self.calls_nothing(*c))
+                }
+            };
+            if pure {
+                if let Some((_, first)) = tests.iter().find(|(k, _)| *k == key) {
+                    let line = self.line(*first);
+                    self.warn(
+                        Lint::SameTest,
+                        span,
+                        format!("this test is the one on line {line}, so this branch never runs"),
+                        "test what this branch is for",
+                    );
+                }
+                tests.push((key, span));
+            }
+            match els {
+                Some(Else::If(next)) => at = *next,
+                _ => break,
+            }
+        }
+    }
+
+    fn empty_loop(&mut self, body: &TBlock, at: Span) {
+        if body.stmts.is_empty() {
+            self.warn(
+                Lint::Empty,
+                Span {
+                    start: at.start,
+                    end: body.span.end,
+                },
+                "this loop's block is empty".into(),
+                "remove it, or fill it in",
+            );
+        }
+    }
+
+    /// `for i in 10..1`: written numbers, the first past the second.
+    fn backward(&mut self, iter: ExprId) {
+        let ExprKind::Binary(TBinOp::Range, a, b) = &self.tree.expr(iter).kind else {
+            return;
+        };
+        let (Some(x), Some(y)) = (self.written_number(*a), self.written_number(*b)) else {
+            return;
+        };
+        if x > y {
+            let span = self.tree.expr(iter).span;
+            let text = self.text(span).to_string();
+            self.warn(
+                Lint::Backward,
+                span,
+                format!("this loop never runs: `{text}` counts up, and starts past its end"),
+                "a range counts up from its first end: write the smaller one first",
+            );
+        }
+    }
+
+    fn written_number(&self, e: ExprId) -> Option<f64> {
+        match &self.tree.expr(e).kind {
+            ExprKind::Number(n, _) => Some(*n),
+            ExprKind::Prefix(PrefixOp::Neg, x) => self.written_number(*x).map(|n| -n),
+            _ => None,
+        }
+    }
+
+    /// `a = b` then `b = a`, with places that call nothing.
+    fn half_swap(&mut self, first: StmtId, second: StmtId) {
+        let (
+            StmtKind::Assign(tree::AssignOp::Set, a1, b1),
+            StmtKind::Assign(tree::AssignOp::Set, b2, a2),
+        ) = (&self.tree.stmt(first).kind, &self.tree.stmt(second).kind)
+        else {
+            return;
+        };
+        let (sa1, sb1, sb2, sa2) = (
+            self.tree.sexp_expr(*a1),
+            self.tree.sexp_expr(*b1),
+            self.tree.sexp_expr(*b2),
+            self.tree.sexp_expr(*a2),
+        );
+        if sa1 == sa2 && sb1 == sb2 && sa1 != sb1 && self.is_place(*a1) && self.is_place(*b1) {
+            let a = self.text(self.tree.expr(*a1).span).to_string();
+            let b = self.text(self.tree.expr(*b1).span).to_string();
+            let at = self.tree.stmt(second).span;
+            self.warn(
+                Lint::HalfSwap,
+                at,
+                format!(
+                    "this doesn't swap `{a}` and `{b}`: the line above already set `{a}` to `{b}`, so both hold `{b}`"
+                ),
+                &format!("keep the old value first: `let old = {a}`, then `{a} = {b}` and `{b} = old`"),
+            );
+        }
+    }
+
+    /// `Color3.new(255, 0, 0)`: Color3.new takes each part from 0 to 1.
+    fn color_range(&mut self, callee: ExprId, args: &[tree::Arg], span: Span) {
+        let is_new = match &self.tree.expr(callee).kind {
+            ExprKind::Name(n) => n == "Color3",
+            ExprKind::Field(o, f) => {
+                f.text == "new"
+                    && matches!(&self.tree.expr(*o).kind, ExprKind::Name(n) if n == "Color3")
+            }
+            _ => false,
+        };
+        if !is_new {
+            return;
+        }
+        let past: Vec<f64> = args
+            .iter()
+            .filter_map(|a| self.written_number(a.value))
+            .filter(|n| *n > 1.0)
+            .collect();
+        if let Some(n) = past.first() {
+            let n = crate::syntax::print::number(*n, n.fract() == 0.0);
+            let values: Vec<&str> = args
+                .iter()
+                .map(|a| self.text(self.tree.expr(a.value).span))
+                .collect();
+            let called = self.text(self.tree.expr(callee).span).to_string();
+            self.warn(
+                Lint::ColorRange,
+                span,
+                format!("`{called}` takes each part from 0 to 1, and {n} is past 1"),
+                &format!(
+                    "for parts from 0 to 255, write `Color3.fromRGB({})`",
+                    values.join(", ")
+                ),
+            );
+        }
+    }
+
+    // ---- Names: what is declared and never read, set or called. ----
+
+    fn names_lints(&mut self) {
+        self.unused_locals();
+        self.unused_uses();
+    }
+
+    /// The locals the source declares, grouped by where: the checker may
+    /// check a block twice, and make a local each time.
+    fn declared(&self) -> HashMap<(u32, u32), Vec<LocalId>> {
+        let mut by_span: HashMap<(u32, u32), Vec<LocalId>> = HashMap::new();
+        for (i, l) in self.p.locals.iter().enumerate() {
+            if l.made != Made::No || l.span.end <= l.span.start {
+                continue;
+            }
+            // A local the checker made at a name's place, such as a synced
+            // var's remote's value, has a name of its own.
+            if self.text(l.span) != l.name {
+                continue;
+            }
+            by_span
+                .entry((l.span.start, l.span.end))
+                .or_default()
+                .push(i as LocalId);
+        }
+        by_span
+    }
+
+    fn unused_locals(&mut self) {
+        let kinds = self.local_kinds();
+        let mut decls: Vec<((u32, u32), Vec<LocalId>)> = self.declared().into_iter().collect();
+        decls.sort();
+        let synced: HashSet<LocalId> = self.p.synced.iter().map(|(l, _)| *l).collect();
+        // What each declared name is: read, set again.
+        let mut read_of: HashMap<(u32, u32), bool> = HashMap::new();
+        let mut set_of: HashMap<(u32, u32), bool> = HashMap::new();
+        for ((start, end), ids) in &decls {
+            let span = Span {
+                start: *start,
+                end: *end,
+            };
+            let (mut read, mut set) = (false, false);
+            for &id in ids {
+                for u in self.uses.get(&Sym::Local(id)).into_iter().flatten() {
+                    if *u == span {
+                        continue;
+                    }
+                    if self.sets.contains(&(u.start, u.end)) {
+                        set = true;
+                    } else {
+                        read = true;
+                    }
+                }
+            }
+            read_of.insert((*start, *end), read);
+            set_of.insert((*start, *end), set);
+        }
+        let groups = self.var_tuples();
+        let mut grouped_said: HashSet<usize> = HashSet::new();
+        for ((start, end), ids) in decls {
+            let span = Span { start, end };
+            let local = &self.p.locals[ids[0] as usize];
+            if local.name.starts_with('_') || local.name == "self" {
+                continue;
+            }
+            let read = read_of[&(start, end)];
+            let set = set_of[&(start, end)];
+            let kind = ids
+                .iter()
+                .find_map(|id| kinds.get(id))
+                .cloned()
+                .unwrap_or(Kind::Name);
+            let name = local.name.clone();
+            if !read {
+                let help = match &kind {
+                    Kind::Forced => continue,
+                    Kind::Param(f) => format!(
+                        "take it out of `{f}` and its calls, or call it `_{name}` if `{f}` must take it"
+                    ),
+                    Kind::Handler(Some(all)) => {
+                        // One warning for the handler's values together.
+                        if all.span.start != start {
+                            continue;
+                        }
+                        let message = match all.names.as_slice() {
+                            [one] => format!("`{one}` is never read"),
+                            [rest @ .., last] => format!(
+                                "{} and `{last}` are never read",
+                                rest.iter()
+                                    .map(|n| format!("`{n}`"))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ),
+                            [] => continue,
+                        };
+                        let help = format!(
+                            "leave out `|{}|`: a handler may take no values",
+                            all.names.join(", ")
+                        );
+                        self.warn(Lint::Unused, all.span, message, &help);
+                        continue;
+                    }
+                    Kind::Handler(None) => "write `_` in its place".to_string(),
+                    Kind::Let(true) if !set => {
+                        "keep the value on a line of its own, without the `let`".to_string()
+                    }
+                    Kind::Bind => "test the value with `!= nil` instead".to_string(),
+                    Kind::Name => "write `_` in its place".to_string(),
+                    Kind::Let(_) if set => "remove it, and the lines that set it".to_string(),
+                    Kind::Let(_) => "remove it".to_string(),
+                };
+                let message = if set {
+                    format!("`{name}` is set, and never read")
+                } else {
+                    format!("`{name}` is never read")
+                };
+                self.warn(Lint::Unused, span, message, &help);
+                continue;
+            }
+            if !local.mutable
+                || set
+                || ids.iter().any(|id| synced.contains(id))
+                || !self.plain(local.ty)
+            {
+                continue;
+            }
+            // `var (a, b) = f()`: the parts are vars together, so they are
+            // `let`s together, when nothing sets any of them.
+            if let Some(g) = groups.iter().position(|g| g.contains(&(start, end))) {
+                if !grouped_said.insert(g) {
+                    continue;
+                }
+                let group = &groups[g];
+                if group
+                    .iter()
+                    .any(|k| set_of.get(k).copied().unwrap_or(false))
+                {
+                    continue;
+                }
+                let all: Vec<String> = group
+                    .iter()
+                    .map(|&(s, e)| format!("`{}`", self.text(Span { start: s, end: e })))
+                    .collect();
+                let first = group[0];
+                let last = group[group.len() - 1];
+                self.warn(
+                    Lint::NeverSet,
+                    Span {
+                        start: first.0,
+                        end: last.1,
+                    },
+                    format!("these are `var`s, and nothing sets {} again", join_or(&all)),
+                    "declare them with `let`",
+                );
+                continue;
+            }
+            self.warn(
+                Lint::NeverSet,
+                span,
+                format!("`{name}` is a `var`, and nothing sets it again"),
+                "declare it with `let`",
+            );
+        }
+    }
+
+    /// A type whose values have nothing inside to change: a `var` of one
+    /// changes only when it is set again. A list, map, set or struct in a
+    /// `var` is followed by the screens that read it as its items change,
+    /// so `var` says something there even when the name is never set.
+    fn plain(&self, ty: crate::types::TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Bool
+            | Ty::Int
+            | Ty::Number
+            | Ty::String
+            | Ty::Class(_)
+            | Ty::Tag(_)
+            | Ty::Kids(_)
+            | Ty::Entity(_)
+            | Ty::Data(..)
+            | Ty::Enum(_) => true,
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
+            Ty::Optional(t) => self.plain(*t),
+            _ => false,
+        }
+    }
+
+    /// The names of each `var (a, b) = ...`, by their spans, in order.
+    fn var_tuples(&self) -> Vec<Vec<(u32, u32)>> {
+        let mut out = Vec::new();
+        for st in &self.tree.stmts {
+            if let StmtKind::Decl {
+                decl: DeclKind::Let {
+                    pat, mutable: true, ..
+                },
+                ..
+            } = &st.kind
+            {
+                let mut names = Vec::new();
+                self.pat_names(*pat, &mut names);
+                if names.len() > 1 {
+                    out.push(names);
+                }
+            }
+        }
+        out
+    }
+
+    fn pat_names(&self, pat: tree::PatId, out: &mut Vec<(u32, u32)>) {
+        let p = self.tree.pat(pat);
+        match &p.kind {
+            tree::PatKind::Name(n) if n != "_" => out.push((p.span.start, p.span.end)),
+            tree::PatKind::Tuple(items) => {
+                for &i in items {
+                    self.pat_names(i, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// What declared each local, for whether and how its warning is given.
+    fn local_kinds(&self) -> HashMap<LocalId, Kind> {
+        let p = self.p;
+        let mut kinds = HashMap::new();
+        let values = self.fn_values();
+        for (id, f) in p.fns.iter().enumerate() {
+            // A function passed as a value, or one Roblox calls, takes the
+            // values its caller gives.
+            let forced = values.contains(&(id as FnId)) || f.product.is_some() || f.test.is_some();
+            let short = f.name.rsplit('.').next().unwrap_or(&f.name).to_string();
+            for (i, &l) in f.params.iter().enumerate() {
+                let k = if forced || (i == 0 && f.remote == Remote::Server) {
+                    Kind::Forced
+                } else {
+                    Kind::Param(short.clone())
+                };
+                kinds.insert(l, k);
+            }
+        }
+        for b in self.blocks() {
+            for s in &b.stmts {
+                match s {
+                    TStmt::Let { local, value, .. } => {
+                        let k = match p.expr(*value).kind {
+                            TExprKind::TupleGet(..) => Kind::Name,
+                            _ => Kind::Let(self.does_something(*value)),
+                        };
+                        kinds.insert(*local, k);
+                    }
+                    TStmt::On { params, .. } => {
+                        let all = !params.is_empty() && params.iter().all(|&l| self.unread(l));
+                        let all = all.then(|| {
+                            let first = p.locals[params[0] as usize].span;
+                            let last = p.locals[params[params.len() - 1] as usize].span;
+                            Rc::new(Unread {
+                                names: params
+                                    .iter()
+                                    .map(|&l| p.locals[l as usize].name.clone())
+                                    .collect(),
+                                span: Span {
+                                    start: first.start,
+                                    end: last.end,
+                                },
+                            })
+                        });
+                        for &l in params {
+                            kinds.insert(l, Kind::Handler(all.clone()));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for e in &p.exprs {
+            match &e.kind {
+                TExprKind::Closure { params, .. } => {
+                    for &l in params {
+                        kinds.insert(l, Kind::Forced);
+                    }
+                }
+                TExprKind::If { bind: Some(l), .. } => {
+                    kinds.insert(*l, Kind::Bind);
+                }
+                _ => {}
+            }
+        }
+        kinds
+    }
+
+    /// Whether nothing reads a local, wherever the checker made it.
+    fn unread(&self, l: LocalId) -> bool {
+        let span = self.p.locals[l as usize].span;
+        !self.p.locals.iter().enumerate().any(|(i, x)| {
+            x.span == span
+                && self
+                    .uses
+                    .get(&Sym::Local(i as LocalId))
+                    .into_iter()
+                    .flatten()
+                    .any(|u| *u != span && !self.sets.contains(&(u.start, u.end)))
+        })
+    }
+
+    /// The functions named as values, not called: passed, kept or given
+    /// back. Their parameters are what their callers give.
+    fn fn_values(&self) -> HashSet<FnId> {
+        let p = self.p;
+        let mut callees: HashSet<TExprId> = HashSet::new();
+        let mut named: Vec<(TExprId, FnId)> = Vec::new();
+        let mut see = |e: TExprId| match &p.expr(e).kind {
+            TExprKind::Call(c, _) => {
+                callees.insert(*c);
+            }
+            TExprKind::Fn(f) => named.push((e, *f)),
+            _ => {}
+        };
+        p.each_expr_in_block(&p.body, &mut see);
+        for f in &p.fns {
+            p.each_expr_in_block(&f.body, &mut see);
+        }
+        named
+            .into_iter()
+            .filter(|(e, _)| !callees.contains(e))
+            .map(|(_, f)| f)
+            .collect()
+    }
+
+    /// Whether a value does something besides give itself: a call, a new
+    /// Instance.
+    fn does_something(&self, v: TExprId) -> bool {
+        let mut any = false;
+        self.p.each_expr(v, &mut |e| match &self.p.expr(e).kind {
+            TExprKind::Call(..)
+            | TExprKind::Method(..)
+            | TExprKind::NewInstance(..)
+            | TExprKind::Builtin(..)
+            | TExprKind::TagAdd(..)
+            | TExprKind::EntityAdd(..) => any = true,
+            TExprKind::Static(path, _) if !pure(path) => any = true,
+            _ => {}
+        });
+        any
+    }
+
+    /// Every block of the program: the top level, each function's body, and
+    /// every block inside them, each once.
+    fn blocks(&self) -> Vec<&'a Block> {
+        let p = self.p;
+        let mut out = Vec::new();
+        blocks_of(p, &p.body, &mut out);
+        for f in &p.fns {
+            blocks_of(p, &f.body, &mut out);
+        }
+        out
+    }
+
+    /// `use shop.{price}`, where the file never uses `price`.
+    fn unused_uses(&mut self) {
+        let mut found: Vec<(Span, String)> = Vec::new();
+        for &s in &self.tree.top {
+            let StmtKind::Decl {
+                decl:
+                    DeclKind::Use {
+                        kind: tree::UseKind::Names(names),
+                        ..
+                    },
+                ..
+            } = &self.tree.stmt(s).kind
+            else {
+                continue;
+            };
+            let part = self.file.part_at(self.tree.stmt(s).span.start);
+            for n in names {
+                let Some(&(_, sym)) = self.names.uses.iter().find(|(sp, _)| *sp == n.span) else {
+                    continue;
+                };
+                let used = self
+                    .uses
+                    .get(&sym)
+                    .into_iter()
+                    .flatten()
+                    .any(|u| *u != n.span && self.file.part_at(u.start) == part)
+                    || self.used_beyond_names(sym, part);
+                if !used {
+                    found.push((n.span, n.text.clone()));
+                }
+            }
+        }
+        for (span, name) in found {
+            self.warn(
+                Lint::UnusedUse,
+                span,
+                format!("`{name}` is brought in, and this file never uses it"),
+                &format!("take `{name}` out of the `use`"),
+            );
+        }
+    }
+
+    /// Whether a struct, enum or function is used in a file in a way the
+    /// names don't note: a struct's fields read off a value of it.
+    fn used_beyond_names(&self, sym: Sym, part: usize) -> bool {
+        match sym {
+            Sym::Struct(s) => self.names.members.iter().any(|(sp, r)| {
+                self.file.part_at(sp.start) == part
+                    && matches!(r, crate::names::Recv::Struct(x) if *x == s)
+            }),
+            Sym::Enum(e) => self.names.members.iter().any(|(sp, r)| {
+                self.file.part_at(sp.start) == part
+                    && matches!(r, crate::names::Recv::OwnEnum(x) if *x == e)
+            }),
+            _ => false,
+        }
+    }
+
+    // ---- The typed program: lints on what the code means. ----
+
+    fn typed_lints(&mut self) {
+        self.uncalled();
+        let p = self.p;
+        for b in self.blocks() {
+            for s in &b.stmts {
+                if let TStmt::Expr { expr, .. } = s {
+                    self.dropped(*expr);
+                }
+                for e in stmt_exprs(s) {
+                    self.matches_in(e);
+                }
+            }
+            if let Some(t) = b.tail {
+                self.matches_in(t);
+            }
+        }
+        let _ = p;
+    }
+
+    /// The `match`es in an expression, but not in the blocks inside it,
+    /// which `blocks` gives on their own.
+    fn matches_in(&mut self, e: TExprId) {
+        let p = self.p;
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            self.dead_arms(e);
+            for arm in arms {
+                if let Some(g) = arm.guard {
+                    self.matches_in(g);
+                }
+            }
+        }
+        for c in p.children(e) {
+            self.matches_in(c);
+        }
+    }
+
+    /// A call on its own line that only gives back a value: Luau's math,
+    /// string, bit32, utf8, vector and buffer reads, and Roblox's data
+    /// types, whose values never change.
+    fn dropped(&mut self, e: TExprId) {
+        let p = self.p;
+        let x = p.expr(e);
+        let what = match &x.kind {
+            TExprKind::Static(path, _) => pure(path),
+            TExprKind::Method(o, _, _) => match p.types.get(p.expr(*o).ty) {
+                Ty::Data(d, _) => {
+                    PURE_DATA.contains(&crate::roblox::api().datatypes[*d as usize].name.as_str())
+                }
+                _ => false,
+            },
+            _ => false,
+        };
+        if !what {
+            return;
+        }
+        let text = self.text(x.span);
+        let callee = text.split('(').next().unwrap_or(text).trim().to_string();
+        self.warn(
+            Lint::Dropped,
+            x.span,
+            format!("`{callee}` only gives back a value, and nothing keeps it"),
+            "keep the value in a name, or remove the line: the call changes nothing",
+        );
+    }
+
+    /// Arms that never run: a case an arm above already takes, a value an
+    /// arm above already matches, anything after `_`, and `_` itself when
+    /// the arms above take every case.
+    fn dead_arms(&mut self, m: TExprId) {
+        let p = self.p;
+        let TExprKind::Match { scrutinee, arms } = &p.expr(m).kind else {
+            return;
+        };
+        let span = p.expr(m).span;
+        let Some(&tm) = self.matches.get(&(span.start, span.end)) else {
+            return;
+        };
+        let ExprKind::Match { arms: tarms, .. } = &self.tree.expr(tm).kind else {
+            return;
+        };
+        if tarms.len() != arms.len() {
+            return;
+        }
+        let sty = p.types.get(p.expr(*scrutinee).ty).clone();
+        let cases = match &sty {
+            Ty::OwnEnum(e, _) => Some((
+                p.enums[*e as usize].cases.len(),
+                p.enums[*e as usize].name.clone(),
+            )),
+            _ => None,
+        };
+        // What the arms above take, each with the line of the arm.
+        let mut taken_cases: HashMap<u32, u32> = HashMap::new();
+        let mut taken_values: Vec<(TExprKind, u32)> = Vec::new();
+        let mut any: Option<u32> = None;
+        let mut found: Vec<(Span, String, &'static str)> = Vec::new();
+        for (arm, tarm) in arms.iter().zip(tarms) {
+            let line = self.line(self.tree.pat(tarm.pats[0]).span);
+            let pspan = {
+                let first = self.tree.pat(tarm.pats[0]).span;
+                let last = self.tree.pat(*tarm.pats.last().unwrap()).span;
+                first.to(last)
+            };
+            if let Some(at) = any {
+                found.push((
+                    pspan,
+                    format!("this arm never runs: the `_` arm on line {at} takes every value"),
+                    "move it above the `_` arm, or remove it",
+                ));
+                continue;
+            }
+            let mut dead_parts = 0;
+            let mut said: Option<String> = None;
+            for pat in &arm.pats {
+                match pat {
+                    Pattern::Any => {
+                        if let Some((n, name)) = &cases
+                            && taken_cases.len() >= *n
+                        {
+                            said = Some(format!(
+                                "this `_` never runs: the arms above take every case of `{name}`"
+                            ));
+                            dead_parts += 1;
+                        }
+                    }
+                    Pattern::Case(c, _) => {
+                        if let Some(&at) = taken_cases.get(c) {
+                            let case = match &sty {
+                                Ty::OwnEnum(e, _) => {
+                                    p.enums[*e as usize].cases[*c as usize].name.clone()
+                                }
+                                _ => String::new(),
+                            };
+                            said = Some(format!(
+                                "this arm never runs: `{case}` is taken by the arm on line {at}"
+                            ));
+                            dead_parts += 1;
+                        }
+                    }
+                    Pattern::Value(v) => {
+                        let k = p.expr(*v).kind.clone();
+                        if let Some((_, at)) = taken_values.iter().find(|(x, _)| *x == k) {
+                            let text = self.text(p.expr(*v).span).to_string();
+                            said = Some(format!(
+                                "this arm never runs: `{text}` is matched by the arm on line {at}"
+                            ));
+                            dead_parts += 1;
+                        }
+                    }
+                }
+            }
+            if dead_parts == arm.pats.len()
+                && let Some(message) = said
+            {
+                let help = if arm.pats.contains(&Pattern::Any) {
+                    "remove it: then a case added later is an error until an arm takes it"
+                } else {
+                    "remove it, or match what was meant"
+                };
+                found.push((pspan, message, help));
+            }
+            if arm.guard.is_none() {
+                for pat in &arm.pats {
+                    match pat {
+                        Pattern::Any => any = any.or(Some(line)),
+                        Pattern::Case(c, _) => {
+                            taken_cases.entry(*c).or_insert(line);
+                        }
+                        Pattern::Value(v) => taken_values.push((p.expr(*v).kind.clone(), line)),
+                    }
+                }
+            }
+        }
+        for (span, message, help) in found {
+            self.warn(Lint::DeadArm, span, message, help);
+        }
+    }
+
+    /// Functions, methods and remotes nothing calls, but where they are
+    /// declared and inside themselves.
+    fn uncalled(&mut self) {
+        let p = self.p;
+        let mut called: HashSet<FnId> = HashSet::new();
+        let mut note = |e: TExprId, own: Option<FnId>| match &p.expr(e).kind {
+            TExprKind::Fn(f) | TExprKind::FireAll(f, _) => {
+                if own != Some(*f) {
+                    called.insert(*f);
+                }
+            }
+            TExprKind::Play(Play::Call(f) | Play::Last(f), _) => {
+                called.insert(*f);
+            }
+            _ => {}
+        };
+        p.each_expr_in_block(&p.body, &mut |e| note(e, None));
+        for (i, f) in p.fns.iter().enumerate() {
+            let own = Some(i as FnId);
+            p.each_expr_in_block(&f.body, &mut |e| note(e, own));
+            for d in f.defaults.iter().flatten() {
+                p.each_expr(*d, &mut |e| note(e, own));
+            }
+        }
+        for s in &p.structs {
+            for (_, _, d) in &s.fields {
+                if let Some(d) = d {
+                    p.each_expr(*d, &mut |e| note(e, None));
+                }
+            }
+            if let Some(fr) = s.fresh {
+                p.each_expr(fr, &mut |e| note(e, None));
+            }
+        }
+        let synced: HashSet<FnId> = p.synced.iter().map(|(_, f)| *f).collect();
+        for (i, f) in p.fns.iter().enumerate() {
+            let id = i as FnId;
+            if called.contains(&id)
+                || f.test.is_some()
+                || f.product.is_some()
+                || synced.contains(&id)
+                || f.name.starts_with('_')
+                || f.span.end <= f.span.start
+            {
+                continue;
+            }
+            let short = f.name.rsplit('.').next().unwrap_or(&f.name);
+            if self.text(f.span) != short {
+                continue;
+            }
+            let (message, help) = match f.remote {
+                Remote::Server => (
+                    format!("no client calls the server remote `{short}`"),
+                    "call it from a client, or remove it",
+                ),
+                Remote::Client => (
+                    format!("the server never calls the client remote `{short}`"),
+                    "call it from the server, or remove it",
+                ),
+                Remote::No => (format!("`{short}` is never called"), "remove it"),
+            };
+            self.warn(Lint::Uncalled, f.span, message, help);
+        }
+    }
+}
+
+/// What declared a local, for the help its warning gives.
+#[derive(Clone, PartialEq, Eq)]
+enum Kind {
+    /// A parameter of the named function, whose caller is the game's own.
+    Param(String),
+    /// A parameter whose caller is Roblox, or code that wants a function of
+    /// that shape: a closure's, a remote's player, a function passed as a
+    /// value. It is never warned about.
+    Forced,
+    /// An `on` handler's parameter; with all of them when none is read.
+    Handler(Option<Rc<Unread>>),
+    /// A `let` or `var`, and whether its value does something.
+    Let(bool),
+    /// `if let x = ...`.
+    Bind,
+    /// Any other name: a `for`'s, a pattern's, a part of a tuple.
+    Name,
+}
+
+/// A handler's values, when none of them is read: their names, and the
+/// span from the first to the last.
+#[derive(PartialEq, Eq)]
+struct Unread {
+    names: Vec<String>,
+    span: Span,
+}
+
+/// `a`, `a or b`, `a, b or c`.
+fn join_or(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    }
+}
+
+/// Whether a library function or data type's constructor only gives back a
+/// value: `math.max`, `string.upper`, `Vector3.new`; not `math.random`,
+/// which moves the generator on, nor `buffer.writeu8`.
+fn pure(path: &str) -> bool {
+    let (lib, f) = path.split_once('.').unwrap_or((path, ""));
+    match lib {
+        "math" => !matches!(f, "random" | "randomseed"),
+        "string" | "bit32" | "utf8" | "vector" | "os" => true,
+        "buffer" => {
+            matches!(f, "create" | "fromstring" | "tostring" | "len") || f.starts_with("read")
+        }
+        _ => {
+            let api = crate::roblox::api();
+            api.datatype_index
+                .get(lib)
+                .is_some_and(|&d| PURE_DATA.contains(&api.datatypes[d].name.as_str()))
+        }
+    }
+}
+
+/// Roblox's data types whose methods and constructors only give back a
+/// value: none of them changes what it is called on.
+const PURE_DATA: &[&str] = &[
+    "Axes",
+    "BrickColor",
+    "CFrame",
+    "Color3",
+    "ColorSequence",
+    "ColorSequenceKeypoint",
+    "DateTime",
+    "Faces",
+    "NumberRange",
+    "NumberSequence",
+    "NumberSequenceKeypoint",
+    "PathWaypoint",
+    "PhysicalProperties",
+    "Ray",
+    "Rect",
+    "Region3",
+    "Region3int16",
+    "TweenInfo",
+    "UDim",
+    "UDim2",
+    "Vector2",
+    "Vector2int16",
+    "Vector3",
+    "Vector3int16",
+];
+
+/// `b` and every block inside it, but not the bodies of the functions it
+/// declares, which are blocks of their own.
+fn blocks_of<'a>(p: &'a Program, b: &'a Block, out: &mut Vec<&'a Block>) {
+    out.push(b);
+    for s in &b.stmts {
+        match s {
+            TStmt::While { body, .. }
+            | TStmt::Range { body, .. }
+            | TStmt::Each { body, .. }
+            | TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. }
+            | TStmt::Client { body, .. }
+            | TStmt::Defer { body, .. } => blocks_of(p, body, out),
+            _ => {}
+        }
+        for e in stmt_exprs(s) {
+            expr_blocks(p, e, out);
+        }
+    }
+    if let Some(t) = b.tail {
+        expr_blocks(p, t, out);
+    }
+}
+
+fn expr_blocks<'a>(p: &'a Program, e: TExprId, out: &mut Vec<&'a Block>) {
+    for b in p.inner_blocks(e) {
+        blocks_of(p, b, out);
+    }
+    if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+        for arm in arms {
+            if let Some(g) = arm.guard {
+                expr_blocks(p, g, out);
+            }
+        }
+    }
+    for c in p.children(e) {
+        expr_blocks(p, c, out);
+    }
+}
+
+/// The expressions a statement holds itself, not inside its blocks.
+fn stmt_exprs(s: &TStmt) -> Vec<TExprId> {
+    match s {
+        TStmt::Let { value, .. } => vec![*value],
+        TStmt::Expr { expr, .. } => vec![*expr],
+        TStmt::Assign { place, value, .. } => {
+            let mut v = match place {
+                Place::Local(_) => vec![],
+                Place::Field(o, _) => vec![*o],
+                Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
+            };
+            v.push(*value);
+            v
+        }
+        TStmt::While { cond, .. } => vec![*cond],
+        TStmt::Range { from, to, .. } => vec![*from, *to],
+        TStmt::Each { list, .. } => vec![*list],
+        TStmt::On { signal, until, .. } => std::iter::once(*signal).chain(*until).collect(),
+        TStmt::After { delay, until, .. } => std::iter::once(*delay).chain(*until).collect(),
+        TStmt::Spawn { until, .. } => until.iter().copied().collect(),
+        TStmt::Client { .. } | TStmt::Defer { .. } | TStmt::Fn { .. } => vec![],
+    }
+}

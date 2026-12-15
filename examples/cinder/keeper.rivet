@@ -1,5 +1,3 @@
-use rules.{title}
-
 -- What a player keeps between visits.
 pub saved struct Keeper {
     coins: int = 0
@@ -43,8 +41,4 @@ pub fn show(player: Player) {
     if let coins = stats.FindFirstChild("Coins") as? IntValue {
         coins.Value = keeper.coins
     }
-}
-
-pub fn title_of(player: Player) -> string {
-    title(Keeper.of(player)?.wins ?? 0)
 }

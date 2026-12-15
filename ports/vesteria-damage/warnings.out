@@ -1,0 +1,76 @@
+vesteria.rivet:224:29: warning: `player` is never read
+  224 | pub fn monsterDamageRequest(player: Player, manifest: Hitbox, damageData: DamageData) -> bool {
+      |                             ^^^^^^
+     help: take it out of `monsterDamageRequest` and its calls, or call it `_player` if `monsterDamageRequest` must take it
+vesteria.rivet:296:30: warning: `player` is never read
+  296 | pub fn canPlayerDamageTarget(player: Player, hitbox: BasePart) -> bool {
+      |                              ^^^^^^
+     help: take it out of `canPlayerDamageTarget` and its calls, or call it `_player` if `canPlayerDamageTarget` must take it
+vesteria.rivet:328:60: warning: `speed` is never read
+  328 | pub fn getUnitVelocityToImpact_predictive(origin: Vector3, speed: number, shot: Shot) -> (Vector3, Vector3) {
+      |                                                            ^^^^^
+     help: take it out of `getUnitVelocityToImpact_predictive` and its calls, or call it `_speed` if `getUnitVelocityToImpact_predictive` must take it
+damage.rivet:7:21: warning: `Ability` is brought in, and this file never uses it
+  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
+    |                     ^^^^^^^
+   help: take `Ability` out of the `use`
+damage.rivet:7:30: warning: `AbilityCast` is brought in, and this file never uses it
+  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
+    |                              ^^^^^^^^^^^
+   help: take `AbilityCast` out of the `use`
+damage.rivet:7:87: warning: `Stats` is brought in, and this file never uses it
+  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
+    |                                                                                       ^^^^^
+   help: take `Stats` out of the `use`
+damage.rivet:159:5: warning: `DEFENSE_MODULATOR` is never read
+  159 | let DEFENSE_MODULATOR = 100
+      |     ^^^^^^^^^^^^^^^^^
+     help: remove it
+damage.rivet:208:4: warning: `getDamageMitigationByVIT` is never called
+  208 | fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBeingDone: number, vit: number) -> number {
+      |    ^^^^^^^^^^^^^^^^^^^^^^^^
+     help: remove it
+damage.rivet:475:64: warning: `player` is never read
+  475 | fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
+      |                                                                ^^^^^^
+     help: take it out of `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` and its calls, or call it `_player` if `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` must take it
+damage.rivet:475:80: warning: `serverHitbox` is never read
+  475 | fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
+      |                                                                                ^^^^^^^^^^^^
+     help: take it out of `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` and its calls, or call it `_serverHitbox` if `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` must take it
+damage.rivet:479:64: warning: `playerPositionAtDamageRequestTime` is never read
+  479 | fn isMagicBallDataUsableForDamageRequest(magicBallData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
+      |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: take it out of `isMagicBallDataUsableForDamageRequest` and its calls, or call it `_playerPositionAtDamageRequestTime` if `isMagicBallDataUsableForDamageRequest` must take it
+damage.rivet:484:9: warning: `playerPositionFromServerAtFiring` is never read
+  484 |     let playerPositionFromServerAtFiring = magicBallData.serverCharacterPosition
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: remove it
+damage.rivet:490:9: warning: `degreesOffPredictedCourse` is never read
+  490 |     let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: keep the value on a line of its own, without the `let`
+damage.rivet:493:9: warning: `degreesOffPredictedCourse3` is never read
+  493 |     let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: keep the value on a line of its own, without the `let`
+damage.rivet:499:56: warning: `playerPositionAtDamageRequestTime` is never read
+  499 | fn isArrowDataUsableForDamageRequest(arrowData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
+      |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: take it out of `isArrowDataUsableForDamageRequest` and its calls, or call it `_playerPositionAtDamageRequestTime` if `isArrowDataUsableForDamageRequest` must take it
+damage.rivet:504:9: warning: `playerPositionFromServerAtFiring` is never read
+  504 |     let playerPositionFromServerAtFiring = arrowData.serverCharacterPosition
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: remove it
+damage.rivet:514:9: warning: `degreesOffPredictedCourse` is never read
+  514 |     let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: keep the value on a line of its own, without the `let`
+damage.rivet:517:9: warning: `degreesOffPredictedCourse3` is never read
+  517 |     let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: keep the value on a line of its own, without the `let`
+damage.rivet:1144:84: warning: `animationSequence` is never read
+  1144 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
+       |                                                                                    ^^^^^^^^^^^^^^^^^
+      help: take it out of `isPlayerDamageAnimationStateTransitionValid` and its calls, or call it `_animationSequence` if `isPlayerDamageAnimationStateTransitionValid` must take it

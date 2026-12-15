@@ -2644,3 +2644,37 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            --       rock_.Material = if rock_ore == 5 then ... else if rock_ore == 0 then ...
   why:     each read is a `FindFirstChild` or a `GetAttribute` and a test. Children and attributes are the engine's, and any script in the place may change them: under Immediate signals, still Roblox's default outside Server Authority (platform/roblox.md), a property set, a Roblox method, a new Instance, an attribute set or a print runs every script's handlers before it returns. So a child or tag field is shared only between two reads with none of those, nor a wait, between them (`effects.rs` `engine`): Cove's `Prize` once a turn, not twice, but its `Lid` set still ends the `Prize` read before it. Reading a child, an attribute or a tag fires nothing, so those reads no longer count as Roblox calls, and a struct's field is shared across them too (Orchard's `grower.basket`). A child that stops when gone is read first in its line, so the stop names the same line.
   undo:    easy: share.rs `Key::Child`, `Key::Attr`; effects.rs `engine`
+
+2026-12-15  Rivet warns of code that checks but is likely a slip; `rivet check` fails on a warning, for CI
+  before:  -- examples/beacons/weapons.rivet
+           use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other, ability_name}
+
+           fn shield(player: Player, root: BasePart, side: Side) {
+               shields[player] = os.clock() + SHIELD_SECONDS
+               ...
+           }
+
+           $ rivet build examples/beacons
+           built examples/beacons/build
+  after:   $ rivet check examples/beacons
+           weapons.rivet:1:168: warning: `ability_name` is brought in, and this file never uses it
+              help: take `ability_name` out of the `use`
+           weapons.rivet:164:43: warning: `side` is never read
+              help: take it out of `shield` and its calls, or call it `_side` if `shield` must take it
+           ...
+           6 warnings
+
+           -- fixed, as every game now is
+           use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other}
+
+           fn shield(player: Player, root: BasePart) {
+  why:     pains 30 and 35: the linter was the kit's last piece Rivet didn't have (Selene, or luau-lsp's), and CI had no check short of a build. The lints are the checker's own warnings, not a tool of their own: they read the typed program and the checker's record of every name's uses (`Names`), which no outside linter has, so `uses` across files, a `var` a screen follows and a remote's own player are known, not guessed. They run on a program that checks, before any optimization level, so every level gives the same (hard limit 1). A warning never stops a build, a test, `dev` or the editor, where it shows faded on code that does nothing; `rivet check` lists them and exits 1 on any. Nothing turns one off: Selene and larvae have per-line comments for that, and Rivet keeps one way instead, a name starting with `_`, and a handler may leave out its values. 15 lints, picked from the 8 linters read (research/lints.md: Luau's, Selene, larvae, instar, lute, coconut-crew's, Alloy's and biome-plugin-roblox-ts) by what Rivet doesn't already make an error: of their slips, a misspelt global, a wrong type, a wrong count of values, a dropped Result and a field given twice already don't compile. Shadowing, a test with no `expect`, `x == true` and a two-number `UDim2.new` were tried on every game and port and left out: Rivet's `if let coins = coins` shadows on purpose, every test has an `expect`, `x == true` is how a `bool?` is read, and every real `UDim2.new` has four numbers. Run on the games, they found 17 slips in 8 of 18: dead `use`s, `shots_flying`, `title_of` and `motes_lying` never called, `shield`'s `side`, an unread `NIGHT`, two `if let`s whose name nobody read, and handlers' unread `dt`, `player` and `collector`; all fixed, and `cargo test` holds every game to no warnings. Vesteria's port keeps its original's 19 (ports/vesteria-damage/warnings.out).
+  undo:    easy: lints.rs; lib.rs `checked`; Diagnostic.lint
+
+2026-12-15  A key written twice in one map is an error
+  before:  let prices = ["sword": 10, "shield": 8, "sword": 12]
+           -- compiled; "sword" is 12, and nothing says the 10 is lost
+  after:   map-key-errors.rivet:1:41: error: `"sword"` is a key twice in this map
+              help: a map keeps one value for each key: take one of them out
+  why:     a struct's field given twice was already an error, and every linter in the collection flags a table key given twice (Luau's TableLiteral, Selene's and larvae's duplicate_keys). A map written out with one key twice always loses a value, so it is an error, not a warning: written numbers, strings, bools and enum cases.
+  undo:    easy: check.rs `map`

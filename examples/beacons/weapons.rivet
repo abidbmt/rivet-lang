@@ -1,6 +1,6 @@
-use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other, ability_name}
+use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other}
 use look.{side_color, ability_color}
-use fighter.{Fighter, tell}
+use fighter.{Fighter}
 use arena.{Turret, sides}
 use combat.{body_of, shields}
 use shots.{launch}
@@ -148,7 +148,7 @@ pub server remote fn use_ability(player: Player) {
 
     match ability {
         Dash => dash(root)
-        Shield => shield(player, root, side)
+        Shield => shield(player, root)
         Mend => mend(root, side)
         Turret => set_turret(player, root, side)
     }
@@ -161,7 +161,7 @@ fn dash(root: BasePart) {
 }
 
 -- A bubble around you that stops the other side's shots.
-fn shield(player: Player, root: BasePart, side: Side) {
+fn shield(player: Player, root: BasePart) {
     shields[player] = os.clock() + SHIELD_SECONDS
 
     let bubble = Part(

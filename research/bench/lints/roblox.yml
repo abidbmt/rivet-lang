@@ -1,0 +1,22 @@
+# The part of selene's Roblox library these slips use, written here: selene 0.33.0 generates its own
+# from a download it can't make through this machine's proxy (its TLS roots are built in).
+name: roblox
+base: luau
+globals:
+  game:
+    struct: DataModel
+  Color3.new:
+    args:
+      - required: false
+        type: number
+      - required: false
+        type: number
+      - required: false
+        type: number
+structs:
+  DataModel:
+    GetService:
+      method: true
+      args:
+        - type: string
+      must_use: true

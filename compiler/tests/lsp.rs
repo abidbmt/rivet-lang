@@ -1,8 +1,8 @@
 //! `rivet lsp` as an editor sees it: the real binary, spoken to over stdin
 //! and stdout, on a copy of a small game of five files kept for these tests
-//! (`tests/editor/game`). Each test is one thing the editor shows: errors as
-//! you type, colours, going to where a name is made, renaming, completing,
-//! hovering and formatting.
+//! (`tests/editor/game`). Each test is one thing the editor shows: errors and
+//! warnings as you type, colours, going to where a name is made, renaming,
+//! completing, hovering and formatting.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -150,9 +150,9 @@ impl Editor {
         );
     }
 
-    /// The errors the server last sent for a file, once it has answered a
-    /// request sent after the change: `(line, column, end column, message)`.
-    fn errors(&mut self, file: &str) -> Vec<(u32, u32, u32, String)> {
+    /// What the server last sent for a file, once it has answered a request
+    /// sent after the change.
+    fn diagnostics(&mut self, file: &str) -> Vec<Json> {
         self.request("textDocument/hover", &self.at(file, 0, 0));
         let uri = self.uri(file);
         let last = self
@@ -164,8 +164,13 @@ impl Editor {
                     && n.at("params.uri").str() == Some(&uri)
             })
             .unwrap_or_else(|| panic!("no diagnostics sent for {file}"));
-        last.at("params.diagnostics")
-            .arr()
+        last.at("params.diagnostics").arr().to_vec()
+    }
+
+    /// The errors and warnings the server last sent for a file:
+    /// `(line, column, end column, message)`.
+    fn errors(&mut self, file: &str) -> Vec<(u32, u32, u32, String)> {
+        self.diagnostics(file)
             .iter()
             .map(|d| {
                 let n = |p: &str| d.at(p).num().unwrap() as u32;
@@ -289,6 +294,56 @@ fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
     e.change("round.rivet", &half);
     let errs = e.errors("round.rivet");
     assert_eq!(errs.len(), 1, "{errs:?}");
+    e.close();
+}
+
+#[test]
+fn a_warning_shows_faded_beside_its_lint_and_goes_when_fixed() {
+    let mut e = Editor::on("tests/editor/game", "warnings");
+    e.open("rules.rivet");
+    assert_eq!(e.errors("rules.rivet"), vec![]);
+    // A name worked out and never read, unsaved.
+    let good = e.text("rules.rivet");
+    let bad = good.replacen(
+        "    let full = 10 + level * 3\n",
+        "    let full = 10 + level * 3\n    let spare = full * 2\n",
+        1,
+    );
+    e.change("rules.rivet", &bad);
+    let d = e.diagnostics("rules.rivet");
+    assert_eq!(d.len(), 1, "{d:?}");
+    let text = &bad;
+    let at = text.find("spare").unwrap();
+    let line = text[..at].matches('\n').count() as f64;
+    assert_eq!(d[0].at("range.start.line").num(), Some(line));
+    assert_eq!(d[0].at("range.start.character").num(), Some(8.0));
+    assert_eq!(d[0].at("range.end.character").num(), Some(13.0));
+    assert_eq!(d[0].at("severity").num(), Some(2.0), "a warning");
+    assert_eq!(d[0].at("code").str(), Some("unused"));
+    assert_eq!(d[0].at("tags").arr(), &[Json::from(1u32)], "shown faded");
+    assert_eq!(
+        d[0].at("message").str(),
+        Some("`spare` is never read\nhelp: remove it")
+    );
+    // A warning that isn't about unused code is not faded.
+    let swapped = good.replacen(
+        "    let full = 10 + level * 3\n",
+        "    var full = 10 + level * 3\n",
+        1,
+    );
+    e.change("rules.rivet", &swapped);
+    let d = e.diagnostics("rules.rivet");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert_eq!(d[0].at("code").str(), Some("never_set"));
+    assert_eq!(d[0].at("tags"), &Json::Null);
+    // An error hides the warnings until it is fixed.
+    let both = bad.replacen("full * (1 - past", "ful * (1 - past", 1);
+    e.change("rules.rivet", &both);
+    let d = e.diagnostics("rules.rivet");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert_eq!(d[0].at("severity").num(), Some(1.0));
+    e.change("rules.rivet", &good);
+    assert_eq!(e.errors("rules.rivet"), vec![]);
     e.close();
 }
 
