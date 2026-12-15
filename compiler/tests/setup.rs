@@ -1,6 +1,6 @@
 //! `rivet new` and `rivet setup`, run as the owner runs them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(name: &str) -> PathBuf {
@@ -118,4 +118,148 @@ fn setup_puts_the_studio_plugin_in() {
         "{said}"
     );
     std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// Each starting point, made by `rivet new` as the owner makes it: every
+/// place builds, nothing is wrong or warned about, it is in `rivet fmt`'s
+/// layout, its tests pass at each level, and its workflow is the one
+/// `tools/run-workflow.py` runs on GitHub in the windows check.
+#[test]
+fn every_starting_point_builds_and_passes_its_tests() {
+    let top = scratch("starts");
+    for start in rivet::setup::STARTS {
+        let game = top.join(start.name);
+        let g = game.to_str().unwrap();
+        let (ok, said) = rivet(&["new", g, start.name]);
+        assert!(ok, "{said}");
+        assert_eq!(
+            std::fs::read_to_string(game.join(".github/workflows/rivet.yml")).unwrap(),
+            rivet::setup::WORKFLOW
+        );
+        for (path, text) in start.files {
+            let kept = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../starters")
+                .join(start.name)
+                .join(path);
+            assert_eq!(std::fs::read_to_string(kept).unwrap(), *text, "{path}");
+        }
+        let (ok, said) = rivet(&["place", g]);
+        assert!(ok, "{}: {said}", start.name);
+        for place in rivet::project::targets(&game).unwrap() {
+            assert!(
+                place.join("build/place.rbxl").is_file(),
+                "{}",
+                place.display()
+            );
+        }
+        let (ok, said) = rivet(&["check", g]);
+        assert!(ok, "{}: {said}", start.name);
+        let (ok, said) = rivet(&["fmt", "--check", g]);
+        assert!(ok && said.is_empty(), "{}: {said}", start.name);
+        if std::env::var_os("RIVET_LUAU").is_some() {
+            for level in ["-O0", "-O1"] {
+                let (ok, said) = rivet(&["test", g, level]);
+                assert!(
+                    ok && said.contains(" 0 failed"),
+                    "{} {level}: {said}",
+                    start.name
+                );
+                assert!(!said.contains("skip"), "{} {level}: {said}", start.name);
+            }
+        }
+    }
+    // The windows check runs every starting point's workflow on GitHub.
+    let windows = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows/windows.yml"),
+    )
+    .unwrap();
+    let names: Vec<&str> = rivet::setup::STARTS.iter().map(|s| s.name).collect();
+    assert_eq!(
+        windows
+            .matches(&format!("STARTS: {}\n", names.join(" ")))
+            .count(),
+        2,
+        "windows.yml runs the workflows of {names:?}"
+    );
+    let (ok, said) = rivet(&["new", top.join("x").to_str().unwrap(), "tycoon"]);
+    assert!(
+        !ok && said.contains("`tycoon` is not a starting point"),
+        "{said}"
+    );
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
+/// A game of several places: each builds into its own place, named for
+/// the game and the place, and a mistake in how it is laid out says what
+/// to do.
+#[test]
+fn a_game_of_several_places() {
+    let top = scratch("places");
+    let game = top.join("hill");
+    let g = game.to_str().unwrap();
+    assert!(rivet(&["new", g, "lobby"]).0);
+    let built = rivet::project::build(&game.join("match"), rivet::optimize::Level::O1).unwrap();
+    assert_eq!(built.layout.name, "hill/match");
+    assert_eq!(
+        built.build,
+        game.join("match/build").canonicalize().unwrap()
+    );
+    let place = rivet::project::place(&game.join("lobby"), rivet::optimize::Level::O1, None, false)
+        .unwrap();
+    let bytes = std::fs::read(place.place).unwrap();
+    let dom = rivet::project::read_place(&bytes).unwrap();
+    let sss = dom.child(None, "ServerScriptService").unwrap();
+    let folder = dom.child(Some(sss), "Rivet").unwrap();
+    assert_eq!(
+        dom.instances[folder].get("AttributesSerialize"),
+        Some(&rivet::place::Value::String(rivet::project::attributes(&[
+            (rivet::project::GAME_ATTRIBUTE, "hill/lobby")
+        ])))
+    );
+
+    // A whole game is no one place.
+    let (ok, said) = rivet(&["publish", g, "123"]);
+    assert!(
+        !ok && said.contains("is a game of several places, lobby and match: name one"),
+        "{said}"
+    );
+
+    // A file in a place and among the shared ones.
+    std::fs::copy(game.join("record.rivet"), game.join("lobby/record.rivet")).unwrap();
+    let (ok, said) = rivet(&["build", g]);
+    assert!(
+        !ok && said.contains("record.rivet is in lobby/ and among the game's shared files"),
+        "{said}"
+    );
+    std::fs::remove_file(game.join("lobby/record.rivet")).unwrap();
+
+    // A place's own rivet.toml sets only how its place is set up.
+    std::fs::write(
+        game.join("match/rivet.toml"),
+        "[place]\nauthority = \"server\"\n",
+    )
+    .unwrap();
+    assert!(rivet::project::place_settings(&game.join("match")).unwrap());
+    assert!(!rivet::project::place_settings(&game.join("lobby")).unwrap());
+    assert!(rivet(&["build", g]).0);
+    std::fs::write(game.join("match/rivet.toml"), "[packages]\nx = \"../x\"\n").unwrap();
+    let (ok, said) = rivet(&["build", g]);
+    assert!(
+        !ok && said.contains("a place's own rivet.toml holds only `[place]`"),
+        "{said}"
+    );
+    std::fs::remove_file(game.join("match/rivet.toml")).unwrap();
+
+    // A place with no folder, and a main.rivet beside the places.
+    std::fs::write(game.join("rivet.toml"), "places = [\"lobby\", \"arena\"]\n").unwrap();
+    let (ok, said) = rivet(&["build", g]);
+    assert!(!ok && said.contains("the place `arena` is"), "{said}");
+    std::fs::write(game.join("rivet.toml"), "places = [\"lobby\", \"match\"]\n").unwrap();
+    std::fs::write(game.join("main.rivet"), "print(1)\n").unwrap();
+    let (ok, said) = rivet(&["build", g]);
+    assert!(
+        !ok && said.contains("has no main.rivet of its own"),
+        "{said}"
+    );
+    std::fs::remove_dir_all(&top).unwrap();
 }

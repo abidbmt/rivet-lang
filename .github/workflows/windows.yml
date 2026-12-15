@@ -64,6 +64,15 @@ jobs:
           $rivet test examples/cinder
           $rivet place "$RUNNER_TEMP/my-game"
 
+      - name: Each starting point's workflow, run as a new game's repository runs it, with this rivet.exe
+        env:
+          STARTS: pad obby round lobby
+        run: |
+          for start in $STARTS; do
+            compiler/target/release/rivet.exe new "$RUNNER_TEMP/start-$start" "$start"
+            python tools/run-workflow.py "$RUNNER_TEMP/start-$start" --rivet compiler/target/release
+          done
+
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -117,3 +126,15 @@ jobs:
           gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
           gh release create latest out/rivet-windows.zip out/rivet.exe out/luau.exe out/rivet-vscode-win32-x64.vsix \
             --repo "$REPO" --target "$SHA" --title "Latest Windows build" --notes "$notes" --prerelease
+
+      - name: Each starting point's workflow, whole, with Rivet installed from the release just made
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          RIVET_TOKEN: ${{ github.token }}
+          STARTS: pad obby round lobby
+        run: |
+          for start in $STARTS; do
+            rm -rf "$RUNNER_TEMP/released-$start"
+            compiler/target/release/rivet.exe new "$RUNNER_TEMP/released-$start" "$start"
+            python tools/run-workflow.py "$RUNNER_TEMP/released-$start"
+          done

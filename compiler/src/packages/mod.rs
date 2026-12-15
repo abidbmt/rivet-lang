@@ -1433,9 +1433,12 @@ pub fn add(
     alias: Option<&str>,
     log: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
-    if !dir.join("main.rivet").is_file() {
+    if !crate::project::is_game(dir) {
         return Err(format!("{}: no main.rivet, so not a game", dir.display()));
     }
+    // A place of several takes the game's packages.
+    let root = crate::project::root_of(dir)?;
+    let dir = root.as_path();
     let mut source = Source::parse(spec)?;
     let alias = match alias {
         Some(a) => a.to_string(),
@@ -1497,6 +1500,8 @@ pub fn add(
 
 /// `rivet remove`: takes a package out of the game.
 pub fn remove(dir: &Path, alias: &str, log: &mut dyn FnMut(&str)) -> Result<String, String> {
+    let root = crate::project::root_of(dir)?;
+    let dir = root.as_path();
     let wants = read_manifest(dir)?;
     if !wants.iter().any(|w| w.alias == alias) {
         let names: Vec<&str> = wants.iter().map(|w| w.alias.as_str()).collect();

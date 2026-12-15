@@ -1383,6 +1383,23 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`; the game's other files are shared, and every place reads them as if they were in its own folder, so a saved struct, a remote or a screen written once is the same in each. Each place builds into a place of its own, in its folder's `build/`, carrying the game's name and the place's, `hill/lobby`. `rivet build`, `place`, `check`, `test` and `dev` given the game's folder do every place; `rivet publish` takes a place's folder. Packages are the game's; a place's own `rivet.toml` holds only its `[place]` settings.
+
+```text
+hill/
+  rivet.toml          places = ["lobby", "match"]
+  places.rivet        shared
+  record.rivet        shared
+  lobby/main.rivet
+  match/main.rivet
+```
+
+```rivet
+-- match/main.rivet
+use places.{send}
+use record.{Record}
+```
+
 ### Packages
 
 `rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
