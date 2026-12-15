@@ -3568,6 +3568,45 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            The three games' own `fn clock` are left to the thread rewriting code in ideal Rivet.
   undo:    easy: framework/time.rivet
 
+2026-12-15  An error's own fix is a quick fix, and the editor shows calls, types and an outline
+  before:  round.rivet:44:9: error: no name `lft` here
+             help: did you mean `left`?
+           -- fixed by hand; no signature help, type hints or outline
+  after:   the same error, with a light bulb: "Change to `left`", one click or Ctrl+.
+
+               let full: int = 10 + level * 3        -- `: int` shown by the editor, not written
+
+               orb_damage(level, |                    -- orb_damage(level: int, flown: number) -> int,
+                                                      -- `flown` marked
+  why:     plan step 18, items P13 and part of P19's "from the editor". A fix is part of the diagnostic (`Fix` in diag.rs),
+           set where the help is, so the help and the edit can't drift apart: `did_you_mean` sets both at all 27 places that
+           said it. Fixes are only offered where the help names one edit: a mistyped name, a `match` missing cases (each arm
+           added as `Case => error("not written yet")`, since `error` fits any type, as rust-analyzer's `todo!()` does), a
+           package not brought in, and six lint warnings (a name never read: its line out, or `_`, or `_name` for a value;
+           `var` to `let`; a `use` name for nothing; `x = x`). A fix whose text isn't as expected, such as a statement over
+           several lines, is not offered rather than offered wrong. Type hints leave out names whose value says the type
+           (`let shop = Shop(...)`), as rust-analyzer does. Signature help and the outline read tokens, so they work while a
+           call is half typed; for the game's own functions the last check that parsed names it. Checked in VS Code itself
+           headless (`editor.action.autoFix` makes the fix) and in `tests/lsp.rs`.
+  undo:    easy: editor/fixes.rs, outline.rs, signature.rs; `Fix` in diag.rs
+
+2026-12-15  Neovim is the second editor; GitHub colours .rivet as Luau
+  before:  only VS Code runs `rivet lsp`; .rivet is plain text on GitHub
+  after:   `rivet setup` puts editors/nvim in Neovim's packages: errors, quick fixes, hover, signature help, type hints,
+           outline, rename, format and the compiler's colours, from the same server; .gitattributes:
+
+               *.rivet linguist-language=Luau
+  why:     plan step 18, item P14. Neovim 0.11 has an LSP client with semantic tokens and inlay hints built in, so the plugin
+           is 30 lines and nothing to install beside it, and it runs headless in CI (`editors/nvim/test/run.sh`, on 0.13.0 and
+           0.11.6). Helix and Zed colour only through a tree-sitter grammar, which would be a second parser of Rivet to keep
+           in step; Sublime's LSP client is a package someone installs. Neovim's syntax file is written by the compiler from
+           the lexer's words, as the TextMate grammar is. GitHub: Linguist adds a language at 2,000 files in the last year
+           across many repositories (its CONTRIBUTING.md), which a private Rivet can't reach; `linguist-language` colours a
+           file as another language (docs/overrides.md). Luau's `--` comments, strings and numbers are Rivet's, so a file
+           reads right; Rust's would colour every comment as code. A game's own repository needs the same line; that is
+           `rivet new`'s to write (step 16).
+  undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes
+
 2026-12-15  A Studio plugin is a Rivet folder with `[plugin]` in its rivet.toml
   before:  -- Tidy.server.lua, Luau by hand, saved into Studio's plugins folder by hand
            local Selection = game:GetService("Selection")

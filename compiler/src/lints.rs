@@ -12,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Sym};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree::{
@@ -208,6 +208,64 @@ impl<'a> Linter<'a> {
         self.out.push(d);
     }
 
+    /// A warning whose help is one edit, offered as a quick fix.
+    fn warn_fix(&mut self, lint: Lint, span: Span, message: String, help: &str, fix: Fix) {
+        let mut d = Diagnostic::warning(lint, span, message).fix(fix);
+        if !help.is_empty() {
+            d = d.help(help);
+        }
+        self.out.push(d);
+    }
+
+    /// The `var` that declares the names from `at`, on the same line.
+    fn var_before(&self, at: u32) -> Option<Span> {
+        let text = &self.file.text[..at as usize];
+        let line = text.rfind('\n').map_or(0, |i| i + 1);
+        let i = text[line..].rfind("var")? + line;
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+        if word(text[..i].chars().next_back()) || word(text[i + 3..].chars().next()) {
+            return None;
+        }
+        Some(Span {
+            start: i as u32,
+            end: i as u32 + 3,
+        })
+    }
+
+    /// Takes a name out of a `use`'s braces, with its comma; the whole line
+    /// when it is the only one.
+    fn unuse_fix(&self, span: Span, name: &str) -> Fix {
+        let text = &self.file.text;
+        let (s, e) = (span.start as usize, span.end as usize);
+        let title = format!("Take `{name}` out of the `use`");
+        let after = &text[e..];
+        let after_trim = after.trim_start_matches([' ', '\t']);
+        if let Some(rest) = after_trim.strip_prefix(',') {
+            let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+            let end = text.len() - rest.len() + gap;
+            return Fix::Replace {
+                title,
+                span: Span {
+                    start: span.start,
+                    end: end as u32,
+                },
+                text: String::new(),
+            };
+        }
+        let before = text[..s].trim_end_matches([' ', '\t']);
+        if let Some(b) = before.strip_suffix(',') {
+            return Fix::Replace {
+                title,
+                span: Span {
+                    start: b.len() as u32,
+                    end: span.end,
+                },
+                text: String::new(),
+            };
+        }
+        Fix::RemoveLine { title, span }
+    }
+
     // ---- The syntax tree: lints on how the code is written. ----
 
     fn tree_lints(&mut self) {
@@ -332,11 +390,15 @@ impl<'a> Linter<'a> {
                     && self.is_place(*target)
                 {
                     let what = self.text(self.tree.expr(*target).span).to_string();
-                    self.warn(
+                    self.warn_fix(
                         Lint::SelfSet,
                         span,
                         format!("this sets `{what}` to itself, which changes nothing"),
                         "remove the line, or set it to the value meant",
+                        Fix::RemoveLine {
+                            title: "Remove the line".to_string(),
+                            span,
+                        },
                     );
                 }
                 self.expr(*target);
@@ -954,7 +1016,28 @@ impl<'a> Linter<'a> {
                 } else {
                     format!("`{name}` is never read")
                 };
-                self.warn(Lint::Unused, span, message, &help);
+                let fix = match &kind {
+                    Kind::Param(_) => Some(Fix::Replace {
+                        title: format!("Call it `_{name}`"),
+                        span,
+                        text: format!("_{name}"),
+                    }),
+                    Kind::Handler(None) | Kind::Name => Some(Fix::Replace {
+                        title: "Write `_` in its place".to_string(),
+                        span,
+                        text: "_".to_string(),
+                    }),
+                    Kind::Let(true) if !set => Some(Fix::Unname(span)),
+                    Kind::Let(_) if !set => Some(Fix::RemoveLine {
+                        title: format!("Remove `{name}`"),
+                        span,
+                    }),
+                    _ => None,
+                };
+                match fix {
+                    Some(fix) => self.warn_fix(Lint::Unused, span, message, &help, fix),
+                    None => self.warn(Lint::Unused, span, message, &help),
+                }
                 continue;
             }
             if !local.mutable
@@ -983,23 +1066,42 @@ impl<'a> Linter<'a> {
                     .collect();
                 let first = group[0];
                 let last = group[group.len() - 1];
-                self.warn(
-                    Lint::NeverSet,
-                    Span {
-                        start: first.0,
-                        end: last.1,
-                    },
-                    format!("these are `var`s, and nothing sets {} again", join_or(&all)),
-                    "declare them with `let`",
-                );
+                let span = Span {
+                    start: first.0,
+                    end: last.1,
+                };
+                let message = format!("these are `var`s, and nothing sets {} again", join_or(&all));
+                match self.var_before(first.0) {
+                    Some(var) => self.warn_fix(
+                        Lint::NeverSet,
+                        span,
+                        message,
+                        "declare them with `let`",
+                        Fix::Replace {
+                            title: "Declare them with `let`".to_string(),
+                            span: var,
+                            text: "let".to_string(),
+                        },
+                    ),
+                    None => self.warn(Lint::NeverSet, span, message, "declare them with `let`"),
+                }
                 continue;
             }
-            self.warn(
-                Lint::NeverSet,
-                span,
-                format!("`{name}` is a `var`, and nothing sets it again"),
-                "declare it with `let`",
-            );
+            let message = format!("`{name}` is a `var`, and nothing sets it again");
+            match self.var_before(span.start) {
+                Some(var) => self.warn_fix(
+                    Lint::NeverSet,
+                    span,
+                    message,
+                    "declare it with `let`",
+                    Fix::Replace {
+                        title: "Declare it with `let`".to_string(),
+                        span: var,
+                        text: "let".to_string(),
+                    },
+                ),
+                None => self.warn(Lint::NeverSet, span, message, "declare it with `let`"),
+            }
         }
     }
 
@@ -1229,11 +1331,13 @@ impl<'a> Linter<'a> {
             }
         }
         for (span, name) in found {
-            self.warn(
+            let fix = self.unuse_fix(span, &name);
+            self.warn_fix(
                 Lint::UnusedUse,
                 span,
                 format!("`{name}` is brought in, and this file never uses it"),
                 &format!("take `{name}` out of the `use`"),
+                fix,
             );
         }
     }

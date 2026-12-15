@@ -164,6 +164,61 @@ check("format puts the file in Rivet's layout", async () => {
   assert.strictEqual(doc.getText(), before);
 });
 
+check("an error's own fix is one click", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
+  const editor = await vscode.window.showTextDocument(doc);
+  await until("a clean file", async () => {
+    await sleep(300);
+    return vscode.languages.getDiagnostics(doc.uri).length === 0;
+  });
+  const good = doc.getText();
+  const at = find(doc, "left -= dt");
+  await editor.edit((e) => e.replace(new vscode.Range(at, at.translate(0, 4)), "lft"));
+  await until("the error", () => vscode.languages.getDiagnostics(doc.uri).length === 1);
+  // What the light bulb lists, and what picking its first entry does.
+  const range = new vscode.Range(at, at.translate(0, 3));
+  const actions = await until("the quick fix", async () => {
+    const a = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", doc.uri, range);
+    return a && a.length ? a : null;
+  });
+  assert.strictEqual(actions[0].title, "Change to `left`");
+  assert.strictEqual(actions[0].kind.value, "quickfix");
+  assert.ok(actions[0].isPreferred);
+  await vscode.workspace.applyEdit(actions[0].edit);
+  assert.strictEqual(doc.getText(), good);
+  await until("the error to go", () => vscode.languages.getDiagnostics(doc.uri).length === 0);
+  // The command VS Code runs for the preferred fix, from the keyboard.
+  await editor.edit((e) => e.replace(new vscode.Range(at, at.translate(0, 4)), "lft"));
+  await until("the error", () => vscode.languages.getDiagnostics(doc.uri).length === 1);
+  editor.selection = new vscode.Selection(at, at);
+  await until("the fix made", async () => {
+    await vscode.commands.executeCommand("editor.action.autoFix");
+    await sleep(300);
+    return doc.getText() === good;
+  });
+});
+
+check("a call shows what it takes, and the outline what a file declares", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  await vscode.window.showTextDocument(doc);
+  const at = find(doc, "math.min(1, ", "math.min(1, ".length);
+  const help = await vscode.commands.executeCommand("vscode.executeSignatureHelpProvider", doc.uri, at, ",");
+  assert.ok(help.signatures[0].label.startsWith("math.min("), help.signatures[0].label);
+  assert.strictEqual(help.activeParameter, 1);
+  const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", doc.uri);
+  const names = symbols.map((s) => s.name);
+  for (const n of ["Side", "Goal", "orb_damage", "price"]) assert.ok(names.includes(n), `${n}: ${names}`);
+  const hints = await vscode.commands.executeCommand(
+    "vscode.executeInlayHintProvider",
+    doc.uri,
+    new vscode.Range(new vscode.Position(0, 0), new vscode.Position(doc.lineCount, 0)),
+  );
+  const full = find(doc, "let full", 8);
+  const hint = hints.find((h) => h.position.line === full.line);
+  assert.ok(hint, "a hint on `let full`");
+  assert.strictEqual(typeof hint.label === "string" ? hint.label : hint.label.map((p) => p.value).join(""), ": int");
+});
+
 // RIVET_SHOT=seconds: before the checks, show a mistake with its error and
 // hold still that long, for a screenshot of the window.
 async function shot(seconds) {
