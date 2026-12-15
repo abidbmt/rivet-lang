@@ -8,6 +8,7 @@
 //! (`archive`).
 
 pub mod archive;
+pub mod board;
 pub mod check;
 pub mod cloud;
 pub mod dev;
@@ -16,6 +17,7 @@ pub mod editor;
 pub mod effects;
 pub mod entities;
 pub mod follow;
+pub mod framework;
 pub mod json;
 pub mod linemap;
 pub mod lints;

@@ -27,6 +27,8 @@ The pains it removes (plan.md):
     plant's `spot: Vector3`, `seeds: [Seed: int]` a map keyed by an enum, and `color: Color3` the
     plot's paint, with no conversion code. Saving a `Part` is a compile error.
 4. **Real enums.** `Seed` is three cases, and every `match` on it covers all three.
+40. **Screens kept in step by hand.** The line at the bottom of the screen reads `Garden.mine`, and
+    shows the coins and seeds as they change; `@leaderboard` keeps the Harvested column in step.
 
 Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py garden`: a test player joins, plants
 a carrot, is told a spot is too close or not theirs, buys and plants a pumpkin, can't buy with too

@@ -4,6 +4,7 @@ pub let WAVES = 5
 
 pub fn start() {
     spawn(WAVES)
+    print(count)
 }
 
 pub fn size(wave: int) -> int {

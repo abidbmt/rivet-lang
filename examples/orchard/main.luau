@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1552 151 1562 0 1564 16 1565 17 1566 16 1568 20 1569 21 1572 22 1573 21 1574 23 1575 21 1576 24 1577 21 1579 27 1580 21 1582 31 1583 32 1584 33 1585 32 1586 34 1587 32 1588 35 1589 32 1590 31 1592 40 1593 41 1594 42 1595 41 1596 43 1597 41 1598 44 1599 41 1600 40 1602 49 1603 50 1604 51 1605 50 1606 52 1607 50 1608 53 1609 50 1610 49 1612 57 1613 58 1614 57 1616 61 1617 62 1619 64 1620 65 1623 68 1624 65 1626 72 1627 73 1629 75 1630 76 1633 79 1634 76 1636 83 1637 84 1638 85 1640 87 1641 88 1644 91 1645 88 1647 95 1648 96 1649 95 1651 99 1652 100 1653 99 1655 104 1656 105 1657 104 1659 174 1660 175 1664 176 1676 177 1689 175 1692 182 1693 183 1694 184 1695 185 1696 186 1697 187 1698 188 1699 189 1700 190 1701 191 1702 192 1704 194 1705 195 1706 196 1707 195 1708 197 1709 195 1710 198 1711 195 1712 194 1714 213 1715 214 1716 215 1719 218 1720 219 1723 223 1724 224 1725 225 1727 227 1728 228 1729 229 1733 233 1734 234 1735 236 1739 237 1741 238 1742 239 1743 240 1744 241 1745 242 1746 243 1747 237 1750 246 1752 247 1753 248 1754 249 1755 250 1756 251 1757 252 1758 246 1762 236 1763 257 1765 259 1766 260 1768 262 1769 263 1770 264 1771 265 1775 269 1776 270 1777 271 1778 272 1779 273 1780 274 1781 275 1782 276 1784 279 1786 280 1787 281 1788 282 1789 283 1790 284 1791 285 1792 286 1793 279 1795 289 1798 292 1799 293 1801 294 1802 295 1803 296 1804 297 1805 298 1806 299 1807 300 1808 293 1810 303 1811 304 1812 305 1813 306 1814 307 1815 308 1816 309 1817 312 1820 319 1821 320 1834 321 1835 320 1837 325 1838 327 1844 329 1845 330 1848 333 1849 334 1850 335 1853 338 1855 340 1856 341 1857 342 1860 345 1864 346 1866 347 1867 348 1870 326 1886 352 1887 354 1893 356 1894 357 1895 358 1898 361 1899 362 1900 363 1903 366 1905 367 1906 368 1909 369 1912 370 1914 371 1917 353 1933 376 1934 377 1935 378 1936 379 1940 383 1941 379 1943 386 1944 387 1945 388 1948 391 1949 388 1951 448 1953 457 2006 459 2012 461 2013 462 2016 465 2017 466 2018 467 2021 470 2022 471 2023 472 2026 475 2044 476 2045 477 2046 478 2049 458 2052 481 2053 482 2054 483 2055 484 2059 488 2060 484 2062 491 2063 492 2081 493 2084 497 2085 499 2091 500 2097 501 2098 502 2105 504 2109 505 2110 506 2113 509 2116 510 2117 511 2120 514 2123 515 2124 516 2127 519 2131 520 2135 521 2138 522 2141 523 2143 524 2145 525 2146 526 2149 498 2161 529 2162 531 2168 532 2169 533 2172 530 2184 537 2185 538 2186 539 2187 540 2191 544 2210 847 2211 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 179, "orchard.rivet", 200, "picking.rivet", 313, "trading.rivet", 433, "screen.rivet", 610, "main.rivet", 844}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1552 151 1562 0 1564 16 1565 17 1566 16 1568 20 1569 21 1572 22 1573 21 1574 23 1575 21 1576 24 1577 21 1579 27 1580 21 1582 31 1583 32 1584 33 1585 32 1586 34 1587 32 1588 35 1589 32 1590 31 1592 40 1593 41 1594 42 1595 41 1596 43 1597 41 1598 44 1599 41 1600 40 1602 49 1603 50 1604 51 1605 50 1606 52 1607 50 1608 53 1609 50 1610 49 1612 57 1613 58 1614 57 1616 61 1617 62 1619 64 1620 65 1623 68 1624 65 1626 72 1627 73 1629 75 1630 76 1633 79 1634 76 1636 83 1637 84 1638 85 1640 87 1641 88 1644 91 1645 88 1647 95 1648 96 1649 95 1651 99 1652 100 1653 99 1655 104 1656 105 1657 104 1659 151 1669 152 1681 158 1694 165 1695 166 1696 167 1697 168 1698 169 1699 170 1700 171 1701 172 1702 173 1703 174 1704 175 1706 177 1707 178 1708 179 1709 178 1710 180 1711 178 1712 181 1713 178 1714 177 1716 196 1717 197 1718 198 1721 201 1722 202 1725 206 1726 207 1727 208 1729 210 1730 211 1731 212 1735 216 1736 217 1737 219 1741 220 1743 221 1744 222 1745 223 1746 224 1747 225 1748 226 1749 220 1752 229 1754 230 1755 231 1756 232 1757 233 1758 234 1759 235 1760 229 1764 219 1765 240 1767 242 1768 243 1770 245 1771 246 1772 247 1773 248 1777 252 1778 253 1779 254 1780 255 1781 256 1782 257 1783 258 1784 259 1786 262 1788 263 1789 264 1790 265 1791 266 1792 267 1793 268 1794 269 1795 262 1797 272 1800 275 1801 276 1803 277 1804 278 1805 279 1806 280 1807 281 1808 282 1809 283 1810 276 1812 286 1813 287 1814 288 1815 289 1816 290 1817 291 1818 292 1819 295 1822 317 1823 318 1836 319 1837 318 1839 323 1840 325 1846 327 1847 328 1850 331 1851 332 1852 333 1855 336 1857 338 1858 339 1859 340 1862 343 1866 344 1868 345 1869 346 1872 324 1888 350 1889 352 1895 354 1896 355 1897 356 1900 359 1901 360 1902 361 1905 364 1907 365 1908 366 1911 367 1914 368 1916 369 1919 351 1935 374 1936 375 1937 376 1938 377 1942 381 1943 377 1945 384 1946 385 1947 386 1950 389 1951 386 1953 447 1955 456 2008 458 2014 460 2015 461 2018 464 2019 465 2020 466 2023 469 2024 470 2025 471 2028 474 2046 475 2047 476 2048 477 2051 457 2054 480 2055 481 2056 482 2057 483 2061 487 2062 483 2064 490 2065 491 2083 492 2086 496 2087 498 2093 499 2099 500 2100 501 2107 503 2111 504 2112 505 2115 508 2118 509 2119 510 2122 513 2125 514 2126 515 2129 518 2133 519 2137 520 2140 521 2143 522 2145 523 2147 524 2148 525 2151 497 2163 528 2164 530 2170 531 2171 532 2174 529 2186 536 2187 537 2188 538 2189 539 2193 543 2212 847 2213 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 162, "orchard.rivet", 183, "rivet/note.rivet", 296, "picking.rivet", 310, "trading.rivet", 431, "screen.rivet", 609, "main.rivet", 844}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1656,37 +1656,39 @@ local function title(pies: number)
 	return if pies >= 50 then "Orchard keeper" else if pies >= 20 then "Master baker" else if pies >= 5 then "Baker" else if pies >= 1 then "Picker" else "Newcomer"
 end
 
-Grower.loaded:Connect(rivet_thread("`on` at grower.rivet:27", function(player, grower: {any})
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
+Grower.loaded:Connect(rivet_thread("`on` at grower.rivet:4", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
-	do
-		do
-			local _1 = Instance.new("IntValue")
-			_1.Name = "Coins"
-
-			local function _2()
-				_1.Value = grower.coins
-			end
-
-			rivet_follow(_1, _2, rivet_shows[4])
-			_1.Parent = folder
-		end
-
-		do
-			local _3 = Instance.new("IntValue")
-			_3.Name = "Pies"
-
-			local function _4()
-				_3.Value = grower.pies
-			end
-
-			rivet_follow(_3, _4, rivet_shows[5])
-			_3.Parent = folder
-		end
+	if rivet_board == nil then
+		local _1 = Instance.new("Folder")
+		_1.Name = "leaderstats"
+		_1.Parent = rivet_player
+		rivet_board = _1
 	end
 
-	folder.Parent = player
+	do
+		local _2 = Instance.new("IntValue")
+		_2.Name = "Coins"
+
+		local function _3()
+			_2.Value = rivet_it.coins
+		end
+
+		rivet_follow(_2, _3, rivet_shows[4])
+		_2.Parent = rivet_board
+	end
+
+	do
+		local _4 = Instance.new("IntValue")
+		_4.Name = "Pies"
+
+		local function _5()
+			_4.Value = rivet_it.pies
+		end
+
+		rivet_follow(_4, _5, rivet_shows[5])
+		_4.Parent = rivet_board
+	end
 end, true))
 
 local PANEL: Color3 = Color3.fromRGB(34, 30, 26)
@@ -1737,25 +1739,25 @@ end
 
 	do
 		do
-			local _5 = Instance.new("Part")
-			_5.Name = "Meadow"
-			_5.Size = Vector3.new(120, 1, 120)
-			_5.CFrame = CFrame.new(0, 0.5, 0)
-			_5.Color = GRASS
-			_5.Material = Enum.Material.Grass
-			_5.Anchored = true
-			_5.Parent = orchard
+			local _6 = Instance.new("Part")
+			_6.Name = "Meadow"
+			_6.Size = Vector3.new(120, 1, 120)
+			_6.CFrame = CFrame.new(0, 0.5, 0)
+			_6.Color = GRASS
+			_6.Material = Enum.Material.Grass
+			_6.Anchored = true
+			_6.Parent = orchard
 		end
 
 		do
-			local _6 = Instance.new("Part")
-			_6.Name = "Path"
-			_6.Size = Vector3.new(8, 1.1, 120)
-			_6.CFrame = CFrame.new(0, 0.55, 0)
-			_6.Color = PATH
-			_6.Material = Enum.Material.Ground
-			_6.Anchored = true
-			_6.Parent = orchard
+			local _7 = Instance.new("Part")
+			_7.Name = "Path"
+			_7.Size = Vector3.new(8, 1.1, 120)
+			_7.CFrame = CFrame.new(0, 0.55, 0)
+			_7.Color = PATH
+			_7.Material = Enum.Material.Ground
+			_7.Anchored = true
+			_7.Parent = orchard
 		end
 	end
 
@@ -1782,14 +1784,14 @@ end
 	counter.Parent = orchard
 
 	do
-		local _7 = Instance.new("Part")
-		_7.Name = "Awning"
-		_7.Size = Vector3.new(14, 1, 7)
-		_7.CFrame = CFrame.new(0, 10, -51)
-		_7.Color = AWNING
-		_7.Material = Enum.Material.Fabric
-		_7.Anchored = true
-		_7.Parent = orchard
+		local _8 = Instance.new("Part")
+		_8.Name = "Awning"
+		_8.Size = Vector3.new(14, 1, 7)
+		_8.CFrame = CFrame.new(0, 10, -51)
+		_8.Color = AWNING
+		_8.Material = Enum.Material.Fabric
+		_8.Anchored = true
+		_8.Parent = orchard
 	end
 
 	rivet_tag(counter, "Stall")
@@ -1797,14 +1799,14 @@ end
 
 @native function tree(at: vector, fruit: number, orchard)
 	do
-		local _8 = Instance.new("Part")
-		_8.Name = "Trunk"
-		_8.Size = Vector3.new(1.6, 8, 1.6)
-		_8.CFrame = CFrame.new(at + Vector3.new(0, 5, 0))
-		_8.Color = BARK
-		_8.Material = Enum.Material.Wood
-		_8.Anchored = true
-		_8.Parent = orchard
+		local _9 = Instance.new("Part")
+		_9.Name = "Trunk"
+		_9.Size = Vector3.new(1.6, 8, 1.6)
+		_9.CFrame = CFrame.new(at + Vector3.new(0, 5, 0))
+		_9.Color = BARK
+		_9.Material = Enum.Material.Wood
+		_9.Anchored = true
+		_9.Parent = orchard
 	end
 
 	local crown = Instance.new("Part")
@@ -2024,20 +2026,20 @@ local offers: {any} = {}
 	end
 
 	do
-		local _9 = offers
-		local _10 = 0
+		local _10 = offers
+		local _11 = 0
 
-		for _11 = 1, #_9 do
-			local o = _9[_11]
+		for _12 = 1, #_10 do
+			local o = _10[_12]
 
 			if o.buyer ~= buyer then
-				_10 += 1
-				_9[_10] = o
+				_11 += 1
+				_10[_11] = o
 			end
 		end
 
-		for _11 = #_9, _10 + 1, -1 do
-			_9[_11] = nil
+		for _12 = #_10, _11 + 1, -1 do
+			_10[_12] = nil
 		end
 	end
 
@@ -2061,20 +2063,20 @@ end
 
 @native local function withdraw(o: {any})
 	do
-		local _12 = offers
-		local _13 = 0
+		local _13 = offers
+		local _14 = 0
 
-		for _14 = 1, #_12 do
-			local other = _12[_14]
+		for _15 = 1, #_13 do
+			local other = _13[_15]
 
 			if other.buyer ~= o.buyer then
-				_13 += 1
-				_12[_13] = other
+				_14 += 1
+				_13[_14] = other
 			end
 		end
 
-		for _14 = #_12, _13 + 1, -1 do
-			_12[_14] = nil
+		for _15 = #_13, _14 + 1, -1 do
+			_13[_15] = nil
 		end
 	end
 
@@ -2181,7 +2183,7 @@ end, true, nil, 5))
 
 rivet_said[5] = {"decline", false}
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:104", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:105", @native function(player)
 	for _, o: {any} in offers do
 		if o.seller == player then
 			remote_show_offer:FireClient(o.buyer, "")
@@ -2189,20 +2191,20 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:104", @native
 	end
 
 	do
-		local _15 = offers
-		local _16 = 0
+		local _16 = offers
+		local _17 = 0
 
-		for _17 = 1, #_15 do
-			local o = _15[_17]
+		for _18 = 1, #_16 do
+			local o = _16[_18]
 
 			if o.seller ~= player and o.buyer ~= player then
-				_16 += 1
-				_15[_16] = o
+				_17 += 1
+				_16[_17] = o
 			end
 		end
 
-		for _17 = #_15, _16 + 1, -1 do
-			_15[_17] = nil
+		for _18 = #_16, _17 + 1, -1 do
+			_16[_18] = nil
 		end
 	end
 end, true))

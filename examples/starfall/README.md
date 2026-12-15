@@ -16,7 +16,7 @@ Keeper of the Sky. About 630 lines of Rivet, in seven files:
 | [look.rivet](look.rivet) | Colors, and the flash of a landing star |
 | [meadow.rivet](meadow.rivet) | The night, the grass, the edge, the well and its pool, and the trees |
 | [sky.rivet](sky.rivet) | The entity structs `Star` and `Mote`, falling, landing, bouncing, gathering, and two tests |
-| [gatherer.rivet](gatherer.rivet) | The saved `Gatherer`, gathering, banking, knocks, notes and the leaderboard |
+| [gatherer.rivet](gatherer.rivet) | The saved `Gatherer` with its leaderboard columns, gathering, banking and knocks |
 | [screen.rivet](screen.rivet) | Each player's screen, and the shower's banner |
 | [main.rivet](main.rivet) | The start |
 

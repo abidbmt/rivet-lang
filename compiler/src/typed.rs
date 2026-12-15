@@ -167,6 +167,9 @@ pub struct StructDef {
     pub fields: Vec<(String, TypeId, Option<TExprId>)>,
     /// `saved struct`: one for each player, loaded when they join.
     pub saved: bool,
+    /// `player struct`: one for each player while they are in the game,
+    /// made from its defaults when they join, gone once they have left.
+    pub per_player: bool,
     /// For a saved struct, the value a new player starts with.
     pub fresh: Option<TExprId>,
     /// For a `tag struct`, the Roblox class it tags: its fields are the
@@ -592,6 +595,9 @@ pub enum TExprKind {
     Clear(TExprId),
     /// `list.retain(keep)`: keeps the values `keep` says yes to, in order.
     Retain(TExprId, TExprId),
+    /// `list.sort(before)`: puts the list in order, `a` before `b` where
+    /// `before(a, b)`; values neither is before keep their order.
+    Sort(TExprId, TExprId),
     /// `list.remove(i)`: takes the value at `i` out, moving the rest down,
     /// and gives it; stops with an error past either end.
     ListRemove(TExprId, TExprId),
@@ -624,6 +630,15 @@ pub enum TExprKind {
     SavedOf(StructId, TExprId),
     /// `Progress.loaded`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
+    /// `Ready.of(player)`: the player's `player struct`, while they are in
+    /// the game.
+    PlayerOf(StructId, TExprId),
+    /// `Ready.added`: fires for each player's `player struct`, those there
+    /// already first.
+    PlayerAdded(StructId),
+    /// `Ready.reset()`: every player's `player struct` set back to its
+    /// defaults, in place.
+    PlayerReset(StructId),
     /// `Enum.PartType.Cylinder`.
     EnumItem(String, String),
     /// `if cond { } else { }`; with `bind`, `if let bind = cond { }`, where
@@ -1017,6 +1032,8 @@ impl Program {
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
             | TExprKind::SavedMine(_)
+            | TExprKind::PlayerAdded(_)
+            | TExprKind::PlayerReset(_)
             | TExprKind::InputContext(_)
             | TExprKind::InputAction(..)
             | TExprKind::InputState(..)
@@ -1040,6 +1057,7 @@ impl Program {
             | TExprKind::ListIndex(a, b)
             | TExprKind::Push(a, b)
             | TExprKind::Retain(a, b)
+            | TExprKind::Sort(a, b)
             | TExprKind::ListRemove(a, b)
             | TExprKind::Join(a, b) => {
                 vec![*a, *b]
@@ -1049,6 +1067,7 @@ impl Program {
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a)
+            | TExprKind::PlayerOf(_, a)
             | TExprKind::InputOf(_, _, a)
             | TExprKind::AssetOf(_, _, a)
             | TExprKind::Animates(_, a) => vec![*a],
@@ -1140,9 +1159,12 @@ impl Program {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
+            | TExprKind::Sort(..)
             | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
+            | TExprKind::PlayerOf(..)
+            | TExprKind::PlayerReset(_)
             | TExprKind::AssetOf(..)
             | TExprKind::Animate(..)
             | TExprKind::Match { .. }

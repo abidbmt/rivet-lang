@@ -116,10 +116,14 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     out
 }
 
-/// Whether a span is code of the game's own files, not a package's, and
-/// written in the source rather than made by the checker.
+/// Whether a span is code of the game's own files, not a package's or Rivet's
+/// framework's, and written in the source rather than made by the checker.
 fn l_in_game(file: &SourceFile, span: Span) -> bool {
-    span.end > span.start && file.parts[file.part_at(span.start)].root.is_empty()
+    if span.end <= span.start {
+        return false;
+    }
+    let part = &file.parts[file.part_at(span.start)];
+    part.root.is_empty() && !crate::framework::owns(&part.name)
 }
 
 struct Linter<'a> {

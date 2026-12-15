@@ -93,9 +93,9 @@ main.rivet: `cooled(player, ability, cooldown(ability))` → `cooled(ability, co
 In Luau, `FireClient(ability, ...)` stops with "FireClient: player argument must be a Player object" the first time anyone casts.
 
 ## slip: The client's screen used on the server
-main.rivet: `    flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)` → `    feed.Text = "Healed"`
+main.rivet: `    flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)` → `    ready_at.clear()`
 
-In Luau, the server's script has no `feed`: it is a global that reads `nil`, and the heal stops there.
+In Luau, the server's script has no `ready_at`: it is a global that reads `nil`, and the heal stops there.
 
 ## slip: A player where a body is wanted
 main.rivet: `        Heal => heal(body)` → `        Heal => heal(player)`

@@ -1,3 +1,5 @@
+use rivet.note.{tell, note}
+
 let ARENA = 60              -- the arena's radius, in studs
 let WALL = 6
 
@@ -109,29 +111,11 @@ give(.Fireball, Color3.fromRGB(255, 120, 30))
 give(.Heal, Color3.fromRGB(80, 230, 120))
 
 -- Kills, on the leaderboard.
-struct Fighter {
-    kills: IntValue
-    ready: [Ability: number]
-}
+player struct Fighter {
+    @leaderboard
+    kills: int = 0
 
-let fighters: [Player: Fighter] = [:]
-
-fn join(player: Player) {
-    let stats = Folder(Name: "leaderstats", Parent: player)
-    let kills = IntValue(Name: "Kills", Value: 0, Parent: stats)
-    fighters[player] = Fighter(kills: kills, ready: [:])
-}
-
-on Players.PlayerAdded |player| {
-    join(player)
-}
-
-for player in Players.GetPlayers() {
-    join(player)
-}
-
-on Players.PlayerRemoving |player| {
-    fighters.remove(player)
+    ready: [Ability: number] = [:]
 }
 
 -- Anything that can be hit: a player's character, or a training dummy.
@@ -199,9 +183,9 @@ fn hurt(body: Body, amount: number, by: Player?) {
     }
 
     let killer = by ?? return
-    let fighter = fighters[killer] ?? return
-    fighter.kills.Value += 1
-    told.all("{killer.Name} defeated {body.name}")
+    let fighter = Fighter.of(killer) ?? return
+    fighter.kills += 1
+    tell.all("{killer.Name} defeated {body.name}")
 }
 
 fn flash(at: Vector3, color: Color3, size: number) {
@@ -383,7 +367,7 @@ fn heal(body: Body) {
 
 @limit(per_second: 6)
 server remote fn cast(player: Player, ability: Ability, at: Vector3) {
-    let fighter = fighters[player] ?? return
+    let fighter = Fighter.of(player) ?? return
     let body = body_of(player) ?? return
     let now = os.clock()
 
@@ -437,31 +421,10 @@ on RunService.Heartbeat |dt| {
 }
 
 -- Each player's screen: the cooldowns, and who defeated whom.
-client let bar = TextLabel(
-    Size: UDim2(0, 480, 0, 32),
-    Position: UDim2(0.5, -240, 1, -140),
-    BackgroundTransparency: 0.4,
-    TextScaled: true,
-)
-
-client let feed = TextLabel(
-    Size: UDim2(0, 360, 0, 28),
-    Position: UDim2(0.5, -180, 0, 12),
-    BackgroundTransparency: 1,
-    TextScaled: true,
-    TextColor3: Color3.fromRGB(255, 255, 255),
-    TextStrokeTransparency: 0,
-    Text: "Pick a tool with 1, 2 or 3, then click to use it",
-)
-
 client let ready_at: [Ability: number] = [:]
 
 client remote fn cooled(ability: Ability, seconds: number) {
     ready_at[ability] = os.clock() + seconds
-}
-
-client remote fn told(text: string) {
-    feed.Text = text
 }
 
 client fn waiting(ability: Ability, now: number) -> string {
@@ -472,9 +435,31 @@ client fn waiting(ability: Ability, now: number) -> string {
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
-    let screen = ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui)
-    bar.Parent = screen
-    feed.Parent = screen
+
+    ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui) {
+        let bar = TextLabel(
+            Size: UDim2(0, 480, 0, 32),
+            Position: UDim2(0.5, -240, 1, -140),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+        )
+
+        on RunService.RenderStepped {
+            let now = os.clock()
+            bar.Text = "{waiting(.Sword, now)}    {waiting(.Fireball, now)}    {waiting(.Heal, now)}"
+        }
+
+        TextLabel(
+            Size: UDim2(0, 360, 0, 28),
+            Position: UDim2(0.5, -180, 0, 12),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+            Text: if note == "" { "Pick a tool with 1, 2 or 3, then click to use it" } else { note },
+        )
+    }
+
     let mouse = player.GetMouse() ?? return
 
     on mouse.Button1Down {
@@ -482,10 +467,5 @@ client {
         let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
         let ability = ability_named(tool.Name) ?? return
         cast(ability, mouse.Hit.Position)
-    }
-
-    on RunService.RenderStepped {
-        let now = os.clock()
-        bar.Text = "{waiting(.Sword, now)}    {waiting(.Fireball, now)}    {waiting(.Heal, now)}"
     }
 }

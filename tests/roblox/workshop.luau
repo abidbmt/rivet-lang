@@ -130,7 +130,7 @@ check("after the first send, only what changed", last ~= nil and last.hammer == 
 check(
 	"the board goes out every third second",
 	wait_for(function()
-		local board = A.last("show_board", false)
+		local board = A.last("synced_board", false)
 		return board ~= nil and board[1].name == "Wren" and board[1].made > 0
 	end, 4)
 )
@@ -159,10 +159,10 @@ heard.Workshop({ gears = 5, made = 60, hammer = 2, helpers = { Apprentice = 1 },
 check("and grey when you can't", same(buy.BackgroundColor3, Color3.fromRGB(90, 90, 96)))
 check("the strike button follows the hammer", find("^Strike  %+2$") ~= nil)
 check("the board starts empty", find("^Nobody has made a gear yet$") ~= nil)
-heard.show_board({ { name = "Wren", made = 99 }, { name = "Ash", made = 5 } })
+heard.synced_board({ { name = "Wren", made = 99 }, { name = "Ash", made = 5 } })
 check("its rows follow the board", find("^1%.  Wren    99$") ~= nil and find("^2%.  Ash    5$") ~= nil)
 check("and the empty line goes", find("^Nobody has made a gear yet$") == nil)
-heard.show_board({ { name = "Ash", made = 120 } })
+heard.synced_board({ { name = "Ash", made = 120 } })
 check("rows are made again, none twice", find("^1%.  Ash    120$") ~= nil and find("Wren") == nil)
 heard.tell("Hired: Apprentice")
 local note = find("^Hired: Apprentice$")

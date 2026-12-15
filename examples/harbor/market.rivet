@@ -1,10 +1,15 @@
 use rules.{fishes, Fish, MARKET_EVERY, SPLIT_EVERY, STALL, SELL_REACH, worth, tax, share, drift, pick, total, count}
-use angler.{Angler, tell}
+use angler.{Angler}
+use rivet.note.{tell}
 
 pub var wants: [Fish: int] = [:]   -- what the market pays, in hundredths of a fish's usual price
 pub var wanted: Fish = .Cod        -- the fish the market wants most, at 180
 pub var chest = 0                  -- coins waiting to be shared
-pub var last_cast: [Player: number] = [:]
+
+-- When each player here last cast a line.
+pub player struct Caster {
+    last_cast: number = -1000
+}
 
 fn want(fish: Fish) -> int {
     wants[fish] ?? 100
@@ -24,7 +29,7 @@ fn move_market() {
 fn share_chest() {
     let now = os.clock()
     let anglers = Players.GetPlayers()
-    let fishing = count(anglers, |p| now - (last_cast[p] ?? -1000) < SPLIT_EVERY)
+    let fishing = count(anglers, |p| now - (Caster.of(p)?.last_cast ?? -1000) < SPLIT_EVERY)
     let parts = share(chest, fishing)
     chest = parts.left
 
@@ -33,7 +38,7 @@ fn share_chest() {
     }
 
     for player in anglers {
-        if now - (last_cast[player] ?? -1000) < SPLIT_EVERY {
+        if now - (Caster.of(player)?.last_cast ?? -1000) < SPLIT_EVERY {
             let angler = Angler.of(player) ?? continue
             angler.coins += parts.each
             tell(player, "The harbor chest shares out: +{parts.each} coins")
@@ -62,10 +67,6 @@ pub server remote fn sell(player: Player) {
     chest += cut
     tell(player, "Sold {angler.bucket.len()} fish for {sale - cut} coins, and {cut} to the harbor chest")
     angler.bucket.clear()
-}
-
-on Players.PlayerRemoving |player| {
-    last_cast.remove(player)
 }
 
 pub fn open_market() {

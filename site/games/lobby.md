@@ -3,9 +3,9 @@
 A lobby that runs matches, one after another, on an arena of tiles that fall. Wins are saved between visits and shown on the leaderboard.
 
 ## beside: Wins saved between visits
-rivet: main.rivet "saved struct Record" to "counters.remove(player)"
+rivet: main.rivet "saved struct Record" to "record.wins += 1"
 
-`saved struct` is the whole of the saving: load with retries, a session lock, saves on a timer and when the player leaves. The saving itself is Rivet's runtime, written once at the top of the module, so the Luau for these lines is short. The hand-written version uses ProfileStore (MadStudioRoblox/ProfileStore at 45c9847, 2,242 lines), the library most games reach for, with the steps its docs give.
+`saved struct` is the whole of the saving: load with retries, a session lock, saves on a timer and when the player leaves. `@leaderboard` makes the leaderboard's column and keeps it in step with `wins`. The saving itself is Rivet's runtime, written once at the top of the module, so the Luau for these lines is short. The hand-written version uses ProfileStore (MadStudioRoblox/ProfileStore at 45c9847, 2,242 lines), the library most games reach for, with the steps its docs give.
 
 ```luau
 local ProfileStore = require(ServerScriptService.ProfileStore)
@@ -124,6 +124,6 @@ main.rivet: `    let root = root_of(player) ?? return false` → `    let root =
 In Luau, a player who left or died mid-match makes `root.Position` stop the match loop, and the lobby's clock with it.
 
 ## slip: A message to one player, with no player named
-main.rivet: `status.all("Next match in {left}")` → `status("Next match in {left}")`
+main.rivet: `tell.all("Go! Don't fall")` → `tell("Go! Don't fall")`
 
-In Luau, `FireClient` with a string where the player goes stops the lobby's clock the first time it ticks.
+In Luau, `FireClient` with a string where the player goes stops the match the moment it starts.
