@@ -454,7 +454,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is not a trait: *",
             "a trait's method *",
-            "* is a field of *, and * names a method *",
+            "* is a * of *, and * names a method *",
             "* is not the method * names",
             "* is a Roblox class, and only a `tag struct` is one",
             "* takes a `*` that is *, and * is not",
