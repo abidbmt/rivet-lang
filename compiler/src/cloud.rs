@@ -42,6 +42,8 @@ pub enum Body<'a> {
 pub enum Part<'a> {
     Text(String),
     File(&'a Path),
+    /// A file sent with its media type, `audio/ogg`.
+    Typed(&'a Path, &'a str),
 }
 
 /// One request's answer: its status and what it sent back.
@@ -172,6 +174,16 @@ fn send_opts(
                     Part::Text(text) => {
                         cmd.arg("--form-string").arg(format!("{name}={text}"));
                     }
+                    Part::Typed(path, kind) => {
+                        // Quoted, so a `;` or `,` in the name stays the name's.
+                        let quoted = path
+                            .display()
+                            .to_string()
+                            .replace('\\', "\\\\")
+                            .replace('"', "\\\"");
+                        cmd.arg("-F")
+                            .arg(format!("{name}=@\"{quoted}\";type={kind}"));
+                    }
                     Part::File(path) => {
                         cmd.arg("-F").arg(format!(
                             "{name}=@{};type=application/octet-stream",
@@ -271,4 +283,76 @@ pub fn universe_of(place: u64) -> Result<u64, String> {
         "",
     )?;
     number(answer.get("universeId")).ok_or_else(|| format!("place {place} is in no game"))
+}
+
+/// Runs `script` as a Luau execution task on a server of the place, as it is
+/// on Roblox, and gives what it printed, a warning marked `[warning]`. A task
+/// that stops is an error with its message. Open Cloud's Luau Execution API,
+/// read 2026-12-15:
+/// <https://create.roblox.com/docs/cloud/reference/features/luau-execution>
+pub fn luau_task(universe: u64, place: u64, script: &str) -> Result<String, String> {
+    const SCOPE: &str = "universe.place.luau-execution-session:write";
+    let body = Json::Obj(vec![
+        ("script".into(), Json::Str(script.to_string())),
+        ("timeout".into(), Json::Str("60s".into())),
+    ]);
+    let mut task = call(
+        "POST",
+        &format!("/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks"),
+        &Body::Json(body.write()),
+        SCOPE,
+    )?;
+    let path = task
+        .get_str("path")
+        .ok_or("Open Cloud gave the task no path")?
+        .to_string();
+    let started = std::time::Instant::now();
+    loop {
+        let state = task.get_str("state").unwrap_or("");
+        if matches!(state, "COMPLETE" | "FAILED" | "CANCELLED") {
+            break;
+        }
+        if started.elapsed().as_secs() > 180 {
+            return Err(format!("the task is still {state} after 3 minutes: {path}"));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        task = call("GET", &format!("/cloud/v2/{path}"), &Body::None, SCOPE)?;
+    }
+    let mut printed = String::new();
+    let mut token = String::new();
+    loop {
+        let mut query = "view=STRUCTURED&maxPageSize=10000".to_string();
+        if !token.is_empty() {
+            query.push_str("&pageToken=");
+            query.push_str(&token);
+        }
+        let page = call(
+            "GET",
+            &format!("/cloud/v2/{path}/logs?{query}"),
+            &Body::None,
+            SCOPE,
+        )?;
+        for chunk in page.at("luauExecutionSessionTaskLogs").arr() {
+            for m in chunk.at("structuredMessages").arr() {
+                match m.get_str("messageType").unwrap_or("OUTPUT") {
+                    "OUTPUT" | "INFO" => {}
+                    kind => printed.push_str(&format!("[{}] ", kind.to_lowercase())),
+                }
+                printed.push_str(m.get_str("message").unwrap_or(""));
+                printed.push('\n');
+            }
+        }
+        token = page.get_str("nextPageToken").unwrap_or("").to_string();
+        if token.is_empty() {
+            break;
+        }
+    }
+    match task.get_str("state") {
+        Some("COMPLETE") => Ok(printed),
+        state => Err(format!(
+            "the task {}: {}\n{printed}",
+            state.unwrap_or("ended").to_lowercase(),
+            task.at("error.message").str().unwrap_or("")
+        )),
+    }
 }

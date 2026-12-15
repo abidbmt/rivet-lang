@@ -8,9 +8,11 @@
 //! (`archive`).
 
 pub mod archive;
+pub mod assets;
 pub mod board;
 pub mod check;
 pub mod cloud;
+pub mod data;
 pub mod dev;
 pub mod diag;
 pub mod editor;
@@ -34,6 +36,7 @@ pub mod project;
 pub mod proofs;
 pub mod publish;
 pub mod ranges;
+pub mod repl;
 pub mod roblox;
 pub mod runtime;
 pub mod setup;
@@ -138,6 +141,28 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     })
 }
 
+/// A REPL session's program at `-O0`, the Rivet as written, and its
+/// server's Luau (`repl.rs`): its warnings are left out, since a session is
+/// lines tried, not a game.
+pub fn compile_repl(file: &SourceFile) -> Result<(typed::Program, luau::Luau), Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            let program = optimize::optimize(program, Level::O0);
+            let header = "-- Written by Rivet from the REPL. Edit the Rivet, not this.";
+            let mut server = luau::write_side(
+                &program,
+                &storage::Storage::default(),
+                file,
+                header,
+                luau::Side::Server,
+            );
+            past_limits(std::iter::once(&mut server))?;
+            Ok((program, server))
+        })
+    })
+}
+
 /// Where the Luau written still passes one of Luau's limits, Roblox would
 /// refuse the script: each place is an error, in source order.
 fn past_limits<'a>(
@@ -158,6 +183,12 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
     roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
 }
 
+/// The typed program, as the checker gives it, before any optimization
+/// level: what `rivet data` reads a game's saved structs from.
+pub fn typed_program(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
+    deep(|| roblox::with(file.api().as_deref(), || checked(file).map(|(p, _)| p)))
+}
+
 /// The typed program, and what the lints found in it. The lints read the
 /// program as the checker gave it, before any optimization level, so every
 /// level gives the same warnings.
@@ -169,6 +200,12 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     }
     if !diags.is_empty() {
         return Err(diags);
+    }
+    // Each `@file` asset takes its id from `assets.lock`.
+    for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {
+        if let Some(id) = item.file.as_ref().and_then(|f| file.assets.get(f)) {
+            item.id = format!("rbxassetid://{id}");
+        }
     }
     let warnings = lints::lint(&tree, &program, &names, file);
     // How entity structs are kept is chosen before any optimization level,

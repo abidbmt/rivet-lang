@@ -245,8 +245,10 @@ pub struct AssetDef {
 #[derive(Debug, Clone)]
 pub struct AssetItem {
     pub name: String,
-    /// `true` for a `Sound`, `false` for an `Animation`.
+    /// `true` for a `Sound`, `false` for an `Animation` or an `Image`.
     pub sound: bool,
+    /// `true` for an `Image`: its content id, a string.
+    pub image: bool,
     /// The content id: `rbxassetid://522635514`, or a file Roblox ships,
     /// `rbxasset://sounds/swordslash.wav`.
     pub id: String,
@@ -254,6 +256,12 @@ pub struct AssetItem {
     /// their values in Luau: `Priority`, `Looped`, `Volume`,
     /// `PlaybackSpeed`, `RollOffMaxDistance`.
     pub props: Vec<(String, String)>,
+    /// `@file("sounds/thunk.ogg")`: the file in the game's folder whose id
+    /// on Roblox `rivet assets` keeps in `assets.lock`. `id` is that id, put
+    /// in from the lock after checking, or empty when it isn't uploaded.
+    pub file: Option<String>,
+    /// Where its `@id` or `@file` is.
+    pub at: crate::source::Span,
 }
 
 /// A character's moves an `asset struct` can give with `animate`: each

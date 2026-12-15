@@ -30,7 +30,7 @@ A new rule has to earn its place here.
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
 | [framework/](framework/README.md) | Rivet's own framework, written in Rivet and built into the compiler: `use rivet.note.{tell}`, `use rivet.round.{count_down}`. |
 | `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report, `x.coverage` what `--coverage` adds, `x.warn` its warnings. A Roblox program has `x.luau` alone, or an `x.out` too when it runs on `tests/stand-in.luau` (a clock, `task`, Instances to destroy). A folder with `main.rivet` is a game of several files; `kits` uses a package of each kind, and `rivet test tests/cases/kits --roblox` runs them on a real server. `tests/packages/` holds Rivet packages the cases add. |
-| `tests/roblox/` | Checks on real Roblox that need players or two servers, `oops/`, the game that stops on purpose for `rivet errors`, and `stops/`, whose remote stops twice with different calls, for the Error Report; `python3 tests/roblox/sync.py` runs Rivet's Studio plugin on a real server with what `rivet dev` sends; `python3 tests/roblox/run.py <check>` runs one check, and with none names them all; `--server-authority` runs one on a saved version with Server Authority on. |
+| `tests/roblox/` | Checks on real Roblox that need players or two servers, `oops/`, the game that stops on purpose for `rivet errors`, and `stops/`, whose remote stops twice with different calls, for the Error Report; `python3 tests/roblox/sync.py` runs Rivet's Studio plugin on a real server with what `rivet dev` sends; `python3 tests/roblox/data.py` reads back with `rivet data` the save game 5 wrote, and changes it; `python3 tests/roblox/run.py <check>` runs one check, and with none names them all; `--server-authority` runs one on a saved version with Server Authority on. |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; every other folder is a game, whose README says its number and what it brought. |
 | `tests/standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
 | [ports/](ports/README.md) | Real Roblox code by others, written again in Rivet: decimal, SHA-256, Chickynoid's step, jecs, simple-game's server and Vesteria's damage manager. Each prints what its original prints, in `cargo test` (`compiler/tests/ports.rs`); `python3 ports/run.py chickynoid` runs both on real Roblox. |
@@ -50,6 +50,7 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
 cargo run -- bench ../examples/hedge  # time its benches, interpreted and native; `rivet test` runs each once
+cargo run -- repl                     # type Rivet, see what it gives, on the stand-in server; :help
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
 cargo run -- test ../examples/orchard --roblox   # and those on a fresh server of the test place each, where both must agree
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
@@ -66,6 +67,8 @@ python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 cargo run -- publish ../tests/roblox/oops 126266032320624   # save a version of the check place; --live publishes it
 cargo run -- errors ../tests/roblox/oops   # its live errors, in Rivet lines
 sh ../tools/check.sh                  # every check a pull request needs, on the branch merged with main
+cargo run -- data ../examples/garden 126266032320624 Garden 9101   # a player's save; `coins = 12` after it changes it
+cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its asset structs name with @file; ids in assets.lock
 ```
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).

@@ -1,6 +1,6 @@
 -- Rivet's Studio plugin, its own code, on a real Roblox server: tests/roblox/sync.py
 -- puts it in the function below and sends, as the task's binary input, what
--- `rivet dev` sent for four builds of a game and one of Beacons, each beside
+-- `rivet dev` sent for five builds of a game and one of Beacons, each beside
 -- the main.luau and client.luau it built, joined by NUL bytes. Each build goes
 -- into this server's place as the plugin puts it into Studio's, and every
 -- check prints `ok` or `FAIL`. Nothing is saved.
@@ -60,7 +60,7 @@ end
 
 print(`Roblox {version()}, place {game.PlaceId}`)
 clear()
-local state = { sent = {}, seen = {} }
+local state = { sent = {}, seen = {}, kept = {} }
 
 -- Build 1: everything is new.
 local _, counts, main, clientText = sync(1, state)
@@ -70,7 +70,10 @@ check("it names its game", folder and folder:GetAttribute("RivetGame") == "kits"
 check("main is the build's", folder and folder.main.Source == main)
 check("the client folder is in", client() ~= nil)
 check("client is the build's", client() and client():FindFirstChild("client") and client().client.Source == clientText)
-check("two folders added", counts.added == 2, tostring(counts.added))
+check("two folders and the kept Map added", counts.added == 3, tostring(counts.added))
+local map = workspace:FindFirstChild("Map")
+check("the kept Map is in the Workspace", map ~= nil and map:IsA("Model") and map:FindFirstChild("Floor") ~= nil)
+check("Studio's copy of it is as sent", Sync.changes(state, "Workspace/Map", map) == nil)
 local first = {
 	main = folder.main,
 	lamp = folder:FindFirstChild("lamp", true),
@@ -108,14 +111,46 @@ check("the client folder is gone", client() == nil)
 check("main stays", server().main == first.main)
 check("one instance removed", counts.removed == 1, tostring(counts.removed))
 
+check("the kept Map stays as Studio has it", workspace:FindFirstChild("Map") == map)
+
+-- Build 5: the Map's file changed on disk, so Studio's copy is replaced.
+local build5
+build5, counts = sync(13, state)
+local newMap = workspace:FindFirstChild("Map")
+check("the Map is replaced", newMap ~= map and counts.replaced == 1, tostring(counts.replaced))
+check("its Floor is where the file says", newMap.Floor.Position == Vector3.new(8, 0.5, 0), tostring(newMap.Floor.Position))
+check("the new copy isn't sent back", Sync.changes(state, "Workspace/Map", newMap) == nil)
+
+-- A person moves the Floor in Studio: the plugin hears it, and sends it.
+local heard = nil
+Sync.watch(build5, state, function(key, instance)
+	heard = key
+end)
+newMap.Floor.Position = Vector3.new(12, 0.5, 0)
+local waited = os.clock()
+while heard == nil and os.clock() - waited < 3 do
+	task.wait(0.1)
+end
+check("the move is heard, once still", heard == "Workspace/Map", tostring(heard))
+local bytes, text = Sync.changes(state, "Workspace/Map", newMap)
+check("it is sent", bytes ~= nil and text ~= nil)
+print(`KEPT:{text}`)
+state.kept["Workspace/Map"] = bytes
+check("and not again", Sync.changes(state, "Workspace/Map", newMap) == nil)
+check("a part is kept by its path", Sync.keyOf(newMap.Floor) == "Workspace/Map/Floor")
+check("a service is not", Sync.keyOf(workspace) == nil)
+check("Rivet's own folder is not", Sync.keyOf(server().main) == nil)
+Sync.watch({ owns = {}, whole = {} }, state, function() end)
+newMap:Destroy()
+
 -- Beacons, the biggest game, into a place that holds another game: then
 -- the same build again, which changes nothing.
-local beacons = { sent = {}, seen = {} }
-_, counts, main = sync(13, beacons)
+local beacons = { sent = {}, seen = {}, kept = {} }
+_, counts, main = sync(16, beacons)
 check("beacons' main is in", server().main.Source == main)
 check("it names beacons", server():GetAttribute("RivetGame") == "beacons")
 check("beacons' client is in", client() ~= nil)
-_, counts = sync(13, beacons)
+_, counts = sync(16, beacons)
 check("the same build changes nothing", Sync.said(counts) == "nothing changed", Sync.said(counts))
 
 clear()

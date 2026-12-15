@@ -43,7 +43,7 @@ Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitigno
 
 ### `rivet dev [<project>] [-O0|-O1]`
 
-Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
 
 ### `rivet build <project> [-O0|-O1]`
 
@@ -78,6 +78,10 @@ Times the program's `bench` blocks off Roblox, each in a Luau of its own, twice:
 
 Compiles one file and runs it on Luau's own runtime, off Roblox, printing what it prints, with errors named by Rivet line. For code that doesn't need Roblox, such as the tour's first chapters.
 
+### `rivet repl`
+
+Type Rivet and see what it gives, line by line: a value with its type, a `let` or `var` with its name. What was typed is kept, so later lines use earlier ones, and a block that isn't closed asks for more. It runs on Rivet's stand-in server, so Instances and `task` work as in a test. `:list`, `:drop`, `:clear`, `:save <file>`, `:quit`, `:help`.
+
 ### `rivet luau <file.rivet> [-O0|-O1]`
 
 Prints the Luau Rivet writes for a file: the server's, then each player's client's.
@@ -105,6 +109,14 @@ Builds into the place as it is on Roblox and uploads it through Open Cloud, as a
 ### `rivet errors <project> [<versions>]`
 
 Lists the live errors of the last versions published from here, 3 unless given, from server and client logs, each Luau line named by the Rivet line it was built from.
+
+### `rivet assets <project> <place id>`
+
+Uploads each sound and image an asset struct names with `@file` that isn't on Roblox yet, or whose file changed, through Open Cloud, as the owner of the place's game, and keeps each id in `assets.lock`. `rivet publish` does it first. The key needs the Assets permission, Read and Write. See [animations, sounds and images](../guides/assets.md#sounds-and-images-from-the-games-files).
+
+### `rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]`
+
+Reads a player's save, as the game in that place keeps it, through a Luau execution task, and shows it as Rivet writes the struct. With a field and a value, written in Rivet, changes that field, unless the player is in a server of the game, whose lock it honors; then it changes nothing and fails. See [saving](../guides/saving.md#a-players-save-from-the-command-line).
 
 ### `rivet profile <project|file.rivet> [<profile>] [-O0|-O1]`
 

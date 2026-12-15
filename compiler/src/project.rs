@@ -50,6 +50,165 @@ pub struct Layout {
     /// The game's Luau packages, in each Rivet folder as `Packages`.
     pub packages: Option<crate::packages::tree::Item>,
     pub client_packages: Option<crate::packages::tree::Item>,
+    /// What the game keeps of its place as files, in `place/` (`kept`).
+    pub kept: Vec<Kept>,
+}
+
+/// The folder of a game that holds what it keeps of its place: each
+/// `place/<Service>/.../<Name>.rbxmx` is the instance `<Service>. ... .<Name>`.
+pub const KEPT: &str = "place";
+
+/// One instance a game keeps as a file, and everything in it.
+pub struct Kept {
+    /// Where it sits in a place: a service, then names.
+    pub path: Vec<String>,
+    pub file: PathBuf,
+    /// The instance, the file's one root, named as its file is.
+    pub dom: Dom,
+}
+
+impl Kept {
+    /// Its path as one text, as Rivet's plugin names it: `Workspace/Map`.
+    pub fn key(&self) -> String {
+        self.path.join("/")
+    }
+}
+
+/// Whether a name can be part of a kept instance's path, and so of a file's:
+/// no separators, nothing a file system or a reader of paths gives a meaning.
+pub fn keepable_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && name.len() <= 100
+        && !name.chars().any(|c| {
+            c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        })
+}
+
+/// A path written `Workspace/Map`, checked: a service and at least one name.
+pub fn kept_path(key: &str) -> Option<Vec<String>> {
+    let path: Vec<String> = key.split('/').map(str::to_string).collect();
+    (path.len() >= 2 && path.iter().all(|n| keepable_name(n))).then_some(path)
+}
+
+/// Reads one kept file: an `.rbxmx` with one root, which takes its file's name.
+pub fn read_kept(file: &Path) -> Result<Dom, String> {
+    let at = |e: String| format!("{}: {e}", file.display());
+    let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
+    let (mut dom, _) = crate::place::xml::read(&text).map_err(at)?;
+    if dom.roots.len() != 1 {
+        return Err(at(format!(
+            "holds {} instances at its top; a kept file holds one",
+            dom.roots.len()
+        )));
+    }
+    let name = file
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let root = dom.roots[0];
+    dom.instances[root].set("Name", Value::String(name.into_bytes()));
+    Ok(dom)
+}
+
+/// Everything a game keeps of its place, by path, from `place/`.
+pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
+    fn walk(root: &Path, at: &Path, out: &mut Vec<Kept>) -> Result<(), String> {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(at)
+            .map_err(|e| format!("{}: {e}", at.display()))?
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                walk(root, &path, out)?;
+            } else if path.extension().is_some_and(|x| x == "rbxmx") {
+                let rel = path.strip_prefix(root).unwrap_or(&path).with_extension("");
+                let names: Vec<String> = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect();
+                let Some(p) = kept_path(&names.join("/")) else {
+                    return Err(format!(
+                        "{}: a kept file sits in a service's folder, as place/Workspace/Map.rbxmx",
+                        path.display()
+                    ));
+                };
+                out.push(Kept {
+                    path: p,
+                    dom: read_kept(&path)?,
+                    file: path,
+                });
+            }
+        }
+        Ok(())
+    }
+    let root = dir.join(KEPT);
+    let mut out = Vec::new();
+    if root.is_dir() {
+        walk(&root, &root, &mut out)?;
+    }
+    Ok(out)
+}
+
+/// The file that keeps the instance at `path`: `place/Workspace/Map.rbxmx`.
+pub fn kept_file(dir: &Path, path: &[String]) -> PathBuf {
+    let mut file = dir.join(KEPT);
+    for (i, n) in path.iter().enumerate() {
+        file = if i + 1 == path.len() {
+            file.join(format!("{n}.rbxmx"))
+        } else {
+            file.join(n)
+        };
+    }
+    file
+}
+
+/// Writes what Studio holds at `path`, a model file as Studio serializes one,
+/// as the game's kept file for it. Gives the file and the instance as the
+/// file now reads.
+pub fn write_kept(dir: &Path, path: &[String], model: &[u8]) -> Result<Kept, String> {
+    let mut dom = Dom::read(model)?;
+    let Some(&root) = dom.roots.first() else {
+        return Err("the model holds no instance".into());
+    };
+    let mut alone = Dom::default();
+    let name = path[path.len() - 1].clone();
+    dom.instances[root].set("Name", Value::String(name.into_bytes()));
+    alone.graft(&dom, root, None);
+    for inst in alone.instances.iter_mut() {
+        inst.service = false;
+    }
+    let file = kept_file(dir, path);
+    let text = crate::place::xml::write(&alone);
+    if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+        std::fs::create_dir_all(file.parent().unwrap())
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::write(&file, &text).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(Kept {
+        path: path.to_vec(),
+        dom: read_kept(&file)?,
+        file,
+    })
+}
+
+/// Puts a kept instance in a place: in its service, under Folders made where
+/// a name on the way isn't there, in place of anything of its name.
+pub fn put_kept(dom: &mut Dom, kept: &Kept) {
+    let mut at = dom.service(&kept.path[0]);
+    for name in &kept.path[1..kept.path.len() - 1] {
+        at = match dom.child(Some(at), name) {
+            Some(c) => c,
+            None => dom.add(Instance::new("Folder", name), Some(at)),
+        };
+    }
+    while let Some(old) = dom.child(Some(at), &kept.path[kept.path.len() - 1]) {
+        dom.remove(old);
+    }
+    dom.graft(&kept.dom, kept.dom.roots[0], Some(at));
 }
 
 /// One script in a Rivet folder.
@@ -189,7 +348,11 @@ pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
                 "line {line}: `{name}` names a place by its folder: letters, digits, `-` and `_`"
             )));
         }
-        if name == "build" || name == crate::packages::FOLDER || name == crate::framework::NAME {
+        if name == "build"
+            || name == KEPT
+            || name == crate::packages::FOLDER
+            || name == crate::framework::NAME
+        {
             return Err(at(format!(
                 "line {line}: `{name}` is a folder Rivet keeps for itself"
             )));
@@ -473,6 +636,7 @@ pub fn load_using(
         }
     }
     file.scopes = scopes;
+    file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
     Ok(file)
 }
 
@@ -805,6 +969,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         client_scripts,
         packages: layout.server,
         client_packages,
+        kept: kept(&dir)?,
     };
     Ok(Built {
         build,
@@ -1108,6 +1273,9 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
             layout.client_packages.as_ref(),
             Some(scripts),
         );
+    }
+    for k in &layout.kept {
+        put_kept(dom, k);
     }
 }
 
