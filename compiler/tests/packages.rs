@@ -891,13 +891,25 @@ fn git_in(at: &Path, args: &[&str]) {
     );
 }
 
+/// A folder as a git address: `file:///tmp/x`, and `file:///C:/x` on
+/// Windows, whose `\` would be TOML's escapes.
+fn file_url(dir: &Path) -> String {
+    let path = dir.display().to_string().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
+}
+
 /// A Rivet package `abid/dice` at `version`, whose `roll` gives `rolled`.
+/// The registry is a TOML literal string, so a Windows path stays as it is.
 fn dice(dir: &Path, registry: &str, version: &str, rolled: &str) {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(
         dir.join("rivet.toml"),
         format!(
-            "[package]\nname = \"abid/dice\"\nversion = \"{version}\"\n\n[registry]\nrivet = \"{registry}\"\n"
+            "[package]\nname = \"abid/dice\"\nversion = \"{version}\"\n\n[registry]\nrivet = '{registry}'\n"
         ),
     )
     .unwrap();
@@ -917,7 +929,7 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
     let bare = place.join("packages.git");
     std::fs::create_dir_all(&bare).unwrap();
     git_in(&bare, &["init", "--quiet", "--bare"]);
-    let url = format!("file://{}", bare.display());
+    let url = file_url(&bare);
     let pkg = place.join("dice");
 
     dice(&pkg, &url, "0.1.0", "sides");
@@ -1019,7 +1031,7 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
     std::fs::write(
         pkg2.join("rivet.toml"),
         format!(
-            "[package]\nname = \"abid/dice\"\nversion = \"1.0.1\"\n\n[registry]\nrivet = \"{}\"\n\n[packages]\nshapes = \"../shapes\"\n",
+            "[package]\nname = \"abid/dice\"\nversion = \"1.0.1\"\n\n[registry]\nrivet = '{}'\n\n[packages]\nshapes = \"../shapes\"\n",
             folder.display()
         ),
     )
