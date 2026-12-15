@@ -1,0 +1,10 @@
+pub var ready = false
+
+print("loading")
+await task.wait(1)
+ready = true
+
+spawn {
+    await task.wait(1)
+    print("a spawn waits on its own")
+}

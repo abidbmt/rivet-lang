@@ -24,8 +24,8 @@ The pains it removes (plan.md):
 11. **A client can send a remote anything.** `build`'s `kind` and `at` are checked on the server
    before the body runs: a client that sends a string for `at` is turned away.
 12. **Remote names are strings.** A remote is a function: `build(.Turret, at)` on the client,
-   `say(player, text)` on the server. A typo is a compile error.
-14. **Calling the wrong side fails at run time.** `message` lives on the client; using it in the
+   `tell(player, text)`, from Rivet's framework, on the server. A typo is a compile error.
+14. **Calling the wrong side fails at run time.** `HINT` lives on the client; using it in the
    server's code is a compile error.
 15. **Shared code is duplicated.** One file. `PATH`, `Kind` and `price` are written once and used on
    both sides.

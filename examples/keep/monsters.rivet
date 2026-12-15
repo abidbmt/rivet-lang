@@ -93,14 +93,14 @@ pub struct Monster {
 }
 
 -- What each player did this round.
-pub struct Score {
+pub player struct Score {
     kills: int = 0
     coins: int = 0
 }
 
 pub let monsters: [Monster] = []
-pub var heart = HEART_MAX
-pub var scores: [Player: Score] = [:]
+pub synced var heart = HEART_MAX
+pub synced var left = 0            -- monsters still standing
 
 pub fn spawn_monster(kind: Kind, gate: int) {
     let tall = size(kind).Y
@@ -129,6 +129,7 @@ pub fn spawn_monster(kind: Kind, gate: int) {
     }
 
     monsters.push(Monster(kind: kind, part: part, position: at, health: toughness(kind)))
+    left += 1
 }
 
 pub fn hurt(monster: Monster, damage: number, by: Player) {
@@ -142,18 +143,15 @@ pub fn hurt(monster: Monster, damage: number, by: Player) {
         return
     }
 
+    left -= 1
     flash(monster.position, EMBER, size(monster.kind).Y)
     let hero = Hero.of(by) ?? return
+    let score = Score.of(by) ?? return
     let coins = reward(monster.kind)
     hero.coins += coins
     hero.kills += 1
-
-    if let score = scores[by] {
-        score.kills += 1
-        score.coins += coins
-    } else {
-        scores[by] = Score(kills: 1, coins: coins)
-    }
+    score.kills += 1
+    score.coins += coins
 }
 
 pub fn clear_monsters() {
@@ -162,6 +160,7 @@ pub fn clear_monsters() {
     }
 
     monsters.clear()
+    left = 0
 }
 
 -- Each step every monster walks to the heart, and bites it once a second when it gets there.

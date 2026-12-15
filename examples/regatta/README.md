@@ -13,7 +13,7 @@ saved. About 720 lines of Rivet, in seven files:
 |---|---|
 | [rules.rivet](rules.rivet) | Hulls, fittings, the `Design`, costs, the dock's checks, speed in a wind, prizes, and five tests off Roblox |
 | [look.rivet](look.rivet) | Colours |
-| [captain.rivet](captain.rivet) | The saved `Captain`, the note on each screen, and the leaderboard |
+| [captain.rivet](captain.rivet) | The saved `Captain` with its leaderboard columns |
 | [water.rivet](water.rivet) | The lake, the dock and the buoys, and each boat built from its design |
 | [race.rivet](race.rivet) | `launch`, the races one after another, and three tests on Roblox |
 | [screen.rivet](screen.rivet) | Each player's screen, where they draw the boat |

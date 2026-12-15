@@ -1,6 +1,7 @@
 use rules.{MIDDLE, Cell, inside, is_open, spot_of, cell_of, grid_of, route}
 use look.{PANEL, LANTERN}
-use keeper.{Keeper, tell}
+use keeper.{Keeper}
+use rivet.note.{tell}
 use garden.{GATE}
 
 let STEP = 0.55   -- seconds the gardener takes a cell

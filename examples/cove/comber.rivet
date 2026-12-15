@@ -1,33 +1,22 @@
 use rules.{Find, BEST, find_name, worth, price, title}
+use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Comber {
+    @leaderboard
     coins: int = 0
+
+    @leaderboard
     found: int = 0
+
     level: int = 1
     finds: [Find: int] = [:]
 }
 
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
-}
-
-on Comber.loaded |player, comber| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Coins", Value: comber.coins)
-        IntValue(Name: "Found", Value: comber.found)
-    }
+-- What the server holds for a player while they are here.
+pub player struct Digger {
+    heard: int = 0          -- how near the nearest find was, as their detector last beeped
+    last_dig: number = -10
 }
 
 -- A find dug up: paid for, counted, and the title said again when it grows.

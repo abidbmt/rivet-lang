@@ -1,0 +1,4 @@
+players-sides.rivet:7:11: error: each player's `Ready` is the server's, and this runs on the client
+  7 |     print(Ready.of(me) == nil)
+    |           ^^^^^^^^^^^^
+   help: send a client what it shows, with a client remote or a `synced var`

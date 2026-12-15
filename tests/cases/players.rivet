@@ -1,0 +1,86 @@
+player struct Ready {
+    bolts: int = 0
+    last: number = -100
+    seen: [string] = []
+
+    @leaderboard("Bolts")
+    fn shown(self) -> int {
+        self.bolts * 10
+    }
+}
+
+pub saved struct Angler {
+    @leaderboard
+    coins: int = 0
+
+    @leaderboard("Fish")
+    landed: int = 0
+
+    owned: [int] = []
+}
+
+player struct Round {
+    @leaderboard
+    best_wave: int = 0
+
+    @leaderboard("Team")
+    side: string = "Red"
+}
+
+on Ready.added |player, ready| {
+    ready.seen.push(player.Name)
+}
+
+server remote fn bolt(player: Player) {
+    let ready = Ready.of(player) ?? return
+    ready.bolts += 1
+}
+
+server remote fn reel(player: Player) {
+    let angler = Angler.of(player) ?? return
+    angler.landed += 1
+    angler.owned.push(5)
+}
+
+fn reset_all() {
+    Ready.reset()
+}
+
+test("each player has their own, and a reset sets every one back") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    bolt(ana)
+    bolt(ana)
+    bolt(bo)
+    expect(Ready.of(ana)!.bolts == 2)
+    expect(Ready.of(bo)!.bolts == 1)
+    expect(Ready.of(ana)!.seen.len() == 1)
+    let held = Ready.of(ana)!
+    reset_all()
+    expect(held.bolts == 0)
+    expect(Ready.of(bo)!.bolts == 0)
+    await leave(ana)
+    expect(Ready.of(ana) == nil)
+}
+
+test("the leaderboard shows each column and follows it") {
+    let ana = await join("Ana")
+    let board = ana.FindFirstChild("leaderstats")!
+    let fish = (board.FindFirstChild("Fish") as? IntValue)!
+    let coins = (board.FindFirstChild("Coins") as? IntValue)!
+    let bolts = (board.FindFirstChild("Bolts") as? IntValue)!
+    let best = (board.FindFirstChild("Best wave") as? IntValue)!
+    let team = (board.FindFirstChild("Team") as? StringValue)!
+    expect(fish.Value == 0)
+    reel(ana)
+    expect(fish.Value == 1)
+    expect(coins.Value == 0)
+    bolt(ana)
+    expect(bolts.Value == 10)
+    expect(best.Value == 0)
+    expect(team.Value == "Red")
+    Round.of(ana)!.best_wave = 3
+    expect(best.Value == 3)
+    Round.reset()
+    expect(best.Value == 0)
+}

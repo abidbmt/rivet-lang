@@ -1,6 +1,7 @@
 use rules.{REACH, title, names_of}
 use look.{PANEL, LIGHT, GOLD, RED, GREEN, DIM, EMBER}
-use keeper.{Keeper, note}
+use keeper.{Keeper}
+use rivet.note.{note}
 use round.{Stage, round, headline, ready, pass}
 
 client fn me() -> string {

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 264 256 265 257 266 258 267 259 268 260 269 261 270 264 271 265 272 266 273 267 274 268 275 269 276 270 277 271 279 274 280 275 283 274 285 278 286 279 288 281 289 282 290 283 295 278 297 290 298 291 304 292 310 293 316 294 319 290 321 297 323 298 329 299 335 300 339 301 340 302 346 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 478 1 479 2 481 4 482 5 484 6 485 7 487 9 488 10 489 11 495 4 496 48 505 265 506 266 512 267 518 268 524 269 527 265 529 273 531 274 537 275 543 277 548 278 550 279 551 280 552 281 553 282 555 283 560 278 563 286 565 287 566 288 567 289 568 290 569 291 570 292 572 293 577 286 581 277 587 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -148,6 +148,220 @@ do
 	end
 end
 
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- note
+	rivet_set(), -- status
+}
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -258,41 +472,35 @@ end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_status = rivet_remotes:WaitForChild("status")
-local remote_shout = rivet_remotes:WaitForChild("shout")
+local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_knocked = rivet_remotes:WaitForChild("knocked")
-local status_label = Instance.new("TextLabel")
-status_label.Size = UDim2.new(0, 420, 0, 36)
-status_label.Position = UDim2.new(0.5, -210, 0, 12)
-status_label.BackgroundTransparency = 0.4
-status_label.TextScaled = true
-status_label.Text = "Joining"
-local shout_label = Instance.new("TextLabel")
-shout_label.Size = UDim2.new(0, 600, 0, 60)
-shout_label.Position = UDim2.new(0.5, -300, 0.3, 0)
-shout_label.BackgroundTransparency = 1
-shout_label.TextScaled = true
-shout_label.TextColor3 = Color3.fromRGB(255, 255, 255)
-shout_label.TextStrokeTransparency = 0
-shout_label.Text = ""
+local remote_synced_status = rivet_remotes:WaitForChild("synced_status")
+local note: string = ""
+local notes: number = 0
 
-local function status(text: string)
-	status_label.Text = text
-end
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
 
-remote_status.OnClientEvent:Connect(rivet_thread("remote `status`", status, true))
-
-local function shout(text: string)
-	shout_label.Text = text
-
-	task.delay(3, rivet_thread("`after` at main.rivet:281", function()
-		if shout_label.Text == text then
-			shout_label.Text = ""
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
 		end
 	end, true))
 end
 
-remote_shout.OnClientEvent:Connect(rivet_thread("remote `shout`", shout, true))
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+local status: string = "Joining"
+
+local function synced_status(value: string)
+	status = value
+	rivet_show(rivet_shows[2])
+end
+
+remote_synced_status.OnClientEvent:Connect(rivet_thread("remote `synced_status`", synced_status, true))
 
 @native local function knocked(push: vector)
 	local player = Players.LocalPlayer
@@ -326,18 +534,51 @@ do
 			return
 		end
 
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:299")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:261")
 
 		if gui == nil then
 			return
 		end
 
-		local screen = Instance.new("ScreenGui")
-		screen.Name = "Lobby"
-		screen.ResetOnSpawn = false
-		screen.Parent = gui
-		status_label.Parent = screen
-		shout_label.Parent = screen
+		local screengui = Instance.new("ScreenGui")
+		screengui.Name = "Lobby"
+		screengui.ResetOnSpawn = false
+
+		do
+			do
+				local _2 = Instance.new("TextLabel")
+				_2.Size = UDim2.new(0, 420, 0, 36)
+				_2.Position = UDim2.new(0.5, -210, 0, 12)
+				_2.BackgroundTransparency = 0.4
+				_2.TextScaled = true
+
+				local function _3()
+					_2.Text = status
+				end
+
+				rivet_follow(_2, _3, rivet_shows[2])
+				_2.Parent = screengui
+			end
+
+			do
+				local _4 = Instance.new("TextLabel")
+				_4.Size = UDim2.new(0, 600, 0, 60)
+				_4.Position = UDim2.new(0.5, -300, 0.3, 0)
+				_4.BackgroundTransparency = 1
+				_4.TextScaled = true
+				_4.TextColor3 = Color3.fromRGB(255, 255, 255)
+				_4.TextStrokeTransparency = 0
+
+				local function _5()
+					_4.Text = note
+				end
+
+				rivet_follow(_4, _5, rivet_shows[1])
+				_4.Parent = screengui
+			end
+		end
+
+		screengui.Parent = gui
 	end
 
 	_1()

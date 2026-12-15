@@ -202,6 +202,7 @@ pub fn load_using(
         };
         texts.insert(name.clone(), text);
     }
+    crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
     let names = Aliases { scopes: &scopes };
     let mut file = in_order(&all, texts, uses, &names)?;
     file.packages = luau_packages(&installed).map_err(LoadError::Io)?;
@@ -233,12 +234,9 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
     }
     let none = std::collections::HashMap::new();
     let names = Aliases { scopes: &none };
-    in_order(
-        &all,
-        files.into_iter().collect(),
-        &mut |t| uses_of(t),
-        &names,
-    )
+    let mut texts = files.into_iter().collect();
+    crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
+    in_order(&all, texts, &mut |t| uses_of(t), &names)
 }
 
 /// Depth first, main.rivet last: a file goes in once every file it uses is
@@ -282,6 +280,9 @@ impl Aliases<'_> {
     fn file(&self, from: &str, used: &Use) -> Option<String> {
         use crate::packages::Named;
         let path = &used.path;
+        if path[0] == crate::framework::NAME {
+            return Some(crate::framework::file(path));
+        }
         let owner = crate::source::package_of(from);
         match self
             .scopes
@@ -402,6 +403,7 @@ fn visit(
         };
         if !texts.contains_key(&file) {
             let msg = match crate::source::package_of(&file) {
+                _ if crate::framework::owns(&file) => crate::framework::missing(&file),
                 Some(p) if names.scopes.contains_key(p) => {
                     format!("no file `{file}` in the package `{p}`")
                 }

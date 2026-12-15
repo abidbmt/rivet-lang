@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1019 151 1029 16 1030 17 1031 16 1033 20 1034 21 1037 22 1038 21 1039 23 1040 21 1041 24 1042 21 1044 27 1045 21 1047 31 1048 32 1049 33 1050 32 1051 34 1052 32 1053 35 1054 32 1055 31 1057 49 1058 50 1059 51 1060 50 1061 52 1062 50 1063 53 1064 50 1065 49 1067 57 1068 58 1069 57 1071 61 1072 62 1074 64 1075 65 1078 68 1079 65 1081 72 1082 73 1084 75 1085 76 1088 79 1089 76 1091 104 1092 105 1093 104 1095 159 1096 160 1098 162 1099 163 1101 164 1102 165 1104 167 1105 168 1106 169 1112 162 1113 182 1114 183 1115 184 1116 185 1117 192 1119 194 1120 195 1121 196 1122 195 1123 197 1124 195 1125 198 1126 195 1127 194 1129 450 1131 452 1132 453 1136 452 1138 618 1139 619 1140 620 1142 622 1143 623 1146 626 1148 628 1149 629 1150 630 1154 634 1155 635 1156 634 1158 639 1159 640 1160 639 1162 644 1163 645 1176 646 1177 647 1179 649 1180 650 1181 651 1184 654 1197 655 1199 657 1200 658 1201 659 1205 663 1206 659 1208 666 1209 667 1211 668 1217 669 1222 670 1223 671 1224 672 1225 673 1226 674 1227 675 1228 676 1230 677 1231 678 1238 681 1239 682 1241 684 1242 685 1245 688 1248 689 1250 691 1255 695 1256 691 1258 698 1260 699 1261 700 1267 702 1272 703 1275 704 1280 705 1281 706 1282 707 1283 708 1284 709 1285 710 1286 711 1287 712 1288 703 1291 715 1294 716 1299 717 1300 718 1301 719 1302 720 1303 721 1304 722 1305 723 1306 715 1309 726 1311 727 1312 728 1313 729 1314 730 1315 731 1316 732 1317 733 1318 734 1319 726 1322 737 1323 738 1324 739 1325 741 1327 742 1332 743 1333 744 1334 745 1335 746 1337 747 1338 748 1344 750 1347 751 1352 752 1353 753 1354 754 1355 755 1356 756 1357 750 1360 759 1361 760 1362 761 1363 762 1364 763 1365 764 1366 765 1367 766 1369 767 1370 768 1377 759 1379 771 1380 772 1383 775 1384 776 1385 777 1386 778 1387 779 1388 780 1389 781 1390 782 1392 783 1393 784 1400 775 1402 787 1403 788 1407 741 1408 792 1410 793 1416 794 1421 795 1422 796 1423 797 1424 798 1425 799 1426 800 1428 801 1429 802 1436 792 1439 702 1441 807 1442 808 1443 809 1444 810 1445 811 1447 813 1448 814 1479 808 1482 818 1483 819 1484 820 1485 821 1486 822 1488 824 1489 825 1502 819 1505 829 1511 831 1512 832 1513 833 1516 836 1522 838 1525 839 1527 840 1530 841 1532 839 1539 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 179, "orchard.rivet", 200, "picking.rivet", 313, "trading.rivet", 433, "screen.rivet", 610, "main.rivet", 844}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1019 151 1029 16 1030 17 1031 16 1033 20 1034 21 1037 22 1038 21 1039 23 1040 21 1041 24 1042 21 1044 27 1045 21 1047 31 1048 32 1049 33 1050 32 1051 34 1052 32 1053 35 1054 32 1055 31 1057 49 1058 50 1059 51 1060 50 1061 52 1062 50 1063 53 1064 50 1065 49 1067 57 1068 58 1069 57 1071 61 1072 62 1074 64 1075 65 1078 68 1079 65 1081 72 1082 73 1084 75 1085 76 1088 79 1089 76 1091 104 1092 105 1093 104 1095 165 1096 166 1097 167 1098 168 1099 175 1101 177 1102 178 1103 179 1104 178 1105 180 1106 178 1107 181 1108 178 1109 177 1111 297 1112 298 1114 300 1115 301 1117 302 1118 303 1120 305 1121 306 1122 307 1128 300 1129 449 1131 451 1132 452 1136 451 1138 618 1139 619 1140 620 1142 622 1143 623 1146 626 1148 628 1149 629 1150 630 1154 634 1155 635 1156 634 1158 639 1159 640 1160 639 1162 644 1163 645 1176 646 1177 647 1179 649 1180 650 1181 651 1184 654 1197 655 1199 657 1200 658 1201 659 1205 663 1206 659 1208 666 1209 667 1211 668 1217 669 1222 670 1223 671 1224 672 1225 673 1226 674 1227 675 1228 676 1230 677 1231 678 1238 681 1239 682 1241 684 1242 685 1245 688 1248 689 1250 691 1255 695 1256 691 1258 698 1260 699 1261 700 1267 702 1272 703 1275 704 1280 705 1281 706 1282 707 1283 708 1284 709 1285 710 1286 711 1287 712 1288 703 1291 715 1294 716 1299 717 1300 718 1301 719 1302 720 1303 721 1304 722 1305 723 1306 715 1309 726 1311 727 1312 728 1313 729 1314 730 1315 731 1316 732 1317 733 1318 734 1319 726 1322 737 1323 738 1324 739 1325 741 1327 742 1332 743 1333 744 1334 745 1335 746 1337 747 1338 748 1344 750 1347 751 1352 752 1353 753 1354 754 1355 755 1356 756 1357 750 1360 759 1361 760 1362 761 1363 762 1364 763 1365 764 1366 765 1367 766 1369 767 1370 768 1377 759 1379 771 1380 772 1383 775 1384 776 1385 777 1386 778 1387 779 1388 780 1389 781 1390 782 1392 783 1393 784 1400 775 1402 787 1403 788 1407 741 1408 792 1410 793 1416 794 1421 795 1422 796 1423 797 1424 798 1425 799 1426 800 1428 801 1429 802 1436 792 1439 702 1441 807 1442 808 1443 809 1444 810 1445 811 1447 813 1448 814 1479 808 1482 818 1483 819 1484 820 1485 821 1486 822 1488 824 1489 825 1502 819 1505 829 1511 831 1512 832 1513 833 1516 836 1522 838 1525 839 1527 840 1530 841 1532 839 1539 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 162, "orchard.rivet", 183, "rivet/note.rivet", 296, "picking.rivet", 310, "trading.rivet", 431, "screen.rivet", 609, "main.rivet", 844}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1092,24 +1092,6 @@ local function title(pies: number)
 	return if pies >= 50 then "Orchard keeper" else if pies >= 20 then "Master baker" else if pies >= 5 then "Baker" else if pies >= 1 then "Picker" else "Newcomer"
 end
 
-local note: string = ""
-local notes: number = 0
-
-local function tell(text: string)
-	note = text
-	rivet_show(rivet_shows[1])
-	notes += 1
-	local this_note: number = notes
-
-	task.delay(4, rivet_thread("`after` at grower.rivet:20", function()
-		if notes == this_note then
-			note = ""
-			rivet_show(rivet_shows[1])
-		end
-	end, true))
-end
-
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local PANEL: Color3 = Color3.fromRGB(34, 30, 26)
 local LIGHT: Color3 = Color3.fromRGB(240, 232, 214)
 local GOLD: Color3 = Color3.fromRGB(246, 196, 84)
@@ -1126,6 +1108,24 @@ local function fruit_color(fruit: number)
 	end
 end
 
+local note: string = ""
+local notes: number = 0
+
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
+
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
+		end
+	end, true))
+end
+
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local offered: string = ""
 
 local function show_offer(text: string)
@@ -1235,7 +1235,7 @@ local function offer_button(me, fruit: number, slot: number)
 		end
 	end
 
-	button.Activated:Connect(rivet_thread("`on` at screen.rivet:71", function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:72", function()
 		local count: number = held(Grower.record.basket, fruit)
 
 		if count == 0 then
@@ -1258,7 +1258,7 @@ end
 do
 	local function _4()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:90")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:91")
 
 		if gui == nil then
 			return
@@ -1376,7 +1376,7 @@ do
 
 				yes.Parent = frame
 
-				yes.Activated:Connect(rivet_thread("`on` at screen.rivet:161", function()
+				yes.Activated:Connect(rivet_thread("`on` at screen.rivet:162", function()
 					remote_accept:FireServer()
 				end, true))
 
@@ -1399,7 +1399,7 @@ do
 
 				no.Parent = frame
 
-				no.Activated:Connect(rivet_thread("`on` at screen.rivet:177", function()
+				no.Activated:Connect(rivet_thread("`on` at screen.rivet:178", function()
 					remote_decline:FireServer()
 				end, true))
 			end
@@ -1438,7 +1438,7 @@ do
 
 		screengui.Parent = gui
 
-		rivet_tag_signal("Tree", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:197", function(tree_)
+		rivet_tag_signal("Tree", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:198", function(tree_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 140, 0, 28)
 			billboardgui.StudsOffset = Vector3.new(0, 6, 0)
@@ -1479,7 +1479,7 @@ do
 			billboardgui.Parent = tree_
 		end, true))
 
-		rivet_tag_signal("Stall", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:208", function(stall)
+		rivet_tag_signal("Stall", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:209", function(stall)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 300, 0, 32)
 			billboardgui_.StudsOffset = Vector3.new(0, 9, 0)
@@ -1508,7 +1508,7 @@ do
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:221", function(input, typing: boolean)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:222", function(input, typing: boolean)
 			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end

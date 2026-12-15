@@ -1,11 +1,16 @@
 use rules.{Weapon, Ability, MAX_LEVEL, weapon_name, ability_name, weapon_price, ability_price, upgrade_price}
+use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Fighter {
-    coins: int = 0
+    @leaderboard
     wins: int = 0
-    losses: int = 0
+
+    @leaderboard
     kills: int = 0
+
+    coins: int = 0
+    losses: int = 0
     deaths: int = 0
     guns: [Weapon: int] = [.Blaster: 1]       -- the weapons owned, each at its level
     powers: [Ability: bool] = [.Dash: true]   -- the abilities owned
@@ -15,21 +20,6 @@ pub saved struct Fighter {
 }
 
 pub let PACK_COINS = 250
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
-}
 
 -- The shop's one button for a weapon: buy it, then raise it a level at a time.
 @limit(per_second: 4)
@@ -112,11 +102,4 @@ pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     fighter.coins += PACK_COINS
     fighter.packs += 1
     tell(player, "Thank you! +{PACK_COINS} coins")
-}
-
-on Fighter.loaded |player, fighter| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Wins", Value: fighter.wins)
-        IntValue(Name: "Kills", Value: fighter.kills)
-    }
 }

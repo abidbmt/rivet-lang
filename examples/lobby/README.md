@@ -25,9 +25,11 @@ The pains it removes (plan.md):
     `on Players.PlayerRemoving until arena` and `after(FALL_AFTER) until arena` end when the arena is
     destroyed, with no Maid, Janitor or Trove. Forgetting `until` on a service's event inside `play`
     does not compile.
-12, 14. **Remote names are strings; the wrong side fails at run time.** `status.all(...)`,
-    `shout.all(...)` and `knocked(player, push)` are the server calling the client.
+12, 14. **Remote names are strings; the wrong side fails at run time.** `tell.all(...)`, from
+    Rivet's framework, and `knocked(player, push)` are the server calling the client.
 21 (in part). **Saving data.** `Record` holds wins and matches played, saved between visits.
+40. **Screens kept in step by hand.** The lobby's clock is a `synced var` every screen shows, and
+    `@leaderboard` keeps the wins column in step with `wins`.
 
 Checked on real Roblox, 2026-12-14: 20 seconds in the test place built the lobby and waited for
 players with no error. A copy that runs matches with no one in them built the 81 tiles and the

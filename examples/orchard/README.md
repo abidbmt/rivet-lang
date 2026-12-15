@@ -14,7 +14,7 @@ files:
 |---|---|
 | [rules.rivet](rules.rivet) | Fruit, prices, crops, pies, baskets, titles, and five tests off Roblox |
 | [look.rivet](look.rivet) | Colors |
-| [grower.rivet](grower.rivet) | The saved `Grower`, the note on each screen, and the leaderboard |
+| [grower.rivet](grower.rivet) | The saved `Grower` with its leaderboard columns |
 | [orchard.rivet](orchard.rivet) | The tag structs `Tree` and `Stall`, and the meadow, path, trees and stall |
 | [picking.rivet](picking.rivet) | Picking and selling, as remotes, and three tests on Roblox |
 | [trading.rivet](trading.rivet) | Offers between players, and four tests on Roblox with two players |

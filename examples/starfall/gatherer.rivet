@@ -1,25 +1,15 @@
 use rules.{dropped}
+use rivet.note.{tell}
 
 -- What a player keeps between visits. Dust in hand is kept too, until a star knocks it loose.
 pub saved struct Gatherer {
-    carried: int = 0
+    @leaderboard
     banked: int = 0
+
+    @leaderboard("In hand")
+    carried: int = 0
+
     most: int = 0      -- the most dust brought to the well at once
-}
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
 }
 
 -- A star landed beside you: you are thrown away from it.
@@ -64,11 +54,4 @@ pub fn knock(player: Player, from: Vector3) -> int {
     }
 
     lost
-}
-
-on Gatherer.loaded |player, gatherer| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Banked", Value: gatherer.banked)
-        IntValue(Name: "In hand", Value: gatherer.carried)
-    }
 }
