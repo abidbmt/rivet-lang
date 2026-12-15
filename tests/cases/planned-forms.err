@@ -1,24 +1,20 @@
-planned-forms.rivet:1:1: error[planned]: a Luau module read with its own types is planned: say what the game uses of `Trove`
-  1 | use "@game/ReplicatedStorage/Packages/Trove" as Trove
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   help: in a block after it: `use "@game/ReplicatedStorage/Packages/Trove" as Trove { fn init() }`; or, to run it as the game starts and call nothing of it, `use "@game/ReplicatedStorage/Packages/Trove"`
-planned-forms.rivet:9:5: error[planned]: a saved value struct is planned, not built yet
-  9 |     door: Tile = Tile(x: 0, y: 0)
+planned-forms.rivet:7:5: error[planned]: a saved value struct is planned, not built yet
+  7 |     door: Tile = Tile(x: 0, y: 0)
     |     ^^^^
    help: language.md lists what is built and what is planned
-planned-forms.rivet:13:5: error[planned]: a saved field's old value read through a function is planned, not built yet
-  13 |     @was(gold, |old: number| old // 1)
+planned-forms.rivet:11:5: error[planned]: a saved field's old value read through a function is planned, not built yet
+  11 |     @was(gold, |old: number| old // 1)
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: language.md lists what is built and what is planned
-planned-forms.rivet:21:13: error[planned]: a range as a value is planned, not built yet
-  21 | let steps = 1..10
+planned-forms.rivet:19:13: error[planned]: a range as a value is planned, not built yet
+  19 | let steps = 1..10
      |             ^^^^^
     help: a range, `a..b`, goes after `for x in`, or in `list[a..b]`
-planned-forms.rivet:22:11: error[planned]: writing a generic function's types at its call is planned, not built yet
-  22 | let one = first[int]([1, 2])
+planned-forms.rivet:20:11: error[planned]: writing a generic function's types at its call is planned, not built yet
+  20 | let one = first[int]([1, 2])
      |           ^^^^^^^^^^
     help: language.md lists what is built and what is planned
-planned-forms.rivet:25:7: error[planned]: testing a struct's fields with `match` is planned, not built yet
-  25 | match tile {
+planned-forms.rivet:23:7: error[planned]: testing a struct's fields with `match` is planned, not built yet
+  23 | match tile {
      |       ^^^^
     help: language.md lists what is built and what is planned

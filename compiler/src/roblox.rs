@@ -119,6 +119,10 @@ pub struct DataType {
     /// methods name as `ApiType::Param`. A value of it says the types in
     /// their places: `signal.Signal[number]`.
     pub params: Vec<String>,
+    /// For a Luau module's type, the Luau it is read from, for errors to
+    /// say: "`types.Participant` is `export type Participant` in
+    /// place/ReplicatedStorage/API/Types.luau".
+    pub luau: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -132,6 +136,16 @@ pub struct Library {
     pub consts: HashMap<String, ApiType>,
     /// Several forms of one name are kept in order: `math.random`.
     pub functions: Vec<(String, Sig)>,
+    /// A Luau module that gives back a function, called by its name:
+    /// `use "@game/.../CalculateFallDamage" as fall_damage`, then
+    /// `fall_damage(velocity)`.
+    pub call: Option<Sig>,
+    /// A Luau module's types that are not tables of their own, by name:
+    /// `export type Phase = "Waiting" | "Playing"` is `string`.
+    pub aliases: HashMap<String, ApiType>,
+    /// What of a Luau module's Rivet can't read, by name, and why, so an
+    /// error can say it.
+    pub left_out: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone)]

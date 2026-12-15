@@ -3,6 +3,8 @@
 --!optimize 2
 -- Written by Rivet from place-modules.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+require("@game/ServerScriptService/Rounds")
+require("@game/ReplicatedStorage/Logging")
 
 local function rivet_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
@@ -22,7 +24,7 @@ require("@game/ReplicatedStorage/Logging")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 191 11 192 12 193 13 195 15 196 16 197 17 201 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 25
+	local map, files, shift = "1 0 193 11 194 12 195 13 197 15 198 16 199 17 203 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 27
 	local source = debug.info(1, "s")
 	local starts, lines
 

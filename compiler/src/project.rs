@@ -768,6 +768,7 @@ pub fn load_using(
     }
     file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
     file.saves = crate::saves::read(dir).map_err(LoadError::Io)?;
+    file.dir = Some(dir.to_path_buf());
     Ok(file)
 }
 

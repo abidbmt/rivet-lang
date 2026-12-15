@@ -2214,7 +2214,46 @@ c.Disconnect()
 
 A package's other files go in as Rojo makes them: `.json` and `.toml` as a module giving the table, `.txt` as a StringValue, `.rbxm` and `.rbxmx` as the model's one instance. A `.csv` localization table is left out, and named.
 
-A Luau module already in the place is used by its path from `@game/`, with what the game uses of it written out after: each function with its types, and each value. Calls are checked against them. When the game starts, it stops if the module is missing or has no function of one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
+A Luau module of the game's `place/` folder is used by its path from `@game/` and a name: Rivet reads its Luau, following each `require` it makes (by a string, by `script.Parent.Types`, or by `game:GetService("ReplicatedStorage").Pets`), and calls are checked against the module's own types. Its functions take and give what their annotations say, and a module that gives back one function is called by its name. Each `export type` is the module's, named after it: `types.Pet`. A table type is a value with fields, read and set by name, and methods, its function fields that take it first, as `(Pet, food: Food) -> boolean` says; a table of fields alone is made with its fields named, `types.Food(Name: "bone", Bites: 2)`, and so is the one table a function or a method takes, `rex.Feed(Name: "bone", Bites: 2)`. Any other alias is the type it stands for: strings for a union of strings, the class they share for a union of classes (`BasePart | Model` is a `PVInstance`), the class for `Instance & { ... }`, and `any` for what Rivet can't say. A value whose type the Luau doesn't say, one worked out as the module runs, is an error where the game names it, which says why; `M.x = value :: T` gives it one. Two files with the same text, such as a types file kept in two places, are one module, so their types are one. A test that calls one runs only on Roblox, with `rivet test --roblox`.
+
+```luau
+-- place/ReplicatedStorage/Pets/Types.luau
+export type Mood = "Happy" | "Hungry" | "Asleep"
+
+export type Food = {
+	Name: string,
+	Bites: number,
+	Treat: boolean?,
+}
+
+export type Pet = {
+	Name: string,
+	Bites: number,
+	GetMood: (Pet) -> Mood,
+	Feed: (Pet, food: Food) -> boolean,
+}
+
+return nil
+```
+
+```rivet
+-- kennel.rivet
+use "@game/ReplicatedStorage/Pets" as pets
+use "@game/ReplicatedStorage/Pets/Types" as types
+use "@game/ReplicatedStorage/Tame" as tame
+
+fn describe(pet: types.Pet) -> string {
+    let mood: types.Mood = pet.GetMood()
+    "{pet.Name} is {mood}"
+}
+
+let rex = pets.new("Rex")
+rex.Feed(Name: "bone", Bites: 2)
+print(describe(rex))
+print(tame(rex))
+```
+
+A Luau module the place holds and the game's folder doesn't, such as one built in Studio, is used by its path with what the game uses of it written out after: each function with its types, and each value. Calls are checked against them. When the game starts, it stops if the module is missing or has no function of one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's.
 
 ```rivet
 use "@game/ServerScriptService/Modules/ShopManager" as shop {
@@ -2814,11 +2853,10 @@ let pick: fn() -> int? = first_free
 
 ### Modules
 
-`use` alone, with the file's name before each name it uses, and a Luau module of the place read with its own types, once Rivet reads the place:
+`use` alone, with the file's name before each name it uses:
 
 ```rivet
 use shared.coins
-use "@game/ReplicatedStorage/Packages/Trove" as Trove
 let worth = coins.value_of(.Gold)
 ```
 

@@ -81,17 +81,25 @@ shown.Disconnect()
 
 ## Luau already in the place
 
-A game that grows out of a Luau one can call its modules. Write the module's path and what the game uses of it:
+A game that grows out of a Luau one can call its modules. Its Luau stays in the game's `place/` folder, and Rivet reads the types the Luau writes:
 
-```rivet
-use "@game/ServerScriptService/Modules/ShopManager" as shop_manager {
-    fn init()
-    fn applyUpgrades(player: Player, character: Model)
-}
+```luau
+-- place/ServerScriptService/Modules/ShopManager.luau
+local ShopManager = {}
 
-shop_manager.init()
+function ShopManager.price(item: string): number
+	return if item == "Sword" then 40 else 10
+end
+
+return ShopManager
 ```
 
-Each call is checked against those types. When the game starts, it stops at once, naming the module, if the module is missing or lacks one of those functions, rather than failing later in the middle of play.
+```rivet
+use "@game/ServerScriptService/Modules/ShopManager" as shop_manager
+
+print(shop_manager.price("Sword"))
+```
+
+Each call is checked against those types: `shop_manager.price(5)` is an error, before the game runs. [Packages and Luau](../guides/packages.md) has the rest: methods, `export type`s, and a module built in Studio that the game's folder doesn't hold.
 
 Next: [tests](14-tests.md).

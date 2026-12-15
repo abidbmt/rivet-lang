@@ -1018,6 +1018,13 @@ fn write_with(
             crate::packages::STAND_IN_MODULE
         ));
     }
+    // A Luau module the game runs for what it does, as the game starts,
+    // in the order written, before any it calls; tests run without them.
+    if side == Side::Server && tests.is_none() {
+        for path in &program.runs {
+            w.line(&format!("require(\"{path}\")"));
+        }
+    }
     let mut place_modules = Vec::new();
     for alias in packages {
         let lib = &api.libraries[api.library_index[&alias]];

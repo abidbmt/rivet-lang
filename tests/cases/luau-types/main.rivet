@@ -1,0 +1,24 @@
+use "@game/ReplicatedStorage/Pets" as pets
+use "@game/ReplicatedStorage/Pets/Types" as types
+use "@game/ReplicatedStorage/Tame" as tame
+use "@game/ServerScriptService/Kennel" as kennel
+
+fn describe(pet: types.Pet) -> string {
+    let mood: types.Mood = pet.GetMood()
+    "{pet.Name} is {mood} after {pet.Bites} bites"
+}
+
+let rex = kennel.adopt("Rex")
+let fido = pets.new("Fido")
+print(describe(rex))
+rex.Feed(Name: "bone", Bites: 2)
+rex.Feed(types.Food(Name: "biscuit", Bites: 1, Treat: true))
+print(describe(rex))
+print(tame(rex))
+rex.Befriend(fido)
+print("{tame(rex)}, {rex.Friends.len()} friend")
+rex.Home = workspace.FindFirstChild("Kennel") as? Model
+let (kept, called) = kennel.count()
+print("{called} keeps {kept}")
+print(kennel.find("Fido") == nil)
+print(kennel.Name)
