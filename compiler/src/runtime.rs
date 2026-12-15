@@ -2883,7 +2883,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		return true
 	end
-	-- Each field as a save holds it, false for one no save can hold.
+	-- What encoded gives for a field no save can hold: not false, which a
+	-- bool field holds.
+	local UNFIT = {}
+	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
 		for _, field in saved.fields do
@@ -2892,7 +2895,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				out[field[1]] = nil
 			else
 				local fits, value = rivet_encode(field[2], v)
-				out[field[1]] = if fits then value else false
+				out[field[1]] = if fits then value else UNFIT
 			end
 		end
 		return out
@@ -2904,7 +2907,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		for _, field in saved.fields do
 			local name = field[1]
 			local was, now = before[name], after[name]
-			if was ~= false and now ~= false and not same(was, now) then
+			if was ~= UNFIT and now ~= UNFIT and not same(was, now) then
 				changed[name] = true
 				if was == nil then
 					table.insert(cleared, name)

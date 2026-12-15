@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 427 12 429 14 430 15 431 16 434 19 439 21 440 22 443 25 444 22 446 28 447 29 448 28 450 32 451 33 463 34 468 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 412 12 414 14 415 15 416 16 419 19 424 21 425 22 428 25 429 22 431 28 432 29 433 28 435 32 436 33 448 34 453 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -155,21 +155,6 @@ do
 				error(text, 0)
 			end
 		end
-	end
-end
-
-local rivet_made
-
-do
-	local meta = {}
-	meta.__index = meta
-
-	function meta.Disconnect(made: any)
-		made[1]:Destroy()
-	end
-
-	function rivet_made(item: any): any
-		return setmetatable({ item }, meta)
 	end
 end
 
@@ -434,7 +419,7 @@ local function mark(body, round)
 	local glow = Instance.new("Highlight")
 	glow.FillColor = Color3.fromRGB(255, 0, 0)
 	glow.Parent = body
-	rivet_tie(rivet_made(glow), round)
+	rivet_tie({ Disconnect = function() glow:Destroy() end }, round)
 
 	round:Connect(rivet_thread("`on` at made-until.rivet:21", function()
 		table.insert(heard, "tied after: the glow " .. (if glow_there(body) then "stays" else "is gone"))
@@ -462,7 +447,7 @@ local function carry(idol: {any}, base, by: string)
 	rivet_went(idol, "hold")
 	local sparkles = Instance.new("Sparkles")
 	sparkles.Parent = base
-	rivet_tie(rivet_made(sparkles), rivet_state_life(idol, "hold"))
+	rivet_tie({ Disconnect = function() sparkles:Destroy() end }, rivet_state_life(idol, "hold"))
 end
 
 return nil

@@ -671,7 +671,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return true
 	end
 
-	-- Each field as a save holds it, false for one no save can hold.
+	-- What encoded gives for a field no save can hold: not false, which a
+	-- bool field holds.
+	local UNFIT = {}
+
+	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
 
@@ -682,7 +686,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				out[field[1]] = nil
 			else
 				local fits, value = rivet_encode(field[2], v)
-				out[field[1]] = if fits then value else false
+				out[field[1]] = if fits then value else UNFIT
 			end
 		end
 
@@ -698,7 +702,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			local name = field[1]
 			local was, now = before[name], after[name]
 
-			if was ~= false and now ~= false and not same(was, now) then
+			if was ~= UNFIT and now ~= UNFIT and not same(was, now) then
 				changed[name] = true
 
 				if was == nil then
@@ -978,11 +982,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 end
 
 local Purse = rivet_saved("Purse", function()
-	return {coins = 0, gems = 0, note = nil}
+	return {coins = 0, gems = 0, note = nil, sword = false}
 end, {
 	{"coins", "int", nil},
 	{"gems", "int", nil},
 	{"note", {maybe = "string"}, nil},
+	{"sword", "bool", nil},
 }, false)
 
 local function sell(ana, bo, gems: number, price: number)
@@ -999,6 +1004,8 @@ local function sell(ana, bo, gems: number, price: number)
 		buyer.coins -= price
 		seller.note = nil
 		buyer.note = "bought"
+		seller.sword = false
+		buyer.sword = true
 	end
 
 	return Purse:trade(ana, bo, _1)
@@ -1007,14 +1014,15 @@ end
 local function stock(ana, bo)
 	(Purse.saves[ana] or error("`Purse.of(ana)` is nil")).gems = 3
 	;(Purse.saves[ana] or error("`Purse.of(ana)` is nil")).note = "selling"
+	;(Purse.saves[ana] or error("`Purse.of(ana)` is nil")).sword = true
 	;(Purse.saves[bo] or error("`Purse.of(bo)` is nil")).coins = 20
 end
 
 local function agree(ana: {any}, bo: {any})
 	local ana_gems: number = ana.gems
-	local sold: boolean = ana_gems == 1 and ana.coins == 10 and ana.note == nil and bo.gems == 2 and bo.coins == 10 and bo.note == "bought"
-	local unsold: boolean = ana_gems == 3 and ana.coins == 0 and ana.note == "selling" and bo.gems == 0 and bo.coins == 20 and bo.note == nil
-	return if sold then "in both" else if unsold then "in neither" else `Ana {ana_gems} gems {ana.coins} coins, Bo {bo.gems} gems {bo.coins} coins`
+	local sold: boolean = ana_gems == 1 and ana.coins == 10 and ana.note == nil and not ana.sword and bo.gems == 2 and bo.coins == 10 and bo.note == "bought" and bo.sword
+	local unsold: boolean = ana_gems == 3 and ana.coins == 0 and ana.note == "selling" and ana.sword and bo.gems == 0 and bo.coins == 20 and bo.note == nil and not bo.sword
+	return if sold then "in both" else if unsold then "in neither" else `Ana {ana_gems} gems {ana.coins} coins sword {ana.sword}, Bo {bo.gems} gems {bo.coins} coins sword {bo.sword}`
 end
 
 rivet_saved_start({Purse})
