@@ -17,7 +17,7 @@ impl Checker<'_> {
     /// so `print` and `{}` take it as it is.
     pub(super) fn plain_shown(&self, ty: TypeId) -> bool {
         matches!(
-            self.p.types.get(ty),
+            self.p.types.get(self.p.types.base(ty)),
             Ty::Int
                 | Ty::Number
                 | Ty::Moment
@@ -47,7 +47,7 @@ impl Checker<'_> {
     pub(super) fn shown_text(&mut self, v: TExprId) -> TExprId {
         let x = self.p.expr(v);
         let (ty, span) = (x.ty, x.span);
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::String | Ty::Rich => v,
             _ if self.plain_shown(ty) => {
                 self.p
@@ -60,7 +60,10 @@ impl Checker<'_> {
     /// The text of a value inside another: a string in quotes.
     fn inner_text(&mut self, v: TExprId) -> TExprId {
         let x = self.p.expr(v);
-        if matches!(self.p.types.get(x.ty), Ty::String | Ty::Rich) {
+        if matches!(
+            self.p.types.get(self.p.types.base(x.ty)),
+            Ty::String | Ty::Rich
+        ) {
             let span = x.span;
             return self
                 .p
@@ -73,7 +76,11 @@ impl Checker<'_> {
     /// number, bool or Roblox value as it is, which Luau's `{}` writes.
     fn inner_piece(&mut self, v: TExprId) -> Piece {
         let ty = self.p.expr(v).ty;
-        if !matches!(self.p.types.get(ty), Ty::String | Ty::Rich) && self.plain_shown(ty) {
+        if !matches!(
+            self.p.types.get(self.p.types.base(ty)),
+            Ty::String | Ty::Rich
+        ) && self.plain_shown(ty)
+        {
             return Piece::Value(v);
         }
         Piece::Value(self.inner_text(v))

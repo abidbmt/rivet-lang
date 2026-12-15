@@ -9,7 +9,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 350 56 351 57 355 58 357 59 361 56 365 63 366 64 370 65 373 66 376 67 379 70 384 71 386 72 389 75 390 76 392 77 393 78 394 79 395 80 396 81 397 82 398 83 399 84 400 85 403 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 411 56 412 57 416 58 418 59 422 56 426 63 427 64 431 65 434 66 437 67 440 70 445 71 447 72 450 75 451 76 453 77 454 78 455 79 456 80 457 81 458 82 459 83 460 84 461 85 464 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -95,6 +95,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -113,7 +116,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -149,6 +160,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
@@ -352,9 +413,9 @@ local function heard(opening: {any}, count: number)
 
 	if _1 == "Wait" then
 		local seconds = opening[2]
-		print(`heard wait {seconds} and {count}`)
+		rivet_logs:Output("heard wait {seconds} and {count}", { seconds = seconds, count = count })
 	else
-		print(`heard {count}`)
+		rivet_logs:Output("heard {count}", { count = count })
 	end
 end
 
@@ -370,10 +431,10 @@ do
 		print("rewarded")
 	elseif _3 == "Wait" then
 		local seconds = _2[2]
-		print(`wait {seconds}`)
+		rivet_logs:Output("wait {seconds}", { seconds = seconds })
 	else
 		local why = _2[2]
-		print("refused: " .. why)
+		rivet_logs:Output("refused: {why}", { why = why })
 	end
 
 	local _4 = rivet_ask(remote_open_chest, "open_chest", "gold")
@@ -381,19 +442,19 @@ do
 
 	if _5 == "Wait" then
 		local seconds = _4[2]
-		print(`wait {seconds}`)
+		rivet_logs:Output("wait {seconds}", { seconds = seconds })
 	else
 		print("not a wait")
 	end
 
 	local list: {any} = rivet_ask(remote_offers, "offers")
 	local list_item: {any} = list[2] or rivet_past_end(list, 2)
-	print(`{#list} offers, the last {list_item.item} for {list_item.price}`)
-	print(`pinged {rivet_ask(remote_ping, "ping", rivet_pack.ping(1))}`)
+	rivet_logs:Output("{list.len()} offers, the last {list[2].item} for {list[2].price}", { ["list.len()"] = #list, ["list[2].item"] = list_item.item, ["list[2].price"] = list_item.price })
+	rivet_logs:Output("pinged {await ping(1)}", { ["await ping(1)"] = rivet_ask(remote_ping, "ping", rivet_pack.ping(1)) })
 	local bought: boolean, message: string = table.unpack(rivet_ask(remote_buy, "buy", "Speed"), 1, 2)
-	print(`bought {bought}: {message}`)
+	rivet_logs:Output("bought {bought}: {message}", { bought = tostring(bought), message = message })
 	local refused: boolean, why: string = table.unpack(rivet_ask(remote_buy, "buy", "Jump"), 1, 2)
-	print(`bought {refused}: {why}`)
+	rivet_logs:Output("bought {refused}: {why}", { refused = tostring(refused), why = why })
 	print(rivet_ask(remote_later, "later", 0.2) or "nothing")
 	print(rivet_ask(remote_later, "later", 1.5) or "nothing")
 	local broken: {any} = rivet_ask(remote_open_chest, "open_chest", "broken")

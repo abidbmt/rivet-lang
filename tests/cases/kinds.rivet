@@ -1,0 +1,50 @@
+type Coins: int
+type Gems: int
+type Studs: number
+type Code: string
+
+struct Stall {
+    price: Coins = 25
+    height: Studs
+}
+
+fn pay(purse: Coins, price: Coins) -> Coins {
+    purse - price
+}
+
+fn gems_for(coins: Coins) -> Gems {
+    (coins // 10) as Gems
+}
+
+let stall = Stall(height: 2.5)
+var purse: Coins = 100
+purse = pay(purse, stall.price)
+purse += 5
+purse -= stall.price * 2
+let plain: int = purse
+let share = purse / stall.price
+let times = purse // stall.price
+let half = purse / 2
+let third = purse // 3
+let left = purse % stall.price
+let back = -purse
+let most = math.max(purse, stall.price, 10)
+let flat = math.abs(back)
+print("{purse} {plain} {share} {times} {half} {third} {left} {back} {most} {flat}")
+print("{gems_for(purse)} {purse > 20} {purse == 30} {30 == purse} {purse != stall.price}")
+let tall = stall.height * 2 + stall.height / 2
+let ratio = tall / stall.height
+print("{tall} {ratio} {tall >= 6}")
+let code: Code = "OPEN"
+print("{code}! {code == "OPEN"}")
+let owners: [Code: Coins] = [code: purse]
+owners["SHUT"] = 0
+print("{owners[code] ?? 0} {owners.len()}")
+let rows: [Coins] = [1, 2, purse]
+var sum: Coins = 0
+
+for row in rows {
+    sum += row
+}
+
+print("{sum} {sum as int + 1}")

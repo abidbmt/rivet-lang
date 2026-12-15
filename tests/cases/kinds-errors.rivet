@@ -1,0 +1,21 @@
+type Coins: int
+type Gems: int
+type Studs: number
+type Spots: [int]
+
+let coins: Coins = 10
+let gems: Gems = 4
+let count = 3
+let a = coins + gems
+let b = coins + count
+let c: Coins = count
+let d = coins * coins
+let e = 10 / coins
+let f = coins > count
+let g = coins == count
+let h = 2.5 as Coins
+let i = count as int
+let j: Gems = coins
+let k = coins * 1.5
+let tall: Studs = 3
+let l = tall + 1.5 + coins

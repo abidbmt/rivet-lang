@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 293 151 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 434 111 435 112 445 113 451 114 454 117 455 118 458 121 459 122 460 123 461 125 464 126 465 144 466 145 467 146 468 147 484 148 485 149 486 150 487 151 488 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 358 151 373 3 374 4 375 5 376 6 377 7 378 8 379 9 381 10 382 11 383 12 384 13 387 14 388 15 391 16 392 17 394 19 395 20 398 23 399 24 402 33 403 34 404 33 406 45 407 46 408 45 410 61 411 62 413 64 414 65 415 66 418 69 435 70 439 74 440 75 443 78 446 79 449 82 450 79 452 85 454 87 455 88 456 89 457 88 459 92 465 93 471 95 472 96 473 97 476 100 477 101 481 102 489 101 492 106 493 107 494 109 499 111 500 112 510 113 516 114 519 117 520 118 523 121 524 122 525 123 526 125 529 126 530 144 531 145 532 146 533 147 549 148 550 149 551 150 552 151 553 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -97,6 +97,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -115,7 +118,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -151,6 +162,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local function rivet_whole(f: string, ...): never
@@ -219,14 +280,18 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+local rivet_quote
 
-local function rivet_quote(text: string): string
-	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
-		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
-	end)
+do
+	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	return `"{escaped}"`
+	function rivet_quote(text: string): string
+		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+			return escapes[c] or string.format("\\%03d", string.byte(c))
+		end)
+
+		return `"{escaped}"`
+	end
 end
 
 local rivet_in_players = game:GetService("Players")
@@ -452,7 +517,7 @@ pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:111", function(hit)
 end, true))
 
 pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:117", function(hit)
-	print(hit.Name .. " bumped the pad")
+	rivet_logs:Output("{hit.Name} bumped the pad", { ["hit.Name"] = hit.Name })
 end, true))
 
 print(workspace:GetServerTimeNow() > 0)

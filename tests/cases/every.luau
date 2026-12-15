@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 404 2 405 4 409 6 410 7 411 8 413 10 414 11 418 15 419 16 420 17 421 18 425 22 426 23 427 24 428 25 429 26 430 27 431 28 432 29 435 0", {"every.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 465 2 466 4 470 6 471 7 472 8 474 10 475 11 479 15 480 16 481 17 482 18 486 22 487 23 488 24 489 25 490 26 491 27 492 28 493 29 496 0", {"every.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -166,6 +177,56 @@ local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
 			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -408,7 +469,7 @@ arena.Parent = workspace
 
 task.spawn(rivet_until(coroutine.create(rivet_every(0.25, rivet_thread("`every` at every.rivet:6", function()
 	turns += 1
-	print(`turn {turns} at {os.clock()}`)
+	rivet_logs:Output("turn {turns} at {os.clock()}", { turns = turns, ["os.clock()"] = os.clock() })
 
 	if turns == 2 then
 		error("the second turn stops")
@@ -417,7 +478,7 @@ end, true))), arena))
 
 local function hold(life)
 	task.spawn(rivet_tie(coroutine.create(rivet_every(0.1, rivet_thread("`every` at every.rivet:16", function()
-		print(`a turn that waits, at {os.clock()}`)
+		rivet_logs:Output("a turn that waits, at {os.clock()}", { ["os.clock()"] = os.clock() })
 		task.wait(0.25)
 	end))), life))
 end
@@ -429,7 +490,7 @@ task.spawn(rivet_thread("`spawn` at every.rivet:22", function()
 	rivet_life_end(life)
 	task.wait(0.6)
 	arena:Destroy()
-	print(`{turns} turns`)
+	rivet_logs:Output("{turns} turns", { turns = turns })
 end))
 
 return nil

@@ -59,6 +59,10 @@ pub const CODES: &[(&str, &str)] = &[
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
     ("rich", "rich text's tags, and a `Rich` where a string goes"),
+    (
+        "kinds",
+        "a type of its own, `type Coins: int`, mixed with another kind",
+    ),
     ("test", "tests and benches"),
     (
         "plugin",
@@ -75,6 +79,16 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "kinds",
+        &[
+            "`*` on * and *: one would pass for the other",
+            "`*` on two *: an amount is scaled by a plain number*",
+            "`*` on * and *: a plain number can't be * by *",
+            "a type of its own is made of *",
+            "`as` makes *",
+        ],
+    ),
     (
         "rich",
         &["*rich text*", "a `Rich` *", "`*` is given twice in `<*>`"],

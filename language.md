@@ -65,7 +65,7 @@ let poem = """
 
 ### Operators
 
-From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
+From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as` and `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
 An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
 
@@ -126,18 +126,31 @@ let g: [string: int] = [:]
 let h: buffer = buffer.create(16)
 ```
 
-`type` gives a type a second name. It is the same type wherever it is written, so a value of one fits where the other is wanted. A name may take type parameters, as a struct does.
+`type` gives a type a second name. It is the same type wherever it is written, so a value of one fits where the other is wanted. A name may take type parameters, as a struct does. A second name for a bare `int`, `number` or `string` warns, since any of them passes for it: that is a type of its own (below).
 
 ```rivet
-type PlayerId = int
-type Tally = [PlayerId: int]
+type Tally = [string: int]
 type Pair[T] = (T, T)
 
 let tally: Tally = [:]
-tally[7] = 30
+tally["Ana"] = 30
 let span: Pair[number] = (0.5, 2)
-let id: PlayerId = 7
-let same: int = id
+```
+
+`type Coins: int` makes a type of its own, made of an int, a number or a string, so that one amount, unit or id never passes for another. A `Coins` fits wherever an int does, and a number or string written out fits where one is wanted; nothing else does, not an int in a name, nor `Gems`, made of ints too. `x as Coins` says an int is one, or that `Gems` become `Coins` by the game's own rule; a number is rounded first, `math.round(x) as Coins`. Two of a kind add, take away and compare, `coins + 5` too; one is scaled by a plain number and stays its kind, `coins * 2`, `coins // 3`; two of a kind divide into a plain number, `coins / price`; `coins * coins`, `coins + gems` and `coins > count` with `count` an int are errors. `math.max`, `min`, `abs` and `clamp` of one kind give that kind. Strings of a kind join into a plain string. It is kept, sent, saved, shown, put on the leaderboard and used as a map's key as its base is; in Luau it is its base, with nothing added.
+
+```rivet
+type Coins: int
+type Gems: int
+type Studs: number
+
+let price: Coins = 25
+var purse: Coins = 100
+purse -= price * 2
+let gems = (purse // 10) as Gems
+let tall: Studs = 3.5
+let rows = purse / price
+let plain: int = purse
 ```
 
 `string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
@@ -2513,7 +2526,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`), and a rich text tag in a string, `"<b>{name}</b>"`, which shows as written (a `Rich`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 
@@ -2581,7 +2594,7 @@ let steps = 1..10
 
 ### Operators
 
-`..` sits between the comparisons and `+ -`; `as` beside `as?`.
+`..` sits between the comparisons and `+ -`. `as` between types that aren't a type of their own:
 
 ```rivet
 let whole = 3.0 as int

@@ -1,0 +1,371 @@
+use rules.{Degrees, Studs, UP, SWING, FARE, LOT, LITTER_PAYS, LITTER_AT_ONCE, LITTER_EVERY, TOWER, BELL, needle, height, tickets_won, exchange, best_prize, next_prize, coins_text, tickets_text}
+use look.{GRASS, PATH, RED, CREAM, WOOD, BRASS}
+use purse.{Purse, board, since_opened}
+use rivet.note.{tell}
+
+-- A box of litter on the grass: a player who walks into it sweeps it up and is paid.
+pub tag struct Litter: Part {}
+
+-- Where a player stands to swing the hammer, buy tickets, or choose a prize.
+pub tag struct Striker: Part {}
+pub tag struct Window: Part {}
+pub tag struct Booth: Part {}
+
+-- The puck that flies up the striker's tower, and the bell at its top.
+pub tag struct Puck: Part {}
+pub tag struct Bell: Part {}
+
+-- What a player does, on a computer, a gamepad or a phone.
+pub input struct Hands {
+    @keys(.E, .ButtonX, touch: "Use")
+    work: bool
+}
+
+pub let START = Vector3(0, 3, 46)
+pub let STRIKER_AT = Vector3(-30, 3, 6)
+pub let WINDOW_AT = Vector3(30, 3, 6)
+pub let BOOTH_AT = Vector3(30, 3, -24)
+pub let DIAL_AT = STRIKER_AT + Vector3(0, 9, -9)
+pub let PUCK_FROM = STRIKER_AT + Vector3(0, -1, -7)
+
+-- An area a player stands in to use it: seen, not in the way.
+fn area(name: string, at: Vector3, parent: Instance) -> Part {
+    Part(
+        Name: name,
+        Size: Vector3(12, 6, 10),
+        CFrame: CFrame(at),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: parent,
+    )
+}
+
+-- A striped stall roof over an area, with its name on a board.
+fn stall(name: string, at: Vector3, parent: Instance) {
+    Part(
+        Name: "{name} roof",
+        Size: Vector3(12, 1, 8),
+        CFrame: CFrame(at + Vector3(0, 8, -2)),
+        Color: RED,
+        Material: .Fabric,
+        Anchored: true,
+        Parent: parent,
+    )
+
+    Part(
+        Name: "{name} counter",
+        Size: Vector3(10, 3, 2),
+        CFrame: CFrame(at + Vector3(0, -1.5, -5)),
+        Color: WOOD,
+        Material: .Wood,
+        Anchored: true,
+        Parent: parent,
+    ) {
+        SurfaceGui(Face: .Back) {
+            TextLabel(
+                Text: name,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: CREAM,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+}
+
+-- The fair: the grass and the path, the striker's tower, the ticket window and the prize booth.
+pub fn build_fair() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    Lighting.ClockTime = 16
+
+    let fair = Model(Name: "Fairground", Parent: workspace) {
+        Part(
+            Name: "Grass",
+            Size: Vector3(180, 2, 180),
+            CFrame: CFrame(0, -1, 0),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Path",
+            Size: Vector3(14, 0.2, 120),
+            CFrame: CFrame(0, 0.1, 0),
+            Color: PATH,
+            Material: .Sand,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Name: "Gate",
+            Size: Vector3(10, 1, 10),
+            CFrame: CFrame(START + Vector3(0, -2.5, 0)),
+            Color: CREAM,
+            Material: .Fabric,
+            Anchored: true,
+            Neutral: true,
+        )
+
+        Part(
+            Name: "Tower",
+            Size: Vector3(2, TOWER + 2, 1),
+            CFrame: CFrame(PUCK_FROM + Vector3(0, (TOWER + 2) / 2, -1.5)),
+            Color: CREAM,
+            Material: .Wood,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Dial",
+            Shape: .Cylinder,
+            Size: Vector3(0.4, 7, 7),
+            CFrame: CFrame(DIAL_AT) * CFrame.Angles(0, math.rad(90), 0),
+            Color: CREAM,
+            Material: .SmoothPlastic,
+            Anchored: true,
+        )
+    }
+
+    Puck.add(Part(
+        Name: "Puck",
+        Size: Vector3(1.6, 1, 1.6),
+        CFrame: CFrame(PUCK_FROM),
+        Color: RED,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        Parent: fair,
+    ))
+
+    Bell.add(Part(
+        Name: "Bell",
+        Shape: .Ball,
+        Size: Vector3(3, 3, 3),
+        CFrame: CFrame(PUCK_FROM + Vector3(0, TOWER + 2, 0)),
+        Color: BRASS,
+        Material: .Metal,
+        Anchored: true,
+        Parent: fair,
+    ))
+
+    stall("Striker, {coins_text(SWING)} a swing", STRIKER_AT, fair)
+    stall("Tickets", WINDOW_AT, fair)
+    stall("Prizes", BOOTH_AT, fair)
+    Striker.add(area("Striker", STRIKER_AT, fair))
+    Window.add(area("Window", WINDOW_AT, fair))
+    Booth.add(area("Booth", BOOTH_AT, fair))
+}
+
+var dropped = 0
+
+fn drop_litter(at: Vector3) -> Litter {
+    dropped += 1
+
+    Litter.add(Part(
+        Name: "Litter",
+        Size: Vector3(1.4, 1.8, 1.4),
+        CFrame: CFrame(at),
+        Color: CREAM,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    ))
+}
+
+every(LITTER_EVERY) {
+    if dropped < LITTER_AT_ONCE {
+        let side = if math.random() < 0.5 { -1 } else { 1 }
+        drop_litter(Vector3(side * math.random(12, 70), 1, math.random(-70, 70)))
+    }
+}
+
+on Litter.added |box| {
+    on box.entered |player| {
+        let purse = Purse.of(player) ?? return
+        purse.coins += LITTER_PAYS
+        dropped -= 1
+        box.Destroy()
+    }
+}
+
+-- The puck flies as high as the swing was good, and falls back a second later.
+fn fly(flew: Studs) {
+    for puck in Puck {
+        puck.CFrame = CFrame(PUCK_FROM + Vector3(0, flew, 0))
+
+        after(1) until puck {
+            puck.CFrame = CFrame(PUCK_FROM)
+        }
+    }
+
+    if flew >= BELL {
+        for bell in Bell {
+            bell.Color = CREAM
+
+            after(1) until bell {
+                bell.Color = BRASS
+            }
+        }
+    }
+}
+
+-- A swing of the hammer, with the dial's needle where it points: it costs coins and wins tickets.
+pub fn swing(player: Player, purse: Purse, at: Degrees) {
+    if purse.coins < SWING {
+        tell(player, "A swing costs {coins_text(SWING)}: sweep up litter for more")
+        return
+    }
+
+    let flew = height(at)
+    let won = tickets_won(flew)
+    purse.coins -= SWING
+    purse.tickets += won
+    purse.won += won
+    fly(flew)
+
+    if flew >= BELL {
+        tell(player, "<b>Ding!</b> The bell rang: {tickets_text(won)}")
+    } else {
+        tell(player, "{math.round(flew)} studs: {tickets_text(won)}")
+    }
+}
+
+-- The window turns a player's coins into tickets, in whole lots.
+pub fn buy_tickets(player: Player, purse: Purse) {
+    let (tickets, cost) = exchange(purse.coins)
+
+    if tickets == 0 {
+        tell(player, "The window gives {tickets_text(LOT)} for {coins_text(FARE)}")
+        return
+    }
+
+    purse.coins -= cost
+    purse.tickets += tickets
+    tell(player, "{coins_text(cost)} for {tickets_text(tickets)}")
+}
+
+-- The booth gives the dearest prize a player can buy and has not got; the crown is told to all.
+pub fn choose_prize(player: Player, purse: Purse) {
+    if let prize = best_prize(purse.tickets, purse.prizes) {
+        purse.tickets -= prize.price()
+        purse.prizes.add(prize)
+        tell(player, "You won {prize.name()}")
+
+        if prize == .Crown {
+            tell.all("<b>{player.DisplayName}</b> won the paper crown")
+        }
+    } else if let next = next_prize(purse.prizes) {
+        tell(player, "{next.name()} costs {tickets_text(next.price())}")
+    } else {
+        tell(player, "You have every prize")
+    }
+}
+
+fn stands_in(player: Player, area: Part) -> bool {
+    area.players.contains(player)
+}
+
+on Hands.work.Pressed |player| {
+    let purse = Purse.of(player) ?? return
+
+    for striker in Striker {
+        if stands_in(player, striker) {
+            swing(player, purse, needle(since_opened()))
+            return
+        }
+    }
+
+    for window in Window {
+        if stands_in(player, window) {
+            buy_tickets(player, purse)
+            return
+        }
+    }
+
+    for booth in Booth {
+        if stands_in(player, booth) {
+            choose_prize(player, purse)
+            return
+        }
+    }
+}
+
+pub fn put(player: Player, at: Vector3) {
+    let body = player.Character ?? return
+    body.PivotTo(CFrame(at))
+}
+
+test("sweeping up litter pays two coins a box") {
+    let ana = await join("Ana", at: START)
+    drop_litter(Vector3(0, 1, 0))
+    drop_litter(Vector3(0, 1, 2))
+    put(ana, Vector3(0, 3, 1))
+    await task.wait(0.5)
+    expect(Purse.of(ana)!.coins == 16)
+}
+
+test("a swing costs three coins and wins tickets by how high the puck flies") {
+    let ana = await join("Ana", at: START)
+    let purse = Purse.of(ana)!
+    swing(ana, purse, 45)
+    expect(purse.coins == 9)
+    expect(purse.tickets == 4)
+    expect(tell.last(ana) == "12 studs: 4 tickets")
+    swing(ana, purse, UP)
+    expect(purse.tickets == 16)
+    expect(purse.won == 16)
+    expect(tell.last(ana) == "<b>Ding!</b> The bell rang: 12 tickets")
+    purse.coins = 2
+    swing(ana, purse, 45)
+    expect(purse.tickets == 16)
+    expect(tell.last(ana) == "A swing costs 3 coins: sweep up litter for more")
+}
+
+test("the window and the booth, where a player stands, turn coins into a prize") {
+    let ana = await join("Ana", at: START)
+    let purse = Purse.of(ana)!
+    purse.coins = 64
+    put(ana, WINDOW_AT)
+    await task.wait(0.1)
+    press(ana, .E)
+    expect(purse.coins == 4)
+    expect(purse.tickets == 24)
+    expect(tell.last(ana) == "60 coins for 24 tickets")
+    press(ana, "Use")
+    expect(tell.last(ana) == "The window gives 2 tickets for 5 coins")
+    put(ana, BOOTH_AT)
+    await task.wait(0.1)
+    press(ana, .ButtonX)
+    expect(purse.prizes.has(.Balloon))
+    expect(purse.tickets == 14)
+    expect(tell.last(ana) == "You won a balloon")
+    press(ana, .E)
+    expect(tell.last(ana) == "a pennant costs 25 tickets")
+}
+
+test("the crown is told to everyone, the name as written") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("<Bo>", at: START)
+    let purse = Purse.of(bo)!
+    purse.tickets = 150
+    choose_prize(bo, purse)
+    expect(purse.prizes.has(.Crown))
+    expect(tell.last(ana) == "<b>&lt;Bo&gt;</b> won the paper crown")
+}
+
+test("the board puts the best ringers first") {
+    let ana = await join("Ana", at: START)
+    let cy = await join("Cy", at: START)
+    Purse.of(ana)!.won = 30
+    Purse.of(cy)!.won = 48
+    await task.wait(1.5)
+    expect(board.len() == 2)
+    expect(board[1].name == "Cy")
+    expect(board[2].won == 30)
+}

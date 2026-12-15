@@ -880,6 +880,7 @@ fn write_with(
     };
     let mut w = Writer {
         p: program,
+        logs: uses_roblox(program) || side == Side::Client,
         names,
         fn_names,
         early: HashSet::new(),
@@ -1065,6 +1066,9 @@ fn write_with(
     }
     if uses_every(program, &body) {
         w.lines(crate::runtime::EVERY);
+    }
+    if w.logs && used.iter().any(|&e| logged(program, e).is_some()) {
+        w.lines(crate::runtime::LOGS);
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
@@ -3474,6 +3478,9 @@ impl Val {
 
 struct Writer<'a> {
     p: &'a Program,
+    /// The module runs on Roblox, where a `print` or `warn` of a string
+    /// with values is a structured line (`log_line`).
+    logs: bool,
     names: Vec<String>,
     fn_names: Vec<String>,
     /// Top-level functions named above the line that declares them.
@@ -10088,6 +10095,76 @@ impl Writer<'_> {
 
     /// A string with more than `PIECE` values in it, joined in a local from
     /// strings of `PIECE` values each.
+    /// `print` or `warn` of a string with values, on Roblox: a structured
+    /// line, `rivet_logs:Warn(template, values)` (`runtime::LOGS`). The
+    /// template is the string with each value's text as written between its
+    /// braces, and a brace of the string's own doubled; a string or a number
+    /// goes in as it is, which Roblox writes as Luau does, and anything else
+    /// as its text. A key written twice is one value when it reads the
+    /// same and has no effect; otherwise the second is numbered.
+    fn log_line(&mut self, e: TExprId) -> Val {
+        let (warn, pieces, keys) = logged(self.p, e).unwrap();
+        let es: Vec<TExprId> = pieces
+            .iter()
+            .filter_map(|x| match x {
+                Piece::Value(v) => Some(*v),
+                Piece::Text(_) => None,
+            })
+            .collect();
+        let mut template = String::new();
+        let mut taken: Vec<(String, String)> = Vec::new();
+        let mut values = Vec::new();
+        let mut vs = self.values(&es).into_iter();
+        let mut at = 0;
+        for x in pieces {
+            match x {
+                Piece::Text(t) => {
+                    template.push_str(&t.replace('{', "{{").replace('}', "}}"));
+                }
+                Piece::Value(v) => {
+                    let text = vs.next().unwrap();
+                    let value = match self.p.types.get(self.p.expr(*v).ty) {
+                        Ty::String | Ty::Rich | Ty::Int | Ty::Number | Ty::Moment => text.text,
+                        _ => format!("tostring({})", text.text),
+                    };
+                    let mut key = keys[at].clone();
+                    at += 1;
+                    let mut n = 1;
+                    while let Some((_, was)) = taken.iter().find(|(k, _)| *k == key) {
+                        if *was == value && self.rereadable(*v) {
+                            break;
+                        }
+                        n += 1;
+                        key = format!("{} #{n}", keys[at - 1]);
+                    }
+                    template.push('{');
+                    template.push_str(&key);
+                    template.push('}');
+                    if taken.iter().any(|(k, _)| *k == key) {
+                        continue;
+                    }
+                    taken.push((key.clone(), value.clone()));
+                    let mut name = String::new();
+                    if is_luau_name(&key) {
+                        name.push_str(&key);
+                    } else {
+                        name.push('[');
+                        string(&mut name, &key);
+                        name.push(']');
+                    }
+                    values.push(format!("{name} = {value}"));
+                }
+            }
+        }
+        let mut quoted = String::new();
+        string(&mut quoted, &template);
+        Val::atom(format!(
+            "rivet_logs:{}({quoted}, {{ {} }})",
+            if warn { "Warn" } else { "Output" },
+            values.join(", ")
+        ))
+    }
+
     fn interp_in_pieces(&mut self, pieces: &[Piece]) -> Val {
         let mut groups: Vec<Vec<&Piece>> = vec![Vec::new()];
         let mut count = 0;
@@ -10506,6 +10583,7 @@ impl Writer<'_> {
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 Val::atom(format!("{path}({})", args.join(", ")))
             }
+            TExprKind::Builtin(..) if self.logs && logged(self.p, e).is_some() => self.log_line(e),
             TExprKind::Builtin(b, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
@@ -11397,6 +11475,27 @@ pub fn is_keyword(name: &str) -> bool {
     LUAU_KEYWORDS.contains(&name)
 }
 
+/// A `print` or `warn` written as a structured line on Roblox: its string's
+/// pieces and each value's key, the value as written between its braces
+/// (`Program::logged`). None for a line of plain text: a string without
+/// values, one with more values than a string is built of at once, or a key
+/// with a brace in it, which Roblox would take for the key's end.
+fn logged(p: &Program, e: TExprId) -> Option<(bool, &[Piece], &[String])> {
+    let TExprKind::Builtin(b @ (Builtin::Print | Builtin::Warn), args) = &p.expr(e).kind else {
+        return None;
+    };
+    let keys = p.logged.get(&args[0])?;
+    let TExprKind::Interp(pieces) = &p.expr(args[0]).kind else {
+        return None;
+    };
+    let values = pieces
+        .iter()
+        .filter(|x| matches!(x, Piece::Value(_)))
+        .count();
+    (values == keys.len() && values <= PIECE && keys.iter().all(|k| !k.contains(['{', '}'])))
+        .then_some((*b == Builtin::Warn, pieces.as_slice(), keys.as_slice()))
+}
+
 /// A number as Luau source that reads back to the same bits. Only finite
 /// numbers reach here: the parser reads none other, and the optimizer folds
 /// to none other.
@@ -11437,6 +11536,13 @@ fn interp_text(out: &mut String, s: &str) {
 /// A string as Luau writes it, in double quotes.
 pub fn write_string(out: &mut String, s: &str) {
     string(out, s)
+}
+
+/// A string as Luau source, as the writer writes one.
+pub fn quoted(s: &str) -> String {
+    let mut out = String::new();
+    string(&mut out, s);
+    out
 }
 
 fn string(out: &mut String, s: &str) {
