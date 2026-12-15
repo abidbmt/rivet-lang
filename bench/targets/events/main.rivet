@@ -22,16 +22,7 @@ on hit {
 }
 
 fn middle(times: [number]) -> number {
-    for i in 2..times.len() {
-        var j = i
-
-        while j > 1 and times[j] < times[j - 1] {
-            let t = times[j]
-            times[j] = times[j - 1]
-            times[j - 1] = t
-            j -= 1
-        }
-    }
+    times.sort(|a, b| a < b)
 
     times[(times.len() + 1) // 2]
 }
