@@ -196,7 +196,7 @@ def start_section(rgb):
         color("Color3uint8", (240, 240, 240)),
         '<bool name="Anchored">true</bool>',
         '<bool name="Neutral">true</bool>',
-        '<float name="Duration">0</float>',
+        '<int name="Duration">0</int>',
     ])
     back = part("WallBack", (0, WALL / 2, 20.5), (WIDTH, WALL, 1), tuple(max(0, c - 60) for c in rgb))
     return model("StartSection", floor, [spawn, back])

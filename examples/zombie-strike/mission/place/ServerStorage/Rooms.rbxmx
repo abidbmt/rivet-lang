@@ -38,7 +38,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX7">
@@ -1476,7 +1476,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX169">
@@ -2914,7 +2914,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX331">
@@ -4352,7 +4352,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX493">
@@ -5790,7 +5790,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX655">
@@ -7228,7 +7228,7 @@
             <Color3uint8 name="Color3uint8">4293980400</Color3uint8>
             <bool name="Anchored">true</bool>
             <bool name="Neutral">true</bool>
-            <float name="Duration">0</float>
+            <int name="Duration">0</int>
           </Properties>
         </Item>
         <Item class="Part" referent="RBX817">
