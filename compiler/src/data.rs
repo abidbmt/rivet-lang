@@ -49,7 +49,12 @@ pub fn data(
         None => None,
     };
     let universe = crate::cloud::universe_of(place)?;
-    let script = task_script(program.structs[saved].kept_name(), user, set.as_ref(), studio);
+    let script = task_script(
+        program.structs[saved].kept_name(),
+        user,
+        set.as_ref(),
+        studio,
+    );
     let said = crate::cloud::luau_task(universe, place, &script)?;
     let answer = said
         .rsplit_once("--rivet-data--")
