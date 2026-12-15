@@ -231,6 +231,56 @@ let plot = Plot(owner: "Ana")
 print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
 ```
 
+When several structs answer the same question, name it in a trait, say so on each struct, and bind a generic function's type parameter by it. Pass a function instead, `|lap| lap.seconds`, when what is read changes from call to call. Things of several kinds in one list are an enum's cases, never a trait.
+
+```rivet
+trait Scored {
+    fn score(self) -> int
+}
+
+struct Lap: Scored {
+    seconds: number
+
+    fn score(self) -> int {
+        math.round(1000 / self.seconds)
+    }
+}
+
+struct Dive: Scored {
+    depth: int
+
+    fn score(self) -> int {
+        self.depth * 10
+    }
+}
+
+fn top[T: Scored](runs: [T]) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, run.score())
+    }
+
+    best
+}
+
+print(top([Lap(seconds: 40), Lap(seconds: 32)]) + top([Dive(depth: 12)]))
+```
+
+```rivet,avoid
+fn top[T](runs: [T], score: fn(T) -> int) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, score(run))
+    }
+
+    best
+}
+
+print(top(laps, |lap| lap.score()) + top(dives, |dive| dive.score()))
+```
+
 ## Lists, maps and sets
 
 A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
@@ -626,7 +676,7 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
-@product(3485522871)
+@product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
 }

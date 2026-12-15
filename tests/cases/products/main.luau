@@ -1,11 +1,11 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from products.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 776 1 783 8 784 10 785 11 788 0", {"products.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 776 1 783 8 784 10 785 11 788 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 

@@ -1,0 +1,60 @@
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+
+    fn free() -> bool
+
+    fn price(self) -> int
+}
+
+struct Item: Priced {
+    cost: int
+}
+
+struct Gem: Priced {
+    label: string
+
+    fn price(self) -> string {
+        "lots"
+    }
+}
+
+struct Lamp: BasePart {
+    lit: bool
+}
+
+struct Pair: Priced + Priced {
+    a: int
+
+    fn price(self) -> int {
+        self.a
+    }
+}
+
+fn cheapest[T: Priced](items: [T]) -> T? {
+    items[1]
+}
+
+fn worth[T](item: T) -> int {
+    item.price()
+}
+
+fn weight[T: Pair](item: T) -> int {
+    0
+}
+
+fn named[T: Priced](item: T) -> string {
+    item.name
+}
+
+let a = cheapest([1, 2])
+let x: Priced = Pair(a: 1)
+let y = Priced
+let z = cheapest([Pair(a: 1)])?.price(3)
+
+fn relay[U](items: [U]) -> U? {
+    cheapest(items)
+}

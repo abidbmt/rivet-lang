@@ -581,7 +581,8 @@ impl Analysis {
             Sym::Field(..) => (Kind::Property, 0),
             Sym::Case(..) => (Kind::EnumMember, 0),
             Sym::TypeParam(_) => (Kind::TypeParameter, 0),
-            Sym::Alias(_) => (Kind::Type, 0),
+            Sym::Alias(_) | Sym::Trait(_) => (Kind::Type, 0),
+            Sym::TraitFn(..) => (Kind::Method, 0),
         }
     }
 
@@ -965,6 +966,15 @@ impl Analysis {
                 Sym::Alias(a) => {
                     let (name, t) = &p.aliases[a as usize];
                     format!("type {name} = {}", ty(*t))
+                }
+                Sym::Trait(t) => {
+                    let (name, methods) = &p.traits[t as usize];
+                    let ms: Vec<String> = methods.iter().map(|m| format!("    {m}")).collect();
+                    format!("trait {name} {{\n{}\n}}", ms.join("\n"))
+                }
+                Sym::TraitFn(t, i) => {
+                    let (name, methods) = &p.traits[t as usize];
+                    format!("{name}: {}", methods[i as usize])
                 }
             },
         }

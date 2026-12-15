@@ -206,7 +206,7 @@ fn tally(items: [int]) -> int {
 }
 ```
 
-A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, nothing more.
+A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, and calls the methods of the traits that bind it (Structs), nothing more.
 
 ```rivet
 fn best[T](items: [T], score: fn(T) -> number) -> T? {
@@ -420,6 +420,66 @@ struct Countdown {
 for n in Countdown(left: 3) {
     print(n)
 }
+```
+
+A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
+
+```rivet
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+
+    fn dearer(self, other: Self) -> bool {
+        self.price() > other.price()
+    }
+}
+
+struct Ware: Priced {
+    name: string
+    cost: int
+
+    fn price(self) -> int {
+        self.cost
+    }
+}
+
+struct Crate: Priced {
+    wares: [Ware]
+
+    fn price(self) -> int {
+        var sum = 0
+
+        for ware in self.wares {
+            sum += ware.price()
+        }
+
+        sum * 9 // 10
+    }
+
+    fn label(self) -> string {
+        "a crate for {self.price()}"
+    }
+}
+
+fn cheapest[T: Priced](items: [T]) -> T? {
+    var low: T? = nil
+
+    for item in items {
+        if item.price() < (low?.price() ?? math.huge) {
+            low = item
+        }
+    }
+
+    low
+}
+
+let wares = [Ware(name: "rope", cost: 4), Ware(name: "lamp", cost: 9)]
+print(cheapest(wares)?.name ?? "none")
+print(cheapest([Crate(wares: wares), Crate(wares: [])])?.label() ?? "")
+print(wares[1].label())
 ```
 
 ### Lists
@@ -1078,10 +1138,10 @@ on game.ServerRestartScheduled |at, source, attributes| {
 }
 ```
 
-`@product(id)` before a `server remote fn` makes it a developer product, with the id the Creator Dashboard gives it. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
+`@product("250 seeds", robux: 25)` before a `server remote fn` makes it a developer product: the name players see in the purchase prompt, its price, and a `description:` if it has one, each written out, and no two products of a game named alike. `rivet products <game> <place>` makes each product in the place's game through Open Cloud, or changes the one there to match the code, and keeps its id in products.lock, where every build reads it; `rivet publish` does it first. A product already made by hand with the same name is taken up, not made again, and one the code no longer declares is taken off sale. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
 
 ```rivet
-@product(3485522871)
+@product("250 seeds", robux: 25)
 server remote fn seed_pack(player: Player, garden: Garden) {
     garden.coins += 250
 }
@@ -2076,18 +2136,10 @@ enum Gear {
     }
 }
 
-trait Priced {
-    fn price(self) -> int
-}
-
-impl Priced for Item {
+impl Priced for Part {
     fn price(self) -> int {
-        10
+        1
     }
-}
-
-fn cheapest[T: Priced](items: [T]) -> T? {
-    nil
 }
 ```
 

@@ -33,6 +33,7 @@ pub mod optimize;
 pub mod packages;
 pub mod place;
 pub mod plugin;
+pub mod products;
 pub mod profile;
 pub mod project;
 pub mod proofs;
@@ -222,6 +223,16 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
     roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
 }
 
+/// The developer products a game declares, in the order written: what
+/// `rivet products` makes on Roblox.
+pub fn products(file: &SourceFile) -> Result<Vec<typed::Product>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            checked(file).map(|(p, _)| p.fns.into_iter().filter_map(|f| f.product).collect())
+        })
+    })
+}
+
 /// The typed program, as the checker gives it, before any optimization
 /// level: what `rivet data` reads a game's saved structs from.
 pub fn typed_program(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
@@ -239,6 +250,12 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     }
     if !diags.is_empty() {
         return Err(diags);
+    }
+    // Each developer product's id, where `rivet products` made it.
+    for f in program.fns.iter_mut() {
+        if let Some(p) = &mut f.product {
+            p.id = file.products.get(&p.name).copied();
+        }
     }
     // Each `@file` asset takes its id from `assets.lock`.
     for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {

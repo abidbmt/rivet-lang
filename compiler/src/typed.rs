@@ -448,6 +448,19 @@ pub const STRING_CAP: u32 = 200;
 /// unless the remote's `@limit` names it, as `STRING_CAP` is for strings.
 pub const ITEM_CAP: u32 = 200;
 
+/// A developer product as a game declares it. `rivet products` and `rivet
+/// publish` make it on Roblox through Open Cloud (`products.rs`) and write
+/// its id into rivet.lock, which the build reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Product {
+    /// The name players see in the purchase prompt, one per game.
+    pub name: String,
+    pub robux: u64,
+    pub description: String,
+    /// Its id in the game rivet.lock names, or `None` before it is made.
+    pub id: Option<u64>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
@@ -470,11 +483,12 @@ pub struct Function {
     /// value may hold, or items a list or map value, by its local, in place
     /// of `STRING_CAP` or `ITEM_CAP`.
     pub caps: Vec<(LocalId, u32)>,
-    /// `@product(id)` on a server remote: a developer product. A client's
-    /// call opens Roblox's purchase prompt, and once the player has paid the
-    /// server runs it, exactly once for each purchase, with the player's
-    /// saved struct, which is written before Roblox hears it was given.
-    pub product: Option<f64>,
+    /// `@product("250 coins", robux: 25)` on a server remote: a developer
+    /// product. A client's call opens Roblox's purchase prompt, and once the
+    /// player has paid the server runs it, exactly once for each purchase,
+    /// with the player's saved struct, which is written before Roblox hears
+    /// it was given.
+    pub product: Option<Product>,
     /// `@latest` on a client remote: sent through an UnreliableRemoteEvent,
     /// for state where only the newest value matters. The client runs only
     /// a call newer than the last it ran, and the newest call still arrives:
@@ -1027,6 +1041,8 @@ pub struct Program {
     /// Each `type X = ...` without children: its name and the type it names,
     /// for the editor. Every use is that type itself.
     pub aliases: Vec<(String, TypeId)>,
+    /// Every `trait`, with each of its methods as written: `fn price(self) -> int`.
+    pub traits: Vec<(String, Vec<String>)>,
     pub structs: Vec<StructDef>,
     pub enums: Vec<EnumDef>,
     /// The file's top level, in order.

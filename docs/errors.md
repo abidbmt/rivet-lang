@@ -693,10 +693,10 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 ```
 
 ```text
-main.rivet:6:1: error[product]: a product takes no `@limit`
-  6 | @limit(per_second: 1)
-    | ^^^^^^^^^^^^^^^^^^^^^
-   help: Roblox's purchase prompt is what the player clicks; nobody calls it more than they pay
+main.rivet:5:10: error[product]: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
+  5 | @product(3485522871)
+    |          ^^^^^^^^^^
+   help: `@product("250 coins", robux: 25)`: the name players see, and its price
 ```
 
 A product's function runs once for each purchase Roblox confirms, never because a client asked, so it needs no limit. It can't wait either: Roblox wants its answer at once ([saving](guides/saving.md#robux-purchases)).

@@ -2591,7 +2591,7 @@ do
 				pack.Parent = frame__
 
 				pack.Activated:Connect(rivet_thread("`on` at shop.rivet:203", function()
-					game:GetService("MarketplaceService"):PromptProductPurchase(game:GetService("Players").LocalPlayer, 3485522871)
+					game:GetService("MarketplaceService"):PromptProductPurchase(game:GetService("Players").LocalPlayer, 3746135600)
 				end, true))
 			end
 

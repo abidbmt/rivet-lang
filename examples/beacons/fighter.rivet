@@ -97,7 +97,7 @@ pub server remote fn hold(player: Player, weapon: Weapon) {
 }
 
 -- 250 coins for Robux: given once for each purchase, and saved before Roblox hears it was.
-@product(3485522871)
+@product("250 coins", robux: 25)
 pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     fighter.coins += PACK_COINS
     fighter.packs += 1

@@ -13,6 +13,7 @@ pub enum Kind {
     Method = 6,
     Field = 8,
     Enum = 10,
+    Interface = 11,
     Function = 12,
     Variable = 13,
     Constant = 14,
@@ -138,9 +139,10 @@ impl Reader<'_> {
                 };
                 Some(self.made(name, detail, kind, first, end, name_span, Vec::new()))
             }
-            Tok::Struct | Tok::Enum | Tok::Type => {
+            Tok::Struct | Tok::Enum | Tok::Type | Tok::Trait => {
                 let is_enum = matches!(self.tok(i), Some(Tok::Enum));
                 let is_type = matches!(self.tok(i), Some(Tok::Type));
+                let is_trait = matches!(self.tok(i), Some(Tok::Trait));
                 let name = self.name_at(i + 1)?.to_string();
                 let name_span = self.toks[i + 1].span;
                 self.at = i + 2;
@@ -167,6 +169,8 @@ impl Reader<'_> {
                 };
                 let kind = if is_enum {
                     Kind::Enum
+                } else if is_trait {
+                    Kind::Interface
                 } else if is_type {
                     Kind::Class
                 } else {
@@ -442,6 +446,14 @@ struct Token {
     }
 }
 
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+}
+
 pub fn price(level: int) -> int {
     let p = "{level} and {1 + 2}"
     30
@@ -467,6 +479,7 @@ test("prices grow") {
                 "Constant ORB_REACH ",
                 "Variable round int",
                 "Struct Token  [Field value int; Field spent bool; Method worth (self, bonus: int) -> int]",
+                "Interface Priced  [Method price (self) -> int; Method label (self) -> string]",
                 "Function price (level: int) -> int",
                 "Event on Players.PlayerAdded ",
                 "Namespace client  [Function show ()]",

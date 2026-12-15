@@ -636,6 +636,10 @@ pub fn load_using(
         }
     }
     file.scopes = scopes;
+    // The ids of the game's developer products, where `rivet products` made them.
+    if let Some(made) = crate::products::read(dir).map_err(LoadError::Io)? {
+        file.products = made.ids.into_iter().collect();
+    }
     file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
     Ok(file)
 }

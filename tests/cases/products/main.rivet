@@ -5,7 +5,7 @@ saved struct Wallet {
 
 -- A developer product: a client's call opens the purchase prompt, and once
 -- the player pays, the server runs it, exactly once for each purchase.
-@product(3412341234)
+@product("250 coins", robux: 25)
 server remote fn coin_pack(player: Player, wallet: Wallet) {
     wallet.coins += 250
     wallet.crates += 1
