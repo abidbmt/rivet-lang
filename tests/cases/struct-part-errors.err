@@ -26,3 +26,7 @@ struct-part-errors.rivet:21:28: error[values]: a value after a named one is name
 struct-part-errors.rivet:22:22: error[twice]: `wall` is given twice
   22 |     Hitting(wall: w, wall: v) => print(w.x)
      |                      ^^^^^^^
+struct-part-errors.rivet:23:13: error[values]: `next_swing` stands where `Hitting` holds `wall`: values without names are taken in order, so `next_swing` would be its `wall`
+  23 |     Hitting(next_swing, wall) => print(wall)
+     |             ^^^^^^^^^^
+    help: write them in order, `Hitting(wall, next_swing)`, or take one by its name, `next_swing: next_swing`

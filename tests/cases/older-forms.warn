@@ -62,27 +62,35 @@ older-forms.rivet:106:7: warning: `Players.GetPlayers()` counts players still lo
   106 | print(Players.GetPlayers().len())
       |       ^^^^^^^^^^^^^^^^^^^^
      help: write `Players.playing`, who can play now; `on Players.entered` runs as each one can
-older-forms.rivet:109:12: warning: a Sound's id written where it plays
-  109 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
+older-forms.rivet:113:19: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
+  113 |     let toucher = Players.GetPlayerFromCharacter(body) ?? return
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`
+older-forms.rivet:121:7: warning: `GetServerTimeNow()` is the clock every side shares, as a bare number
+  121 | print(workspace.GetServerTimeNow() > 0)
+      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: write `Moment.now()`, the same clock as a moment: seconds added to one give a moment, two compare, and a screen that reads it follows the clock
+older-forms.rivet:125:12: warning: a Sound's id written where it plays
+  125 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
       |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:110:1: warning: a Sound's id written where it plays
-  110 | ding.SoundId = "rbxassetid://9120972445"
+older-forms.rivet:126:1: warning: a Sound's id written where it plays
+  126 | ding.SoundId = "rbxassetid://9120972445"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:113:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
-  113 |     on UserInputService.InputBegan |input| {
+older-forms.rivet:129:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  129 |     on UserInputService.InputBegan |input| {
       |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:119:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
-  119 |     on mouse.Button1Down {
+older-forms.rivet:135:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  135 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:120:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
-  120 |         print(mouse.Hit.Position.X)
+older-forms.rivet:136:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
+  136 |         print(mouse.Hit.Position.X)
       |               ^^^^^^^^^
      help: make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device
-older-forms.rivet:133:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
-  133 | caught["cod"] = (caught["cod"] ?? 0) + 1
+older-forms.rivet:149:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
+  149 | caught["cod"] = (caught["cod"] ?? 0) + 1
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: write `caught["cod"] += 1`

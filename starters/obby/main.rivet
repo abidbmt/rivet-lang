@@ -19,11 +19,6 @@ fn reached(now: int, touched: int) -> int {
     math.max(now, touched)
 }
 
-fn player_of(hit: BasePart) -> Player? {
-    let character = hit.Parent as? Model ?? return nil
-    Players.GetPlayerFromCharacter(character)
-}
-
 SpawnLocation(
     Size: Vector3(10, 1, 6),
     CFrame: CFrame(checkpoint_at(1) - Vector3(0, 0, 8)),
@@ -45,8 +40,7 @@ for stage in 1..STAGES {
         Parent: workspace,
     )
 
-    on checkpoint.Touched |hit| {
-        let player = player_of(hit) ?? return
+    on checkpoint.entered |player| {
         let course = Course.of(player) ?? return
         course.stage = reached(course.stage, stage)
     }
@@ -79,9 +73,9 @@ for stage in 1..STAGES {
         Parent: workspace,
     )
 
-    on lava.Touched |hit| {
-        let character = hit.Parent as? Character ?? return
-        character.Humanoid.Health = 0
+    on lava.entered |player| {
+        let body = player.Character ?? return
+        body.Humanoid.Health = 0
     }
 }
 

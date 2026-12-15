@@ -531,6 +531,31 @@ main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
 
 The same for a struct made with a field missing or named twice, an enum case with values, and a pattern that names more values than its case holds.
 
+A pattern takes a case's values in order, so a name one of them has stands at its place:
+
+```rivet,fails
+enum Step {
+    Move(from: Vector3, to: Vector3)
+    Rest
+}
+
+fn length(step: Step) -> number {
+    match step {
+        Move(to, from) => (to - from).Magnitude
+        Rest => 0
+    }
+}
+```
+
+```text
+main.rivet:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
+  8 |         Move(to, from) => (to - from).Magnitude
+    |              ^^
+   help: write them in order, `Move(from, to)`, or take one by its name, `to: to`
+```
+
+A struct's pattern, `let Shot(to, from) = shot`, takes each field by its name, so there the order is free; a case's values may have no names, so a case's pattern goes by place, and a name in the wrong place would quietly swap them.
+
 ## `generic`: type parameters and traits
 
 ```rivet,fails

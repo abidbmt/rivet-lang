@@ -604,6 +604,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* takes * value*, and is given *",
             "this takes * value*, and is given *",
             "* holds * value*, and this names *",
+            "`*` stands where `*` holds `*`: values without names are taken in order*",
             "* holds * value*, and is given *",
             "this tuple holds * values, and the pattern names *",
             "* takes one value*",

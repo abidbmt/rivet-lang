@@ -15155,6 +15155,7 @@ impl<'a> Checker<'a> {
                 let mut binds: Vec<Option<LocalId>> = vec![None; fields.len()];
                 let mut taken = vec![false; fields.len()];
                 let mut after_name = false;
+                let mut out_of_place = false;
                 for (k, &a) in args.iter().enumerate() {
                     let ap = self.tree.pat(a);
                     let (i, q) = match &ap.kind {
@@ -15185,6 +15186,34 @@ impl<'a> Checker<'a> {
                                     .help("values without names come first, in order"),
                             );
                             continue;
+                        }
+                        // `Move(to, from)` takes values in order, so `to`
+                        // would hold the case's `from`: a struct's pattern,
+                        // `Shot(to, from)`, takes each by its name. A name
+                        // one of the case's values has means that value, in
+                        // both, so it stands at its place.
+                        PatKind::Name(n) => {
+                            if !out_of_place
+                                && k < fields.len()
+                                && fields[k].0 != *n
+                                && fields.iter().any(|(f, _)| f == n)
+                            {
+                                let order = fields
+                                    .iter()
+                                    .map(|(f, _)| f.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                                let msg = format!(
+                                    "`{n}` stands where `{}` holds `{}`: values without names are taken in order, so `{n}` would be its `{}`",
+                                    last.text, fields[k].0, fields[k].0
+                                );
+                                self.diags.push(Diagnostic::new(ap.span, msg).help(format!(
+                                    "write them in order, `{}({order})`, or take one by its name, `{n}: {n}`",
+                                    last.text
+                                )));
+                                out_of_place = true;
+                            }
+                            (k, a)
                         }
                         _ => (k, a),
                     };
