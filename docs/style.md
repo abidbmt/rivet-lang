@@ -1189,7 +1189,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
 
 ```rivet
 player struct Runner {

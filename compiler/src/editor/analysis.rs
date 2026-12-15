@@ -788,6 +788,10 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if name == "life" && prev == Some(&Tok::Until) {
+                        // A player struct's field `until life`: the player's
+                        // life, which no name holds.
+                        Some((Kind::Keyword, 0))
                     } else if prev == Some(&Tok::Dot)
                         && i >= 2
                         && name == "now"

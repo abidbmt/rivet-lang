@@ -1486,6 +1486,7 @@ A `player struct` is each player's own while they are in the game: made with its
 player struct Ready {
     bolt: Moment = Moment.now()
     takedowns: int = 0
+    combo: int = 0 until life
 }
 
 on Ready.added |player, ready| {
@@ -1518,6 +1519,8 @@ client {
     }
 }
 ```
+
+A field that ends `until life`, as `combo` above, lasts one of the player's lives: it goes back to its default when their character dies, is removed (a respawn or `LoadCharacter`) or goes as they leave, once each life, after every handler of that end has run, so those still read it. A client's copy and the leaderboard follow it back. A round's fields go back when the game's round code calls `Ready.reset()`, which sets every field back, `until life` ones too; what must outlast a round goes in a player struct of its own.
 
 `@leaderboard` before a field of a saved struct or a player struct puts it on Roblox's leaderboard, the list of players in the top corner, in a column that follows the field. The column is named from the field, `best_wave` as "Best wave", or as `@leaderboard("Fish")` says, and the columns come in the order of the fields. The field is an `int`, a `number`, a `string` or a `bool`. A method that takes `self` alone can be a column too, worked out again when a field changes.
 

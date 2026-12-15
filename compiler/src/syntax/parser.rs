@@ -467,11 +467,17 @@ impl Parser {
                             } else {
                                 None
                             };
+                            let until = if default.is_some() {
+                                self.until()?
+                            } else {
+                                None
+                            };
                             Member::Field {
                                 attrs,
                                 name,
                                 ty,
                                 default,
+                                until,
                             }
                         } else if matches!(self.peek(), Tok::Fn | Tok::Name(_)) {
                             let mut m = self.method()?;
