@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1496 11 1502 1 1507 3 1508 4 1511 7 1512 8 1513 7 1515 19 1538 21 1544 23 1547 24 1548 25 1551 28 1553 29 1556 20 1559 37 1560 38 1566 39 1568 40 1571 37 1579 43 1580 44 1584 45 1597 44 1600 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1475 11 1481 1 1486 3 1487 4 1490 7 1491 8 1492 7 1494 19 1517 21 1523 23 1526 24 1527 25 1530 28 1532 29 1535 20 1538 37 1539 38 1545 39 1547 40 1550 37 1558 43 1559 44 1563 45 1576 44 1579 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1005,27 +1005,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 
 		return false, err
-	end
-
-	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
-	local folder = nil
-
-	for _, saved in kinds do
-		if saved.mirror then
-			if folder == nil then
-				folder = Instance.new("Folder")
-				folder.Name = "RivetSaved"
-			end
-
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = saved.name
-			remote.Parent = folder
-			saved.remote = remote
-		end
-	end
-
-	if folder ~= nil then
-		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 
 	-- In Studio every store is opened under the scope "studio", so a

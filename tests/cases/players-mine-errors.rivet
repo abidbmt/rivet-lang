@@ -1,0 +1,18 @@
+player struct Cutter {
+    swings: int = 0
+    log: Part? = nil
+    held: [string: Model] = [:]
+}
+
+client {
+    print(Cutter.mine.swings)
+    print(Cutter.mine.log?.Name ?? "no log")
+    print(Cutter.mine.log == nil)
+    print(Cutter.mine.held.len())
+}
+
+fn count() -> int {
+    Cutter.mine.swings
+}
+
+print(count())

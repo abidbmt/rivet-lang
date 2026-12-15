@@ -18,9 +18,9 @@ input struct Spells {
 }
 
 -- When each player may cast again.
-player struct Ready {
+pub player struct Ready {
     bolt: number = 0
-    nova: number = 0
+    nova_ready: Moment = Moment.now()       -- which their screen shows
 }
 
 -- Where a player's body is, while it lives.
@@ -46,16 +46,6 @@ fn beam(from: Vector3, to: Vector3) {
 
     after(0.12) {
         part.Destroy()
-    }
-}
-
-pub client var nova_ready = true
-
-client remote fn nova_cooled(seconds: number) {
-    nova_ready = false
-
-    after(seconds) {
-        nova_ready = true
     }
 }
 
@@ -100,14 +90,13 @@ on Spells.nova.Pressed |player| {
     let hero = Hero.of(player) ?? return
     let root = root_of(player) ?? return
     let r = Ready.of(player) ?? return
-    let now = os.clock()
+    let now = Moment.now()
 
-    if now < r.nova {
+    if now < r.nova_ready {
         return
     }
 
-    r.nova = now + NOVA_WAIT
-    nova_cooled(player, NOVA_WAIT)
+    r.nova_ready = now + NOVA_WAIT
     let radius = nova_radius(level(hero, .Nova))
     flash(root.Position, EMBER, radius * 2)
 

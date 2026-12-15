@@ -42,9 +42,7 @@ fn drop_coin(field: Folder) {
         Parent: field,
     )
 
-    on coin.Touched |hit| {
-        let character = hit.Parent as? Model ?? return
-        let player = Players.GetPlayerFromCharacter(character) ?? return
+    on coin.entered |player| {
         let score = Score.of(player) ?? return
         score.coins += 1
         coin.Destroy()

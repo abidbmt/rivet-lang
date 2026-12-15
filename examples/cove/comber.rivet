@@ -15,7 +15,7 @@ pub saved struct Comber {
 
 -- What the server holds for a player while they are here.
 pub player struct Digger {
-    heard: int = 0          -- how near the nearest find was, as their detector last beeped
+    heard: int = 0          -- how near the nearest find is, which their detector beeps
     last_dig: number = -10
 }
 

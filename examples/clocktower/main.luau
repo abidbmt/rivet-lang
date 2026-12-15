@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2395 703 2403 0 2489 334 2493 0 2590 15 2593 17 2594 18 2605 17 2607 22 2608 23 2610 25 2611 26 2617 28 2633 29 2637 33 2638 29 2640 36 2641 37 2662 71 2663 72 2665 81 2666 82 2667 83 2670 86 2673 87 2674 86 2675 88 2676 86 2677 89 2678 86 2679 90 2680 86 2681 83 2683 95 2684 96 2685 97 2686 96 2688 102 2689 103 2690 104 2691 103 2693 109 2694 110 2695 111 2698 114 2699 116 2700 114 2702 124 2703 125 2704 124 2706 129 2707 130 2708 129 2710 172 2711 173 2712 174 2714 176 2715 177 2716 178 2717 179 2720 182 2723 186 2724 187 2725 188 2729 202 2732 204 2733 205 2737 206 2738 205 2739 207 2740 205 2741 204 2743 212 2744 213 2750 214 2753 217 2754 218 2758 221 2759 222 2760 223 2763 225 2764 226 2765 227 2766 228 2770 231 2771 232 2775 236 2776 237 2777 238 2780 240 2781 241 2786 245 2787 246 2788 247 2789 248 2790 249 2791 250 2792 251 2793 252 2798 345 2799 346 2805 347 2811 348 2817 350 2818 351 2821 354 2823 356 2824 357 2827 360 2829 361 2831 362 2833 363 2834 364 2837 368 2838 369 2844 370 2850 372 2851 373 2854 376 2856 377 2857 378 2858 379 2859 380 2861 382 2862 383 2866 429 2867 430 2868 431 2869 432 2870 433 2871 434 2872 435 2873 436 2874 437 2875 438 2876 439 2877 440 2878 448 2880 455 2882 459 2883 460 2889 461 2890 462 2892 464 2895 465 2897 466 2898 467 2899 468 2900 469 2901 470 2902 471 2903 465 2906 474 2908 475 2909 476 2910 477 2911 478 2912 479 2913 480 2914 481 2915 474 2918 484 2920 485 2921 486 2922 487 2923 488 2924 489 2925 490 2926 491 2927 484 2930 494 2933 495 2935 496 2936 497 2937 498 2938 499 2939 500 2940 501 2941 502 2942 495 2945 505 2946 506 2947 507 2948 508 2949 509 2950 510 2951 511 2952 512 2953 505 2955 515 2957 516 2958 517 2959 518 2960 519 2961 520 2962 521 2963 515 2966 524 2967 525 2968 526 2969 527 2970 528 2971 529 2972 530 2973 524 2974 533 2975 534 2976 494 2977 464 2978 538 2982 540 2983 541 2984 542 2986 543 2987 544 2988 545 2989 546 2990 547 2991 548 2992 549 2993 542 2997 554 2998 542 3000 558 3001 559 3008 560 3011 563 3012 564 3013 563 3015 573 3016 574 3017 575 3018 576 3021 577 3024 580 3027 577 3029 585 3030 586 3031 587 3034 586 3036 591 3037 592 3038 591 3040 703 3041 712 3044 713 3045 712 3046 715 3047 712 3048 703 3060 704 3072 710 3085 720 3086 721 3092 722 3096 724 3097 725 3100 726 3102 728 3106 733 3107 735 3113 737 3116 738 3117 739 3121 743 3124 744 3126 745 3129 734 3140 947 3141 948 3142 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 428, "tower.rivet", 440, "rivet/time.rivet", 561, "clockwork.rivet", 593, "rivet/note.rivet", 681, "keeper.rivet", 695, "screen.rivet", 778, "main.rivet", 943}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2401 695 2410 0 2496 334 2504 0 2601 15 2604 17 2605 18 2616 17 2618 22 2619 23 2621 25 2622 26 2628 28 2644 29 2648 33 2649 29 2651 36 2652 37 2673 71 2674 72 2676 81 2677 82 2678 83 2681 86 2684 87 2685 86 2686 88 2687 86 2688 89 2689 86 2690 90 2691 86 2692 83 2694 95 2695 96 2696 97 2697 96 2699 102 2700 103 2701 104 2702 103 2704 109 2705 110 2706 111 2709 114 2710 116 2711 114 2713 124 2714 125 2715 124 2717 129 2718 130 2719 129 2721 172 2722 173 2723 174 2725 176 2726 177 2727 178 2728 179 2731 182 2734 186 2735 187 2736 188 2740 202 2743 204 2744 205 2748 206 2749 205 2750 207 2751 205 2752 204 2754 212 2755 213 2761 214 2764 217 2765 218 2769 221 2770 222 2771 223 2774 225 2775 226 2776 227 2777 228 2781 231 2782 232 2786 236 2787 237 2788 238 2791 240 2792 241 2797 245 2798 246 2799 247 2800 248 2801 249 2802 250 2803 251 2804 252 2809 338 2810 339 2816 340 2822 341 2828 343 2829 344 2832 347 2834 349 2835 350 2838 353 2840 354 2842 355 2844 356 2845 357 2848 361 2849 362 2855 363 2861 365 2862 366 2865 369 2867 370 2868 371 2869 372 2871 374 2872 375 2876 421 2877 422 2878 423 2879 424 2880 425 2881 426 2882 427 2883 428 2884 429 2885 430 2886 431 2887 432 2888 440 2890 447 2892 451 2893 452 2899 453 2900 454 2902 456 2905 457 2907 458 2908 459 2909 460 2910 461 2911 462 2912 463 2913 457 2916 466 2918 467 2919 468 2920 469 2921 470 2922 471 2923 472 2924 473 2925 466 2928 476 2930 477 2931 478 2932 479 2933 480 2934 481 2935 482 2936 483 2937 476 2940 486 2943 487 2945 488 2946 489 2947 490 2948 491 2949 492 2950 493 2951 494 2952 487 2955 497 2956 498 2957 499 2958 500 2959 501 2960 502 2961 503 2962 504 2963 497 2965 507 2967 508 2968 509 2969 510 2970 511 2971 512 2972 513 2973 507 2976 516 2977 517 2978 518 2979 519 2980 520 2981 521 2982 522 2983 516 2984 525 2985 526 2986 486 2987 456 2988 530 2992 532 2993 533 2994 534 2996 535 2997 536 2998 537 2999 538 3000 539 3001 540 3002 541 3003 534 3007 546 3008 534 3010 550 3011 551 3018 552 3021 555 3022 556 3023 555 3025 565 3026 566 3027 567 3028 568 3031 569 3034 572 3037 569 3039 577 3040 578 3041 579 3044 578 3046 583 3047 584 3048 583 3050 695 3051 704 3054 705 3055 704 3056 707 3057 704 3058 695 3070 696 3082 702 3095 712 3096 713 3102 714 3106 716 3107 717 3110 718 3112 720 3116 725 3117 727 3123 729 3126 730 3127 731 3131 735 3134 736 3136 737 3139 726 3150 941 3151 942 3152 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -993,9 +993,6 @@ local Step_Stone = table.freeze({"Stone"})
 local Round_Waiting = table.freeze({"Waiting"})
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
-local remote_wound = Instance.new("RemoteEvent")
-remote_wound.Name = "wound"
-remote_wound.Parent = rivet_remotes
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
@@ -1807,6 +1804,36 @@ local function rivet_dirty(saved: any, record: any?)
 	end
 end
 
+-- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
+-- one Folder.
+local rivet_mirrors = nil
+
+local function rivet_mirror_remote(name: string): RemoteEvent
+	if rivet_mirrors == nil then
+		rivet_mirrors = Instance.new("Folder")
+		rivet_mirrors.Name = "RivetSaved"
+		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+	end
+
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = rivet_mirrors
+	return remote
+end
+
+local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+	kind.fields = fields
+	kind.saves = kind.of
+	kind.changed = {}
+	kind.sent = setmetatable({}, { __mode = "k" })
+	kind.changed_all = false
+	kind.remote = rivet_mirror_remote(name)
+
+	kind.added:Connect(function(_, record)
+		rivet_dirty(kind, record)
+	end)
+end
+
 local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local handlers = {}
 
@@ -1904,27 +1931,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 
 		return false, err
-	end
-
-	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
-	local folder = nil
-
-	for _, saved in kinds do
-		if saved.mirror then
-			if folder == nil then
-				folder = Instance.new("Folder")
-				folder.Name = "RivetSaved"
-			end
-
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = saved.name
-			remote.Parent = folder
-			saved.remote = remote
-		end
-	end
-
-	if folder ~= nil then
-		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 
 	-- In Studio every store is opened under the scope "studio", so a
@@ -2400,6 +2406,7 @@ end, {
 	{"gift", {maybe = "number"}, nil},
 }, rivet_dirty)
 
+Keeper.remote = rivet_mirror_remote("Keeper")
 local rivet_joined = {}
 local rivet_per_players = {}
 
@@ -2489,6 +2496,10 @@ end
 local Climber = rivet_per_player(function()
 	return {wind_ready = workspace:GetServerTimeNow()}
 end, { "wind_ready" })
+
+rivet_mirror_kind(Climber, "Climber", {
+	{"wind_ready", "number", nil},
+})
 
 rivet_per_player_start()
 local rivet_events = {}
@@ -2795,7 +2806,7 @@ local function rounds()
 	end))
 end
 
-input_Tower.ring.Pressed:Connect(rivet_thread("`on` at climbers.rivet:29", function(player)
+input_Tower.ring.Pressed:Connect(rivet_thread("`on` at climbers.rivet:22", function(player)
 	local row: {any} = row_of(player)
 
 	if row == nil then
@@ -2834,7 +2845,7 @@ input_Tower.ring.Pressed:Connect(rivet_thread("`on` at climbers.rivet:29", funct
 	to_base(player)
 end, true, nil, 2))
 
-input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:52", function(player)
+input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:45", function(player)
 	local climber: {any} = Climber.of[player]
 
 	if climber == nil then
@@ -2851,14 +2862,13 @@ input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:52", funct
 		return
 	end
 
-	local climber_wind_ready: number = workspace:GetServerTimeNow() + 12
-	climber.wind_ready = climber_wind_ready
-	remote_wound:FireClient(player, climber_wind_ready)
+	climber.wind_ready = workspace:GetServerTimeNow() + 12
+	rivet_dirty(Climber, climber)
 	local humanoid = rivet_child_sure(body, "Humanoid")
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = 16
 
-	rivet_until(task.delay(3, rivet_thread("`after` at climbers.rivet:66", function()
+	rivet_until(task.delay(3, rivet_thread("`after` at climbers.rivet:58", function()
 		humanoid.JumpHeight = 7.2
 	end, true)), body)
 end, true, nil, 3))
