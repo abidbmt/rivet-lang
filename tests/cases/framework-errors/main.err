@@ -1,3 +1,0 @@
-main.rivet:1:5: error: Rivet's framework has no `rivet.notes`: it has `rivet.note` and `rivet.round`
-  1 | use rivet.notes.{tell}
-    |     ^^^^^^^^^^^

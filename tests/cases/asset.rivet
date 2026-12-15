@@ -1,0 +1,129 @@
+asset struct Axe {
+    @id(522635514, priority: .Action)
+    chop: Animation
+
+    @id(507768375, priority: .Action, looped: true)
+    hold: Animation
+
+    @id(9114725984, volume: 0.25, speed: 1.25, range: 80)
+    thunk: Sound
+
+    @id("rbxasset://sounds/swordslash.wav")
+    swish: Sound
+}
+
+asset struct Heavy {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+asset struct Tired {
+    @id(616158929)
+    walk: Animation
+}
+
+type Moves = LocalScript {
+    walk: StringValue {
+        WalkAnim: Animation
+    }
+}
+
+fn rig(name: string) -> Model {
+    Model(Name: name, Parent: workspace) {
+        Humanoid()
+
+        LocalScript(Name: "Animate") {
+            StringValue(Name: "walk") {
+                Animation(Name: "WalkAnim", AnimationId: "rbxassetid://913402848")
+            }
+        }
+    }
+}
+
+fn walk_of(body: Model) -> string {
+    let moves = body.FindFirstChild("Animate") as? Moves ?? return "none"
+    moves.walk.WalkAnim.AnimationId as? string ?? "none"
+}
+
+fn chop(body: Model) {
+    Axe.of(body).chop.Play()
+    Axe.of(body).thunk.Play()
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    Axe.of(gui).swish.Play()
+}
+
+test("a chop loads once on each rig, and its sound plays inside it") {
+    let ana = rig("Ana")
+    let bo = rig("Bo")
+    chop(ana)
+    expect(Axe.of(ana).chop.IsPlaying)
+    expect(Axe.of(ana).chop == Axe.of(ana).chop)
+    expect(Axe.of(ana).chop != Axe.of(bo).chop)
+    expect(not Axe.of(bo).chop.IsPlaying)
+    expect(Axe.of(ana).chop.Priority == .Action)
+    expect(Axe.of(ana).thunk.Parent == ana)
+    expect(Axe.of(ana).thunk.IsPlaying)
+    expect(Axe.of(ana).thunk.Volume == 0.25)
+    expect(Axe.of(ana).thunk.PlaybackSpeed == 1.25)
+    expect(Axe.of(ana).thunk.RollOffMaxDistance == 80)
+    expect(Axe.chop.Name == "chop")
+    Axe.of(ana).chop.Stop()
+    expect(not Axe.of(ana).chop.IsPlaying)
+}
+
+test("a looped hold stops when its log goes, and heavy moves come off") {
+    let ana = rig("Ana")
+    let log = Part(Name: "Log", Parent: workspace)
+    let hold = Axe.of(ana).hold
+    hold.Play()
+    Heavy.animate(ana) until log
+
+    on log.Destroying {
+        hold.Stop()
+    }
+
+    expect(hold.Looped)
+    expect(Heavy.animates(ana))
+    log.Destroy()
+    await task.wait(0.1)
+    expect(not Heavy.animates(ana))
+    expect(not hold.IsPlaying)
+}
+
+test("the newest moves win, and each comes off when its lifetime ends") {
+    let ana = rig("Ana")
+    let carrying = Lifetime()
+    let tired = Lifetime()
+    expect(walk_of(ana) == "rbxassetid://913402848")
+    Heavy.animate(ana) until carrying
+    expect(walk_of(ana) == "rbxassetid://616168032")
+    Tired.animate(ana) until tired
+    expect(walk_of(ana) == "rbxassetid://616158929")
+    carrying.end()
+    expect(not Heavy.animates(ana))
+    expect(walk_of(ana) == "rbxassetid://616158929")
+    tired.end()
+    expect(not Tired.animates(ana))
+    expect(walk_of(ana) == "rbxassetid://913402848")
+}
+
+test("moves given again come to the top, without an end") {
+    let ana = rig("Ana")
+    let carrying = Lifetime()
+    Heavy.animate(ana) until carrying
+    Tired.animate(ana)
+    Heavy.animate(ana)
+    carrying.end()
+    expect(Heavy.animates(ana))
+    expect(walk_of(ana) == "rbxassetid://616168032")
+}

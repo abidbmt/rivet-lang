@@ -793,6 +793,12 @@ impl Parser {
                     StmtKind::Assign(op, left, value)
                 } else if matches!(self.peek(), Tok::LBrace | Tok::Pipe | Tok::Until) {
                     let until = self.until()?;
+                    if let Some(u) = &until
+                        && !matches!(self.peek(), Tok::LBrace | Tok::Pipe)
+                    {
+                        let span = self.from(start);
+                        return Ok(self.tree.add_stmt(StmtKind::Lasts(left, u.clone()), span));
+                    }
                     let (params, block) = self.passed()?;
                     StmtKind::Passed {
                         callee: left,

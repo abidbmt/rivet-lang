@@ -3128,3 +3128,200 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 	context.Parent = game:GetService("ReplicatedStorage")
 	return context, out
 end"#;
+
+/// Asset structs (`asset struct Axe`): each field a table of its name,
+/// class, id and what to set, whose template `Animation` or `Sound` is made the first
+/// time it is used, so a program that never plays one makes none, and off
+/// Roblox no Instance is needed. `rivet_asset(item, x)` is `Axe.of(x).chop`:
+/// on the first read for that Instance, an `AnimationTrack` loaded on its
+/// `Animator`, or a `Sound` put inside it; after that, the same one. What
+/// it holds for an Instance goes when the Instance is destroyed. A server
+/// makes an `Animator` a rig lacks, as Roblox's docs ask, so every client
+/// sees what it plays; a client waits for the server's. The `...` keeps Luau
+/// from inlining them, so a stop names the line that read the asset.
+pub const ASSETS: &str = r#"local function rivet_template(item: any): Instance
+	local t = item.template
+	if t == nil then
+		t = Instance.new(item.class)
+		t.Name = item.name
+		if item.class == "Animation" then
+			t.AnimationId = item.id
+		else
+			t.SoundId = item.id
+			for k, v in item.props do
+				t[k] = v
+			end
+		end
+		item.template = t
+	end
+	return t
+end
+local function rivet_animator(x: Instance, ...): Animator
+	if x:IsA("Animator") then
+		return x
+	end
+	local holder = x
+	if x:IsA("Model") then
+		holder = x:FindFirstChildOfClass("Humanoid") or x:FindFirstChildOfClass("AnimationController")
+		if holder == nil then
+			error(`{x:GetFullName()} has no Humanoid or AnimationController to play an animation`, 3)
+		end
+	end
+	local a = holder:FindFirstChildOfClass("Animator")
+	if a == nil then
+		if game:GetService("RunService"):IsClient() then
+			error(`{holder:GetFullName()} has no Animator yet: the server makes it`, 3)
+		end
+		a = Instance.new("Animator")
+		a.Parent = holder
+	end
+	return a
+end
+local rivet_held = setmetatable({}, { __mode = "k" })
+local function rivet_asset(item: any, x: Instance, ...): any
+	local held = rivet_held[x]
+	if held == nil then
+		held = {}
+		rivet_held[x] = held
+		x.Destroying:Connect(function()
+			rivet_held[x] = nil
+		end)
+	end
+	local v = held[item]
+	if v == nil then
+		if item.class == "Animation" then
+			v = rivet_animator(x):LoadAnimation(rivet_template(item))
+			for k, value in item.props do
+				v[k] = value
+			end
+		else
+			v = rivet_template(item):Clone()
+			v.Parent = x
+		end
+		held[item] = v
+	end
+	return v
+end"#;
+
+/// `Heavy.animate(body)`: each character keeps a list of the asset structs
+/// that gave it moves, newest last, and Roblox's `Animate` script plays, for
+/// each move, the newest one's, or the character's own. Rivet puts them
+/// under `Animate` as Roblox's docs show, but swaps the `Animation` for a
+/// new one rather than changing its id: `Animate` hears that, and plays the
+/// new one at the character's next move, with no state forced. The
+/// character's own are kept the first time, and put back once nothing gives
+/// that move. Each call gives a connection, whose `Disconnect` takes its
+/// moves off, so `until` ends it as it ends a handler. A character that gets
+/// its `Animate` later gets the moves then.
+pub const MOVES: &str = r#"local RIVET_MOVES = {
+	idle = { "idle", "Animation1" },
+	walk = { "walk", "WalkAnim" },
+	run = { "run", "RunAnim" },
+	jump = { "jump", "JumpAnim" },
+	fall = { "fall", "FallAnim" },
+	climb = { "climb", "ClimbAnim" },
+	swim = { "swim", "Swim" },
+	swim_idle = { "swimidle", "SwimIdle" },
+	sit = { "sit", "SitAnim" },
+}
+local rivet_moving = setmetatable({}, { __mode = "k" })
+local function rivet_moves_apply(rig: Instance, m: any)
+	local animate = rig:FindFirstChild("Animate")
+	if animate == nil then
+		return
+	end
+	if m.own == nil then
+		m.own, m.shown = {}, {}
+		for move, at in RIVET_MOVES do
+			local value = animate:FindFirstChild(at[1])
+			if value ~= nil then
+				local kept = {}
+				for _, a in value:GetChildren() do
+					if a:IsA("Animation") then
+						table.insert(kept, a:Clone())
+					end
+				end
+				m.own[move] = kept
+			end
+		end
+	end
+	for move, at in RIVET_MOVES do
+		local value = animate:FindFirstChild(at[1])
+		if value == nil then
+			continue
+		end
+		local want = nil
+		for i = #m.sets, 1, -1 do
+			want = m.sets[i].set[move]
+			if want ~= nil then
+				break
+			end
+		end
+		if m.shown[move] == want then
+			continue
+		end
+		m.shown[move] = want
+		for _, a in value:GetChildren() do
+			if a:IsA("Animation") then
+				a:Destroy()
+			end
+		end
+		if want ~= nil then
+			local a = rivet_template(want):Clone()
+			a.Name = at[2]
+			a.Parent = value
+		else
+			for _, a in m.own[move] or {} do
+				a:Clone().Parent = value
+			end
+		end
+	end
+end
+local function rivet_animate(set: any, rig: Instance): any
+	if rig:IsA("Humanoid") then
+		rig = rig.Parent :: Instance
+	end
+	local m = rivet_moving[rig]
+	if m == nil then
+		m = { sets = {} }
+		rivet_moving[rig] = m
+		rig.ChildAdded:Connect(function(c)
+			if c.Name == "Animate" then
+				m.own = nil
+				rivet_moves_apply(rig, m)
+			end
+		end)
+	end
+	for i, e in m.sets do
+		if e.set == set then
+			table.remove(m.sets, i)
+			break
+		end
+	end
+	local entry = { set = set }
+	function entry.Disconnect()
+		local i = table.find(m.sets, entry)
+		if i ~= nil then
+			table.remove(m.sets, i)
+			rivet_moves_apply(rig, m)
+		end
+	end
+	table.insert(m.sets, entry)
+	rivet_moves_apply(rig, m)
+	return entry
+end
+local function rivet_animates(set: any, rig: Instance): boolean
+	if rig:IsA("Humanoid") then
+		rig = rig.Parent :: Instance
+	end
+	local m = rivet_moving[rig]
+	if m == nil then
+		return false
+	end
+	for _, e in m.sets do
+		if e.set == set then
+			return true
+		end
+	end
+	return false
+end"#;

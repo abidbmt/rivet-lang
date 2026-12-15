@@ -1,0 +1,55 @@
+-- Every animation and sound in the game, by its id on Roblox. The sounds are from Roblox's own
+-- library; the moves are Roblox's tool slash and hold, and its zombie walk for a heavy load.
+
+pub asset struct Axe {
+    @id(522635514, priority: .Action)
+    chop: Animation
+
+    @id(9120972444, volume: 0.6, range: 60)
+    swish: Sound
+}
+
+-- How a woodcutter holds a log, and how they walk under it.
+pub asset struct Load {
+    @id(507768375, priority: .Action, looped: true)
+    hold: Animation
+
+    @id(9120871244, volume: 0.8, range: 80)
+    drop: Sound
+}
+
+pub asset struct Heavy {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+pub asset struct Wood {
+    @id(9120811299, volume: 0.9, range: 90)
+    thunk: Sound
+
+    @id(9125407239, volume: 0.8, range: 120)
+    creak: Sound
+
+    @id(9120262423, volume: 1, range: 160)
+    crash: Sound
+}
+
+pub asset struct Mill {
+    @id(9114769979, volume: 0.7, range: 100)
+    saw: Sound
+}
+
+-- What a player alone hears: the forest, and a ding when a log is sold.
+pub asset struct Forest {
+    @id(9116971178, volume: 0.35, looped: true)
+    birds: Sound
+
+    @id(10128760939, volume: 0.5)
+    ding: Sound
+}

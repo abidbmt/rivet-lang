@@ -550,6 +550,10 @@ fn neighbours(toks: &[Token]) -> Vec<Vec<Token>> {
 fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     let bin = recognizer();
     let mut programs = corpus();
+    // The limits cases repeat one line hundreds of times, to pass Luau's
+    // limits: their lists one token away would add a fifth to this test's
+    // time, and no form the other files lack.
+    programs.retain(|p| !p.label.contains("tests/cases/limits-"));
     programs.extend(nesting());
     // The lists one token away grow with the square of a program's length,
     // so they are read a batch at a time, never all held at once.

@@ -386,3 +386,37 @@ fn a_profile_names_rivet_handlers_and_functions() {
         "{report}"
     );
 }
+
+#[test]
+fn the_framework_is_read_where_a_game_uses_it() {
+    let load = |files: &[(&str, &str)]| {
+        rivet::project::load_files(
+            files
+                .iter()
+                .map(|(n, t)| (n.to_string(), t.to_string()))
+                .collect(),
+        )
+    };
+    let used = load(&[("main.rivet", "use rivet.note.{tell}\n")]).unwrap();
+    assert!(used.parts.iter().any(|p| p.name == "rivet/note.rivet"));
+    assert!(!used.parts.iter().any(|p| p.name == "rivet/round.rivet"));
+    let error = |files: &[(&str, &str)]| match load(files) {
+        Ok(_) => panic!("{files:?} loads"),
+        Err(e) => e.render(),
+    };
+    let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
+    assert!(
+        missing.contains(
+            "Rivet's framework has no `rivet.notes`: it has `rivet.note` and `rivet.round`"
+        ),
+        "{missing}"
+    );
+    let taken = error(&[
+        ("main.rivet", "print(1)\n"),
+        ("rivet/a.rivet", "print(2)\n"),
+    ]);
+    assert!(
+        taken.contains("`rivet` is the name of Rivet's own framework"),
+        "{taken}"
+    );
+}

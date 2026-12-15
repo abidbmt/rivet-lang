@@ -1,0 +1,10 @@
+asset struct Moves {
+    @id(616168032)
+    walk: Animation
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let body = me.Character ?? return
+    print(Moves.animates(body))
+}

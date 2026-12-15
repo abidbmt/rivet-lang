@@ -63,7 +63,27 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    roblox::with(file.api().as_deref(), || compile_sides_now(file, level))
+    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level)))
+}
+
+/// Room for code nested deep: Rivet reads, checks and writes an expression
+/// by recursion, so a sum of 5,000 terms is 5,000 calls deep, past the 2 MB a
+/// thread has by default, and the 1 MB of a main thread on Windows.
+const STACK: usize = 256 << 20;
+
+/// Runs `f` on a thread with `STACK` of room, and waits for it.
+pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .name("rivet".into())
+            .stack_size(STACK)
+            .spawn_scoped(scope, f)
+            .expect("a thread for the compiler");
+        match thread.join() {
+            Ok(v) => v,
+            Err(e) => std::panic::resume_unwind(e),
+        }
+    })
 }
 
 fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
@@ -82,8 +102,8 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
             level.name()
         )
     };
-    let server = luau::write_side(&program, &storage, file, &header(""), luau::Side::Server);
-    let client = luau::has_client(&program).then(|| {
+    let mut server = luau::write_side(&program, &storage, file, &header(""), luau::Side::Server);
+    let mut client = luau::has_client(&program).then(|| {
         luau::write_side(
             &program,
             &storage,
@@ -92,7 +112,22 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
             luau::Side::Client,
         )
     });
+    past_limits(std::iter::once(&mut server).chain(client.as_mut()))?;
     Ok(Sides { server, client })
+}
+
+/// Where the Luau written still passes one of Luau's limits, Roblox would
+/// refuse the script: each place is an error, in source order.
+fn past_limits<'a>(
+    modules: impl Iterator<Item = &'a mut luau::Luau>,
+) -> Result<(), Vec<Diagnostic>> {
+    let mut past: Vec<Diagnostic> = modules.flat_map(|m| std::mem::take(&mut m.past)).collect();
+    if past.is_empty() {
+        return Ok(());
+    }
+    past.sort_by_key(|d| (d.span.start, d.span.end));
+    past.dedup_by_key(|d| d.span.start);
+    Err(past)
 }
 
 /// The typed program.
@@ -123,8 +158,10 @@ pub fn plan_tests(
     level: Level,
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    roblox::with(file.api().as_deref(), || {
-        plan_tests_now(file, level, coverage)
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            plan_tests_now(file, level, coverage)
+        })
     })
 }
 
@@ -181,6 +218,9 @@ fn plan_tests_now(
         }
         (module, names)
     });
+    let mut off = off;
+    let mut roblox = roblox;
+    past_limits(off.iter_mut().chain(roblox.iter_mut().map(|(m, _)| m)))?;
     Ok(Some(TestPlan {
         program,
         reach,
