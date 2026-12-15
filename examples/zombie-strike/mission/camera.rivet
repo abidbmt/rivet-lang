@@ -1,0 +1,52 @@
+use guns.{aiming, recoil}
+use boss.{shaking}
+use profile.{Profile}
+
+-- Over the shoulder: the mouse is held in the middle of the screen, the camera sits behind the
+-- right shoulder ten studs back, and the body turns to face where it looks. Aiming narrows the
+-- view by the gun's zoom; each shot kicks the camera and it settles back.
+let SHOULDER = Vector3(3, 1, 0)
+let DISTANCE = 10
+let FIELD = 70
+
+client {
+    let me = Players.LocalPlayer!
+    me.CameraMinZoomDistance = DISTANCE
+    me.CameraMaxZoomDistance = DISTANCE
+
+    on me.CharacterAdded |body| {
+        let character = await body as? Character ?? return
+        character.Humanoid.AutoRotate = false
+        character.Humanoid.CameraOffset = SHOULDER
+    }
+
+    on RunService.RenderStepped |dt| {
+        let camera = workspace.CurrentCamera ?? return
+        UserInputService.MouseBehavior = .LockCenter
+        let zoom = if aiming { Profile.mine.held().stats().zoom } else { 0 }
+        camera.FieldOfView = math.lerp(camera.FieldOfView, FIELD - zoom, math.min(dt * 10, 1))
+
+        if recoil.Magnitude > 0.01 or shaking > 0.01 {
+            let kick = recoil * (camera.FieldOfView / FIELD)
+            let wobble = Vector3(math.random() - 0.5, math.random() - 0.5, 0) * shaking / 10
+            camera.CFrame *= CFrame.Angles(math.rad(kick.Z / 8), math.rad(-kick.X / 8), 0) * CFrame(wobble)
+            recoil *= math.max(0, 1 - dt * 12)
+            shaking *= math.max(0, 1 - dt * 8)
+        }
+
+        let character = me.Character ?? return
+
+        if character.Humanoid.Health <= 0 {
+            return
+        }
+
+        let look = camera.CFrame.LookVector
+        let flat = Vector3(look.X, 0, look.Z)
+
+        if flat.Magnitude > 0.01 {
+            let root = character.HumanoidRootPart
+            let facing = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+            root.CFrame = root.CFrame.Lerp(facing, math.min(dt * 20, 1))
+        }
+    }
+}
