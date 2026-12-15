@@ -1,0 +1,190 @@
+use items.{Item, Effect}
+use hero.{Hero, Stack, alive, give, held, unstow, said}
+use scrolls.{Spot, piece_at}
+use rivet.note.{tell}
+
+-- What MessagingService hands a server for each message on a topic.
+struct Heard {
+    Data: string
+    Sent: number
+}
+
+-- Why a player's line can't be written as it is, the original's checks in its order, or nil.
+pub fn unfit(text: string, what: string, longest: int) -> string? {
+    if string.len(text) > longest {
+        return "{what} cannot be longer than {longest} characters."
+    }
+
+    if string.match(text, "[\n\r\t{string.char(11)}{string.char(12)}]") != nil {
+        return "{what} cannot contain whitespace characters."
+    }
+
+    if string.len(text) < 3 {
+        return "{what} must be at least 3 characters long."
+    }
+
+    nil
+}
+
+-- The text as Roblox lets everyone see it, or what went wrong on Roblox's side.
+fn filtered(player: Player, text: string) -> Result[string, string] {
+    let result = try await TextService.FilterStringAsync(text, player.UserId) ?? return Err("no filter result")
+    let shown = try await result.GetNonChatStringForBroadcastAsync()
+
+    if string.match(shown, "#") != nil {
+        return Err("rejected by Roblox filter")
+    }
+
+    Ok(shown)
+}
+
+-- Writes a name or a story on a piece of gear with the Name Tag or the Ink & Quill at `place`,
+-- once Roblox's filter lets everyone see it, and uses the tag or the ink up.
+@limit(per_second: 2)
+pub server remote fn write_on(player: Player, place: int, spot: Spot, text: string) -> bool {
+    let hero = Hero.of(player) ?? return false
+
+    if not alive(player) or place < 1 or place > hero.bag.len() {
+        return false
+    }
+
+    let tool = hero.bag[place].item
+    let piece = piece_at(hero, spot) ?? return false
+
+    let effect = tool.info().effect ?? return false
+
+    let naming = match effect {
+        Rename => true
+        Lore => false
+        _ => return false
+    }
+
+    let what = if naming { "Item name" } else { "Item story" }
+
+    if piece.item.info().slot == nil {
+        tell(player, if naming { "Only equipment can be re-named." } else { "Only equipment can be given a story." })
+        return false
+    }
+
+    if let problem = unfit(text, what, if naming { 30 } else { 40 }) {
+        tell(player, problem)
+        return false
+    }
+
+    let shown = match await filtered(player, text) {
+        Ok(shown) => shown
+        Err(problem) => {
+            tell(player, "{what} {problem}.")
+            return false
+        }
+    }
+
+    var kept = hero.bag.contains(piece)
+
+    for (_, worn) in hero.gear {
+        kept = kept or worn == piece
+    }
+
+    if not kept or not unstow(hero.bag, tool, 1) {
+        return false
+    }
+
+    inscribe(piece, naming, shown)
+    tell(player, if naming { "Item renamed." } else { "Item story applied." })
+    true
+}
+
+fn inscribe(piece: Stack, naming: bool, text: string) {
+    if naming {
+        piece.name = text
+    } else {
+        piece.story = text
+    }
+}
+
+-- Sends a line from the Megaphone at `place` to everyone in every server of the game.
+@limit(per_second: 1)
+pub server remote fn shout(player: Player, place: int, text: string) -> bool {
+    let hero = Hero.of(player) ?? return false
+
+    if not alive(player) or place < 1 or place > hero.bag.len() or hero.bag[place].item != .Megaphone {
+        return false
+    }
+
+    if RunService.IsStudio() {
+        tell(player, "No shouting in testing realms.")
+        return false
+    }
+
+    if let problem = unfit(text, "Shout", 100) {
+        tell(player, problem)
+        return false
+    }
+
+    let shown = match await filtered(player, text) {
+        Ok(shown) => shown
+        Err(problem) => {
+            tell(player, "Shout {problem}.")
+            return false
+        }
+    }
+
+    if not unstow(hero.bag, .Megaphone, 1) {
+        return false
+    }
+
+    match catch await MessagingService.PublishAsync("megaphone", "[{player.Name}'s shout] {shown}") {
+        Ok(_) => {
+            tell(player, "Shout sent!")
+            true
+        }
+        Err(problem) => {
+            give(player, .Megaphone)
+            tell(player, "The shout was lost on the way. Try again soon.")
+            warn("MessagingService error: {problem}")
+            false
+        }
+    }
+}
+
+spawn {
+    let _ = catch await MessagingService.SubscribeAsync("megaphone", |message: Heard| {
+        said.all(message.Data)
+    })
+}
+
+test("a name or a story is three letters at least, has no line break, and fits") {
+    expect(unfit("Excalibur", "Item name", 30) == nil)
+    expect(unfit("ab", "Item name", 30) == "Item name must be at least 3 characters long.")
+    expect(unfit("two\nlines", "Item story", 40) == "Item story cannot contain whitespace characters.")
+    expect(unfit(string.rep("a", 31), "Item name", 30) == "Item name cannot be longer than 30 characters.")
+    expect(unfit(string.rep("a", 100), "Shout", 100) == nil)
+}
+
+test("only gear takes a name, and the tag stays when it doesn't") {
+    let ana = await join("Ana")
+    give(ana, .NameTag)
+    give(ana, .RedApple)
+    expect(not await write_on(ana, 1, .Bag(place: 2), "Crunchy"))
+    expect(not await write_on(ana, 1, .Worn(slot: .Weapon), "No"))
+    expect(held(Hero.of(ana)!.bag, .NameTag) == 1)
+}
+
+test("a name and a story make a piece of its own") {
+    let ana = await join("Ana")
+    let hero = Hero.of(ana)!
+    give(ana, .OakSword, 2)
+    inscribe(hero.bag[1], true, "Old Faithful")
+    inscribe(hero.bag[1], false, "Found by the pond")
+    expect(hero.bag[1].title() == "Old Faithful")
+    expect(hero.bag[2].title() == "Oak Sword")
+    expect(not hero.bag[1].plain())
+    expect(held(hero.bag, .OakSword) == 1)
+}
+
+test("a shout too short is not sent, and the megaphone stays") {
+    let ana = await join("Ana")
+    give(ana, .Megaphone)
+    expect(not await shout(ana, 1, "hi"))
+    expect(held(Hero.of(ana)!.bag, .Megaphone) == 1)
+}

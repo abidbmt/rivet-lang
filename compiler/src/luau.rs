@@ -379,6 +379,20 @@ fn top_locals(text: &str) -> usize {
         .sum()
 }
 
+/// A top-level name `Spill::choose` may move into `rivet_top`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Top {
+    Local(LocalId),
+    Fn(FnId),
+    Remote(FnId),
+}
+
+/// How a top-level name is made: `local x = ...`, or `rivet_top.x = ...` for
+/// one moved into the table.
+fn declare(name: &str) -> &'static str {
+    if name.contains('.') { "" } else { "local " }
+}
+
 /// Where a local moved into a table lives: the block whose table it is, by
 /// its place in `Luau::regions`, and the function of `limits::Report`.
 type Home = (usize, usize);
@@ -392,6 +406,8 @@ type Chain = (TExprId, Vec<(TExprId, BinOp, TExprId)>);
 struct Spill {
     locals: HashSet<LocalId>,
     fns: HashSet<FnId>,
+    /// Remotes whose RemoteEvent, and its limit, live in `rivet_top`.
+    remotes: HashSet<FnId>,
     /// Locals moved into the table of a block written as a function's or a
     /// scope's, by the order the writer reaches it (`Luau::regions`).
     inner: HashMap<LocalId, usize>,
@@ -400,8 +416,14 @@ struct Spill {
 }
 
 impl Spill {
+    /// Whether any top-level name lives in `rivet_top`.
+    fn top(&self) -> bool {
+        !self.locals.is_empty() || !self.fns.is_empty() || !self.remotes.is_empty()
+    }
+
     /// `n` of this side's top-level `let`s, `var`s and functions, those read
-    /// least first, so the names hot code uses stay locals.
+    /// least first, so the names hot code uses stay locals; past those, its
+    /// remotes, each freeing its RemoteEvent's local and those made beside it.
     fn choose(
         p: &Program,
         storage: &Storage,
@@ -419,30 +441,67 @@ impl Spill {
             }
         }
         // (uses, order, which): a later name goes first among equals.
-        let mut all: Vec<(usize, usize, Result<LocalId, FnId>)> = Vec::new();
+        let mut all: Vec<(usize, usize, Top)> = Vec::new();
         for (i, st) in p.body.stmts.iter().enumerate() {
             if !belongs(p, st, side, tests) {
                 continue;
             }
             match st {
                 // A list kept one list per field names its columns after itself.
-                TStmt::Let { local, .. } if !storage.columns.contains_key(local) => {
-                    all.push((uses_local[*local as usize], usize::MAX - i, Ok(*local)))
-                }
+                TStmt::Let { local, .. } if !storage.columns.contains_key(local) => all.push((
+                    uses_local[*local as usize],
+                    usize::MAX - i,
+                    Top::Local(*local),
+                )),
                 TStmt::Fn { f, .. }
                     if p.fns[*f as usize].remote == Remote::No && !p.fns[*f as usize].event =>
                 {
-                    all.push((uses_fn[*f as usize], usize::MAX - i, Err(*f)))
+                    all.push((uses_fn[*f as usize], usize::MAX - i, Top::Fn(*f)))
                 }
                 _ => {}
             }
         }
         all.sort();
+        // Then the remotes, only once every other name has moved: each has a
+        // RemoteEvent on both sides, whichever runs it, and one fired every
+        // frame is named in one place as often as one fired once a round.
+        let mut remotes: Vec<(usize, usize, Top)> = Vec::new();
+        for (f, def) in p.fns.iter().enumerate() {
+            if def.remote != Remote::No && def.product.is_none() {
+                remotes.push((uses_fn[f], usize::MAX - f, Top::Remote(f as FnId)));
+            }
+        }
+        remotes.sort();
+        all.extend(remotes);
         let mut spill = Spill::default();
-        for (_, _, which) in all.into_iter().take(n) {
-            match which {
-                Ok(l) => spill.locals.insert(l),
-                Err(f) => spill.fns.insert(f),
+        let mut freed = 0;
+        // A remote moves only to bring the top under `ROOM`, not the lower
+        // `TOP_LOCALS` the other names aim for: a game that fits keeps every
+        // remote a local.
+        let remotes_need = n.saturating_sub(ROOM.locals as usize - TOP_LOCALS);
+        for (_, _, which) in all {
+            let need = if matches!(which, Top::Remote(_)) {
+                remotes_need
+            } else {
+                n
+            };
+            if freed >= need {
+                break;
+            }
+            freed += match which {
+                Top::Local(l) => {
+                    spill.locals.insert(l);
+                    1
+                }
+                Top::Fn(f) => {
+                    spill.fns.insert(f);
+                    1
+                }
+                Top::Remote(f) => {
+                    spill.remotes.insert(f);
+                    let def = &p.fns[f as usize];
+                    1 + usize::from(def.limit.is_some()) + 3 * usize::from(def.latest)
+                }
             };
         }
         spill
@@ -578,7 +637,11 @@ fn write_with(
     for &f in &remotes {
         let n = format!("remote_{}", program.fns[f as usize].name);
         reserved.insert(n.clone());
-        remote_names[f as usize] = Some(n);
+        remote_names[f as usize] = Some(if spill.remotes.contains(&f) {
+            format!("rivet_top.{n}")
+        } else {
+            n
+        });
     }
     let mut case_consts = HashMap::new();
     for e in &program.exprs {
@@ -812,7 +875,7 @@ fn write_with(
     for_locals.extend(fn_names.iter().cloned());
     let mut names = local_names(program, &for_locals);
     let mut fn_names = fn_names;
-    if !spill.locals.is_empty() || !spill.fns.is_empty() {
+    if spill.top() {
         reserved.insert("rivet_top".to_string());
         for (i, l) in program.locals.iter().enumerate() {
             if let Made::Copy(src) = l.made
@@ -978,7 +1041,7 @@ fn write_with(
         "--!optimize 2"
     });
     w.line(header);
-    if !spill.locals.is_empty() || !spill.fns.is_empty() {
+    if spill.top() {
         // Luau keeps 200 locals at most: the names used least live here.
         w.line("local rivet_top = {}");
     }
@@ -3723,16 +3786,18 @@ impl Writer<'_> {
                 if self.p.fns[f as usize].latest {
                     // Each call goes unreliably; the newest goes again, and
                     // to a player who joins, through a RemoteEvent.
+                    let local = declare(&n);
                     self.line(&format!(
-                        "local {n} = Instance.new(\"UnreliableRemoteEvent\")"
+                        "{local}{n} = Instance.new(\"UnreliableRemoteEvent\")"
                     ));
                     self.line(&format!("{n}.Name = \"{name}\""));
                     self.line(&format!("{n}.Parent = rivet_remotes"));
-                    self.line(&format!("local {n}_sure = Instance.new(\"RemoteEvent\")"));
+                    self.line(&format!("{local}{n}_sure = Instance.new(\"RemoteEvent\")"));
                     self.line(&format!("{n}_sure.Name = \"{name}!\""));
                     self.line(&format!("{n}_sure.Parent = rivet_remotes"));
                 } else {
-                    self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
+                    let local = declare(&n);
+                    self.line(&format!("{local}{n} = Instance.new(\"RemoteEvent\")"));
                     self.line(&format!("{n}.Name = \"{name}\""));
                     self.line(&format!("{n}.Parent = rivet_remotes"));
                 }
@@ -3775,7 +3840,8 @@ impl Writer<'_> {
                 self.lines(crate::runtime::LATEST);
             }
             for n in latest {
-                self.line(&format!("local {n}_latest = rivet_latest({n}, {n}_sure)"));
+                let local = declare(&n);
+                self.line(&format!("{local}{n}_latest = rivet_latest({n}, {n}_sure)"));
             }
             let mut limited: Vec<(String, f64)> = remotes
                 .iter()
@@ -3791,7 +3857,8 @@ impl Writer<'_> {
             }
             for (n, per_second) in limited {
                 self.line(&format!(
-                    "local {n}_limit = rivet_limit({})",
+                    "{}{n}_limit = rivet_limit({})",
+                    declare(&n),
                     number(per_second)
                 ));
             }
@@ -3802,12 +3869,13 @@ impl Writer<'_> {
             for &f in remotes {
                 let n = self.remote_names[f as usize].clone().unwrap();
                 let name = &self.p.fns[f as usize].name;
+                let local = declare(&n);
                 self.line(&format!(
-                    "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
+                    "{local}{n} = rivet_remotes:WaitForChild(\"{name}\")"
                 ));
                 if self.p.fns[f as usize].latest {
                     self.line(&format!(
-                        "local {n}_sure = rivet_remotes:WaitForChild(\"{name}!\")"
+                        "{local}{n}_sure = rivet_remotes:WaitForChild(\"{name}!\")"
                     ));
                 }
             }
@@ -7595,7 +7663,8 @@ impl Writer<'_> {
                     // A call older than the last that ran is dropped, from
                     // either remote.
                     self.line(&format!(
-                        "local {remote}_heard = rivet_thread({started}, rivet_newest(function(...)"
+                        "{}{remote}_heard = rivet_thread({started}, rivet_newest(function(...)",
+                        declare(&remote)
                     ));
                     self.indent += 1;
                     self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));

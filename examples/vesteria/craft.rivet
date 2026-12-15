@@ -1,0 +1,56 @@
+use items.{Item}
+use hero.{Hero, Stack, stow, unstow, fits}
+use rivet.note.{tell}
+
+-- Every item made from others, in the order items are listed.
+pub fn craftable() -> [Item] {
+    Item.cases.filter(|item| item.info().recipe.len() != 0)
+}
+
+fn parts_of(item: Item) -> [Stack] {
+    let parts: [Stack] = []
+
+    for (part, count) in item.info().recipe {
+        parts.push(Stack(item: part, count: count))
+    }
+
+    parts
+}
+
+-- Makes one of an item from its recipe, taking what it needs from the bag: all or nothing.
+@limit(per_second: 4)
+pub server remote fn craft(player: Player, item: Item) -> bool {
+    let hero = Hero.of(player) ?? return false
+    let parts = parts_of(item)
+
+    if parts.len() == 0 {
+        return false
+    }
+
+    if not fits(hero.bag, parts, [Stack(item: item)]) {
+        tell(player, "You lack what it takes, or room for it")
+        return false
+    }
+
+    for part in parts {
+        unstow(hero.bag, part.item, part.count)
+    }
+
+    stow(hero.bag, item, 1)
+    true
+}
+
+test("crafting takes the recipe from the bag and gives the item") {
+    let ana = await join("Ana")
+    let hero = Hero.of(ana)!
+    stow(hero.bag, .OakWood, 25)
+    stow(hero.bag, .Stone, 20)
+    expect(await craft(ana, .StoneAxe))
+    expect(hero.bag.len() == 2)
+    expect(hero.bag[1].item == .OakWood)
+    expect(hero.bag[1].count == 5)
+    expect(hero.bag[2].item == .StoneAxe)
+    expect(not await craft(ana, .StoneAxe))
+    expect(not await craft(ana, .Fish))
+    expect(craftable().len() == 8)
+}

@@ -1,0 +1,164 @@
+use items.{Item}
+use hero.{Vitals}
+use loot.{drop_loot}
+
+let dice = Random.new()
+
+-- A tree or a rock to chop or mine. The original reads each one's numbers from its place files,
+-- never released: these are set here.
+pub enum Source {
+    Oak
+    Rock
+    CopperRock
+
+    fn info(self) -> SourceInfo {
+        match self {
+            Oak => SourceInfo(name: "Oak Tree", item: .OakWood, mined: false, toughness: 6, harvests: 3, regrow: 60)
+            Rock => SourceInfo(name: "Rock", item: .Stone, mined: true, toughness: 6, harvests: 3, regrow: 60)
+            CopperRock => SourceInfo(name: "Copper Rock", item: .CopperOre, mined: true, toughness: 12, harvests: 3, regrow: 120)
+        }
+    }
+}
+
+struct SourceInfo {
+    name: string
+    item: Item
+    mined: bool
+    toughness: number
+    harvests: int
+    regrow: number
+}
+
+-- A tree or rock in the world: what it is, the harvests it has left, and what is left of the next.
+pub tag struct Node: Part {
+    source: Source = .Oak
+    left: int = 3
+    toughness: number = 6
+}
+
+let owners: [Node: Set[Player]] = [:]
+
+fn regrow(node: Node) {
+    let info = node.source.info()
+    node.left = info.harvests
+    node.toughness = info.toughness
+    owners.remove(node)
+
+    for part in node.GetDescendants() {
+        if let piece = part as? BasePart {
+            piece.Transparency = 0
+            piece.CanCollide = true
+        }
+    }
+
+    node.Transparency = 0
+    node.CanCollide = true
+}
+
+fn deplete(node: Node) {
+    for part in node.GetDescendants() {
+        if let piece = part as? BasePart {
+            piece.Transparency = 1
+            piece.CanCollide = false
+        }
+    }
+
+    node.Transparency = 1
+    node.CanCollide = false
+
+    after(node.source.info().regrow) {
+        regrow(node)
+    }
+}
+
+-- One blow on a tree or rock, as hard as the hero's woodcutting or mining. Each time its toughness
+-- runs out it drops its item for everyone who hit it; after its last harvest it goes for a while.
+pub fn harvest(player: Player, node: Node) {
+    let vitals = Vitals.of(player) ?? return
+    let info = node.source.info()
+
+    if node.left <= 0 {
+        return
+    }
+
+    let power = if info.mined { vitals.stats.mining } else { vitals.stats.woodcutting }
+    node.toughness = math.max(node.toughness - power, 0)
+
+    if owners[node] == nil {
+        owners[node] = Set([])
+    }
+
+    let hitters = owners[node] ?? return
+    hitters.add(player)
+
+    if node.toughness > 0 {
+        return
+    }
+
+    node.left -= 1
+    node.toughness = info.toughness
+    let given: [Player] = []
+
+    for hitter in hitters {
+        if hitter.Parent != nil {
+            given.push(hitter)
+        }
+    }
+
+    let fling = Vector3(
+        (dice.NextNumber() - 0.5) * 10,
+        (2 + dice.NextNumber()) * 25,
+        (dice.NextNumber() - 0.5) * 10,
+    )
+
+    drop_loot(info.item, 1, node.Position + Vector3(0, node.Size.Y / 2 + 0.5, 0), given, fling)
+
+    if node.left == 0 {
+        deplete(node)
+    }
+}
+
+test("a tree gives wood each time its toughness runs out, then goes and grows back") {
+    let ana = await join("Ana")
+
+    let tree = Node.add(
+        Part(Size: Vector3(3, 12, 3), CFrame: CFrame(6, 6, 0), Anchored: true, Parent: workspace),
+        source: .Oak,
+    )
+
+    for _ in 1..5 {
+        harvest(ana, tree)
+    }
+
+    expect(tree.left == 3)
+    expect(tree.toughness == 1)
+    harvest(ana, tree)
+    expect(tree.left == 2)
+    expect(tree.toughness == 6)
+
+    for _ in 1..12 {
+        harvest(ana, tree)
+    }
+
+    expect(tree.left == 0)
+    expect(tree.Transparency == 1)
+    harvest(ana, tree)
+    expect(tree.left == 0)
+    await task.wait(61)
+    expect(tree.left == 3)
+    expect(tree.Transparency == 0)
+}
+
+test("an axe chops harder") {
+    let ana = await join("Ana")
+    Vitals.of(ana)!.stats.woodcutting = 3
+
+    let tree = Node.add(
+        Part(Size: Vector3(3, 12, 3), CFrame: CFrame(6, 6, 0), Anchored: true, Parent: workspace),
+        source: .Oak,
+    )
+
+    harvest(ana, tree)
+    harvest(ana, tree)
+    expect(tree.left == 2)
+}

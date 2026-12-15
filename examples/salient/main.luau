@@ -1407,36 +1407,36 @@ remote_tracers.Parent = rivet_remotes
 local remote_hit_mark = Instance.new("RemoteEvent")
 remote_hit_mark.Name = "hit_mark"
 remote_hit_mark.Parent = rivet_remotes
-local remote_hurt_you = Instance.new("RemoteEvent")
-remote_hurt_you.Name = "hurt_you"
-remote_hurt_you.Parent = rivet_remotes
-local remote_switch_side = Instance.new("RemoteEvent")
-remote_switch_side.Name = "switch_side"
-remote_switch_side.Parent = rivet_remotes
+rivet_top.remote_hurt_you = Instance.new("RemoteEvent")
+rivet_top.remote_hurt_you.Name = "hurt_you"
+rivet_top.remote_hurt_you.Parent = rivet_remotes
+rivet_top.remote_switch_side = Instance.new("RemoteEvent")
+rivet_top.remote_switch_side.Name = "switch_side"
+rivet_top.remote_switch_side.Parent = rivet_remotes
 local remote_deploy = Instance.new("RemoteEvent")
 remote_deploy.Name = "deploy"
 remote_deploy.Parent = rivet_remotes
-local remote_hold_back = Instance.new("RemoteEvent")
-remote_hold_back.Name = "hold_back"
-remote_hold_back.Parent = rivet_remotes
-local remote_synced_points = Instance.new("RemoteEvent")
-remote_synced_points.Name = "synced_points"
-remote_synced_points.Parent = rivet_remotes
-local remote_synced_north_tickets = Instance.new("RemoteEvent")
-remote_synced_north_tickets.Name = "synced_north_tickets"
-remote_synced_north_tickets.Parent = rivet_remotes
-local remote_synced_south_tickets = Instance.new("RemoteEvent")
-remote_synced_south_tickets.Name = "synced_south_tickets"
-remote_synced_south_tickets.Parent = rivet_remotes
-local remote_synced_ends = Instance.new("RemoteEvent")
-remote_synced_ends.Name = "synced_ends"
-remote_synced_ends.Parent = rivet_remotes
-local remote_synced_result = Instance.new("RemoteEvent")
-remote_synced_result.Name = "synced_result"
-remote_synced_result.Parent = rivet_remotes
-local remote_synced_next_wave = Instance.new("RemoteEvent")
-remote_synced_next_wave.Name = "synced_next_wave"
-remote_synced_next_wave.Parent = rivet_remotes
+rivet_top.remote_hold_back = Instance.new("RemoteEvent")
+rivet_top.remote_hold_back.Name = "hold_back"
+rivet_top.remote_hold_back.Parent = rivet_remotes
+rivet_top.remote_synced_points = Instance.new("RemoteEvent")
+rivet_top.remote_synced_points.Name = "synced_points"
+rivet_top.remote_synced_points.Parent = rivet_remotes
+rivet_top.remote_synced_north_tickets = Instance.new("RemoteEvent")
+rivet_top.remote_synced_north_tickets.Name = "synced_north_tickets"
+rivet_top.remote_synced_north_tickets.Parent = rivet_remotes
+rivet_top.remote_synced_south_tickets = Instance.new("RemoteEvent")
+rivet_top.remote_synced_south_tickets.Name = "synced_south_tickets"
+rivet_top.remote_synced_south_tickets.Parent = rivet_remotes
+rivet_top.remote_synced_ends = Instance.new("RemoteEvent")
+rivet_top.remote_synced_ends.Name = "synced_ends"
+rivet_top.remote_synced_ends.Parent = rivet_remotes
+rivet_top.remote_synced_result = Instance.new("RemoteEvent")
+rivet_top.remote_synced_result.Name = "synced_result"
+rivet_top.remote_synced_result.Parent = rivet_remotes
+rivet_top.remote_synced_next_wave = Instance.new("RemoteEvent")
+rivet_top.remote_synced_next_wave.Name = "synced_next_wave"
+rivet_top.remote_synced_next_wave.Parent = rivet_remotes
 local remote_input_Act_work = Instance.new("RemoteEvent")
 remote_input_Act_work.Name = "input Act.work"
 remote_input_Act_work.Parent = rivet_remotes
@@ -1562,9 +1562,9 @@ local remote_mark_map_limit = rivet_limit(2)
 local remote_give_up_limit = rivet_limit(1)
 local remote_fire_limit = rivet_limit(15)
 local remote_reload_limit = rivet_limit(2)
-local remote_switch_side_limit = rivet_limit(1)
+rivet_top.remote_switch_side_limit = rivet_limit(1)
 local remote_deploy_limit = rivet_limit(4)
-local remote_hold_back_limit = rivet_limit(4)
+rivet_top.remote_hold_back_limit = rivet_limit(4)
 local remote_input_Act_ride_limit = rivet_limit(2)
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
@@ -5856,15 +5856,15 @@ end
 end
 
 rivet_top.points = {}
-rivet_syncs[1] = rivet_sync(function() return rivet_top.points end, function(v) remote_synced_points:FireAllClients(rivet_pack.synced_points(v)) end, function(p, v) remote_synced_points:FireClient(p, rivet_pack.synced_points(v)) end)
+rivet_syncs[1] = rivet_sync(function() return rivet_top.points end, function(v) rivet_top.remote_synced_points:FireAllClients(rivet_pack.synced_points(v)) end, function(p, v) rivet_top.remote_synced_points:FireClient(p, rivet_pack.synced_points(v)) end)
 rivet_top.north_tickets = 250
-rivet_syncs[2] = rivet_sync(function() return rivet_top.north_tickets end, function(v) remote_synced_north_tickets:FireAllClients(rivet_pack.synced_north_tickets(v)) end, function(p, v) remote_synced_north_tickets:FireClient(p, rivet_pack.synced_north_tickets(v)) end)
+rivet_syncs[2] = rivet_sync(function() return rivet_top.north_tickets end, function(v) rivet_top.remote_synced_north_tickets:FireAllClients(rivet_pack.synced_north_tickets(v)) end, function(p, v) rivet_top.remote_synced_north_tickets:FireClient(p, rivet_pack.synced_north_tickets(v)) end)
 rivet_top.south_tickets = 250
-rivet_syncs[3] = rivet_sync(function() return rivet_top.south_tickets end, function(v) remote_synced_south_tickets:FireAllClients(rivet_pack.synced_south_tickets(v)) end, function(p, v) remote_synced_south_tickets:FireClient(p, rivet_pack.synced_south_tickets(v)) end)
+rivet_syncs[3] = rivet_sync(function() return rivet_top.south_tickets end, function(v) rivet_top.remote_synced_south_tickets:FireAllClients(rivet_pack.synced_south_tickets(v)) end, function(p, v) rivet_top.remote_synced_south_tickets:FireClient(p, rivet_pack.synced_south_tickets(v)) end)
 rivet_top.ends = workspace:GetServerTimeNow() + 2400
-rivet_syncs[4] = rivet_sync(function() return rivet_top.ends end, function(v) remote_synced_ends:FireAllClients(v) end, function(p, v) remote_synced_ends:FireClient(p, v) end)
+rivet_syncs[4] = rivet_sync(function() return rivet_top.ends end, function(v) rivet_top.remote_synced_ends:FireAllClients(v) end, function(p, v) rivet_top.remote_synced_ends:FireClient(p, v) end)
 rivet_top.result = Outcome_Going
-rivet_syncs[5] = rivet_sync(function() return rivet_top.result end, function(v) remote_synced_result:FireAllClients(rivet_pack.synced_result(v)) end, function(p, v) remote_synced_result:FireClient(p, rivet_pack.synced_result(v)) end)
+rivet_syncs[5] = rivet_sync(function() return rivet_top.result end, function(v) rivet_top.remote_synced_result:FireAllClients(rivet_pack.synced_result(v)) end, function(p, v) rivet_top.remote_synced_result:FireClient(p, rivet_pack.synced_result(v)) end)
 
 @native function rivet_top.in_point(i: number, side: number)
 	local _144 = rivet_top.bodies_near(rivet_top.point_at(i), 60)
@@ -6383,7 +6383,7 @@ rivet_top.behind_ = 0
 			local _163 = buffer.create(1)
 			buffer.writeu8(_163, 0, zone)
 			remote_hit_mark:FireClient(by, _163)
-			remote_hurt_you:FireClient(victim, at)
+			rivet_top.remote_hurt_you:FireClient(victim, at)
 		end
 
 		return
@@ -6837,8 +6837,8 @@ local function switch_side(player)
 	rivet_top.to_deploy(player)
 end
 
-remote_switch_side.OnServerEvent:Connect(rivet_thread("remote `switch_side`", function(player)
-	if not remote_switch_side_limit(player) then
+rivet_top.remote_switch_side.OnServerEvent:Connect(rivet_thread("remote `switch_side`", function(player)
+	if not rivet_top.remote_switch_side_limit(player) then
 		return
 	end
 
@@ -6849,7 +6849,7 @@ end, true, nil, 14))
 
 rivet_said[14] = {"switch_side", false}
 rivet_top.next_wave = workspace:GetServerTimeNow()
-rivet_syncs[6] = rivet_sync(function() return rivet_top.next_wave end, function(v) remote_synced_next_wave:FireAllClients(v) end, function(p, v) remote_synced_next_wave:FireClient(p, v) end)
+rivet_syncs[6] = rivet_sync(function() return rivet_top.next_wave end, function(v) rivet_top.remote_synced_next_wave:FireAllClients(v) end, function(p, v) rivet_top.remote_synced_next_wave:FireClient(p, v) end)
 
 @native function rivet_top.spot_for(soldier: {any}, dice: Random)
 	local _180 = soldier.spawn
@@ -6999,8 +6999,8 @@ local function hold_back(player)
 	end
 end
 
-remote_hold_back.OnServerEvent:Connect(rivet_thread("remote `hold_back`", function(player)
-	if not remote_hold_back_limit(player) then
+rivet_top.remote_hold_back.OnServerEvent:Connect(rivet_thread("remote `hold_back`", function(player)
+	if not rivet_top.remote_hold_back_limit(player) then
 		return
 	end
 

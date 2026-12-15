@@ -1,8 +1,14 @@
 use items.{Item, Slot, Stat}
-use hero.{Hero, Vitals, Stack, BAG_SIZE, raise, equip, unequip, use_item, drop_item, go_home}
+use hero.{Hero, Vitals, Stack, BAG_SIZE, held, raise, equip, unequip, use_item, drop_item, go_home}
 use levels.{exp_to_next_level}
 use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
+use craft.{craft, craftable}
+use scrolls.{Spot, read_scroll}
+use writing.{write_on, shout}
+use chests.{Chest, open_chest}
+use party.{Partying, invite, join_party, turn_down, leave_party, kick}
+use trade.{Dealing, Offer, ask_trade, accept_trade, turn_down_trade, put_up, take_down, put_up_gold, set_ready, cancel_trade}
 use rivet.note.{note}
 use rivet.text.{grouped}
 
@@ -16,6 +22,7 @@ let EXP = Color3.fromRGB(240, 200, 60)
 let GOLD = Color3.fromRGB(255, 210, 60)
 let STAMINA = Color3.fromRGB(46, 153, 46)
 let TIRED = Color3.fromRGB(255, 255, 127)
+let LIT = Color3.fromRGB(112, 241, 255)
 
 client input struct Menus {
     @keys(.B, .ButtonY, touch: "Bag")
@@ -23,6 +30,9 @@ client input struct Menus {
 
     @keys(.C, .ButtonX, touch: "Stats")
     stats: bool
+
+    @keys(.V, .DPadUp, touch: "Craft")
+    craft: bool
 }
 
 client var health: number = 0
@@ -30,7 +40,12 @@ client var max_health: number = 1
 client var bag_open = false
 client var stats_open = false
 client var picked: int? = nil
+client var reading: int? = nil
+client var prompt = ""
+client var prompt_place = 0
+client var prompt_spot: Spot? = nil
 client var shop_open = false
+client var craft_open = false
 
 client fn bar(color: Color3, filled: number, text: string, y: int) -> Frame {
     Frame(
@@ -105,6 +120,19 @@ client fn stack_text(stack: Stack) -> string {
     if stack.count > 1 { "{stack.count}" } else { "" }
 }
 
+-- A piece's scrolls that took, as the original's stars: one to three, then one with the count.
+client fn stars(stack: Stack) -> string {
+    let took = stack.scrolls.len()
+
+    match took {
+        0 => ""
+        1 => "★"
+        2 => "★★"
+        3 => "★★★"
+        _ => "★{took}"
+    }
+}
+
 client fn cell(stack: Stack, place: int) -> ImageButton {
     let info = stack.item.info()
 
@@ -127,9 +155,26 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
             TextScaled: true,
             TextXAlignment: .Right,
         )
+
+        TextLabel(
+            Position: UDim2(0, 3, 0, 1),
+            Size: UDim2(0, 40, 0, 14),
+            BackgroundTransparency: 1,
+            Text: stars(stack),
+            TextColor3: LIT,
+            TextStrokeTransparency: 0.3,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
     }
 
     on button.Activated {
+        if reading != nil {
+            await chosen(.Bag(place: place))
+            return
+        }
+
         picked = if picked == place { nil } else { place }
     }
 
@@ -137,25 +182,99 @@ client fn cell(stack: Stack, place: int) -> ImageButton {
 }
 
 client fn worn(slot: Slot) -> TextButton {
-    let item = Hero.mine.gear[slot]
+    let piece = Hero.mine.gear[slot]
+    let name = if let worn = piece { "{worn.title()} {stars(worn)}" } else { "nothing" }
 
     let button = TextButton(
         Size: UDim2(1, 0, 0, 26),
         BackgroundColor3: PANEL,
-        Text: "{slot}: {item?.info().name ?? "nothing"}",
-        TextColor3: if item == nil { DIM } else { LIGHT },
+        Text: "{slot}: {name}",
+        TextColor3: if piece == nil { DIM } else { LIGHT },
         Font: .SourceSans,
         TextScaled: true,
         TextXAlignment: .Left,
     )
 
     on button.Activated {
-        if item != nil {
+        if reading != nil {
+            await chosen(.Worn(slot: slot))
+        } else if piece != nil {
             unequip(slot)
         }
     }
 
     button
+}
+
+-- The piece a scroll, a name tag or ink was picked for: a scroll is read at once, and the others
+-- ask for the words first.
+client fn chosen(spot: Spot) {
+    let place = reading ?? return
+    reading = nil
+
+    if place > Hero.mine.bag.len() {
+        return
+    }
+
+    let effect = Hero.mine.bag[place].item.info().effect ?? return
+
+    if effect.scroll() {
+        await read_scroll(place, spot)
+        return
+    }
+
+    prompt_place = place
+    prompt_spot = spot
+    prompt = if effect == .Rename { "Name your item..." } else { "Write your item's lore..." }
+}
+
+client fn prompt_window() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0),
+        Position: UDim2(0.5, 0, 0, 110),
+        Size: UDim2(0, 380, 0, 96),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.1,
+        Visible: prompt != "",
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        let box = TextBox(
+            Position: UDim2(0, 10, 0, 8),
+            Size: UDim2(1, -20, 0, 40),
+            BackgroundColor3: Color3.fromRGB(24, 20, 30),
+            PlaceholderText: prompt,
+            Text: "",
+            TextColor3: LIGHT,
+            PlaceholderColor3: DIM,
+            ClearTextOnFocus: false,
+            Font: .SourceSans,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        let send = small_button("Send", 0.1, 120)
+        let cancel = small_button("Cancel", 0.55, 120)
+
+        on send.Activated {
+            let text = box.Text
+            let spot = prompt_spot
+            prompt = ""
+            box.Text = ""
+
+            if let piece = spot {
+                await write_on(prompt_place, piece, text)
+            } else {
+                await shout(prompt_place, text)
+            }
+        }
+
+        on cancel.Activated {
+            prompt = ""
+            box.Text = ""
+        }
+    }
 }
 
 client fn picked_stack() -> Stack? {
@@ -168,11 +287,28 @@ client fn picked_stack() -> Stack? {
     Hero.mine.bag[place]
 }
 
+client fn about_text() -> string {
+    if reading != nil {
+        return "Pick a piece of gear for it"
+    }
+
+    let stack = picked_stack() ?? return ""
+    let about = stack.item.info().about
+
+    if stack.story != "" { "{stack.title()}: \"{stack.story}\"" } else { about }
+}
+
 client fn action_text(stack: Stack?) -> string {
     let info = stack?.item.info() ?? return ""
 
     if info.slot != nil {
         "Wear"
+    } else if info.effect?.scroll() ?? false {
+        "Read"
+    } else if info.effect == .Rename or info.effect == .Lore {
+        "Write"
+    } else if info.effect == .Megaphone {
+        "Shout"
     } else if info.effect?.usable() ?? false {
         "Use"
     } else {
@@ -183,7 +319,9 @@ client fn action_text(stack: Stack?) -> string {
 client fn drop_text(stack: Stack?) -> string {
     let held = stack ?? return ""
 
-    if shop_open {
+    if Dealing.mine.with_name != "" {
+        "Offer"
+    } else if shop_open {
         "Sell for {grouped(held.item.info().sell * held.count)}"
     } else {
         "Drop"
@@ -237,7 +375,7 @@ client fn bag_window() -> Frame {
             Position: UDim2(0, 0, 0, 446),
             Size: UDim2(1, 0, 0, 22),
             BackgroundTransparency: 1,
-            Text: picked_stack()?.item.info().about ?? "",
+            Text: about_text(),
             TextColor3: DIM,
             Font: .SourceSans,
             TextScaled: true,
@@ -272,6 +410,14 @@ client fn bag_window() -> Frame {
             if info.slot != nil {
                 equip(place)
                 picked = nil
+            } else if info.effect == .Megaphone {
+                prompt_place = place
+                prompt_spot = nil
+                prompt = "Enter shout message..."
+                picked = nil
+            } else if (info.effect?.scroll() ?? false) or info.effect == .Rename or info.effect == .Lore {
+                reading = place
+                picked = nil
             } else {
                 use_item(place)
             }
@@ -282,7 +428,9 @@ client fn bag_window() -> Frame {
             let stack = picked_stack() ?? return
             picked = nil
 
-            if shop_open {
+            if Dealing.mine.with_name != "" {
+                put_up(place, stack.count)
+            } else if shop_open {
                 await sell(place, stack.count)
             } else {
                 drop_item(place)
@@ -549,6 +697,340 @@ client fn shop_window() -> Frame {
     }
 }
 
+client fn small_button(text: string, x: number, width: int) -> TextButton {
+    TextButton(
+        Position: UDim2(x, 0, 1, -34),
+        Size: UDim2(0, width, 0, 30),
+        BackgroundColor3: EDGE,
+        Text: text,
+        TextColor3: LIGHT,
+        Font: .SourceSansBold,
+        TextScaled: true,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+    }
+}
+
+-- A question from another player, with a yes and a no.
+client fn asking(text: string, shown: bool, yes: fn(), no: fn()) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0),
+        Position: UDim2(0.5, 0, 0, 110),
+        Size: UDim2(0, 360, 0, 84),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.1,
+        Visible: shown,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        TextLabel(
+            Position: UDim2(0, 10, 0, 6),
+            Size: UDim2(1, -20, 0, 34),
+            BackgroundTransparency: 1,
+            Text: text,
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        let accept = small_button("Accept", 0.1, 120)
+        let decline = small_button("Decline", 0.55, 120)
+
+        on accept.Activated {
+            yes()
+        }
+
+        on decline.Activated {
+            no()
+        }
+    }
+}
+
+client fn member_row(name: string, id: int, leader: int) -> Frame {
+    let me = Players.LocalPlayer?.UserId ?? 0
+
+    Frame(Size: UDim2(1, 0, 0, 24), BackgroundTransparency: 1) {
+        TextLabel(
+            Size: UDim2(1, -30, 1, 0),
+            BackgroundTransparency: 1,
+            Text: if id == leader { "{name} (leader)" } else { name },
+            TextColor3: if id == me { GOLD } else { LIGHT },
+            TextStrokeTransparency: 0.5,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let out = TextButton(
+            Position: UDim2(1, -26, 0, 0),
+            Size: UDim2(0, 26, 1, 0),
+            BackgroundColor3: EDGE,
+            Text: "x",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            Visible: leader == me and id != me,
+        )
+
+        on out.Activated {
+            kick(Players.playing.find(|one| one.UserId == id) ?? return)
+        }
+    }
+}
+
+client fn party_window() -> Frame {
+    let partying = Partying.mine
+    let members = partying.names
+
+    Frame(
+        Position: UDim2(0, 16, 0, 80),
+        Size: UDim2(0, 200, 0, 40 + members.len() * 26),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.3,
+        Visible: members.len() > 0,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+        UIPadding(PaddingTop: UDim(0, 6), PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+
+        Frame(Size: UDim2(1, 0, 1, -40), BackgroundTransparency: 1) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            for (i, name) in members.enumerate() {
+                member_row(name, partying.ids[i], partying.ids[1])
+            }
+        }
+
+        let leave = small_button("Leave party", 0, 184)
+
+        on leave.Activated {
+            leave_party()
+        }
+    }
+}
+
+client fn offer_lines(offer: Offer, mine: bool) -> ScrollingFrame {
+    ScrollingFrame(
+        Position: UDim2(0, 0, 0, 30),
+        Size: UDim2(1, 0, 1, -100),
+        BackgroundTransparency: 1,
+        AutomaticCanvasSize: .Y,
+        CanvasSize: UDim2(0, 0, 0, 0),
+    ) {
+        UIListLayout(Padding: UDim(0, 2))
+
+        for (index, stack) in offer.stacks.enumerate() {
+            let line = TextButton(
+                Size: UDim2(1, 0, 0, 24),
+                BackgroundColor3: PANEL,
+                Text: "{stack.item.info().name} x{stack.count}",
+                TextColor3: LIGHT,
+                Font: .SourceSans,
+                TextScaled: true,
+                TextXAlignment: .Left,
+                AutoButtonColor: mine,
+            )
+
+            on line.Activated {
+                if mine {
+                    take_down(index)
+                }
+            }
+        }
+    }
+}
+
+client fn offer_side(title: string, offer: Offer, mine: bool, x: number) -> Frame {
+    Frame(
+        Position: UDim2(x, 0, 0, 34),
+        Size: UDim2(0.48, 0, 1, -84),
+        BackgroundTransparency: 1,
+    ) {
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: if offer.ready { "{title} (ready)" } else { title },
+            TextColor3: if offer.ready { STAMINA } else { LIGHT },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        offer_lines(offer, mine)
+
+        let gold = TextBox(
+            Position: UDim2(0, 0, 1, -62),
+            Size: UDim2(1, 0, 0, 28),
+            BackgroundColor3: PANEL,
+            Text: "{offer.gold}",
+            PlaceholderText: "gold",
+            TextColor3: GOLD,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextEditable: mine,
+            ClearTextOnFocus: false,
+        )
+
+        on gold.FocusLost {
+            if mine {
+                put_up_gold(int.parse(gold.Text) ?? 0)
+            }
+        }
+    }
+}
+
+client fn trade_window() -> Frame {
+    let dealing = Dealing.mine
+    let them = dealing.with_name
+
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0, 16, 0.5, -40),
+        Size: UDim2(0, 420, 0, 400),
+        BackgroundColor3: Color3.fromRGB(24, 20, 30),
+        BackgroundTransparency: 0.1,
+        Visible: them != "",
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+        UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: if dealing.counting { "Both ready: trading in a few seconds" } else { "Trading with {them}" },
+            TextColor3: if dealing.counting { STAMINA } else { LIGHT },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        offer_side("You", dealing.mine, true, 0)
+        offer_side(them, dealing.theirs, false, 0.52)
+
+        let ready = small_button(if dealing.mine.ready { "Not ready" } else { "Ready" }, 0, 190)
+        let cancel = small_button("Cancel", 0.52, 190)
+
+        on ready.Activated {
+            set_ready(not Dealing.mine.mine.ready)
+        }
+
+        on cancel.Activated {
+            cancel_trade()
+        }
+    }
+}
+
+client fn recipe_texts() -> [Item: string] {
+    let texts: [Item: string] = [:]
+
+    for item in craftable() {
+        let parts: [string] = []
+
+        for (part, count) in item.info().recipe {
+            parts.push("{count} {part.info().name}")
+        }
+
+        texts[item] = parts.join(", ")
+    }
+
+    texts
+}
+
+client let recipes = recipe_texts()
+
+client fn can_make(item: Item) -> bool {
+    for (part, count) in item.info().recipe {
+        if held(Hero.mine.bag, part) < count {
+            return false
+        }
+    }
+
+    true
+}
+
+client fn recipe_row(item: Item) -> Frame {
+    let info = item.info()
+    let ready = can_make(item)
+
+    Frame(Size: UDim2(1, 0, 0, 48), BackgroundColor3: PANEL, BorderSizePixel: 0) {
+        UICorner(CornerRadius: UDim(0, 6))
+        ImageLabel(Size: UDim2(0, 48, 0, 48), BackgroundTransparency: 1, Image: info.icon)
+
+        TextLabel(
+            Position: UDim2(0, 54, 0, 2),
+            Size: UDim2(1, -140, 0, 22),
+            BackgroundTransparency: 1,
+            Text: info.name,
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        TextLabel(
+            Position: UDim2(0, 54, 0, 24),
+            Size: UDim2(1, -140, 0, 20),
+            BackgroundTransparency: 1,
+            Text: recipes[item] ?? "",
+            TextColor3: if ready { GOLD } else { DIM },
+            Font: .SourceSans,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let making = TextButton(
+            AnchorPoint: Vector2(1, 0.5),
+            Position: UDim2(1, -6, 0.5, 0),
+            Size: UDim2(0, 76, 0, 32),
+            BackgroundColor3: if ready { EDGE } else { PANEL },
+            Text: "Craft",
+            TextColor3: if ready { LIGHT } else { DIM },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        on making.Activated {
+            await craft(item)
+        }
+    }
+}
+
+client fn craft_window() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0, 16, 0.5, -40),
+        Size: UDim2(0, 360, 0, 460),
+        BackgroundColor3: Color3.fromRGB(24, 20, 30),
+        BackgroundTransparency: 0.1,
+        Visible: craft_open,
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+        UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: "Crafting",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        ScrollingFrame(
+            Position: UDim2(0, 0, 0, 34),
+            Size: UDim2(1, 0, 1, -44),
+            BackgroundTransparency: 1,
+            AutomaticCanvasSize: .Y,
+            CanvasSize: UDim2(0, 0, 0, 0),
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+
+            for item in craftable() {
+                recipe_row(item)
+            }
+        }
+    }
+}
+
 client fn fallen_window() -> Frame {
     Frame(
         Size: UDim2(1, 0, 1, 0),
@@ -598,6 +1080,28 @@ client {
     on Menus.stats.Pressed {
         stats_open = not stats_open
         shop_open = false
+        craft_open = false
+    }
+
+    on Menus.craft.Pressed {
+        craft_open = not craft_open
+        stats_open = false
+        shop_open = false
+    }
+
+    on Chest.added |chest| {
+        let prompt = ProximityPrompt(
+            ActionText: "Open",
+            ObjectText: "Chest",
+            MaxActivationDistance: 10,
+            HoldDuration: 0.5,
+            RequiresLineOfSight: false,
+            Parent: chest,
+        )
+
+        on prompt.Triggered {
+            await open_chest(chest)
+        }
     }
 
     on Keeper.added |keeper| {
@@ -644,6 +1148,45 @@ client {
         }
     }
 
+    -- Another player's body offers a party and a trade.
+    on Players.spawned |player, character, life| {
+        if player == me {
+            return
+        }
+
+        let root = character.HumanoidRootPart
+
+        let asking_party = ProximityPrompt(
+            ActionText: "Invite to party",
+            ObjectText: player.Name,
+            MaxActivationDistance: 12,
+            HoldDuration: 0,
+            RequiresLineOfSight: false,
+            Parent: root,
+        ) until life
+
+        let asking_trade = ProximityPrompt(
+            ActionText: "Trade",
+            ObjectText: player.Name,
+            KeyboardKeyCode: .F,
+            GamepadKeyCode: .ButtonB,
+            UIOffset: Vector2(0, 80),
+            MaxActivationDistance: 12,
+            HoldDuration: 0,
+            RequiresLineOfSight: false,
+            Parent: root,
+        ) until life
+
+        on asking_party.Triggered {
+            invite(player)
+        }
+
+        on asking_trade.Triggered {
+            ask_trade(player)
+            bag_open = true
+        }
+    }
+
     ScreenGui(Name: "Vesteria", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         hud()
         skill_bar()
@@ -651,6 +1194,28 @@ client {
         bag_window()
         stats_window()
         shop_window()
+        craft_window()
+        party_window()
+        trade_window()
+        prompt_window()
+
+        asking(
+            "{Partying.mine.invite_from} invites you to their party",
+            Partying.mine.invite_from != "",
+            || join_party(),
+            || turn_down(),
+        )
+
+        asking(
+            "{Dealing.mine.asked_from} wants to trade",
+            Dealing.mine.asked_from != "",
+            || {
+                accept_trade()
+                bag_open = true
+            },
+            || turn_down_trade(),
+        )
+
         fallen_window()
 
         TextLabel(

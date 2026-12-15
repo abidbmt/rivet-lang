@@ -1,0 +1,215 @@
+use loot.{Loot, drop_loot}
+
+let CAST_REACH = 100        -- studs from the hero a line may land, as the original's
+let QUICK = 2.2             -- seconds after a bob in which a reel catches, as the original's
+let SPOT_REACH = 4          -- studs from a ripple a line must land to bite
+let SPOT_TURN = 1.5         -- seconds between two looks at each pond, as the original's
+
+let dice = Random.new()
+
+-- Water where ripples come and go; a line near one gets bites.
+pub tag struct Pond: Part {
+    ripples: int = 4
+}
+
+pub tag struct Ripple: Part {}
+
+-- A hero's line in the water: where it landed, and when it last bobbed.
+pub player struct Fishing {
+    line: Vector3? = nil
+    cast: int = 0
+    bobbed: Moment = Moment.now() - 60
+}
+
+pub let ripple_folder = Folder(Name: "Ripples", Parent: workspace)
+
+fn near_ripple(at: Vector3) -> bool {
+    for ripple in Ripple {
+        if (ripple.Position - at).Magnitude <= SPOT_REACH {
+            return true
+        }
+    }
+
+    false
+}
+
+-- Every 4 to 10 seconds the line bobs, if it lies by a ripple, until it is reeled in or cast again.
+fn wait_for_bite(player: Player, cast: int) {
+    after(dice.NextInteger(4, 10)) {
+        let fishing = Fishing.of(player) ?? return
+        let at = fishing.line ?? return
+
+        if fishing.cast != cast {
+            return
+        }
+
+        if near_ripple(at) {
+            fishing.bobbed = Moment.now()
+            bobbed(player)
+        }
+
+        wait_for_bite(player, cast)
+    }
+}
+
+pub fn cast(player: Player, at: Vector3) {
+    let fishing = Fishing.of(player) ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    if fishing.line != nil or (root.Position - at).Magnitude > CAST_REACH {
+        return
+    }
+
+    fishing.line = at
+    fishing.cast += 1
+    let cast = fishing.cast
+    line_out(player, at)
+
+    after(1) {
+        wait_for_bite(player, cast)
+    }
+}
+
+-- Reeling in just after a bob catches a fish; any other time only brings the line back.
+pub fn reel(player: Player) {
+    let fishing = Fishing.of(player) ?? return
+    let at = fishing.line ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
+    fishing.line = nil
+    fishing.cast += 1
+    line_in(player)
+
+    if Moment.now() - fishing.bobbed > QUICK {
+        return
+    }
+
+    let toward = Vector3(root.Position.X - at.X, 0, root.Position.Z - at.Z).Unit
+    drop_loot(.Fish, 1, at + Vector3(0, 0.5, 0), [player], toward * 35 + Vector3(0, 40, 0))
+}
+
+fn caught() -> [Loot] {
+    let fish: [Loot] = []
+
+    for loot in Loot {
+        if loot.item == .Fish {
+            fish.push(loot)
+        }
+    }
+
+    fish
+}
+
+on Players.PlayerRemoving |player| {
+    if let fishing = Fishing.of(player) {
+        fishing.cast += 1
+    }
+}
+
+-- Each pond keeps its ripples, each lasting 20 to 60 seconds.
+every(SPOT_TURN) {
+    for pond in Pond {
+        var there = 0
+
+        for ripple in Ripple {
+            if ripple.Parent == ripple_folder and (ripple.Position - pond.Position).Magnitude <= pond.Size.Magnitude {
+                there += 1
+            }
+        }
+
+        if there >= pond.ripples {
+            continue
+        }
+
+        let x = dice.NextNumber(-pond.Size.X / 2, pond.Size.X / 2)
+        let z = dice.NextNumber(-pond.Size.Z / 2, pond.Size.Z / 2)
+
+        let ripple = Ripple.add(
+            Part(
+                Name: "Ripple",
+                Shape: .Cylinder,
+                Size: Vector3(0.2, SPOT_REACH * 2, SPOT_REACH * 2),
+                CFrame: CFrame(pond.Position + Vector3(x, pond.Size.Y / 2, z)) * CFrame.Angles(0, 0, math.pi / 2),
+                Color: Color3.fromRGB(200, 235, 255),
+                Material: .Neon,
+                Transparency: 0.6,
+                Anchored: true,
+                CanCollide: false,
+                CanQuery: false,
+                Parent: ripple_folder,
+            ),
+        )
+
+        after(dice.NextInteger(20, 60)) {
+            ripple.Destroy()
+        }
+    }
+}
+
+client var bobber: Part? = nil
+
+-- Each client draws its own line's bobber, and dips it at a bite.
+pub client remote fn line_out(at: Vector3) {
+    bobber?.Destroy()
+
+    bobber = Part(
+        Name: "Bobber",
+        Shape: .Ball,
+        Size: Vector3(0.8, 0.8, 0.8),
+        CFrame: CFrame(at),
+        Color: Color3.fromRGB(230, 60, 50),
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+}
+
+pub client remote fn line_in() {
+    bobber?.Destroy()
+    bobber = nil
+}
+
+pub client remote fn bobbed() {
+    let ball = bobber ?? return
+    let rest = ball.CFrame
+    ball.CFrame = rest * CFrame(0, -0.6, 0)
+
+    after(0.4) {
+        ball.CFrame = rest
+    }
+}
+
+test("a line by a ripple bites, and a quick reel catches a fish") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+
+    Ripple.add(
+        Part(Size: Vector3(0.2, 8, 8), CFrame: CFrame(20, 0, 0), Anchored: true, Parent: ripple_folder),
+    )
+
+    cast(ana, Vector3(21, 0, 0))
+    expect(Fishing.of(ana)!.line != nil)
+    await task.wait(11.5)
+    expect(Moment.now() - Fishing.of(ana)!.bobbed < 11)
+    Fishing.of(ana)!.bobbed = Moment.now()
+    reel(ana)
+    expect(Fishing.of(ana)!.line == nil)
+    expect(caught().len() == 1)
+}
+
+test("a slow reel catches nothing") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    cast(ana, Vector3(21, 0, 0))
+    Fishing.of(ana)!.bobbed = Moment.now() - 3
+    reel(ana)
+    expect(caught().len() == 0)
+}
+
+test("a line far from any ripple never bites, and one cast past reach doesn't land") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    cast(ana, Vector3(200, 0, 0))
+    expect(Fishing.of(ana)!.line == nil)
+    cast(ana, Vector3(30, 0, 30))
+    await task.wait(12)
+    expect(Moment.now() - Fishing.of(ana)!.bobbed > 30)
+}

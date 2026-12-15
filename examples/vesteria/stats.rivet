@@ -1,4 +1,5 @@
 use items.{Item, Slot, Gear, Stat}
+use hero.{Stack}
 
 -- A hero's numbers, worked out again whenever their level, points, gear or food change.
 pub struct Stats {
@@ -36,7 +37,7 @@ pub struct Blow {
 pub let CRITICAL_TIMES = 2
 pub let BLOCKED_TIMES = 0.25
 
-pub fn stats_of(level: int, points: [Stat: int], gear: [Slot: Item], food: [Stat: number]) -> Stats {
+pub fn stats_of(level: int, points: [Stat: int], gear: [Slot: Stack], food: [Stat: number]) -> Stats {
     let base: [Stat: number] = [:]
 
     for (stat, by) in points {
@@ -51,11 +52,22 @@ pub fn stats_of(level: int, points: [Stat: int], gear: [Slot: Item], food: [Stat
     var main_hand: number? = nil
     var off_hand: number? = nil
 
-    for (slot, item) in gear {
-        let info = item.info()
+    for (slot, piece) in gear {
+        let info = piece.item.info()
 
         for (stat, by) in info.bonus {
             base[stat] += by
+        }
+
+        -- Each scroll read on a piece adds its own bonus, and raises the piece's upgrade stats.
+        for scroll in piece.scrolls {
+            for (stat, by) in scroll.info().bonus {
+                base[stat] += by
+            }
+
+            for (stat, by) in info.upgrade {
+                base[stat] += by
+            }
         }
 
         match slot {
@@ -143,7 +155,13 @@ test("a new hero's numbers are the original's") {
 
 test("points, gear and food add up as the original adds them") {
     let points: [Stat: int] = [.Str: 6, .Dex: 9, .Vit: 3]
-    let gear: [Slot: Item] = [.Weapon: .OakDagger, .Upper: .LeatherTunic, .Head: .HogHeaddress]
+
+    let gear: [Slot: Stack] = [
+        .Weapon: Stack(item: .OakDagger),
+        .Upper: Stack(item: .LeatherTunic),
+        .Head: Stack(item: .HogHeaddress),
+    ]
+
     let stats = stats_of(4, points, gear, [.Damage: 5])
     expect(stats.damage == 8)
     expect(stats.defense == 1)
@@ -156,7 +174,8 @@ test("points, gear and food add up as the original adds them") {
 }
 
 test("two swords swing for their average") {
-    let stats = stats_of(10, [:], [.Weapon: .CopperSword, .Offhand: .OakSword], [:])
+    let gear: [Slot: Stack] = [.Weapon: Stack(item: .CopperSword), .Offhand: Stack(item: .OakSword)]
+    let stats = stats_of(10, [:], gear, [:])
     expect(stats.damage == 7)
 }
 

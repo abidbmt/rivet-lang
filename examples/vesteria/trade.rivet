@@ -1,0 +1,370 @@
+use hero.{Hero, Stack, stow, unstow, stow_stack, unstow_stack, held, fits}
+use rivet.note.{tell}
+
+let COUNTDOWN = 6       -- seconds both must stay ready before the trade goes through, as the original's
+let ASK_GAP = 3         -- seconds between two asks from one player
+let GOLD_KEPT = 0.7     -- of the gold given, what reaches the other side, as the original's
+
+enum Stage {
+    Open -> Counting | Off
+    Counting -> Open | Off
+    Off
+}
+
+-- What one side puts up.
+pub struct Offer {
+    gold: int = 0
+    stacks: [Stack] = []
+    ready: bool = false
+}
+
+struct Deal {
+    first: Player
+    second: Player
+    first_offer: Offer = Offer()
+    second_offer: Offer = Offer()
+    stage: Stage = .Open
+}
+
+let deals: [Deal] = []
+
+-- A player's side of a trade: who asked for one, who it is with, and both offers; their client
+-- reads the names.
+pub player struct Dealing {
+    asked_by: Player? = nil
+    asked_from: string = ""
+    asked: Moment = Moment.now() - 60
+    with: Player? = nil
+    with_name: string = ""
+    mine: Offer = Offer()
+    theirs: Offer = Offer()
+    counting: bool = false
+}
+
+fn deal_of(player: Player) -> Deal? {
+    deals.find(|deal| deal.first == player or deal.second == player)
+}
+
+fn offer_of(deal: Deal, player: Player) -> Offer {
+    if deal.first == player { deal.first_offer } else { deal.second_offer }
+}
+
+fn copied(offer: Offer) -> Offer {
+    Offer(
+        gold: offer.gold,
+        stacks: offer.stacks.map(|stack| stack.copied()),
+        ready: offer.ready,
+    )
+}
+
+fn show(deal: Deal) {
+    for (me, them) in [(deal.first, deal.second), (deal.second, deal.first)] {
+        let dealing = Dealing.of(me) ?? continue
+        dealing.with = them
+        dealing.with_name = them.Name
+        dealing.mine = copied(offer_of(deal, me))
+        dealing.theirs = copied(offer_of(deal, them))
+        dealing.counting = deal.stage == .Counting
+    }
+}
+
+fn unask(dealing: Dealing) {
+    dealing.asked_by = nil
+    dealing.asked_from = ""
+}
+
+fn close(deal: Deal, text: string) {
+    deals.retain(|other| other != deal)
+
+    for player in [deal.first, deal.second] {
+        let dealing = Dealing.of(player) ?? continue
+        dealing.with = nil
+        dealing.with_name = ""
+        dealing.mine = Offer()
+        dealing.theirs = Offer()
+        dealing.counting = false
+        tell(player, text)
+    }
+}
+
+-- Any change to an offer makes both sides say they are ready again.
+fn changed(deal: Deal) {
+    deal.first_offer.ready = false
+    deal.second_offer.ready = false
+
+    if deal.stage == .Counting {
+        deal.stage = .Open
+    }
+
+    show(deal)
+}
+
+-- Both saves change together, or neither does, wherever the server stops. The deal leaves the
+-- list first, so nothing changes it meanwhile.
+fn finish(deal: Deal) {
+    deals.retain(|other| other != deal)
+    let one = deal.first_offer
+    let two = deal.second_offer
+
+    let traded = await Hero.trade(deal.first, deal.second, |a, b| {
+        if a.gold < one.gold or b.gold < two.gold {
+            return
+        }
+
+        if not fits(a.bag, one.stacks, two.stacks) or not fits(b.bag, two.stacks, one.stacks) {
+            return
+        }
+
+        for stack in one.stacks {
+            unstow_stack(a.bag, stack)
+            stow_stack(b.bag, stack)
+        }
+
+        for stack in two.stacks {
+            unstow_stack(b.bag, stack)
+            stow_stack(a.bag, stack)
+        }
+
+        a.gold += math.floor(two.gold * GOLD_KEPT) - one.gold
+        b.gold += math.floor(one.gold * GOLD_KEPT) - two.gold
+    })
+
+    close(deal, if traded { "Trade complete." } else { "The trade fell through." })
+}
+
+@limit(per_second: 2)
+pub server remote fn ask_trade(player: Player, who: Player) {
+    let mine = Dealing.of(player) ?? return
+    let theirs = Dealing.of(who) ?? return
+    let now = Moment.now()
+
+    if who == player or deal_of(player) != nil or deal_of(who) != nil {
+        tell(player, "{who.Name} is already trading")
+        return
+    }
+
+    if now - mine.asked < ASK_GAP {
+        tell(player, "Stop sending trades so fast.")
+        return
+    }
+
+    mine.asked = now
+    theirs.asked_by = player
+    theirs.asked_from = player.Name
+    tell(player, "You asked {who.Name} to trade.")
+}
+
+@limit(per_second: 2)
+pub server remote fn accept_trade(player: Player) {
+    let dealing = Dealing.of(player) ?? return
+    let from = dealing.asked_by ?? return
+    unask(dealing)
+
+    if from.Parent == nil or deal_of(player) != nil or deal_of(from) != nil {
+        return
+    }
+
+    let deal = Deal(first: from, second: player)
+    deals.push(deal)
+    show(deal)
+}
+
+@limit(per_second: 2)
+pub server remote fn turn_down_trade(player: Player) {
+    let dealing = Dealing.of(player) ?? return
+    let from = dealing.asked_by ?? return
+    unask(dealing)
+    tell(from, "{player.Name} turned down your trade.")
+}
+
+-- Puts up `count` of the stack at `place` in the bag, added to what of it is already up.
+@limit(per_second: 8)
+pub server remote fn put_up(player: Player, place: int, count: int) {
+    let hero = Hero.of(player) ?? return
+    let deal = deal_of(player) ?? return
+
+    if place < 1 or place > hero.bag.len() or count < 1 {
+        return
+    }
+
+    let stack = hero.bag[place]
+    let offer = offer_of(deal, player)
+
+    if not stack.plain() {
+        if offer.stacks.find(|up| up.same(stack)) == nil {
+            offer.stacks.push(stack.copied())
+        }
+
+        changed(deal)
+        return
+    }
+
+    let item = stack.item
+    let have = held(hero.bag, item)
+
+    if let up = offer.stacks.find(|up| up.item == item and up.plain()) {
+        up.count = math.min(up.count + count, have)
+    } else {
+        offer.stacks.push(Stack(item: item, count: math.min(count, have)))
+    }
+
+    changed(deal)
+}
+
+@limit(per_second: 8)
+pub server remote fn take_down(player: Player, index: int) {
+    let deal = deal_of(player) ?? return
+    let offer = offer_of(deal, player)
+
+    if index < 1 or index > offer.stacks.len() {
+        return
+    }
+
+    offer.stacks.remove(index)
+    changed(deal)
+}
+
+@limit(per_second: 4)
+pub server remote fn put_up_gold(player: Player, gold: int) {
+    let hero = Hero.of(player) ?? return
+    let deal = deal_of(player) ?? return
+
+    if gold < 0 or gold > hero.gold {
+        return
+    }
+
+    offer_of(deal, player).gold = gold
+    changed(deal)
+}
+
+-- When both are ready, the trade waits six seconds, and goes through if neither changes their mind.
+@limit(per_second: 4)
+pub server remote fn set_ready(player: Player, ready: bool) {
+    let deal = deal_of(player) ?? return
+    offer_of(deal, player).ready = ready
+
+    match deal.stage {
+        Open => {
+            if deal.first_offer.ready and deal.second_offer.ready {
+                deal.stage = .Counting
+
+                after(COUNTDOWN) until deal.stage {
+                    await finish(deal)
+                }
+            }
+        }
+        Counting => {
+            if not ready {
+                deal.stage = .Open
+            }
+        }
+        Off => {}
+    }
+
+    show(deal)
+}
+
+@limit(per_second: 2)
+pub server remote fn cancel_trade(player: Player) {
+    let deal = deal_of(player) ?? return
+    deal.stage = .Off
+    close(deal, "{player.Name} cancelled the trade.")
+}
+
+on Players.PlayerRemoving |player| {
+    if let deal = deal_of(player) {
+        deal.stage = .Off
+        close(deal, "{player.Name} left.")
+    }
+
+    for other in Players.playing {
+        let dealing = Dealing.of(other) ?? continue
+
+        if dealing.asked_by == player {
+            unask(dealing)
+        }
+    }
+}
+
+test("two heroes trade items and gold once both stay ready six seconds") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stow(Hero.of(ana)!.bag, .RedPotion, 5)
+    stow(Hero.of(bo)!.bag, .OakSword, 1)
+    Hero.of(bo)!.gold = 300
+    ask_trade(ana, bo)
+    accept_trade(bo)
+    put_up(ana, 1, 3)
+    put_up(bo, 1, 1)
+    put_up_gold(bo, 200)
+    expect(Dealing.of(ana)!.theirs.gold == 200)
+    expect(Dealing.of(bo)!.theirs.stacks[1].count == 3)
+    set_ready(ana, true)
+    set_ready(bo, true)
+    expect(Dealing.of(ana)!.counting)
+    await task.wait(8)
+    let a = Hero.of(ana)!
+    let b = Hero.of(bo)!
+    expect(held(a.bag, .RedPotion) == 2)
+    expect(held(a.bag, .OakSword) == 1)
+    expect(a.gold == 10 + 140)
+    expect(held(b.bag, .RedPotion) == 3)
+    expect(b.gold == 100)
+    expect(Dealing.of(ana)!.with == nil)
+}
+
+test("a change while counting down stops the trade until both are ready again") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stow(Hero.of(ana)!.bag, .RedPotion, 5)
+    ask_trade(ana, bo)
+    accept_trade(bo)
+    put_up(ana, 1, 2)
+    set_ready(ana, true)
+    set_ready(bo, true)
+    await task.wait(3)
+    put_up(ana, 1, 1)
+    expect(not Dealing.of(bo)!.counting)
+    await task.wait(4)
+    expect(held(Hero.of(bo)!.bag, .RedPotion) == 0)
+    expect(Dealing.of(bo)!.theirs.stacks[1].count == 3)
+    cancel_trade(bo)
+    expect(Dealing.of(ana)!.with == nil)
+    expect(held(Hero.of(ana)!.bag, .RedPotion) == 5)
+}
+
+test("an item spent before the countdown ends calls the trade off") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let a = Hero.of(ana)!
+    stow(a.bag, .RedPotion, 2)
+    ask_trade(ana, bo)
+    accept_trade(bo)
+    put_up(ana, 1, 2)
+    set_ready(ana, true)
+    set_ready(bo, true)
+    unstow(a.bag, .RedPotion, 1)
+    await task.wait(8)
+    expect(held(a.bag, .RedPotion) == 1)
+    expect(held(Hero.of(bo)!.bag, .RedPotion) == 0)
+    expect(tell.last(bo) == "The trade fell through.")
+}
+
+test("a scrolled piece is traded with its scrolls, and a plain one like it stays") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let a = Hero.of(ana)!
+    let b = Hero.of(bo)!
+    stow(a.bag, .OakSword, 1)
+    stow_stack(a.bag, Stack(item: .OakSword, scrolls: [.WeaponScroll, .WeaponScroll]))
+    ask_trade(ana, bo)
+    accept_trade(bo)
+    put_up(ana, 2, 1)
+    set_ready(ana, true)
+    set_ready(bo, true)
+    await task.wait(8)
+    expect(a.bag.len() == 1)
+    expect(a.bag[1].plain())
+    expect(b.bag.len() == 1)
+    expect(b.bag[1].scrolls.len() == 2)
+}

@@ -1,0 +1,237 @@
+use rivet.note.{tell}
+
+let MOST = 6            -- players in a party, as the original's
+let INVITE_GAP = 3      -- seconds between two invitations from one player
+
+-- A party: its leader first, then everyone else in the order they joined.
+struct Party {
+    members: [Player]
+}
+
+let parties: [Party] = []
+
+-- Who is in a player's party, leader first, and who asked them in; their client reads the names
+-- and user ids.
+pub player struct Partying {
+    members: [Player] = []
+    names: [string] = []
+    ids: [int] = []
+    invited_by: Player? = nil
+    invite_from: string = ""
+    invited: Moment = Moment.now() - 60
+}
+
+fn party_of(player: Player) -> Party? {
+    parties.find(|party| party.members.contains(player))
+}
+
+-- How many are in a player's party, the player too: 1 for a player in none.
+pub fn party_size(player: Player) -> int {
+    party_of(player)?.members.len() ?? 1
+}
+
+fn show(party: Party) {
+    for member in party.members {
+        if let partying = Partying.of(member) {
+            partying.members = party.members.copy()
+            partying.names = party.members.map(|one| one.Name)
+            partying.ids = party.members.map(|one| one.UserId)
+        }
+    }
+}
+
+fn unshow(player: Player) {
+    if let partying = Partying.of(player) {
+        partying.members = []
+        partying.names = []
+        partying.ids = []
+    }
+}
+
+fn uninvite(partying: Partying) {
+    partying.invited_by = nil
+    partying.invite_from = ""
+}
+
+fn tell_party(party: Party, text: string) {
+    for member in party.members {
+        tell(member, text)
+    }
+}
+
+-- Takes a player out of their party; a party of one is no party.
+fn shed(party: Party, player: Player, text: string) {
+    party.members.retain(|member| member != player)
+    unshow(player)
+
+    tell(player, text)
+    tell_party(party, text)
+
+    if party.members.len() <= 1 {
+        for member in party.members {
+            unshow(member)
+        }
+
+        parties.retain(|other| other != party)
+    } else {
+        show(party)
+    }
+}
+
+-- Asks another player into the party; anyone in it may ask.
+@limit(per_second: 2)
+pub server remote fn invite(player: Player, who: Player) {
+    let mine = Partying.of(player) ?? return
+    let theirs = Partying.of(who) ?? return
+    let now = Moment.now()
+
+    if who == player or party_of(who) != nil {
+        tell(player, "{who.Name} is already in a party")
+        return
+    }
+
+    if now - mine.invited < INVITE_GAP {
+        tell(player, "Sending invites too fast!")
+        return
+    }
+
+    if party_size(player) >= MOST {
+        tell(player, "Party is full")
+        return
+    }
+
+    mine.invited = now
+    theirs.invited_by = player
+    theirs.invite_from = player.Name
+    tell(player, "Invitation sent.")
+}
+
+@limit(per_second: 2)
+pub server remote fn join_party(player: Player) {
+    let partying = Partying.of(player) ?? return
+    let inviter = partying.invited_by ?? return
+    uninvite(partying)
+
+    if party_of(player) != nil or inviter.Parent == nil {
+        return
+    }
+
+    var party = party_of(inviter)
+
+    if let joining = party {
+        if joining.members.len() >= MOST {
+            tell(player, "Party is full")
+            return
+        }
+
+        joining.members.push(player)
+    } else {
+        let made = Party(members: [inviter, player])
+        parties.push(made)
+        party = made
+    }
+
+    let joined = party ?? return
+    show(joined)
+    tell_party(joined, "{player.Name} joined the party. (Invited by {inviter.Name})")
+}
+
+@limit(per_second: 2)
+pub server remote fn turn_down(player: Player) {
+    let partying = Partying.of(player) ?? return
+    uninvite(partying)
+}
+
+@limit(per_second: 2)
+pub server remote fn leave_party(player: Player) {
+    let party = party_of(player) ?? return
+    shed(party, player, "{player.Name} left the party.")
+}
+
+-- The leader may send anyone else out.
+@limit(per_second: 2)
+pub server remote fn kick(player: Player, who: Player) {
+    let party = party_of(player) ?? return
+
+    if party.members[1] != player or who == player or not party.members.contains(who) {
+        return
+    }
+
+    shed(party, who, "{who.Name} was kicked from the party.")
+}
+
+on Players.PlayerRemoving |player| {
+    if let party = party_of(player) {
+        shed(party, player, "{player.Name} left the party.")
+    }
+
+    for other in Players.playing {
+        let partying = Partying.of(other) ?? continue
+
+        if partying.invited_by == player {
+            uninvite(partying)
+        }
+    }
+}
+
+test("an invitation accepted makes a party, led by who asked") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    invite(ana, bo)
+    expect(Partying.of(bo)!.invited_by == ana)
+    join_party(bo)
+    expect(party_size(ana) == 2)
+    expect(Partying.of(bo)!.members[1] == ana)
+    invite(bo, cy)
+    join_party(cy)
+    expect(party_size(ana) == 3)
+    expect(Partying.of(ana)!.members.len() == 3)
+    kick(bo, cy)
+    expect(party_size(cy) == 3)
+    kick(ana, cy)
+    expect(party_size(cy) == 1)
+    expect(party_size(ana) == 2)
+    leave_party(bo)
+    expect(party_size(ana) == 1)
+    expect(Partying.of(ana)!.members.len() == 0)
+}
+
+test("a leader who leaves the game hands the party to the next who joined") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    invite(ana, bo)
+    join_party(bo)
+    await task.wait(3.1)
+    invite(ana, cy)
+    join_party(cy)
+    await leave(ana)
+    expect(Partying.of(bo)!.members.len() == 2)
+    expect(Partying.of(bo)!.members[1] == bo)
+}
+
+test("invitations wait three seconds between them, and nobody joins a full party") {
+    let ana = await join("Ana")
+    let others: [Player] = []
+
+    for name in ["Bo", "Cy", "Di", "Ed", "Fy", "Gu"] {
+        others.push(await join(name))
+    }
+
+    for (i, other) in others.enumerate() {
+        invite(ana, other)
+
+        if i == 1 {
+            invite(ana, others[2])
+            expect(tell.last(ana) == "Sending invites too fast!")
+        }
+
+        join_party(other)
+        await task.wait(3.1)
+    }
+
+    expect(party_size(ana) == 6)
+    expect(party_size(others[6]) == 1)
+    expect(tell.last(ana) == "Party is full")
+}
