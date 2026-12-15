@@ -74,7 +74,7 @@ function world.solid(cframe: CFrame, size: Vector3, name: string?): Part
 end
 
 -- Test players for code that tracks players alone: a Players with GetPlayers and
--- GetPlayerFromCharacter, and players that have a Character.
+-- GetPlayerFromCharacter, and players that have a Character and can play.
 local list = {}
 local of = {}
 local function signal()
@@ -135,6 +135,8 @@ function world.player(model: Model): any
 		CharacterAdded = signal(),
 		CharacterRemoving = signal(),
 		Parent = players,
+		-- Loaded, with nothing in front of the game: Rivet counts a player who can play.
+		Presence = Enum.PlayerPresence.Connected,
 	}
 	function player:IsA(class)
 		return class == "Player" or class == "Instance"

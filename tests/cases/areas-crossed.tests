@@ -1,0 +1,6 @@
+ok    a body that dashes through an area between two frames comes in and goes out
+ok    a body put past an area by code never comes in
+ok    a body that dashes past an area, beside it, never comes in
+ok    a body whose moves come late is followed over the time they took
+ok    a body that dashes into an area stays in it
+5 tests: 5 passed, 0 failed

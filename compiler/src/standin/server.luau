@@ -1345,6 +1345,11 @@ local function get(i, r, key: string)
 			gap("has no `BasePart.Rotation`")
 		elseif key == "BrickColor" then
 			return BrickColor.new(get(i, r, "Color"))
+		elseif key == "AssemblyLinearVelocity" then
+			-- A loose part's speed is its physics'; an anchored one keeps
+			-- what a game gives it.
+			where_part(i, r, key)
+			return r.props.AssemblyLinearVelocity or vector.zero
 		end
 	end
 	local v = r.props[key]

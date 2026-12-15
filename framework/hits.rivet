@@ -6,10 +6,12 @@ pub struct Hit {
     player: Player?
 }
 
+-- One for every ray: Roblox reads its list when the ray is cast.
+let params = RaycastParams.new()
+
 -- The first part a ray from `from` to `to` meets, as Roblox's raycast finds it, skipping each of
 -- `except` and everything inside it: a shooter's own body, the shot itself.
 pub fn ray(from: Vector3, to: Vector3, except: [Instance] = []) -> Hit? {
-    let params = RaycastParams.new()
     params.ExcludeInstances = except
     let found = workspace.Raycast(from, to - from, params) ?? return nil
 
@@ -41,21 +43,19 @@ pub fn player_of(part: Instance) -> Player? {
 -- Every player who can play whose character is alive with its root within `reach` studs of `at`,
 -- nearest first, but those in `except`.
 pub fn players_near(at: Vector3, reach: number, except: [Player] = []) -> [Player] {
-    var near: [Player] = []
+    let near: [Player] = []
+    let away: [Player: number] = [:]
 
     for player in Players.playing {
         let body = player.Character ?? continue
+        let distance = (body.HumanoidRootPart.Position - at).Magnitude
 
-        if body.Humanoid.Health > 0 and (body.HumanoidRootPart.Position - at).Magnitude <= reach and not except.contains(player) {
+        if distance <= reach and body.Humanoid.Health > 0 and not except.contains(player) {
             near.push(player)
+            away[player] = distance
         }
     }
 
-    near.sort(|a, b| distance(a, at) < distance(b, at))
+    near.sort(|a, b| away[a]! < away[b]!)
     near
-}
-
-fn distance(player: Player, at: Vector3) -> number {
-    let body = player.Character ?? return math.huge
-    (body.HumanoidRootPart.Position - at).Magnitude
 }
