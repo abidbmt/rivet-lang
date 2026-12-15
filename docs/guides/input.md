@@ -22,6 +22,7 @@ Each field is an action, and its type says what kind:
 | `bool` | a button | one key or button: `.Space`, `.MouseLeftButton`, `.ButtonR2` |
 | `number`, from -1 to 1 | two keys, or a trigger | two keys, -1 then +1: `(.Q, .E)` |
 | `Vector2` | four keys, or a stick | up, left, down, right: `(.W, .A, .S, .D)`, or `.Thumbstick1` |
+| `Aim` | a button whose press says where the player aims, [below](#aiming) | one key or button, as a `bool` |
 
 Every action names a keyboard or mouse key, a gamepad button, and what its touch button says, `touch: "Swing"`, or `touch: nil` for none. Leaving one out is a compile error, so no game ships without gamepad controls by accident:
 
@@ -152,7 +153,76 @@ main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`
 
 Test what a press does instead, as above: count the swings.
 
-Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them.
+## Aiming
+
+A throw, a shot or a tower goes where the player aims. That is an `Aim`: a button whose press says where.
+
+```rivet,new
+input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    throw: Aim
+}
+
+var thrown: [Vector3] = []
+
+on Throwing.throw.Pressed |player, aim| {
+    thrown.push(aim.at)
+
+    if let part = aim.part {
+        print("{player.Name} hits {part.Name}")
+    }
+}
+```
+
+`aim.at` is the point a ray from the camera meets, up to 1,000 studs away and past the player's own character, and `aim.part` is the part there, or `nil`. Where the ray goes is up to the device in hand:
+
+| Device | The ray goes through |
+|---|---|
+| Keyboard and mouse | the mouse |
+| Gamepad | the middle of the screen, where Rivet shows a dot |
+| Touch | the tap: a tap on the world presses the `Aim` |
+
+So an `Aim` needs no `touch:`. A struct with several gives each a touch button, which picks the one a tap presses, the first until another is picked:
+
+```rivet
+client input struct Placing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+    turret: Aim
+
+    @keys(.R, .ButtonL2, touch: "Wall")
+    wall: Aim
+}
+```
+
+The server drops a press whose point isn't a finite `Vector3` or whose part isn't a part. What is near enough to reach is the game's to check.
+
+In a test, a press of an `Aim` says where, at a point or at a part:
+
+```rivet
+test("a throw lands where Ana aims") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))
+
+    let crate = Part(
+        Name: "Crate",
+        Position: Vector3(5, 2, 5),
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    press(ana, .ButtonR2, at: crate)
+    expect(thrown.len() == 2)
+    expect(thrown[2] == Vector3(5, 2, 5))
+}
+```
+
+```text
+$ rivet test my-game
+ok    a throw lands where Ana aims
+1 test: 1 passed, 0 failed
+```
+
+Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them. Don't aim with a mouse's `Hit` or `Target` either: on a gamepad it is where a mouse last was, and on touch the last tap.
 
 ## Where it is in the reference
 

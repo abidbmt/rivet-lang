@@ -519,6 +519,20 @@ impl<'a> Linter<'a> {
                     "name the tag in a `tag struct X: Class { }`: `on X.added` runs for each, those there already too, and `for x in X` goes over them",
                 );
             }
+            TExprKind::Field(o, name)
+                if (name == "Hit" || name == "Target")
+                    && matches!(p.types.get(p.expr(*o).ty), Ty::Class(c)
+                        if crate::roblox::api().classes[*c as usize].name.ends_with("Mouse")) =>
+            {
+                self.warn(
+                    Lint::MouseAim,
+                    x.span,
+                    format!(
+                        "a mouse's `{name}` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap"
+                    ),
+                    "make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device",
+                );
+            }
             TExprKind::Method(_, name, _) if name == "WaitForChild" => {
                 self.warn(
                     Lint::WaitForChild,

@@ -30,8 +30,8 @@ client fn pick_ready() -> bool {
 }
 
 client input struct Pick {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
-    swing: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    swing: Aim
 }
 
 client {
@@ -174,10 +174,8 @@ client {
         }
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Pick.swing.Pressed {
-        let target = mouse.Target ?? return
+    on Pick.swing.Pressed |aim| {
+        let target = aim.part ?? return
 
         if let rock = target as? Rock {
             strike(rock)
