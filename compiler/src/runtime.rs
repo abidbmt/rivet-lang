@@ -4422,6 +4422,15 @@ function rivet_play.real(v)
 	end
 	return v
 end
+-- The test player an Instance stands in for, or the Instance itself.
+function rivet_play.player_of(v)
+	for _, p in rivet_used do
+		if p.rivet_root == v then
+			return p
+		end
+	end
+	return v
+end
 function rivet_play.join(name, at, loading, locale)
 	local id = rivet_ids[name]
 	if id == nil then

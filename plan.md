@@ -223,8 +223,10 @@ Found on 15 December by the large games' studies of their kinds (step 22), each 
 68. The server can't see the world as a shooter saw it: Roblox keeps no history to rewind, so hits are judged by hand-tuned distances against where players are now.
 69. Code run every frame that forgets the frame's length plays differently at each frame rate.
 70. Maps and items made by others run against a game's own code, and a change to it breaks them.
-71. Each player must be sent only what they may see, and only what changed since they last heard, and both are written by hand.
-72. A simulation meant to come out the same everywhere, for replays, lockstep and tests, has no help: floats, Roblox's random numbers and a map's order of keys each break it quietly.
+71. A step that must run at a fixed rate is counted by hand: frame events come 30 to 240 times a second, so a physics model keeps its own clock and divides it, and Roblox's fixed step (`BindToSimulation`) is only reached through Luau.
+72. A control read from keys is all or nothing, so flying, driving and anything steered ramps it by hand.
+73. Each player must be sent only what they may see, and only what changed since they last heard, and both are written by hand.
+74. A simulation meant to come out the same everywhere, for replays, lockstep and tests, has no help: floats, Roblox's random numbers and a map's order of keys each break it quietly.
 
 ## Using the collected projects
 
