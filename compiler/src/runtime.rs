@@ -2998,10 +2998,10 @@ pub fn per_player(lives: bool, play: bool) -> String {
 const PER_PLAYER: &str = r#"local rivet_joined = {}
 local rivet_per_players = {}
 --rivet:life
-local rivet_life_kinds = {}
-local function rivet_life_end(p: Player)
+local rivet_player_life_kinds = {}
+local function rivet_player_life_end(p: Player)
 	task.defer(function()
-		for _, kind in rivet_life_kinds do
+		for _, kind in rivet_player_life_kinds do
 			local x = kind.of[p]
 			if x ~= nil then
 				for _, f in kind.life_heard do
@@ -3011,7 +3011,7 @@ local function rivet_life_end(p: Player)
 		end
 	end)
 end
-local function rivet_life_watch(p: Player)
+local function rivet_player_life_watch(p: Player)
 	local ends = {}
 	local function each(body: Model)
 		if ends[body] ~= nil then
@@ -3028,7 +3028,7 @@ local function rivet_life_watch(p: Player)
 			for _, c in links do
 				c:Disconnect()
 			end
-			rivet_life_end(p)
+			rivet_player_life_end(p)
 		end
 		ends[body] = done
 		local function heard(h: Instance)
@@ -3072,7 +3072,7 @@ local function rivet_life_watch(p: Player)
 		each(p.Character)
 	end
 end
-local function rivet_life_reset(kind: any, x: any)
+local function rivet_player_life_reset(kind: any, x: any)
 	local fresh = kind.fresh()
 	for _, k in kind.life_keys do
 		x[k] = fresh[k]
@@ -3092,7 +3092,7 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 				table.insert(heard, f)
 			end,
 		}
-		table.insert(rivet_life_kinds, kind)
+		table.insert(rivet_player_life_kinds, kind)
 	end
 	--rivet:end life
 	kind.added = {
@@ -3124,8 +3124,8 @@ local function rivet_join(p: Player)
 	end
 	table.insert(rivet_joined, p)
 	--rivet:life
-	if #rivet_life_kinds > 0 then
-		rivet_life_watch(p)
+	if #rivet_player_life_kinds > 0 then
+		rivet_player_life_watch(p)
 	end
 	--rivet:end life
 	for _, kind in rivet_per_players do

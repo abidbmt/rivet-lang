@@ -3108,6 +3108,7 @@ impl<'a> Checker<'a> {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         // An asset struct's `Image` is the image's content id.
                         let image = self.p.structs[sid as usize].asset
@@ -3154,7 +3155,9 @@ impl<'a> Checker<'a> {
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
-                        if self.life_attr(sid, attrs) {
+                        if let Some(u) = until
+                            && self.field_until(sid, name, u)
+                        {
                             self.p.structs[sid as usize].life.push(name.text.clone());
                         }
                         let old = self.was(attrs);
@@ -5011,13 +5014,13 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
-            if a.name.text == "leaderboard" || a.name.text == "life" {
+            if a.name.text == "leaderboard" {
                 continue;
             }
             if a.name.text != "was" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
-                        .help("a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a player struct's field can last one life, `@life`"),
+                        .help("a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`"),
                 );
                 continue;
             }
@@ -5294,45 +5297,44 @@ impl<'a> Checker<'a> {
         out
     }
 
-    /// `@life` before a field of a player struct: the field goes back to its
-    /// default when each of the player's lives ends. Whether it is one.
-    fn life_attr(&mut self, sid: StructId, attrs: &[tree::Attr]) -> bool {
-        let mut seen = false;
-        for a in attrs.iter().filter(|a| a.name.text == "life") {
-            if seen {
-                self.error(a.span, "a field takes one `@life`".to_string());
-                continue;
-            }
-            let def = &self.p.structs[sid as usize];
-            if def.saved {
-                self.diags.push(
-                    Diagnostic::new(
-                        a.span,
-                        "a saved field is kept between visits, so `@life` can't set it back each life".to_string(),
-                    )
-                    .help("what lasts one life goes in a `player struct`, and its field is `@life`"),
-                );
-                return false;
-            }
-            if !def.per_player {
-                self.diags.push(
-                    Diagnostic::new(
-                        a.span,
-                        "`@life` sets a player's field back when each of their lives ends: it goes in a `player struct`".to_string(),
-                    )
-                    .help(format!("`player struct {} {{ ... }}`", def.name)),
-                );
-                return false;
-            }
-            if a.args.is_some() {
-                self.diags.push(
-                    Diagnostic::new(a.span, "`@life` takes nothing".to_string())
-                        .help("`@life disguised: bool = false`"),
-                );
-            }
-            seen = true;
+    /// `= false until life` after a field of a player struct: the field
+    /// goes back to its default when each of the player's lives ends.
+    /// Whether it is one.
+    fn field_until(&mut self, sid: StructId, name: &tree::Name, u: &tree::Until) -> bool {
+        let def = &self.p.structs[sid as usize];
+        let at = u.word.span.to(self.tree.expr(u.owner).span);
+        if def.saved {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("a saved field is kept between visits, so `{}` can't go back each life", name.text),
+                )
+                .help("what lasts one life goes in a `player struct`, as `disguised: bool = false until life`"),
+            );
+            return false;
         }
-        seen
+        if !def.per_player {
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    "a field that lasts `until life` is a player's: it goes in a `player struct`".to_string(),
+                )
+                .help(format!("`player struct {} {{ ... }}`", def.name)),
+            );
+            return false;
+        }
+        if !matches!(&self.tree.expr(u.owner).kind, tree::ExprKind::Name(n) if n == "life") {
+            let name = def.name.clone();
+            self.diags.push(
+                Diagnostic::new(
+                    at,
+                    "a player's field lasts `until life`, one of their lives; nothing else ends it yet".to_string(),
+                )
+                .help(format!("a round's fields go back when the round ends with `{name}.reset()`, which sets every field back")),
+            );
+            return false;
+        }
+        true
     }
 
     /// `@leaderboard` before a field or a method of a saved or player

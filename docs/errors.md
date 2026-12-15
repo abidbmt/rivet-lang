@@ -882,23 +882,22 @@ main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a cli
 
 The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.
 
-### `@life` goes in a player struct
+### `until life` goes in a player struct
 
 ```rivet,fails
 saved struct Guise {
-    @life
-    disguised: bool = false
+    disguised: bool = false until life
 }
 ```
 
 ```text
-main.rivet:2:5: error[player]: a saved field is kept between visits, so `@life` can't set it back each life
-  2 |     @life
-    |     ^^^^^
-   help: what lasts one life goes in a `player struct`, and its field is `@life`
+main.rivet:2:29: error[player]: a saved field is kept between visits, so `disguised` can't go back each life
+  2 |     disguised: bool = false until life
+    |                             ^^^^^^^^^^
+   help: what lasts one life goes in a `player struct`, as `disguised: bool = false until life`
 ```
 
-`@life` sets a field back to its default each time a player's character dies or is removed, so it belongs to what a player holds while they are here: a `player struct`. A saved field is kept between visits, and a plain struct has no player.
+A field that lasts `until life` goes back to its default each time a player's character dies or is removed, so it belongs to what a player holds while they are here: a `player struct`. A saved field is kept between visits, and a plain struct has no player. `life` is the only end a field takes for now: a round's fields go back when the round code calls `Guise.reset()` ([players](guides/players.md#what-lasts-one-life-until-life)).
 
 ## `leaderboard`: a field on the leaderboard
 

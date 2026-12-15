@@ -268,6 +268,9 @@ pub enum Member {
         name: Name,
         ty: TypeId,
         default: Option<ExprId>,
+        /// `= false until life`: what the field's value lasts until, when it
+        /// goes back to its default.
+        until: Option<Until>,
     },
     Method(Method),
 }
@@ -983,6 +986,7 @@ impl Tree {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         o.push('(');
                         t.sx_attrs_mods(o, attrs, &[]);
@@ -990,6 +994,11 @@ impl Tree {
                         t.sx_type(o, *ty);
                         o.push(' ');
                         t.sx_opt(o, default, |t, o, &d| t.sx_expr(o, d));
+                        if let Some(u) = until {
+                            o.push_str(" (until ");
+                            t.sx_expr(o, u.owner);
+                            o.push(')');
+                        }
                         o.push(')');
                     }
                     Member::Method(m) => t.sx_method(o, m),

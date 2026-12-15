@@ -130,6 +130,7 @@ member: field
       ;
 field: NAME COLON type
      | NAME COLON type EQ expr
+     | NAME COLON type EQ expr UNTIL postfix
      ;
 method: decl_fn | attrs decl_fn ;
 decl_fn: fn_decl | mods fn_decl ;

@@ -1,11 +1,9 @@
 -- A disguise and a combo last one life; kills last the whole stay.
 player struct Guise {
-    @life
-    disguised: bool = false
+    disguised: bool = false until life
 
-    @life
     @leaderboard
-    combo: int = 0
+    combo: int = 0 until life
 
     @leaderboard
     kills: int = 0

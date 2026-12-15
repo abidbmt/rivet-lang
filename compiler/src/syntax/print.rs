@@ -313,6 +313,7 @@ impl Printer<'_> {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         p.attrs_mods(attrs, &[]);
                         let _ = write!(p.out, "{}: ", name.text);
@@ -321,6 +322,7 @@ impl Printer<'_> {
                             p.out.push_str(" = ");
                             p.expr(*d, L_ANY);
                         }
+                        p.until(until);
                     }
                     Member::Method(m) => p.method(m),
                 });

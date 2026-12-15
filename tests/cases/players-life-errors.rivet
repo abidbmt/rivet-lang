@@ -1,18 +1,14 @@
 saved struct Garden {
-    @life
-    coins: int = 0
+    coins: int = 0 until life
 }
 
 struct Spot {
-    @life
-    near: bool = false
+    near: bool = false until life
 }
 
-player struct Guise {
-    @life
-    @life
-    disguised: bool = false
+let round = Lifetime()
 
-    @life(round)
-    combo: int = 0
+player struct Guise {
+    disguised: bool = false until round
+    combo: int = 0 until life
 }

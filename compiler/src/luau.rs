@@ -8471,7 +8471,7 @@ impl Writer<'_> {
             TExprKind::PlayerLifeReset(sid, record) => {
                 let name = self.saved_names[*sid as usize].clone();
                 let v = self.value(*record);
-                self.line(&format!("rivet_life_reset({name}, {})", v.text));
+                self.line(&format!("rivet_player_life_reset({name}, {})", v.text));
             }
             // A state machine's change, checked where `crate::goes` couldn't
             // prove it goes.
