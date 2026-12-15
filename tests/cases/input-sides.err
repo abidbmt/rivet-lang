@@ -1,0 +1,16 @@
+input-sides.rivet:11:4: error: `Menu` is heard on the client, and this runs on the server
+  11 | on Menu.open.Pressed {
+     |    ^^^^^^^^^^^^^^^^^
+    help: `Menu` is a `client input struct`, heard on each client; take `client` away for the server to hear it
+input-sides.rivet:15:7: error: `Pad`'s actions are made on each player's client, and this runs on the server
+  15 | print(Pad.jump.GetState())
+     |       ^^^^^^^^^^^^^^^^^^^
+    help: on the server, `Pad.of(player)` reads what a player's client sent
+input-sides.rivet:18:11: error: `Pad.of(player)` is the server's
+  18 |     print(Pad.of(Players.LocalPlayer!).jump)
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: on a client, `Pad.jump.GetState()` is its own
+input-sides.rivet:20:8: error: `Pad` is heard on the server, and this runs on the client
+  20 |     on Pad.jump.Pressed |player| {
+     |        ^^^^^^^^^^^^^^^^
+    help: each client sends `Pad` to the server; for a client to hear it instead, declare it `client input struct`

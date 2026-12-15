@@ -917,6 +917,72 @@
           "error": "round.rivet:360:14: error: `join` can wait, and other code runs meanwhile: write `await` before the call\n  360 |     let cy = join(\"Cy\", at: Vector3(30, 3, 0))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
         }
       ]
+    },
+    {
+      "game": "fireflies",
+      "title": "Game 19: Fireflies",
+      "about": "A meadow at night, and fireflies drifting over it in three colours. Swing your net to catch one, worth double in a jar of its colour, and catch the most in 90 seconds. Every control is written once and works with a keyboard and mouse, a gamepad and a phone's touch buttons; the hints show each device's own key, and the screen grows on a TV and shrinks on a phone.",
+      "beside": [
+        {
+          "title": "The controls, for every device",
+          "file": "round.rivet",
+          "line": 5,
+          "note": "One declaration. Rivet makes Roblox's input actions from it on each client, a touch button for each, and the remote that sends each press to the server, which checks it. By hand, the same takes the actions and their bindings on the client, the touch buttons, the remote and the server's checks:",
+          "rivet": "pub input struct Net {\n    @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    swing: bool\n\n    @keys(.Q, .ButtonY, touch: \"Jar\")\n    jar: bool\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- Server: Controls.server.luau\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Players = game:GetService(\"Players\")\n\nlocal remote = Instance.new(\"RemoteEvent\")\nremote.Name = \"NetInput\"\nremote.Parent = ReplicatedStorage\n\nlocal Controls = {\n\tswingPressed = Instance.new(\"BindableEvent\"),\n\tjarPressed = Instance.new(\"BindableEvent\"),\n}\n\nlocal held: { [Player]: { boolean } } = {}\nlocal calls: { [Player]: { count: number, since: number } } = {}\n\nremote.OnServerEvent:Connect(function(player, index, on)\n\tif type(index) ~= \"number\" or (index ~= 1 and index ~= 2) or type(on) ~= \"boolean\" then\n\t\treturn\n\tend\n\n\tlocal c = calls[player]\n\tlocal now = os.clock()\n\n\tif c == nil or now - c.since >= 1 then\n\t\tc = { count = 0, since = now }\n\t\tcalls[player] = c\n\tend\n\n\tc.count += 1\n\n\tif c.count > 60 then\n\t\treturn\n\tend\n\n\tlocal mine = held[player] or { false, false }\n\theld[player] = mine\n\n\tif mine[index] == on then\n\t\treturn\n\tend\n\n\tmine[index] = on\n\n\tif on then\n\t\t(if index == 1 then Controls.swingPressed else Controls.jarPressed):Fire(player)\n\tend\nend)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\theld[player] = nil\n\tcalls[player] = nil\nend)\n\nreturn Controls\n"
+        },
+        {
+          "title": "A screen that fits the device",
+          "file": "screen.rivet",
+          "line": 36,
+          "note": "The scale follows the display: Rivet sets it again when Roblox's `ViewportDisplaySize` changes, as it does when a `var` changes. By hand, each property that reads it needs its own signal:",
+          "rivet": "client fn scale() -> number {\n    match GuiService.ViewportDisplaySize {\n        Small => 0.8\n        Large => 1.6\n        _ => 1\n    }\n}\n",
+          "server": null,
+          "client": "local function scale()\n\tlocal _3 = GuiService.ViewportDisplaySize\n\n\tif _3 == Enum.DisplaySize.Small then\n\t\treturn 0.8\n\telseif _3 == Enum.DisplaySize.Large then\n\t\treturn 1.6\n\telse\n\t\treturn 1\n\tend\nend\n\n",
+          "by_hand": "local GuiService = game:GetService(\"GuiService\")\n\nlocal function scale(): number\n\tlocal size = GuiService.ViewportDisplaySize\n\n\tif size == Enum.DisplaySize.Small then\n\t\treturn 0.8\n\telseif size == Enum.DisplaySize.Large then\n\t\treturn 1.6\n\tend\n\n\treturn 1\nend\n\nlocal uiScale = Instance.new(\"UIScale\")\nuiScale.Scale = scale()\nuiScale.Parent = screenGui\n\nGuiService:GetPropertyChangedSignal(\"ViewportDisplaySize\"):Connect(function()\n\tuiScale.Scale = scale()\nend)\n"
+        },
+        {
+          "title": "A test that presses with every device",
+          "file": "round.rivet",
+          "line": 140,
+          "note": "The test runs off Roblox on Rivet's stand-in server: `press` sets each action bound to that key as Roblox would, and sends it as the player's client does, through the server's checks. By hand, input runs only with a player at the keys, so it is tested by playing, once per device.",
+          "rivet": "test(\"a swing catches the nearest firefly, with a mouse, a gamepad and a finger\") {\n    let ana = await join(\"Ana\", at: Vector3(200, 3, 0))\n    let_fly(.Amber, Vector3(203, 4, 0))\n    press(ana, .MouseLeftButton)\n    expect(caught_by(\"Ana\") == 2)\n    let_fly(.Green, Vector3(198, 3, 2))\n    press(ana, .ButtonR2)\n    expect(caught_by(\"Ana\") == 3)\n    let_fly(.Blue, Vector3(200, 5, -3))\n    press(ana, \"Swing\")\n    expect(caught_by(\"Ana\") == 4)\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- By hand: no test. In Studio, Test > Start with the Device Emulator, once with a mouse,\n-- once with a gamepad plugged in, once as a phone, and a firefly placed by hand each time.\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A control with no gamepad button",
+          "file": "round.rivet",
+          "line": 9,
+          "before": "@keys(.Q, .ButtonY, touch: \"Jar\")",
+          "after": "@keys(.Q, touch: \"Jar\")",
+          "note": "In Luau, the jar is missing on a gamepad and on a console, and nothing says so until a player there tries.",
+          "error": "round.rivet:10:5: error: `jar` has no gamepad button, so a player with a gamepad or on a console can't use it\n  10 |     jar: bool\n     |     ^^^\n    help: give it one too, such as `.ButtonX`\nround.rivet:157:15: error: no action the server hears is bound to `.ButtonY`\n  157 |     press(bo, .ButtonY)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+        },
+        {
+          "title": "A test that presses a key the server doesn't hear",
+          "file": "round.rivet",
+          "line": 157,
+          "before": "press(bo, .ButtonY)",
+          "after": "press(bo, .ButtonX)",
+          "note": "In Luau, a test standing in for input names a key with nothing bound to it, does nothing, and fails on what it expected, or passes by chance.",
+          "error": "round.rivet:157:15: error: no action the server hears is bound to `.ButtonX`\n  157 |     press(bo, .ButtonX)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+        },
+        {
+          "title": "A stick read as a button",
+          "file": "round.rivet",
+          "line": 7,
+          "before": "swing: bool",
+          "after": "swing: Vector2",
+          "note": "In Luau, a Direction2D action bound to a single key or trigger never moves, and the net never swings.",
+          "error": "round.rivet:6:11: error: `swing` is a `Vector2`\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |           ^^^^^^^^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:6:29: error: `swing` is a `Vector2`\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                             ^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:6:47: error: a `Vector2` has no touch button: a stick on the screen is planned\n  6 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                                               ^^^^^^^\n   help: write `touch: nil`; Roblox's own stick still moves the character\nround.rivet:62:14: error: `swing` is a `Vector2`: only a `bool` is pressed and released\n  62 | on Net.swing.Pressed |player| {\n     |              ^^^^^^^\n    help: `on Net.swing.StateChanged` runs on each change\nround.rivet:143:16: error: no action the server hears is bound to `.MouseLeftButton`\n  143 |     press(ana, .MouseLeftButton)\n      |                ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:146:16: error: no action the server hears is bound to `.ButtonR2`\n  146 |     press(ana, .ButtonR2)\n      |                ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:164:15: error: no action the server hears is bound to `.ButtonR2`\n  164 |     press(bo, .ButtonR2)\n      |               ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:171:14: error: no action the server hears is bound to `.ButtonR2`\n  171 |     hold(cy, .ButtonR2)\n      |              ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:172:12: error: `expect` takes a bool, what the test expects to be true, and this is Vector2\n  172 |     expect(Net.of(cy).swing)\n      |            ^^^^^^^^^^^^^^^^\nround.rivet:176:17: error: no action the server hears is bound to `.ButtonR2`\n  176 |     release(cy, .ButtonR2)\n      |                 ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:177:16: error: expected bool, and this is Vector2\n  177 |     expect(not Net.of(cy).swing)\n      |                ^^^^^^^^^^^^^^^^\nround.rivet:178:15: error: no action the server hears is bound to `.MouseLeftButton`\n  178 |     press(cy, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:198:15: error: no action the server hears is bound to `.MouseLeftButton`\n  198 |     press(bo, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+        }
+      ]
     }
   ]
 }

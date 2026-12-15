@@ -1,0 +1,172 @@
+use rules.{Glow, clock, glow_name}
+use look.{PANEL, LIGHT, DIM}
+use flies.{color_of}
+use round.{Net, Row, round, board, note}
+
+-- What only this player's screen hears: the board, opened and shut.
+client input struct Menu {
+    @keys(.B, .ButtonX, touch: "Scores")
+    scores: bool
+}
+
+client var showing = false
+
+client fn mine() -> Row? {
+    let me = Players.LocalPlayer?.Name ?? return nil
+
+    for row in board {
+        if row.name == me {
+            return row
+        }
+    }
+
+    nil
+}
+
+client fn jar() -> Glow {
+    mine()?.jar ?? .Amber
+}
+
+-- A phone shows Rivet's touch buttons, so it needs no hints.
+client fn by_touch() -> bool {
+    UserInputService.PreferredInput == .Touch
+}
+
+-- Smaller on a phone, bigger on a TV across the room.
+client fn scale() -> number {
+    match GuiService.ViewportDisplaySize {
+        Small => 0.8
+        Large => 1.6
+        _ => 1
+    }
+}
+
+client fn headline() -> string {
+    match round.stage {
+        Catching => "{clock(round.seconds)} left"
+        Resting(winner) => "{winner ?? "Nobody"} caught the most!"
+    }
+}
+
+-- A key's or button's picture, as Roblox draws it for the device in hand, and what it does.
+client fn hint(action: InputAction, text: string) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 30), BackgroundTransparency: 1) {
+        InputActionLabel(
+            InputAction: action,
+            Size: UDim2(0, 30, 0, 30),
+            TextColor3: LIGHT,
+        )
+
+        TextLabel(
+            Text: text,
+            Position: UDim2(0, 38, 0, 0),
+            Size: UDim2(1, -38, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.5,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on Menu.scores.Pressed {
+        showing = not showing
+    }
+
+    ScreenGui(Name: "Fireflies", ResetOnSpawn: false, Parent: gui) {
+        UIScale(Scale: scale())
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 10),
+            Size: UDim2(0, 360, 0, 76),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.25,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+
+            TextLabel(
+                Text: headline(),
+                Position: UDim2(0, 12, 0, 6),
+                Size: UDim2(1, -24, 0, 36),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: "{mine()?.caught ?? 0} caught, {glow_name(jar())} jar",
+                Position: UDim2(0, 12, 0, 44),
+                Size: UDim2(1, -24, 0, 24),
+                BackgroundTransparency: 1,
+                TextColor3: color_of(jar()),
+                TextScaled: true,
+            )
+        }
+
+        Frame(
+            Visible: not by_touch(),
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 16, 1, -16),
+            Size: UDim2(0, 220, 0, 102),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 6))
+            hint(Net.swing, "Swing the net")
+            hint(Net.jar, "Next jar")
+            hint(Menu.scores, "Scores")
+        }
+
+        Frame(
+            Visible: showing,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0.5, 0, 0.5, 0),
+            Size: UDim2(0, 280, 0, 260),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.15,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 14))
+            UIListLayout(Padding: UDim(0, 4))
+
+            TextLabel(
+                Text: "Caught this round",
+                Size: UDim2(1, 0, 0, 28),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+            )
+
+            for row in board {
+                TextLabel(
+                    Text: "{row.name}: {row.caught}",
+                    Size: UDim2(1, 0, 0, 24),
+                    BackgroundTransparency: 1,
+                    TextColor3: color_of(row.jar),
+                    TextScaled: true,
+                    TextXAlignment: .Left,
+                )
+            }
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 96),
+            Size: UDim2(0, 320, 0, 30),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.3,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+    }
+}

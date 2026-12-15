@@ -1,0 +1,23 @@
+input struct Pad {
+    @keys(.Space, .ButtonA, touch: "Jump")
+    jump: bool
+}
+
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Menu")
+    open: bool
+}
+
+on Menu.open.Pressed {
+    print("open")
+}
+
+print(Pad.jump.GetState())
+
+client {
+    print(Pad.of(Players.LocalPlayer!).jump)
+
+    on Pad.jump.Pressed |player| {
+        print(player.Name)
+    }
+}
