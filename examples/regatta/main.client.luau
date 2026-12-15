@@ -1536,4 +1536,27 @@ do
 	_13()
 end
 
-return nil
+return {
+	["look"] = {
+		flag_colors = flag_colors,
+	},
+	["rules"] = {
+		cost = cost,
+		speed = speed,
+		wind_name = wind_name,
+		Hull = {
+			Raft = 0,
+			Sloop = 1,
+			Clipper = 2,
+			slots = Hull_slots,
+			cost = Hull_cost,
+			speed = Hull_speed,
+		},
+		Fitting = {
+			name = Fitting_name,
+			cost = Fitting_cost,
+		},
+	},
+	["water"] = {},
+	["race"] = {},
+}

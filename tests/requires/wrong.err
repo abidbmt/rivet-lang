@@ -1,0 +1,5 @@
+wrong.luau(6,10): TypeError: Expected this to be 'number', but got 'string'
+wrong.luau(9,7): TypeError: Argument count mismatch. Function expects 2 arguments, but only 1 is specified
+wrong.luau(10,22): TypeError: Expected this to be 'string', but got 'number'
+wrong.luau(12,27): TypeError: Expected this to be 'number', but got 'string'
+wrong.luau(13,7): TypeError: Key 'long' not found in table '{ short: (number) -> string }'

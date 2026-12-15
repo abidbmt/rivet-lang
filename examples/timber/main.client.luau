@@ -1664,4 +1664,11 @@ do
 	_10()
 end
 
-return nil
+return {
+	["assets"] = {},
+	["rules"] = {
+		hits_for = hits_for,
+	},
+	["forest"] = {},
+	["round"] = {},
+}

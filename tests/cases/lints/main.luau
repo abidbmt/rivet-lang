@@ -173,4 +173,9 @@ print(sort(4))
 print(same(1) + swap(1, 2) + kept(1, 2) + double(left + right))
 found({["a"] = 1})
 counts()
-return nil
+
+return {
+	["rules"] = {
+		double = double,
+	},
+}

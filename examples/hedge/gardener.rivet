@@ -2,6 +2,7 @@ use rules.{MIDDLE, Cell, spot_of, cell_of, grid_of, route}
 use look.{PANEL, LANTERN}
 use keeper.{Keeper}
 use rivet.note.{tell}
+use rivet.hits.{players_near}
 use garden.{GATE}
 
 let STEP = 0.55   -- seconds the gardener takes a cell
@@ -93,12 +94,11 @@ fn hunted(open: Set[Cell], from: Vector3) -> Cell? {
 }
 
 fn catch_near(at: Vector3) {
-    for player in Players.GetPlayers() {
+    for player in players_near(at, REACH) {
         let keeper = Keeper.of(player) ?? continue
         let character = player.Character ?? continue
-        let root = character.HumanoidRootPart
 
-        if keeper.jar > 0 and (root.Position - at).Magnitude < REACH {
+        if keeper.jar > 0 {
             tell(player, "The gardener caught you: your {keeper.jar} fireflies flew off")
             keeper.jar = 0
             character.PivotTo(CFrame(spot_of(GATE, 4)))
