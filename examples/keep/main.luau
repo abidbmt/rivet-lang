@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1701 116 1711 0 1797 243 1801 355 1805 0 1807 1 1808 2 1809 3 1810 4 1811 5 1812 6 1813 7 1814 8 1815 9 1817 12 1818 13 1819 12 1821 23 1822 24 1823 25 1824 26 1825 27 1826 28 1827 29 1828 30 1829 31 1830 32 1831 33 1832 34 1834 37 1835 38 1839 59 1840 65 1841 66 1842 65 1843 67 1844 65 1845 68 1846 65 1847 59 1850 73 1851 74 1852 73 1853 75 1854 73 1855 76 1856 73 1857 59 1860 82 1863 83 1864 82 1865 84 1866 82 1867 85 1868 82 1870 88 1871 89 1874 92 1875 89 1877 96 1878 97 1879 96 1881 100 1882 101 1883 100 1885 104 1886 105 1887 104 1889 108 1890 109 1891 108 1893 112 1894 113 1895 112 1897 116 1907 120 1919 123 1932 129 1933 130 1934 129 1936 133 1958 135 1964 136 1965 137 1966 139 1969 140 1970 141 1973 144 1975 145 1977 146 1980 134 1983 151 1984 158 1985 159 1986 158 1987 160 1988 158 1989 161 1990 158 1991 162 1992 158 1993 151 1996 168 1997 169 1998 168 1999 170 2000 168 2001 171 2002 168 2003 172 2004 168 2005 151 2008 177 2009 178 2010 177 2011 179 2012 177 2013 180 2014 177 2015 181 2016 177 2017 151 2020 186 2021 187 2022 186 2023 188 2024 186 2025 189 2026 186 2027 190 2028 186 2029 151 2032 195 2033 196 2034 195 2035 197 2036 195 2037 198 2038 195 2039 199 2040 195 2041 151 2044 204 2045 205 2046 204 2047 206 2048 204 2049 207 2050 204 2051 208 2052 204 2053 151 2056 213 2057 214 2058 213 2059 215 2060 213 2061 216 2062 213 2063 217 2064 213 2065 151 2067 225 2068 248 2069 249 2071 250 2074 252 2075 253 2076 254 2077 256 2078 257 2079 258 2080 259 2081 260 2082 261 2083 262 2084 263 2086 265 2087 266 2089 267 2090 268 2091 269 2092 270 2093 271 2094 272 2095 273 2096 274 2097 266 2101 256 2102 278 2103 279 2107 282 2108 283 2111 284 2114 287 2117 289 2118 290 2121 293 2123 294 2124 295 2130 296 2136 297 2137 298 2139 299 2141 300 2142 301 2145 304 2146 305 2147 306 2150 309 2151 310 2155 314 2156 315 2158 317 2159 318 2160 319 2163 322 2165 323 2167 325 2168 326 2170 327 2172 329 2173 330 2177 332 2178 333 2185 338 2186 339 2187 340 2191 344 2209 361 2210 362 2216 363 2217 362 2219 367 2220 368 2221 370 2222 371 2223 372 2224 373 2225 374 2226 375 2227 376 2228 377 2229 378 2231 381 2232 382 2236 397 2237 399 2243 400 2249 401 2255 402 2257 404 2258 405 2261 408 2262 409 2264 411 2265 412 2267 414 2268 415 2269 416 2273 420 2279 421 2280 423 2283 424 2286 427 2287 428 2288 429 2291 398 2307 433 2308 435 2314 436 2320 437 2326 438 2328 440 2329 441 2332 444 2333 445 2334 446 2335 447 2337 449 2338 450 2339 451 2344 434 2356 455 2357 456 2359 458 2360 459 2361 460 2362 461 2365 464 2368 467 2369 468 2370 469 2374 506 2376 507 2379 510 2380 511 2382 513 2383 514 2386 517 2387 518 2388 519 2392 523 2393 524 2394 525 2398 529 2399 530 2402 533 2403 530 2405 537 2406 538 2408 540 2409 541 2415 542 2419 545 2426 547 2427 548 2431 551 2432 548 2434 554 2435 555 2436 556 2439 558 2440 559 2446 561 2447 562 2452 565 2453 566 2456 567 2458 568 2460 570 2464 574 2468 577 2469 578 2472 579 2474 581 2475 582 2477 583 2479 584 2481 586 2482 587 2483 588 2485 590 2486 591 2490 595 2491 596 2494 599 2495 600 2498 603 2499 604 2502 605 2511 609 2512 610 2513 611 2514 612 2518 615 2519 616 2520 617 2522 618 2524 619 2525 620 2528 621 2534 622 2538 875 2539 876 2540 875 2542 880 2544 881 2545 882 2546 883 2547 884 2548 885 2549 886 2550 887 2551 880 2553 890 2554 891 2555 892 2556 893 2557 894 2559 895 2564 896 2566 897 2575 898 2577 900 2578 901 2591 903 2597 904 2600 905 2605 906 2606 907 2607 908 2608 909 2609 910 2610 911 2611 904 2615 903 2618 890 2620 916 2622 917 2623 918 2624 919 2625 920 2626 921 2627 922 2628 923 2629 916 2631 926 2633 927 2634 928 2635 929 2636 930 2637 926 2639 933 2640 934 2642 936 2643 937 2645 938 2646 939 2647 940 2648 941 2649 942 2650 943 2651 944 2652 937 2656 949 2657 950 2660 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 147, "powers.rivet", 345, "rivet/round.rivet", 454, "round.rivet", 471, "screen.rivet", 624, "main.rivet", 870}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1704 108 1714 0 1800 226 1804 338 1808 0 1811 132 1821 240 1833 1 1834 2 1835 3 1836 4 1837 5 1838 6 1839 7 1840 8 1841 9 1843 12 1844 13 1845 12 1847 23 1848 24 1849 25 1850 26 1851 27 1852 28 1853 29 1854 30 1855 31 1856 32 1857 33 1858 34 1860 37 1861 38 1865 59 1866 65 1867 66 1868 65 1869 67 1870 65 1871 68 1872 65 1873 59 1876 74 1879 75 1880 74 1881 76 1882 74 1883 77 1884 74 1886 80 1887 81 1890 84 1891 81 1893 59 1894 88 1895 59 1897 92 1898 93 1899 92 1901 96 1902 97 1903 96 1905 100 1906 101 1907 100 1909 104 1910 105 1911 104 1913 108 1923 112 1935 115 1948 121 1949 122 1950 121 1952 125 1974 127 1980 128 1981 129 1982 131 1985 132 1986 133 1989 136 1991 137 1993 138 1996 126 1999 143 2000 151 2001 152 2002 151 2003 153 2004 151 2005 154 2006 151 2007 155 2008 151 2009 143 2012 160 2013 161 2014 160 2015 162 2016 160 2017 163 2018 160 2019 164 2020 160 2021 143 2024 169 2025 170 2026 169 2027 171 2028 169 2029 172 2030 169 2031 173 2032 169 2033 143 2036 178 2037 179 2038 178 2039 180 2040 178 2041 181 2042 178 2043 182 2044 178 2045 143 2048 187 2049 188 2050 187 2051 189 2052 187 2053 190 2054 187 2055 191 2056 187 2057 143 2060 196 2061 197 2062 196 2063 198 2064 196 2065 199 2066 196 2067 200 2068 196 2069 143 2071 208 2072 231 2073 232 2075 233 2078 235 2079 236 2080 237 2081 239 2082 240 2083 241 2084 242 2085 243 2086 244 2087 245 2088 246 2090 248 2091 249 2093 250 2094 251 2095 252 2096 253 2097 254 2098 255 2099 256 2100 257 2101 249 2105 239 2106 261 2107 262 2111 265 2112 266 2115 267 2118 270 2121 272 2122 273 2125 276 2127 277 2128 278 2134 279 2140 280 2141 281 2143 282 2145 283 2146 284 2149 287 2150 288 2151 289 2154 292 2155 293 2159 297 2160 298 2162 300 2163 301 2164 302 2167 305 2169 306 2171 308 2172 309 2174 310 2176 312 2177 313 2181 315 2182 316 2189 321 2190 322 2191 323 2195 327 2213 344 2214 345 2220 346 2221 345 2223 350 2224 351 2225 353 2226 354 2227 355 2228 356 2229 357 2230 358 2231 359 2232 360 2233 361 2235 364 2236 365 2240 380 2241 382 2247 383 2253 384 2259 385 2261 387 2262 388 2265 391 2266 392 2268 394 2269 395 2271 397 2272 398 2273 399 2277 403 2283 404 2284 406 2287 407 2290 410 2291 411 2292 412 2295 381 2311 416 2312 418 2318 419 2324 420 2330 421 2332 423 2333 424 2336 427 2337 428 2338 429 2339 430 2341 432 2342 433 2343 434 2348 417 2360 438 2361 439 2363 441 2364 442 2365 443 2366 444 2369 447 2372 450 2373 451 2374 452 2378 489 2380 490 2383 493 2384 494 2386 496 2387 497 2390 500 2391 501 2392 502 2396 506 2397 507 2398 508 2402 512 2403 513 2406 516 2407 513 2409 520 2410 521 2412 523 2413 524 2419 525 2423 528 2430 530 2431 531 2435 534 2436 531 2438 537 2439 538 2440 539 2443 541 2444 542 2450 544 2451 545 2456 548 2457 549 2460 550 2462 551 2464 553 2468 557 2472 560 2473 561 2476 562 2478 564 2479 565 2481 566 2483 567 2485 569 2486 570 2487 571 2489 573 2490 574 2494 578 2495 579 2498 582 2499 583 2502 586 2503 587 2505 588 2507 589 2511 593 2512 594 2513 595 2514 596 2518 599 2519 600 2520 601 2522 602 2524 603 2525 604 2527 605 2529 606 2530 607 2534 612 2535 613 2536 614 2537 615 2540 616 2543 619 2546 621 2547 619 2549 630 2550 631 2551 632 2554 631 2556 636 2557 637 2558 636 2560 890 2561 891 2562 890 2564 895 2566 896 2567 897 2568 898 2569 899 2570 900 2571 901 2572 902 2573 895 2575 905 2576 906 2577 907 2578 908 2579 909 2581 910 2586 911 2588 912 2597 913 2599 915 2600 916 2613 918 2619 919 2622 920 2627 921 2628 922 2629 923 2630 924 2631 925 2632 926 2633 919 2637 918 2640 905 2642 931 2644 932 2645 933 2646 934 2647 935 2648 936 2649 937 2650 938 2651 931 2653 941 2655 942 2656 943 2657 944 2658 945 2659 941 2661 948 2662 949 2664 951 2665 952 2667 953 2668 954 2669 955 2670 956 2671 957 2672 958 2673 959 2674 952 2678 964 2679 965 2682 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 139, "powers.rivet", 328, "rivet/round.rivet", 437, "round.rivet", 454, "rivet/time.rivet", 609, "screen.rivet", 638, "main.rivet", 885}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -238,6 +238,10 @@ do
 			end
 		end
 	end
+end
+
+local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
 local function rivet_sort(list: { any }, before: (any, any) -> boolean)
@@ -854,12 +858,11 @@ do
 	end
 
 	function rivet_pack.synced_round(a1)
-		local at = 0
+		local out, at = buffer.create(10), 0
 		buffer.writeu8(out, at, a1.stage)
 		buffer.writeu8(out, at + 1, a1.wave)
-		at += 2
-		at = int(at, a1.seconds)
-		return taken(at)
+		buffer.writef64(out, at + 2, a1.ends)
+		return out
 	end
 
 	@native function rivet_pack.synced_board(a1)
@@ -1804,6 +1807,29 @@ end, { "bolt", "nova" })
 
 rivet_per_player_start()
 local bolt_damage, nova_radius, bolt_wait
+
+local function rivet_show_Power(value: number)
+	if value == 0 then
+		return "Bolt"
+	elseif value == 1 then
+		return "Nova"
+	else
+		return "Haste"
+	end
+end
+
+local function rivet_show_Kind(value: number)
+	if value == 0 then
+		return "Grunt"
+	elseif value == 1 then
+		return "Runner"
+	elseif value == 2 then
+		return "Brute"
+	else
+		return "Boss"
+	end
+end
+
 local GOLD: Color3 = Color3.fromRGB(240, 196, 80)
 local EMBER: Color3 = Color3.fromRGB(255, 110, 50)
 local FROST: Color3 = Color3.fromRGB(120, 200, 255)
@@ -1836,16 +1862,6 @@ local function flash(at: vector, color: Color3, size: number)
 	end, true))
 end
 
-local function Power_name(self: number)
-	if self == 0 then
-		return "Bolt"
-	elseif self == 1 then
-		return "Nova"
-	else
-		return "Haste"
-	end
-end
-
 local function Power_says(self: number, level_: number)
 	if self == 0 then
 		return `{bolt_damage(level_)} damage a click`
@@ -1874,7 +1890,7 @@ end
 	return p
 end
 
-local function powers()
+local function Power_all()
 	return {0, 1, 2}
 end
 
@@ -1894,7 +1910,7 @@ function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
 
-Hero.loaded:Connect(rivet_thread("`on` at hero.rivet:62", function(rivet_player, rivet_it: {any})
+Hero.loaded:Connect(rivet_thread("`on` at hero.rivet:54", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
@@ -1966,7 +1982,7 @@ local function buy(player, rivet_b)
 	local hero_coins: number = hero.coins
 
 	if hero_coins < cost then
-		remote_tell:FireClient(player, `{Power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero_coins)}`)
+		remote_tell:FireClient(player, `{rivet_show_Power(power)} {now + 1}: {short(cost)} coins, and you have {short(hero_coins)}`)
 		return
 	end
 
@@ -1974,23 +1990,11 @@ local function buy(player, rivet_b)
 	rivet_dirty(Hero, hero)
 	hero.levels[power] = now + 1
 	rivet_dirty(Hero, hero)
-	remote_tell:FireClient(player, `{Power_name(power)} {now + 1}: {Power_says(power, now + 1)}`)
+	remote_tell:FireClient(player, `{rivet_show_Power(power)} {now + 1}: {Power_says(power, now + 1)}`)
 end
 
 remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", buy, true, nil, 1))
 rivet_said[1] = {"buy", rivet_unpack.buy, {"Bolt", "Nova", "Haste"}}
-
-local function Kind_name(self: number)
-	if self == 0 then
-		return "Grunt"
-	elseif self == 1 then
-		return "Runner"
-	elseif self == 2 then
-		return "Brute"
-	else
-		return "Boss"
-	end
-end
 
 local function Kind_speed(self: number)
 	if self == 0 then
@@ -2075,7 +2079,7 @@ rivet_syncs[2] = rivet_sync(function() return left end, function(v) remote_synce
 	local tall: number = Kind_size(kind).Y
 	local at: vector = (GATES[gate] or rivet_past_end(GATES, gate)) + Vector3.new(math.random(-8, 8), tall / 2, math.random(-8, 8))
 	local part = Instance.new("Part")
-	part.Name = Kind_name(kind)
+	part.Name = `{rivet_show_Kind(kind)}`
 	part.Size = Kind_size(kind)
 	part.CFrame = CFrame.new(at)
 	part.Color = Kind_color(kind)
@@ -2152,7 +2156,7 @@ end
 	rivet_synced(2)
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at monsters.rivet:167", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at monsters.rivet:158", @native function(dt: number)
 	local now: number = os.clock()
 
 	for _, monster: {any} in monsters do
@@ -2371,7 +2375,7 @@ end
 	end
 end
 
-local round: {any} = {stage = 0, wave = 0, seconds = 0}
+local round: {any} = {stage = 0, wave = 0, ends = workspace:GetServerTimeNow()}
 rivet_syncs[3] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
 local board: {any} = {}
 rivet_syncs[4] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
@@ -2498,13 +2502,9 @@ end
 		if w < 10 then
 			round.stage = 3
 			rivet_synced(3)
-
-			local function _10(s: number)
-				round.seconds = s
-				rivet_synced(3)
-			end
-
-			count_down(8, _10)
+			round.ends = workspace:GetServerTimeNow() + 8
+			rivet_synced(3)
+			task.wait(8)
 		end
 	end
 
@@ -2524,15 +2524,37 @@ end
 		wait_for_players(1)
 		round.stage = 1
 		rivet_synced(3)
-
-		local function _11(s: number)
-			round.seconds = s
-			rivet_synced(3)
-		end
-
-		count_down(15, _11)
+		round.ends = workspace:GetServerTimeNow() + 15
+		rivet_synced(3)
+		task.wait(15)
 		play_round()
 	end
+end
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _10 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _10 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _10
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _11 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _11 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _11
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _12 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _12 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_12 / scale, places)
+end
+
+local function clock_since(start: number, places: number)
+	return clock(workspace:GetServerTimeNow() - start, places)
 end
 
 local function heart_color(health: number)
@@ -2540,14 +2562,14 @@ local function heart_color(health: number)
 end
 
 do
-	local _12 = Instance.new("Part")
-	_12.Name = "Yard"
-	_12.Size = Vector3.new(180, 2, 180)
-	_12.CFrame = CFrame.new(Vector3.new(0, -1, 0))
-	_12.Color = STONE
-	_12.Material = Enum.Material.Cobblestone
-	_12.Anchored = true
-	_12.Parent = workspace
+	local _13 = Instance.new("Part")
+	_13.Name = "Yard"
+	_13.Size = Vector3.new(180, 2, 180)
+	_13.CFrame = CFrame.new(Vector3.new(0, -1, 0))
+	_13.Color = STONE
+	_13.Material = Enum.Material.Cobblestone
+	_13.Anchored = true
+	_13.Parent = workspace
 end
 
 local part_ = Instance.new("Part")
@@ -2556,14 +2578,14 @@ part_.Shape = Enum.PartType.Ball
 part_.Size = Vector3.new(8, 8, 8)
 part_.CFrame = CFrame.new(Vector3.new(0, 6, 0))
 
-local function _13()
+local function _14()
 	part_.Color = heart_color(heart)
 end
 
-rivet_follow(part_, _13, rivet_shows[2])
+rivet_follow(part_, _14, rivet_shows[2])
 part_.Material = Enum.Material.Neon
 
-local function _14()
+local function _15()
 	if heart > 0 then
 		part_.Transparency = 0.1
 	else
@@ -2571,21 +2593,21 @@ local function _14()
 	end
 end
 
-rivet_follow(part_, _14, rivet_shows[2])
+rivet_follow(part_, _15, rivet_shows[2])
 part_.Anchored = true
 
 do
 	do
-		local _15 = Instance.new("PointLight")
+		local _16 = Instance.new("PointLight")
 
-		local function _16()
-			_15.Color = heart_color(heart)
+		local function _17()
+			_16.Color = heart_color(heart)
 		end
 
-		rivet_follow(_15, _16, rivet_shows[2])
-		_15.Range = 30
-		_15.Brightness = 2
-		_15.Parent = part_
+		rivet_follow(_16, _17, rivet_shows[2])
+		_16.Range = 30
+		_16.Brightness = 2
+		_16.Parent = part_
 	end
 
 	local billboardgui = Instance.new("BillboardGui")
@@ -2595,20 +2617,20 @@ do
 
 	do
 		do
-			local _17 = Instance.new("TextLabel")
+			local _18 = Instance.new("TextLabel")
 
-			local function _18()
-				_17.Text = `{short(heart)} / {400}`
+			local function _19()
+				_18.Text = `{short(heart)} / {400}`
 			end
 
-			rivet_follow(_17, _18, rivet_shows[2])
-			_17.Size = UDim2.new(1, 0, 1, 0)
-			_17.BackgroundTransparency = 1
-			_17.TextColor3 = GOLD
-			_17.TextStrokeTransparency = 0
-			_17.TextScaled = true
-			_17.Font = Enum.Font.BuilderSansBold
-			_17.Parent = billboardgui
+			rivet_follow(_18, _19, rivet_shows[2])
+			_18.Size = UDim2.new(1, 0, 1, 0)
+			_18.BackgroundTransparency = 1
+			_18.TextColor3 = GOLD
+			_18.TextStrokeTransparency = 0
+			_18.TextScaled = true
+			_18.Font = Enum.Font.BuilderSansBold
+			_18.Parent = billboardgui
 		end
 	end
 
@@ -2618,22 +2640,22 @@ end
 part_.Parent = workspace
 
 do
-	local _19 = Instance.new("Part")
-	_19.Name = "Plinth"
-	_19.Size = Vector3.new(12, 2, 12)
-	_19.CFrame = CFrame.new(Vector3.new(0, 1, 0))
-	_19.Color = STONE
-	_19.Material = Enum.Material.Marble
-	_19.Anchored = true
-	_19.Parent = workspace
+	local _20 = Instance.new("Part")
+	_20.Name = "Plinth"
+	_20.Size = Vector3.new(12, 2, 12)
+	_20.CFrame = CFrame.new(Vector3.new(0, 1, 0))
+	_20.Color = STONE
+	_20.Material = Enum.Material.Marble
+	_20.Anchored = true
+	_20.Parent = workspace
 end
 
 do
-	local _20 = Instance.new("SpawnLocation")
-	_20.Size = Vector3.new(8, 1, 8)
-	_20.CFrame = CFrame.new(Vector3.new(0, 0.5, 24))
-	_20.Anchored = true
-	_20.Parent = workspace
+	local _21 = Instance.new("SpawnLocation")
+	_21.Size = Vector3.new(8, 1, 8)
+	_21.CFrame = CFrame.new(Vector3.new(0, 0.5, 24))
+	_21.Anchored = true
+	_21.Parent = workspace
 end
 
 for _, gate: vector in GATES do
@@ -2641,14 +2663,14 @@ for _, gate: vector in GATES do
 
 	for _, pillar: vector in {gate + side * 12, gate - side * 12} do
 		do
-			local _21 = Instance.new("Part")
-			_21.Name = "Gate"
-			_21.Size = Vector3.new(4, 16, 4)
-			_21.CFrame = CFrame.new(pillar + Vector3.new(0, 8, 0))
-			_21.Color = Color3.fromRGB(50, 46, 56)
-			_21.Material = Enum.Material.Slate
-			_21.Anchored = true
-			_21.Parent = workspace
+			local _22 = Instance.new("Part")
+			_22.Name = "Gate"
+			_22.Size = Vector3.new(4, 16, 4)
+			_22.CFrame = CFrame.new(pillar + Vector3.new(0, 8, 0))
+			_22.Color = Color3.fromRGB(50, 46, 56)
+			_22.Material = Enum.Material.Slate
+			_22.Anchored = true
+			_22.Parent = workspace
 		end
 	end
 end

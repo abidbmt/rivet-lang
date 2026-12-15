@@ -1,4 +1,4 @@
-use rules.{Fruit, BASKET, PIE, fruits, held, basket_count, pies_in, title}
+use rules.{Fruit, BASKET, PIE, held, basket_count, pies_in, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
 use orchard.{Tree, Stall}
 use grower.{Grower}
@@ -16,7 +16,7 @@ client fn basket_text() -> string {
 
     var parts = ""
 
-    for fruit in fruits() {
+    for fruit in Fruit.all() {
         if held(basket, fruit) > 0 {
             parts = if parts == "" { fruit.name(held(basket, fruit)) } else { "{parts}, {fruit.name(held(basket, fruit))}" }
         }

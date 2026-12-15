@@ -1,4 +1,4 @@
-use rules.{finds, BEST, price, range, title}
+use rules.{Find, BEST, price, range, title}
 use look.{PANEL, LIGHT, GOLD, FAR, NEAR, find_color}
 use comber.{Comber, upgrade}
 use rivet.note.{note}
@@ -26,7 +26,7 @@ client fn bar(i: int) -> Frame {
 }
 
 client fn journal_row(index: int) -> TextLabel {
-    let find = finds()[index]
+    let find = Find.all()[index]
 
     TextLabel(
         Text: "{find.name()}  {Comber.mine.finds[find] ?? 0}",
@@ -89,7 +89,7 @@ client {
             Size: UDim2(0, 200, 0, 110),
             BackgroundTransparency: 1,
         ) {
-            for i in 1..finds().len() {
+            for i in 1..Find.all().len() {
                 journal_row(i)
             }
         }

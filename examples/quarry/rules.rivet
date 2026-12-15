@@ -8,17 +8,6 @@ pub enum Ore {
     Gold
     Crystal
 
-    fn name(self) -> string {
-        match self {
-            Stone => "Stone"
-            Copper => "Copper"
-            Iron => "Iron"
-            Silver => "Silver"
-            Gold => "Gold"
-            Crystal => "Crystal"
-        }
-    }
-
     -- What one piece of ore sells for at a cart that pays the usual price.
     fn worth(self) -> int {
         match self {
@@ -42,17 +31,16 @@ pub enum Ore {
             Crystal => 30
         }
     }
+
+    fn all() -> [Ore] {
+        [.Stone, .Copper, .Iron, .Silver, .Gold, .Crystal]
+    }
 }
 
 pub let MAX_PICK = 5
 pub let REACH = 14          -- how near a rock, cart or gate a player must stand
 pub let REGROW = 12         -- seconds before a broken rock grows back
 pub let TOLL_STEP = 25      -- coins a click puts toward a gate
-
--- Every ore, commonest first.
-pub fn ores() -> [Ore] {
-    [.Stone, .Copper, .Iron, .Silver, .Gold, .Crystal]
-}
 
 -- How much a strike takes off a rock.
 pub fn power(pick: int) -> int {
@@ -100,9 +88,9 @@ pub fn chance(zone: int, ore: Ore) -> number {
 
 -- The ore a rock in a zone grows, from a roll between 0 and 1.
 pub fn grow(zone: int, roll: number) -> Ore {
-    var left = roll * total(ores(), |o| chance(zone, o))
+    var left = roll * total(Ore.all(), |o| chance(zone, o))
 
-    for ore in ores() {
+    for ore in Ore.all() {
         left -= chance(zone, ore)
 
         if left < 0 {
@@ -117,7 +105,7 @@ pub fn grow(zone: int, roll: number) -> Ore {
 pub fn sale(bag: [Ore: int], rate: int) -> int {
     var coins = 0
 
-    for ore in ores() {
+    for ore in Ore.all() {
         coins += (bag[ore] ?? 0) * ore.worth()
     }
 
@@ -127,7 +115,7 @@ pub fn sale(bag: [Ore: int], rate: int) -> int {
 pub fn bag_count(bag: [Ore: int]) -> int {
     var n = 0
 
-    for ore in ores() {
+    for ore in Ore.all() {
         n += bag[ore] ?? 0
     }
 

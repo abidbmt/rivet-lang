@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1647 2 1655 0 1657 2 1667 3 1679 8 1692 11 1693 12 1694 13 1695 14 1696 15 1697 16 1698 17 1699 18 1700 19 1701 20 1703 23 1704 24 1705 23 1707 34 1708 40 1709 41 1710 40 1711 42 1712 40 1713 43 1714 40 1715 34 1718 48 1719 49 1720 48 1721 50 1722 48 1723 51 1724 48 1725 34 1728 56 1729 57 1730 56 1731 58 1732 56 1733 59 1734 56 1735 34 1738 65 1739 66 1740 65 1741 67 1742 65 1743 68 1744 65 1745 34 1747 74 1748 81 1752 82 1753 81 1755 83 1756 81 1757 84 1758 81 1759 85 1760 81 1761 74 1764 90 1768 91 1769 90 1771 92 1772 90 1773 93 1774 90 1775 94 1776 90 1777 74 1779 113 1780 114 1782 116 1783 117 1786 120 1787 117 1789 124 1790 125 1794 126 1797 129 1798 130 1801 131 1803 132 1808 137 1811 138 1812 139 1816 143 1818 145 1819 146 1822 149 1823 146 1825 154 1826 155 1827 157 1830 158 1834 159 1837 160 1842 165 1843 160 1845 169 1846 170 1847 171 1848 170 1849 172 1850 170 1851 173 1852 170 1853 174 1854 170 1855 169 1857 178 1858 179 1859 180 1860 179 1861 181 1862 179 1863 182 1864 179 1865 183 1866 179 1867 178 1869 188 1870 189 1872 191 1873 192 1876 195 1877 192 1879 198 1880 199 1881 198 1883 258 1884 259 1885 258 1887 263 1888 264 1889 263 1891 267 1892 268 1893 270 1897 271 1899 272 1900 273 1901 274 1902 275 1903 276 1904 277 1905 278 1906 271 1909 281 1911 282 1912 283 1913 284 1914 285 1915 286 1916 287 1917 281 1920 290 1922 291 1923 292 1924 293 1925 294 1926 295 1927 296 1928 290 1931 299 1933 300 1934 301 1935 302 1936 303 1937 304 1938 305 1939 299 1943 270 1945 309 1946 310 1947 311 1948 312 1951 315 1953 316 1954 317 1955 318 1956 319 1957 320 1958 321 1959 322 1960 323 1961 315 1964 327 1965 328 1967 329 1968 330 1969 331 1970 332 1971 333 1972 334 1973 335 1974 328 1977 339 1978 340 1979 341 1980 340 1981 342 1982 340 1983 343 1984 340 1985 339 1987 348 1988 349 1989 350 1991 352 1992 353 1993 354 1994 355 1995 356 1996 357 1997 358 1998 359 2000 361 2001 362 2007 363 2009 364 2010 365 2011 366 2012 367 2013 368 2014 369 2015 370 2016 363 2020 362 2023 352 2024 375 2025 378 2027 379 2029 381 2030 382 2031 383 2033 384 2034 385 2037 388 2038 389 2039 388 2041 392 2042 393 2043 394 2044 395 2045 396 2046 397 2047 398 2048 399 2049 400 2050 401 2051 394 2052 393 2054 405 2058 407 2059 408 2060 410 2061 417 2065 420 2066 421 2067 423 2068 430 2072 439 2073 440 2075 443 2076 444 2078 445 2088 478 2089 479 2090 480 2091 481 2093 485 2215 487 2221 489 2222 490 2223 491 2226 494 2239 495 2240 496 2243 499 2244 500 2245 501 2248 504 2253 506 2256 507 2257 508 2258 509 2259 511 2260 519 2263 521 2267 486 2270 525 2271 526 2272 527 2278 528 2281 529 2284 531 2285 532 2290 535 2293 538 2294 539 2295 540 2296 539 2297 541 2298 539 2299 542 2300 539 2301 543 2302 539 2303 538 2305 548 2306 549 2307 550 2310 553 2311 554 2312 555 2315 558 2317 559 2319 561 2320 562 2321 563 2322 564 2327 569 2328 570 2345 569 2347 574 2348 575 2349 576 2350 577 2351 578 2353 580 2354 581 2355 587 2358 590 2359 591 2362 594 2363 595 2364 596 2366 598 2367 599 2368 600 2371 603 2372 610 2373 611 2376 614 2378 616 2379 617 2380 618 2384 622 2385 623 2387 625 2388 626 2391 629 2396 636 2397 637 2398 636 2400 927 2401 928 2402 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 682, "main.rivet", 923}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1714 2 1722 0 1724 118 1734 2 1744 3 1756 8 1769 11 1770 12 1771 13 1772 14 1773 15 1774 16 1775 17 1776 18 1777 19 1778 20 1780 23 1781 24 1782 23 1784 34 1785 40 1786 41 1787 40 1788 42 1789 40 1790 43 1791 40 1792 34 1795 48 1796 49 1797 48 1798 50 1799 48 1800 51 1801 48 1802 34 1805 57 1806 58 1807 57 1808 59 1809 57 1810 60 1811 57 1812 34 1814 66 1815 73 1819 74 1820 73 1822 75 1823 73 1824 76 1825 73 1826 77 1827 73 1828 66 1831 82 1835 83 1836 82 1838 84 1839 82 1840 85 1841 82 1842 86 1843 82 1844 66 1846 105 1847 106 1849 108 1850 109 1853 112 1854 109 1856 116 1857 117 1861 118 1864 121 1865 122 1868 123 1870 124 1875 129 1878 130 1879 131 1883 135 1885 137 1886 138 1889 141 1890 138 1892 146 1893 147 1894 149 1897 150 1901 151 1904 152 1909 157 1910 152 1912 161 1913 162 1914 163 1915 162 1916 164 1917 162 1918 165 1919 162 1920 166 1921 162 1922 161 1924 170 1925 171 1926 172 1927 171 1928 173 1929 171 1930 174 1931 171 1932 175 1933 171 1934 170 1936 180 1937 181 1939 183 1940 184 1943 187 1944 184 1946 190 1947 191 1948 190 1950 250 1951 251 1952 250 1954 255 1955 256 1956 255 1958 259 1959 260 1960 262 1964 263 1966 264 1967 265 1968 266 1969 267 1970 268 1971 269 1972 270 1973 263 1976 273 1978 274 1979 275 1980 276 1981 277 1982 278 1983 279 1984 273 1987 282 1989 283 1990 284 1991 285 1992 286 1993 287 1994 288 1995 282 1998 291 2000 292 2001 293 2002 294 2003 295 2004 296 2005 297 2006 291 2010 262 2012 301 2013 302 2014 303 2015 304 2018 307 2020 308 2021 309 2022 310 2023 311 2024 312 2025 313 2026 314 2027 315 2028 307 2031 319 2032 320 2034 321 2035 322 2036 323 2037 324 2038 325 2039 326 2040 327 2041 320 2044 331 2045 332 2046 333 2047 332 2048 334 2049 332 2050 335 2051 332 2052 331 2054 340 2055 341 2056 342 2058 344 2059 345 2060 346 2061 347 2062 348 2063 349 2064 350 2065 351 2067 353 2068 354 2074 355 2076 356 2077 357 2078 358 2079 359 2080 360 2081 361 2082 362 2083 355 2087 354 2090 344 2091 367 2092 370 2094 371 2096 373 2097 374 2098 375 2100 376 2101 377 2104 380 2105 381 2106 380 2108 384 2109 385 2110 386 2111 387 2112 388 2113 389 2114 390 2115 391 2116 392 2117 393 2118 386 2119 385 2121 397 2125 399 2126 400 2127 402 2128 409 2132 412 2133 413 2134 415 2135 422 2139 431 2140 432 2142 435 2143 436 2145 437 2155 453 2157 466 2158 467 2159 468 2160 469 2162 473 2284 475 2290 477 2291 478 2292 479 2295 482 2308 483 2309 484 2312 487 2313 488 2314 489 2317 492 2322 494 2325 495 2326 496 2327 497 2328 499 2329 507 2332 509 2336 474 2339 513 2340 514 2341 515 2347 516 2350 517 2353 519 2354 520 2359 523 2362 526 2363 527 2364 528 2365 527 2366 529 2367 527 2368 530 2369 527 2370 531 2371 527 2372 526 2374 536 2375 537 2376 538 2379 541 2380 542 2381 543 2384 546 2386 547 2388 549 2389 550 2390 551 2391 552 2396 557 2397 558 2414 557 2416 562 2417 563 2418 564 2419 565 2420 566 2421 568 2423 570 2424 571 2426 572 2429 575 2430 576 2433 579 2434 580 2435 581 2437 583 2438 584 2439 585 2442 588 2444 595 2447 598 2449 600 2450 601 2451 602 2455 606 2457 607 2459 609 2460 610 2463 613 2468 620 2469 621 2470 620 2472 669 2473 670 2474 671 2475 672 2478 673 2481 676 2484 678 2485 676 2487 687 2488 688 2489 689 2492 688 2494 693 2495 694 2496 693 2498 941 2499 942 2500 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 228, "water.rivet", 242, "race.rivet", 440, "rivet/time.rivet", 666, "screen.rivet", 695, "main.rivet", 937}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -240,6 +240,10 @@ do
 	end
 end
 
+local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
 local rivet_err = table.freeze({})
 
 local function rivet_result_eq(a: any, b: any): boolean
@@ -309,6 +313,67 @@ local function rivet_same(a: any, b: any): boolean
 	end
 
 	return true
+end
+
+local rivet_syncs = {}
+local rivet_sync_due = {}
+local rivet_sync_going = false
+
+local function rivet_sync_copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+
+	local out = {}
+
+	for k, x in v do
+		out[k] = rivet_sync_copy(x)
+	end
+
+	return out
+end
+
+local function rivet_sync_send()
+	rivet_sync_going = false
+
+	for s in rivet_sync_due do
+		local v = s.get()
+
+		if not rivet_same(v, s.sent) then
+			s.sent = rivet_sync_copy(v)
+			s.all(v)
+		end
+	end
+
+	table.clear(rivet_sync_due)
+end
+
+local function rivet_synced(i: number)
+	local s = rivet_syncs[i]
+
+	if s == nil then
+		return
+	end
+
+	rivet_sync_due[s] = true
+
+	if not rivet_sync_going then
+		rivet_sync_going = true
+		task.defer(rivet_sync_send)
+	end
+end
+
+local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
+	local first = rivet_sync_copy(s.sent)
+
+	game:GetService("Players").PlayerAdded:Connect(function(player)
+		if not rivet_same(s.sent, first) then
+			one(player, s.sent)
+		end
+	end)
+
+	return s
 end
 
 local rivet_scope: { any }? = nil
@@ -502,12 +567,12 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_show_stage = Instance.new("RemoteEvent")
-remote_show_stage.Name = "show_stage"
-remote_show_stage.Parent = rivet_remotes
 local remote_launch = Instance.new("RemoteEvent")
 remote_launch.Name = "launch"
 remote_launch.Parent = rivet_remotes
+local remote_synced_stage = Instance.new("RemoteEvent")
+remote_synced_stage.Name = "synced_stage"
+remote_synced_stage.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -669,53 +734,6 @@ do
 
 	rivet_readuint, rivet_readint = readuint, readint
 
-	function rivet_pack.show_stage(a1)
-		local at = 0
-		local c1 = a1[1]
-		buffer.writeu8(out, at, if c1 == "Entries" then 0 elseif c1 == "Racing" then 1 else 2)
-		at += 1
-
-		if c1 == "Entries" then
-			if at + 48 > room then
-				grow(at + 48)
-			end
-
-			at = int(at, a1[2])
-			at = int(at, a1[3])
-			at = int(at, a1[4])
-		elseif c1 == "Racing" then
-			if at + 64 > room then
-				grow(at + 64)
-			end
-
-			at = int(at, a1[2])
-			at = int(at, a1[3])
-			at = int(at, a1[4])
-			at = int(at, a1[5])
-		elseif c1 == "Finished" then
-			if at + 1 > room then
-				grow(at + 1)
-			end
-
-			if a1[2] == nil then
-				buffer.writeu8(out, at, 0)
-				at += 1
-			else
-				buffer.writeu8(out, at, 1)
-				at += 1
-				at = str(at, a1[2])
-			end
-
-			if at + 16 > room then
-				grow(at + 16)
-			end
-
-			at = int(at, a1[3])
-		end
-
-		return taken(at)
-	end
-
 	@native function rivet_unpack.launch(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -833,6 +851,55 @@ do
 		end
 
 		return true, a1
+	end
+
+	function rivet_pack.synced_stage(a1)
+		local at = 0
+		local c1 = a1[1]
+		buffer.writeu8(out, at, if c1 == "Entries" then 0 elseif c1 == "Racing" then 1 else 2)
+		at += 1
+
+		if c1 == "Entries" then
+			if at + 40 > room then
+				grow(at + 40)
+			end
+
+			at = int(at, a1[2])
+			buffer.writef64(out, at, a1[3])
+			at += 8
+			at = int(at, a1[4])
+		elseif c1 == "Racing" then
+			if at + 56 > room then
+				grow(at + 56)
+			end
+
+			at = int(at, a1[2])
+			buffer.writef64(out, at, a1[3])
+			at += 8
+			at = int(at, a1[4])
+			at = int(at, a1[5])
+		elseif c1 == "Finished" then
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			if a1[2] == nil then
+				buffer.writeu8(out, at, 0)
+				at += 1
+			else
+				buffer.writeu8(out, at, 1)
+				at += 1
+				at = str(at, a1[2])
+			end
+
+			if at + 16 > room then
+				grow(at + 16)
+			end
+
+			at = int(at, a1[3])
+		end
+
+		return taken(at)
 	end
 end
 
@@ -1654,6 +1721,16 @@ end, {
 
 local buoy, fit, place_name
 
+local function rivet_show_Hull(value: number)
+	if value == 0 then
+		return "Raft"
+	elseif value == 1 then
+		return "Sloop"
+	else
+		return "Clipper"
+	end
+end
+
 Captain.loaded:Connect(rivet_thread("`on` at captain.rivet:2", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
@@ -1702,16 +1779,6 @@ local PICKED: Color3 = Color3.fromRGB(90, 170, 120)
 
 local function flag_colors()
 	return {Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 180, 90), Color3.fromRGB(150, 70, 200)}
-end
-
-local function Hull_name(self: number)
-	if self == 0 then
-		return "Raft"
-	elseif self == 1 then
-		return "Sloop"
-	else
-		return "Clipper"
-	end
 end
 
 local function Hull_slots(self: number)
@@ -1791,7 +1858,7 @@ end
 	local design_hull: number = design.hull
 
 	if #design_fittings > Hull_slots(design_hull) then
-		return {rivet_err, `A {Hull_name(design_hull)} holds {Hull_slots(design_hull)} fittings`}
+		return {rivet_err, `A {rivet_show_Hull(design_hull)} holds {Hull_slots(design_hull)} fittings`}
 	end
 
 	for _, fitting: {any} in design_fittings do
@@ -2085,6 +2152,8 @@ end
 	end
 end
 
+local stage: {any} = {"Entries", 1, workspace:GetServerTimeNow(), 0}
+rivet_syncs[1] = rivet_sync(function() return stage end, function(v) remote_synced_stage:FireAllClients(rivet_pack.synced_stage(v)) end, function(p, v) remote_synced_stage:FireClient(p, rivet_pack.synced_stage(v)) end)
 local entries: {any} = {}
 local wind: number = 1
 local open: boolean = true
@@ -2254,7 +2323,7 @@ local function launch(player, rivet_b)
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
 		local lane: number = #entries + 1
-		local name: string = design.name or `{player.Name}'s {Hull_name(design.hull)}`
+		local name: string = design.name or `{player.Name}'s {rivet_show_Hull(design.hull)}`
 		local boat_ = build_boat(design, name, lane)
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
@@ -2302,7 +2371,7 @@ function place_name(place: number)
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:100", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:96", @native function(dt: number)
 	if open then
 		return
 	end
@@ -2345,13 +2414,15 @@ local function winner()
 end
 
 local function run_races()
-	task.spawn(rivet_thread("`spawn` at race.rivet:127", @native function()
+	task.spawn(rivet_thread("`spawn` at race.rivet:123", @native function()
 		while true do
 			wind = math.random(0, 3)
 			open = true
+			local closes: number = workspace:GetServerTimeNow() + 25
 
-			for left = 0, 24 do
-				remote_show_stage:FireAllClients(rivet_pack.show_stage({"Entries", wind, 25 - left, #entries}))
+			while workspace:GetServerTimeNow() < closes do
+				stage = {"Entries", wind, closes, #entries}
+				rivet_synced(1)
 				task.wait(1)
 			end
 
@@ -2361,16 +2432,16 @@ local function run_races()
 
 			finished = 0
 			open = false
-			local seconds: number = 0
+			local started: number = workspace:GetServerTimeNow()
 
-			while finished < #entries and seconds < 60 do
+			while finished < #entries and workspace:GetServerTimeNow() - started < 60 do
 				for _, entry: {any} in entries do
 					entry.gust = 0.8 + 0.4 * math.random()
 				end
 
-				remote_show_stage:FireAllClients(rivet_pack.show_stage({"Racing", wind, seconds, finished, #entries}))
+				stage = {"Racing", wind, started, finished, #entries}
+				rivet_synced(1)
 				task.wait(1)
-				seconds += 1
 			end
 
 			open = true
@@ -2381,7 +2452,8 @@ local function run_races()
 				end
 			end
 
-			remote_show_stage:FireAllClients(rivet_pack.show_stage({"Finished", winner(), wind}))
+			stage = {"Finished", winner(), wind}
+			rivet_synced(1)
 			task.wait(6)
 
 			for _, entry: {any} in entries do
@@ -2395,6 +2467,32 @@ end
 
 local function sloop(fittings: {any})
 	return {name = nil, hull = 1, fittings = fittings}
+end
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _25 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _25 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _25
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _26 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _26 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _26
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _27 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _27 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_27 / scale, places)
+end
+
+local function clock_since(start: number, places: number)
+	return clock(workspace:GetServerTimeNow() - start, places)
 end
 
 build_lake()
