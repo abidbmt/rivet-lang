@@ -79,11 +79,11 @@ fn command() -> ExitCode {
     }
     let result = match rest.as_slice() {
         ["build", dir] => rivet::project::build(Path::new(dir), level)
-            .map(|b| println!("built {}", b.build.display())),
+            .map(|b| println!("built {}", shown(&b.build))),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive)) => {
                 rivet::project::place(Path::new(dir), level, template, archive)
-                    .map(|o| println!("built {}\nbuilt {}", o.place.display(), o.model.display()))
+                    .map(|o| println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model)))
             }
             None => Err(USAGE.to_string()),
         },
@@ -156,6 +156,14 @@ fn command() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A path as a person types it: Windows' canonical paths start with `\\?\`.
+fn shown(path: &Path) -> String {
+    path.display()
+        .to_string()
+        .trim_start_matches(r"\\?\")
+        .to_string()
 }
 
 /// `rivet dev`, once the folder holds a game.
