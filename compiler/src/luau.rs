@@ -947,7 +947,7 @@ fn write_with(
         given: HashMap::new(),
         functions: Vec::new(),
         native: native_fns(program),
-        widths: wire::int_widths(program),
+        bounds: crate::ranges::int_fields(program),
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -3610,9 +3610,10 @@ struct Writer<'a> {
     many_ret: bool,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
-    /// The fixed width of each struct's int field that has one
-    /// (`wire::int_widths`).
-    widths: HashMap<(StructId, usize), wire::Width>,
+    /// The bounds of each struct's int field whose every value the program
+    /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
+    /// need, alone or with the fields beside it.
+    bounds: HashMap<(StructId, usize), crate::ranges::Bounds>,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,
