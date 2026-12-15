@@ -33,6 +33,7 @@ pub mod project;
 pub mod proofs;
 pub mod publish;
 pub mod ranges;
+pub mod repl;
 pub mod roblox;
 pub mod runtime;
 pub mod setup;
@@ -124,6 +125,28 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
         server,
         client,
         warnings,
+    })
+}
+
+/// A REPL session's program at `-O0`, the Rivet as written, and its
+/// server's Luau (`repl.rs`): its warnings are left out, since a session is
+/// lines tried, not a game.
+pub fn compile_repl(file: &SourceFile) -> Result<(typed::Program, luau::Luau), Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            let program = optimize::optimize(program, Level::O0);
+            let header = "-- Written by Rivet from the REPL. Edit the Rivet, not this.";
+            let mut server = luau::write_side(
+                &program,
+                &storage::Storage::default(),
+                file,
+                header,
+                luau::Side::Server,
+            );
+            past_limits(std::iter::once(&mut server))?;
+            Ok((program, server))
+        })
     })
 }
 
