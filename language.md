@@ -1416,16 +1416,11 @@ A game of several places, such as a lobby and its matches, is one folder. Its `r
 ```text
 hill/
   rivet.toml          places = ["lobby", "match"]
-  places.rivet        shared
-  record.rivet        shared
-  lobby/main.rivet
-  match/main.rivet
-```
-
-```rivet
--- match/main.rivet
-use places.{send}
-use record.{Record}
+  places.rivet        shared: pub fn send(players: [Player], to: Place)
+  record.rivet        shared: pub saved struct Record
+  lobby/main.rivet    use places.{send}
+  match/main.rivet    use places.{send}
+                      use record.{Record}
 ```
 
 ### Packages
