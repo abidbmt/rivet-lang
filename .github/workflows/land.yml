@@ -8,20 +8,18 @@ name: land
 #
 # It starts when tools/land.py puts a pull request in the queue, when a pull
 # request's checks finish (one in the queue may have been waiting on them),
-# and by hand. Every run takes the whole queue, so a run that waits behind
-# another and is replaced by a newer one loses nothing. (Not on a label:
-# GitHub refuses pull_request_target on a public repository by default.)
+# every half hour in case nothing else starts it, and by hand. Every run
+# takes the whole queue, so a run that waits behind another and is replaced
+# by a newer one loses nothing. (Not on a label: GitHub refuses
+# pull_request_target on a public repository by default.)
 
 on:
   workflow_run:
     workflows: [tests, release]
     types: [completed]
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
-
-# One lander at a time: main moves only under it.
-concurrency:
-  group: land
-  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -30,13 +28,42 @@ permissions:
   actions: write
 
 jobs:
-  land:
+  # One lander at a time, under the lock this job names. A run whose runner
+  # was lost can hold a lock for good: GitHub shows it running though every
+  # step has ended, and cancelling it doesn't take. The lock then moves past
+  # it, to `land-<its run>`.
+  lock:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.lock.outputs.name }}
+      count: ${{ steps.lock.outputs.count }}
     steps:
-      # Main's tools/land.py and tools/catch-up.py, never a branch's: the
-      # repository is public, so the clone needs no token. By hand: the
-      # repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      # Main's tools/land.py, never a branch's: the repository is public, so
+      # the clone needs no token. By hand: the repository's git objects are
+      # SHA-256, which actions/checkout cannot fetch.
+      - name: Check out main
+        env:
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 "https://github.com/${REPO}.git" .
+
+      - name: The lock, and anything in the queue
+        id: lock
+        env:
+          LAND_TOKEN: ${{ github.token }}
+        run: python3 tools/land.py --lock | tee -a "$GITHUB_OUTPUT"
+
+  land:
+    needs: lock
+    if: needs.lock.outputs.count != '0'
+    concurrency:
+      group: ${{ needs.lock.outputs.name }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # land.py takes no new pull request after 35 minutes and starts the
+    # lander again; a run past this is dead (land.py, STALE).
+    timeout-minutes: 50
+    steps:
       - name: Check out main
         env:
           REPO: ${{ github.repository }}
@@ -44,21 +71,10 @@ jobs:
           git clone --quiet "https://github.com/${REPO}.git" .
           git log -1 --format='main is %h: %s'
 
-      - name: Anything in the queue
-        id: queue
-        env:
-          LAND_TOKEN: ${{ github.token }}
-        run: |
-          python3 tools/land.py --queue | tee queue.txt
-          echo "count=$(wc -l < queue.txt)" >> "$GITHUB_OUTPUT"
-          rm queue.txt
-
       - name: Rust, at the release in rust-toolchain.toml
-        if: steps.queue.outputs.count != '0'
         run: rustup toolchain install
 
       - name: Keep the Luau build between runs
-        if: steps.queue.outputs.count != '0'
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
@@ -66,14 +82,12 @@ jobs:
 
       # For check.sh's editor tests, when a pull request changes the editors.
       - name: Node 22
-        if: steps.queue.outputs.count != '0'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       # The token reaches land.py alone, which keeps it from the code it tests.
       - name: Land the queue
-        if: steps.queue.outputs.count != '0'
         env:
           LAND_TOKEN: ${{ github.token }}
         run: python3 tools/land.py --run

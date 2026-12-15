@@ -663,7 +663,10 @@ impl<'a> Linter<'a> {
                     );
                 }
             }
-            DeclKind::TypeAlias { .. } | DeclKind::Use { .. } | DeclKind::UseLuau { .. } => {}
+            DeclKind::TypeAlias { .. }
+            | DeclKind::Use { .. }
+            | DeclKind::UseLuau { .. }
+            | DeclKind::RunLuau { .. } => {}
         }
     }
 

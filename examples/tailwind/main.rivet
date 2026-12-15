@@ -1,0 +1,7 @@
+use map.{build_map}
+use flights.{watch_every_aircraft}
+use rings.{build_gates}
+
+let world = build_map()
+build_gates(world)
+watch_every_aircraft(world)

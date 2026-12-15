@@ -1,0 +1,296 @@
+use units.{GRAVITY, Knots}
+
+-- The aircraft a pilot can fly.
+pub enum Plane {
+    Trainer
+    Airliner
+    Jet
+
+    fn title(self) -> string {
+        match self {
+            Trainer => "Trainer"
+            Airliner => "Airliner"
+            Jet => "Jet"
+        }
+    }
+
+    -- What it costs to own, in the pilot's money.
+    fn price(self) -> int {
+        match self {
+            Trainer => 0
+            Airliner => 2500
+            Jet => 6000
+        }
+    }
+
+    -- How many people a job can put aboard.
+    fn seats(self) -> int {
+        match self {
+            Trainer => 3
+            Airliner => 150
+            Jet => 1
+        }
+    }
+
+    fn frame(self) -> Airframe {
+        match self {
+            Trainer => trainer()
+            Airliner => airliner()
+            Jet => jet()
+        }
+    }
+}
+
+-- A wheel under the aircraft: where its bottom is with the leg stretched out, in metres
+-- from the centre of mass in the aircraft's frame (x right, y up, z back), and how far
+-- the leg gives.
+pub struct Leg {
+    at: Vector3
+    travel: number = 0.3
+    steers: bool = false
+    brakes: bool = true
+}
+
+-- Everything that makes one aircraft fly as it does, in metres, kilograms and seconds.
+-- Angles are in radians. Coefficients are per radian, and the controls' per full deflection.
+pub struct Airframe {
+    plane: Plane
+    empty: number             -- kg without fuel
+    fuel: number              -- kg in full tanks
+    wing: number              -- wing area, m²
+    span: number              -- m
+    chord: number             -- m
+    inertia: Vector3          -- kg m² about x (pitch), y (yaw) and z (roll)
+
+    lift_zero: number         -- lift at no angle of attack
+    lift_slope: number
+    stall_angle: number
+    flap_lift: number         -- lift added by full flaps
+    oswald: number            -- how well the wing makes lift for its drag
+    drag_zero: number
+    flap_drag: number
+    gear_drag: number
+
+    thrust: number            -- N, all engines, at full throttle on a still day at sea level
+    propeller: bool
+    prop_speed: number = 0    -- m/s where a propeller's thrust would run out
+    afterburner: number = 1   -- thrust times this with the throttle past 95%
+    burn: number              -- kg of fuel a second at full throttle
+    spool: number             -- seconds from idle to full
+    wash: number = 0          -- m/s of air a propeller blows over the tail at full throttle
+
+    pitch_zero: number        -- pitching moment with nothing moved
+    pitch_stability: number
+    pitch_damping: number
+    elevator: number
+    trim_power: number
+    roll_damping: number
+    aileron: number
+    dihedral: number
+    yaw_stability: number
+    yaw_damping: number
+    rudder: number
+    side_force: number
+    steering: number          -- radians the nose wheel turns at a crawl
+
+    legs: [Leg]
+    sag: number = 0.4         -- how far the legs give under the aircraft's weight, of their travel
+    rolling: number = 0.02
+    braking: number = 0.6
+    grip: number = 0.8
+
+    hard_points: [Vector3]    -- nose, tail, wing tips and roof: touching the ground there is a crash
+    limit_speed: number       -- m/s, never exceeded
+    limit_load: number        -- g
+    limit_sink: number        -- m/s the gear takes at touchdown
+    flap_time: number = 6
+    gear_time: number = 5
+
+    rotate: Knots             -- the speed to lift the nose for take-off
+    approach: Knots           -- the speed to fly down the glide path, flaps out
+    cruise: Knots
+
+    fn mass(self, fuel: number) -> number {
+        self.empty + fuel
+    }
+
+    -- How stiff and how damped each leg is, from the aircraft's full weight.
+    fn spring(self) -> (number, number) {
+        let share = self.mass(self.fuel) / self.legs.len()
+        let travel = self.legs[1].travel
+        let stiff = share * GRAVITY / (travel * self.sag)
+        (stiff, 2 * 0.75 * math.sqrt(stiff * share))
+    }
+
+    fn aspect(self) -> number {
+        self.span * self.span / self.wing
+    }
+}
+
+fn trainer() -> Airframe {
+    Airframe(
+        plane: .Trainer,
+        empty: 920,
+        fuel: 80,
+        wing: 16.2,
+        span: 11,
+        chord: 1.5,
+        inertia: Vector3(1825, 2667, 1285),
+        lift_zero: 0.3,
+        lift_slope: 4.6,
+        stall_angle: 0.26,
+        flap_lift: 0.7,
+        oswald: 0.6,
+        drag_zero: 0.032,
+        flap_drag: 0.05,
+        gear_drag: 0,
+        thrust: 2300,
+        propeller: true,
+        prop_speed: 90,
+        burn: 0.06,
+        spool: 1.5,
+        wash: 14,
+        pitch_zero: 0.04,
+        pitch_stability: 0.9,
+        pitch_damping: 12,
+        elevator: 0.3,
+        trim_power: 0.06,
+        roll_damping: 0.47,
+        aileron: 0.05,
+        dihedral: 0.09,
+        yaw_stability: 0.065,
+        yaw_damping: 0.1,
+        rudder: 0.025,
+        side_force: 0.31,
+        steering: 0.4,
+        legs: [
+            Leg(at: Vector3(0, -1.5, -1.6), travel: 0.25, steers: true, brakes: false),
+            Leg(at: Vector3(-1.2, -1.5, 0.3), travel: 0.25),
+            Leg(at: Vector3(1.2, -1.5, 0.3), travel: 0.25),
+        ],
+        hard_points: [
+            Vector3(0, -0.2, -3.6),
+            Vector3(0, 0.2, 4.6),
+            Vector3(-5.4, 0.5, 0.2),
+            Vector3(5.4, 0.5, 0.2),
+            Vector3(0, 1.4, 0),
+        ],
+        limit_speed: 84,
+        limit_load: 4.4,
+        limit_sink: 3.6,
+        rotate: 55,
+        approach: 65,
+        cruise: 110,
+    )
+}
+
+fn airliner() -> Airframe {
+    Airframe(
+        plane: .Airliner,
+        empty: 52000,
+        fuel: 13000,
+        wing: 122.6,
+        span: 34,
+        chord: 4.2,
+        inertia: Vector3(4.6e6, 6.3e6, 2.0e6),
+        lift_zero: 0.25,
+        lift_slope: 5.5,
+        stall_angle: 0.24,
+        flap_lift: 1.2,
+        oswald: 0.8,
+        drag_zero: 0.022,
+        flap_drag: 0.06,
+        gear_drag: 0.015,
+        thrust: 230000,
+        propeller: false,
+        burn: 2.2,
+        spool: 5,
+        pitch_zero: 0.03,
+        pitch_stability: 1.1,
+        pitch_damping: 20,
+        elevator: 0.3,
+        trim_power: 0.06,
+        roll_damping: 0.5,
+        aileron: 0.04,
+        dihedral: 0.1,
+        yaw_stability: 0.1,
+        yaw_damping: 0.15,
+        rudder: 0.03,
+        side_force: 0.6,
+        steering: 0.35,
+        legs: [
+            Leg(at: Vector3(0, -3.6, -12.5), travel: 0.45, steers: true, brakes: false),
+            Leg(at: Vector3(-3.8, -3.6, 1.2), travel: 0.45),
+            Leg(at: Vector3(3.8, -3.6, 1.2), travel: 0.45),
+        ],
+        hard_points: [
+            Vector3(0, -1.6, -18.5),
+            Vector3(0, -0.5, 18),
+            Vector3(-17, 0.8, 3),
+            Vector3(17, 0.8, 3),
+            Vector3(0, 6, 16),
+        ],
+        limit_speed: 180,
+        limit_load: 2.5,
+        limit_sink: 3,
+        rotate: 140,
+        approach: 140,
+        cruise: 300,
+    )
+}
+
+fn jet() -> Airframe {
+    Airframe(
+        plane: .Jet,
+        empty: 9000,
+        fuel: 3000,
+        wing: 27.9,
+        span: 9.45,
+        chord: 3.45,
+        inertia: Vector3(75674, 85552, 12875),
+        lift_zero: 0.05,
+        lift_slope: 4.0,
+        stall_angle: 0.35,
+        flap_lift: 0.3,
+        oswald: 0.8,
+        drag_zero: 0.021,
+        flap_drag: 0.03,
+        gear_drag: 0.012,
+        thrust: 76000,
+        propeller: false,
+        afterburner: 1.65,
+        burn: 2.5,
+        spool: 3,
+        pitch_zero: 0.01,
+        pitch_stability: 0.6,
+        pitch_damping: 6,
+        elevator: 0.2,
+        trim_power: 0.04,
+        roll_damping: 0.3,
+        aileron: 0.025,
+        dihedral: 0.05,
+        yaw_stability: 0.08,
+        yaw_damping: 0.12,
+        rudder: 0.02,
+        side_force: 0.5,
+        steering: 0.3,
+        legs: [
+            Leg(at: Vector3(0, -2.0, -4.5), travel: 0.3, steers: true, brakes: false),
+            Leg(at: Vector3(-1.2, -2.0, 0.6), travel: 0.3),
+            Leg(at: Vector3(1.2, -2.0, 0.6), travel: 0.3),
+        ],
+        hard_points: [
+            Vector3(0, 0, -8.5),
+            Vector3(0, -0.6, 6.8),
+            Vector3(-4.7, 0, 2),
+            Vector3(4.7, 0, 2),
+            Vector3(0, 3.2, 5.5),
+        ],
+        limit_speed: 400,
+        limit_load: 9,
+        limit_sink: 3.5,
+        rotate: 150,
+        approach: 160,
+        cruise: 450,
+    )
+}
