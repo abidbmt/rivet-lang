@@ -12,3 +12,13 @@ fn step() -> int {
 pub fn steps() -> int {
     step() + step()
 }
+
+-- Coins and gems, added together with `+`: Luau reads it as `["+"]`.
+pub struct Purse {
+    coins: int
+    gems: int
+
+    fn +(self, other: Purse) -> Purse {
+        Purse(coins: self.coins + other.coins, gems: self.gems + other.gems)
+    }
+}
