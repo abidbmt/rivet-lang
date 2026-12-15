@@ -1,0 +1,46 @@
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Scores")
+    @limit(per_second: 2)
+    scores: bool
+}
+
+input struct Moves {
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    @limit(per_second: 4)
+    lean: number
+
+    @keys(.Space, .ButtonA, touch: "Jump")
+    @limit(text: 20)
+    leap: bool
+
+    @keys(.F, .ButtonX, touch: "Swing")
+    @limit(per_second: 0)
+    swing: bool
+
+    @keys(.G, .ButtonY, touch: "Grab")
+    @limit(per_second: 2)
+    @limit(per_second: 3)
+    grab: bool
+}
+
+on Moves.leap.Pressed |player| {
+    print(player.Name)
+}
+
+on Moves.swing.Pressed |player| {
+    print(player.Name)
+}
+
+on Moves.grab.Pressed |player| {
+    print(player.Name)
+}
+
+on Moves.lean.StateChanged |player, lean| {
+    print("{player.Name} {lean}")
+}
+
+client {
+    on Menu.scores.Pressed {
+        print("scores")
+    }
+}

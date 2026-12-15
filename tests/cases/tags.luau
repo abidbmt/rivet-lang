@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 353 21 354 22 359 23 360 22 362 26 363 27 365 29 366 30 367 31 368 32 372 37 373 38 374 39 377 42 378 39 380 46 381 47 382 49 385 50 388 53 391 54 394 57 395 58 401 59 402 60 406 63 407 64 410 67 411 68 414 71 415 72 421 73 422 74 423 75 426 78 427 79 430 78 441 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 359 21 360 22 365 23 366 22 368 26 369 27 371 29 372 30 373 31 374 32 378 37 379 38 380 39 383 42 384 39 386 46 387 47 388 49 391 50 394 53 397 54 400 57 401 58 407 59 408 60 412 63 413 64 416 67 417 68 420 71 421 72 427 73 428 74 429 75 432 78 433 79 436 78 447 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -80,7 +80,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -109,8 +111,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)

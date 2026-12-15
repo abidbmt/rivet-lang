@@ -62,6 +62,47 @@ on Controls.turn.StateChanged |player, value| {
 
 `Controls.of(player).turn` is the action's state now. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
 
+### How often
+
+`@limit(per_second: 4)` before a button lets each player press it 4 times a second, as it does a [remote](remotes.md). A press past that is dropped before any handler runs, and so its release changes nothing:
+
+```rivet,new
+input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    @limit(per_second: 4)
+    swing: bool
+
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    turn: number
+}
+
+on Controls.swing.Pressed |player| {
+    print("{player.Name} swings")
+}
+
+on Controls.turn.StateChanged |player, value| {
+    print("{player.Name} turns {value}")
+}
+```
+
+A button or an `Aim` takes a limit. A `number` or `Vector2` doesn't: each change carries its state, so a change dropped would leave the server's state wrong until the next, and a client sends them at most 20 times a second already.
+
+### When a handler stops
+
+A stop in a handler names the player and the press, and the press is among the last calls the server heard, as a remote's call is ([shipping](shipping.md#live-errors-by-rivet-line)):
+
+```text
+fishing.rivet:87: the body is gone
+  at fishing.rivet:87
+  in the `on` at fishing.rivet:77, sent by Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)
+  the last calls the server heard, oldest first:
+    Ava (9911): sell(), 2.2 s before
+    Ava (9911): buy_rod(), 0.3 s before
+    Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea), 0.0 s before
+```
+
+Each press and release goes among them, an `Aim`'s with its point and part. A `number`'s or `Vector2`'s changes don't, since up to 20 a second would push out the calls a bug is played again from; a stop in a `StateChanged` handler still names its change, `Controls.turn.StateChanged(0.5)`.
+
 ## What the player sees
 
 Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.

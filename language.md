@@ -997,7 +997,7 @@ rules.rivet:129: an int // by 0
   in the `spawn` at market.rivet:73
 ```
 
-On the server, a stop also lists the last remote calls the server heard, each with who sent it and its values, so a bug that needs two players can be played again. In a remote, the stop names its own call:
+On the server, a stop also lists the last calls the server heard, to remotes and presses of an `input struct`, each with who sent it and its values, so a bug that needs two players can be played again. In a remote, or a handler of a press, the stop names its own call:
 
 ```text
 digging.rivet:7: the body is gone
@@ -1009,6 +1009,8 @@ digging.rivet:7: the body is gone
     Ava (9941): sell(Workspace.Quarry.Cart), 2.2 s before
     Cy (9943): strike(Workspace.Quarry.Rock), 0.0 s before
 ```
+
+A press is written by its event, an `Aim`'s with its point and part: `Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)`. A `number`'s or `Vector2`'s changes, up to 20 a second, aren't among the last calls, though a stop in a `StateChanged` handler names its own, `Net.jar.StateChanged(0.5)`.
 
 On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; all of it is the warning just before. `rivet errors` shows them as one, with the last stop's calls.
 
@@ -1672,7 +1674,7 @@ An `input struct` is what a player does, written once for every device. Each fie
 
 Rivet makes Roblox's own input actions from it on each client: `Net` is the InputContext, and `Net.swing` its InputAction, so `InputActionLabel(InputAction: Net.swing)` draws the key, button or finger for the device in hand, and `Net.Enabled = false` turns them all off. The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
 
-On the server, `on Net.swing.Pressed |player|` runs when a player presses it, `Released` when they let go, `StateChanged |player, value|` on any change, and `Net.of(player).swing` is its state now. Each client sends the server what the game hears of each action, and no more: each press alone, with no state, for an action the server hears only `Pressed`; each release alone for one it hears only `Released`; each change with its state for one whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`; nothing for one the server never names. The server checks what a client sends: a `bool` that isn't one, a number that isn't between -1 and 1, and more than 60 calls a second are dropped. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
+On the server, `on Net.swing.Pressed |player|` runs when a player presses it, `Released` when they let go, `StateChanged |player, value|` on any change, and `Net.of(player).swing` is its state now. Each client sends the server what the game hears of each action, and no more: each press alone, with no state, for an action the server hears only `Pressed`; each release alone for one it hears only `Released`; each change with its state for one whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`; nothing for one the server never names. The server checks what a client sends: a `bool` that isn't one, a number that isn't between -1 and 1, and more than 60 calls a second over the struct are dropped. `@limit(per_second: n)` before a button or an `Aim` lets each player press it n times a second, as a remote's does: a press past that is dropped before any handler runs, so its release changes nothing. A `number` or `Vector2` takes no limit, since a change dropped would leave its state wrong until the next. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
 
 A `client input struct` stays on the client: its screens alone hear it, and the server can't. On a client, `Net.swing.GetState()` is its own player's state, and a screen that reads it follows it.
 
@@ -1705,6 +1707,7 @@ on Net.jar.StateChanged |player, value| {
 
 input struct Throwing {
     @keys(.F, .ButtonL1)
+    @limit(per_second: 4)
     throw: Aim
 }
 

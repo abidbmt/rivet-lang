@@ -22,6 +22,16 @@ server remote fn rename(player: Player, name: string, motto: string?, title: str
     print(name)
 }
 
+input struct Hands {
+    @keys(.H, .ButtonY, touch: "Wave")
+    @limit(per_second: 2)
+    wave: bool
+}
+
+on Hands.wave.Pressed |player| {
+    print("{player.Name} waves")
+}
+
 client {
     cast(.Heal, Vector3(1, 2, 3))
     report("hello")
