@@ -1,4 +1,4 @@
-use rules.{ROUND, REST, GOAL, TOP, START, Summit, summit_of, summit_text, start_of}
+use rules.{ROUND, REST, GOAL, TOP, START, Summit, summit_of, start_of}
 use look.{CROWN_EMPTY, CROWN_HELD, CROWN_FOUGHT}
 use champion.{Champion, reward}
 use hill.{put}
@@ -130,12 +130,12 @@ test("alone in the crown, a player scores a point a second; two fight and nobody
     await task.wait(1.5)
     put(ana, Vector3(0, TOP + 3, 0))
     await task.wait(3)
-    expect(summit_text(summit) == "Ana holds the summit")
+    expect(summit.text() == "Ana holds the summit")
     expect(row_of(ana)!.points >= 2 and row_of(ana)!.points <= 3)
     put(bo, Vector3(3, TOP + 3, 3))
     await task.wait(2)
     let points = row_of(ana)!.points
-    expect(summit_text(summit) == "2 fight for the summit")
+    expect(summit.text() == "2 fight for the summit")
     await task.wait(2)
     expect(row_of(ana)!.points == points)
     expect(row_of(bo)!.points == 0)

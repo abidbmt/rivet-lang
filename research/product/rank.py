@@ -55,9 +55,11 @@ def places(values):
 
 
 def rank(rows, measures):
-    """Ranks the rows Rivet has not built; built ones are listed after, unranked."""
-    built = [r for r in rows if r['rivet'].startswith('built')]
-    rows = [r for r in rows if not r['rivet'].startswith('built')]
+    """Ranks the rows Rivet has not built; built ones, and those with a written reason why not, are
+    listed after, unranked."""
+    done = ('built', 'not')
+    built = [r for r in rows if r['rivet'].startswith(done)]
+    rows = [r for r in rows if not r['rivet'].startswith(done)]
     p = {m: places({r['id']: r[m] for r in rows}) for m in measures}
     for r in rows:
         got = [p[m][r['id']] for m in measures if r['id'] in p[m]]
@@ -68,7 +70,7 @@ def rank(rows, measures):
     for i, r in enumerate(rows):
         r['rank'] = i + 1
     for r in built:
-        r['rank'], r['score'] = 'built', None
+        r['rank'], r['score'] = status(r['rivet']), None
     return rows + built
 
 
@@ -136,7 +138,7 @@ def main():
     L = ['# What Rivet is missing, ranked', '',
          'Written by `rank.py`. How each number is made is in [README.md](README.md). '
          'Each measure gives a place from 1 (first) to 0 (last); the score is the mean of the places. '
-         'Items Rivet has built are listed but are not gaps.', '',
+         'Items Rivet has built, and those with a written reason why not ("not"), are listed but are not gaps.', '',
          '## The product: getting, learning, writing, running and shipping Rivet', '',
          '"Standard" is the share of the ten reference toolchains that ship the item (✓ ships it, ½ part, · not, — not Roblox\'s). '
          '"Built" counts the collected Roblox projects made to do it, out of 1,046. '
