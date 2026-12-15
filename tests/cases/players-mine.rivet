@@ -8,13 +8,14 @@ enum Power {
     Shield
 }
 
--- Each player's own while here: the client reads `side`, `ready` and
--- `charged`, so only those are sent; `kills` and `marker` stay on the server.
+-- Each player's own while here: the client reads `side`, `ready`, `charged`
+-- and `used`, so only those are sent; `kills` and `marker` stay on the server.
 player struct Soldier {
     kills: int = 0
     side: Side? = nil
     ready: bool = false
     charged: [Power: Moment] = [:]
+    used: Set[Power] = Set([])
     marker: Part? = nil
 }
 
@@ -36,6 +37,7 @@ server remote fn use_power(player: Player, power: Power) {
     }
 
     soldier.charged[power] = now + 5
+    soldier.used.add(power)
 }
 
 fn back_to_lobby() {
@@ -56,6 +58,7 @@ client {
         TextLabel(Text: if let side = Soldier.mine.side { "You are {side}" } else { "Pick a side" })
         TextLabel(Text: if Soldier.mine.ready { "Ready!" } else { "Ready?" })
         TextLabel(Text: "{waiting(.Dash)}    {waiting(.Shield)}")
+        TextLabel(Text: "{Soldier.mine.used.len()} powers used")
     }
 }
 
@@ -67,6 +70,7 @@ test("a pick and a power change the soldier the client reads") {
     expect(soldier.side == .Blue)
     expect(soldier.ready)
     expect(soldier.charged[.Dash] != nil)
+    expect(soldier.used.has(.Dash))
     back_to_lobby()
     expect(soldier.side == nil)
 }

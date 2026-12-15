@@ -20,6 +20,10 @@ local function steps()
 	return step() + step()
 end
 
+local function Purse_add(self: {any}, other: {any})
+	return {coins = self.coins + other.coins, gems = self.gems + other.gems}
+end
+
 local function step_()
 	return 100
 end
@@ -62,12 +66,17 @@ print(buy(bag, {"Shield", 300}))
 print(`{bag.coins} coins, {#bag.items} items, {short(12345)}`)
 sold += 2
 print(`sold {sold}`)
+local purse: {any} = Purse_add({coins = 1, gems = 2}, {coins = 3, gems = 4})
+print(`{purse.coins} coins and {purse.gems} gems in the purse`)
 print(price(third(bag)))
 
 return {
 	["shared/money"] = {
 		short = short,
 		steps = steps,
+		Purse = {
+			["+"] = Purse_add,
+		},
 	},
 	["shop"] = {
 		price = price,

@@ -359,7 +359,7 @@ fn tracer(shot: Shot) -> number {
 
 ## Lists, maps and sets
 
-A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
 
 ```rivet
 struct Score {
@@ -534,8 +534,6 @@ table.insert(in_line, "Cy")
 let served = table.remove(in_line) ?? "nobody"
 print(table.concat(in_line, ", "))
 ```
-
-A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
 Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
@@ -908,6 +906,7 @@ saved struct Racer {
     wins: int = 0
 
     coins: int = 0
+    tracks: Set[string] = Set(["harbor"])
 }
 
 fn finish(player: Player) {
@@ -919,6 +918,7 @@ fn finish(player: Player) {
 
 on Racer.added |player, racer| {
     racer.coins += 5
+    racer.tracks.add("summit")
 }
 
 @product("500 coins", robux: 40)

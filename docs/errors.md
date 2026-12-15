@@ -664,7 +664,7 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
    help: an Instance can't be saved: save what makes it, such as its position
 ```
 
-A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
+A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, sets, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
 
 ### a saved field needs a default
 
@@ -719,7 +719,7 @@ client {
 main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
   7 |     print(Cutter.mine.log == nil)
     |           ^^^^^^^^^^^^^^^
-   help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, maps and structs of these; send the rest with a client remote
+   help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
 ```
 
 The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.

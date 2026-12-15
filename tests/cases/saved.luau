@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 876 13 887 24 888 25 889 26 890 27 893 0", {"saved.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 908 13 921 26 922 27 923 28 924 29 925 30 928 0", {"saved.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -223,6 +223,26 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		end
 
 		return true, out
+	elseif shape.set then
+		-- Kept as a map to true. A map to bools an older save kept holds the
+		-- keys set to true, and a list holds its items.
+		local out = {}
+
+		for k, item in raw do
+			local fits, value
+
+			if item == true then
+				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			elseif item ~= false then
+				fits, value = rivet_decode(shape.key, item)
+			end
+
+			if fits and value ~= nil then
+				out[value] = true
+			end
+		end
+
+		return true, out
 	end
 
 	-- A struct: a field that does not fit takes its default, and a struct
@@ -308,6 +328,18 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			end
 
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+		end
+
+		return true, out
+	elseif shape.set then
+		local out = {}
+
+		for k in v do
+			if shape.key == "string" and utf8.len(k) == nil then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
 		end
 
 		return true, out
@@ -874,7 +906,7 @@ rivet_shape_Plant.fields = {
 }
 
 local Garden = rivet_saved("Garden", function()
-	return {gold = 20, seeds = {[0] = 3}, plants = {}, notes = {}, best = nil, color = Color3.fromRGB(90, 160, 60)}
+	return {gold = 20, seeds = {[0] = 3}, plants = {}, notes = {}, best = nil, color = Color3.fromRGB(90, 160, 60), badges = {[0] = true}, visits = {}}
 end, {
 	{"gold", "int", nil, "coins"},
 	{"seeds", {key = {cases = {"Carrot", "Pumpkin"}}, map = "int"}, nil},
@@ -882,11 +914,14 @@ end, {
 	{"notes", {key = "int", map = "string"}, nil},
 	{"best", {maybe = "number"}, nil},
 	{"color", "Color3", nil},
+	{"badges", {key = {cases = {"Carrot", "Pumpkin"}}, set = true}, nil},
+	{"visits", {key = "int", set = true}, nil},
 }, false)
 
-Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:24", function(player, garden: {any})
+Garden.loaded:Connect(rivet_thread("`on` at saved.rivet:26", function(player, garden: {any})
 	table.insert(garden.plants, {seed = 1, spot = Vector3.new(1, 2, 3), planted = 0, turned = CFrame.new(0, 0, 0)})
 	garden.gold += garden.seeds[0] or 0
+	garden.visits[7] = true
 	print(player.Name)
 end, true))
 

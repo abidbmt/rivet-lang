@@ -8,6 +8,16 @@ local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
+local function rivet_map_len(map: { [any]: any }): number
+	local n = 0
+
+	for _ in map do
+		n += 1
+	end
+
+	return n
+end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
 
 local function rivet_until<T>(item: T, owner: Instance): T
@@ -301,11 +311,13 @@ local rivet_shows = {
 	rivet_set(), -- Soldier.charged
 	rivet_set(), -- Soldier.ready
 	rivet_set(), -- Soldier.side
+	rivet_set(), -- Soldier.used
 	rivet_set(), -- the entries of every [Power: Moment]
+	rivet_set(), -- the entries of every Set[Power]
 	rivet_set(), -- the clock
 }
 
-game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[5]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[7]) rivet_clock = nil if not ok then error(message, 0) end end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -632,6 +644,26 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		end
 
 		return true, out
+	elseif shape.set then
+		-- Kept as a map to true. A map to bools an older save kept holds the
+		-- keys set to true, and a list holds its items.
+		local out = {}
+
+		for k, item in raw do
+			local fits, value
+
+			if item == true then
+				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			elseif item ~= false then
+				fits, value = rivet_decode(shape.key, item)
+			end
+
+			if fits and value ~= nil then
+				out[value] = true
+			end
+		end
+
+		return true, out
 	end
 
 	-- A struct: a field that does not fit takes its default, and a struct
@@ -720,6 +752,18 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		end
 
 		return true, out
+	elseif shape.set then
+		local out = {}
+
+		for k in v do
+			if shape.key == "string" and utf8.len(k) == nil then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
+		end
+
+		return true, out
 	end
 
 	local out = {}
@@ -758,7 +802,7 @@ local function rivet_merge(shape: any, old: any, new: any): any
 		for i = #new + 1, n do
 			old[i] = nil
 		end
-	elseif shape.map then
+	elseif shape.map or shape.set then
 		for k in old do
 			if new[k] == nil then
 				old[k] = nil
@@ -766,7 +810,7 @@ local function rivet_merge(shape: any, old: any, new: any): any
 		end
 
 		for k, item in new do
-			old[k] = rivet_merge(shape.map, old[k], item)
+			old[k] = if shape.set then true else rivet_merge(shape.map, old[k], item)
 		end
 	else
 		for _, field in shape.fields do
@@ -812,12 +856,13 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 end
 
 local Soldier = rivet_mine("Soldier", function()
-	return {side = nil, ready = false, charged = {}}
+	return {side = nil, ready = false, charged = {}, used = {}}
 end, {
 	{"side", {maybe = {cases = {"Red", "Blue"}}}, nil},
 	{"ready", "bool", nil},
 	{"charged", {key = {cases = {"Dash", "Shield"}}, map = "number"}, nil},
-}, rivet_shows[1], rivet_shows[2], rivet_shows[3], rivet_shows[4])
+	{"used", {key = {cases = {"Dash", "Shield"}}, set = true}, nil},
+}, rivet_shows[1], rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6])
 
 @native local function rivet_show_Power(value: number)
 	if value == 0 then
@@ -871,7 +916,7 @@ end)
 do
 	local function _8()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "players-mine.rivet:53")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "players-mine.rivet:55")
 
 		if gui == nil then
 			return
@@ -928,8 +973,19 @@ do
 					end
 				end
 
-				rivet_follow(_13, _15, rivet_shows[1], rivet_shows[4])
+				rivet_follow(_13, _15, rivet_shows[1], rivet_shows[5])
 				_13.Parent = screengui
+			end
+
+			do
+				local _18 = Instance.new("TextLabel")
+
+				local function _19()
+					_18.Text = `{rivet_map_len(Soldier.record.used)} powers used`
+				end
+
+				rivet_follow(_18, _19, rivet_shows[4], rivet_shows[6])
+				_18.Parent = screengui
 			end
 		end
 

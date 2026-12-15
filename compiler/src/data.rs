@@ -217,6 +217,34 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
             }
             Ok(Json::Obj(out))
         }
+        // Kept as a map of each value to true.
+        Ty::Set(item) => {
+            let items: &[u32] = match kind {
+                ExprKind::Call(callee, args)
+                    if matches!(&tree.exprs[*callee as usize].kind, ExprKind::Name(n) if n == "Set")
+                        && args.len() == 1
+                        && args[0].name.is_none() =>
+                {
+                    match &tree.exprs[args[0].value as usize].kind {
+                        ExprKind::List(items) => items,
+                        _ => return Err("this is not a set, `Set([...])`".into()),
+                    }
+                }
+                _ => return Err("this is not a set, `Set([...])`".into()),
+            };
+            let mut out: Vec<(String, Json)> = Vec::new();
+            for &x in items {
+                let key = match value_json(p, tree, x, *item)? {
+                    Json::Str(s) => s,
+                    Json::Num(n) => n,
+                    _ => return Err("a set holds numbers, strings or cases".into()),
+                };
+                if !out.iter().any(|(k, _)| *k == key) {
+                    out.push((key, Json::Bool(true)));
+                }
+            }
+            Ok(Json::Obj(out))
+        }
         Ty::Struct(s, _) => {
             let def = &p.structs[*s as usize];
             let ExprKind::Call(callee, args) = kind else {
@@ -488,6 +516,33 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
             }
             Some(format!("[{}]", out.join(", ")))
         }
+        // A map to true; a map to bools an older save kept holds the keys
+        // set to true, and a list its items.
+        Ty::Set(item) => {
+            let key = |k: &str| match p.types.get(*item) {
+                Ty::Int => rivet_value(p, &Json::Num(k.to_string()), *item),
+                _ => rivet_value(p, &Json::Str(k.to_string()), *item),
+            };
+            let mut out = Vec::new();
+            match raw {
+                Json::Obj(pairs) => {
+                    for (k, v) in pairs {
+                        match v {
+                            Json::Bool(true) => out.push(key(k)?),
+                            Json::Bool(false) => {}
+                            v => out.push(rivet_value(p, v, *item)?),
+                        }
+                    }
+                }
+                Json::Arr(items) => {
+                    for v in items {
+                        out.push(rivet_value(p, v, *item)?);
+                    }
+                }
+                _ => return None,
+            }
+            Some(format!("Set([{}])", out.join(", ")))
+        }
         Ty::Struct(s, _) => {
             let def = &p.structs[*s as usize];
             let mut out = Vec::new();
@@ -615,5 +670,48 @@ Garden(
         assert!(e.contains("`.Carrot`, `.Pumpkin`"), "{e}");
         let e = parse_change(&p, saved, "silver = 1").unwrap_err();
         assert!(e.contains("has no field `silver`"), "{e}");
+    }
+
+    const FIGHTER: &str = r#"enum Ability {
+    Dash
+    Shield
+}
+
+saved struct Fighter {
+    powers: Set[Ability] = Set([.Dash])
+    rooms: Set[int] = Set([])
+}
+"#;
+
+    #[test]
+    fn a_set_is_kept_as_a_map_to_true() {
+        let p = program(FIGHTER);
+        let saved = saved_struct(&p, "Fighter").unwrap();
+        // A set as the game saves it, and as an older save kept it: a map to
+        // bools, or a list.
+        for (raw, rooms) in [
+            (r#"{"Dash":true,"Shield":true}"#, r#"{"4":true,"12":true}"#),
+            (r#"{"Dash":true,"Shield":true}"#, "[4,12]"),
+            (r#"{"Dash":true,"Shield":true,"Turret":false}"#, "[4,12]"),
+        ] {
+            let answer = Json::parse(&format!(
+                r#"{{"value":{{"powers":{raw},"rooms":{rooms}}},"held":false}}"#
+            ))
+            .unwrap();
+            let shown = show(&p, saved, 9101, false, &answer);
+            assert!(
+                shown.contains("    powers: Set([.Dash, .Shield])\n    rooms: Set([4, 12])\n"),
+                "{shown}"
+            );
+        }
+        let c = parse_change(&p, saved, "powers = Set([.Shield, .Dash, .Shield])").unwrap();
+        assert_eq!(c.set[0].1.write(), r#"{"Shield":true,"Dash":true}"#);
+        let c = parse_change(&p, saved, "rooms = Set([3])").unwrap();
+        assert_eq!(c.set[0].1.write(), r#"{"3":true}"#);
+        let e = parse_change(&p, saved, "powers = [.Dash]").unwrap_err();
+        assert_eq!(
+            e,
+            "`powers: Set[Ability]`, but this is not a set, `Set([...])`"
+        );
     }
 }

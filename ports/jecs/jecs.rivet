@@ -122,8 +122,7 @@ pub struct World {
     -- Moves `entity` to `to`: its row is added there, every column it had
     -- moves with it, and the last row of where it was takes its place.
     fn entity_move(self, entity: int, record: Record, to: Archetype) {
-        let from = record.archetype
-        let src_row = record.row
+        let Record(archetype: from, row: src_row) = record
         to.entities.push(entity)
         let dst_row = to.entities.len()
 

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 820 13 830 0 832 46 840 56 848 21 870 23 876 24 878 25 880 26 883 22 886 29 908 31 914 32 915 34 918 35 921 38 925 30 928 41 929 42 933 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 852 13 863 0 865 48 873 58 881 22 903 24 909 25 911 26 913 27 916 23 919 30 941 32 947 33 948 35 951 36 954 39 956 40 960 31 963 43 964 44 968 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -518,6 +518,26 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		end
 
 		return true, out
+	elseif shape.set then
+		-- Kept as a map to true. A map to bools an older save kept holds the
+		-- keys set to true, and a list holds its items.
+		local out = {}
+
+		for k, item in raw do
+			local fits, value
+
+			if item == true then
+				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			elseif item ~= false then
+				fits, value = rivet_decode(shape.key, item)
+			end
+
+			if fits and value ~= nil then
+				out[value] = true
+			end
+		end
+
+		return true, out
 	end
 
 	-- A struct: a field that does not fit takes its default, and a struct
@@ -603,6 +623,18 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			end
 
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+		end
+
+		return true, out
+	elseif shape.set then
+		local out = {}
+
+		for k in v do
+			if shape.key == "string" and utf8.len(k) == nil then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
 		end
 
 		return true, out
@@ -818,13 +850,14 @@ local function rivet_reset(kind: any)
 end
 
 local Soldier = rivet_per_player(function()
-	return {kills = 0, side = nil, ready = false, charged = {}, marker = nil}
-end, { "kills", "side", "ready", "charged", "marker" })
+	return {kills = 0, side = nil, ready = false, charged = {}, used = {}, marker = nil}
+end, { "kills", "side", "ready", "charged", "used", "marker" })
 
 rivet_mirror_kind(Soldier, "Soldier", {
 	{"side", {maybe = {cases = {"Red", "Blue"}}}, nil},
 	{"ready", "bool", nil},
 	{"charged", {key = {cases = {"Dash", "Shield"}}, map = "number"}, nil},
+	{"used", {key = {cases = {"Dash", "Shield"}}, set = true}, nil},
 })
 
 rivet_per_player_start()
@@ -919,6 +952,8 @@ local function use_power(player, rivet_b)
 	end
 
 	soldier_charged[power] = now + 5
+	rivet_dirty(Soldier, soldier)
+	soldier.used[power] = true
 	rivet_dirty(Soldier, soldier)
 end
 

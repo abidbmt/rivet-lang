@@ -1521,8 +1521,10 @@ fn write_with(
     let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
     let players_mine = mine.iter().any(|&s| program.structs[s as usize].per_player);
     let codec = side == Side::Server && !testing && (!saved.is_empty() || players_mine);
+    // A game that saves no set leaves a set's Luau out.
+    let sets = saves_set(program, &kept);
     if codec {
-        w.lines(crate::runtime::CODEC);
+        w.lines(&crate::runtime::codec(sets));
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
@@ -1561,12 +1563,12 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(crate::runtime::CODEC);
-        w.lines(if story {
-            crate::runtime::MINE_STORY
+        w.lines(&crate::runtime::codec(sets));
+        if story {
+            w.lines(crate::runtime::MINE_STORY);
         } else {
-            crate::runtime::MINE
-        });
+            w.lines(&crate::runtime::mine(sets));
+        }
         w.shapes(&kept);
         for &s in &mirrored {
             w.mine(s);
@@ -2092,6 +2094,31 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
     }
     walk(p, b, &mut found);
     found
+}
+
+/// Whether a data store keeps a set, or `.mine` sends one: a field of a kept
+/// struct, or a player struct's field a client reads, holds one, inside an
+/// optional, a list or a map.
+fn saves_set(p: &Program, kept: &[bool]) -> bool {
+    fn has(p: &Program, ty: crate::types::TypeId) -> bool {
+        match p.types.get(ty) {
+            Ty::Set(_) => true,
+            Ty::Optional(t) | Ty::List(t) => has(p, *t),
+            Ty::Map(_, v) => has(p, *v),
+            _ => false,
+        }
+    }
+    let mine = p.mine_fields.iter().any(|(s, names)| {
+        p.structs[*s as usize]
+            .fields
+            .iter()
+            .any(|(name, ty, _)| names.contains(name) && has(p, *ty))
+    });
+    mine || p
+        .structs
+        .iter()
+        .zip(kept)
+        .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -4072,6 +4099,8 @@ impl Writer<'_> {
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
             Ty::List(t) => format!("{{list = {}}}", self.shape(*t)),
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
+            // Kept as the map it is in Luau, each value a key to `true`.
+            Ty::Set(t) => format!("{{key = {}, set = true}}", self.shape(*t)),
             Ty::Struct(s, _) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
             _ => "\"bool\"".into(),
         }
@@ -10473,8 +10502,15 @@ fn field_key(name: &str) -> String {
     }
 }
 
+/// Whether `name` can be written bare in Luau: a name that is no keyword.
+/// An operator method's name, `+`, can't.
 fn is_luau_name(name: &str) -> bool {
-    !LUAU_KEYWORDS.contains(&name)
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !LUAU_KEYWORDS.contains(&name)
 }
 
 /// Whether `name` is one of Luau's reserved words.
