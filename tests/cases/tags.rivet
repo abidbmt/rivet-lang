@@ -90,8 +90,8 @@ client fn count() -> int {
 }
 
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Rocks", Parent: gui) {
         TextLabel(Text: "{count()} rocks")
