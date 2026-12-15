@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 2362 95 2372 0 2374 2 2375 8 2376 2 2379 12 2380 13 2383 14 2384 13 2385 15 2386 13 2387 16 2388 13 2393 20 2394 21 2395 20 2396 22 2397 20 2398 23 2399 20 2400 13 2402 33 2404 35 2405 36 2406 35 2408 39 2409 40 2420 39 2422 44 2423 45 2424 46 2426 48 2427 49 2439 51 2440 52 2441 53 2445 57 2446 53 2448 61 2449 62 2450 63 2452 65 2453 66 2454 67 2455 68 2459 72 2460 68 2462 95 2472 96 2484 99 2497 113 2500 116 2501 117 2514 118 2516 119 2520 122 2521 123 2542 126 2543 127 2548 131 2549 132 2550 133 2553 136 2554 137 2557 140 2560 141 2563 142 2564 141 2566 146 2567 147 2568 148 2569 149 2570 150 2571 151 2572 152 2573 153 2575 155 2576 156 2577 157 2578 156 2579 158 2580 156 2581 159 2582 156 2583 155 2585 208 2586 209 2587 210 2588 211 2589 212 2590 213 2591 214 2592 215 2593 216 2594 217 2595 218 2596 209 2597 208 2599 223 2600 224 2601 225 2602 224 2603 226 2604 224 2605 227 2606 224 2607 223 2609 231 2610 232 2612 235 2613 236 2619 237 2620 239 2624 240 2626 241 2627 242 2628 243 2629 244 2630 245 2631 246 2632 240 2635 249 2637 250 2638 251 2639 252 2640 253 2641 254 2642 255 2643 256 2644 249 2647 259 2649 260 2650 261 2651 262 2652 263 2653 264 2654 265 2655 259 2658 268 2660 269 2661 270 2662 271 2663 272 2664 273 2665 274 2666 268 2669 277 2671 278 2672 279 2673 280 2674 281 2675 282 2676 283 2677 277 2681 239 2683 287 2684 288 2685 289 2686 290 2687 291 2688 292 2689 293 2690 294 2691 295 2692 296 2693 288 2696 300 2697 301 2700 305 2701 306 2714 308 2715 309 2716 310 2717 311 2718 312 2719 313 2720 314 2721 315 2722 316 2723 317 2724 318 2725 319 2727 322 2728 323 2732 328 2733 329 2734 330 2740 332 2743 333 2749 334 2750 335 2753 338 2754 339 2755 340 2760 345 2761 346 2767 348 2768 349 2769 350 2772 353 2773 354 2774 355 2775 356 2778 359 2779 360 2780 359 2782 364 2783 365 2789 367 2790 368 2791 369 2792 370 2794 372 2797 375 2801 379 2802 380 2803 381 2804 382 2809 387 2810 388 2816 389 2819 438 2820 439 2821 440 2822 441 2828 443 2832 452 2833 453 2835 455 2839 456 2846 457 2849 458 2853 462 2855 455 2859 465 2860 455 2862 470 2863 471 2865 473 2866 474 2872 476 2873 477 2877 481 2882 482 2883 481 2885 485 2886 486 2892 487 2893 486 2895 501 2897 509 2898 510 2899 509 2901 514 2902 515 2915 516 2917 518 2918 519 2919 520 2922 523 2923 524 2929 525 2935 526 2941 527 2947 529 2948 530 2949 531 2952 534 2953 535 2954 536 2957 539 2975 540 2976 541 2977 542 2980 545 2981 546 2999 547 3002 551 3003 552 3020 553 3022 555 3023 556 3029 557 3035 559 3036 560 3039 563 3040 564 3041 565 3042 566 3043 567 3045 568 3051 571 3052 572 3053 573 3055 575 3059 579 3060 580 3077 581 3078 582 3081 586 3082 587 3083 588 3084 589 3088 593 3107 597 3108 598 3109 599 3110 600 3111 601 3112 602 3113 601 3115 851 3116 0", {"rules.rivet", 0, "hoard.rivet", 91, "look.rivet", 143, "rivet/note.rivet", 161, "market.rivet", 175, "rivet/hits.rivet", 427, "trading.rivet", 488, "screen.rivet", 682, "main.rivet", 848}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2463 95 2473 0 2475 2 2476 8 2477 2 2480 12 2481 13 2484 14 2485 13 2486 15 2487 13 2488 16 2489 13 2494 20 2495 21 2496 20 2497 22 2498 20 2499 23 2500 20 2501 13 2503 33 2505 35 2506 36 2507 35 2509 39 2510 40 2521 39 2523 44 2524 45 2525 46 2527 48 2528 49 2540 51 2541 52 2542 53 2546 57 2547 53 2549 61 2550 62 2551 63 2553 65 2554 66 2555 67 2556 68 2560 72 2561 68 2563 95 2573 96 2585 99 2598 113 2601 116 2602 117 2615 118 2617 119 2621 122 2622 123 2643 126 2644 127 2649 131 2650 132 2651 133 2654 136 2655 137 2658 140 2661 141 2664 142 2665 141 2667 146 2668 147 2669 148 2670 149 2671 150 2672 151 2673 152 2674 153 2676 155 2677 156 2678 157 2679 156 2680 158 2681 156 2682 159 2683 156 2684 155 2686 208 2687 209 2688 210 2689 211 2690 212 2691 213 2692 214 2693 215 2694 216 2695 217 2696 218 2697 209 2698 208 2700 223 2701 224 2702 225 2703 224 2704 226 2705 224 2706 227 2707 224 2708 223 2710 231 2711 232 2713 235 2714 236 2720 237 2721 239 2725 240 2727 241 2728 242 2729 243 2730 244 2731 245 2732 246 2733 240 2736 249 2738 250 2739 251 2740 252 2741 253 2742 254 2743 255 2744 256 2745 249 2748 259 2750 260 2751 261 2752 262 2753 263 2754 264 2755 265 2756 259 2759 268 2761 269 2762 270 2763 271 2764 272 2765 273 2766 274 2767 268 2770 277 2772 278 2773 279 2774 280 2775 281 2776 282 2777 283 2778 277 2782 239 2784 287 2785 288 2786 289 2787 290 2788 291 2789 292 2790 293 2791 294 2792 295 2793 296 2794 288 2797 300 2798 301 2801 305 2802 306 2815 308 2816 309 2817 310 2818 311 2819 312 2820 313 2821 314 2822 315 2823 316 2824 317 2825 318 2826 319 2828 322 2829 323 2833 328 2834 329 2835 330 2841 332 2844 333 2850 334 2851 335 2854 338 2855 339 2856 340 2861 345 2862 346 2868 348 2869 349 2870 350 2873 353 2874 354 2875 355 2876 356 2879 359 2880 360 2881 359 2883 364 2884 365 2890 367 2891 368 2892 369 2893 370 2895 372 2898 375 2902 379 2903 380 2904 381 2905 382 2910 387 2911 388 2917 389 2920 438 2921 439 2922 440 2923 441 2929 443 2933 452 2934 453 2936 455 2940 456 2947 457 2950 458 2954 462 2956 455 2960 465 2961 455 2963 470 2964 471 2966 473 2967 474 2973 476 2974 477 2978 481 2983 482 2984 481 2986 485 2987 486 2993 487 2994 486 2996 501 2998 509 2999 510 3000 509 3002 514 3003 515 3016 516 3018 518 3019 519 3020 520 3023 523 3024 524 3030 525 3036 526 3042 527 3048 529 3049 530 3050 531 3053 534 3054 535 3055 536 3058 539 3076 540 3077 541 3078 542 3081 545 3082 546 3100 547 3103 551 3104 552 3121 553 3123 555 3124 556 3130 557 3136 559 3137 560 3140 563 3141 564 3142 565 3143 566 3144 567 3146 568 3152 571 3153 572 3154 573 3156 575 3160 579 3161 580 3178 581 3179 582 3182 586 3183 587 3184 588 3185 589 3189 593 3208 597 3209 598 3210 599 3211 600 3212 601 3213 602 3214 601 3216 851 3217 0", {"rules.rivet", 0, "hoard.rivet", 91, "look.rivet", 143, "rivet/note.rivet", 161, "market.rivet", 175, "rivet/hits.rivet", 427, "trading.rivet", 488, "screen.rivet", 682, "main.rivet", 848}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -258,6 +258,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -272,7 +273,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -282,45 +285,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -334,19 +431,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end

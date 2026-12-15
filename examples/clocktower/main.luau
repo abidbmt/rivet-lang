@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2215 700 2223 0 2309 334 2313 0 2385 15 2388 17 2389 18 2400 17 2402 22 2403 23 2405 25 2406 26 2412 28 2428 29 2432 33 2433 29 2435 36 2436 37 2457 71 2458 72 2460 81 2461 82 2462 83 2465 86 2468 87 2469 86 2470 88 2471 86 2472 89 2473 86 2474 90 2475 86 2476 83 2478 95 2479 96 2480 97 2481 96 2483 102 2484 103 2485 104 2486 103 2488 109 2489 110 2490 111 2493 114 2494 116 2495 114 2497 124 2498 125 2499 124 2501 129 2502 130 2503 129 2505 172 2506 173 2507 174 2509 176 2510 177 2511 178 2512 179 2515 182 2518 186 2519 187 2520 188 2524 202 2527 204 2528 205 2532 206 2533 205 2534 207 2535 205 2536 204 2538 212 2539 213 2545 214 2548 217 2549 218 2553 221 2554 222 2555 223 2558 225 2559 226 2560 227 2561 228 2565 231 2566 232 2570 236 2571 237 2572 238 2575 240 2576 241 2581 245 2582 246 2583 247 2584 248 2585 249 2586 250 2587 251 2588 252 2593 345 2594 346 2600 347 2606 348 2612 350 2613 351 2616 354 2618 356 2619 357 2622 360 2624 361 2626 362 2628 363 2629 364 2632 368 2633 369 2639 370 2645 372 2646 373 2649 376 2651 377 2652 378 2653 379 2654 380 2656 382 2657 383 2661 429 2662 430 2663 431 2664 432 2665 433 2666 434 2667 435 2668 436 2669 437 2670 438 2671 439 2672 440 2673 448 2675 455 2677 459 2678 460 2684 461 2685 462 2687 464 2691 465 2693 466 2694 467 2695 468 2696 469 2697 470 2698 471 2699 465 2702 474 2704 475 2705 476 2706 477 2707 478 2708 479 2709 480 2710 481 2711 474 2714 484 2716 485 2717 486 2718 487 2719 488 2720 489 2721 490 2722 491 2723 484 2726 494 2730 495 2732 496 2733 497 2734 498 2735 499 2736 500 2737 501 2738 502 2739 495 2742 505 2743 506 2744 507 2745 508 2746 509 2747 510 2748 511 2749 512 2750 505 2752 515 2754 516 2755 517 2756 518 2757 519 2758 520 2759 521 2760 515 2763 524 2764 525 2765 526 2766 527 2767 528 2768 529 2769 530 2770 524 2771 533 2772 534 2775 494 2778 464 2779 538 2783 540 2784 541 2785 542 2787 543 2788 544 2789 545 2790 546 2791 547 2792 548 2793 549 2794 542 2798 554 2799 542 2801 558 2802 559 2809 560 2812 564 2813 565 2814 566 2815 567 2818 568 2821 571 2824 573 2825 571 2827 582 2828 583 2829 584 2832 583 2834 588 2835 589 2836 588 2838 700 2839 709 2842 710 2843 709 2844 712 2845 709 2846 700 2858 701 2870 707 2883 717 2884 718 2890 719 2894 721 2895 722 2898 723 2900 725 2904 730 2905 732 2911 734 2914 735 2915 736 2919 740 2922 741 2924 742 2927 731 2938 944 2939 945 2940 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 428, "tower.rivet", 440, "rivet/time.rivet", 561, "clockwork.rivet", 590, "rivet/note.rivet", 678, "keeper.rivet", 692, "screen.rivet", 775, "main.rivet", 940}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2316 703 2324 0 2410 334 2414 0 2511 15 2514 17 2515 18 2526 17 2528 22 2529 23 2531 25 2532 26 2538 28 2554 29 2558 33 2559 29 2561 36 2562 37 2583 71 2584 72 2586 81 2587 82 2588 83 2591 86 2594 87 2595 86 2596 88 2597 86 2598 89 2599 86 2600 90 2601 86 2602 83 2604 95 2605 96 2606 97 2607 96 2609 102 2610 103 2611 104 2612 103 2614 109 2615 110 2616 111 2619 114 2620 116 2621 114 2623 124 2624 125 2625 124 2627 129 2628 130 2629 129 2631 172 2632 173 2633 174 2635 176 2636 177 2637 178 2638 179 2641 182 2644 186 2645 187 2646 188 2650 202 2653 204 2654 205 2658 206 2659 205 2660 207 2661 205 2662 204 2664 212 2665 213 2671 214 2674 217 2675 218 2679 221 2680 222 2681 223 2684 225 2685 226 2686 227 2687 228 2691 231 2692 232 2696 236 2697 237 2698 238 2701 240 2702 241 2707 245 2708 246 2709 247 2710 248 2711 249 2712 250 2713 251 2714 252 2719 345 2720 346 2726 347 2732 348 2738 350 2739 351 2742 354 2744 356 2745 357 2748 360 2750 361 2752 362 2754 363 2755 364 2758 368 2759 369 2765 370 2771 372 2772 373 2775 376 2777 377 2778 378 2779 379 2780 380 2782 382 2783 383 2787 429 2788 430 2789 431 2790 432 2791 433 2792 434 2793 435 2794 436 2795 437 2796 438 2797 439 2798 440 2799 448 2801 455 2803 459 2804 460 2810 461 2811 462 2813 464 2817 465 2819 466 2820 467 2821 468 2822 469 2823 470 2824 471 2825 465 2828 474 2830 475 2831 476 2832 477 2833 478 2834 479 2835 480 2836 481 2837 474 2840 484 2842 485 2843 486 2844 487 2845 488 2846 489 2847 490 2848 491 2849 484 2852 494 2856 495 2858 496 2859 497 2860 498 2861 499 2862 500 2863 501 2864 502 2865 495 2868 505 2869 506 2870 507 2871 508 2872 509 2873 510 2874 511 2875 512 2876 505 2878 515 2880 516 2881 517 2882 518 2883 519 2884 520 2885 521 2886 515 2889 524 2890 525 2891 526 2892 527 2893 528 2894 529 2895 530 2896 524 2897 533 2898 534 2901 494 2904 464 2905 538 2909 540 2910 541 2911 542 2913 543 2914 544 2915 545 2916 546 2917 547 2918 548 2919 549 2920 542 2924 554 2925 542 2927 558 2928 559 2935 560 2938 563 2939 564 2940 563 2942 573 2943 574 2944 575 2945 576 2948 577 2951 580 2954 577 2956 585 2957 586 2958 587 2961 586 2963 591 2964 592 2965 591 2967 703 2968 712 2971 713 2972 712 2973 715 2974 712 2975 703 2987 704 2999 710 3012 720 3013 721 3019 722 3023 724 3024 725 3027 726 3029 728 3033 733 3034 735 3040 737 3043 738 3044 739 3048 743 3051 744 3053 745 3056 734 3067 947 3068 948 3069 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 428, "tower.rivet", 440, "rivet/time.rivet", 561, "clockwork.rivet", 593, "rivet/note.rivet", 681, "keeper.rivet", 695, "screen.rivet", 778, "main.rivet", 943}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -277,6 +277,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -291,7 +292,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -301,45 +304,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -353,19 +450,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
@@ -2313,11 +2414,9 @@ end, { "wind_ready" })
 rivet_per_player_start()
 local rivet_events = {}
 rivet_events.__index = rivet_events
-local rivet_hearing = {}
-rivet_hearing.__index = rivet_hearing
 
 local function rivet_event(): any
-	return setmetatable({ list = {} }, rivet_events)
+	return setmetatable({ list = {}, dead = 0 }, rivet_events)
 end
 
 local function rivet_fire(event: any, ...: any)
@@ -2337,25 +2436,52 @@ local function rivet_fire(event: any, ...: any)
 	end
 end
 
-local function rivet_event_on(event: any, started: string, f: any): any
-	local list = table.clone(event.list)
-	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
-	table.insert(list, node)
-	event.list = list
-	return node
-end
-
--- Ends a handler: a call going over the list now skips it.
-function rivet_hearing.Disconnect(node: any)
+local function rivet_hearing_off(node: any)
 	if not node.f then
 		return
 	end
 
 	node.f = false
 	local event = node.event
-	local list = table.clone(event.list)
-	table.remove(list, table.find(list, node))
-	event.list = list
+	local list = event.list
+	local dead = event.dead + 1
+	local n = #list
+
+	if dead * 2 > n then
+		local live = table.create(n)
+		local k = 0
+
+		for i = 1, n do
+			local x = list[i]
+
+			if x.f then
+				k += 1
+				live[k] = x
+			end
+		end
+
+		event.list = live
+		event.dead = 0
+	else
+		event.dead = dead
+	end
+end
+
+local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+	local list = event.list
+	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	list[#list + 1] = node
+
+	-- `until life`: the runtime of `Lifetime`s comes first in the module.
+	if life ~= nil then
+		if not life.items and not life.a then
+			life.a = node
+		else
+			rivet_tie(node, life)
+		end
+	end
+
+	return node
 end
 
 rivet_events.Connect = rivet_event_on
@@ -2798,7 +2924,7 @@ local bell = nil
 	return tower
 end
 
-rang:Connect("`on` at tower.rivet:118", function()
+rivet_event_on(rang, "`on` at tower.rivet:118", function()
 	local _17 = bell
 
 	if _17 == nil then
@@ -2809,19 +2935,22 @@ rang:Connect("`on` at tower.rivet:118", function()
 	rivet_sound_play(rivet_asset(asset_Bells.toll, bell))
 end)
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _18 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _18 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _18
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _19 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _19 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _19
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_19)
 end
 
 @native local function clock_to(ends: number, places: number)
@@ -2880,7 +3009,7 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:8", function(rivet_play
 	end
 end, true))
 
-rang:Connect("`on` at keeper.rivet:25", function(player, took: number)
+rivet_event_on(rang, "`on` at keeper.rivet:25", function(player, took: number)
 	local keeper: {any} = Keeper.saves[player]
 
 	if keeper == nil then

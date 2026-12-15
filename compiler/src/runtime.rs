@@ -782,14 +782,22 @@ pub fn until(defer: bool) -> String {
 /// `Lifetime()`: a table of what is tied to it, which `life.end()`, or the
 /// end of what it is within, ends last tied first: a handler disconnected, a
 /// thread cancelled, a lifetime within it ended, an `on life.ended` block
-/// run. Each is numbered as it is tied, so every run ends them in one order.
-/// Threads are held weakly, so one that has ended is let go before then, and
-/// a lifetime that ends lets go of itself where it was held. Anything tied to
-/// a lifetime that has ended ends at once: a `spawn` block never starts.
-/// The lifetime is a connection to what holds it, and an event to `on`.
+/// run. The first two things tied, other than threads, sit in its own
+/// fields, `a` before `b`, so most lifetimes are one table and end with no
+/// list and no sort. A third, or a thread, moves them into a map, `items`,
+/// where each is numbered as it is tied, so every run ends them in one
+/// order; threads are held weakly, in a table of their own beside it, so
+/// one that has ended is let go before then. `items` is `true` once the
+/// lifetime has ended. Its fields are made with it, `false` where empty, so
+/// tying never grows it. `up` is what it is within: the lifetime that holds
+/// it, which it lets go of when it ends, or its handler on an Instance's
+/// `Destroying`. Anything tied to a lifetime that has ended ends at once: a
+/// `spawn` block never starts. The lifetime is a connection to what holds
+/// it, and an event to `on`.
 const LIFE: &str = r#"local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
@@ -802,42 +810,119 @@ local function rivet_untie(item: any)
 	end
 end
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+	if items == true then
 		rivet_untie(item)
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
 		end
 		return item
 	end
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+			if not a then
+				life.a = item
+				return item
+			end
+			local b = life.b
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
 	rivet_tied += 1
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 	return item
 end
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+	if items == true then
 		return
 	end
-	life.live = false
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	life.items = true
+	local up = life.up
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+		return
 	end
 	local ending = {}
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 	for _, e in ending do
 		rivet_untie(e[2])
 	end
@@ -847,27 +932,36 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 	rivet_tie(f, life)
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	if within == nil then
+		return life
+	end
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
 	return life
 end"#;
 
+/// A new `Lifetime` within nothing, as `rivet_life` makes one: `Lifetime()`
+/// is written as this, a call less.
+pub const NEW_LIFE: &str =
+    "setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)";
+
 /// LIFE; in a module with `defer` and threads, a thread ends through
 /// `rivet_end`, which runs what it deferred, and which `END` gives unless
 /// `until`'s runtime gave it already.
 pub fn life(defer: bool, end_written: bool) -> String {
+    debug_assert!(LIFE.contains(&format!("local life = {NEW_LIFE}")));
     if !defer {
         return LIFE.to_string();
     }
@@ -1701,18 +1795,20 @@ end"#;
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
 /// A game's own events, `event fn`: each a list of the handlers listening,
-/// oldest first, made new at each change. A call runs each in turn, over the
-/// list as it was when the call began, skipping one that stopped listening
-/// since, so a handler that begins listening meanwhile waits for the next. A handler that can't wait
-/// runs inside the call, and one that can on a thread of its own, so the
-/// call never waits; a stop in either ends that handler alone. `await e`
-/// waits for the next call and gives its values.
+/// oldest first. A call runs each in turn, over the list as it was when the
+/// call began, skipping one that stopped listening since, so a handler that
+/// begins listening meanwhile waits for the next. A handler that begins
+/// listening goes on the end of the list in place: a call going over it
+/// stops at the length it had when it began. One that stops is marked, and
+/// skipped; once more than half the list is marked, a new list holds the
+/// rest, so a call going over the old one still sees it whole. A handler
+/// that can't wait runs inside the call, and one that can on a thread of
+/// its own, so the call never waits; a stop in either ends that handler
+/// alone. `await e` waits for the next call and gives its values.
 pub const EVENTS: &str = r#"local rivet_events = {}
 rivet_events.__index = rivet_events
-local rivet_hearing = {}
-rivet_hearing.__index = rivet_hearing
 local function rivet_event(): any
-	return setmetatable({ list = {} }, rivet_events)
+	return setmetatable({ list = {}, dead = 0 }, rivet_events)
 end
 local function rivet_fire(event: any, ...: any)
 	local list = event.list
@@ -1727,23 +1823,44 @@ local function rivet_fire(event: any, ...: any)
 		end
 	end
 end
-local function rivet_event_on(event: any, started: string, f: any): any
-	local list = table.clone(event.list)
-	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
-	table.insert(list, node)
-	event.list = list
-	return node
-end
--- Ends a handler: a call going over the list now skips it.
-function rivet_hearing.Disconnect(node: any)
+local function rivet_hearing_off(node: any)
 	if not node.f then
 		return
 	end
 	node.f = false
 	local event = node.event
-	local list = table.clone(event.list)
-	table.remove(list, table.find(list, node))
-	event.list = list
+	local list = event.list
+	local dead = event.dead + 1
+	local n = #list
+	if dead * 2 > n then
+		local live = table.create(n)
+		local k = 0
+		for i = 1, n do
+			local x = list[i]
+			if x.f then
+				k += 1
+				live[k] = x
+			end
+		end
+		event.list = live
+		event.dead = 0
+	else
+		event.dead = dead
+	end
+end
+local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+	local list = event.list
+	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	list[#list + 1] = node
+	-- `until life`: the runtime of `Lifetime`s comes first in the module.
+	if life ~= nil then
+		if not life.items and not life.a then
+			life.a = node
+		else
+			rivet_tie(node, life)
+		end
+	end
+	return node
 end
 rivet_events.Connect = rivet_event_on
 function rivet_events.ConnectThread(event: any, f: any): any

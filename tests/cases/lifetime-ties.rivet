@@ -1,0 +1,94 @@
+-- A `Lifetime` ends what is tied to it last tied first, however many are tied, and after some
+-- ended on their own; a game's event goes over its handlers oldest first, skipping one that
+-- ended since the call began, while handlers come and go.
+event fn rang(n: int)
+
+fn ended_blocks(count: int) {
+    let life = Lifetime()
+
+    for i in 1..count {
+        on life.ended {
+            print("{count} tied: block {i} runs")
+        }
+    }
+
+    life.end()
+}
+
+ended_blocks(1)
+ended_blocks(2)
+ended_blocks(3)
+
+-- A lifetime within another ends first, so the other lets go of it; what is tied after
+-- still ends before what was tied before.
+let outer = Lifetime()
+let inner = Lifetime(within: outer)
+
+on inner.ended {
+    print("inner over")
+}
+
+on outer.ended {
+    print("outer: tied second, runs last")
+}
+
+inner.end()
+
+on outer.ended {
+    print("outer: tied third, runs first")
+}
+
+outer.end()
+
+-- Handlers that come and go: each call hears those listening, oldest first.
+on rang |n| {
+    print("{n}: always")
+}
+
+var lives: [Lifetime] = []
+
+for i in 1..6 {
+    let life = Lifetime()
+
+    on rang until life |n| {
+        print("{n}: handler {i}")
+    }
+
+    lives.push(life)
+}
+
+rang(1)
+lives[2].end()
+lives[5].end()
+lives[1].end()
+rang(2)
+
+let late = Lifetime()
+
+on rang until late |n| {
+    print("{n}: late")
+}
+
+lives[3].end()
+lives[4].end()
+rang(3)
+lives[6].end()
+late.end()
+rang(4)
+
+-- One that ends during a call, before its turn, isn't heard in it.
+let skipped = Lifetime()
+
+on rang |n| {
+    if n == 5 {
+        skipped.end()
+        print("5: ended the next one")
+    }
+}
+
+on rang until skipped |n| {
+    print("{n}: never at 5")
+}
+
+rang(5)
+rang(6)

@@ -1,19 +1,22 @@
+-- Whole seconds, 0 or more, as a clock shows them.
+fn whole_clock(whole: number) -> string {
+    if whole < 3600 {
+        string.format("%d:%02d", whole // 60, whole % 60)
+    } else {
+        string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+    }
+}
+
 -- Seconds as a clock shows them: 2:41, 1:02:03, or 0:42.17 with two places. It counts down to
 -- the place shown, as a stopwatch does, and shows nothing below 0:00.
 pub fn clock(seconds: number, places: int = 0) -> string {
     if places > 0 {
         let scale = 10 ^ places
         let ticks = math.floor(math.max(seconds, 0) * scale + 0.000001)
-        return string.format("%s.%0{places}d", clock(ticks // scale), ticks % scale)
+        return string.format("%s.%0{places}d", whole_clock(ticks // scale), ticks % scale)
     }
 
-    let whole = math.floor(math.max(seconds, 0) + 0.000001)
-
-    if whole < 3600 {
-        string.format("%d:%02d", whole // 60, whole % 60)
-    } else {
-        string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
-    }
+    whole_clock(math.floor(math.max(seconds, 0) + 0.000001))
 }
 
 -- The time left until a moment, rounded up, as a count down shows it: 3:00 at the start of three
