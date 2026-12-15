@@ -10815,6 +10815,13 @@ impl<'a> Checker<'a> {
                 }
                 let inner = self.p.types.strip_optional(ty);
                 let what = crate::syntax::print::print_expr(self.tree, *a);
+                // `(found as? Chest)!` stops naming the child it missed.
+                if let TExprKind::AsKids(x, sid) = self.p.expr(v).kind {
+                    let name = self.name_of(inner);
+                    return self
+                        .p
+                        .add(TExprKind::AsKidsSure(x, sid, what, name), inner, span);
+                }
                 let msg = self
                     .p
                     .add(TExprKind::String(format!("`{what}` is nil")), STRING, span);

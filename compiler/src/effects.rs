@@ -639,6 +639,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::Tagged(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
+        | TExprKind::AsKidsSure(..)
         | TExprKind::Child(..) => {}
         // Waits for an Instance, so any handler may run meanwhile.
         TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {

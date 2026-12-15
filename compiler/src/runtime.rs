@@ -261,6 +261,48 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 	return x
 end"#;
 
+/// `(found as? Chest)!`: `found` when `rivet_as_kids` gives it, or a stop at
+/// the line that wrote it. The stop names the first child that is missing
+/// or of another class, by its place in the type, and its class there:
+/// "`Chest.Lock` is a Part, not a Model (Workspace.Chest.Lock)". It is
+/// looked for again only to stop, so a check that passes costs what `as?`
+/// does. The `...` keeps Luau from inlining it, as `rivet_child_sure`'s does.
+pub const AS_KIDS_SURE: &str = r#"local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+	local class = if type(kind) == "string" then kind else kind[1]
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+	if type(kind) == "string" then
+		return nil
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+		if why ~= nil then
+			return why
+		end
+	end
+	return nil
+end
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+	if found ~= nil then
+		return found
+	end
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+	error(`\`{what}\` is nil: {why}`, 2)
+end"#;
+
 /// `await body as? Character` (`name` nil) and `await player.Backpack` (the
 /// child's name): waits until `x`, or its child of that name, is what `kind`
 /// says, a class's name or a type with children's table, and gives it; `nil`
