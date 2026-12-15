@@ -905,6 +905,22 @@ Random = {
 	Clone = function(r)
 		return setmetatable({ state = r.state }, RN)
 	end,
+	-- Roblox's: a Fisher-Yates shuffle of the list part in place, one
+	-- NextInteger a place from the last to the second; an error on a hole.
+	Shuffle = function(r, tb)
+		local n = rawlen(tb)
+		for i = 1, n do
+			if rawget(tb, i) == nil then
+				error("Attempted to shuffle table containing nil values. This is not allowed because the table length may change.", 2)
+			end
+		end
+		for i = n, 2, -1 do
+			local j = Random.NextInteger(r, 1, i)
+			local a, b = rawget(tb, i), rawget(tb, j)
+			rawset(tb, i, b)
+			rawset(tb, j, a)
+		end
+	end,
 }
 
 -- Enum items, read from Roblox's API for the enums the program names.

@@ -1,8 +1,9 @@
-use rules.{Fish, Catch, CAST_REACH, in_water, weigh, worth, bucket_size, bite_wait, bite_window, pick}
+use rules.{Fish, Catch, CAST_REACH, in_water, weigh, worth, bucket_size, bite_wait, bite_window}
 use look.{FLOAT, BITE, fish_color}
 use angler.{Angler}
 use market.{Caster}
 use rivet.note.{tell}
+use rivet.random.{pick}
 
 struct Line {
     float: Part

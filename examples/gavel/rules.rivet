@@ -1,5 +1,7 @@
 -- The auction's rules, on plain values, so the tests below run them off Roblox.
 
+use rivet.random.{pick}
+
 pub enum Curio {
     Teacup
     Pocketwatch
@@ -72,27 +74,12 @@ pub fn rarity(curio: Curio) -> Rarity {
 }
 
 -- Out of 100: how often each curio comes up for sale.
-fn weight(curio: Curio) -> int {
+pub fn weight(curio: Curio) -> int {
     match rarity(curio) {
         Common => 14
         Rare => 7
         Legendary => 3
     }
-}
-
--- The curio a roll of 1 to 100 puts up for sale.
-pub fn pick(roll: int) -> Curio {
-    var left = roll
-
-    for curio in Curio.all() {
-        left -= weight(curio)
-
-        if left <= 0 {
-            return curio
-        }
-    }
-
-    Curio.DragonEgg
 }
 
 -- The first bid on a curio: a quarter of its worth, in tens.
@@ -133,7 +120,7 @@ pub fn title(total: int) -> string {
     }
 }
 
-test("every roll from 1 to 100 picks a curio, and the weights add up to 100") {
+test("every roll from 0 to 1 picks a curio, and the weights add up to 100") {
     var total = 0
 
     for curio in Curio.all() {
@@ -141,12 +128,12 @@ test("every roll from 1 to 100 picks a curio, and the weights add up to 100") {
     }
 
     expect(total == 100)
-    expect(pick(1) == .Teacup)
-    expect(pick(56) == .Compass)
-    expect(pick(57) == .MusicBox)
-    expect(pick(91) == .Lantern)
-    expect(pick(92) == .Astrolabe)
-    expect(pick(100) == .DragonEgg)
+    expect(pick(Curio.all(), weight, 0) == .Teacup)
+    expect(pick(Curio.all(), weight, 0.55) == .Compass)
+    expect(pick(Curio.all(), weight, 0.56) == .MusicBox)
+    expect(pick(Curio.all(), weight, 0.9) == .Lantern)
+    expect(pick(Curio.all(), weight, 0.91) == .Astrolabe)
+    expect(pick(Curio.all(), weight, 0.99) == .DragonEgg)
 }
 
 test("the first bid is the opening price, and each raise adds to the last bid") {

@@ -1,0 +1,25 @@
+-- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1: `math.random()`
+-- in a game, a number in a test. `nil` only for an empty list.
+pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
+    var all = 0.0
+
+    for item in items {
+        all += chance(item)
+    }
+
+    var left = roll * all
+
+    for item in items {
+        left -= chance(item)
+
+        if left < 0 {
+            return item
+        }
+    }
+
+    if items.len() == 0 {
+        return nil
+    }
+
+    items[items.len()]
+}

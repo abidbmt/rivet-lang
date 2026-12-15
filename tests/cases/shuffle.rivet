@@ -1,0 +1,17 @@
+fn deal(seed: number) -> [int] {
+    let deck = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    let dice = Random.new(seed)
+    dice.Shuffle(deck)
+    deck
+}
+
+test("a shuffled deck keeps its cards") {
+    let deck = deal(7)
+    expect(deck.len() == 10)
+    deck.sort(|a, b| a < b)
+    expect("{deck}" == "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]")
+}
+
+test("the same seed deals the same order") {
+    expect("{deal(7)}" == "{deal(7)}")
+}

@@ -472,7 +472,7 @@
         {
           "title": "Whole coins, shared out",
           "file": "rules.rivet",
-          "line": 113,
+          "line": 115,
           "note": "An `int` is always whole: `//` and `%` give ints, and `/` gives a number, which can't go back into an int unless it is rounded. By hand, every number is a float, and a stray `/` makes a coin count of 33.333 that nothing notices.",
           "rivet": "pub fn share(chest: int, people: int) -> Share {\n    if people == 0 {\n        return Share(each: 0, left: chest)\n    }\n\n    Share(each: chest // people, left: chest % people)\n}\n",
           "server": "local function share(chest: number, people: number)\n\tif people == 0 then\n\t\treturn {each = 0, left = chest}\n\tend\n\n\treturn {each = chest // people, left = chest % people}\nend\n\n",
@@ -482,7 +482,7 @@
         {
           "title": "One `best` for any list",
           "file": "rules.rivet",
-          "line": 190,
+          "line": 167,
           "note": "The types are learned at each call: `best(bucket, |c| c.weight)` gives a `Catch?`, and a closure that reads a field the item doesn't have is an error at that call.",
           "rivet": "pub fn best[T](items: [T], score: fn(T) -> number) -> T? {\n    var top: T? = nil\n    var high = 0.0\n\n    for item in items {\n        let s = score(item)\n\n        if top == nil or s > high {\n            top = item\n            high = s\n        }\n    }\n\n    top\n}\n",
           "server": "@native local function best(items: {any}, score)\n\tlocal top = nil\n\tlocal high: number = 0\n\n\tfor _, item in items do\n\t\tlocal s: number = score(item)\n\n\t\tif top == nil or s > high then\n\t\t\ttop = item\n\t\t\thigh = s\n\t\tend\n\tend\n\n\treturn top\nend\n\n",
@@ -494,20 +494,20 @@
         {
           "title": "A division where a whole number goes",
           "file": "rules.rivet",
-          "line": 118,
+          "line": 120,
           "before": "Share(each: chest // people, left: chest % people)",
           "after": "Share(each: chest / people, left: chest % people)",
           "note": "In Luau, 100 coins for 3 people pays 33.333 each, saved and shown that way.",
-          "error": "rules.rivet:118:17: error[numbers]: expected int, and this is number\n  118 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n     help: `/` always gives a number; `//` divides ints into an int: `chest // people`\n"
+          "error": "rules.rivet:120:17: error[numbers]: expected int, and this is number\n  120 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n     help: `/` always gives a number; `//` divides ints into an int: `chest // people`\n"
         },
         {
           "title": "A weight added up as coins",
           "file": "market.rivet",
-          "line": 64,
+          "line": 65,
           "before": "let sale = total(angler.bucket, |c| worth(c, want(c.fish)))",
           "after": "let sale = total(angler.bucket, |c| c.weight)",
           "note": "In Luau, the sale pays kilograms as coins, 12.75 of them, and nothing says so.",
-          "error": "market.rivet:64:41: error[numbers]: expected int, and this is number\n  64 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n    help: a number may have a fraction: make it whole with `math.round(c.weight)`, `math.floor` or `math.ceil`\n"
+          "error": "market.rivet:65:41: error[numbers]: expected int, and this is number\n  65 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n    help: a number may have a fraction: make it whole with `math.round(c.weight)`, `math.floor` or `math.ceil`\n"
         },
         {
           "title": "A typo in a field, inside a closure",
@@ -768,11 +768,11 @@
         {
           "title": "A chest a client waits for, whole",
           "file": "treasure.rivet",
-          "line": 176,
+          "line": 177,
           "note": "`type Chest = Model { Base: BasePart { Glow: PointLight } ... }` declares what a chest holds. `await chest as? Chest` waits until every child is there, with the right class, and then `whole.Base.Glow` reads with no string and no `nil` check. By hand, each child is a `WaitForChild` with a timeout and a class check.",
           "rivet": "client remote fn unearthed(chest: Model, find: Find) {\n    let whole = await chest as? Chest ?? return\n    let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)\n    whole.Base.Glow.Brightness = 3\n\n    BillboardGui(\n        Size: UDim2(0, 160, 0, 40),\n        StudsOffset: Vector3(0, 4, 0),\n        AlwaysOnTop: true,\n        Parent: whole.Prize,\n    ) {\n        TextLabel(\n            Text: \"+{find.worth()}\",\n            Size: UDim2(1, 0, 1, 0),\n            BackgroundTransparency: 1,\n            TextColor3: find_color(find),\n            TextStrokeTransparency: 0.3,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        )\n    }\n\n    for step in 1..12 {\n        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n        whole.Prize.CFrame *= CFrame(0, 0.12, 0)\n        await task.wait(0.03)\n    }\n}\n",
           "server": null,
-          "client": "@native local function unearthed(chest, find: number)\n\tlocal whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, \"treasure.rivet:177\")\n\n\tif whole == nil then\n\t\treturn\n\tend\n\n\tlocal whole_Base = rivet_child_sure(whole, \"Base\")\n\tlocal hinge: CFrame = whole_Base.CFrame * CFrame.new(0, 0.8, 1)\n\trivet_child_sure(whole_Base, \"Glow\").Brightness = 3\n\tlocal billboardgui = Instance.new(\"BillboardGui\")\n\tbillboardgui.Size = UDim2.new(0, 160, 0, 40)\n\tbillboardgui.StudsOffset = Vector3.new(0, 4, 0)\n\tbillboardgui.AlwaysOnTop = true\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"TextLabel\")\n\t\t\t_1.Text = `+{Find_worth(find)}`\n\t\t\t_1.Size = UDim2.new(1, 0, 1, 0)\n\t\t\t_1.BackgroundTransparency = 1\n\t\t\t_1.TextColor3 = find_color(find)\n\t\t\t_1.TextStrokeTransparency = 0.3\n\t\t\t_1.TextScaled = true\n\t\t\t_1.Font = Enum.Font.BuilderSansBold\n\t\t\t_1.Parent = billboardgui\n\t\tend\n\tend\n\n\tbillboardgui.Parent = rivet_child_sure(whole, \"Prize\")\n\n\tfor step = 1, 12 do\n\t\trivet_child_sure(whole, \"Lid\").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tlocal whole_Prize = rivet_child_sure(whole, \"Prize\")\n\t\twhole_Prize.CFrame *= CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend\n\nremote_unearthed.OnClientEvent:Connect(rivet_thread(\"remote `unearthed`\", function(...)\n\tunearthed(rivet_unpack.unearthed(...))\nend))\n\n",
+          "client": "@native local function unearthed(chest, find: number)\n\tlocal whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, \"treasure.rivet:178\")\n\n\tif whole == nil then\n\t\treturn\n\tend\n\n\tlocal whole_Base = rivet_child_sure(whole, \"Base\")\n\tlocal hinge: CFrame = whole_Base.CFrame * CFrame.new(0, 0.8, 1)\n\trivet_child_sure(whole_Base, \"Glow\").Brightness = 3\n\tlocal billboardgui = Instance.new(\"BillboardGui\")\n\tbillboardgui.Size = UDim2.new(0, 160, 0, 40)\n\tbillboardgui.StudsOffset = Vector3.new(0, 4, 0)\n\tbillboardgui.AlwaysOnTop = true\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"TextLabel\")\n\t\t\t_1.Text = `+{Find_worth(find)}`\n\t\t\t_1.Size = UDim2.new(1, 0, 1, 0)\n\t\t\t_1.BackgroundTransparency = 1\n\t\t\t_1.TextColor3 = find_color(find)\n\t\t\t_1.TextStrokeTransparency = 0.3\n\t\t\t_1.TextScaled = true\n\t\t\t_1.Font = Enum.Font.BuilderSansBold\n\t\t\t_1.Parent = billboardgui\n\t\tend\n\tend\n\n\tbillboardgui.Parent = rivet_child_sure(whole, \"Prize\")\n\n\tfor step = 1, 12 do\n\t\trivet_child_sure(whole, \"Lid\").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tlocal whole_Prize = rivet_child_sure(whole, \"Prize\")\n\t\twhole_Prize.CFrame *= CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend\n\nremote_unearthed.OnClientEvent:Connect(rivet_thread(\"remote `unearthed`\", function(...)\n\tunearthed(rivet_unpack.unearthed(...))\nend))\n\n",
           "by_hand": "unearthedRemote.OnClientEvent:Connect(function(chest: Instance?, find: string)\n\tif chest == nil or not chest:IsA(\"Model\") then\n\t\treturn\n\tend\n\n\t-- The model can arrive before its parts: wait for each, but not forever.\n\tlocal base = chest:WaitForChild(\"Base\", 5)\n\tlocal lid = chest:WaitForChild(\"Lid\", 5)\n\tlocal prize = chest:WaitForChild(\"Prize\", 5)\n\n\tif not (base and base:IsA(\"BasePart\") and lid and lid:IsA(\"BasePart\") and prize and prize:IsA(\"BasePart\")) then\n\t\treturn\n\tend\n\n\tlocal glow = base:WaitForChild(\"Glow\", 5)\n\n\tif not (glow and glow:IsA(\"PointLight\")) then\n\t\treturn\n\tend\n\n\tlocal hinge = base.CFrame * CFrame.new(0, 0.8, 1)\n\tglow.Brightness = 3\n\tlocal sign = Instance.new(\"BillboardGui\")\n\tsign.Size = UDim2.new(0, 160, 0, 40)\n\tsign.StudsOffset = Vector3.new(0, 4, 0)\n\tsign.AlwaysOnTop = true\n\tlocal label = Instance.new(\"TextLabel\")\n\tlabel.Text = `+{worth(find)}`\n\tlabel.Size = UDim2.new(1, 0, 1, 0)\n\tlabel.BackgroundTransparency = 1\n\tlabel.TextColor3 = findColor(find)\n\tlabel.TextStrokeTransparency = 0.3\n\tlabel.TextScaled = true\n\tlabel.Font = Enum.Font.BuilderSansBold\n\tlabel.Parent = sign\n\tsign.Parent = prize\n\n\tfor step = 1, 12 do\n\t\tlid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tprize.CFrame = prize.CFrame * CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend)\n"
         }
       ],
@@ -780,20 +780,20 @@
         {
           "title": "A child's name misspelt",
           "file": "treasure.rivet",
-          "line": 179,
+          "line": 180,
           "before": "whole.Base.Glow.Brightness = 3",
           "after": "whole.Base.Light.Brightness = 3",
           "note": "In Luau, `Base.Light` stops the client's handler with \"Light is not a valid member of Part\", only when a chest is dug up.",
-          "error": "treasure.rivet:179:16: error[no-member]: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  179 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n     help: `Chest.Base` holds `Glow`\n"
+          "error": "treasure.rivet:180:16: error[no-member]: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  180 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n     help: `Chest.Base` holds `Glow`\n"
         },
         {
           "title": "A child that may be missing",
           "file": "treasure.rivet",
-          "line": 12,
+          "line": 13,
           "before": "Lid: BasePart",
           "after": "Lid: BasePart?",
           "note": "In Luau, nothing tells the code a child might not be there until a player sees the error.",
-          "error": "treasure.rivet:164:13: error[maybe-nil]: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  164 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:199:9: error[maybe-nil]: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  199 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
+          "error": "treasure.rivet:165:13: error[maybe-nil]: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  165 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:200:9: error[maybe-nil]: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  200 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
         },
         {
           "title": "A backpack read as always there",
@@ -814,7 +814,7 @@
         {
           "title": "A lot every screen shows",
           "file": "auction.rivet",
-          "line": 39,
+          "line": 40,
           "note": "Three lines. Rivet makes a remote for each, sends the value after a change, sends it to each newcomer, and on the client keeps the copy and redraws every label that reads it. By hand, each value needs its remote, a send on join, a client handler, and the labels updated from it.",
           "rivet": "pub synced var lot = Lot()\npub synced var sales: [Sale] = []\npub synced var board: [Row] = []\n",
           "server": "local lot: {any} = {number = 0, curio = 0, stage = Stage_Waiting, bid = 0, leader = nil, seconds = 0}\nrivet_syncs[1] = rivet_sync(function() return lot end, function(v) remote_synced_lot:FireAllClients(rivet_pack.synced_lot(v)) end, function(p, v) remote_synced_lot:FireClient(p, rivet_pack.synced_lot(v)) end)\nlocal sales: {any} = {}\nrivet_syncs[2] = rivet_sync(function() return sales end, function(v) remote_synced_sales:FireAllClients(rivet_pack.synced_sales(v)) end, function(p, v) remote_synced_sales:FireClient(p, rivet_pack.synced_sales(v)) end)\nlocal board: {any} = {}\nrivet_syncs[3] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)\n",
@@ -824,7 +824,7 @@
         {
           "title": "A bid that changes it",
           "file": "auction.rivet",
-          "line": 49,
+          "line": 50,
           "note": "A synced value is set like any other. Each change marks it, and it goes out once, at the end of the frame, only if it differs from what was sent. By hand, every place that changes the lot has to remember to send it, and two changes in a row send twice unless the sends are gathered.",
           "rivet": "fn place(name: string, price: int) {\n    lot.bid = price\n    lot.leader = name\n\n    if lot.seconds < LAST_CALL {\n        lot.seconds = LAST_CALL\n    }\n}\n",
           "server": "local function place(name: string, price: number)\n\tlot.bid = price\n\trivet_synced(1)\n\tlot.leader = name\n\trivet_synced(1)\n\n\tif lot.seconds < 5 then\n\t\tlot.seconds = 5\n\t\trivet_synced(1)\n\tend\nend\n\n",
@@ -854,11 +854,11 @@
         {
           "title": "A list of sales with no type",
           "file": "auction.rivet",
-          "line": 40,
+          "line": 41,
           "before": "pub synced var sales: [Sale] = []",
           "after": "pub synced var sales = []",
           "note": "In Luau the table holds anything, and a sale missing its price shows `nil` on every screen.",
-          "error": "auction.rivet:40:24: error[needs-type]: an empty list needs its type: `var sales: [string] = []`\n  40 | pub synced var sales = []\n     |                        ^^\n"
+          "error": "auction.rivet:41:24: error[needs-type]: an empty list needs its type: `var sales: [string] = []`\n  41 | pub synced var sales = []\n     |                        ^^\n"
         }
       ]
     },
