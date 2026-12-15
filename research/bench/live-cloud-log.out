@@ -1,0 +1,11 @@
+task COMPLETE, 2026-12-15
+{"message": "cloud-a could not buy sword: 5 coins, needs 9", "messageType": "OUTPUT"}
+  fields: createTime, message, messageType
+{"message": "cloud-b could not buy sword: 5 coins, needs 9", "messageType": "WARNING"}
+  fields: createTime, message, messageType
+{"message": "cloud-c could not buy sword: 5 coins, needs 9", "messageType": "INFO"}
+  fields: createTime, message, messageType
+{"message": "cloud-d could not buy sword: 5 coins, needs 9", "messageType": "WARNING"}
+  fields: createTime, message, messageType
+{"message": "cloud-e could not buy sword", "messageType": "WARNING"}
+  fields: createTime, message, messageType
