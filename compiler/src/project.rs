@@ -1371,9 +1371,29 @@ pub fn attributes(list: &[(&str, &str)]) -> Vec<u8> {
 /// A game's `Packages` folder alone, as a model file whose one instance is a
 /// Folder holding it: what a test on Roblox is sent.
 pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>, String> {
+    input_model(Some(packages), &[])
+}
+
+/// What a test's task on Roblox is sent as its binary input: the game's
+/// `Packages`, and a `Kept` Folder holding, for each instance the game keeps
+/// of its place, a Folder named by its path (`Workspace/Map`) with the
+/// instance in it, as the stand-in makes it (`standin::kept_luau`).
+pub fn input_model(
+    packages: Option<&crate::packages::tree::Item>,
+    kept: &[Kept],
+) -> Result<Vec<u8>, String> {
     let mut dom = Dom::default();
     let f = dom.add(Instance::new("Folder", "Rivet"), None);
-    item(&mut dom, packages, f);
+    if let Some(packages) = packages {
+        item(&mut dom, packages, f);
+    }
+    if !kept.is_empty() {
+        let all = dom.add(Instance::new("Folder", "Kept"), Some(f));
+        for k in kept {
+            let holder = dom.add(Instance::new("Folder", &k.key()), Some(all));
+            dom.graft(&k.dom, k.dom.roots[0], Some(holder));
+        }
+    }
     dom.write()
 }
 
