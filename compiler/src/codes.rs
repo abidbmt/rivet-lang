@@ -229,6 +229,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a data store can't keep *",
             "* needs a default: a new player starts with it",
             "`@was*",
+            "a saved struct takes one `@was`",
+            "`*` is the data store of *",
+            "`*` is a new saved struct, and none keeps the saves *",
+            "no saved struct keeps the saves *",
             "* can't be copied: a saved struct*",
             "a saved struct's handler is *",
             "`*.trade` takes two players*",
@@ -364,6 +368,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "tag",
         &[
             "a tag struct *",
+            "`*` is the tag of *",
             "* is a tag struct: *",
             "an attribute holds *",
             "Roblox copies *",

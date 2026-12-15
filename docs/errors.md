@@ -817,6 +817,30 @@ main.rivet:2:5: error[save]: `coins` needs a default: a new player starts with i
 
 A new player starts with each field's default, so every field has one.
 
+### a saved struct renamed
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 0
+}
+
+@was(Garden)
+saved struct Yard {
+    coins: int = 0
+}
+```
+
+```text
+main.rivet:5:1: error[save]: `Garden` is the data store of `Garden`, so `Yard` and `Garden` would share each player's save
+  5 | @was(Garden)
+    | ^^^^^^^^^^^^
+   help: a saved struct's old name is one no other saved struct keeps its saves under
+```
+
+`@was(Garden)` before a saved struct keeps the saves of a struct renamed from `Garden`, in the data store `Garden`. Another saved struct keeps its saves there already, so the two would share each player's save. An old name is one no other saved struct keeps its saves under.
+
+The game's saves.lock names each data store an earlier build kept saves in, and a store no saved struct keeps now is an error too: `` `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build ``. If `Yard` is `Garden` renamed, write `@was(Garden)` above it, and every player keeps their save. To let the saves go, take `Garden` out of saves.lock ([saving](guides/saving.md#changing-a-saves-shape)).
+
 ## `player`: player structs
 
 ### a player's field needs a default

@@ -2233,6 +2233,8 @@ pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () ->
 	local handlers = {}
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -2326,7 +2328,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			if game.PlaceId == 0 then
 				error("this place is not published, so it has no data stores", 0)
 			end
-			s = open(saved.name)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 		return s
@@ -4311,7 +4313,7 @@ print("--rivet--\n" .. rivet_result)
 for _, p in rivet_used do
 	for _, kind in rivet_play.kinds do
 		pcall(function()
-			rivet_real_game:GetService("DataStoreService"):GetDataStore(kind.name):RemoveAsync("player_" .. p.UserId)
+			rivet_real_game:GetService("DataStoreService"):GetDataStore(kind.store):RemoveAsync("player_" .. p.UserId)
 		end)
 	end
 end
