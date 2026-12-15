@@ -1,6 +1,6 @@
 # What Rivet is missing, ranked
 
-Written by `rank.py`. How each number is made is in [README.md](README.md). Each measure gives a place from 1 (first) to 0 (last); the score is the mean of the places. Items Rivet has built are listed but are not gaps.
+Written by `rank.py`. How each number is made is in [README.md](README.md). Each measure gives a place from 1 (first) to 0 (last); the score is the mean of the places. Items Rivet has built, and those with a written reason why not ("not"), are listed but are not gaps.
 
 ## The product: getting, learning, writing, running and shipping Rivet
 
@@ -8,115 +8,115 @@ Written by `rank.py`. How each number is made is in [README.md](README.md). Each
 
 | Rank | Item | Rivet today | Standard | Built | Asked (topics) | Score | rust | go | gleam | zig | ts | deno | dart | rbxts | luau | kit |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | P7. Build Studio plugins in Rivet | missing | 1.00 | 74 | 32 (1) | 0.86 | — | — | — | — | — | — | — | ✓ | ✓ | ✓ |
-| 2 | P5. Rivet on macOS and Linux | missing | 1.00 | 2 | 695 (8) | 0.80 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 3 | P32. What is built in Studio saved back to the project | missing | 0.83 | 9 | 278 (6) | 0.77 | — | — | — | — | — | — | — | ½ | ✓ | ✓ |
-| 4 | P6. `rivet new` with several starting points **The owner asked.** | part | 0.90 | 3 | 328 (5) | 0.76 | ✓ | ½ | ✓ | ✓ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 5 | P10. Doc comments shown in the editor, and `rivet doc` | missing | 0.85 | 3 | 388 (3) | 0.75 | ✓ | ✓ | ✓ | ✓ | ½ | ✓ | ✓ | ½ | ½ | ✓ |
-| 6 | P19. Open Studio on the game and play it from `rivet` or the editor | missing | 0.70 | 4 | 372 (4) | 0.72 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ½ | ½ |
-| 7 | P28. Images, sounds and meshes uploaded from files, their ids written into code | missing | 0.50 | 5 | 396 (10) | 0.71 | — | — | — | — | — | — | — | · | ½ | ✓ |
-| 8 | P8. A guide that teaches Rivet from the start | running | 0.90 | 1 | 496 (8) | 0.67 | ✓ | ✓ | ✓ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ |
-| 9 | P14. Editors beyond VS Code, and Rivet coloured on GitHub | missing | 0.95 | 5 | 0 (0) | 0.65 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
-| 10 | P13. Quick fixes, signature help, inlay hints and an outline | part | 0.80 | 4 | 8 (3) | 0.65 | ✓ | ✓ | ½ | · | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
-| 11 | P1. Install Rivet in one step **The owner asked.** | part | 0.90 | 4 | 0 (0) | 0.61 | ✓ | ✓ | ½ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 12 | P26. Several places of one game in one project, sharing code | missing | 0.60 | 2 | 325 (10) | 0.57 | ✓ | ✓ | · | ½ | ✓ | ½ | ✓ | · | ½ | ½ |
-| 13 | P12. Coding agents know Rivet: docs written for them, and Rivet's tools as theirs | missing | 0.15 | 10 | 301 (28) | 0.56 | · | · | · | · | · | · | · | · | ✓ | ½ |
-| 14 | P17. A REPL: type Rivet, see what it gives | missing | 0.35 | 2 | 442 (13) | 0.55 | · | · | ½ | · | ½ | ✓ | · | · | ✓ | ½ |
-| 15 | P9. A reference of every built-in and of Roblox's API as Rivet sees it | part | 1.00 | 2 | 0 (0) | 0.55 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 16 | P21. Convert Luau to Rivet | missing | 0.20 | 11 | 18 (1) | 0.54 | · | · | · | ✓ | ½ | ½ | · | · | · | · |
-| 17 | P27. Products, passes and badges declared in code, made through Open Cloud | queued | 0.50 | 3 | 7 (1) | 0.52 | — | — | — | — | — | — | — | · | ½ | ✓ |
-| 18 | P30. Read and change a player's saved data from the command line | missing | 0.33 | 2 | 115 (2) | 0.44 | — | — | — | — | — | — | — | · | ½ | ½ |
-| 19 | P25. Publish a Rivet package for others to add | missing | 0.80 | 2 | 0 (0) | 0.44 | ✓ | ½ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
-| 20 | P4. `rivet --version`, numbered releases and release notes | missing | 1.00 | 0 | 0 (0) | 0.42 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 21 | P3. A game names the Rivet version it needs, and gets it | missing | 0.75 | 2 | 0 (0) | 0.42 | ✓ | ✓ | ✓ | ½ | ✓ | · | ✓ | ✓ | · | ✓ |
-| 22 | P20. Code changed while a playtest runs | missing | 0.25 | 2 | 123 (2) | 0.41 | · | · | · | · | · | ½ | ½ | · | ✓ | ½ |
-| 23 | P15. Breakpoints and values in Rivet's own lines | missing | 0.50 | 1 | 3 (1) | 0.37 | ½ | ½ | · | ½ | ½ | ✓ | ✓ | · | ✓ | · |
-| 24 | P22. Rivet and Luau in one game, both ways | part | 0.89 | 0 | 0 (0) | 0.36 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ | — | ½ |
-| 25 | P24. Update packages, and list the out-of-date ones | missing | 0.80 | 0 | 0 (0) | 0.31 | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | ✓ |
-| 26 | P33. See a screen without playing: stories | missing | 0.17 | 3 | 0 (0) | 0.31 | — | — | — | — | — | — | — | · | · | ½ |
-| 27 | P16. Studio's output in the editor, each line a link to its Rivet line | part | 0.50 | 1 | 0 (0) | 0.28 | — | — | — | — | — | — | — | · | ✓ | ½ |
-| 28 | P18. `rivet bench`: benchmarks written like tests | missing | 0.30 | 2 | 0 (0) | 0.28 | ✓ | ✓ | · | · | · | ✓ | · | · | · | · |
-| 29 | P2. Update Rivet in one command **The owner asked.** | running | 0.60 | 0 | 0 (0) | 0.27 | ✓ | ✓ | · | · | ½ | ✓ | · | ½ | ✓ | ✓ |
-| 30 | P11. Error codes, and `rivet explain` | missing | 0.50 | 0 | 0 (0) | 0.23 | ✓ | · | · | · | ½ | ½ | ✓ | ½ | ½ | ✓ |
-| 31 | P29. CI from `rivet new`: a workflow that installs Rivet, checks and tests | missing | 0.30 | 1 | 0 (0) | 0.21 | · | · | ✓ | · | · | ✓ | · | · | ½ | ½ |
-| 32 | P23. roblox-ts packages from npm | missing | 0.30 | — | 0 (0) | 0.20 | · | · | · | · | ✓ | ✓ | · | ✓ | · | · |
-| 33 | P31. `rivet fix`: code rewritten when a form of Rivet changes | missing | 0.35 | 0 | 0 (0) | 0.19 | ✓ | ✓ | ½ | · | · | · | ✓ | · | · | · |
+| 1 | P27. Products, passes and badges declared in code, made through Open Cloud | part | 0.50 | 3 | 7 (1) | 1.00 | — | — | — | — | — | — | — | · | ½ | ✓ |
+| built | P1. Install Rivet in one step **The owner asked.** | built | 0.90 | 4 | 0 (0) | — | ✓ | ✓ | ½ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | P2. Update Rivet in one command **The owner asked.** | built | 0.60 | 0 | 0 (0) | — | ✓ | ✓ | · | · | ½ | ✓ | · | ½ | ✓ | ✓ |
+| built | P3. A game names the Rivet version it needs, and gets it | built | 0.75 | 2 | 0 (0) | — | ✓ | ✓ | ✓ | ½ | ✓ | · | ✓ | ✓ | · | ✓ |
+| built | P4. `rivet --version`, numbered releases and release notes | built | 1.00 | 0 | 0 (0) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | P5. Rivet on macOS and Linux | built | 1.00 | 2 | 695 (8) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | P6. `rivet new` with several starting points **The owner asked.** | built | 0.90 | 3 | 328 (5) | — | ✓ | ½ | ✓ | ✓ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | P7. Build Studio plugins in Rivet | built | 1.00 | 74 | 32 (1) | — | — | — | — | — | — | — | — | ✓ | ✓ | ✓ |
+| built | P8. A guide that teaches Rivet from the start | built | 0.90 | 1 | 496 (8) | — | ✓ | ✓ | ✓ | ½ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ |
+| built | P9. A reference of every built-in and of Roblox's API as Rivet sees it | built | 1.00 | 2 | 0 (0) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | P10. Doc comments shown in the editor, and `rivet doc` | built | 0.85 | 3 | 388 (3) | — | ✓ | ✓ | ✓ | ✓ | ½ | ✓ | ✓ | ½ | ½ | ✓ |
+| built | P11. Error codes, and `rivet explain` | built | 0.50 | 0 | 0 (0) | — | ✓ | · | · | · | ½ | ½ | ✓ | ½ | ½ | ✓ |
+| built | P12. Coding agents know Rivet: docs written for them, and Rivet's tools as theirs | built | 0.15 | 10 | 301 (28) | — | · | · | · | · | · | · | · | · | ✓ | ½ |
+| built | P13. Quick fixes, signature help, inlay hints and an outline | built | 0.80 | 4 | 8 (3) | — | ✓ | ✓ | ½ | · | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
+| built | P14. Editors beyond VS Code, and Rivet coloured on GitHub | built | 0.95 | 5 | 0 (0) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
+| built | P15. Breakpoints and values in Rivet's own lines | built | 0.50 | 1 | 3 (1) | — | ½ | ½ | · | ½ | ½ | ✓ | ✓ | · | ✓ | · |
+| built | P16. Studio's output in the editor, each line a link to its Rivet line | built | 0.50 | 1 | 0 (0) | — | — | — | — | — | — | — | — | · | ✓ | ½ |
+| built | P17. A REPL: type Rivet, see what it gives | built | 0.35 | 2 | 442 (13) | — | · | · | ½ | · | ½ | ✓ | · | · | ✓ | ½ |
+| built | P18. `rivet bench`: benchmarks written like tests | built | 0.30 | 2 | 0 (0) | — | ✓ | ✓ | · | · | · | ✓ | · | · | · | · |
+| built | P19. Open Studio on the game and play it from `rivet` or the editor | built | 0.70 | 4 | 372 (4) | — | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ½ | ½ |
+| built | P20. Code changed while a playtest runs | built | 0.25 | 2 | 123 (2) | — | · | · | · | · | · | ½ | ½ | · | ✓ | ½ |
+| built | P21. Convert Luau to Rivet | built | 0.20 | 11 | 18 (1) | — | · | · | · | ✓ | ½ | ½ | · | · | · | · |
+| built | P22. Rivet and Luau in one game, both ways | built | 0.89 | 0 | 0 (0) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ | — | ½ |
+| not | P23. roblox-ts packages from npm | not | 0.30 | — | 0 (0) | — | · | · | · | · | ✓ | ✓ | · | ✓ | · | · |
+| built | P24. Update packages, and list the out-of-date ones | built | 0.80 | 0 | 0 (0) | — | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | ✓ |
+| built | P25. Publish a Rivet package for others to add | built | 0.80 | 2 | 0 (0) | — | ✓ | ½ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ½ | ✓ |
+| built | P26. Several places of one game in one project, sharing code | built | 0.60 | 2 | 325 (10) | — | ✓ | ✓ | · | ½ | ✓ | ½ | ✓ | · | ½ | ½ |
+| built | P28. Images, sounds and meshes uploaded from files, their ids written into code | built | 0.50 | 5 | 396 (10) | — | — | — | — | — | — | — | — | · | ½ | ✓ |
+| built | P29. CI from `rivet new`: a workflow that installs Rivet, checks and tests | built | 0.30 | 1 | 0 (0) | — | · | · | ✓ | · | · | ✓ | · | · | ½ | ½ |
+| built | P30. Read and change a player's saved data from the command line | built | 0.33 | 2 | 115 (2) | — | — | — | — | — | — | — | — | · | ½ | ½ |
+| built | P31. `rivet fix`: code rewritten when a form of Rivet changes | built | 0.35 | 0 | 0 (0) | — | ✓ | ✓ | ½ | · | · | · | ✓ | · | · | · |
+| built | P32. What is built in Studio saved back to the project | built | 0.83 | 9 | 278 (6) | — | — | — | — | — | — | — | — | ½ | ✓ | ✓ |
+| built | P33. See a screen without playing: stories | built | 0.17 | 3 | 0 (0) | — | — | — | — | — | — | — | — | · | · | ½ |
 
 ## The language
 
-"Standard" is the share of eight languages that have the feature. "Roblox" is the Luau that does its job in the collected code, per 1,000 lines, over 716 projects and 2,680,613 lines, with the share of projects that use it. "Ours" counts the places our games and ports do it by hand (19,593 lines). — is a measure that does not apply. A feature Rivet has built is listed last, unranked.
+"Standard" is the share of eight languages that have the feature. "Roblox" is the Luau that does its job in the collected code, per 1,000 lines, over 716 projects and 2,680,613 lines, with the share of projects that use it. "Ours" counts the places our games and ports do it by hand (25,070 lines). — is a measure that does not apply. A feature Rivet has built is listed last, unranked.
 
 | Rank | Feature | Rivet today | Standard | Roblox per 1,000 lines (projects) | Ours | Score | rust | go | gleam | zig | ts | swift | kotlin | luau |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | L6. Type aliases | planned | 1.00 | 14.50 (84%) | 6 | 0.94 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 2 | L3. Print and interpolate any value: a list, a map, a struct | missing | 0.94 | — | — | 0.92 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ |
-| 3 | L2. Find, contains, map, filter and pop on a list | part | 0.75 | 1.28 (54%) | 19 | 0.63 | ✓ | ½ | ✓ | · | ✓ | ✓ | ✓ | ½ |
-| 4 | L13. Bounds on generic types: `T: Priced` | planned | 0.69 | — | 5 | 0.56 | ✓ | ✓ | · | ½ | ✓ | ✓ | ✓ | · |
-| 5 | L12. `assert` | missing | 0.75 | 4.85 (55%) | 0 | 0.54 | ✓ | · | ✓ | ✓ | · | ✓ | ✓ | ✓ |
-| 6 | L5. Methods on enums | planned | 0.56 | — | 77 | 0.54 | ✓ | ½ | · | ✓ | · | ✓ | ✓ | · |
-| 7 | L10. Break or continue an outer loop by its label | missing | 0.86 | — | 0 | 0.54 | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | · |
-| 8 | L15. A sub-list by range: `list[2..4]` | missing | 0.81 | 0.19 (17%) | 2 | 0.47 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ½ |
-| 9 | L14. Structs equal by value, and as map keys | missing | 0.75 | — | 0 | 0.42 | ✓ | ✓ | ✓ | ½ | · | ✓ | ✓ | ½ |
-| 10 | L9. Functions that take any number of values | missing | 0.69 | 4.49 (69%) | 0 | 0.41 | · | ✓ | · | ½ | ✓ | ✓ | ✓ | ✓ |
-| 11 | L11. Take a struct apart into names | part | 0.62 | — | 1 | 0.40 | ✓ | · | ✓ | ½ | ✓ | ½ | ✓ | · |
-| 12 | L4. Traits: one behaviour named across types | planned | 0.62 | — | 0 | 0.23 | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · |
-| 13 | L16. Luau's library typed as Luau types it | part | — | 0.24 (19%) | 0 | 0.22 | — | — | — | — | — | — | — | — |
-| 14 | L8. Operators on your own structs | missing | 0.50 | — | 0 | 0.12 | ✓ | · | · | · | · | ✓ | ✓ | ✓ |
 | built | L1. Sort a list | built | 1.00 | 0.49 (34%) | 0 | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| built | L2. Find, contains, map, filter and pop on a list | built | 0.75 | 1.28 (54%) | 4 | — | ✓ | ½ | ✓ | · | ✓ | ✓ | ✓ | ½ |
+| built | L3. Print and interpolate any value: a list, a map, a struct | built | 0.94 | — | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ |
+| built | L4. Traits: one behaviour named across types | built | 0.62 | — | 0 | — | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · |
+| built | L5. Methods on enums | built | 0.56 | — | 17 | — | ✓ | ½ | · | ✓ | · | ✓ | ✓ | · |
+| built | L6. Type aliases | built | 1.00 | 14.50 (84%) | 4 | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | built | L7. Multi-line strings | built | 0.94 | — | 0 | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ½ |
+| built | L8. Operators on your own structs | built | 0.50 | — | 0 | — | ✓ | · | · | · | · | ✓ | ✓ | ✓ |
+| built | L9. Functions that take any number of values | built | 0.69 | 4.49 (69%) | 0 | — | · | ✓ | · | ½ | ✓ | ✓ | ✓ | ✓ |
+| built | L10. Break or continue an outer loop by its label | built | 0.86 | — | 0 | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | · |
+| built | L11. Take a struct apart into names | built | 0.62 | — | 1 | — | ✓ | · | ✓ | ½ | ✓ | ½ | ✓ | · |
+| built | L12. `assert` | built | 0.75 | 4.85 (55%) | 0 | — | ✓ | · | ✓ | ✓ | · | ✓ | ✓ | ✓ |
+| built | L13. Bounds on generic types: `T: Priced` | built | 0.69 | — | 4 | — | ✓ | ✓ | · | ½ | ✓ | ✓ | ✓ | · |
+| built | L14. Structs equal by value, and as map keys | built | 0.75 | — | 0 | — | ✓ | ✓ | ✓ | ½ | · | ✓ | ✓ | ½ |
+| built | L15. A sub-list by range: `list[2..4]` | built | 0.81 | 0.19 (17%) | 2 | — | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ½ |
+| built | L16. Luau's library typed as Luau types it | built | — | 0.24 (19%) | 0 | — | — | — | — | — | — | — | — | — |
 
 ## What Rivet has of each
 
-- **P7. Build Studio plugins in Rivet**: missing: Rivet builds games (a place and rivet.rbxm), not plugins
-- **P5. Rivet on macOS and Linux**: missing: only a Windows build ships; Studio runs on Windows and macOS
-- **P32. What is built in Studio saved back to the project**: missing: the map lives in the owner's place; Rivet's Studio plugin (PR 118) sends each build to Studio, and a script changed in Studio is put back, so Studio's changes never reach the files
-- **P6. `rivet new` with several starting points**: part: `rivet new` writes one game, a pad that changes colour (PR 110)
-- **P10. Doc comments shown in the editor, and `rivet doc`**: missing: `--` comments only; hover shows types, never the comment above a name
-- **P19. Open Studio on the game and play it from `rivet` or the editor**: missing: the owner opens the place and presses Play; Studio's command line can open a place (EditFile)
-- **P28. Images, sounds and meshes uploaded from files, their ids written into code**: missing: an `asset struct` names an id made by hand (PR 113)
-- **P8. A guide that teaches Rivet from the start**: running: thread "Write Rivet's documentation" writes docs/: getting started, a tour, guides; docs/style.md says which form fits each job (PR 117)
-- **P14. Editors beyond VS Code, and Rivet coloured on GitHub**: missing: only the VS Code extension; .rivet is plain text on GitHub
-- **P13. Quick fixes, signature help, inlay hints and an outline**: part: `rivet lsp` has hover, completion, go to definition, references, rename, formatting, colours and errors (PR 54)
-- **P1. Install Rivet in one step**: part: download rivet-windows.zip from the release "latest" by hand, unzip, `rivet.exe setup` (PR 110)
-- **P26. Several places of one game in one project, sharing code**: missing: a project is one place
-- **P12. Coding agents know Rivet: docs written for them, and Rivet's tools as theirs**: missing: an agent knows Luau, not Rivet; Rivet has no llms.txt, agent skill or MCP server
-- **P17. A REPL: type Rivet, see what it gives**: missing: `rivet run` takes a file
-- **P9. A reference of every built-in and of Roblox's API as Rivet sees it**: part: language.md lists forms; hover shows a name's type; the documentation thread writes a reference of commands and project files; no page per built-in function, nor of Roblox's API as Rivet types it
-- **P21. Convert Luau to Rivet**: missing: a Luau game is rewritten by hand (the seven ports were)
-- **P27. Products, passes and badges declared in code, made through Open Cloud**: queued: "Products and passes through Open Cloud" under Start now; `@product(id)` takes an id made by hand
-- **P30. Read and change a player's saved data from the command line**: missing: a saved struct is read only by the game
-- **P25. Publish a Rivet package for others to add**: missing: a Rivet package comes from a folder or git; none is published to a registry
-- **P4. `rivet --version`, numbered releases and release notes**: missing: version 0.0.0, one release named "latest", no notes per version
-- **P3. A game names the Rivet version it needs, and gets it**: missing: rivet.toml names no version of Rivet
-- **P20. Code changed while a playtest runs**: missing: a change shows in Studio, and runs in the next playtest
-- **P15. Breakpoints and values in Rivet's own lines**: missing: Studio's debugger stops in the Luau Rivet writes, with Luau's names
-- **P22. Rivet and Luau in one game, both ways**: part: Rivet reads a Luau module (`use "@game/..."`, packages); Luau can't require Rivet's code with its types
-- **P24. Update packages, and list the out-of-date ones**: missing: `rivet add` and `rivet remove` only; a newer version means remove and add
-- **P33. See a screen without playing: stories**: missing: a screen is seen by playing the game
-- **P16. Studio's output in the editor, each line a link to its Rivet line**: part: a stop names its Rivet lines in the text (PR 26, 87); nothing links Studio's output to the file
-- **P18. `rivet bench`: benchmarks written like tests**: missing: `bench/` is the compiler's own; a game has no bench
-- **P2. Update Rivet in one command**: running: `rivet update`, thread "Refresh rivet.exe and the VS Code extension"
-- **P11. Error codes, and `rivet explain`**: missing: errors have no codes; each says its fix (PR 94); the documentation thread explains errors in docs/, with no code to look one up by
-- **P29. CI from `rivet new`: a workflow that installs Rivet, checks and tests**: missing: `rivet check` and `rivet test` exist; nothing writes the workflow or installs Rivet in CI
-- **P23. roblox-ts packages from npm**: missing: Wally and pesde only
-- **P31. `rivet fix`: code rewritten when a form of Rivet changes**: missing: each change to how Rivet looks rewrote the games by hand, in its PR
+- **P27. Products, passes and badges declared in code, made through Open Cloud**: part: products named and priced in code, made through Open Cloud (PR 141); game passes and badges not, since no game sells or gives one and the key can't reach passes ("Scope not authorized.")
+- **P1. Install Rivet in one step**: built: one line, `install.sh` or `install.ps1`, puts rivet, luau and the VS Code extension in (PR 123); checked from a fresh home on Linux with VS Code 1.151.0, and on every merge on Windows, macOS and Linux
+- **P2. Update Rivet in one command**: built: `rivet update` (PR 115) moved 0.2.200 to 0.2.204, 2026-12-15
+- **P3. A game names the Rivet version it needs, and gets it**: built: `rivet = "0.2.204"` in rivet.toml, which `rivet new` writes; an older Rivet says "this game needs Rivet 0.3.0 or newer ... run `rivet update`" (PR 123)
+- **P4. `rivet --version`, numbered releases and release notes**: built: every merge to main is a release, 0.2.<run>, with notes from its pull requests; `rivet --version` names it and its commit (PR 115, 123, 151)
+- **P5. Rivet on macOS and Linux**: built: rivet-windows.zip, rivet-macos.zip and rivet-linux.zip, each tested on its system on every merge (PR 123, 151)
+- **P6. `rivet new` with several starting points**: built: `rivet new <folder> <start>`, with pad, obby, round and lobby (PR 128)
+- **P7. Build Studio plugins in Rivet**: built: a folder whose rivet.toml has `[plugin]` builds a Studio plugin (PR 127)
+- **P8. A guide that teaches Rivet from the start**: built: docs/, from getting started and the tour to guides, the reference and coming from Luau, every sample checked by `cargo test` (PR 122)
+- **P9. A reference of every built-in and of Roblox's API as Rivet sees it**: built: docs/reference/builtins.md, written by the compiler; `rivet doc <game> Part.Touched` gives Roblox's API as Rivet types it (PR 131)
+- **P10. Doc comments shown in the editor, and `rivet doc`**: built: the comment above a name shows on hover and in `rivet doc` (PR 131)
+- **P11. Error codes, and `rivet explain`**: built: every error has a code, and `rivet explain <code>` prints its page (PR 131)
+- **P12. Coding agents know Rivet: docs written for them, and Rivet's tools as theirs**: built: docs/agents.md, the loop and the `rivet` commands as an agent's tools; an agent given only it wrote a game `rivet check` passes (PR 131)
+- **P13. Quick fixes, signature help, inlay hints and an outline**: built: quick fixes from each error's own fix, signature help, type hints, the outline (PR 125)
+- **P14. Editors beyond VS Code, and Rivet coloured on GitHub**: built: Neovim, which `rivet setup` puts in; .rivet coloured as Luau on GitHub (PR 125)
+- **P15. Breakpoints and values in Rivet's own lines**: built: `rivet debug`, breakpoints and values on Rivet lines in a game's tests (PR 137)
+- **P16. Studio's output in the editor, each line a link to its Rivet line**: built: `rivet play` brings a playtest's output back to the terminal in Rivet's lines (PR 137); `rivet errors` and `rivet logs` do it for a live game (PR 49, 213)
+- **P17. A REPL: type Rivet, see what it gives**: built: `rivet repl`, on the stand-in server (PR 130)
+- **P18. `rivet bench`: benchmarks written like tests**: built: `bench` blocks in a game, timed by `rivet bench` (PR 124)
+- **P19. Open Studio on the game and play it from `rivet` or the editor**: built: `rivet play` opens Studio on the game and starts a playtest (PR 137); not yet tried on the owner's Studio
+- **P20. Code changed while a playtest runs**: built: a playtest restarts with each build, players kept (PR 145)
+- **P21. Convert Luau to Rivet**: built: `rivet convert` (PR 140); simple-game converts and plays as before
+- **P22. Rivet and Luau in one game, both ways**: built: a typed Luau module beside each Rivet file, which Luau requires (PR 161)
+- **P23. roblox-ts packages from npm**: not: npm's roblox-ts packages are not read, with the reason in decisions/ (PR 165)
+- **P24. Update packages, and list the out-of-date ones**: built: `rivet outdated`, with `--update` and `--latest` (PR 165)
+- **P25. Publish a Rivet package for others to add**: built: `rivet publish <package>` to a Rivet registry, `rivet add rivet:scope/name` (PR 149)
+- **P26. Several places of one game in one project, sharing code**: built: a game of several places sharing code; the lobby starting point is one (PR 128)
+- **P28. Images, sounds and meshes uploaded from files, their ids written into code**: built: `@file` in an asset struct, uploaded by `rivet assets`, ids in assets.lock (PR 143)
+- **P29. CI from `rivet new`: a workflow that installs Rivet, checks and tests**: built: `rivet new` writes a workflow that installs Rivet, checks and tests (PR 128); run step by step by tools/check.sh, not yet on GitHub in a game's own repository
+- **P30. Read and change a player's saved data from the command line**: built: `rivet data <game> <place> <store> <player>` reads and changes a save (PR 143)
+- **P31. `rivet fix`: code rewritten when a form of Rivet changes**: built: `rivet fix` rewrites each old form from the fix its error carries (PR 166)
+- **P32. What is built in Studio saved back to the project**: built: place/ holds what is built in Studio, written back while `rivet dev` runs (PR 143)
+- **P33. See a screen without playing: stories**: built: `story` blocks, and `rivet story` (PR 145)
 
-- **L6. Type aliases**: planned: "`type` is planned, not built yet"
-- **L3. Print and interpolate any value: a list, a map, a struct**: missing: "`print` takes a number, a string or a bool, and this is [int]"
-- **L2. Find, contains, map, filter and pop on a list**: part: `retain` filters in place; `table.find` wants all 3 values and `table.remove` 2; no `find`, `contains`, `map`, `filter` or `pop` (map, filter and pop are Planned)
-- **L13. Bounds on generic types: `T: Priced`**: planned: `fn cheapest[T: Priced]` in language.md; a generic function is handed a function instead
-- **L12. `assert`**: missing: "no name `assert` here"; a test has `expect`, game code writes `if not ok { error(...) }`
-- **L5. Methods on enums**: planned: "a method is planned, not built yet"; games write a free function per fact of a case
-- **L10. Break or continue an outer loop by its label**: missing: "`'` is not part of Rivet"
-- **L15. A sub-list by range: `list[2..4]`**: missing: "a range, `a..b`, goes after `for x in`"
-- **L14. Structs equal by value, and as map keys**: missing: `P(x: 1) == P(x: 1)` is false, and a struct key finds only that same struct
-- **L9. Functions that take any number of values**: missing: a function takes a list instead
-- **L11. Take a struct apart into names**: part: tuples and enum cases come apart; "a pattern after `let` is planned, not built yet"
-- **L4. Traits: one behaviour named across types**: planned: `trait Priced` and `impl Priced for Item` in language.md; "`trait` is planned, not built yet"
-- **L16. Luau's library typed as Luau types it**: part: `string.split` gives `any`; "`table.find` takes 3 values, and is given 2"; "`table.remove` takes 2 values, and is given 1"; `tostring` is no name
-- **L8. Operators on your own structs**: missing: "`+` does not work on V and V"
 - **L1. Sort a list**: built: `list.sort(|a, b| a > b)`, stable (PR 114, 2026-12-15); before it, three games sorted by hand
-- **L7. Multi-line strings**: built: `"""` strings run (compiler/src/syntax/lexer.rs:664), but language.md still lists them under Planned
+- **L2. Find, contains, map, filter and pop on a list**: built: `find`, `contains`, `filter`, `map` and `pop` (PR 129); the games find with them (decisions/2026-12-15-0501). Four loops stay: two in the games walk a tag struct (`for tree in Tree`), which is no list, and two in the Vesteria port keep the shape of its original
+- **L3. Print and interpolate any value: a list, a map, a struct**: built: `print` and `"{x}"` take any value, a list, a map or a struct (PR 129)
+- **L4. Traits: one behaviour named across types**: built: `trait Priced`, `struct Ware: Priced` (PR 135)
+- **L5. Methods on enums**: built: methods on enums, `ore.worth()` (PR 148); 67 of the 80 functions became methods (decisions/2026-12-15-0500). The 17 left live in the file that draws or places the case, a look file's colours or a market's parts, since a method is written inside its enum and Rivet has no `impl` from another file yet (plan step 23)
+- **L6. Type aliases**: built: `type Row = [string: int]` (PR 129), and a type of its own, `type Coins: int` (PR 214)
+- **L7. Multi-line strings**: built: `"""` strings, in language.md since PR 171
+- **L8. Operators on your own structs**: built: `fn +(self, other: Money)` (PR 171)
+- **L9. Functions that take any number of values**: built: `prices: int...` (PR 163)
+- **L10. Break or continue an outer loop by its label**: built: `break rows` and `continue rows` (PR 152)
+- **L11. Take a struct apart into names**: built: `let Tile(x, y: row) = tile` (PR 169)
+- **L12. `assert`**: built: `assert` (PR 129)
+- **L13. Bounds on generic types: `T: Priced`**: built: `fn cheapest[T: Priced]` (PR 135). The four generic functions still handed a function are handed a different one at each call (`total(items, |o| chance(zone, o))`), which no bound names
+- **L14. Structs equal by value, and as map keys**: built: `value struct`, equal by value and a map key by value (PR 159)
+- **L15. A sub-list by range: `list[2..4]`**: built: `list[a..b]` (PR 156)
+- **L16. Luau's library typed as Luau types it**: built: `table.find`, `table.remove` and `string.split` take and give what Luau's own types say (PR 171)
 
 ## Precision
 

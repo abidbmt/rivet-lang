@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1174 179 1180 162 1190 1 1191 2 1193 4 1194 5 1196 6 1197 7 1199 9 1200 10 1201 11 1207 4 1209 472 1210 473 1216 474 1218 475 1226 474 1228 488 1242 478 1244 479 1245 480 1251 482 1256 483 1258 484 1259 485 1260 486 1261 487 1262 488 1276 483 1279 491 1281 492 1282 493 1283 494 1284 495 1285 496 1286 497 1287 491 1289 498 1298 491 1302 482 1308 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1174 179 1180 162 1190 1 1191 2 1193 4 1194 5 1196 6 1197 7 1199 9 1200 10 1201 11 1207 4 1209 472 1210 473 1216 474 1218 475 1226 474 1228 488 1242 478 1244 479 1245 480 1251 482 1256 483 1258 484 1259 485 1260 486 1261 487 1262 488 1276 483 1279 491 1281 492 1282 493 1283 494 1284 495 1285 496 1286 497 1287 491 1290 498 1299 491 1303 482 1309 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1284,6 +1284,7 @@ do
 				_14.TextScaled = true
 				_14.TextColor3 = Color3.fromRGB(255, 255, 255)
 				_14.TextStrokeTransparency = 0
+				_14.AutoLocalize = false
 				_14.RichText = true
 
 				local function _15()

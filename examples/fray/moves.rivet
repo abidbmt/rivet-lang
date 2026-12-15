@@ -364,7 +364,7 @@ pub fn pose_of(set: Moveset, move: Move, attacking: bool, t: number, wind: numbe
 }
 
 test("each weapon's combo has three or four swings, and the last throws back") {
-    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+    for weapon in Weapon.cases {
         let set = weapon.set()
         expect(set.lights.len() >= 3 and set.lights.len() <= 4)
         expect(set.lights[set.lights.len()].knock > 0)
@@ -486,7 +486,7 @@ test("a block raised just before a blow parries it; a heavy blow or no stamina b
 }
 
 test("a parried swing leaves its wielder open longer than the parrier's quickest riposte takes") {
-    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+    for weapon in Weapon.cases {
         let first = weapon.set().lights[1]
         expect(PARRIED > wind_of(first, true) + first.swing)
     }
@@ -502,7 +502,7 @@ test("a combo goes on within its gap, and starts again after its last swing or a
 }
 
 test("a combo's stagger holds its victim until the next blow lands") {
-    for weapon in [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers] {
+    for weapon in Weapon.cases {
         let lights = weapon.set().lights
 
         for i in 1..lights.len() - 1 {

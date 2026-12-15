@@ -29,10 +29,6 @@ pub enum Power {
 
         p
     }
-
-    fn all() -> [Power] {
-        [.Bolt, .Nova, .Haste]
-    }
 }
 
 pub fn bolt_damage(level: int) -> int {

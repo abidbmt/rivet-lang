@@ -138,7 +138,7 @@ pub fn spawn_bot(side: Side) -> Fighter {
 
     let f = Fighter.add(
         side: side,
-        weapon: [Weapon.Sword, Weapon.Greataxe, Weapon.Spear, Weapon.Daggers][bots_made % 4 + 1],
+        weapon: Weapon.cases[bots_made % 4 + 1],
         wire: take_wire(),
         at: at,
         face: facing(side),
@@ -393,7 +393,7 @@ pub fn step(dt: number) {
 
 -- More bots while a side is short of its size and has any left.
 fn fill() {
-    for side in [Side.Stags, Side.Boars] {
+    for side in Side.cases {
         let up = if side == .Stags { battle.stags_up } else { battle.boars_up }
         var short = SIZE - up
 

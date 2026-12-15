@@ -58,6 +58,7 @@ Humanoid.MoveTo(location: Vector3, part?: Instance)
 | `task.wait(1)` inside code | `await task.wait(1)`: every call that can wait is marked `await` |
 | a table of fields | `struct Name { field: type = default }` |
 | strings as enums | `enum Name { A, B(value: int) }` and `match` |
+| a list of every name an enum has | `Name.cases`, in the order written, when no case holds values |
 | `nil` anywhere | `nil` only where a type ends in `?`; `x ?? return`, `x?.y`, `if let` |
 | `pcall` | a function that gives `Result[T, E]`, `try`, `match` |
 | DataStoreService, ProfileStore | `saved struct` and `X.of(player)` |

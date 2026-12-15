@@ -210,7 +210,7 @@ pub fn build_field() -> Model {
             )
         }
 
-        for side in [Side.Stags, Side.Boars] {
+        for side in Side.cases {
             Part(
                 Name: "Muster",
                 Size: Vector3(WIDE * 2, 0.2, MUSTER * 2),

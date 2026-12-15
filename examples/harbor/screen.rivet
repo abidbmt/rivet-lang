@@ -90,7 +90,7 @@ client {
             UICorner(CornerRadius: UDim(0, 10))
 
             TextLabel(
-                Text: "Journal: {count(Fish.all(), |f| (Angler.mine.caught[f] ?? 0) > 0)} of {Fish.all().len()}",
+                Text: "Journal: {count(Fish.cases, |f| (Angler.mine.caught[f] ?? 0) > 0)} of {Fish.cases.len()}",
                 Position: UDim2(0, 10, 0, 6),
                 Size: UDim2(1, -20, 0, 26),
                 BackgroundTransparency: 1,
@@ -99,7 +99,7 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for (i, fish) in Fish.all().enumerate() {
+            for (i, fish) in Fish.cases.enumerate() {
                 journal_row(fish, i)
             }
         }

@@ -7,10 +7,6 @@ enum Fish {
     Cod
     Eel
     Tuna
-
-    fn all() -> [Fish] {
-        [.Cod, .Eel, .Tuna]
-    }
 }
 
 let names = ["Ana", "Bo", "Cy"]
@@ -19,7 +15,7 @@ for (i, name) in names.enumerate() {
     print("{i}. {name}")
 }
 
-for (i, fish) in Fish.all().enumerate() {
+for (i, fish) in Fish.cases.enumerate() {
     print("{fish} costs {i * 10}")
 }
 
@@ -137,6 +133,6 @@ for i in 1..growing.len() {
 
 print(growing.len())
 
-for i in 1..Fish.all().len() {
-    print(Fish.all()[i])
+for i in 1..Fish.cases.len() {
+    print(Fish.cases[i])
 }

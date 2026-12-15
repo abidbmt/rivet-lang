@@ -2,9 +2,10 @@ saved struct Purse {
     coins: int = 0
     gems: int = 0
     note: string? = nil
+    sword: bool = false
 }
 
--- Ana sells Bo gems for coins: both saves change together, or neither does.
+-- Ana sells Bo gems and her sword for coins: both saves change together, or neither does.
 fn sell(ana: Player, bo: Player, gems: int, price: int) -> bool {
     await Purse.trade(ana, bo, |seller, buyer| {
         if seller.gems < gems or buyer.coins < price {
@@ -17,27 +18,30 @@ fn sell(ana: Player, bo: Player, gems: int, price: int) -> bool {
         buyer.coins -= price
         seller.note = nil
         buyer.note = "bought"
+        seller.sword = false
+        buyer.sword = true
     })
 }
 
--- Ana with 3 gems, Bo with 20 coins, both saved.
+-- Ana with 3 gems and a sword, Bo with 20 coins, both saved.
 fn stock(ana: Player, bo: Player) {
     Purse.of(ana)!.gems = 3
     Purse.of(ana)!.note = "selling"
+    Purse.of(ana)!.sword = true
     Purse.of(bo)!.coins = 20
 }
 
 -- Both saves as they load: whether the sale is in both, or in neither.
 fn agree(ana: Purse, bo: Purse) -> string {
-    let sold = ana.gems == 1 and ana.coins == 10 and ana.note == nil and bo.gems == 2 and bo.coins == 10 and bo.note == "bought"
-    let unsold = ana.gems == 3 and ana.coins == 0 and ana.note == "selling" and bo.gems == 0 and bo.coins == 20 and bo.note == nil
+    let sold = ana.gems == 1 and ana.coins == 10 and ana.note == nil and not ana.sword and bo.gems == 2 and bo.coins == 10 and bo.note == "bought" and bo.sword
+    let unsold = ana.gems == 3 and ana.coins == 0 and ana.note == "selling" and ana.sword and bo.gems == 0 and bo.coins == 20 and bo.note == nil and not bo.sword
 
     if sold {
         "in both"
     } else if unsold {
         "in neither"
     } else {
-        "Ana {ana.gems} gems {ana.coins} coins, Bo {bo.gems} gems {bo.coins} coins"
+        "Ana {ana.gems} gems {ana.coins} coins sword {ana.sword}, Bo {bo.gems} gems {bo.coins} coins sword {bo.sword}"
     }
 }
 

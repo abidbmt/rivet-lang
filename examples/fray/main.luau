@@ -3307,7 +3307,7 @@ function rivet_top.build_field()
 		end
 
 		do
-			for _, side: number in {0, 1} do
+			for side: number = 0, 1 do
 				do
 					local _9 = Instance.new("Part")
 					_9.Name = "Muster"
@@ -5182,7 +5182,7 @@ rivet_top.spots = {}
 end
 
 @native function rivet_top.fill()
-	for _, side: number in {0, 1} do
+	for side: number = 0, 1 do
 		local up: number = if side == 0 then battle.stags_up else battle.boars_up
 		local short: number = 40 - up
 

@@ -17,9 +17,59 @@ use crate::types::Ty;
 
 /// The Mouse's buttons, which an `input struct` binds as `.MouseLeftButton`
 /// and `.MouseRightButton`.
+/// The properties that show an image by its id, each one an `Image` field of
+/// an `asset struct` fills: Roblox's API types them `ContentId`.
+const IMAGES: [&str; 30] = [
+    "ActivatedCursorIcon",
+    "BottomImage",
+    "CameraButtonIcon",
+    "ColorMap",
+    "CursorIcon",
+    "FallbackImage",
+    "Graphic",
+    "HoverImage",
+    "Icon",
+    "Image",
+    "MetalnessMap",
+    "MidImage",
+    "MoonTextureId",
+    "MouseIcon",
+    "NormalMap",
+    "PantsTemplate",
+    "PressedImage",
+    "RoughnessMap",
+    "ShirtTemplate",
+    "SkyboxBk",
+    "SkyboxDn",
+    "SkyboxFt",
+    "SkyboxLf",
+    "SkyboxRt",
+    "SkyboxUp",
+    "SunTextureId",
+    "Texture",
+    "TextureID",
+    "TextureId",
+    "TopImage",
+];
+
 const MOUSE_BUTTONS: [&str; 4] = ["Button1Down", "Button1Up", "Button2Down", "Button2Up"];
 
 impl<'a> Linter<'a> {
+    /// Whether the file that holds `at` names the enum, so a fix may write
+    /// its name there.
+    fn names_enum(&self, e: EnumId, at: Span) -> bool {
+        let part = self.file.part_at(at.start);
+        let here = |s: &Span| self.file.part_at(s.start) == part;
+        self.names
+            .defs
+            .iter()
+            .any(|(s, sym)| *sym == crate::names::Sym::Enum(e) && here(s))
+            || self
+                .uses
+                .get(&crate::names::Sym::Enum(e))
+                .is_some_and(|spans| spans.iter().any(here))
+    }
+
     // ---- On the syntax tree: how the code is written. ----
 
     /// `x = x + v`, which `x += v` says: of a name, a field or a list's
@@ -580,7 +630,15 @@ impl<'a> Linter<'a> {
     /// expression in it.
     pub(super) fn older_in_stmt(&mut self, s: &TStmt) {
         match s {
-            TStmt::On { signal, .. } => self.input_by_hand(*signal),
+            TStmt::On {
+                signal,
+                params,
+                body,
+                ..
+            } => {
+                self.input_by_hand(*signal);
+                self.until_body(*signal, params, body);
+            }
             TStmt::Spawn { until, body, span } => self.repeat_by_hand(*span, *until, body),
             TStmt::Range {
                 var: Some(i),
@@ -594,6 +652,11 @@ impl<'a> Linter<'a> {
                 span,
                 ..
             } if name == "SoundId" || name == "AnimationId" => self.asset_id(*span, name),
+            TStmt::Assign {
+                place: Place::Field(_, name),
+                value,
+                span,
+            } if IMAGES.contains(&name.as_str()) => self.image_id(*span, *value),
             _ => {}
         }
     }
@@ -602,6 +665,46 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let x = p.expr(e);
         match &x.kind {
+            // `[.Stone, .Copper, .Iron]`, every case of `Ore` in order,
+            // which `Ore.cases` says; `Ore.cases` itself is no list written.
+            TExprKind::NewList(items)
+                if items.len() >= 2
+                    && self.text(x.span).starts_with('[')
+                    && crate::luau::every_case(p, e).is_some() =>
+            {
+                let TExprKind::NewCase(en, _, _) = p.expr(items[0]).kind else {
+                    return;
+                };
+                let def = &p.enums[en as usize];
+                if !def.params.is_empty() {
+                    return;
+                }
+                let whole = format!("{}.cases", def.name);
+                let message = format!(
+                    "every case of `{}`, written out: `{whole}` is this list, and holds a case added later too",
+                    def.name
+                );
+                if self.names_enum(en, x.span) {
+                    self.warn_sure(
+                        Lint::EveryCase,
+                        x.span,
+                        message,
+                        &format!("write `{whole}`"),
+                        Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span: x.span,
+                            text: whole.clone(),
+                        },
+                    );
+                } else {
+                    self.warn(
+                        Lint::EveryCase,
+                        x.span,
+                        message,
+                        &format!("write `{whole}`, with a `use` of `{}`", def.name),
+                    );
+                }
+            }
             TExprKind::Static(path, args) => {
                 if path == "math.floor"
                     && let [arg] = args.as_slice()
@@ -723,6 +826,9 @@ impl<'a> Linter<'a> {
                 for (name, value) in props {
                     if name == "SoundId" || name == "AnimationId" {
                         self.asset_id(x.span, name);
+                    }
+                    if IMAGES.contains(&name.as_str()) {
+                        self.image_id(p.expr(*value).span, *value);
                     }
                     if name == "Name"
                         && class == "Folder"
@@ -1126,6 +1232,28 @@ impl<'a> Linter<'a> {
         );
     }
 
+    /// An image's id written as a string where it shows: an `Image` field of
+    /// an `asset struct` names it once. Only a written id warns, not a
+    /// string the code makes, such as a player's thumbnail.
+    fn image_id(&mut self, span: Span, value: TExprId) {
+        let TExprKind::String(s) = &self.p.expr(value).kind else {
+            return;
+        };
+        let id = s
+            .strip_prefix("rbxassetid://")
+            .is_some_and(|n| !n.is_empty())
+            || s.starts_with("rbxasset://")
+            || s.contains("roblox.com/asset");
+        if id {
+            self.warn(
+                Lint::AssetId,
+                span,
+                "an image's id written where it shows".into(),
+                "name it once in an `asset struct`, `@id(...) name: Image`, and show it by name",
+            );
+        }
+    }
+
     /// Whether a value is a part's `Parent`, through `as?`, `??` and the
     /// `let`s it was named by: where a hand-written touch looks for the
     /// character.
@@ -1139,6 +1267,43 @@ impl<'a> Linter<'a> {
             | TExprKind::OrElse(x, _) => self.reads_parent(*x),
             TExprKind::Local(l) => self.lets.get(l).is_some_and(|&v| self.reads_parent(v)),
             _ => false,
+        }
+    }
+
+    /// `until body` inside `on player.CharacterAdded |body|`, or a
+    /// `Lifetime(within: body)`, where `body` is the character or a part of
+    /// it named from it: what it ends runs on in a dead character, until the
+    /// body is destroyed at the next spawn. A life from `on Players.spawned`
+    /// ends at the death.
+    fn until_body(&mut self, signal: TExprId, params: &[LocalId], body: &Block) {
+        let p = self.p;
+        let TExprKind::Field(o, name) = &p.expr(signal).kind else {
+            return;
+        };
+        let player = crate::roblox::api().class("Player").unwrap() as u32;
+        if name != "CharacterAdded" || p.types.class_of(p.expr(*o).ty) != Some(player) {
+            return;
+        }
+        let Some(&first) = params.first() else {
+            return;
+        };
+        let mut bodies = vec![first];
+        let mut found = Vec::new();
+        ends_with_body(p, body, &mut bodies, &mut found);
+        for e in found {
+            let x = p.expr(e);
+            let named = match &x.kind {
+                TExprKind::Local(l) => p.locals[*l as usize].name.clone(),
+                _ => "body".to_string(),
+            };
+            self.warn(
+                Lint::UntilBody,
+                x.span,
+                format!(
+                    "`{named}` is destroyed seconds after the character dies, at its next spawn, so what ends with it runs on in a dead body"
+                ),
+                "end it with the character's life: `on Players.spawned |player, character, life|`, then `until life`; a life ends at death, a respawn or leaving",
+            );
         }
     }
 
@@ -1168,6 +1333,56 @@ impl<'a> Linter<'a> {
             format!("controls read from `{name}` by hand, for a keyboard and mouse alone"),
             "name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button",
         );
+    }
+}
+
+/// The `until`s of a block, and its `Lifetime(within: x)`s, whose `x` is one
+/// of `bodies`, into `found`; a `let` of a value read from one of them that
+/// is an Instance joins `bodies`. A function declared inside is its own.
+fn ends_with_body(p: &Program, b: &Block, bodies: &mut Vec<LocalId>, found: &mut Vec<TExprId>) {
+    let is_body = |bodies: &[LocalId], e: TExprId| matches!(p.expr(e).kind, TExprKind::Local(l) if bodies.contains(&l));
+    for s in &b.stmts {
+        match s {
+            TStmt::Let { local, value, .. } => {
+                let ty = p.types.strip_optional(p.locals[*local as usize].ty);
+                let instance = matches!(p.types.get(ty), Ty::Class(_) | Ty::Kids(_));
+                let mut reads = false;
+                p.each_expr(*value, &mut |e| reads |= is_body(bodies, e));
+                if instance && reads {
+                    bodies.push(*local);
+                }
+            }
+            TStmt::On { until, .. } | TStmt::After { until, .. } | TStmt::Spawn { until, .. } => {
+                if let Some(u) = until
+                    && is_body(bodies, *u)
+                {
+                    found.push(*u);
+                }
+            }
+            _ => {}
+        }
+        if matches!(s, TStmt::Fn { .. }) {
+            continue;
+        }
+        match s {
+            TStmt::While { body, .. }
+            | TStmt::Range { body, .. }
+            | TStmt::Each { body, .. }
+            | TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. } => ends_with_body(p, body, bodies, found),
+            _ => {}
+        }
+        p.each_expr_in_stmt(s, &mut |e| {
+            if let TExprKind::Static(path, args) = &p.expr(e).kind
+                && path == "rivet_life"
+                && let [w] = args.as_slice()
+                && is_body(bodies, *w)
+                && !found.contains(w)
+            {
+                found.push(*w);
+            }
+        });
     }
 }
 
