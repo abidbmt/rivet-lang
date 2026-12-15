@@ -346,6 +346,7 @@ impl Walk<'_> {
             }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
             TExprKind::AsKids(_, st)
+            | TExprKind::AsKidsSure(_, st, _, _)
             | TExprKind::Child(_, st, _)
             | TExprKind::AsKidsWait(_, st)
             | TExprKind::ChildWait(_, st, _) => {

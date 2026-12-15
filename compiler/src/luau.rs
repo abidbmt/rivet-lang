@@ -1554,9 +1554,14 @@ fn write_with(
     // ones a table names first.
     let mut kids: Vec<StructId> = Vec::new();
     let mut waits = false;
+    let mut stops = false;
     for &e in &used {
         match program.expr(e).kind {
             TExprKind::AsKids(_, s) => w.kids_order(s, &mut kids),
+            TExprKind::AsKidsSure(_, s, _, _) => {
+                w.kids_order(s, &mut kids);
+                stops = true;
+            }
             TExprKind::AsKidsWait(_, s) => {
                 w.kids_order(s, &mut kids);
                 waits = true;
@@ -1587,6 +1592,9 @@ fn write_with(
         }
         if !kids.is_empty() || waits {
             w.lines(crate::runtime::AS_KIDS);
+        }
+        if stops {
+            w.lines(crate::runtime::AS_KIDS_SURE);
         }
         if waits {
             w.lines(crate::runtime::WAIT_KIDS);
@@ -3176,6 +3184,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
+        | TExprKind::AsKidsSure(..)
         | TExprKind::Child(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
@@ -7752,6 +7761,7 @@ impl Writer<'_> {
             | K::AsClass(..)
             | K::AsTag(..)
             | K::AsKids(..)
+            | K::AsKidsSure(..)
             | K::Child(..)
             | K::Tuple(_)
             | K::TupleGet(..)
@@ -11341,6 +11351,27 @@ impl Writer<'_> {
                 } else {
                     Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
                 }
+            }
+            TExprKind::AsKidsSure(v, s, what, name) => {
+                // `(found as? Chest)!`: the same look, and a stop that says
+                // which child it missed.
+                let from = self.p.types.strip_optional(self.p.expr(*v).ty);
+                let class = self.p.structs[*s as usize].children.unwrap();
+                let known = self
+                    .p
+                    .types
+                    .class_of(from)
+                    .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
+                let v = self.value(*v);
+                let kids = self.kids_name(*s);
+                let (mut w, mut n) = (String::new(), String::new());
+                string(&mut w, what);
+                string(&mut n, name);
+                let known = if known { ", false" } else { "" };
+                Val::atom(format!(
+                    "rivet_as_kids_sure({}, {kids}, {w}, {n}{known})",
+                    v.text
+                ))
             }
             TExprKind::AsKidsWait(v, s) => {
                 let v = self.value(*v);

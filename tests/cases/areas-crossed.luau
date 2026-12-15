@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 705 1 706 2 707 3 708 4 709 5 710 6 711 7 712 10 714 12 715 13 717 15 718 16 722 21 723 22 724 23 725 24 728 0", {"areas-crossed.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 754 1 755 2 756 3 757 4 758 5 759 6 760 7 761 10 763 12 764 13 766 15 767 16 771 21 772 22 773 23 774 24 777 0", {"areas-crossed.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -691,6 +691,55 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
+local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+
+	local class = if type(kind) == "string" then kind else kind[1]
+
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+
+	if type(kind) == "string" then
+		return nil
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+
+		if why ~= nil then
+			return why
+		end
+	end
+
+	return nil
+end
+
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+
+	if found ~= nil then
+		return found
+	end
+
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+
+	error(`\`{what}\` is nil: {why}`, 2)
+end
+
 local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
@@ -720,7 +769,7 @@ rivet_entered(gate):Connect(rivet_thread("`on` at areas-crossed.rivet:12", funct
 end, true))
 
 local function dash(player, by: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false) or error("`player.Character` is nil")
+	local body = rivet_as_kids_sure(player.Character, rivet_kids_Character, "player.Character", "Character", false)
 	rivet_child_sure(body, "HumanoidRootPart").AssemblyLinearVelocity = by * 60
 	body:PivotTo(rivet_child_sure(body, "HumanoidRootPart").CFrame + by)
 end
