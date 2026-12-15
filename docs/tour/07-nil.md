@@ -22,7 +22,7 @@ print(double(age))
 ```
 
 ```text
-main.rivet:7:14: error: expected int, and this is int?
+main.rivet:7:14: error[maybe-nil]: expected int, and this is int?
   7 | print(double(age))
     |              ^^^
    help: handle the nil where `age` is made: `if let age = ages["Cy"] { ... }`

@@ -10,7 +10,7 @@ Everything in this section compiles today, as one program: a test reads these bl
 
 ### Lines
 
-A line is a statement. A line continues when it ends in an operator, a comma or an open bracket, when it starts with `.`, `?.`, `and`, `or`, `??` or `else`, and anywhere inside `( )` and `[ ]`. `--` starts a comment.
+A line is a statement. A line continues when it ends in an operator, a comma or an open bracket, when it starts with `.`, `?.`, `and`, `or`, `??` or `else`, and anywhere inside `( )` and `[ ]`. `--` starts a comment. The `--` lines right above a declaration, with no blank line between, are its doc comment, and a declaration with none above may have one at the end of its line: the editor shows it on hover, and `rivet doc` lists them.
 
 ```rivet
 let total = 1 +
