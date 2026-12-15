@@ -189,7 +189,7 @@ fn landed(player: Player, pilot: Pilot, sortie: Sortie, down: Sample, sink: numb
 -- Each frame the server looks at every aircraft once.
 pub fn watch_every_aircraft(world: Folder) {
     on RunService.Heartbeat until world |dt| {
-        let now = time()
+        let now = os.clock()
         let wind = weather.wind.Magnitude * 2 + weather.gusts * 2
 
         for player in Players.playing {

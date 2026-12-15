@@ -36,7 +36,7 @@ About 3,400 lines of Rivet, in seventeen files:
 
 ```sh
 cd compiler
-cargo run -- test ../examples/tailwind            # 36 off Roblox; the five that seat a pilot need Roblox
+cargo run -- test ../examples/tailwind            # 36 off Roblox; the five that seat a pilot run on Roblox
 cargo run -- test ../examples/tailwind --roblox   # and those five on real Roblox: a flight, a purchase, a crash, a cheat, a paid job
 cargo run -- bench ../examples/tailwind           # a tenth of a second of the trainer's flight
 cargo run -- place ../examples/tailwind           # build/place.rbxl: open it in Studio and press Play
@@ -197,5 +197,8 @@ controls.pitch = toward(controls.pitch, -stick.Y, dt * 3)
 controls.roll = toward(controls.roll, stick.X, dt * 4)
 ```
 
+- The server's watch reads `os.clock()`, not `time()`: in an Open Cloud Luau task `time()` did not
+  move while a test flew, so every metre looked like a jump. All five tests with players pass on
+  Roblox 0.751, among them a whole paid job from Gull Bay to Pine Ridge.
 - An Instance kept in a tag's field did not work in tests: the stand-in server had no
   `InstanceHandle`, and a test player is a table. Both are fixed beside this game.
