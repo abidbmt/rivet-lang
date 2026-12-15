@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1142 314 1149 0 1151 13 1152 14 1153 13 1155 17 1156 18 1157 17 1159 21 1160 22 1170 21 1172 26 1173 27 1174 26 1176 31 1177 32 1179 34 1180 35 1183 38 1184 39 1185 40 1186 41 1190 43 1191 44 1192 45 1193 47 1197 48 1201 49 1205 53 1208 54 1209 55 1212 58 1213 59 1215 60 1220 61 1223 62 1224 63 1226 65 1227 66 1229 68 1235 72 1236 73 1237 74 1243 78 1244 74 1246 82 1247 83 1249 85 1250 86 1251 87 1252 88 1254 90 1255 91 1256 92 1260 96 1261 97 1267 103 1268 97 1270 107 1271 108 1272 107 1274 111 1275 112 1281 111 1283 116 1284 117 1286 119 1287 120 1288 121 1294 122 1301 126 1302 122 1304 131 1305 132 1306 133 1312 135 1313 136 1319 138 1322 139 1323 141 1327 142 1330 143 1332 145 1337 150 1340 153 1341 150 1343 157 1344 158 1345 157 1347 161 1348 162 1349 161 1351 173 1352 174 1354 176 1355 177 1358 180 1359 181 1362 182 1364 184 1365 185 1366 186 1367 188 1371 189 1372 190 1373 192 1383 193 1386 194 1391 199 1392 194 1394 287 1395 288 1396 289 1397 290 1398 291 1399 292 1400 293 1401 294 1402 295 1404 314 1414 315 1427 321 1428 322 1434 324 1435 325 1436 326 1439 329 1442 331 1443 332 1446 335 1447 332 1449 338 1450 339 1456 341 1459 342 1462 345 1464 346 1467 347 1468 348 1470 350 1473 351 1477 355 1478 356 1482 363 1484 366 1485 367 1486 368 1487 370 1491 371 1493 372 1494 373 1495 374 1496 375 1497 376 1498 377 1499 371 1502 380 1504 381 1505 382 1506 383 1507 384 1508 380 1512 370 1514 388 1515 389 1516 390 1517 391 1519 393 1520 394 1525 399 1527 401 1528 402 1531 405 1532 402 1534 408 1535 409 1537 410 1538 411 1539 412 1540 413 1541 414 1542 415 1543 416 1544 409 1547 421 1548 422 1550 424 1552 425 1553 426 1554 427 1555 428 1556 429 1557 430 1558 431 1559 432 1560 424 1562 435 1563 436 1564 437 1565 438 1566 439 1567 440 1568 441 1569 442 1570 443 1571 444 1573 446 1574 447 1583 435 1585 450 1586 451 1600 452 1604 457 1605 458 1606 459 1607 460 1608 461 1609 462 1610 463 1611 464 1612 465 1613 466 1615 468 1616 469 1625 458 1627 472 1628 473 1642 475 1643 476 1646 479 1647 480 1649 482 1650 483 1651 484 1656 499 1657 500 1658 501 1660 503 1661 504 1662 505 1664 506 1669 507 1670 508 1671 509 1672 510 1674 512 1675 513 1683 515 1689 516 1691 517 1692 518 1693 519 1694 520 1695 521 1696 522 1697 523 1698 516 1702 515 1705 503 1707 528 1708 529 1709 530 1711 537 1712 538 1713 539 1716 542 1717 543 1719 545 1720 546 1721 547 1722 548 1725 551 1731 557 1732 558 1745 559 1746 560 1751 564 1752 565 1753 566 1755 568 1756 569 1762 570 1768 571 1770 573 1771 574 1772 575 1776 579 1777 575 1779 582 1780 583 1781 584 1787 585 1793 586 1794 588 1797 589 1798 590 1800 591 1805 657 1806 658 1807 0", {"rules.rivet", 0, "look.rivet", 286, "rivet/note.rivet", 295, "keeper.rivet", 309, "garden.rivet", 357, "gardener.rivet", 487, "screen.rivet", 594, "main.rivet", 652}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1496 310 1503 0 1505 13 1506 14 1507 13 1509 17 1510 18 1511 17 1513 21 1514 22 1524 21 1526 26 1527 27 1528 26 1530 31 1531 32 1533 34 1534 35 1537 38 1538 39 1539 40 1540 41 1544 43 1545 44 1546 46 1549 47 1568 49 1571 50 1572 51 1575 54 1576 55 1578 56 1585 57 1588 58 1589 59 1591 61 1592 62 1594 64 1600 68 1601 69 1602 70 1608 74 1609 70 1611 78 1612 79 1614 81 1615 82 1616 83 1617 84 1619 86 1620 87 1621 88 1625 92 1626 93 1632 99 1633 93 1635 103 1636 104 1637 103 1639 107 1640 108 1646 107 1648 112 1649 113 1651 115 1652 116 1653 117 1659 118 1666 122 1667 118 1669 127 1670 128 1671 129 1677 131 1678 132 1684 134 1687 135 1688 137 1692 138 1695 139 1697 141 1702 146 1705 149 1706 146 1708 153 1709 154 1710 153 1712 157 1713 158 1714 157 1716 169 1717 170 1719 172 1720 173 1723 176 1724 177 1727 178 1729 180 1730 181 1731 182 1732 184 1736 185 1737 186 1738 188 1748 189 1751 190 1756 195 1757 190 1759 283 1760 284 1761 285 1762 286 1763 287 1764 288 1765 289 1766 290 1767 291 1769 310 1779 311 1792 317 1793 318 1799 320 1800 321 1801 322 1804 325 1807 327 1808 328 1811 331 1812 328 1814 334 1815 335 1821 337 1824 338 1827 341 1829 342 1832 343 1833 344 1835 346 1838 347 1842 351 1843 352 1847 359 1849 362 1850 363 1851 364 1852 366 1856 367 1858 368 1859 369 1860 370 1861 371 1862 372 1863 373 1864 367 1867 376 1869 377 1870 378 1871 379 1872 380 1873 376 1877 366 1879 384 1880 385 1881 386 1882 387 1884 389 1885 390 1890 395 1892 397 1893 398 1896 401 1897 398 1899 404 1900 405 1902 406 1903 407 1904 408 1905 409 1906 410 1907 411 1908 412 1909 405 1912 417 1913 418 1915 420 1917 421 1918 422 1919 423 1920 424 1921 425 1922 426 1923 427 1924 428 1925 420 1927 431 1928 432 1929 433 1930 434 1931 435 1932 436 1933 437 1934 438 1935 439 1936 440 1938 442 1939 443 1948 431 1950 446 1951 447 1955 452 1956 453 1957 454 1958 455 1959 456 1960 457 1961 458 1962 459 1963 460 1964 461 1966 463 1967 464 1976 453 1977 467 1979 469 1980 470 1981 471 1984 474 1985 475 1987 477 1988 478 1989 479 1994 520 1995 521 1996 522 1997 523 2003 525 2007 534 2008 535 2010 537 2014 538 2021 539 2024 540 2028 544 2030 537 2034 547 2035 537 2037 552 2038 553 2040 555 2041 556 2047 558 2048 559 2052 563 2057 564 2058 563 2060 567 2061 568 2067 569 2068 568 2070 583 2071 584 2072 585 2074 587 2075 588 2076 589 2078 590 2083 591 2084 592 2085 593 2086 594 2088 596 2089 597 2097 599 2103 600 2105 601 2106 602 2107 603 2108 604 2109 605 2110 606 2111 607 2112 600 2116 599 2119 587 2121 612 2122 613 2123 614 2125 621 2126 622 2127 623 2130 626 2131 627 2133 629 2134 630 2135 631 2136 632 2139 635 2145 641 2146 642 2159 643 2160 644 2165 648 2166 649 2167 650 2169 652 2170 653 2176 654 2182 655 2184 657 2185 658 2186 659 2190 663 2191 659 2193 666 2194 667 2195 668 2201 669 2207 671 2210 672 2211 673 2213 674 2218 740 2219 741 2220 0", {"rules.rivet", 0, "look.rivet", 282, "rivet/note.rivet", 291, "keeper.rivet", 305, "garden.rivet", 353, "rivet/hits.rivet", 509, "gardener.rivet", 570, "screen.rivet", 677, "main.rivet", 735}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -159,6 +159,58 @@ local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
+local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+
+			list[j + 1] = x
+		end
+	end
+
+	if n <= 16 then
+		return
+	end
+
+	local from, to = list, table.create(n)
+	local width = 16
+
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+
+		from, to = to, from
+		width *= 2
+	end
+
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
 
 local function rivet_until<T>(item: T, owner: Instance): T
@@ -190,6 +242,308 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
+end
+
+local rivet_zone_players = game:GetService("Players")
+local rivet_zones = {}
+local rivet_zone_beat = nil
+
+local function rivet_body(player: any): (CFrame?, vector, number)
+	local body = player.Character
+
+	if body == nil then
+		return nil, vector.zero, 0
+	end
+
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return nil, vector.zero, 0
+	end
+
+	local size: vector = root.Size
+	local legs: number = humanoid.HipHeight
+
+	if legs <= 0 then
+		legs = 2
+	end
+
+	local down = size.y / 2 + legs + 0.5
+	local up = size.y / 2 + 1.5
+	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+end
+
+local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local d = b.Position - a.Position
+	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
+	return true
+end
+
+local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+
+	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
+		return false
+	end
+
+	return rivet_overlaps(pcf, phalf, cf, half)
+end
+
+local function rivet_inside(part: BasePart): { Player }
+	local out = {}
+
+	if not part:IsDescendantOf(workspace) then
+		return out
+	end
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+			table.insert(out, player)
+		end
+	end
+
+	return out
+end
+
+local function rivet_zone_step()
+	local bodies = {}
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil then
+			table.insert(bodies, { player, cf, half, reach })
+		end
+	end
+
+	for part, zone in rivet_zones do
+		local now = {}
+
+		if part:IsDescendantOf(workspace) then
+			for _, b in bodies do
+				if rivet_holds(part, b[2], b[3], b[4]) then
+					now[b[1]] = true
+				end
+			end
+		end
+
+		for _, h in table.clone(zone.heard) do
+			if h.live then
+				for player, stay in h.inside do
+					if not now[player] then
+						h.inside[player] = nil
+						rivet_life_end(stay)
+					end
+				end
+
+				for _, b in bodies do
+					local player = b[1]
+
+					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+						local stay = rivet_life(part)
+						h.inside[player] = stay
+						task.spawn(h.f, player, stay)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_zone_drop(part: BasePart, h: any)
+	local zone = rivet_zones[part]
+
+	if not h.live then
+		return
+	end
+
+	h.live = false
+
+	for player, stay in h.inside do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+
+	if zone ~= nil then
+		local i = table.find(zone.heard, h)
+
+		if i ~= nil then
+			table.remove(zone.heard, i)
+		end
+
+		if #zone.heard == 0 then
+			rivet_zones[part] = nil
+			zone.gone:Disconnect()
+
+			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
+				rivet_zone_beat:Disconnect()
+				rivet_zone_beat = nil
+			end
+		end
+	end
+end
+
+local function rivet_entered(part: BasePart): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, inside = {}, live = true }
+			local zone = rivet_zones[part]
+
+			if zone == nil then
+				zone = { heard = {} }
+
+				zone.gone = part.Destroying:Connect(function()
+					for _, x in table.clone(zone.heard) do
+						rivet_zone_drop(part, x)
+					end
+				end)
+
+				rivet_zones[part] = zone
+			end
+
+			table.insert(zone.heard, h)
+
+			if rivet_zone_beat == nil then
+				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
+			end
+
+			return {
+				Disconnect = function()
+					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1146,7 +1500,7 @@ end, {
 	{"jar", "int", nil},
 }, rivet_dirty)
 
-local hedge, fountain, firefly, hunted, catch_near
+local hedge, fountain, firefly, player_of, distance, hunted, catch_near
 
 @native local function index(x: number, y: number)
 	return (y - 1) * 13 + x
@@ -1189,19 +1543,28 @@ end
 
 	while depth > 0 do
 		local at: {any} = stack[depth] or rivet_past_end(stack, depth)
-		local ways: {any} = {}
-		local at_x: number = at.x
-		local at_y: number = at.y
+		local _5 = {{x = 2, y = 0}, {x = -2, y = 0}, {x = 0, y = 2}, {x = 0, y = -2}}
 
-		for _, way: {any} in {{x = 2, y = 0}, {x = -2, y = 0}, {x = 0, y = 2}, {x = 0, y = -2}} do
+		local function _6(way: {any})
+			local at_x: number = at.x
 			local way_x: number = way.x
+			local at_y: number = at.y
 			local way_y: number = way.y
+			return inside(at_x + way_x, at_y + way_y) and not is_open(open, at_x + way_x, at_y + way_y)
+		end
 
-			if inside(at_x + way_x, at_y + way_y) and not is_open(open, at_x + way_x, at_y + way_y) then
-				table.insert(ways, way)
+		local _7 = _6
+		local _8 = {}
+		local _9 = 0
+
+		for _, _10 in _5 do
+			if _7(_10) then
+				_9 += 1
+				_8[_9] = _10
 			end
 		end
 
+		local ways: {any} = _8
 		local ways_len: number = #ways
 
 		if ways_len == 0 then
@@ -1210,33 +1573,35 @@ end
 		end
 
 		roll = next(roll)
-		local _5 = roll % ways_len + 1
-		local way: {any} = ways[_5] or rivet_past_end(ways, _5)
+		local _11 = roll % ways_len + 1
+		local way: {any} = ways[_11] or rivet_past_end(ways, _11)
+		local at_x_: number = at.x
 		local way_x_: number = way.x
+		local at_y_: number = at.y
 		local way_y_: number = way.y
-		local _6 = index(at_x + way_x_ // 2, at_y + way_y_ // 2)
-		if open[_6] == nil then rivet_past_end(open, _6) end
-		open[_6] = true
-		local _7 = index(at_x + way_x_, at_y + way_y_)
-		if open[_7] == nil then rivet_past_end(open, _7) end
-		open[_7] = true
+		local _12 = index(at_x_ + way_x_ // 2, at_y_ + way_y_ // 2)
+		if open[_12] == nil then rivet_past_end(open, _12) end
+		open[_12] = true
+		local _13 = index(at_x_ + way_x_, at_y_ + way_y_)
+		if open[_13] == nil then rivet_past_end(open, _13) end
+		open[_13] = true
 		depth += 1
-		local room: {any} = {x = at_x + way_x_, y = at_y + way_y_}
+		local room: {any} = {x = at_x_ + way_x_, y = at_y_ + way_y_}
 
 		if depth > #stack then
 			table.insert(stack, room)
 		else
-			local _8 = depth
-			if stack[_8] == nil then rivet_past_end(stack, _8) end
-			stack[_8] = room
+			local _14 = depth
+			if stack[_14] == nil then rivet_past_end(stack, _14) end
+			stack[_14] = room
 		end
 	end
 
 	for x = 6, 8 do
 		for y = 6, 8 do
-			local _9 = index(x, y)
-			if open[_9] == nil then rivet_past_end(open, _9) end
-			open[_9] = true
+			local _15 = index(x, y)
+			if open[_15] == nil then rivet_past_end(open, _15) end
+			open[_15] = true
 		end
 	end
 
@@ -1272,12 +1637,12 @@ end
 end
 
 local function cell_of(at: vector)
-	local _10 = math.round(at.X / 8) + 7
-	if _10 * 0 ~= 0 then rivet_whole("math.round") end
-	local _11 = _10
-	local _12 = math.round(at.Z / 8) + 7
-	if _12 * 0 ~= 0 then rivet_whole("math.round") end
-	return {x = _11, y = _12}
+	local _16 = math.round(at.X / 8) + 7
+	if _16 * 0 ~= 0 then rivet_whole("math.round") end
+	local _17 = _16
+	local _18 = math.round(at.Z / 8) + 7
+	if _18 * 0 ~= 0 then rivet_whole("math.round") end
+	return {x = _17, y = _18}
 end
 
 @native local function grid_of(open: {any})
@@ -1291,10 +1656,10 @@ end
 				continue
 			end
 
-			local _13 = index(x, y)
-			local _14 = open[_13]
-			if _14 == nil then rivet_past_end(open, _13) end
-			node.walkable = _14
+			local _19 = index(x, y)
+			local _20 = open[_19]
+			if _20 == nil then rivet_past_end(open, _19) end
+			node.walkable = _20
 		end
 	end
 
@@ -1310,12 +1675,12 @@ end
 	end
 
 	for _, node: {any} in path do
-		local _15 = math.round(node.x)
-		if _15 * 0 ~= 0 then rivet_whole("math.round") end
-		local _16 = _15
-		local _17 = math.round(node.y)
-		if _17 * 0 ~= 0 then rivet_whole("math.round") end
-		local cell: {any} = {x = _16, y = _17}
+		local _21 = math.round(node.x)
+		if _21 * 0 ~= 0 then rivet_whole("math.round") end
+		local _22 = _21
+		local _23 = math.round(node.y)
+		if _23 * 0 ~= 0 then rivet_whole("math.round") end
+		local cell: {any} = {x = _22, y = _23}
 		local cells_len: number = #cells
 
 		if cells_len > 0 then
@@ -1356,9 +1721,9 @@ end
 	end
 
 	local todo: {any} = {{x = 7, y = 7}}
-	local _18 = index(7, 7)
-	if seen[_18] == nil then rivet_past_end(seen, _18) end
-	seen[_18] = true
+	local _24 = index(7, 7)
+	if seen[_24] == nil then rivet_past_end(seen, _24) end
+	seen[_24] = true
 	local at: number = 1
 
 	while at <= #todo do
@@ -1370,19 +1735,19 @@ end
 		for _, way: {any} in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
 			local x: number = cell_x_ + way.x
 			local y: number = cell_y + way.y
-			local _19 = is_open(open, x, y)
+			local _25 = is_open(open, x, y)
 
-			if _19 then
-				local _20 = index(x, y)
-				local _21 = seen[_20]
-				if _21 == nil then rivet_past_end(seen, _20) end
-				_19 = not _21
+			if _25 then
+				local _26 = index(x, y)
+				local _27 = seen[_26]
+				if _27 == nil then rivet_past_end(seen, _26) end
+				_25 = not _27
 			end
 
-			if _19 then
-				local _22 = index(x, y)
-				if seen[_22] == nil then rivet_past_end(seen, _22) end
-				seen[_22] = true
+			if _25 then
+				local _28 = index(x, y)
+				if seen[_28] == nil then rivet_past_end(seen, _28) end
+				seen[_28] = true
 				table.insert(todo, {x = x, y = y})
 			end
 		end
@@ -1405,22 +1770,22 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:5", function(rivet_play
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _23 = Instance.new("Folder")
-		_23.Name = "leaderstats"
-		_23.Parent = rivet_player
-		rivet_board = _23
+		local _29 = Instance.new("Folder")
+		_29.Name = "leaderstats"
+		_29.Parent = rivet_player
+		rivet_board = _29
 	end
 
 	do
-		local _24 = Instance.new("IntValue")
-		_24.Name = "Fireflies"
+		local _30 = Instance.new("IntValue")
+		_30.Name = "Fireflies"
 
-		local function _25()
-			_24.Value = rivet_it.banked
+		local function _31()
+			_30.Value = rivet_it.banked
 		end
 
-		rivet_follow(_24, _25, rivet_shows[3])
-		_24.Parent = rivet_board
+		rivet_follow(_30, _31, rivet_shows[3])
+		_30.Parent = rivet_board
 	end
 end, true))
 
@@ -1489,23 +1854,23 @@ local GATE: {any} = {x = 7, y = 16}
 
 	do
 		do
-			local _26 = Instance.new("Part")
-			_26.Name = "Lawn"
-			_26.Size = Vector3.new(150, 1, 170)
-			_26.CFrame = CFrame.new(0, -0.5, 10)
-			_26.Color = LAWN
-			_26.Material = Enum.Material.Grass
-			_26.Anchored = true
-			_26.Parent = garden
+			local _32 = Instance.new("Part")
+			_32.Name = "Lawn"
+			_32.Size = Vector3.new(150, 1, 170)
+			_32.CFrame = CFrame.new(0, -0.5, 10)
+			_32.Color = LAWN
+			_32.Material = Enum.Material.Grass
+			_32.Anchored = true
+			_32.Parent = garden
 		end
 
 		do
-			local _27 = Instance.new("SpawnLocation")
-			_27.Size = Vector3.new(8, 1, 8)
-			_27.CFrame = CFrame.new(spot_of(GATE, 0.5))
-			_27.Anchored = true
-			_27.Neutral = true
-			_27.Parent = garden
+			local _33 = Instance.new("SpawnLocation")
+			_33.Size = Vector3.new(8, 1, 8)
+			_33.CFrame = CFrame.new(spot_of(GATE, 0.5))
+			_33.Anchored = true
+			_33.Neutral = true
+			_33.Parent = garden
 		end
 	end
 
@@ -1533,14 +1898,14 @@ end
 
 @native function hedge(cell: {any}, garden)
 	do
-		local _28 = Instance.new("Part")
-		_28.Name = "Hedge"
-		_28.Size = Vector3.new(8, 9, 8)
-		_28.CFrame = CFrame.new(spot_of(cell, 4.5))
-		_28.Color = HEDGE
-		_28.Material = Enum.Material.LeafyGrass
-		_28.Anchored = true
-		_28.Parent = garden
+		local _34 = Instance.new("Part")
+		_34.Name = "Hedge"
+		_34.Size = Vector3.new(8, 9, 8)
+		_34.CFrame = CFrame.new(spot_of(cell, 4.5))
+		_34.Color = HEDGE
+		_34.Material = Enum.Material.LeafyGrass
+		_34.Anchored = true
+		_34.Parent = garden
 	end
 end
 
@@ -1548,15 +1913,15 @@ function fountain(garden)
 	local at: vector = spot_of({x = 7, y = 7}, 0)
 
 	do
-		local _29 = Instance.new("Part")
-		_29.Name = "Basin"
-		_29.Shape = Enum.PartType.Cylinder
-		_29.Size = Vector3.new(1.6, 14, 14)
-		_29.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		_29.Color = STONE
-		_29.Material = Enum.Material.Marble
-		_29.Anchored = true
-		_29.Parent = garden
+		local _35 = Instance.new("Part")
+		_35.Name = "Basin"
+		_35.Shape = Enum.PartType.Cylinder
+		_35.Size = Vector3.new(1.6, 14, 14)
+		_35.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		_35.Color = STONE
+		_35.Material = Enum.Material.Marble
+		_35.Anchored = true
+		_35.Parent = garden
 	end
 
 	local water = Instance.new("Part")
@@ -1572,31 +1937,17 @@ function fountain(garden)
 
 	do
 		do
-			local _30 = Instance.new("PointLight")
-			_30.Color = WATER
-			_30.Range = 16
-			_30.Brightness = 1
-			_30.Parent = water
+			local _36 = Instance.new("PointLight")
+			_36.Color = WATER
+			_36.Range = 16
+			_36.Brightness = 1
+			_36.Parent = water
 		end
 	end
 
 	water.Parent = garden
 
-	water.Touched:Connect(rivet_thread("`on` at garden.rivet:93", function(hit)
-		local _32 = hit.Parent
-		if _32 ~= nil and not _32:IsA("Model") then _32 = nil end
-		local _31 = _32
-
-		if _31 == nil then
-			return
-		end
-
-		local player = Players:GetPlayerFromCharacter(_31)
-
-		if player == nil then
-			return
-		end
-
+	rivet_entered(water):Connect(rivet_thread("`on` at garden.rivet:93", function(player)
 		bank(player)
 	end, true))
 end
@@ -1614,43 +1965,106 @@ end
 
 	do
 		do
-			local _33 = Instance.new("PointLight")
-			_33.Color = FIREFLY
-			_33.Range = 12
-			_33.Brightness = 2
-			_33.Parent = fly
+			local _37 = Instance.new("PointLight")
+			_37.Color = FIREFLY
+			_37.Range = 12
+			_37.Brightness = 2
+			_37.Parent = fly
 		end
 	end
 
 	fly.Parent = garden
+	local lit: boolean = true
 
-	fly.Touched:Connect(rivet_thread("`on` at garden.rivet:115", function(hit)
-		local _35 = hit.Parent
-		if _35 ~= nil and not _35:IsA("Model") then _35 = nil end
-		local _34 = _35
-
-		if _34 == nil then
+	rivet_entered(fly):Connect(rivet_thread("`on` at garden.rivet:116", function(player)
+		if not lit or not catch_firefly(player) then
 			return
 		end
 
-		local player = Players:GetPlayerFromCharacter(_34)
-
-		if player == nil then
-			return
-		end
-
-		if not catch_firefly(player) then
-			return
-		end
-
+		lit = false
 		fly.Transparency = 1
-		fly.CanTouch = false
 
-		task.delay(15, rivet_thread("`after` at garden.rivet:125", function()
+		task.delay(15, rivet_thread("`after` at garden.rivet:124", function()
+			lit = true
 			fly.Transparency = 0
-			fly.CanTouch = true
 		end, true))
 	end, true))
+end
+
+local function ray(from: vector, to: vector, except: {any})
+	local params: RaycastParams = RaycastParams.new()
+	params.ExcludeInstances = except
+	local found: RaycastResult = workspace:Raycast(from, to - from, params)
+
+	if found == nil then
+		return nil
+	end
+
+	local found_Instance = found.Instance
+	return {part = found_Instance, at = found.Position, normal = found.Normal, player = player_of(found_Instance)}
+end
+
+@native function player_of(part)
+	local at = part.Parent
+
+	while true do
+		local here = at
+
+		if here ~= nil then
+			local body = here
+
+			if not body:IsA("Model") then
+				body = nil
+			end
+
+			if body ~= nil then
+				local player = Players:GetPlayerFromCharacter(body)
+
+				if player ~= nil then
+					return player
+				end
+			end
+
+			at = here.Parent
+		else
+			break
+		end
+	end
+
+	return nil
+end
+
+@native local function players_near(at: vector, reach: number, except: {any})
+	local near: {any} = {}
+
+	for _, player in Players:GetPlayers() do
+		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+		if body == nil then
+			continue
+		end
+
+		if rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) <= reach and not (table.find(except, player) ~= nil) then
+			table.insert(near, player)
+		end
+	end
+
+	local function _38(a, b)
+		return distance(a, at) < distance(b, at)
+	end
+
+	rivet_sort(near, _38)
+	return near
+end
+
+function distance(player, at: vector)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return math.huge
+	end
+
+	return vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at)
 end
 
 local function start_gardener(open: {any}, garden)
@@ -1661,11 +2075,11 @@ local function start_gardener(open: {any}, garden)
 	body.Name = "Gardener"
 	body.Size = Vector3.new(3, 7, 3)
 
-	local function _36()
+	local function _39()
 		body.CFrame = CFrame.new(spot_of(at, 3.5))
 	end
 
-	rivet_follow(body, _36, at_shows)
+	rivet_follow(body, _39, at_shows)
 	body.Color = PANEL
 	body.Material = Enum.Material.Fabric
 	body.Anchored = true
@@ -1673,11 +2087,11 @@ local function start_gardener(open: {any}, garden)
 
 	do
 		do
-			local _37 = Instance.new("PointLight")
-			_37.Color = LANTERN
-			_37.Range = 20
-			_37.Brightness = 3
-			_37.Parent = body
+			local _40 = Instance.new("PointLight")
+			_40.Color = LANTERN
+			_40.Range = 20
+			_40.Brightness = 3
+			_40.Parent = body
 		end
 
 		local billboardgui = Instance.new("BillboardGui")
@@ -1687,15 +2101,15 @@ local function start_gardener(open: {any}, garden)
 
 		do
 			do
-				local _38 = Instance.new("TextLabel")
-				_38.Text = "The Gardener"
-				_38.Size = UDim2.new(1, 0, 1, 0)
-				_38.BackgroundTransparency = 1
-				_38.TextColor3 = LANTERN
-				_38.TextStrokeTransparency = 0.3
-				_38.TextScaled = true
-				_38.Font = Enum.Font.BuilderSansBold
-				_38.Parent = billboardgui
+				local _41 = Instance.new("TextLabel")
+				_41.Text = "The Gardener"
+				_41.Size = UDim2.new(1, 0, 1, 0)
+				_41.BackgroundTransparency = 1
+				_41.TextColor3 = LANTERN
+				_41.TextStrokeTransparency = 0.3
+				_41.TextScaled = true
+				_41.Font = Enum.Font.BuilderSansBold
+				_41.Parent = billboardgui
 			end
 		end
 
@@ -1704,7 +2118,7 @@ local function start_gardener(open: {any}, garden)
 
 	body.Parent = garden
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:41", @native function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:42", @native function()
 		while true do
 			local way: {any} = route(grid, open, at, hunted(open, body.Position) or {x = 7, y = 8})
 
@@ -1777,7 +2191,7 @@ end
 end
 
 @native function catch_near(at: vector)
-	for _, player in Players:GetPlayers() do
+	for _, player in players_near(at, 5, {}) do
 		local keeper: {any} = Keeper.saves[player]
 
 		if keeper == nil then
@@ -1790,10 +2204,9 @@ end
 			continue
 		end
 
-		local root = rivet_child_sure(character, "HumanoidRootPart")
 		local keeper_jar_: number = keeper.jar
 
-		if keeper_jar_ > 0 and vector.magnitude(root.Position - at) < 5 then
+		if keeper_jar_ > 0 then
 			remote_tell:FireClient(player, `The gardener caught you: your {keeper_jar_} fireflies flew off`)
 			keeper.jar = 0
 			rivet_dirty(Keeper, keeper)

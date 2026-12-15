@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1284 161 1294 6 1295 8 1296 9 1297 10 1298 11 1299 12 1300 13 1302 244 1303 245 1304 244 1306 259 1307 260 1310 261 1313 264 1314 265 1317 268 1319 270 1320 271 1323 274 1324 271 1326 319 1327 320 1329 322 1330 323 1332 324 1333 325 1335 327 1336 328 1337 329 1343 322 1344 357 1355 360 1356 361 1360 362 1361 361 1362 363 1363 361 1364 364 1365 361 1367 365 1368 361 1370 366 1371 361 1372 360 1374 770 1375 771 1376 770 1378 774 1379 775 1380 774 1382 778 1383 779 1384 780 1385 781 1389 785 1390 781 1392 788 1393 789 1394 790 1395 791 1399 795 1400 791 1402 798 1403 799 1404 798 1406 810 1407 811 1408 812 1411 815 1412 816 1415 819 1416 816 1418 822 1419 823 1420 822 1422 831 1424 832 1425 833 1431 835 1436 836 1439 837 1444 838 1445 839 1446 840 1447 841 1448 842 1449 843 1450 844 1451 845 1452 836 1455 848 1456 849 1457 850 1458 851 1459 852 1461 853 1462 854 1468 856 1471 857 1476 858 1477 859 1478 860 1480 861 1485 862 1486 863 1487 856 1490 866 1493 867 1498 868 1499 869 1500 870 1501 871 1502 872 1503 866 1507 848 1508 876 1510 877 1516 878 1521 879 1522 880 1524 881 1533 882 1534 883 1535 884 1536 885 1538 886 1539 887 1546 876 1548 890 1549 891 1552 894 1553 895 1555 896 1560 897 1561 898 1562 899 1563 900 1564 901 1565 902 1567 903 1568 904 1575 894 1577 907 1578 908 1581 911 1583 912 1588 913 1589 914 1590 915 1591 916 1593 917 1594 918 1600 919 1606 921 1608 922 1609 923 1610 924 1611 925 1612 926 1613 927 1614 921 1617 930 1619 931 1621 932 1622 933 1623 934 1624 935 1625 936 1626 931 1639 911 1641 941 1643 942 1644 943 1645 944 1646 945 1647 946 1648 947 1649 948 1650 941 1653 951 1655 952 1661 953 1666 954 1667 955 1668 956 1669 957 1670 958 1671 959 1673 960 1674 961 1681 951 1684 835 1686 965 1687 966 1688 967 1696 0", {"look.rivet", 0, "courtyard.rivet", 13, "keeper.rivet", 159, "rules.rivet", 171, "rivet/note.rivet", 318, "round.rivet", 332, "screen.rivet", 763, "main.rivet", 970}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1284 161 1294 6 1295 8 1296 9 1297 10 1298 11 1299 12 1300 13 1302 244 1303 245 1304 244 1306 259 1307 260 1310 261 1313 264 1314 265 1317 268 1319 270 1320 271 1323 274 1324 271 1326 319 1327 320 1329 322 1330 323 1332 324 1333 325 1335 327 1336 328 1337 329 1343 322 1344 357 1355 360 1356 361 1360 362 1361 361 1362 363 1363 361 1364 364 1365 361 1367 365 1368 361 1370 366 1371 361 1372 360 1374 748 1375 749 1376 748 1378 752 1379 753 1380 752 1382 756 1383 757 1384 756 1386 760 1387 761 1388 760 1390 764 1391 765 1392 764 1394 776 1395 777 1396 778 1399 781 1400 782 1403 785 1404 782 1406 788 1407 789 1408 788 1410 797 1412 798 1413 799 1419 801 1424 802 1427 803 1432 804 1433 805 1434 806 1435 807 1436 808 1437 809 1438 810 1439 811 1440 802 1443 814 1444 815 1445 816 1446 817 1447 818 1449 819 1450 820 1456 822 1459 823 1464 824 1465 825 1466 826 1468 827 1473 828 1474 829 1475 822 1478 832 1481 833 1486 834 1487 835 1488 836 1489 837 1490 838 1491 832 1495 814 1496 842 1498 843 1504 844 1509 845 1510 846 1512 847 1521 848 1522 849 1523 850 1524 851 1526 852 1527 853 1534 842 1536 856 1537 857 1540 860 1541 861 1543 862 1548 863 1549 864 1550 865 1551 866 1552 867 1553 868 1555 869 1556 870 1563 860 1565 873 1566 874 1569 877 1571 878 1576 879 1577 880 1578 881 1579 882 1581 883 1582 884 1588 885 1594 887 1596 888 1597 889 1598 890 1599 891 1600 892 1601 893 1602 887 1605 896 1607 897 1609 898 1610 899 1611 900 1612 901 1613 902 1614 897 1627 877 1629 907 1631 908 1632 909 1633 910 1634 911 1635 912 1636 913 1637 914 1638 907 1641 917 1643 918 1649 919 1654 920 1655 921 1656 922 1657 923 1658 924 1659 925 1661 926 1662 927 1669 917 1672 801 1674 931 1675 932 1676 933 1684 0", {"look.rivet", 0, "courtyard.rivet", 13, "keeper.rivet", 159, "rules.rivet", 171, "rivet/note.rivet", 318, "round.rivet", 332, "screen.rivet", 741, "main.rivet", 936}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1371,7 +1371,7 @@ local function headline()
 	end
 end
 
-@native local function me()
+local function me()
 	return (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).DisplayName
 end
 
@@ -1379,24 +1379,12 @@ local function holding()
 	return round.stage == Stage_Burning and round.holder == me()
 end
 
-@native local function playing()
-	for _, name: string in round.playing do
-		if name == me() then
-			return true
-		end
-	end
-
-	return false
+local function playing()
+	return table.find(round.playing, me()) ~= nil
 end
 
-@native local function waiting()
-	for _, name: string in round.ready do
-		if name == me() then
-			return true
-		end
-	end
-
-	return false
+local function waiting()
+	return table.find(round.ready, me()) ~= nil
 end
 
 local function banner_color()
@@ -1422,7 +1410,7 @@ end
 do
 	local function _3()
 		local me_ = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me_, "PlayerGui", "PlayerGui", "screen.rivet:70")
+		local gui = rivet_wait_kids(me_, "PlayerGui", "PlayerGui", "screen.rivet:58")
 
 		if gui == nil then
 			return
@@ -1511,13 +1499,13 @@ do
 				play.Text = play_text()
 			end
 
-			rivet_follow(play, _12, rivet_shows[2], rivet_shows[9], rivet_shows[12])
+			rivet_follow(play, _12, rivet_shows[2], rivet_shows[9])
 
 			local function _13()
 				play.Visible = not playing()
 			end
 
-			rivet_follow(play, _13, rivet_shows[2], rivet_shows[8], rivet_shows[12])
+			rivet_follow(play, _13, rivet_shows[2], rivet_shows[8])
 			play.Position = UDim2.new(0.5, -80, 0, 118)
 			play.Size = UDim2.new(0, 160, 0, 44)
 
@@ -1529,7 +1517,7 @@ do
 				end
 			end
 
-			rivet_follow(play, _14, rivet_shows[2], rivet_shows[9], rivet_shows[12])
+			rivet_follow(play, _14, rivet_shows[2], rivet_shows[9])
 			play.BackgroundTransparency = 0.1
 			play.TextColor3 = LIGHT
 			play.TextScaled = true
@@ -1545,7 +1533,7 @@ do
 
 			play.Parent = screengui
 
-			play.Activated:Connect(rivet_thread("`on` at screen.rivet:127", function()
+			play.Activated:Connect(rivet_thread("`on` at screen.rivet:115", function()
 				remote_ready:FireServer()
 			end, true))
 
@@ -1574,7 +1562,7 @@ do
 
 			hand_on.Parent = screengui
 
-			hand_on.Activated:Connect(rivet_thread("`on` at screen.rivet:144", function()
+			hand_on.Activated:Connect(rivet_thread("`on` at screen.rivet:132", function()
 				remote_pass:FireServer()
 			end, true))
 
@@ -1683,7 +1671,7 @@ do
 
 		screengui.Parent = gui
 
-		input_Hands_actions.pass.Pressed:Connect(rivet_thread("`on` at screen.rivet:202", function()
+		input_Hands_actions.pass.Pressed:Connect(rivet_thread("`on` at screen.rivet:190", function()
 			if holding() then
 				remote_pass:FireServer()
 			end

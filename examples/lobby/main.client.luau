@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 488 1 489 2 491 4 492 5 494 6 495 7 497 9 498 10 499 11 505 4 506 48 515 263 516 264 529 265 532 263 534 269 536 270 537 271 543 273 548 274 550 275 551 276 552 277 553 278 555 279 560 274 563 282 565 283 566 284 567 285 568 286 569 287 570 288 572 289 577 282 581 273 587 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 488 1 489 2 491 4 492 5 494 6 495 7 497 9 498 10 499 11 505 4 506 48 515 249 516 250 529 251 532 249 534 255 536 256 537 257 543 259 548 260 550 261 551 262 552 263 553 264 555 265 560 260 563 268 565 269 566 270 567 271 568 272 569 273 570 274 572 275 577 268 581 259 587 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -512,7 +512,7 @@ end
 
 remote_synced_status.OnClientEvent:Connect(rivet_thread("remote `synced_status`", synced_status, true))
 
-@native local function knocked(push: vector)
+local function knocked(push: vector)
 	local root
 	local it = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
@@ -534,7 +534,7 @@ remote_knocked.OnClientEvent:Connect(rivet_thread("remote `knocked`", knocked, t
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:257")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:243")
 
 		if gui == nil then
 			return

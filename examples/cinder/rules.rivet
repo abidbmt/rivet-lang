@@ -22,6 +22,15 @@ pub enum Pass {
     Nobody
     TooFar(name: string, studs: int)
     OnlyBack(name: string)
+
+    fn text(self) -> string {
+        match self {
+            To(name) => "To {name}"
+            Nobody => "Nobody else is in the ring"
+            TooFar(name, studs) => "Nobody within {REACH} studs: {name} is {studs} away"
+            OnlyBack(name) => "Only {name} is in reach, and {name} just handed it to you"
+        }
+    }
 }
 
 -- The nearest player in reach takes it, but never the one who just handed it over.
@@ -54,15 +63,6 @@ pub fn pass_to(near: [Near], gave: string?) -> Pass {
 
     let nearest = best ?? back ?? return Pass.Nobody
     Pass.TooFar(name: nearest.name, studs: math.round(nearest.studs))
-}
-
-pub fn pass_text(pass: Pass) -> string {
-    match pass {
-        To(name) => "To {name}"
-        Nobody => "Nobody else is in the ring"
-        TooFar(name, studs) => "Nobody within {REACH} studs: {name} is {studs} away"
-        OnlyBack(name) => "Only {name} is in reach, and {name} just handed it to you"
-    }
 }
 
 -- How long a fuse burns, from a roll of 1 to 100.
@@ -105,21 +105,21 @@ pub fn names_of(names: [string]) -> string {
 
 test("a pass goes to the nearest player in reach") {
     let near = [Near(name: "Bo", studs: 9), Near(name: "Cy", studs: 4.5), Near(name: "Di", studs: 30)]
-    expect(pass_text(pass_to(near, nil)) == "To Cy")
-    expect(pass_text(pass_to([Near(name: "Bo", studs: 12)], nil)) == "To Bo")
+    expect(pass_to(near, nil).text() == "To Cy")
+    expect(pass_to([Near(name: "Bo", studs: 12)], nil).text() == "To Bo")
 }
 
 test("a pass never goes straight back") {
     let near = [Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 7)]
-    expect(pass_text(pass_to(near, "Ana")) == "To Cy")
-    expect(pass_text(pass_to([Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 40)], "Ana")) == "Only Ana is in reach, and Ana just handed it to you")
-    expect(pass_text(pass_to([Near(name: "Ana", studs: 2)], "Ana")) == "Only Ana is in reach, and Ana just handed it to you")
+    expect(pass_to(near, "Ana").text() == "To Cy")
+    expect(pass_to([Near(name: "Ana", studs: 2), Near(name: "Cy", studs: 40)], "Ana").text() == "Only Ana is in reach, and Ana just handed it to you")
+    expect(pass_to([Near(name: "Ana", studs: 2)], "Ana").text() == "Only Ana is in reach, and Ana just handed it to you")
 }
 
 test("a pass with nobody in reach says who is nearest") {
-    expect(pass_text(pass_to([Near(name: "Bo", studs: 19.6), Near(name: "Cy", studs: 25)], nil)) == "Nobody within 12 studs: Bo is 20 away")
-    expect(pass_text(pass_to([Near(name: "Ana", studs: 30)], "Ana")) == "Nobody within 12 studs: Ana is 30 away")
-    expect(pass_text(pass_to([], nil)) == "Nobody else is in the ring")
+    expect(pass_to([Near(name: "Bo", studs: 19.6), Near(name: "Cy", studs: 25)], nil).text() == "Nobody within 12 studs: Bo is 20 away")
+    expect(pass_to([Near(name: "Ana", studs: 30)], "Ana").text() == "Nobody within 12 studs: Ana is 30 away")
+    expect(pass_to([], nil).text() == "Nobody else is in the ring")
 }
 
 test("a fuse burns 8 to 14 seconds") {

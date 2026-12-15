@@ -1,0 +1,93 @@
+== on Roblox, a Luau execution task per library and run, the median of its runs on one server speed
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 9.77 us
+time | nothing | setup, once | 8 us
+server | nothing | runs on the faster servers | 8 of 10
+server | nothing | the slower servers' times over the faster's | 1.10
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 45.40 us
+time | Roblox's camera | setup, once | 1400 us
+server | Roblox's camera | runs on the faster servers | 8 of 10
+server | Roblox's camera | the slower servers' times over the faster's | 1.11
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 48.02 us
+time | Roblox's camera, shift lock | setup, once | 1752 us
+server | Roblox's camera, shift lock | runs on the faster servers | 8 of 10
+server | Roblox's camera, shift lock | the slower servers' times over the faster's | 0.99
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 52.06 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1258 us
+server | by hand, shift lock on Roblox's camera | runs on the faster servers | 10 of 10
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 62.91 us
+time | ShiftUnlocked | setup, once | 1742 us
+server | ShiftUnlocked | runs on the faster servers | 7 of 10
+server | ShiftUnlocked | the slower servers' times over the faster's | 1.11
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 23.72 us
+time | cmove | setup, once | 1582 us
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.02 studs left of the middle, mouse Default
+server | cmove | runs on the faster servers | 5 of 10
+server | cmove | the slower servers' times over the faster's | 1.02
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 31.13 us
+time | Roblox's camera, first person | setup, once | 1309 us
+server | Roblox's camera, first person | runs on the faster servers | 9 of 10
+server | Roblox's camera, first person | the slower servers' times over the faster's | 1.03
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.4 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.00 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 50.47 us
+time | camera-shaker | setup, once | 1518 us
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.01 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.01 studs left of the middle, mouse Default
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.02 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs left of the middle, mouse Default
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.03 studs left of the middle, mouse Default
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.04 studs left of the middle, mouse Default
+server | camera-shaker | runs on the faster servers | 8 of 10
+server | camera-shaker | the slower servers' times over the faster's | 1.12
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 74.13 us
+time | Nevermore camera stack | setup, once | 7924 us
+server | Nevermore camera stack | runs on the faster servers | 8 of 10
+server | Nevermore camera stack | the slower servers' times over the faster's | 1.18

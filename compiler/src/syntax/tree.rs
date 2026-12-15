@@ -333,6 +333,8 @@ pub enum DeclKind {
     Enum {
         name: Name,
         generics: Vec<Generic>,
+        /// `enum Ore: Priced`: the traits it is.
+        supers: Vec<TypeId>,
         members: Vec<CaseMember>,
     },
     Trait {
@@ -927,11 +929,16 @@ impl Tree {
             DeclKind::Enum {
                 name,
                 generics,
+                supers,
                 members,
             } => {
                 let _ = write!(out, "enum {} ", name.text);
                 self.sx_generics(out, generics);
                 out.push(' ');
+                if !supers.is_empty() {
+                    self.sx_list(out, supers, |t, o, &s| t.sx_type(o, s));
+                    out.push(' ');
+                }
                 self.sx_list(out, members, |t, o, m| match m {
                     CaseMember::Case { name, fields } => {
                         let _ = write!(o, "({} ", name.text);

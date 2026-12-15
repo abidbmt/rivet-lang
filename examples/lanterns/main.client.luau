@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 869 243 879 68 880 69 881 70 882 69 883 71 884 69 885 72 886 69 887 73 888 69 889 68 891 77 892 78 893 79 894 78 895 80 896 78 897 81 898 78 899 82 900 78 901 77 903 87 904 88 905 89 906 88 907 90 908 88 909 91 910 88 911 87 913 131 914 132 915 131 917 225 918 226 920 228 921 229 923 230 924 231 926 233 927 234 928 235 934 228 935 272 936 273 937 274 938 275 940 280 941 281 942 282 943 281 944 283 945 281 946 284 947 281 948 285 949 281 950 280 952 586 953 587 955 589 956 590 957 589 958 591 965 592 966 591 967 594 968 591 969 596 970 591 971 589 972 587 974 600 975 601 977 602 982 603 983 604 984 605 986 606 995 607 996 608 997 609 999 610 1000 611 1007 614 1008 615 1013 618 1014 615 1016 621 1018 622 1019 623 1025 625 1030 627 1033 628 1038 629 1039 630 1040 631 1041 632 1042 633 1043 634 1044 635 1045 636 1046 627 1049 639 1051 640 1052 641 1053 642 1054 643 1055 644 1056 645 1057 646 1058 647 1059 639 1062 651 1063 652 1064 653 1065 654 1066 655 1068 656 1069 657 1075 659 1076 660 1077 661 1078 662 1079 663 1080 664 1081 665 1082 666 1083 667 1085 668 1086 669 1093 659 1094 672 1095 673 1096 674 1097 675 1099 676 1108 677 1109 678 1110 679 1112 680 1113 681 1120 672 1122 684 1123 685 1124 686 1127 689 1128 690 1129 691 1130 692 1132 693 1133 694 1134 695 1135 696 1136 697 1139 689 1142 651 1143 701 1145 702 1151 703 1156 704 1157 705 1158 706 1159 707 1160 708 1161 709 1163 710 1164 711 1171 701 1174 625 1180 0", {"rules.rivet", 0, "rivet/note.rivet", 224, "keeper.rivet", 238, "look.rivet", 269, "meadow.rivet", 287, "lanterns.rivet", 393, "screen.rivet", 579, "main.rivet", 714}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 869 243 879 12 880 19 881 20 882 19 883 21 884 19 885 22 886 19 887 23 888 19 889 12 892 28 893 29 894 28 895 30 896 28 897 31 898 28 899 32 900 28 901 12 904 38 905 39 906 38 907 40 908 38 909 41 910 38 911 12 913 131 914 132 915 131 917 225 918 226 920 228 921 229 923 230 924 231 926 233 927 234 928 235 934 228 935 272 936 273 937 274 938 275 940 280 941 281 942 282 943 281 944 283 945 281 946 284 947 281 948 285 949 281 950 280 952 607 953 608 955 610 956 611 957 610 958 612 965 613 966 612 967 615 968 612 969 617 970 612 971 610 972 608 974 621 975 622 977 623 982 624 983 625 984 626 986 627 995 628 996 629 997 630 999 631 1000 632 1007 635 1008 636 1013 639 1014 636 1016 642 1018 643 1019 644 1025 646 1030 648 1033 649 1038 650 1039 651 1040 652 1041 653 1042 654 1043 655 1044 656 1045 657 1046 648 1049 660 1051 661 1052 662 1053 663 1054 664 1055 665 1056 666 1057 667 1058 668 1059 660 1062 672 1063 673 1064 674 1065 675 1066 676 1068 677 1069 678 1075 680 1076 681 1077 682 1078 683 1079 684 1080 685 1081 686 1082 687 1083 688 1085 689 1086 690 1093 680 1094 693 1095 694 1096 695 1097 696 1099 697 1108 698 1109 699 1110 700 1112 701 1113 702 1120 693 1122 705 1123 706 1124 707 1127 710 1128 711 1129 712 1130 713 1132 714 1133 715 1134 716 1135 717 1136 718 1139 710 1142 672 1143 722 1145 723 1151 724 1156 725 1157 726 1158 727 1159 728 1160 729 1161 730 1163 731 1164 732 1171 722 1174 646 1180 0", {"rules.rivet", 0, "rivet/note.rivet", 224, "keeper.rivet", 238, "look.rivet", 269, "meadow.rivet", 287, "lanterns.rivet", 414, "screen.rivet", 600, "main.rivet", 735}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -876,34 +876,34 @@ end, {
 	{"released", "int", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
-local function hue_name(hue: number)
-	if hue == 0 then
+local function Hue_name(self: number)
+	if self == 0 then
 		return "Gold"
-	elseif hue == 1 then
+	elseif self == 1 then
 		return "Rose"
-	elseif hue == 2 then
+	elseif self == 2 then
 		return "Jade"
 	else
 		return "Sky"
 	end
 end
 
-local function hue_price(hue: number)
-	if hue == 0 then
+local function Hue_price(self: number)
+	if self == 0 then
 		return 0
-	elseif hue == 1 then
+	elseif self == 1 then
 		return 20
-	elseif hue == 2 then
+	elseif self == 2 then
 		return 40
 	else
 		return 80
 	end
 end
 
-local function hue_needs(hue: number)
-	if hue == 0 or hue == 1 then
+local function Hue_needs(self: number)
+	if self == 0 or self == 1 then
 		return 0
-	elseif hue == 2 then
+	elseif self == 2 then
 		return 2
 	else
 		return 5
@@ -953,7 +953,7 @@ local function hue_text(hue: number)
 	local keeper: {any} = Keeper.record
 
 	if keeper.hue == hue then
-		return `{hue_name(hue)} *`
+		return `{Hue_name(hue)} *`
 	else
 		local _1 = keeper.hues[hue]
 
@@ -962,11 +962,11 @@ local function hue_text(hue: number)
 		end
 
 		if _1 then
-			return hue_name(hue)
-		elseif keeper.released < hue_needs(hue) then
-			return `{hue_name(hue)}: {hue_needs(hue)} lanterns`
+			return Hue_name(hue)
+		elseif keeper.released < Hue_needs(hue) then
+			return `{Hue_name(hue)}: {Hue_needs(hue)} lanterns`
 		else
-			return `{hue_name(hue)}: {hue_price(hue)}`
+			return `{Hue_name(hue)}: {Hue_price(hue)}`
 		end
 	end
 end

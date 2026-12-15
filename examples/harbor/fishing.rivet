@@ -1,4 +1,4 @@
-use rules.{fishes, Fish, Catch, CAST_REACH, in_water, chance, weigh, worth, fish_name, bucket_size, bite_wait, bite_window, pick}
+use rules.{fishes, Fish, Catch, CAST_REACH, in_water, weigh, worth, bucket_size, bite_wait, bite_window, pick}
 use look.{FLOAT, BITE, fish_color}
 use angler.{Angler}
 use market.{Caster}
@@ -88,7 +88,7 @@ fn reel(player: Player, angler: Angler, line: Line) {
         return
     }
 
-    let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
+    let fish = pick(fishes(), |f| f.chance(angler.rod), math.random()) ?? .Sardine
     let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
     angler.bucket.push(caught)
     angler.caught[fish] = (angler.caught[fish] ?? 0) + 1
@@ -99,7 +99,7 @@ fn reel(player: Player, angler: Angler, line: Line) {
         angler.record = caught
     }
 
-    tell(player, "A {caught.weight} kg {fish_name(fish)}!")
+    tell(player, "A {caught.weight} kg {fish.name()}!")
     splash(line.float.Position, fish)
 }
 

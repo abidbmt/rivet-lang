@@ -1,4 +1,4 @@
-use rules.{Side, KILL_COINS, SHIELD_REACH, other, beacon_damage}
+use rules.{Side, KILL_COINS, SHIELD_REACH, beacon_damage}
 use rivet.note.{tell}
 use rivet.hits.{players_near}
 use fighter.{Fighter}
@@ -59,7 +59,7 @@ pub fn shielded(at: Vector3, side: Side) -> bool {
     for player in players_near(at, SHIELD_REACH) {
         let soldier = Soldier.of(player) ?? continue
 
-        if soldier.side == other(side) and soldier.shield >= now {
+        if soldier.side == side.other() and soldier.shield >= now {
             return true
         }
     }

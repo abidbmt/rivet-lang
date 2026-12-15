@@ -1,0 +1,13 @@
+probe | Roblox | 0.751.0.7511587
+probe | workspace.CurrentCamera | Workspace.Camera, CFrame set to 1, 2, 3
+probe | UserSettings().GameSettings, read | RotationType MovementRelative, ControlMode Classic, IsUserFeatureEnabled("UserFixStuckShiftLock") true
+probe | UserSettings().GameSettings.ControlMode, set | error: std::exception
+probe | UserSettings():GetService("UserGameSettings").ControlMode, set | error: std::exception
+probe | StarterPlayer.AvatarJointUpgrade, read | error: The current thread cannot read 'AvatarJointUpgrade' (lacking capability RobloxScript)
+probe | StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | RunService:BindToRenderStep | bound
+probe | RunService.RenderStepped | error: RenderStepped event can only be used from local scripts
+probe | a default R15 character's joints | 14 BallSocketConstraint, 15 AnimationConstraint
+probe | its LeftShoulder's Part0, set | error: Unable to assign property Part0. Property is read only
+probe | a new Motor6D's Part0, set | set
+probe | its Animate's moves | 20 StringValues: cheer, climb, dance, dance2, dance3, fall, idle, jump, laugh, mood, point, run, sit, swim, swimidle, toollunge, toolnone, toolslash, walk, wave

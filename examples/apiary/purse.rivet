@@ -1,4 +1,4 @@
-use rules.{share, reward, describe}
+use rules.{share}
 use board.{row_of}
 use events.{honey_made, quest_done}
 use rivet.note.{tell}
@@ -21,6 +21,6 @@ on honey_made |jars, shares| {
 
 on quest_done |player, quest| {
     let row = row_of(player) ?? return
-    row.coins += reward(quest)
-    tell(player, "{describe(quest)}: +{reward(quest)} coins")
+    row.coins += quest.reward()
+    tell(player, "{quest.describe()}: +{quest.reward()} coins")
 }

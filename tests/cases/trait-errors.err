@@ -36,7 +36,7 @@ trait-errors.rivet:50:10: error: T has no field `name`
 trait-errors.rivet:53:9: error: `cheapest` takes a `T` that is `Priced`, and int is not
   53 | let a = cheapest([1, 2])
      |         ^^^^^^^^^^^^^^^^
-    help: a struct is `Priced` when it says so: `struct Item: Priced`
+    help: a struct or an enum is `Priced` when it says so: `struct Item: Priced`
 trait-errors.rivet:54:8: error: `Priced` is a trait, not a type
   54 | let x: Priced = Pair(a: 1)
      |        ^^^^^^

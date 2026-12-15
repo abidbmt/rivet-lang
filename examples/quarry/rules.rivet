@@ -7,6 +7,41 @@ pub enum Ore {
     Silver
     Gold
     Crystal
+
+    fn name(self) -> string {
+        match self {
+            Stone => "Stone"
+            Copper => "Copper"
+            Iron => "Iron"
+            Silver => "Silver"
+            Gold => "Gold"
+            Crystal => "Crystal"
+        }
+    }
+
+    -- What one piece of ore sells for at a cart that pays the usual price.
+    fn worth(self) -> int {
+        match self {
+            Stone => 1
+            Copper => 3
+            Iron => 7
+            Silver => 15
+            Gold => 32
+            Crystal => 80
+        }
+    }
+
+    -- How many strikes of the first pick break a rock of this ore.
+    fn toughness(self) -> int {
+        match self {
+            Stone => 3
+            Copper => 5
+            Iron => 8
+            Silver => 12
+            Gold => 18
+            Crystal => 30
+        }
+    }
 }
 
 pub let MAX_PICK = 5
@@ -17,41 +52,6 @@ pub let TOLL_STEP = 25      -- coins a click puts toward a gate
 -- Every ore, commonest first.
 pub fn ores() -> [Ore] {
     [.Stone, .Copper, .Iron, .Silver, .Gold, .Crystal]
-}
-
-pub fn ore_name(ore: Ore) -> string {
-    match ore {
-        Stone => "Stone"
-        Copper => "Copper"
-        Iron => "Iron"
-        Silver => "Silver"
-        Gold => "Gold"
-        Crystal => "Crystal"
-    }
-}
-
--- What one piece of ore sells for at a cart that pays the usual price.
-pub fn worth(ore: Ore) -> int {
-    match ore {
-        Stone => 1
-        Copper => 3
-        Iron => 7
-        Silver => 15
-        Gold => 32
-        Crystal => 80
-    }
-}
-
--- How many strikes of the first pick break a rock of this ore.
-pub fn toughness(ore: Ore) -> int {
-    match ore {
-        Stone => 3
-        Copper => 5
-        Iron => 8
-        Silver => 12
-        Gold => 18
-        Crystal => 30
-    }
 }
 
 -- How much a strike takes off a rock.
@@ -118,7 +118,7 @@ pub fn sale(bag: [Ore: int], rate: int) -> int {
     var coins = 0
 
     for ore in ores() {
-        coins += (bag[ore] ?? 0) * worth(ore)
+        coins += (bag[ore] ?? 0) * ore.worth()
     }
 
     coins * rate // 100

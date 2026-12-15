@@ -128,7 +128,7 @@ field: NAME COLON type
 method: decl_fn | attrs decl_fn ;
 decl_fn: fn_decl | mods fn_decl ;
 
-enum_decl: ENUM NAME generics_opt LBRACE cases_opt RBRACE ;
+enum_decl: ENUM NAME generics_opt supers_opt LBRACE cases_opt RBRACE ;
 cases_opt: %empty | cases | cases sep ;
 cases: case | cases sep case ;
 case: NAME

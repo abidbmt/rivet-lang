@@ -83,8 +83,10 @@ local function rivet_bench_signal()
 				table.remove(handlers, i)
 			end
 		end
+		connection.disconnect = connection.Disconnect -- Roblox's old lower-case names, which its own scripts still use
 		return connection
 	end
+	signal.connect = signal.Connect
 	function signal.Once(self, f)
 		local connection
 		connection = self:Connect(function(...)
@@ -119,6 +121,14 @@ local rivet_bench_players = {
 }
 function rivet_bench_players.GetPlayers()
 	return table.clone(rivet_bench_players_list)
+end
+function rivet_bench_players.GetPlayerFromCharacter(_, character)
+	for _, player in rivet_bench_players_list do
+		if player.Character == character then
+			return player
+		end
+	end
+	return nil
 end
 
 local rivet_bench_player_meta = { __type = "Instance" }
@@ -194,7 +204,12 @@ local rivet_bench_object_meta = {
 }
 rivet_bench_remote_meta = rivet_bench_object_meta
 
+-- A Folder is the stand-in's, to hold remotes, unless the bench asks for Roblox's own
+-- (rivet_bench.real_folders), for a library that parents real Instances to its folder.
 local function rivet_bench_new(class: string)
+	if class == "Folder" and rivet_bench.real_folders then
+		return rivet_bench_roblox_instance.new(class)
+	end
 	if class ~= "RemoteEvent" and class ~= "UnreliableRemoteEvent" and class ~= "RemoteFunction" and class ~= "Folder" then
 		return rivet_bench_roblox_instance.new(class)
 	end

@@ -1,4 +1,4 @@
-use rules.{Find, BEST, find_name, worth, price, title}
+use rules.{Find, BEST, price, title}
 use rivet.note.{tell}
 
 -- What a player keeps between visits.
@@ -23,10 +23,10 @@ pub player struct Digger {
 pub fn keep(player: Player, find: Find) {
     let comber = Comber.of(player) ?? return
     let was = title(comber.found)
-    comber.coins += worth(find)
+    comber.coins += find.worth()
     comber.found += 1
     comber.finds[find] = (comber.finds[find] ?? 0) + 1
-    tell(player, "{find_name(find)}! +{worth(find)} coins")
+    tell(player, "{find.name()}! +{find.worth()} coins")
 
     if title(comber.found) != was {
         tell(player, "You are now a {title(comber.found)}")
