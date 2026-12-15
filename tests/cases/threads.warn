@@ -1,0 +1,8 @@
+threads.rivet:49:18: warning: no client calls the server remote `wave`
+  49 | server remote fn wave(player: Player, times: int) {
+     |                  ^^^^
+    help: call it from a client, or remove it
+threads.rivet:57:18: warning: no client calls the server remote `crunch`
+  57 | server remote fn crunch(player: Player, count: int) {
+     |                  ^^^^^^
+    help: call it from a client, or remove it

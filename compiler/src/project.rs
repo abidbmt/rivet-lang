@@ -104,6 +104,9 @@ pub struct Built {
     pub layout: Layout,
     /// The build folder's files that changed, by their path in it.
     pub changed: Vec<String>,
+    /// The program's warnings, as the `rivet` command prints them. They
+    /// never stop a build.
+    pub warnings: String,
 }
 
 /// A project's files as one source, in the order they run: each file after
@@ -479,6 +482,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    let warnings = crate::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
 
     let scripts = vec![
@@ -553,12 +557,17 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         build,
         layout,
         changed,
+        warnings,
     })
 }
 
 /// The folder in `build/` where `rivet publish` keeps each uploaded
 /// version's line maps; a build leaves it alone.
 pub const PUBLISHED: &str = "published";
+
+/// What `rivet place` makes at the top of the build folder, which a build
+/// leaves where it is: the owner may have it open in Studio.
+pub const PLACE_FILES: [&str; 3] = ["place.rbxl", "place.rbx", "rivet.rbxm"];
 
 /// Makes `folder` hold exactly `files`: each written only when its text
 /// changed, and anything else in the folder removed. Gives the paths that
@@ -594,7 +603,12 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
                 } else {
                     empty = false;
                 }
-            } else if keep.contains(&path) {
+            } else if keep.contains(&path)
+                || (at == root
+                    && path
+                        .file_name()
+                        .is_some_and(|n| PLACE_FILES.iter().any(|f| n == *f)))
+            {
                 empty = false;
             } else {
                 std::fs::remove_file(&path)?;
@@ -613,6 +627,8 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
 pub struct Outputs {
     pub place: PathBuf,
     pub model: PathBuf,
+    /// The program's warnings, as [`Built`] has them.
+    pub warnings: String,
 }
 
 /// A Rivet folder of scripts, and its `Packages`, as instances.
@@ -887,8 +903,9 @@ pub fn place(
 ) -> Result<Outputs, String> {
     let built = build(dir, level)?;
     let mut outputs = Outputs {
-        place: built.build.join("place.rbxl"),
-        model: built.build.join("rivet.rbxm"),
+        place: built.build.join(PLACE_FILES[0]),
+        model: built.build.join(PLACE_FILES[2]),
+        warnings: built.warnings.clone(),
     };
     let mut model = Dom::default();
     folder(
@@ -933,7 +950,7 @@ pub fn place(
             }
             None => archive::Archive::new(place),
         };
-        outputs.place = built.build.join("place.rbx");
+        outputs.place = built.build.join(PLACE_FILES[1]);
         write(&outputs.place, &wrapped.write()?)?;
     } else {
         write(&outputs.place, &place)?;

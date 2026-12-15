@@ -1,4 +1,4 @@
-use rules.{SIZE, MIDDLE, Cell, inside, is_open, spot_of, cell_of, grid_of, route}
+use rules.{MIDDLE, Cell, inside, is_open, spot_of, cell_of, grid_of, route}
 use look.{PANEL, LANTERN}
 use keeper.{Keeper}
 use rivet.note.{tell}

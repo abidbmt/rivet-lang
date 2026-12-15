@@ -1,0 +1,8 @@
+roblox-forms.rivet:13:5: warning: `same` is never read
+  13 | let same = base as? BasePart
+     |     ^^^^
+    help: remove it
+roblox-forms.rivet:15:5: warning: `model` is never read
+  15 | let model = found as? Model
+     |     ^^^^^
+    help: remove it

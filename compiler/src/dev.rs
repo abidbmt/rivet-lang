@@ -63,7 +63,8 @@ pub fn step(dir: &Path, level: Level, luau: &Path) -> String {
         .iter()
         .filter(|c| c.starts_with("studio/"))
         .collect();
-    let mut out = format!(
+    let mut out = built.warnings.clone();
+    out.push_str(&format!(
         "built {} in {} ms: {}\n",
         built.layout.name,
         started.elapsed().as_millis(),
@@ -72,7 +73,7 @@ pub fn step(dir: &Path, level: Level, luau: &Path) -> String {
             1 => format!("{} changed", studio[0]),
             n => format!("{n} scripts changed"),
         }
-    );
+    ));
     out.push_str(&tests(dir, level, luau));
     out
 }
@@ -116,7 +117,7 @@ pub fn studio_note(dir: &Path) -> String {
         .unwrap_or_else(|_| dir.to_path_buf())
         .join("build");
     let show = |rel: &str| {
-        let p = build.join(rel);
+        let p = rel.split('/').fold(build.clone(), |p, part| p.join(part));
         // Windows' canonical paths start with \\?\, which Studio's folder
         // picker does not take.
         p.display()
@@ -138,7 +139,7 @@ pub fn studio_note(dir: &Path) -> String {
             show(project::STUDIO_CLIENT)
         ));
     }
-    out.push_str("Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes a place with them.\n");
+    out.push_str("Studio remembers the sync, so this is once per place. No Rivet folder yet? `rivet place` makes build/place.rbxl with them: open it in Studio.\n");
     out
 }
 

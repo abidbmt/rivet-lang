@@ -31,6 +31,8 @@ pub struct Published {
     pub live: bool,
     /// Servers and players a restart moves to the new version, when asked.
     pub restarted: Option<(u64, u64)>,
+    /// The program's warnings, which never stop a publish.
+    pub warnings: String,
 }
 
 /// The folder a publish keeps its line maps in.
@@ -192,6 +194,7 @@ pub fn publish(
         version,
         live,
         restarted,
+        warnings: outputs.warnings,
     })
 }
 

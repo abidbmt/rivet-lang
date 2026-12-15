@@ -1,6 +1,5 @@
 use rules.{Hue}
 
-pub let NIGHT = Color3.fromRGB(16, 20, 38)
 pub let PANEL = Color3.fromRGB(24, 26, 44)
 pub let GOLD = Color3.fromRGB(255, 196, 92)
 pub let LIGHT = Color3.fromRGB(240, 236, 226)

@@ -72,3 +72,9 @@ test("an orb hits for less past its full reach") {
     expect(orb_damage(1, 160) < 13)
     expect(goal_says(.Hitting("the wall", next_swing: 2)) == "hitting the wall in 2")
 }
+
+test("a higher level costs more and fires sooner") {
+    expect(price(4) > price(3))
+    expect(fire_wait(4) < fire_wait(3))
+    expect(fly(Vector3(0, 0, 0), Vector3(2, 0, 0), 3) == Vector3(6, 0, 0))
+}

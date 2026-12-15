@@ -166,7 +166,7 @@ fn light(lantern: Lantern, by: Player) {
 }
 
 -- Every lantern drifts up a little each step, fades near the end, and goes.
-on RunService.Heartbeat |dt| {
+on RunService.Heartbeat {
     let now = os.clock()
 
     for lantern in sky {

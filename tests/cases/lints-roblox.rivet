@@ -1,0 +1,41 @@
+client let note = TextLabel(Text: "")
+
+client remote fn tell(text: string) {
+    note.Text = text
+}
+
+client remote fn shout(text: string) {
+    note.Text = text
+}
+
+server remote fn launch(player: Player, speed: int) {
+    tell(player, "speed {speed}")
+}
+
+server remote fn land(player: Player) {
+    print("landed")
+}
+
+on Players.PlayerAdded |player| {
+    print("joined")
+}
+
+on workspace.ChildAdded |child| {
+    print(child.Name)
+}
+
+let red = Color3.new(255, 0, 0)
+let fine = Color3.new(1, 0.5, 0)
+let hot = Color3(200, 40, 0)
+let part = Part(Color: red, Parent: workspace)
+part.Color = fine
+part.Color = hot
+
+let spot = CFrame.new(1, 2, 3)
+spot.Inverse()
+Vector3.new(1, 2, 3)
+print(spot.X)
+
+client {
+    launch(5)
+}

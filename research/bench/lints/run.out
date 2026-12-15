@@ -1,0 +1,35 @@
+Planted slips: which tool says something on each (x), in slips.luau, or its Rivet in tests/cases
+
+| Slip | luau-analyze 0.750 | selene 0.33.0 | larvae 0.11.0 | lute lint 1.0.1-nightly.20261214 | coconut-crew/lints 9b7c3a2, on lute | instar 45bc679 | Rivet |
+|---|---|---|---|---|---|---|---|
+| unused_use | x | x | x | x | x | x | x |
+| unused | x | x | x | x | x | x | x |
+| unused_param |  | x |  | x |  |  | x |
+| unused_set | x | x | x | x | x | x | x |
+| unused_handler |  | x |  | x |  |  | x |
+| uncalled | x | x | x | x | x | x | x |
+| unreachable |  |  |  |  |  |  | x |
+| same_test | x | x | x | x |  | x | x |
+| dead_arm | x | x | x | x |  | x | x |
+| same_branches |  | x | x |  |  | x | x |
+| fixed_test |  |  | x |  | x | x | x |
+| empty |  | x | x | x |  | x | x |
+| self_set |  |  | x |  |  | x | x |
+| half_swap |  | x | x | x |  | x | x |
+| backward | x |  | x |  |  | x | x |
+| dropped |  | x | x |  |  | x | x |
+| color_range |  | x | x |  |  |  | x |
+| key_twice | x | x | x | x |  | x | x |
+| caught | 8 of 18 | 14 of 18 | 15 of 18 | 11 of 18 | 5 of 18 | 14 of 18 | 18 of 18 |
+
+Speed: the ports' originals, 23 files and 14827 lines, linted; median of five, ms
+
+| Tool | ms |
+|---|---|
+| luau-analyze 0.750 | 298 |
+| selene 0.33.0 | 328 |
+| larvae 0.11.0 | 24 |
+| lute lint 1.0.1-nightly.20261214 | 734 |
+| coconut-crew/lints 9b7c3a2, on lute | 715 |
+| instar 45bc679 | 69 |
+| Rivet, `rivet check` on each of the 7 ports, summed | 74 |

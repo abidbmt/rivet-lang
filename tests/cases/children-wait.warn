@@ -1,0 +1,4 @@
+children-wait.rivet:13:4: warning: `root_of` is never called
+  13 | fn root_of(player: Player) -> Vector3? {
+     |    ^^^^^^^
+    help: remove it

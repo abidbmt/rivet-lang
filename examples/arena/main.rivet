@@ -444,7 +444,7 @@ client {
             TextScaled: true,
         )
 
-        on RunService.RenderStepped |dt| {
+        on RunService.RenderStepped {
             let now = os.clock()
             bar.Text = "{waiting(.Sword, now)}    {waiting(.Fireball, now)}    {waiting(.Heal, now)}"
         }

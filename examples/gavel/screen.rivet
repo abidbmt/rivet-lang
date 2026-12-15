@@ -1,4 +1,4 @@
-use rules.{Curio, curio_name, worth, opening, next_bid, collection_worth, title, rarity}
+use rules.{curio_name, worth, opening, next_bid, collection_worth, title, rarity}
 use look.{PANEL, LIGHT, GOLD, GREEN, DIM, rarity_color, rarity_name}
 use collector.{Collector}
 use rivet.note.{note}

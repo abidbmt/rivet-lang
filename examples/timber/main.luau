@@ -1486,7 +1486,7 @@ input_Net.chop.Pressed:Connect(rivet_thread("`on` at round.rivet:76", function(p
 	end, true)), body)
 end, true))
 
-local function lift(player, cutter: {any}, body, log)
+local function lift(cutter: {any}, body, log)
 	local root = rivet_child_sure(body, "HumanoidRootPart")
 	log.Anchored = false
 	log.CanCollide = false
@@ -1590,7 +1590,7 @@ input_Net.lift.Pressed:Connect(rivet_thread("`on` at round.rivet:155", function(
 			return
 		end
 
-		lift(player, cutter, body, log)
+		lift(cutter, body, log)
 	end
 end, true))
 

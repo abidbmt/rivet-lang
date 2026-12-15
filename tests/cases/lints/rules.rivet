@@ -1,0 +1,6 @@
+pub let REACH = 12
+pub let SPEED = 3
+
+pub fn double(n: int) -> int {
+    n * 2
+}

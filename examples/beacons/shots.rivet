@@ -234,10 +234,6 @@ pub fn step_shots(dt: number) {
     }
 }
 
-pub fn shots_flying() -> int {
-    shots.len()
-}
-
 pub fn clear_shots() {
     for shot in shots {
         landed.push(Landing(id: shot.id, at: shot.at, blast: 0, side: shot.side))

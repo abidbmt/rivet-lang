@@ -1,4 +1,4 @@
-use rules.{Near, Pass, REACH, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to, pass_text}
+use rules.{Near, Pass, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to, pass_text}
 use keeper.{Keeper}
 use rivet.note.{tell}
 use courtyard.{BRAZIER}

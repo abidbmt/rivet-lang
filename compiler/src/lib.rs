@@ -20,6 +20,7 @@ pub mod follow;
 pub mod framework;
 pub mod json;
 pub mod linemap;
+pub mod lints;
 pub mod lists;
 pub mod luau;
 pub mod modules;
@@ -34,6 +35,7 @@ pub mod publish;
 pub mod ranges;
 pub mod roblox;
 pub mod runtime;
+pub mod setup;
 pub mod share;
 pub mod source;
 pub mod standin;
@@ -59,6 +61,9 @@ pub struct Sides {
     pub server: luau::Luau,
     /// Each player's client's module, when any of the file runs there.
     pub client: Option<luau::Luau>,
+    /// What the lints found (`lints.rs`): code that checks, and is likely a
+    /// mistake. The Luau is written all the same.
+    pub warnings: Vec<Diagnostic>,
 }
 
 /// One Rivet file to the Luau of each side.
@@ -87,7 +92,7 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 }
 
 fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    let program = checked(file)?;
+    let (program, warnings) = checked(file)?;
     let program = optimize::optimize(program, level);
     // Where values live: one list per field, enum values in their struct's
     // fields. `-O0` keeps a table each, so the tests compare the two.
@@ -113,7 +118,11 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
         )
     });
     past_limits(std::iter::once(&mut server).chain(client.as_mut()))?;
-    Ok(Sides { server, client })
+    Ok(Sides {
+        server,
+        client,
+        warnings,
+    })
 }
 
 /// Where the Luau written still passes one of Luau's limits, Roblox would
@@ -130,14 +139,26 @@ fn past_limits<'a>(
     Err(past)
 }
 
-/// The typed program.
-fn checked(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
+/// A program's warnings, as `rivet check` lists them: its errors when it
+/// has any, else what the lints found.
+pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
+    roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
+}
+
+/// The typed program, and what the lints found in it. The lints read the
+/// program as the checker gave it, before any optimization level, so every
+/// level gives the same warnings.
+fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let mut program = check::check(&tree, &file.parts)?;
+    let (mut program, diags, names) = check::check_names(&tree, &file.parts, None);
+    if !diags.is_empty() {
+        return Err(diags);
+    }
+    let warnings = lints::lint(&tree, &program, &names, file);
     // How entity structs are kept is chosen before any optimization level,
     // so every level keeps them the same way.
     program.grouped = entities::grouped(&program);
-    Ok(program)
+    Ok((program, warnings))
 }
 
 /// Every test of a program, and the modules that run them: the tests off
@@ -150,6 +171,8 @@ pub struct TestPlan {
     /// The game with its tests on Roblox, with their names in order; `None`
     /// when none runs there.
     pub roblox: Option<(luau::Luau, Vec<String>)>,
+    /// The program's warnings, which never stop its tests.
+    pub warnings: Vec<Diagnostic>,
 }
 
 /// The program's tests, ready to run; `None` when it has none.
@@ -170,7 +193,7 @@ fn plan_tests_now(
     level: Level,
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    let program = checked(file)?;
+    let (program, warnings) = checked(file)?;
     if !program.fns.iter().any(|f| f.test.is_some()) {
         return Ok(None);
     }
@@ -226,6 +249,7 @@ fn plan_tests_now(
         reach,
         off,
         roblox,
+        warnings,
     }))
 }
 

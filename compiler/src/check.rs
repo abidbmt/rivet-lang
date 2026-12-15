@@ -11152,6 +11152,25 @@ impl<'a> Checker<'a> {
         });
         let mut out = Vec::new();
         let (mut kt, mut vt) = (want.map(|w| w.0), want.map(|w| w.1));
+        // A key written twice: the map keeps only the last value.
+        let mut written: Vec<String> = Vec::new();
+        for &(k, _) in entries {
+            let key = self.tree.expr(k);
+            if matches!(
+                key.kind,
+                ExprKind::String(_) | ExprKind::Number(..) | ExprKind::Bool(_) | ExprKind::Case(_)
+            ) {
+                let text = self.tree.sexp_expr(k);
+                if written.contains(&text) {
+                    let shown = crate::syntax::print::print_expr(self.tree, k);
+                    self.diags.push(
+                        Diagnostic::new(key.span, format!("`{shown}` is a key twice in this map"))
+                            .help("a map keeps one value for each key: take one of them out"),
+                    );
+                }
+                written.push(text);
+            }
+        }
         for &(k, v) in entries {
             let ke = self.expr(k, kt);
             let ve = self.expr(v, vt);

@@ -1,5 +1,3 @@
-use rules.{title}
-
 -- What a player keeps between visits.
 pub saved struct Keeper {
     @leaderboard
@@ -11,8 +9,4 @@ pub saved struct Keeper {
     rounds: int = 0
     flares: int = 0     -- cinders that flared in someone else's hands
     singed: int = 0     -- cinders that flared in theirs
-}
-
-pub fn title_of(player: Player) -> string {
-    title(Keeper.of(player)?.wins ?? 0)
 }

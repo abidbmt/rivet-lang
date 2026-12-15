@@ -1,4 +1,4 @@
-use rules.{Side, Weapon, KILL_COINS, SHIELD_REACH, other, beacon_damage}
+use rules.{Side, KILL_COINS, SHIELD_REACH, other, beacon_damage}
 use rivet.note.{tell}
 use fighter.{Fighter}
 use arena.{Beacon, Relay, Soldier, relays_up}
