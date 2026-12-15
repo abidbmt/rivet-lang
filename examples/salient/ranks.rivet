@@ -1,0 +1,44 @@
+use rules.{Deed, Supply, rank_of}
+
+-- What each player keeps between visits: their experience, and what they did to earn it.
+pub saved struct Record {
+    xp: int = 0
+    taken: int = 0
+    downed: int = 0
+    revived: int = 0
+    carried: Supply = 0
+    built: int = 0
+    wins: int = 0
+    matches: int = 0
+
+    @leaderboard("Rank")
+    fn rank(self) -> string {
+        rank_of(self.xp)
+    }
+}
+
+-- What a soldier earned in this match, shown on the board at its end.
+pub player struct Score {
+    @leaderboard("Score")
+    xp: int = 0
+}
+
+-- A deed: experience for this match and for good, and the count it adds to.
+pub fn credit(player: Player, deed: Deed) {
+    let record = Record.of(player) ?? return
+    let earned = deed.xp()
+    record.xp += earned
+
+    if let score = Score.of(player) {
+        score.xp += earned
+    }
+
+    match deed {
+        Took => record.taken += 1
+        Downed => record.downed += 1
+        Revived => record.revived += 1
+        Carried(supply) => record.carried += supply
+        Built => record.built += 1
+        Held | Hit | Bandaged => {}
+    }
+}

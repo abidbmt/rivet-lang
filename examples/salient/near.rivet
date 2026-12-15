@@ -1,0 +1,132 @@
+use army.{Soldier, Seen}
+use rules.{SEEN_KEPT}
+
+-- Who is where, kept each frame in a grid of cells, so "who is near" looks at a few cells, not at
+-- everyone, and where each body was over the last half second, so a shot is judged where its
+-- shooter saw it.
+
+let CELL = 128.0
+let ROW = 64                       -- cells along a side, past the map's edge too
+
+var cells: [int: [Player]] = [:]
+
+fn cell_of(x: number, z: number) -> int {
+    let cx = math.clamp(math.floor(x / CELL) + ROW // 2, 0, ROW - 1)
+    let cz = math.clamp(math.floor(z / CELL) + ROW // 2, 0, ROW - 1)
+    cx * ROW + cz
+}
+
+-- One frame: each body on the field where it is now, in its cell and in its history.
+pub fn track_bodies() {
+    cells.clear()
+    let now = Moment.now()
+
+    for player in Players.playing() {
+        let soldier = Soldier.of(player) ?? continue
+
+        if soldier.life == .Waiting {
+            continue
+        }
+
+        let root = player.Character?.HumanoidRootPart ?? continue
+        let frame = root.CFrame
+        soldier.at = frame.Position
+        remember(soldier, Seen(at: now, frame: frame, down: soldier.life == .Down))
+        let key = cell_of(soldier.at.X, soldier.at.Z)
+
+        if let list = cells[key] {
+            list.push(player)
+        } else {
+            cells[key] = [player]
+        }
+    }
+}
+
+-- Every body on the field within `reach` of `at`, flat, as the grid last saw them.
+pub fn bodies_near(at: Vector3, reach: number) -> [Player] {
+    var found: [Player] = []
+    let low = cell_of(at.X - reach, at.Z - reach)
+    let high = cell_of(at.X + reach, at.Z + reach)
+
+    for cx in low // ROW..high // ROW {
+        for cz in low % ROW..high % ROW {
+            let list = cells[cx * ROW + cz] ?? continue
+
+            for player in list {
+                let soldier = Soldier.of(player) ?? continue
+                let gap = soldier.at - at
+
+                if gap.X * gap.X + gap.Z * gap.Z <= reach * reach {
+                    found.push(player)
+                }
+            }
+        }
+    }
+
+    found
+}
+
+-- Who should be sent what happens at `at`: everyone whose body, or whose wait above the map,
+-- is within `reach`.
+pub fn watchers(at: Vector3, reach: number) -> [Player] {
+    bodies_near(at, reach)
+}
+
+pub fn remember(soldier: Soldier, seen: Seen) {
+    if soldier.seen.len() < SEEN_KEPT {
+        soldier.seen.push(seen)
+    } else {
+        soldier.seen[soldier.seen_next] = seen
+    }
+
+    soldier.seen_next = soldier.seen_next % SEEN_KEPT + 1
+}
+
+-- Where a body was at `when`, between the two frames either side of it; the oldest or newest
+-- kept when it is past them.
+pub fn seen_at(soldier: Soldier, when: Moment) -> Seen? {
+    var before: Seen? = nil
+    var after: Seen? = nil
+
+    for seen in soldier.seen {
+        if seen.at <= when {
+            if let b = before {
+                if b.at < seen.at {
+                    before = seen
+                }
+            } else {
+                before = seen
+            }
+        } else if let a = after {
+            if seen.at < a.at {
+                after = seen
+            }
+        } else {
+            after = seen
+        }
+    }
+
+    let a = before ?? return after
+    let b = after ?? return a
+    let t = (when - a.at) / (b.at - a.at)
+    let near = if t < 0.5 { a } else { b }
+    let from = a.frame.Position
+    let to = b.frame.Position
+    let at = Vector3(math.lerp(from.X, to.X, t), math.lerp(from.Y, to.Y, t), math.lerp(from.Z, to.Z, t))
+    Seen(at: when, frame: near.frame.Rotation + at, down: near.down)
+}
+
+test("a body is seen between the frames either side, and at the ends past them") {
+    let soldier = Soldier.of(await join("Ana"))!
+    soldier.seen.clear()
+    let start = Moment.now()
+
+    for i in 1..40 {
+        remember(soldier, Seen(at: start + i, frame: CFrame(i * 10, 0, 0), down: false))
+    }
+
+    expect(soldier.seen.len() == SEEN_KEPT)
+    expect(math.abs(seen_at(soldier, start + 35.5)!.frame.X - 355) < 1e-6)
+    expect(seen_at(soldier, start + 100)!.frame.X == 400)
+    expect(seen_at(soldier, start)!.frame.X == 110)
+}

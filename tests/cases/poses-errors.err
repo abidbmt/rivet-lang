@@ -1,0 +1,42 @@
+poses-errors.rivet:3:5: error[input]: `right` doesn't say how far it reaches, so the server can't tell a hand from one a client made up
+  3 |     right: CFrame
+    |     ^^^^^
+   help: `@reach(4)`: the studs the hand may be from the head
+poses-errors.rivet:6:5: error[input]: `left` is a `CFrame`, so it is a head or hand the player moves, and says which
+  6 |     left: CFrame
+    |     ^^^^
+   help: `@track(.RightHand)` before it, with `@reach(4)`
+poses-errors.rivet:8:13: error[input]: `.Floor` is where the play area is, not something the player moves
+  8 |     @track(.Floor)
+    |             ^^^^^
+   help: `@track(.Head)`, `@track(.LeftHand)` or `@track(.RightHand)`
+poses-errors.rivet:14:5: error[input]: `head` is a `CFrame`, a head or hand the player moves: no key moves it
+  14 |     @keys(.E, .ButtonA, touch: nil)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `@track(.RightHand)` names the hand; without a headset Rivet puts it where the player aims
+poses-errors.rivet:22:5: error[input]: `@reach` is how many studs a hand may be from the head, or the head from the character's root, a number above 0 written out
+  22 |     @reach(0)
+     |     ^^^^^^^^^
+    help: `@reach(4)`
+poses-errors.rivet:25:5: error[input]: an action has no `@track`
+  25 |     @track(.LeftHand)
+     |     ^^^^^^^^^^^^^^^^^
+    help: `@track` goes before a `CFrame`, a head or hand the player moves; `grab` is pressed or moved by keys
+poses-errors.rivet:29:29: error[input]: `vr:` is a button of a headset's controllers, which report as a gamepad's
+  29 |     @keys(.F, .ButtonB, vr: .Q, touch: nil)
+     |                             ^^
+    help: `vr: .ButtonR1` for a grip, `.ButtonR2` for a trigger, `.ButtonA`, `.Thumbstick2`, or `vr: nil` for none in a headset
+poses-errors.rivet:32:39: error[input]: an action takes one `vr:` button
+  32 |     @keys(.G, .ButtonY, vr: .ButtonA, vr: .ButtonB, touch: nil)
+     |                                       ^^
+poses-errors.rivet:36:15: error[input]: `right` is a `CFrame`: only a `bool` is pressed and released
+  36 | on Body.right.Pressed {
+     |               ^^^^^^^
+    help: `on Body.right.StateChanged` runs on each change
+poses-errors.rivet:46:5: error[input]: `right` tracks `.RightHand` already
+  46 |     other: CFrame
+     |     ^^^^^
+poses-errors.rivet:50:17: error[input]: `Arms.right` is a head or hand, Rivet's own and not an `InputAction`
+  50 |     let right = Arms.right
+     |                 ^^^^^^^^^^
+    help: read where it is with `Arms.right.GetState()` on a client, `Arms.of(player).right` on the server

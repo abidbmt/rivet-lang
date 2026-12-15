@@ -1,0 +1,202 @@
+use profile.{Profile}
+use items.{linear_then_log}
+use zombies.{walkers, hurt_zombie, damage_number}
+
+-- A powerup a zombie drops now and then, which every player has for a while once one picks it
+-- up: Rage doubles their damage, Tank shields them and hurts zombies around them, Bulletstorm
+-- needs no ammo and halves a quarter of what hurts them.
+pub enum Powerup {
+    Nothing -> Rage | Tank | Bulletstorm
+    Rage(ends: Moment) -> Nothing
+    Tank(ends: Moment) -> Nothing
+    Bulletstorm(ends: Moment) -> Nothing
+
+    fn storming(self) -> bool {
+        match self {
+            Bulletstorm(_) => true
+            _ => false
+        }
+    }
+
+    fn color(self) -> Color3 {
+        match self {
+            Nothing => Color3.new(1, 1, 1)
+            Rage(_) => Color3.fromRGB(255, 71, 87)
+            Tank(_) => Color3.fromRGB(85, 128, 247)
+            Bulletstorm(_) => Color3.fromRGB(255, 206, 84)
+        }
+    }
+}
+
+pub synced var powerup = Powerup.Nothing
+
+-- Each player's walk speed, as a share of the usual 16: a gate opening and a powerup add to it.
+pub player struct Pace {
+    speed: number = 1
+}
+
+pub fn quicken(player: Player, by: number, seconds: number) {
+    let pace = Pace.of(player) ?? return
+    pace.speed += by
+    set_speed(player)
+
+    after(seconds) {
+        pace.speed -= by
+        set_speed(player)
+    }
+}
+
+pub fn set_speed(player: Player) {
+    let pace = Pace.of(player) ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 16 * pace.speed
+}
+
+on Players.spawned |player, _, _| {
+    set_speed(player)
+}
+
+let DROP_CHANCE = 0.05
+let DROP_GAP = 90
+let DROP_LIFETIME = 16
+let POWERUP_TIME = 16
+let POWERUP_SPEED = 0.4
+let TANK_RANGE = 25
+let TANK_EVERY = 1
+var last_drop = -math.huge
+
+-- A zombie's death drops a powerup one time in twenty, at most once in a minute and a half.
+pub fn maybe_drop(at: Vector3) {
+    if os.clock() - last_drop <= DROP_GAP or math.random() > DROP_CHANCE {
+        return
+    }
+
+    last_drop = os.clock()
+    let ends = Moment.now()
+    let kinds = [Powerup.Rage(ends), Powerup.Tank(ends), Powerup.Bulletstorm(ends)]
+    let kind = kinds[math.random(kinds.len())]
+
+    -- STAND-IN: the original's powerups are models in its place; this is a glowing block.
+    let drop = Part(
+        Name: "Powerup",
+        Size: Vector3(2, 2, 2),
+        Position: at,
+        Color: kind.color(),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    )
+
+    Buff.add(drop)
+
+    on drop.entered |_| {
+        drop.Destroy()
+        take(kind)
+    }
+
+    after(DROP_LIFETIME) {
+        drop.Destroy()
+    }
+}
+
+fn take(kind: Powerup) {
+    let ends = Moment.now() + POWERUP_TIME
+
+    powerup = match kind {
+        Rage(_) => .Rage(ends)
+        Tank(_) => .Tank(ends)
+        Bulletstorm(_) => .Bulletstorm(ends)
+        Nothing => .Nothing
+    }
+
+    for player in Players.playing() {
+        quicken(player, POWERUP_SPEED, POWERUP_TIME)
+        let root = player.Character?.HumanoidRootPart ?? continue
+        let light = PointLight(Color: kind.color(), Brightness: 18, Range: 9, Parent: root)
+
+        after(POWERUP_TIME) {
+            light.Destroy()
+        }
+
+        match kind {
+            Tank(_) => {
+                let field = ForceField(Parent: player.Character)
+
+                after(POWERUP_TIME) {
+                    field.Destroy()
+                }
+            }
+            _ => {}
+        }
+    }
+
+    after(POWERUP_TIME) until powerup {
+        powerup = .Nothing
+    }
+
+    match powerup {
+        Tank(_) => {
+            every(TANK_EVERY) until powerup {
+                tank_pulse()
+            }
+        }
+        _ => {}
+    }
+}
+
+-- The tank's pulse: every zombie near a living player is hurt by their level's damage.
+
+fn tank_pulse() {
+    for player in Players.playing() {
+        let root = player.Character?.HumanoidRootPart ?? continue
+        let level = Profile.of(player)?.level ?? 1
+        let damage = linear_then_log(20, 350, 15, level)
+        tank_ring.all(root.Position)
+
+        for walker in walkers.copy() {
+            if walker.kind == .Boss or walker.body.Humanoid.Health <= 0 {
+                continue
+            }
+
+            if (walker.body.HumanoidRootPart.Position - root.Position).Magnitude <= TANK_RANGE {
+                hurt_zombie(walker, damage, player)
+                damage_number.all(walker.body, damage, false)
+            }
+        }
+    }
+}
+
+client remote fn tank_ring(at: Vector3) {
+    let ring = Part(
+        Shape: .Cylinder,
+        Size: Vector3(0.2, 2, 2),
+        CFrame: CFrame(at) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: Color3.fromRGB(85, 128, 247),
+        Material: .Neon,
+        Transparency: 0.3,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    let spread = TweenInfo.new(0.5)
+    TweenService.Create(ring, spread, ["Size": Vector3(0.2, TANK_RANGE * 2, TANK_RANGE * 2)])?.Play()
+    TweenService.Create(ring, spread, ["Transparency": 1])?.Play()
+
+    after(0.5) {
+        ring.Destroy()
+    }
+}
+
+-- A powerup on the floor, which spins on each client.
+tag struct Buff: Part {}
+
+client {
+    on Buff.added |drop| {
+        on RunService.Heartbeat until drop |dt| {
+            drop.CFrame *= CFrame.Angles(0, math.pi * dt, 0)
+        }
+    }
+}

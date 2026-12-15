@@ -1,0 +1,141 @@
+use profile.{Profile, level_health}
+use items.{WearSlot}
+use zombies.{hurt_player}
+use powerups.{powerup}
+use here.{DUNGEON, START_PAD}
+
+-- Where a player who dies comes back: the start, then each room's respawn point as its gate
+-- opens.
+pub var respawn_at = START_PAD.Position + Vector3(0, 3, 0)
+
+-- Each player's share of the mission's gold, less a tenth for each of their first five deaths;
+-- and how many times they died, which makes them take less damage.
+pub player struct Toll {
+    gold_scale: number = 1
+    deaths: int = 0
+    penalties: int = 0
+    hit_at: number = -math.huge
+}
+
+let INVINCIBLE = 0.75
+let DEATH_BUFF = 0.075
+let DEATH_BUFF_MAX = 5
+let BULLETSTORM_TAKEN = 0.75
+let PENALTY = 0.1
+let MAX_PENALTIES = 5
+
+-- A player's health: their level's, with their armor's and helmet's.
+pub fn max_health(profile: Profile) -> number {
+    var health = level_health(profile.level)
+
+    for slot in WearSlot.cases {
+        health += profile.worn(slot)?.health() ?? 0
+    }
+
+    health
+}
+
+fn regen_of(profile: Profile) -> number {
+    var regen: number = 0
+
+    for slot in WearSlot.cases {
+        regen += profile.worn(slot)?.regen() ?? 0
+    }
+
+    regen
+}
+
+-- Whether a dead player may come back: not in hardcore.
+pub synced var respawns = true
+
+respawns = not DUNGEON.hardcore
+
+pub fn no_respawns() -> bool {
+    not respawns
+}
+
+-- With no respawns, once everyone is dead the mission is lost: each goes back to the hub.
+pub event fn mission_lost()
+
+fn end_if_all_dead() {
+    if not no_respawns() {
+        return
+    }
+
+    for player in Players.playing() {
+        if player.life() != nil {
+            return
+        }
+    }
+
+    mission_lost()
+}
+
+-- Nobody's character comes until their profile does, so a body is always dressed.
+Players.CharacterAutoLoads = false
+
+on Profile.added |player, _| {
+    await player.LoadCharacterAsync()
+}
+
+on Players.spawned |player, character, life| {
+    let profile = Profile.of(player) ?? return
+    let health = max_health(profile)
+    character.Humanoid.MaxHealth = health
+    character.Humanoid.Health = health
+    character.PivotTo(CFrame(respawn_at))
+    let regen = regen_of(profile)
+
+    every(1) until life {
+        character.Humanoid.Health += regen
+    }
+
+    on life.ended {
+        if let toll = Toll.of(player) {
+            toll.deaths = math.min(DEATH_BUFF_MAX, toll.deaths + 1)
+        }
+
+        after(2.5) {
+            end_if_all_dead()
+        }
+    }
+}
+
+-- A hit lands at most once in three quarters of a second, and less of it for each death.
+on hurt_player |player, damage| {
+    let toll = Toll.of(player) ?? return
+    let body = player.Character ?? return
+
+    if os.clock() - toll.hit_at <= INVINCIBLE or body.Humanoid.Health <= 0 {
+        return
+    }
+
+    toll.hit_at = os.clock()
+    var taken = damage * (1 - DEATH_BUFF * toll.deaths)
+
+    match powerup {
+        Bulletstorm(_) => taken *= BULLETSTORM_TAKEN
+        Tank(_) => return
+        _ => {}
+    }
+
+    body.Humanoid.TakeDamage(taken)
+}
+
+-- A dead player asks to come back: they do, at the last gate's respawn point, for a tenth of
+-- their gold from the mission, up to five times.
+@limit(per_second: 1)
+pub server remote fn respawn_me(player: Player) {
+    if no_respawns() or player.life() != nil {
+        return
+    }
+
+    let toll = Toll.of(player) ?? return
+
+    if toll.penalties < MAX_PENALTIES {
+        toll.penalties += 1
+        toll.gold_scale -= PENALTY
+    }
+
+    await player.LoadCharacterAsync()
+}

@@ -1,0 +1,242 @@
+use rules.{Kind, Hand, WELL_REACH, RACK_PULL, RELOAD_SECONDS}
+use look.{EMBER}
+use body.{Body, hand_of, hands_folder, held_folder, buzz, recoil, wears_headset}
+use items.{Item, Grasp, grasp_of, held, held_frame, launch, make_item, use_up}
+use foes.{foe_of, hurt_foe, spawn_foe}
+use sounds.{Gun}
+use rivet.hits.{ray}
+
+let RANGE = 300
+
+fn sound_of(gun: Item) -> Sound {
+    if gun.kind == .Rifle { Gun.of(gun).rifle } else { Gun.of(gun).pistol }
+}
+
+-- A flash at the muzzle, gone in a moment.
+fn flash(at: Vector3) {
+    let light = Part(
+        Name: "Flash",
+        Shape: .Ball,
+        Size: Vector3(0.5, 0.5, 0.5),
+        CFrame: CFrame(at),
+        Color: EMBER,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: workspace,
+    ) {
+        PointLight(Color: EMBER, Brightness: 6, Range: 14)
+    }
+
+    after(0.06) {
+        light.Destroy()
+    }
+}
+
+-- The next round comes up from the magazine into the chamber.
+fn chamber(gun: Item) {
+    if gun.loaded and gun.rounds > 0 {
+        gun.rounds -= 1
+        gun.chambered = true
+    }
+}
+
+-- The trigger fires the round in the chamber, from where the hand had the gun when it was
+-- pulled, and the next round comes up.
+pub fn fire(player: Player, hand: Hand) {
+    let gun = held(player, hand) ?? return
+
+    if not gun.kind.is_gun() or not gun.chambered {
+        return
+    }
+
+    let frame = held_frame(gun) ?? return
+    let muzzle = frame * gun.kind.muzzle()
+    gun.chambered = false
+    chamber(gun)
+    flash(muzzle)
+    sound_of(gun).Play()
+    buzz(player, hand, if gun.kind == .Rifle { 0.9 } else { 0.6 })
+    recoil(player, hand)
+
+    let character = player.Character ?? return
+    let hit = ray(muzzle, muzzle + frame.LookVector * RANGE, except: [character, hands_folder, held_folder]) ?? return
+    let foe = foe_of(hit.part) ?? return
+    hurt_foe(foe, gun.kind.shot_damage(), by: player, at: hit.at, from: muzzle)
+}
+
+-- The magazine drops out of the gun, with what rounds are left in it.
+pub fn eject(player: Player, hand: Hand) {
+    let gun = held(player, hand) ?? return
+    let magazine = gun.kind.magazine() ?? return
+
+    if not gun.loaded {
+        return
+    }
+
+    let frame = held_frame(gun) ?? return
+    let out = make_item(magazine, frame * CFrame(gun.kind.well()))
+    out.rounds = gun.rounds
+    gun.loaded = false
+    gun.rounds = 0
+    launch(out, frame.UpVector * -4)
+    Gun.of(gun).magazine.Play()
+    buzz(player, hand, 0.2)
+}
+
+-- A magazine brought to the well of the gun in the other hand goes in.
+fn insert(player: Player, hand: Hand) {
+    let magazine = held(player, hand) ?? return
+    let gun = held(player, hand.other()) ?? return
+
+    if gun.loaded or gun.kind.magazine() != magazine.kind {
+        return
+    }
+
+    let well = (held_frame(gun) ?? return) * gun.kind.well()
+
+    if (magazine.GetPivot().Position - well).Magnitude > WELL_REACH {
+        return
+    }
+
+    gun.loaded = true
+    gun.rounds = magazine.rounds
+    use_up(player, hand)
+    Gun.of(gun).magazine.Play()
+    buzz(player, hand, 0.4)
+    buzz(player, hand.other(), 0.4)
+}
+
+-- A hand on the slide pulls it back: far enough, it throws out the round in the chamber and
+-- brings up the next.
+fn pull(player: Player, hand: Hand, grasp: Grasp) {
+    let gun = grasp.slide ?? return
+    let frame = held_frame(gun) ?? return
+    let back = (frame.Inverse() * hand_of(player, hand).Position).Z - grasp.slide_from
+
+    if grasp.racked or back < RACK_PULL {
+        return
+    }
+
+    grasp.racked = true
+    gun.chambered = false
+    chamber(gun)
+    Gun.of(gun).magazine.Play()
+    buzz(player, hand, 0.5)
+}
+
+-- Without a headset, one button does it all: a full magazine in, and a round in the chamber.
+fn reload(player: Player) {
+    for hand in [Hand.Right, Hand.Left] {
+        let gun = held(player, hand) ?? continue
+
+        if not gun.kind.is_gun() or (gun.loaded and gun.rounds == gun.kind.rounds() and gun.chambered) {
+            continue
+        }
+
+        Gun.of(gun).magazine.Play()
+
+        after(RELOAD_SECONDS) {
+            if held(player, hand) != gun {
+                return
+            }
+
+            gun.loaded = true
+            gun.rounds = gun.kind.rounds()
+
+            if not gun.chambered {
+                chamber(gun)
+            }
+        }
+
+        return
+    }
+}
+
+on Body.trigger_left.Pressed |player| {
+    fire(player, .Left)
+}
+
+on Body.trigger_right.Pressed |player| {
+    fire(player, .Right)
+}
+
+on Body.eject_left.Pressed |player| {
+    eject(player, .Left)
+}
+
+on Body.eject_right.Pressed |player| {
+    eject(player, .Right)
+}
+
+on Body.reload.Pressed |player| {
+    reload(player)
+}
+
+on RunService.Heartbeat {
+    for player in Players.playing() {
+        for hand in Hand.cases {
+            let grasp = grasp_of(player, hand) ?? continue
+
+            if let item = grasp.item {
+                if item.kind == .PistolMag or item.kind == .RifleMag {
+                    insert(player, hand)
+                }
+            }
+
+            pull(player, hand, grasp)
+        }
+    }
+}
+
+test("a pistol fires from the hand where it points, and the next round comes up") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let pistol = make_item(.Pistol, CFrame(0.5, 3.5, -1.5))
+    pose(ana, .RightHand, CFrame(0.5, 3.5, -1.5))
+    press(ana, .E)
+    await task.wait(0.1)
+    let brawler = spawn_foe(.Brawler, Vector3(0.5, 0, -20))
+    await task.wait(0.05)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.05)
+    expect(brawler.health == 80 - 26)
+    expect(pistol.rounds == 11 and pistol.chambered)
+}
+
+test("in a headset, a magazine drops out, a fresh one comes from the pouch, goes in, and the slide chambers a round") {
+    let bo = await join("Bo", at: Vector3(0, 3, 0))
+    wears_headset(bo, true)
+    let pistol = make_item(.Pistol, CFrame(1, 3.5, -1.5))
+    pose(bo, .RightHand, CFrame(1, 3.5, -1.5))
+    hold(bo, .ButtonR1)
+    await task.wait(0.1)
+    expect(pistol.place == .Held)
+
+    press(bo, .G)
+    await task.wait(0.05)
+    expect(not pistol.loaded and pistol.chambered)
+    press(bo, .ButtonR2)
+    await task.wait(0.05)
+    expect(not pistol.chambered)
+
+    pose(bo, .LeftHand, CFrame(0, 4.1, -0.7))
+    hold(bo, .ButtonL1)
+    await task.wait(0.1)
+    let magazine = held(bo, .Left)!
+    expect(magazine.kind == .PistolMag and magazine.rounds == 12)
+
+    pose(bo, .LeftHand, CFrame(1, 3, -1.45))
+    await task.wait(0.3)
+    expect(pistol.loaded and pistol.rounds == 12)
+    expect(held(bo, .Left) == nil)
+
+    release(bo, .ButtonL1)
+    pose(bo, .LeftHand, CFrame(1, 3.8, -1.2))
+    hold(bo, .ButtonL1)
+    await task.wait(0.1)
+    pose(bo, .LeftHand, CFrame(1, 3.8, -0.8))
+    await task.wait(0.1)
+    expect(pistol.chambered and pistol.rounds == 11)
+}

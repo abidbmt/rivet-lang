@@ -1,0 +1,186 @@
+use rules.{Deed, BLEEDING, REVIVE_SECONDS, BANDAGE_SECONDS, REACH}
+use army.{Soldier, Doing, go_down, stand_up, to_deploy}
+use near.{bodies_near}
+use front.{lose_tickets}
+use bases.{piece_near, dig, resupply}
+use trucks.{load_or_unload}
+use ranks.{credit}
+use rivet.note.{tell}
+
+-- A round's damage: an open wound that bleeds, and down at nothing left.
+pub fn hurt(player: Player, damage: int, by: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life != .Alive {
+        return
+    }
+
+    soldier.health -= damage
+    soldier.bleeding = true
+
+    if soldier.health <= 0 {
+        go_down(player)
+        credit(by, .Downed)
+        tell(by, "You downed {player.DisplayName}.")
+        tell(player, "Downed by {by.DisplayName}. A medic can bring you back.")
+    }
+}
+
+-- Down for good: the army loses a ticket, and the soldier waits for a wave.
+pub fn die(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    match soldier.life {
+        Down | Alive => soldier.life = .Waiting
+        Waiting => return
+    }
+
+    soldier.ready = false
+    soldier.doing = .Nothing
+    soldier.truck = 0
+    lose_tickets(soldier.side, 1)
+    to_deploy(player)
+}
+
+@limit(per_second: 1)
+pub server remote fn give_up(player: Player) {
+    if Soldier.of(player)?.life == .Down {
+        die(player)
+    }
+}
+
+-- Each second: open wounds bleed, and the downed bleed out.
+pub fn bleed() {
+    let now = Moment.now()
+
+    for player in Players.playing() {
+        let soldier = Soldier.of(player) ?? continue
+
+        if soldier.life == .Alive and soldier.bleeding {
+            soldier.health -= math.round(BLEEDING)
+
+            if soldier.health <= 0 {
+                go_down(player)
+            }
+        } else if soldier.life == .Down and now >= soldier.bleeds_out {
+            die(player)
+        }
+    }
+}
+
+fn start(soldier: Soldier, doing: Doing, target: Player?) {
+    soldier.doing = doing
+    soldier.doing_since = Moment.now()
+    soldier.doing_on = target
+}
+
+-- A downed soldier of their own army within reach, for a medic.
+fn downed_near(player: Player, soldier: Soldier) -> Player? {
+    bodies_near(soldier.at, REACH).find(|p| {
+        let other = Soldier.of(p) ?? return false
+        p != player and other.side == soldier.side and other.life == .Down
+    })
+}
+
+-- A held key: a medic revives the downed near them, anyone digs a piece near them.
+pub fn work_pressed(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life != .Alive or soldier.truck != 0 {
+        return
+    }
+
+    if soldier.role == .Medic {
+        if let downed = downed_near(player, soldier) {
+            start(soldier, .Reviving, downed)
+            return
+        }
+    }
+
+    if piece_near(soldier) != nil {
+        start(soldier, .Digging, nil)
+        return
+    }
+
+    if load_or_unload(player, soldier) {
+        return
+    }
+
+    if resupply(player, soldier) {
+        tell(player, "Resupplied.")
+    }
+}
+
+pub fn work_released(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.doing != .Bandaging {
+        start(soldier, .Nothing, nil)
+    }
+}
+
+pub fn bandage_pressed(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life == .Alive and soldier.bleeding and soldier.bandages > 0 {
+        start(soldier, .Bandaging, nil)
+    }
+}
+
+pub fn bandage_released(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.doing == .Bandaging {
+        start(soldier, .Nothing, nil)
+    }
+}
+
+-- Four times a second: what each soldier is busy with finishes once its time is up, and stops
+-- when they are no longer able.
+pub fn work_on() {
+    let now = Moment.now()
+
+    for player in Players.playing() {
+        let soldier = Soldier.of(player) ?? continue
+        let took = now - soldier.doing_since
+
+        if soldier.doing != .Nothing and soldier.life != .Alive {
+            start(soldier, .Nothing, nil)
+            continue
+        }
+
+        match soldier.doing {
+            Nothing => {}
+            Reviving => {
+                let downed = soldier.doing_on ?? continue
+                let other = Soldier.of(downed)
+
+                if other?.life != .Down or (other!.at - soldier.at).Magnitude > REACH + 2 {
+                    start(soldier, .Nothing, nil)
+                } else if took >= REVIVE_SECONDS {
+                    stand_up(downed, 50)
+                    credit(player, .Revived)
+                    tell(downed, "{player.DisplayName} brought you back.")
+                    start(soldier, .Nothing, nil)
+                }
+            }
+            Bandaging => {
+                if took >= BANDAGE_SECONDS {
+                    soldier.bleeding = false
+                    soldier.bandages -= 1
+                    credit(player, .Bandaged)
+                    start(soldier, .Nothing, nil)
+                }
+            }
+            Digging => {
+                if took >= 1 {
+                    if dig(player, soldier) {
+                        start(soldier, .Digging, nil)
+                    } else {
+                        start(soldier, .Nothing, nil)
+                    }
+                }
+            }
+        }
+    }
+}

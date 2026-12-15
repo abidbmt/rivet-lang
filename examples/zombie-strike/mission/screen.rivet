@@ -1,0 +1,249 @@
+use profile.{Profile, xp_needed}
+use guns.{ammo, magazine, reloading}
+use run.{stage, Stage, MEMBERS}
+use zombies.{Zombie, ZombieBody}
+use powerups.{powerup, Powerup}
+use rewards.{over, Haul, Item}
+use lives.{respawn_me, respawns}
+use rivet.time.{clock_to}
+use rivet.text.{grouped}
+
+let INK = Color3.fromRGB(255, 255, 255)
+let DIM = Color3.fromRGB(20, 20, 26)
+let RED = Color3.fromRGB(231, 76, 60)
+let GOLD = Color3.fromRGB(255, 206, 84)
+let FONT = Enum.Font.GothamBlack
+
+client var health = 100.0
+client var max_health = 100.0
+client var dead = false
+
+client fn label(text: string, size: UDim2, at: UDim2) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: size,
+        Position: at,
+        AnchorPoint: Vector2(0.5, 0.5),
+        BackgroundTransparency: 1,
+        TextColor3: INK,
+        TextStrokeTransparency: 0.3,
+        TextScaled: true,
+        Font: FONT,
+    )
+}
+
+-- What the stage shows in the middle of the screen: who has joined, the countdown, or the
+-- seconds before the boss.
+client fn stage_text(now: Stage) -> string {
+    match now {
+        Joining(ends) => "{Players.playing().len()}/{MEMBERS} - {clock_to(ends)}"
+        Ready => "{Players.playing().len()}/{MEMBERS}"
+        Counting(left) => if left == 0 { "GO!" } else { "{left}" }
+        Boss(ends) => "{clock_to(ends)}"
+        Playing | Over => ""
+    }
+}
+
+client fn item_name(item: Item) -> string {
+    match item {
+        Weapon(gun) => "{gun.rarity.name()} {gun.quality()} {gun.kind.name()}"
+        Wear(wearable) => "{wearable.rarity.name()} {wearable.slot.name()}"
+        Fitting(attachment) => "{attachment.rarity.name()} {attachment.kind.name()}"
+    }
+}
+
+client fn item_color(item: Item) -> Color3 {
+    match item {
+        Weapon(gun) => gun.rarity.color()
+        Wear(wearable) => wearable.rarity.color()
+        Fitting(attachment) => attachment.rarity.color()
+    }
+}
+
+-- The end of the mission: what each item is, the XP and the gold.
+client fn results(haul: Haul) -> Frame {
+    Frame(
+        Size: UDim2(0.5, 0, 0.6, 0),
+        Position: UDim2(0.5, 0, 0.5, 0),
+        AnchorPoint: Vector2(0.5, 0.5),
+        BackgroundColor3: DIM,
+        BackgroundTransparency: 0.2,
+    ) {
+        UICorner(CornerRadius: UDim(0, 12))
+        label("MISSION COMPLETE", UDim2(0.9, 0, 0.14, 0), UDim2(0.5, 0, 0.1, 0))
+        label("+{grouped(haul.xp)} XP", UDim2(0.4, 0, 0.08, 0), UDim2(0.3, 0, 0.25, 0))
+        label("+{grouped(haul.gold)} gold", UDim2(0.4, 0, 0.08, 0), UDim2(0.7, 0, 0.25, 0))
+
+        Frame(Size: UDim2(0.9, 0, 0.6, 0), Position: UDim2(0.05, 0, 0.35, 0), BackgroundTransparency: 1) {
+            UIListLayout(Padding: UDim(0, 6))
+
+            for item in haul.items {
+                TextLabel(
+                    Text: item_name(item),
+                    Size: UDim2(1, 0, 0, 36),
+                    BackgroundColor3: item_color(item),
+                    BackgroundTransparency: 0.3,
+                    TextColor3: INK,
+                    TextStrokeTransparency: 0.3,
+                    TextScaled: true,
+                    Font: FONT,
+                )
+            }
+
+            if haul.items.len() == 0 {
+                label("Your inventory is full", UDim2(1, 0, 0, 36), UDim2(0.5, 0, 0, 18))
+            }
+        }
+    }
+}
+
+-- A zombie's name, level and health over its head.
+client fn nametag(zombie: Zombie) {
+    let body = await zombie as? ZombieBody ?? return
+    var now = body.Humanoid.Health
+    var most = body.Humanoid.MaxHealth
+
+    on body.Humanoid.HealthChanged until zombie |h| {
+        now = h
+        most = body.Humanoid.MaxHealth
+    }
+
+    let big = zombie.HasTag("Boss")
+
+    BillboardGui(
+        Size: if big { UDim2(40, 0, 10, 0) } else { UDim2(4, 0, 1.4, 0) },
+        StudsOffsetWorldSpace: Vector3(0, if big { 8 } else { 2.5 }, 0),
+        Parent: body.Head,
+    ) {
+        TextLabel(
+            Text: if zombie.special { "⭐{zombie.title}" } else { zombie.title },
+            Size: UDim2(0.8, 0, 0.5, 0),
+            BackgroundTransparency: 1,
+            TextColor3: if zombie.special { Color3.new(1, 1, 0.5) } else { INK },
+            TextStrokeTransparency: 0.3,
+            TextScaled: true,
+            Font: FONT,
+        )
+
+        TextLabel(
+            Text: "LV. {zombie.level}",
+            Size: UDim2(0.2, 0, 0.5, 0),
+            Position: UDim2(0.8, 0, 0, 0),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.3,
+            TextScaled: true,
+            Font: FONT,
+        )
+
+        Frame(Size: UDim2(1, 0, 0.4, 0), Position: UDim2(0, 0, 0.55, 0), BackgroundColor3: DIM) {
+            Frame(Size: UDim2(math.max(0, now / most), 0, 1, 0), BackgroundColor3: RED, BorderSizePixel: 0)
+
+            TextLabel(
+                Text: "{grouped(math.ceil(now))}/{grouped(math.ceil(most))}",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: FONT,
+            )
+        }
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on Zombie.added |zombie| {
+        await nametag(zombie)
+    }
+
+    on Players.spawned |player, character, life| {
+        if player != me {
+            return
+        }
+
+        dead = false
+        health = character.Humanoid.Health
+        max_health = character.Humanoid.MaxHealth
+
+        on character.Humanoid.HealthChanged until life |h| {
+            health = h
+            max_health = character.Humanoid.MaxHealth
+        }
+
+        on life.ended {
+            dead = true
+        }
+    }
+
+    ScreenGui(Name: "Mission", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        label(stage_text(stage), UDim2(0.4, 0, 0.12, 0), UDim2(0.5, 0, 0.3, 0))
+
+        -- The crosshair, or the word while the gun reloads.
+        label(if reloading { "RELOADING" } else { "+" }, UDim2(0, 120, 0, 30), UDim2(0.5, 0, 0.5, 0))
+
+        -- Health, level and XP at the bottom left; ammo at the bottom right.
+        Frame(Size: UDim2(0.25, 0, 0, 24), Position: UDim2(0.02, 0, 0.92, 0), BackgroundColor3: DIM) {
+            Frame(Size: UDim2(math.max(0, health / max_health), 0, 1, 0), BackgroundColor3: RED, BorderSizePixel: 0)
+
+            TextLabel(
+                Text: "{grouped(math.ceil(health))}/{grouped(math.ceil(max_health))}",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: FONT,
+            )
+        }
+
+        Frame(Size: UDim2(0.25, 0, 0, 8), Position: UDim2(0.02, 0, 0.96, 0), BackgroundColor3: DIM) {
+            Frame(Size: UDim2(math.min(1, Profile.mine.xp / xp_needed(Profile.mine.level)), 0, 1, 0), BackgroundColor3: GOLD, BorderSizePixel: 0)
+        }
+
+        label("LV. {Profile.mine.level}", UDim2(0, 80, 0, 24), UDim2(0.02, 40, 0.89, 0))
+        label("{ammo}/{magazine}", UDim2(0, 160, 0, 40), UDim2(0.9, 0, 0.93, 0))
+
+        -- The powerup everyone has, with the seconds it has left.
+        label(
+            match powerup {
+                Rage(ends) => "RAGE {clock_to(ends)}"
+                Tank(ends) => "TANK {clock_to(ends)}"
+                Bulletstorm(ends) => "BULLETSTORM {clock_to(ends)}"
+                Nothing => ""
+            },
+            UDim2(0.3, 0, 0, 36),
+            UDim2(0.5, 0, 0.12, 0),
+        )
+
+        if dead and over == nil {
+            Frame(Size: UDim2(1, 0, 1, 0), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 0.4) {
+                label("YOU DIED", UDim2(0.5, 0, 0.12, 0), UDim2(0.5, 0, 0.35, 0))
+
+                if not respawns {
+                    label("Hardcore: no coming back", UDim2(0.5, 0, 0.06, 0), UDim2(0.5, 0, 0.5, 0))
+                } else {
+                    let button = TextButton(
+                        Text: "Respawn (-10% gold)",
+                        Size: UDim2(0.25, 0, 0.08, 0),
+                        Position: UDim2(0.5, 0, 0.55, 0),
+                        AnchorPoint: Vector2(0.5, 0.5),
+                        BackgroundColor3: GOLD,
+                        TextColor3: DIM,
+                        TextScaled: true,
+                        Font: FONT,
+                    )
+
+                    on button.Activated {
+                        respawn_me()
+                    }
+                }
+            }
+        }
+
+        if let haul = over {
+            results(haul)
+        }
+    }
+}

@@ -36,3 +36,7 @@ Each difficulty is written down with:
 - what Rivet could do about it: a check, a form, the framework, the tools, or nothing, with the reason.
 
 A difficulty Rivet could answer joins the pain list ([pains/ranking.md](pains/ranking.md)) and that large game's feature list. A difficulty that only Roblox can fix goes to the platform watch, so Rivet takes it up when Roblox does.
+
+Each kind's study, as its thread writes it:
+
+- VR: [large-games/vr.md](large-games/vr.md), 2026-12-15.

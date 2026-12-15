@@ -187,6 +187,7 @@ kid: NAME COLON type | NAME COLON type kids ;
 use_decl: USE path
         | USE path AS NAME
         | USE path DOT LBRACE names RBRACE
+        | USE STRING
         | USE STRING AS NAME
         | USE STRING AS NAME LBRACE luau_items_opt RBRACE
         ;

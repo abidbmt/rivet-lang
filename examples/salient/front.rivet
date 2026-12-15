@@ -1,0 +1,147 @@
+use rules.{Side, Point, Change, Outcome, Deed, Tickets, POINTS, POINT_RADIUS, START_TICKETS, POINT_TICKETS, MATCH_SECONDS, start_points, may_push, push_point, push_rate, outcome}
+use army.{Soldier, to_deploy}
+use near.{bodies_near}
+use map.{Flag, point_at}
+use look.{held_color}
+use ranks.{Record, Score, credit}
+use rivet.note.{tell}
+
+-- The lane of points, each army's tickets, and the match's clock: every client shows them all.
+pub synced var points: [Point] = []
+pub synced var north_tickets: Tickets = START_TICKETS
+pub synced var south_tickets: Tickets = START_TICKETS
+pub synced var ends = Moment.now() + MATCH_SECONDS
+pub synced var result: Outcome = .Going
+
+-- The soldiers of each side standing in a point now, able to fight.
+fn in_point(i: int, side: Side) -> [Player] {
+    bodies_near(point_at(i), POINT_RADIUS).filter(|p| {
+        let soldier = Soldier.of(p) ?? return false
+        soldier.side == side and soldier.life == .Alive
+    })
+}
+
+pub fn tickets_of(side: Side) -> Tickets {
+    match side {
+        North => north_tickets
+        South => south_tickets
+    }
+}
+
+pub fn lose_tickets(side: Side, count: Tickets) {
+    match side {
+        North => north_tickets = math.max(north_tickets - count, 0)
+        South => south_tickets = math.max(south_tickets - count, 0)
+    }
+}
+
+fn color_flag(i: int) {
+    for flag in Flag {
+        if flag.index == i {
+            flag.Color = held_color(points[i].held)
+        }
+    }
+}
+
+-- Half a second of every point: who is in it moves its bar, and it changes hands at the ends.
+pub fn push_points(dt: number) {
+    if result != .Going {
+        return
+    }
+
+    let before = points.map(|p| p.copy_of())
+
+    for i in 1..POINTS {
+        let north = in_point(i, .North)
+        let south = in_point(i, .South)
+        let point = points[i]
+
+        let change = push_point(
+            point,
+            north.len(),
+            south.len(),
+            dt,
+            may_push(before, i, .North),
+            may_push(before, i, .South),
+        )
+
+        let rate = push_rate(north.len(), south.len())
+
+        if rate != 0 and point.held == nil {
+            for player in if rate > 0 { north } else { south } {
+                credit(player, .Held)
+            }
+        }
+
+        match change {
+            Same => {}
+            Lost(by) => {
+                lose_tickets(by, POINT_TICKETS)
+                tell.all("{by} lost point {i}.")
+                color_flag(i)
+            }
+            Taken(by) => {
+                tell.all("{by} took point {i}.")
+                color_flag(i)
+
+                for player in if by == .North { north } else { south } {
+                    credit(player, .Took)
+                }
+            }
+        }
+    }
+
+    let left = ends - Moment.now()
+    let now = outcome(points, north_tickets, south_tickets, left)
+
+    if now != .Going {
+        finish(now)
+    }
+}
+
+fn finish(now: Outcome) {
+    result = now
+    let winner = now.winner()
+
+    if let side = winner {
+        tell.all("{side} wins.")
+    } else {
+        tell.all("A draw.")
+    }
+
+    for player in Players.playing() {
+        let record = Record.of(player) ?? continue
+        record.matches += 1
+
+        if Soldier.of(player)?.side == winner {
+            record.wins += 1
+        }
+    }
+}
+
+-- A new match: the lane as it began, full tickets, and everyone back to wait for a wave.
+pub fn start_match() {
+    points = start_points()
+    north_tickets = START_TICKETS
+    south_tickets = START_TICKETS
+    ends = Moment.now() + MATCH_SECONDS
+    result = .Going
+
+    for i in 1..POINTS {
+        color_flag(i)
+    }
+
+    Score.reset()
+
+    for player in Players.playing() {
+        let soldier = Soldier.of(player) ?? continue
+
+        match soldier.life {
+            Alive | Down => soldier.life = .Waiting
+            Waiting => {}
+        }
+
+        soldier.ready = false
+        to_deploy(player)
+    }
+}

@@ -1,0 +1,113 @@
+use rules.{WAVE_SECONDS}
+use map.{build_map}
+use near.{track_bodies}
+use squads.{overrun_rallies, send_teams, leave_squad}
+use front.{push_points, start_match, result}
+use guns.{step_rounds, settle_reload, press_trigger, pull_trigger, fly_streaks, reload}
+use wounds.{bleed, work_on, work_pressed, work_released, bandage_pressed, bandage_released}
+use bases.{overrun_radios, clear_bases}
+use trucks.{park_trucks, step_trucks, send_trucks, ride, draw_trucks, leave_trucks}
+use spawns.{spawn_wave}
+use army.{Soldier, enlist}
+use controls.{Act, Hands}
+use screen.{show_screens, follow_camera}
+
+build_map()
+Players.CharacterAutoLoads = true
+Players.RespawnTime = 3
+park_trucks()
+start_match()
+
+on Players.entered |player, stay| {
+    enlist(player, stay)
+}
+
+on Players.PlayerRemoving |player| {
+    leave_trucks(player)
+    leave_squad(player)
+}
+
+on Act.work.Pressed |player| {
+    work_pressed(player)
+}
+
+on Act.work.Released |player| {
+    work_released(player)
+}
+
+on Act.bandage.Pressed |player| {
+    bandage_pressed(player)
+}
+
+on Act.bandage.Released |player| {
+    bandage_released(player)
+}
+
+on Act.ride.Pressed |player| {
+    ride(player)
+}
+
+-- Each frame, in order: where every body is, then every round, then every truck.
+on RunService.Heartbeat |dt| {
+    track_bodies()
+    step_rounds(dt)
+    step_trucks(dt)
+}
+
+every(0.05) {
+    send_trucks()
+}
+
+every(0.25) {
+    work_on()
+
+    for player in Players.playing() {
+        settle_reload(Soldier.of(player) ?? continue)
+    }
+}
+
+every(0.5) {
+    push_points(0.5)
+    send_teams()
+}
+
+every(1) {
+    bleed()
+    overrun_rallies()
+    overrun_radios()
+}
+
+-- A spawn wave every fifteen seconds, and a new match twenty seconds after one ends.
+every(WAVE_SECONDS) {
+    spawn_wave()
+
+    if result != .Going {
+        await task.wait(20)
+        clear_bases()
+        park_trucks()
+        start_match()
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    me.CameraMode = .LockFirstPerson
+    StarterGui.SetCoreGuiEnabled(.Health, false)
+    let gui = await me.PlayerGui ?? return
+    show_screens(gui)
+
+    on Hands.fire.Pressed {
+        press_trigger()
+    }
+
+    on Hands.reload.Pressed {
+        reload()
+    }
+
+    on RunService.RenderStepped |dt| {
+        follow_camera()
+        pull_trigger()
+        fly_streaks()
+        draw_trucks(dt)
+    }
+}

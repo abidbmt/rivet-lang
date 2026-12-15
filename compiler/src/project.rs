@@ -146,6 +146,25 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
                     .components()
                     .map(|c| c.as_os_str().to_string_lossy().into_owned())
                     .collect();
+                // `place/Workspace.rbxmx`: the service's own settings.
+                if let [service] = names.as_slice() {
+                    let dom = read_kept(&path)?;
+                    let class = &dom.instances[dom.roots[0]].class;
+                    let api = crate::roblox::base_for(true);
+                    if class != service || !api.class(class).is_some_and(|c| api.classes[c].service)
+                    {
+                        return Err(format!(
+                            "{}: a file at the top of place/ holds a service's settings, as place/Workspace.rbxmx holds a Workspace",
+                            path.display()
+                        ));
+                    }
+                    out.push(Kept {
+                        path: names,
+                        dom,
+                        file: path,
+                    });
+                    continue;
+                }
                 let Some(p) = kept_path(&names.join("/")) else {
                     return Err(format!(
                         "{}: a kept file sits in a service's folder, as place/Workspace/Map.rbxmx",
@@ -166,6 +185,9 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
     if root.is_dir() {
         walk(&root, &root, &mut out)?;
     }
+    // An instance before what is kept inside it, so putting it in the place
+    // doesn't take them out again.
+    out.sort_by_key(|k| k.path.len());
     Ok(out)
 }
 
@@ -223,18 +245,55 @@ pub fn write_kept(dir: &Path, path: &[String], model: &[u8]) -> Result<Kept, Str
 
 /// Puts a kept instance in a place: in its service, under Folders made where
 /// a name on the way isn't there, in place of anything of its name.
+///
+/// A service's settings (`place/Workspace.rbxmx`), and an instance Roblox
+/// makes and a place has one of (Terrain, a `ChatWindowConfiguration`),
+/// set their properties on the place's own, and put what they hold in it.
 pub fn put_kept(dom: &mut Dom, kept: &Kept) {
+    let root = kept.dom.roots[0];
     let mut at = dom.service(&kept.path[0]);
+    if kept.path.len() == 1 {
+        settle(dom, at, kept, root);
+        return;
+    }
     for name in &kept.path[1..kept.path.len() - 1] {
         at = match dom.child(Some(at), name) {
             Some(c) => c,
             None => dom.add(Instance::new("Folder", name), Some(at)),
         };
     }
-    while let Some(old) = dom.child(Some(at), &kept.path[kept.path.len() - 1]) {
+    let name = &kept.path[kept.path.len() - 1];
+    let class = &kept.dom.instances[root].class;
+    let api = crate::roblox::base_for(true);
+    let roblox_made = api.class(class).is_some_and(|c| !api.classes[c].creatable);
+    if roblox_made
+        && let Some(own) = dom.child(Some(at), name)
+        && dom.instances[own].class == *class
+    {
+        settle(dom, own, kept, root);
+        return;
+    }
+    while let Some(old) = dom.child(Some(at), name) {
         dom.remove(old);
     }
-    dom.graft(&kept.dom, kept.dom.roots[0], Some(at));
+    dom.graft(&kept.dom, root, Some(at));
+}
+
+/// Sets the kept instance's properties on the place's own `at`, and puts
+/// its children in `at`, each in place of anything of its name.
+fn settle(dom: &mut Dom, at: usize, kept: &Kept, root: usize) {
+    for (prop, value) in &kept.dom.instances[root].props {
+        if prop != "Name" {
+            dom.instances[at].set(prop, value.clone());
+        }
+    }
+    for &c in &kept.dom.instances[root].children {
+        let name = kept.dom.instances[c].name();
+        while let Some(old) = dom.child(Some(at), &name) {
+            dom.remove(old);
+        }
+        dom.graft(&kept.dom, c, Some(at));
+    }
 }
 
 /// One script in a Rivet folder.
@@ -1348,9 +1407,29 @@ pub fn attributes(list: &[(&str, &str)]) -> Vec<u8> {
 /// A game's `Packages` folder alone, as a model file whose one instance is a
 /// Folder holding it: what a test on Roblox is sent.
 pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>, String> {
+    input_model(Some(packages), &[])
+}
+
+/// What a test's task on Roblox is sent as its binary input: the game's
+/// `Packages`, and a `Kept` Folder holding, for each instance the game keeps
+/// of its place, a Folder named by its path (`Workspace/Map`) with the
+/// instance in it, as the stand-in makes it (`standin::kept_luau`).
+pub fn input_model(
+    packages: Option<&crate::packages::tree::Item>,
+    kept: &[Kept],
+) -> Result<Vec<u8>, String> {
     let mut dom = Dom::default();
     let f = dom.add(Instance::new("Folder", "Rivet"), None);
-    item(&mut dom, packages, f);
+    if let Some(packages) = packages {
+        item(&mut dom, packages, f);
+    }
+    if !kept.is_empty() {
+        let all = dom.add(Instance::new("Folder", "Kept"), Some(f));
+        for k in kept {
+            let holder = dom.add(Instance::new("Folder", &k.key()), Some(all));
+            dom.graft(&k.dom, k.dom.roots[0], Some(holder));
+        }
+    }
     dom.write()
 }
 

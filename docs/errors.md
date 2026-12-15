@@ -1108,6 +1108,24 @@ main.rivet:3:5: error[input]: `lean` sends each change of its state, and a chang
 
 A button's or an `Aim`'s press can be dropped, and its release then changes nothing. A stick's or trigger's change carries its state, so a change dropped would leave the server's state wrong until the next one, and a client sends them at most 20 times a second already. Limit the buttons the game hears.
 
+### a hand with no reach
+
+```rivet,fails
+input struct Body {
+    @track(.RightHand)
+    right: CFrame
+}
+```
+
+```text
+main.rivet:3:5: error[input]: `right` doesn't say how far it reaches, so the server can't tell a hand from one a client made up
+  3 |     right: CFrame
+    |     ^^^^^
+   help: `@reach(4)`: the studs the hand may be from the head
+```
+
+A client sends where its player's head and hands are, and a client can be changed to send anything. With `@reach(4)`, the server pulls a hand more than 4 studs from the head back to 4, and the head to its reach of the character's root, so no player grabs across the map ([heads and hands](guides/input.md#heads-and-hands-for-vr)).
+
 ## `asset`: asset structs: animations and sounds
 
 ```rivet,fails

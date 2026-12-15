@@ -48,6 +48,9 @@ pub struct Luau {
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
+    /// What the game keeps of its place (`project::kept`), which a test's
+    /// task puts in its world before the game runs.
+    pub kept: Vec<crate::project::Kept>,
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
@@ -1040,6 +1043,13 @@ fn write_with(
             "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
+    // A Luau module the game runs for what it does, as the game starts,
+    // in the order written; tests run without them.
+    if side == Side::Server && tests.is_none() {
+        for path in &program.runs {
+            w.line(&format!("require(\"{path}\")"));
+        }
+    }
     let past_end = used.iter().any(|&e| {
         matches!(program.expr(e).kind, TExprKind::ListIndex(..))
             && !program.proven.in_range.contains(&e)
@@ -1784,6 +1794,7 @@ fn write_with(
             beside: Vec::new(),
             modules: Vec::new(),
             packages: None,
+            kept: Vec::new(),
             past: Vec::new(),
             stops: Vec::new(),
             regions: w.regions,
@@ -1837,6 +1848,7 @@ fn write_with(
             beside: Vec::new(),
             modules: Vec::new(),
             packages: None,
+            kept: Vec::new(),
             past: Vec::new(),
             stops: w.stops,
             regions: w.regions,
@@ -1979,12 +1991,13 @@ fn write_with(
     Luau {
         text,
         map: w.map,
-        roblox: uses_roblox(program) || side == Side::Client,
+        roblox: uses_roblox(program) || side == Side::Client || !program.runs.is_empty(),
         tests: Vec::new(),
         functions: w.functions,
         beside: Vec::new(),
         modules,
         packages: None,
+        kept: Vec::new(),
         past: Vec::new(),
         stops: Vec::new(),
         regions: w.regions,
@@ -3698,6 +3711,18 @@ impl Writer<'_> {
                 self.line(&format!("{n}.Name = \"{name}\""));
                 self.line(&format!("{n}.Parent = rivet_remotes"));
             }
+            // And two for its heads and hands.
+            for s in self.pose_structs() {
+                let n = format!("remote_input_{s}_poses");
+                self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
+                self.line(&format!("{n}.Name = \"input {s} poses\""));
+                self.line(&format!("{n}.Parent = rivet_remotes"));
+                self.line(&format!(
+                    "local {n}_stream = Instance.new(\"UnreliableRemoteEvent\")"
+                ));
+                self.line(&format!("{n}_stream.Name = \"input {s} poses~\""));
+                self.line(&format!("{n}_stream.Parent = rivet_remotes"));
+            }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
             if asks {
                 self.lines(crate::runtime::ANSWER);
@@ -3752,6 +3777,15 @@ impl Writer<'_> {
                     "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
                 ));
             }
+            for s in self.pose_structs() {
+                let n = format!("remote_input_{s}_poses");
+                self.line(&format!(
+                    "local {n} = rivet_remotes:WaitForChild(\"input {s} poses\")"
+                ));
+                self.line(&format!(
+                    "local {n}_stream = rivet_remotes:WaitForChild(\"input {s} poses~\")"
+                ));
+            }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
             }
@@ -3790,7 +3824,7 @@ impl Writer<'_> {
                 continue;
             }
             for a in &d.actions {
-                if a.hears != Hears::Nothing {
+                if a.hears != Hears::Nothing && a.kind != ActionKind::Pose {
                     out.push((
                         format!("remote_input_{}_{}", def.name, a.name),
                         format!("input {}.{}", def.name, a.name),
@@ -3799,6 +3833,24 @@ impl Writer<'_> {
             }
         }
         out
+    }
+
+    /// The name of each `input struct` the server hears a head or hand of,
+    /// whose client sends them through two remotes of its own: a
+    /// RemoteEvent before each press, `input Body poses`, and an
+    /// UnreliableRemoteEvent between them, `input Body poses~`.
+    fn pose_structs(&self) -> Vec<String> {
+        self.p
+            .inputs
+            .iter()
+            .filter(|d| {
+                self.p.structs[d.sid as usize].input == Some(Side::Server)
+                    && d.actions
+                        .iter()
+                        .any(|a| a.kind == ActionKind::Pose && a.hears != Hears::Nothing)
+            })
+            .map(|d| self.p.structs[d.sid as usize].name.clone())
+            .collect()
     }
 
     /// Each `asset struct`'s animations and sounds, by name, with what to
@@ -3893,7 +3945,8 @@ impl Writer<'_> {
             // Where a stop names the last calls heard, each press and
             // release goes among them, by its event's number.
             let ring = self.heard_row > 0;
-            self.lines(&crate::runtime::input_heard(aim, ring));
+            let posed = self.pose_structs();
+            self.lines(&crate::runtime::input_heard(aim, ring, !posed.is_empty()));
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
                 self.line(&format!("local input_{name} = rivet_heard({{"));
@@ -3904,6 +3957,13 @@ impl Writer<'_> {
                         format!("\"{}\"", a.kind.name()),
                         a.hears.luau().to_string(),
                     ];
+                    // A head or hand: what it tracks and its reach.
+                    if let Some((track, reach)) = &a.track {
+                        entry.push(format!("\"{track}\""));
+                        entry.push(number(*reach));
+                        self.line(&format!("{{ {} }},", entry.join(", ")));
+                        continue;
+                    }
                     if a.hears != Hears::Nothing {
                         entry.push(format!("remote_input_{name}_{}", a.name));
                         let limit = match a.limit {
@@ -3927,7 +3987,13 @@ impl Writer<'_> {
                     self.line(&format!("{{ {} }},", entry.join(", ")));
                 }
                 self.indent -= 1;
-                self.line("})");
+                if posed.contains(&name) {
+                    self.line(&format!(
+                        "}}, remote_input_{name}_poses, remote_input_{name}_poses_stream)"
+                    ));
+                } else {
+                    self.line("})");
+                }
             }
             if ring {
                 for (sid, i, which) in self.heard_inputs() {
@@ -3948,33 +4014,53 @@ impl Writer<'_> {
             }
             return;
         }
-        self.lines(crate::runtime::INPUT_CLIENT);
+        let vr = defs
+            .iter()
+            .any(|d| d.actions.iter().any(|a| a.vr.is_some()));
+        let posed = self.pose_structs();
+        self.lines(&crate::runtime::input_client(vr, !posed.is_empty()));
         let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
         if defs.iter().any(aims) {
-            self.lines(crate::runtime::INPUT_AIM);
+            self.lines(&crate::runtime::input_aim(!posed.is_empty()));
+        }
+        let poses = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Pose);
+        if defs.iter().any(poses) {
+            self.lines(crate::runtime::INPUT_POSES);
         }
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
             let server = def.input == Some(Side::Server);
+            let sends_poses = posed.contains(&name);
+            // Its heads and hands first, so a press sends where they are.
+            if poses(d) {
+                self.line(&format!(
+                    "local input_{name}_poses, input_{name}_before = rivet_poses({{"
+                ));
+                self.indent += 1;
+                for a in d.actions.iter().filter(|a| a.kind == ActionKind::Pose) {
+                    let track = &a.track.as_ref().unwrap().0;
+                    let heard = server && a.hears != Hears::Nothing;
+                    self.line(&format!("{{ \"{}\", \"{track}\", {heard} }},", a.name));
+                }
+                self.indent -= 1;
+                if sends_poses {
+                    self.line(&format!(
+                        "}}, remote_input_{name}_poses, remote_input_{name}_poses_stream)"
+                    ));
+                } else {
+                    self.line("})");
+                }
+            }
             self.line(&format!(
                 "local input_{name}, input_{name}_actions = rivet_input(\"{name}\", {{"
             ));
             self.indent += 1;
             for a in &d.actions {
-                let keys: Vec<String> = a
-                    .keys
-                    .iter()
-                    .map(|k| match k {
-                        Keys::One(k) => format!("{{ KeyCode = Enum.KeyCode.{k} }}"),
-                        Keys::Two(m, p) => {
-                            format!("{{ Down = Enum.KeyCode.{m}, Up = Enum.KeyCode.{p} }}")
-                        }
-                        Keys::Four(u, l, dn, r) => format!(
-                            "{{ Up = Enum.KeyCode.{u}, Left = Enum.KeyCode.{l}, Down = Enum.KeyCode.{dn}, Right = Enum.KeyCode.{r} }}"
-                        ),
-                    })
-                    .collect();
+                if a.kind == ActionKind::Pose {
+                    continue;
+                }
+                let keys: Vec<String> = a.keys.iter().map(key_table).collect();
                 let touch = match &a.touch {
                     Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
                     None => "nil".into(),
@@ -3987,13 +4073,29 @@ impl Writer<'_> {
                 // An `Aim` is a `Bool` to Roblox; its button and what it
                 // sends are `rivet_aims`'.
                 if a.kind == ActionKind::Aim {
+                    let vr = match &a.vr {
+                        Some(k) => format!(", nil, nil, {}", vr_table(k)),
+                        None => String::new(),
+                    };
                     self.line(&format!(
-                        "{{ \"{}\", \"Bool\", {{ {} }}, nil }},",
+                        "{{ \"{}\", \"Bool\", {{ {} }}, nil{vr} }},",
                         a.name,
                         keys.join(", ")
                     ));
                     continue;
                 }
+                // A headset's button goes seventh, after what it sends.
+                let (touch, sends) = match &a.vr {
+                    Some(k) => {
+                        let sends = if sends.is_empty() {
+                            ", nil, nil".to_string()
+                        } else {
+                            sends
+                        };
+                        (touch, format!("{sends}, {}", vr_table(k)))
+                    }
+                    None => (touch, sends),
+                };
                 self.line(&format!(
                     "{{ \"{}\", \"{}\", {{ {} }}, {touch}{sends} }},",
                     a.name,
@@ -4002,7 +4104,16 @@ impl Writer<'_> {
                 ));
             }
             self.indent -= 1;
-            self.line("})");
+            if sends_poses {
+                self.line(&format!("}}, input_{name}_before)"));
+            } else {
+                self.line("})");
+            }
+            if poses(d) {
+                self.line(&format!(
+                    "for k, v in input_{name}_poses do input_{name}_actions[k] = v end"
+                ));
+            }
             if !aims(d) {
                 continue;
             }
@@ -4023,7 +4134,11 @@ impl Writer<'_> {
                 self.line(&format!("{{ \"{}\", {touch}{sends} }},", a.name));
             }
             self.indent -= 1;
-            self.line("})");
+            if sends_poses {
+                self.line(&format!("}}, input_{name}_before)"));
+            } else {
+                self.line("})");
+            }
         }
         for (sid, a, set) in std::mem::take(&mut self.input_watches) {
             let def = &self.p.structs[sid as usize];
@@ -4283,6 +4398,9 @@ impl Writer<'_> {
             self.line("if typeof(v) == \"InstanceHandle\" then");
             self.indent += 1;
             self.line(if wait { "v = v:Wait()" } else { "v = v:Get()" });
+            if self.play && self.is_player(inner) {
+                self.line("v = rivet_play.player_of(v)");
+            }
             let mut test = "v ~= nil and v.Parent ~= nil".to_string();
             match self.p.types.get(inner) {
                 Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Instance" => {}
@@ -4522,6 +4640,11 @@ impl Writer<'_> {
 
     /// A tag field's value as its attribute keeps it: a case by its name.
     fn attr_value(&mut self, ty: crate::types::TypeId, v: Val) -> String {
+        // In a test on Roblox a test player is a table: its attribute holds
+        // the Instance that stands in for it, read back as the player.
+        if self.play && self.is_player(ty) {
+            return format!("rivet_play.real({})", v.text);
+        }
         let Some(en) = self.plain_enum(ty) else {
             return v.text;
         };
@@ -8422,6 +8545,12 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether a type is `Player` or `Player?`.
+    fn is_player(&self, ty: crate::types::TypeId) -> bool {
+        let t = self.p.types.strip_optional(ty);
+        matches!(self.p.types.get(t), Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player")
+    }
+
     /// A value given to Roblox: in a test on Roblox, a test player is a
     /// table, and Roblox gets the Instance that stands in for it.
     fn to_roblox(&self, e: TExprId, v: Val) -> Val {
@@ -10972,6 +11101,7 @@ impl Writer<'_> {
                             InputVerb::Hold => "hold",
                             InputVerb::Release => "release",
                             InputVerb::Tilt => "tilt",
+                            InputVerb::Pose => "pose",
                         };
                         let value = args.get(1).cloned().unwrap_or_else(|| "nil".into());
                         format!(
@@ -11940,5 +12070,25 @@ fn each_block_in_stmt(p: &Program, st: &TStmt, f: &mut dyn FnMut(&Block)) {
     }
     for b in blocks {
         block(p, b, f);
+    }
+}
+
+/// One binding of an action's, as the Luau table `rivet_input` sets on an
+/// `InputBinding`.
+/// A `vr:` button's binding, or `false` for `vr: nil`, none in a headset.
+fn vr_table(k: &Option<Keys>) -> String {
+    match k {
+        Some(k) => key_table(k),
+        None => "false".into(),
+    }
+}
+
+fn key_table(k: &Keys) -> String {
+    match k {
+        Keys::One(k) => format!("{{ KeyCode = Enum.KeyCode.{k} }}"),
+        Keys::Two(m, p) => format!("{{ Down = Enum.KeyCode.{m}, Up = Enum.KeyCode.{p} }}"),
+        Keys::Four(u, l, dn, r) => format!(
+            "{{ Up = Enum.KeyCode.{u}, Left = Enum.KeyCode.{l}, Down = Enum.KeyCode.{dn}, Right = Enum.KeyCode.{r} }}"
+        ),
     }
 }

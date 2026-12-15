@@ -1,0 +1,5 @@
+ok    a grab reads the hand where it was
+ok    a hand past its reach is pulled back
+ok    a hand not yet sent rests by the body
+ok    a flat reload still has its key
+4 tests: 4 passed, 0 failed

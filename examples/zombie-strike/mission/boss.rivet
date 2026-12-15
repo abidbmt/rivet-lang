@@ -1,0 +1,273 @@
+use here.{DUNGEON}
+use rooms.{Room, point}
+use zombies.{Walker, spawn_zombie, hunt, hurt_player, die}
+use kinds.{zombie_level}
+use lives.{respawn_at}
+
+-- A boss's room: where it stands, the floor its goons come up on, and where its rings start.
+type BossRoom = Model {
+    ZombieSummon: BasePart
+}
+
+pub event fn boss_died()
+
+let HEALTH_PER_PLAYER = 0.23
+
+-- The Giga Zombie, the Retro City's boss: it throws boulders at players, slams the floor in
+-- rings they jump over, and calls up zombies.
+let BOULDER_DAMAGE = [(50.0, 2.0), (110.0, 4.0), (190.0, 4.0), (600.0, 5.0), (1100.0, 8.0)]
+let SLAM_DAMAGE = [(15.0, 1.5), (90.0, 3.0), (190.0, 4.0), (600.0, 5.0), (1100.0, 8.0)]
+let SLAM_COUNT = [2, 3, 4, 5, 6]
+let SLAM_WAIT = [1.5, 1.3, 1.1, 1.1, 1.1]
+let SLAM_EVERY = [1.5, 1.3, 1.1, 0.9, 0.6]
+let SUMMON_COUNT = [3, 4, 7, 8, 9]
+let BOULDER_FLIGHT = 1.5
+let BOULDER_REACH = 15
+let RING_TIME = 6
+let RING_REACH = 250
+let RING_HEIGHT = 3.5
+
+enum Attack {
+    Boulder
+    Slam
+    Summon
+}
+
+let SEQUENCE = [Attack.Boulder, Attack.Slam, Attack.Boulder, Attack.Summon]
+
+-- A hit from the boss: its damage, and a share of the player's health on top.
+fn boss_hit(player: Player, damage: (number, number)) {
+    let (flat, share) = damage
+    let body = player.Character ?? return
+    hurt_player(player, flat + body.Humanoid.MaxHealth * (share / 100))
+}
+
+-- Everyone goes to the boss room's respawn point, and the boss stands up.
+pub fn start_boss(room: Room) {
+    respawn_at = room.respawn
+
+    for player in Players.playing() {
+        player.Character?.PivotTo(CFrame(respawn_at))
+    }
+
+    let at = point(room.model, "BossSpawn")?.WorldPosition ?? room.respawn
+    let walker = spawn_zombie(.Boss, DUNGEON.level().min_level, at, false)
+    walker.body.AddTag("Boss")
+    walker.body.HumanoidRootPart.Anchored = true
+    let base = DUNGEON.level().boss_health ?? 2000
+    let health = base * (1 + HEALTH_PER_PLAYER * (Players.playing().len() - 1))
+    walker.body.Humanoid.MaxHealth = health
+    walker.body.Humanoid.Health = health
+    walker.body.Name = "Giga Zombie"
+    let summoned: [Walker] = []
+    let room_model = room.model as? BossRoom ?? error("{room.model.Name} has no ZombieSummon")
+
+    on walker.alive.ended {
+        for goon in summoned.copy() {
+            die(goon)
+        }
+
+        for player in Players.playing() {
+            ForceField(Parent: player.Character)
+        }
+
+        boss_died()
+    }
+
+    spawn until walker.alive {
+        var next = math.random(SEQUENCE.len())
+        await task.wait(1.5)
+
+        loop {
+            match SEQUENCE[next] {
+                Boulder => await throw_boulder(walker)
+                Slam => await slam(walker, room)
+                Summon => summon(walker, room_model, summoned)
+            }
+
+            next = next % SEQUENCE.len() + 1
+            await task.wait(4)
+        }
+    }
+}
+
+-- A boulder thrown at a living player, or a dead one's body when nobody is alive: it lands in a
+-- second and a half, hurting everyone within its reach.
+fn throw_boulder(walker: Walker) {
+    let alive: [Vector3] = []
+    let dead: [Vector3] = []
+
+    for player in Players.playing() {
+        let body = player.Character ?? continue
+
+        if body.Humanoid.Health > 0 {
+            alive.push(body.HumanoidRootPart.Position)
+        } else {
+            dead.push(body.HumanoidRootPart.Position)
+        }
+    }
+
+    let pool = if alive.len() > 0 { alive } else { dead }
+
+    if pool.len() == 0 {
+        return
+    }
+
+    let target = pool[math.random(pool.len())]
+    boulder_thrown.all(walker.body.HumanoidRootPart.Position + Vector3(0, 8, 0), target)
+    await task.wait(BOULDER_FLIGHT)
+
+    for player in Players.playing() {
+        let root = player.Character?.HumanoidRootPart ?? continue
+
+        if (root.Position - target).Magnitude <= BOULDER_REACH {
+            boss_hit(player, BOULDER_DAMAGE[DUNGEON.difficulty])
+        }
+    }
+}
+
+-- The boss slams the floor again and again: each slam sends out a ring that hurts anyone on the
+-- floor as it passes them, once.
+fn slam(walker: Walker, room: Room) {
+    let difficulty = DUNGEON.difficulty
+    let from = point(room.model, "RingSpawn")?.WorldPosition ?? walker.body.HumanoidRootPart.Position
+    let gap = SLAM_EVERY[difficulty]
+
+    spawn until walker.alive {
+        for _ in 1..SLAM_COUNT[difficulty] {
+            ring(from)
+            await task.wait(gap)
+        }
+    }
+
+    await task.wait(SLAM_WAIT[difficulty] * SLAM_COUNT[difficulty])
+}
+
+fn ring(from: Vector3) {
+    slammed.all(from)
+    let started = os.clock()
+    let hit: Set[Player] = Set([])
+    let done = Lifetime()
+
+    on RunService.Heartbeat until done {
+        let t = (os.clock() - started) / RING_TIME
+
+        if t >= 1 {
+            done.end()
+            return
+        }
+
+        let reach = RING_REACH * math.sin(t * math.pi / 2)
+
+        for player in Players.playing() {
+            if hit.has(player) {
+                continue
+            }
+
+            let root = player.Character?.HumanoidRootPart ?? continue
+            let flat = Vector3(root.Position.X - from.X, 0, root.Position.Z - from.Z)
+
+            if flat.Magnitude <= reach and root.Position.Y - from.Y < RING_HEIGHT {
+                hit.add(player)
+                boss_hit(player, SLAM_DAMAGE[DUNGEON.difficulty])
+            }
+        }
+    }
+}
+
+-- Zombies come up from the floor, enough to bring the boss's goons back to its count.
+fn summon(walker: Walker, room: BossRoom, summoned: [Walker]) {
+    boss_roared.all()
+    let area = room.ZombieSummon
+    let count = SUMMON_COUNT[DUNGEON.difficulty] - summoned.len()
+
+    for _ in 1..count {
+        after(math.random(30, 100) / 60) until walker.alive {
+            let x = math.random(math.floor(-area.Size.X / 2), math.floor(area.Size.X / 2))
+            let z = math.random(math.floor(-area.Size.Z / 2), math.floor(area.Size.Z / 2))
+            let goon = spawn_zombie(.Common, zombie_level(), area.Position + Vector3(x, 0, z), false)
+            goon.gives_xp = false
+            summoned.push(goon)
+            hunt(goon, nil)
+
+            on goon.alive.ended {
+                summoned.retain(|other| other.body != goon.body)
+            }
+        }
+    }
+}
+
+-- On each client: the boulder's flight with a warning circle where it lands, the rings, and the
+-- camera shaking.
+client remote fn boulder_thrown(from: Vector3, to: Vector3) {
+    let boulder = Part(
+        Shape: .Ball,
+        Size: Vector3(5, 5, 5),
+        Position: from,
+        Color: Color3.fromRGB(110, 100, 90),
+        Material: .Slate,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    let warning = Part(
+        Shape: .Cylinder,
+        Size: Vector3(0.2, BOULDER_REACH * 2, BOULDER_REACH * 2),
+        CFrame: CFrame(to - Vector3(0, 2.8, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: Color3.fromRGB(255, 71, 87),
+        Material: .Neon,
+        Transparency: 0.6,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    TweenService.Create(boulder, TweenInfo.new(BOULDER_FLIGHT, .Quad, .In), ["Position": to])?.Play()
+
+    after(BOULDER_FLIGHT) {
+        boulder.Destroy()
+        warning.Destroy()
+    }
+}
+
+client remote fn slammed(from: Vector3) {
+    shake(15)
+
+    let ring = Part(
+        Shape: .Cylinder,
+        Size: Vector3(0.25, 1, 1),
+        CFrame: CFrame(from) * CFrame.Angles(0, 0, math.pi / 2),
+        Color: Color3.fromRGB(255, 124, 124),
+        Material: .Neon,
+        Transparency: 0.4,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    let grow = TweenInfo.new(RING_TIME, .Sine, .Out)
+    TweenService.Create(ring, grow, ["Size": Vector3(0.25, RING_REACH * 2, RING_REACH * 2)])?.Play()
+
+    after(RING_TIME) {
+        ring.Destroy()
+    }
+}
+
+client remote fn boss_roared() {
+    spawn {
+        for _ in 1..5 {
+            shake(15)
+            await task.wait(0.1)
+        }
+    }
+}
+
+pub client var shaking = 0.0
+
+client fn shake(by: number) {
+    shaking = math.max(shaking, by)
+}
