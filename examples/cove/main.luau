@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1494 368 1503 0 1505 17 1506 18 1507 17 1509 21 1510 22 1511 23 1512 22 1513 24 1514 22 1515 25 1516 22 1517 26 1518 22 1519 27 1520 22 1521 21 1523 31 1524 32 1525 33 1526 32 1527 34 1528 32 1529 35 1530 32 1531 36 1532 32 1533 37 1534 32 1535 31 1537 42 1538 43 1539 44 1540 43 1541 45 1542 43 1543 46 1544 43 1545 47 1546 43 1547 48 1548 43 1549 42 1551 53 1552 54 1554 56 1555 57 1557 59 1558 60 1562 64 1563 60 1565 68 1566 69 1567 70 1568 69 1569 71 1570 69 1571 72 1572 69 1573 73 1574 69 1575 68 1577 77 1578 78 1579 79 1580 78 1581 80 1582 78 1583 81 1584 78 1585 82 1586 78 1587 77 1589 87 1590 88 1592 90 1593 91 1596 94 1599 91 1601 97 1602 98 1603 97 1605 164 1606 165 1607 166 1608 167 1609 168 1610 169 1611 170 1612 171 1613 172 1614 173 1615 174 1616 175 1618 177 1619 178 1620 179 1621 178 1622 180 1623 178 1624 181 1625 178 1626 182 1627 178 1628 183 1629 178 1630 177 1632 188 1634 191 1635 192 1641 193 1642 194 1643 195 1644 197 1648 198 1650 199 1651 200 1652 201 1653 202 1654 203 1655 204 1656 198 1659 207 1661 208 1662 209 1663 210 1664 211 1665 212 1666 213 1667 207 1670 216 1672 217 1673 218 1674 219 1675 220 1676 221 1677 222 1678 216 1681 225 1683 226 1684 227 1685 228 1686 229 1687 230 1688 231 1689 232 1690 233 1691 225 1694 236 1696 237 1697 238 1698 239 1699 240 1700 241 1701 242 1702 236 1706 197 1708 246 1709 247 1711 249 1713 250 1714 251 1715 252 1716 253 1717 254 1718 255 1719 256 1720 257 1721 249 1724 261 1725 262 1728 265 1729 266 1731 267 1732 268 1733 269 1734 270 1735 271 1736 272 1737 273 1738 274 1739 266 1742 278 1745 281 1746 282 1747 283 1749 285 1751 286 1752 287 1753 288 1754 289 1755 290 1756 291 1757 292 1758 293 1759 285 1761 296 1762 297 1764 298 1765 299 1766 300 1767 301 1768 302 1769 303 1770 304 1771 305 1772 297 1776 311 1777 312 1779 314 1781 315 1782 316 1783 317 1784 318 1785 319 1786 320 1787 321 1788 314 1790 324 1792 325 1793 326 1794 327 1795 328 1796 329 1797 330 1798 331 1799 324 1801 334 1802 335 1804 336 1805 337 1806 338 1807 339 1808 340 1809 341 1810 335 1813 345 1814 346 1815 347 1816 348 1817 349 1818 350 1820 352 1821 353 1825 354 1827 355 1828 356 1829 357 1830 358 1831 359 1832 360 1833 354 1837 353 1840 345 1843 390 1844 391 1848 392 1860 393 1873 391 1876 398 1877 399 1883 400 1884 401 1887 402 1890 403 1893 404 1894 406 1897 407 1901 412 1902 414 1908 416 1909 417 1910 418 1913 421 1915 423 1916 424 1917 425 1920 428 1923 429 1925 430 1928 413 1939 451 1940 452 1942 454 1943 455 1946 458 1947 459 1948 460 1950 462 1951 463 1954 466 1957 469 1958 470 1959 471 1963 475 1964 476 1965 475 1967 480 1968 481 1970 483 1971 484 1974 487 1975 484 1977 491 1978 492 1991 493 1993 495 1994 496 1997 499 1998 500 1999 501 2001 503 2002 504 2003 505 2004 506 2008 510 2011 511 2028 512 2029 513 2031 515 2032 516 2035 519 2038 522 2039 523 2040 524 2041 523 2043 527 2044 528 2047 531 2048 532 2049 533 2050 534 2051 535 2052 536 2053 537 2054 538 2055 539 2056 542 2057 543 2058 544 2059 545 2060 546 2061 547 2062 548 2063 551 2065 553 2066 554 2070 559 2071 560 2075 561 2076 562 2077 563 2078 564 2079 565 2080 566 2081 567 2083 568 2084 569 2094 561 2096 572 2098 573 2099 574 2100 575 2101 576 2102 577 2103 578 2104 572 2107 581 2109 582 2110 583 2111 584 2112 585 2113 586 2114 587 2115 588 2116 581 2120 560 2121 592 2127 594 2128 595 2129 596 2130 597 2131 598 2132 599 2133 600 2136 603 2137 604 2138 605 2142 666 2144 668 2145 669 2161 670 2164 673 2170 674 2171 675 2172 676 2173 677 2174 678 2175 679 2177 680 2178 681 2187 682 2196 674 2197 685 2198 686 2199 687 2200 688 2201 689 2202 690 2203 691 2204 692 2205 693 2206 685 2208 696 2216 673 2218 699 2219 700 2223 705 2224 706 2225 707 2231 708 2237 709 2238 710 2242 714 2243 715 2246 719 2247 720 2248 721 2249 722 2251 724 2252 725 2258 726 2264 728 2266 734 2267 735 2268 736 2275 926 2276 927 2277 928 2278 0", {"rules.rivet", 0, "look.rivet", 161, "beach.rivet", 185, "comber.rivet", 364, "treasure.rivet", 431, "detector.rivet", 652, "screen.rivet", 792, "main.rivet", 921}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1494 383 1503 0 1589 395 1593 0 1596 17 1597 18 1598 17 1600 21 1601 22 1602 23 1603 22 1604 24 1605 22 1606 25 1607 22 1608 26 1609 22 1610 27 1611 22 1612 21 1614 31 1615 32 1616 33 1617 32 1618 34 1619 32 1620 35 1621 32 1622 36 1623 32 1624 37 1625 32 1626 31 1628 42 1629 43 1630 44 1631 43 1632 45 1633 43 1634 46 1635 43 1636 47 1637 43 1638 48 1639 43 1640 42 1642 53 1643 54 1645 56 1646 57 1648 59 1649 60 1653 64 1654 60 1656 68 1657 69 1658 70 1659 69 1660 71 1661 69 1662 72 1663 69 1664 73 1665 69 1666 68 1668 77 1669 78 1670 79 1671 78 1672 80 1673 78 1674 81 1675 78 1676 82 1677 78 1678 77 1680 87 1681 88 1683 90 1684 91 1687 94 1690 91 1692 97 1693 98 1694 97 1696 164 1697 165 1698 166 1699 167 1700 168 1701 169 1702 170 1703 171 1704 172 1705 173 1706 174 1707 175 1709 177 1710 178 1711 179 1712 178 1713 180 1714 178 1715 181 1716 178 1717 182 1718 178 1719 183 1720 178 1721 177 1723 188 1725 191 1726 192 1732 193 1733 194 1734 195 1735 197 1739 198 1741 199 1742 200 1743 201 1744 202 1745 203 1746 204 1747 198 1750 207 1752 208 1753 209 1754 210 1755 211 1756 212 1757 213 1758 207 1761 216 1763 217 1764 218 1765 219 1766 220 1767 221 1768 222 1769 216 1772 225 1774 226 1775 227 1776 228 1777 229 1778 230 1779 231 1780 232 1781 233 1782 225 1785 236 1787 237 1788 238 1789 239 1790 240 1791 241 1792 242 1793 236 1797 197 1799 246 1800 247 1802 249 1804 250 1805 251 1806 252 1807 253 1808 254 1809 255 1810 256 1811 257 1812 249 1815 261 1816 262 1819 265 1820 266 1822 267 1823 268 1824 269 1825 270 1826 271 1827 272 1828 273 1829 274 1830 266 1833 278 1836 281 1837 282 1838 283 1840 285 1842 286 1843 287 1844 288 1845 289 1846 290 1847 291 1848 292 1849 293 1850 285 1852 296 1853 297 1855 298 1856 299 1857 300 1858 301 1859 302 1860 303 1861 304 1862 305 1863 297 1867 311 1868 312 1870 314 1872 315 1873 316 1874 317 1875 318 1876 319 1877 320 1878 321 1879 314 1881 324 1883 325 1884 326 1885 327 1886 328 1887 329 1888 330 1889 331 1890 324 1892 334 1893 335 1895 336 1896 337 1897 338 1898 339 1899 340 1900 341 1901 335 1904 345 1905 346 1906 347 1907 348 1908 349 1909 350 1911 352 1912 353 1916 354 1918 355 1919 356 1920 357 1921 358 1922 359 1923 360 1924 354 1928 353 1931 345 1934 383 1944 384 1956 387 1969 401 1970 402 1976 403 1977 404 1980 405 1983 406 1986 407 1987 409 1990 410 1994 415 1995 417 2001 419 2002 420 2003 421 2006 424 2008 426 2009 427 2010 428 2013 431 2016 432 2018 433 2021 416 2032 455 2034 457 2035 458 2038 461 2039 462 2040 463 2042 465 2043 466 2046 469 2049 472 2050 473 2051 474 2055 478 2056 479 2057 478 2059 483 2060 484 2062 486 2063 487 2066 490 2067 487 2069 494 2070 495 2083 496 2089 497 2091 499 2092 500 2095 503 2096 504 2097 505 2099 507 2100 508 2101 509 2102 510 2106 514 2109 515 2126 516 2127 517 2129 519 2130 520 2133 523 2136 526 2137 527 2138 528 2139 527 2141 531 2142 532 2143 533 2144 534 2145 535 2146 536 2147 537 2148 538 2149 539 2150 542 2151 543 2152 544 2153 545 2154 546 2155 547 2156 548 2157 551 2159 553 2160 554 2164 559 2165 560 2169 561 2170 562 2171 563 2172 564 2173 565 2174 566 2175 567 2177 568 2178 569 2188 561 2190 572 2192 573 2193 574 2194 575 2195 576 2196 577 2197 578 2198 572 2201 581 2203 582 2204 583 2205 584 2206 585 2207 586 2208 587 2209 588 2210 581 2214 560 2215 592 2221 594 2222 595 2223 596 2224 597 2225 598 2226 599 2227 600 2230 603 2231 604 2232 605 2236 666 2237 667 2253 668 2256 671 2262 672 2263 673 2264 674 2265 675 2266 676 2267 677 2269 678 2270 679 2279 680 2288 672 2289 683 2290 684 2291 685 2292 686 2293 687 2294 688 2295 689 2296 690 2297 691 2298 683 2300 694 2308 671 2310 697 2311 698 2315 703 2316 704 2317 705 2323 706 2329 707 2330 708 2334 713 2335 714 2336 715 2337 716 2339 718 2340 719 2346 720 2352 721 2358 723 2360 729 2361 730 2362 731 2369 922 2370 923 2371 924 2372 0", {"rules.rivet", 0, "look.rivet", 161, "beach.rivet", 185, "rivet/note.rivet", 364, "comber.rivet", 378, "treasure.rivet", 434, "detector.rivet", 652, "screen.rivet", 787, "main.rivet", 917}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1500,6 +1500,97 @@ end, {
 	{"finds", {key = {cases = {"BottleCap", "OldCoin", "SilverRing", "Doubloon", "Crown"}}, map = "int"}, nil},
 }, rivet_dirty)
 
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Digger = rivet_per_player(function()
+	return {heard = 0, last_dig = -10}
+end, { "heard", "last_dig" })
+
+rivet_per_player_start()
 local palm, stand, puff, raise
 
 local function finds()
@@ -1840,37 +1931,39 @@ end
 	part.Parent = cove
 end
 
-Comber.loaded:Connect(rivet_thread("`on` at comber.rivet:26", function(player, comber: {any})
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
+Comber.loaded:Connect(rivet_thread("`on` at comber.rivet:5", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
-	do
-		do
-			local _15 = Instance.new("IntValue")
-			_15.Name = "Coins"
-
-			local function _16()
-				_15.Value = comber.coins
-			end
-
-			rivet_follow(_15, _16, rivet_shows[3])
-			_15.Parent = folder
-		end
-
-		do
-			local _17 = Instance.new("IntValue")
-			_17.Name = "Found"
-
-			local function _18()
-				_17.Value = comber.found
-			end
-
-			rivet_follow(_17, _18, rivet_shows[5])
-			_17.Parent = folder
-		end
+	if rivet_board == nil then
+		local _15 = Instance.new("Folder")
+		_15.Name = "leaderstats"
+		_15.Parent = rivet_player
+		rivet_board = _15
 	end
 
-	folder.Parent = player
+	do
+		local _16 = Instance.new("IntValue")
+		_16.Name = "Coins"
+
+		local function _17()
+			_16.Value = rivet_it.coins
+		end
+
+		rivet_follow(_16, _17, rivet_shows[3])
+		_16.Parent = rivet_board
+	end
+
+	do
+		local _18 = Instance.new("IntValue")
+		_18.Name = "Found"
+
+		local function _19()
+			_18.Value = rivet_it.found
+		end
+
+		rivet_follow(_18, _19, rivet_shows[5])
+		_18.Parent = rivet_board
+	end
 end, true))
 
 local function keep(player, find: number)
@@ -1937,7 +2030,6 @@ end, true, nil, 1))
 
 rivet_said[1] = {"upgrade", false}
 local buried: {any} = {}
-local last_dig: {any} = {}
 
 local function bury(at: vector, find: number)
 	table.insert(buried, {at = at, find = find})
@@ -1988,13 +2080,19 @@ end
 		return nil
 	end
 
-	local now: number = os.clock()
+	local digger: {any} = Digger.of[player]
 
-	if now - (last_dig[player] or -10) < 0.8 then
+	if digger == nil then
 		return nil
 	end
 
-	last_dig[player] = now
+	local now: number = os.clock()
+
+	if now - digger.last_dig < 0.8 then
+		return nil
+	end
+
+	digger.last_dig = now
 	local here: vector = root.Position
 	local hit: {any}? = nil
 
@@ -2009,26 +2107,26 @@ end
 
 	if spot ~= nil then
 		do
-			local _19 = 0
+			local _20 = 0
 
-			for _20 = 1, #buried do
-				local b = buried[_20]
+			for _21 = 1, #buried do
+				local b = buried[_21]
 
 				if b ~= spot then
-					_19 += 1
-					buried[_19] = b
+					_20 += 1
+					buried[_20] = b
 				end
 			end
 
-			for _20 = #buried, _19 + 1, -1 do
-				buried[_20] = nil
+			for _21 = #buried, _20 + 1, -1 do
+				buried[_21] = nil
 			end
 		end
 
 		keep(player, spot.find)
 		raise(spot.at, spot.find)
 
-		task.delay(10, rivet_thread("`after` at treasure.rivet:84", function()
+		task.delay(10, rivet_thread("`after` at treasure.rivet:85", function()
 			bury_somewhere()
 		end, true))
 
@@ -2039,10 +2137,6 @@ end
 	remote_tell:FireClient(player, "Only sand here")
 	return nil
 end
-
-Players.PlayerRemoving:Connect(rivet_thread("`on` at treasure.rivet:96", function(player)
-	last_dig[player] = nil
-end, true))
 
 function puff(at: vector)
 	local dust = Instance.new("Part")
@@ -2062,7 +2156,7 @@ function puff(at: vector)
 	burst.Parent = dust
 	burst:Emit(24)
 
-	task.delay(1.5, rivet_thread("`after` at treasure.rivet:122", function()
+	task.delay(1.5, rivet_thread("`after` at treasure.rivet:119", function()
 		dust:Destroy()
 	end, true))
 end
@@ -2082,38 +2176,38 @@ function raise(at: vector, find: number)
 
 		do
 			do
-				local _21 = Instance.new("PointLight")
-				_21.Name = "Glow"
-				_21.Color = find_color(find)
-				_21.Range = 10
-				_21.Brightness = 0
-				_21.Parent = part_
+				local _22 = Instance.new("PointLight")
+				_22.Name = "Glow"
+				_22.Color = find_color(find)
+				_22.Range = 10
+				_22.Brightness = 0
+				_22.Parent = part_
 			end
 		end
 
 		part_.Parent = model
 
 		do
-			local _22 = Instance.new("Part")
-			_22.Name = "Lid"
-			_22.Size = Vector3.new(3, 0.6, 2)
-			_22.Color = BRASS
-			_22.Material = Enum.Material.Metal
-			_22.Anchored = true
-			_22.CanCollide = false
-			_22.Parent = model
-		end
-
-		do
 			local _23 = Instance.new("Part")
-			_23.Name = "Prize"
-			_23.Shape = Enum.PartType.Ball
-			_23.Size = Vector3.new(0.9, 0.9, 0.9)
-			_23.Color = find_color(find)
-			_23.Material = Enum.Material.Neon
+			_23.Name = "Lid"
+			_23.Size = Vector3.new(3, 0.6, 2)
+			_23.Color = BRASS
+			_23.Material = Enum.Material.Metal
 			_23.Anchored = true
 			_23.CanCollide = false
 			_23.Parent = model
+		end
+
+		do
+			local _24 = Instance.new("Part")
+			_24.Name = "Prize"
+			_24.Shape = Enum.PartType.Ball
+			_24.Size = Vector3.new(0.9, 0.9, 0.9)
+			_24.Color = find_color(find)
+			_24.Material = Enum.Material.Neon
+			_24.Anchored = true
+			_24.CanCollide = false
+			_24.Parent = model
 		end
 	end
 
@@ -2124,7 +2218,7 @@ function raise(at: vector, find: number)
 		return
 	end
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at treasure.rivet:163", @native function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at treasure.rivet:160", @native function()
 		for step = 0, 16 do
 			local base: CFrame = CFrame.new(at.X, -1.6 + step * 0.15, at.Z)
 			rivet_child_sure(chest, "Base").CFrame = base
@@ -2139,25 +2233,23 @@ function raise(at: vector, find: number)
 	end)), chest))
 end
 
-local heard: {any} = {}
-
 local function make_detector(player, pack)
-	local _24 = pack:FindFirstChild("Detector") ~= nil
+	local _25 = pack:FindFirstChild("Detector") ~= nil
 
-	if not _24 then
-		local _25
+	if not _25 then
+		local _26
 		local it__ = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
 		if it__ ~= nil then
-			_25 = it__:FindFirstChild("Detector")
+			_26 = it__:FindFirstChild("Detector")
 		else
-			_25 = nil
+			_26 = nil
 		end
 
-		_24 = _25 ~= nil
+		_25 = _26 ~= nil
 	end
 
-	if _24 then
+	if _25 then
 		return
 	end
 
@@ -2176,20 +2268,20 @@ local function make_detector(player, pack)
 
 		do
 			do
-				local _26 = Instance.new("PointLight")
-				_26.Name = "Lamp"
-				_26.Color = FAR
-				_26.Range = 6
-				_26.Brightness = 0
-				_26.Parent = handle
+				local _27 = Instance.new("PointLight")
+				_27.Name = "Lamp"
+				_27.Color = FAR
+				_27.Range = 6
+				_27.Brightness = 0
+				_27.Parent = handle
 			end
 
 			do
-				local _27 = Instance.new("Sound")
-				_27.Name = "Beep"
-				_27.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-				_27.Volume = 0.35
-				_27.Parent = handle
+				local _28 = Instance.new("Sound")
+				_28.Name = "Beep"
+				_28.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+				_28.Volume = 0.35
+				_28.Parent = handle
 			end
 		end
 
@@ -2206,29 +2298,29 @@ local function make_detector(player, pack)
 		coil.Parent = tool
 
 		do
-			local _28 = Instance.new("WeldConstraint")
-			_28.Part0 = handle
-			_28.Part1 = coil
-			_28.Parent = tool
+			local _29 = Instance.new("WeldConstraint")
+			_29.Part0 = handle
+			_29.Part1 = coil
+			_29.Parent = tool
 		end
 	end
 
 	tool.Parent = pack
 
-	rivet_until(tool.Activated:Connect(rivet_thread("`on` at detector.rivet:47", function()
+	rivet_until(tool.Activated:Connect(rivet_thread("`on` at detector.rivet:45", function()
 		local _: number? = dig(player)
 	end, true)), tool)
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at detector.rivet:53", function(player)
-	player.CharacterAdded:Connect(rivet_thread("`on` at detector.rivet:54", function(body)
-		local character = rivet_wait_kids(body, nil, rivet_kids_Character, "detector.rivet:55")
+Players.PlayerAdded:Connect(rivet_thread("`on` at detector.rivet:51", function(player)
+	player.CharacterAdded:Connect(rivet_thread("`on` at detector.rivet:52", function(body)
+		local character = rivet_wait_kids(body, nil, rivet_kids_Character, "detector.rivet:53")
 
 		if character == nil then
 			return
 		end
 
-		local pack = rivet_wait_kids(player, "Backpack", "Backpack", "detector.rivet:56")
+		local pack = rivet_wait_kids(player, "Backpack", "Backpack", "detector.rivet:54")
 
 		if pack == nil then
 			return
@@ -2239,12 +2331,8 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at detector.rivet:53", function(p
 	end))
 end, true))
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at detector.rivet:62", function(player)
-	heard[player] = nil
-end, true))
-
 local function listen()
-	task.spawn(rivet_thread("`spawn` at detector.rivet:68", @native function()
+	task.spawn(rivet_thread("`spawn` at detector.rivet:62", @native function()
 		while true do
 			task.wait(0.2)
 
@@ -2252,6 +2340,12 @@ local function listen()
 				local comber: {any} = Comber.saves[player]
 
 				if comber == nil then
+					continue
+				end
+
+				local digger: {any} = Digger.of[player]
+
+				if digger == nil then
 					continue
 				end
 
@@ -2263,8 +2357,8 @@ local function listen()
 
 				local now: number = if character:FindFirstChild("Detector") ~= nil then beeps(nearest(rivet_child_sure(character, "HumanoidRootPart").Position), comber.level) else 0
 
-				if now ~= (heard[player] or 0) then
-					heard[player] = now
+				if now ~= digger.heard then
+					digger.heard = now
 					remote_beep:FireClient(player, rivet_pack.beep(now))
 				end
 			end

@@ -12,7 +12,7 @@ are a little faster than he is, but he knows the maze. About 530 lines of Rivet,
 |---|---|
 | [rules.rivet](rules.rivet) | Carving a maze from a seed, its dead ends, cells and spots, the gardener's way through the `astar` package, titles, and the five tests |
 | [look.rivet](look.rivet) | Colors |
-| [keeper.rivet](keeper.rivet) | The saved `Keeper`, the jar, setting fireflies free, notes, and the leaderboard |
+| [keeper.rivet](keeper.rivet) | The saved `Keeper` with its leaderboard column, the jar, and setting fireflies free |
 | [garden.rivet](garden.rivet) | The lawn, the hedges, the fountain and the fireflies |
 | [gardener.rivet](gardener.rivet) | The gardener: whom he hunts, his walk, and catching |
 | [screen.rivet](screen.rivet) | Each player's screen |

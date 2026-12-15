@@ -1,6 +1,7 @@
 use rules.{Hue, LANTERN_COST, WISH_LIMIT, hue_name, hue_price, hue_needs, glow_title}
 use look.{PANEL, GOLD, LIGHT, GREY, hue_color}
-use keeper.{Keeper, pick_hue, note}
+use keeper.{Keeper, pick_hue}
+use rivet.note.{note}
 use lanterns.{release}
 
 client fn hue_text(hue: Hue) -> string {

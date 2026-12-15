@@ -1,5 +1,7 @@
-use hero.{Hero, tell}
-use monsters.{Kind, Score, HEART_MAX, monsters, heart, scores, spawn_monster, clear_monsters}
+use hero.{Hero}
+use monsters.{Kind, Score, HEART_MAX, heart, left, spawn_monster, clear_monsters}
+use rivet.note.{tell}
+use rivet.round.{count_down, wait_for_players}
 
 pub let WAVES = 10
 let COUNTDOWN = 15      -- seconds before a round, once someone is here
@@ -16,11 +18,9 @@ pub enum Stage {
 }
 
 -- What every screen shows about the round.
-pub struct RoundView {
+pub struct Round {
     stage: Stage = .Waiting
     wave: int = 0
-    heart: int = 0
-    left: int = 0
     seconds: int = 0
 }
 
@@ -32,29 +32,8 @@ pub struct Line {
     coins: int
 }
 
-pub client var view = RoundView()
-pub client var board: [Line] = []
-
-@latest
-client remote fn show_round(round: RoundView) {
-    view = round
-}
-
-client remote fn show_board(lines: [Line]) {
-    board = lines
-}
-
-var stage = Stage.Waiting
-var wave = 0
-var seconds = 0
-
-fn now_view() -> RoundView {
-    RoundView(stage: stage, wave: wave, heart: heart, left: monsters.len(), seconds: seconds)
-}
-
-fn same(a: RoundView, b: RoundView) -> bool {
-    a.stage == b.stage and a.wave == b.wave and a.heart == b.heart and a.left == b.left and a.seconds == b.seconds
-}
+pub synced var round = Round()
+pub synced var board: [Line] = []
 
 -- Which monsters a wave sends: more each wave, runners from wave 3, brutes from wave 5, a boss every fifth.
 fn wave_kinds(wave: int) -> [Kind] {
@@ -83,34 +62,16 @@ fn wave_kinds(wave: int) -> [Kind] {
     kinds
 }
 
-fn count_down(from: int) {
-    for s in 1..from {
-        seconds = from + 1 - s
-        await task.wait(1)
-    }
-
-    seconds = 0
-}
-
 -- The round's board: everyone here, most kills first.
 fn lines() -> [Line] {
     let all: [Line] = []
 
     for player in Players.GetPlayers() {
-        let score = scores[player] ?? Score()
+        let score = Score.of(player) ?? continue
         all.push(Line(rank: 0, name: player.DisplayName, kills: score.kills, coins: score.coins))
     }
 
-    for i in 2..all.len() {
-        var j = i
-
-        while j > 1 and all[j - 1].kills < all[j].kills {
-            let held = all[j]
-            all[j] = all[j - 1]
-            all[j - 1] = held
-            j -= 1
-        }
-    }
+    all.sort(|a, b| a.kills > b.kills)
 
     for i in 1..all.len() {
         all[i].rank = i
@@ -120,7 +81,8 @@ fn lines() -> [Line] {
 }
 
 fn finish(won: bool) {
-    stage = if won { .Won } else { .Lost }
+    let wave = round.wave
+    round.stage = if won { .Won } else { .Lost }
 
     for player in Players.GetPlayers() {
         let hero = Hero.of(player) ?? continue
@@ -138,16 +100,16 @@ fn finish(won: bool) {
         }
     }
 
-    show_board.all(lines())
+    board = lines()
 }
 
 fn play_round() {
     heart = HEART_MAX
-    scores = [:]
+    Score.reset()
 
     for w in 1..WAVES {
-        wave = w
-        stage = .Fighting
+        round.wave = w
+        round.stage = .Fighting
         let kinds = wave_kinds(w)
 
         for i in 1..kinds.len() {
@@ -159,7 +121,7 @@ fn play_round() {
             }
         }
 
-        while monsters.len() > 0 and heart > 0 {
+        while left > 0 and heart > 0 {
             await task.wait(0.25)
         }
 
@@ -168,47 +130,24 @@ fn play_round() {
         }
 
         if w < WAVES {
-            stage = .Resting
-            await count_down(REST)
+            round.stage = .Resting
+            await count_down(REST, |s| { round.seconds = s })
         }
     }
 
     finish(heart > 0)
     clear_monsters()
     await task.wait(10)
-    show_board.all([])
+    board = []
 }
 
 pub fn run_rounds() {
     loop {
-        stage = .Waiting
-        wave = 0
-
-        while Players.GetPlayers().len() == 0 {
-            await task.wait(1)
-        }
-
-        stage = .Starting
-        await count_down(COUNTDOWN)
+        round.stage = .Waiting
+        round.wave = 0
+        await wait_for_players(1)
+        round.stage = .Starting
+        await count_down(COUNTDOWN, |s| { round.seconds = s })
         await play_round()
     }
-}
-
--- Four times a second, every screen hears the round when it changed; a player who joins hears it at once.
-var sent = RoundView()
-
-spawn {
-    loop {
-        await task.wait(0.25)
-        let round = now_view()
-
-        if not same(round, sent) {
-            sent = round
-            show_round.all(round)
-        }
-    }
-}
-
-on Players.PlayerAdded |player| {
-    show_round(player, now_view())
 }

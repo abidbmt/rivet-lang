@@ -15,7 +15,7 @@ of Rivet, in seven files:
 | [rules.rivet](rules.rivet) | The ores, picks, bags, zones, carts, tolls and titles, and the five tests |
 | [look.rivet](look.rivet) | Colors |
 | [quarry.rivet](quarry.rivet) | The tag structs `Rock`, `Gate` and `Cart`, the pit, cliffs, gates, rocks and carts, and regrowing |
-| [miner.rivet](miner.rivet) | The saved `Miner`, buying a pick, notes, and the leaderboard |
+| [miner.rivet](miner.rivet) | The saved `Miner` with its leaderboard columns, and buying a pick |
 | [digging.rivet](digging.rivet) | The `strike`, `pay` and `sell` remotes, and the news of an opened gate |
 | [screen.rivet](screen.rivet) | Each player's screen, and the labels over rocks, gates and carts |
 | [rivet.toml](rivet.toml) | `[place] authority = "server"`: the game runs under Roblox's Server Authority |

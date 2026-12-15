@@ -114,25 +114,29 @@ pub fn call_waits(p: &Program, waits: &[bool], e: TExprId) -> bool {
 
 /// Where a block's own lines first wait: the `await`, or the call.
 fn first_wait(p: &Program, waits: &[bool], b: &Block) -> Option<crate::source::Span> {
-    for s in &b.stmts {
-        if let Some(e) = crate::effects::stmt_roots(s)
-            .into_iter()
-            .find(|&e| expr_waits(p, waits, e))
-        {
-            return Some(wait_in(p, waits, e));
-        }
-        if let TStmt::While { body, .. }
-        | TStmt::Range { body, .. }
-        | TStmt::Each { body, .. }
-        | TStmt::Defer { body, .. } = s
-            && let Some(at) = first_wait(p, waits, body)
-        {
-            return Some(at);
-        }
+    if let Some(at) = b.stmts.iter().find_map(|s| stmt_wait(p, waits, s)) {
+        return Some(at);
     }
     b.tail
         .filter(|&t| expr_waits(p, waits, t))
         .map(|t| wait_in(p, waits, t))
+}
+
+/// Where a line first waits, if it does: the `await`, or the call.
+pub fn stmt_wait(p: &Program, waits: &[bool], s: &TStmt) -> Option<crate::source::Span> {
+    if let Some(e) = crate::effects::stmt_roots(s)
+        .into_iter()
+        .find(|&e| expr_waits(p, waits, e))
+    {
+        return Some(wait_in(p, waits, e));
+    }
+    match s {
+        TStmt::While { body, .. }
+        | TStmt::Range { body, .. }
+        | TStmt::Each { body, .. }
+        | TStmt::Defer { body, .. } => first_wait(p, waits, body),
+        _ => None,
+    }
 }
 
 /// The waiting call inside an expression that waits, with its `await`.

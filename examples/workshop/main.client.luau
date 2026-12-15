@@ -12,7 +12,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 904 67 914 13 915 14 916 13 918 17 919 18 920 19 921 18 922 20 923 18 924 21 925 18 926 22 927 18 928 17 930 27 931 28 932 29 933 28 934 30 935 28 936 31 937 28 938 32 939 28 940 27 942 36 943 37 944 38 945 37 946 39 947 37 948 40 949 37 950 41 951 37 952 36 954 46 955 47 957 49 958 50 961 53 962 50 964 57 965 58 967 60 968 61 971 64 972 61 974 75 975 76 976 78 979 79 982 82 983 79 985 85 986 86 987 85 989 100 990 101 991 102 992 103 993 104 994 105 995 107 996 108 997 109 998 110 1000 112 1001 113 1005 112 1009 116 1010 117 1012 118 1013 119 1015 121 1016 122 1017 123 1023 116 1025 299 1026 300 1027 299 1029 303 1030 304 1031 303 1033 307 1034 308 1035 307 1037 311 1038 312 1039 311 1041 316 1042 317 1048 318 1054 320 1057 321 1062 322 1063 323 1064 324 1065 325 1066 326 1067 327 1068 328 1069 320 1072 331 1074 332 1075 333 1076 334 1077 335 1078 336 1079 337 1080 338 1081 331 1084 341 1086 342 1091 343 1092 344 1094 345 1099 346 1100 347 1101 348 1103 349 1104 350 1111 341 1113 353 1114 354 1120 317 1121 354 1123 359 1125 360 1131 361 1137 363 1142 365 1143 366 1144 367 1145 368 1146 369 1148 370 1149 371 1155 373 1158 374 1163 375 1164 376 1165 377 1166 378 1167 379 1168 380 1169 373 1172 383 1175 384 1180 385 1181 386 1182 387 1183 388 1184 389 1185 383 1188 392 1189 393 1190 394 1191 395 1193 396 1194 397 1200 399 1202 400 1207 401 1209 402 1210 403 1217 399 1220 392 1223 365 1224 408 1226 409 1231 410 1232 411 1233 412 1234 413 1235 414 1236 415 1238 416 1239 417 1246 408 1248 420 1249 421 1252 424 1255 425 1261 426 1266 427 1267 428 1268 429 1269 430 1270 431 1271 432 1272 424 1275 436 1276 437 1277 438 1278 439 1280 440 1281 441 1282 442 1283 443 1285 444 1290 445 1291 446 1292 447 1294 448 1295 449 1302 441 1304 452 1305 453 1309 456 1310 457 1311 458 1312 459 1314 460 1319 461 1320 462 1321 463 1323 464 1324 465 1331 456 1333 468 1334 469 1338 472 1340 473 1345 474 1346 475 1347 476 1349 477 1350 478 1357 480 1359 481 1363 484 1365 485 1370 486 1371 487 1373 488 1378 489 1379 490 1380 491 1382 492 1383 493 1390 484 1392 496 1393 497 1397 472 1398 501 1400 502 1405 503 1406 504 1407 505 1408 506 1410 507 1411 508 1417 509 1424 511 1426 512 1428 514 1430 515 1431 516 1432 517 1433 518 1434 519 1435 520 1436 514 1443 524 1445 525 1447 526 1448 527 1449 528 1450 529 1451 530 1452 525 1460 501 1463 436 1466 363 1468 538 1469 539 1470 540 1478 0", {"main.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 905 83 915 1 916 2 918 4 919 5 921 6 922 7 924 9 925 10 926 11 932 4 934 29 935 30 936 29 938 33 939 34 940 35 941 34 942 36 943 34 944 37 945 34 946 38 947 34 948 33 950 43 951 44 952 45 953 44 954 46 955 44 956 47 957 44 958 48 959 44 960 43 962 52 963 53 964 54 965 53 966 55 967 53 968 56 969 53 970 57 971 53 972 52 974 62 975 63 977 65 978 66 981 69 982 66 984 73 985 74 987 76 988 77 991 80 992 77 994 94 995 95 996 97 999 98 1002 101 1003 98 1005 104 1006 105 1007 104 1009 119 1010 120 1011 121 1012 122 1013 123 1014 124 1015 126 1016 127 1027 286 1028 287 1029 286 1031 290 1032 291 1033 290 1035 294 1036 295 1037 294 1039 298 1040 299 1041 298 1043 303 1044 304 1050 305 1056 307 1059 308 1064 309 1065 310 1066 311 1067 312 1068 313 1069 314 1070 315 1071 307 1074 318 1076 319 1077 320 1078 321 1079 322 1080 323 1081 324 1082 325 1083 318 1086 328 1088 329 1093 330 1094 331 1096 332 1101 333 1102 334 1103 335 1105 336 1106 337 1113 328 1115 340 1116 341 1122 304 1123 341 1125 346 1127 347 1133 348 1139 350 1144 352 1145 353 1146 354 1147 355 1148 356 1150 357 1151 358 1157 360 1160 361 1165 362 1166 363 1167 364 1168 365 1169 366 1170 367 1171 360 1174 370 1177 371 1182 372 1183 373 1184 374 1185 375 1186 376 1187 370 1190 379 1191 380 1192 381 1193 382 1195 383 1196 384 1202 386 1204 387 1209 388 1211 389 1212 390 1219 386 1222 379 1225 352 1226 395 1228 396 1233 397 1234 398 1235 399 1236 400 1237 401 1238 402 1240 403 1241 404 1248 395 1250 407 1251 408 1254 411 1257 412 1263 413 1268 414 1269 415 1270 416 1271 417 1272 418 1273 419 1274 411 1277 423 1278 424 1279 425 1280 426 1282 427 1283 428 1284 429 1285 430 1287 431 1292 432 1293 433 1294 434 1296 435 1297 436 1304 428 1306 439 1307 440 1311 443 1312 444 1313 445 1314 446 1316 447 1321 448 1322 449 1323 450 1325 451 1326 452 1333 443 1335 455 1336 456 1340 459 1342 460 1347 461 1348 462 1349 463 1351 464 1352 465 1359 467 1361 468 1365 471 1367 472 1372 473 1373 474 1375 475 1380 476 1381 477 1382 478 1384 479 1385 480 1392 471 1394 483 1395 484 1399 459 1400 488 1402 489 1407 490 1408 491 1409 492 1410 493 1412 494 1413 495 1419 496 1426 498 1428 499 1430 501 1432 502 1433 503 1434 504 1435 505 1436 506 1437 507 1438 501 1445 511 1447 512 1449 513 1450 514 1451 515 1452 516 1453 517 1454 512 1462 488 1465 423 1468 350 1470 525 1471 526 1472 527 1480 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -364,14 +364,15 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 end
 
 local rivet_shows = {
+	rivet_set(), -- note
 	rivet_set(), -- tab
 	rivet_set(), -- board
-	rivet_set(), -- note
 	false,
 	rivet_set(), -- Workshop.gears
 	rivet_set(), -- Workshop.hammer
 	rivet_set(), -- Workshop.helpers
 	rivet_set(), -- Workshop.made
+	rivet_set(), -- the items of every [Entry]
 	rivet_set(), -- the entries of every [Helper: int]
 }
 
@@ -484,11 +485,11 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_show_board = rivet_remotes:WaitForChild("show_board")
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_strike = rivet_remotes:WaitForChild("strike")
 local remote_hire = rivet_remotes:WaitForChild("hire")
 local remote_sharpen = rivet_remotes:WaitForChild("sharpen")
+local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -614,7 +615,13 @@ do
 		return nil, at
 	end
 
-	@native function rivet_unpack.show_board(b, x)
+	function rivet_pack.hire(a1)
+		local out, at = buffer.create(1), 0
+		buffer.writeu8(out, at, a1)
+		return out
+	end
+
+	@native function rivet_unpack.synced_board(b, x)
 		local len, at = buffer.len(b), 0
 		local n1
 		n1, at = readuint(b, at, len)
@@ -637,12 +644,6 @@ do
 		end
 
 		return a1
-	end
-
-	function rivet_pack.hire(a1)
-		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, a1)
-		return out
 	end
 end
 
@@ -909,7 +910,26 @@ end, {
 	{"hammer", "int", nil},
 	{"helpers", {key = {cases = {"Apprentice", "Waterwheel", "Furnace", "Engine"}}, map = "int"}, nil},
 	{"seen", "int", nil},
-}, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9])
+}, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[10])
+
+local note: string = ""
+local notes: number = 0
+
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
+
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
+		end
+	end, true))
+end
+
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 local function helpers()
 	return {0, 1, 2, 3}
@@ -994,33 +1014,15 @@ local GREY: Color3 = Color3.fromRGB(90, 90, 96)
 local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
 local tab: number = 0
 local board: {any} = {}
-local note: string = ""
-local notes: number = 0
 
-local function show_board(entries: {any})
-	board = entries
-	rivet_show(rivet_shows[2])
-end
-
-remote_show_board.OnClientEvent:Connect(rivet_thread("remote `show_board`", function(...)
-	show_board(rivet_unpack.show_board(...))
-end, true))
-
-local function tell(text: string)
-	note = text
+local function synced_board(value: {any})
+	board = value
 	rivet_show(rivet_shows[3])
-	notes += 1
-	local this_note: number = notes
-
-	task.delay(4, rivet_thread("`after` at main.rivet:121", function()
-		if notes == this_note then
-			note = ""
-			rivet_show(rivet_shows[3])
-		end
-	end, true))
 end
 
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+remote_synced_board.OnClientEvent:Connect(rivet_thread("remote `synced_board`", function(...)
+	synced_board(rivet_unpack.synced_board(...))
+end, true))
 
 local function have(helper: number)
 	return Workshop.record.helpers[helper] or 0
@@ -1058,7 +1060,7 @@ local function shop_row(helper: number)
 				_2.Text = `{helper_name(helper)}  x{have(helper)}`
 			end
 
-			rivet_follow(_2, _3, rivet_shows[7], rivet_shows[9])
+			rivet_follow(_2, _3, rivet_shows[7], rivet_shows[10])
 			_2.Position = UDim2.new(0, 12, 0, 6)
 			_2.Size = UDim2.new(1, -128, 0, 30)
 			_2.BackgroundTransparency = 1
@@ -1087,7 +1089,7 @@ local function shop_row(helper: number)
 			buy.Text = short(cost(helper))
 		end
 
-		rivet_follow(buy, _5, rivet_shows[7], rivet_shows[9])
+		rivet_follow(buy, _5, rivet_shows[7], rivet_shows[10])
 		buy.Position = UDim2.new(1, -104, 0.5, -20)
 		buy.Size = UDim2.new(0, 92, 0, 40)
 
@@ -1095,7 +1097,7 @@ local function shop_row(helper: number)
 			buy.BackgroundColor3 = pay_color(cost(helper))
 		end
 
-		rivet_follow(buy, _6, rivet_shows[5], rivet_shows[7], rivet_shows[9])
+		rivet_follow(buy, _6, rivet_shows[5], rivet_shows[7], rivet_shows[10])
 		buy.TextColor3 = LIGHT
 		buy.TextScaled = true
 		buy.Font = Enum.Font.BuilderSansBold
@@ -1110,7 +1112,7 @@ local function shop_row(helper: number)
 
 		buy.Parent = frame
 
-		buy.Activated:Connect(rivet_thread("`on` at main.rivet:353", function()
+		buy.Activated:Connect(rivet_thread("`on` at main.rivet:326", function()
 			local _8 = buffer.create(1)
 			buffer.writeu8(_8, 0, helper)
 			remote_hire:FireServer(_8)
@@ -1128,7 +1130,7 @@ do
 			return
 		end
 
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:361")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:334")
 
 		if gui == nil then
 			return
@@ -1176,7 +1178,7 @@ do
 						_13.Text = `{short(rate(Workshop.record))} a second    hammer {Workshop.record.hammer}`
 					end
 
-					rivet_follow(_13, _14, rivet_shows[6], rivet_shows[7], rivet_shows[9])
+					rivet_follow(_13, _14, rivet_shows[6], rivet_shows[7], rivet_shows[10])
 					_13.Position = UDim2.new(0, 12, 0, 52)
 					_13.Size = UDim2.new(1, -24, 0, 24)
 					_13.BackgroundTransparency = 1
@@ -1245,7 +1247,7 @@ do
 
 			anvil.Parent = screengui
 
-			anvil.Activated:Connect(rivet_thread("`on` at main.rivet:420", function()
+			anvil.Activated:Connect(rivet_thread("`on` at main.rivet:393", function()
 				remote_strike:FireServer()
 			end, true))
 
@@ -1256,13 +1258,13 @@ do
 					_20.Text = note
 				end
 
-				rivet_follow(_20, _21, rivet_shows[3])
+				rivet_follow(_20, _21, rivet_shows[1])
 
 				local function _22()
 					_20.Visible = note ~= ""
 				end
 
-				rivet_follow(_20, _22, rivet_shows[3])
+				rivet_follow(_20, _22, rivet_shows[1])
 				_20.Position = UDim2.new(0.5, -260, 1, -168)
 				_20.Size = UDim2.new(0, 520, 0, 36)
 				_20.BackgroundColor3 = PANEL
@@ -1286,7 +1288,7 @@ do
 					shop_tab.BackgroundColor3 = tab_color(tab == 0)
 				end
 
-				rivet_follow(shop_tab, _23, rivet_shows[1])
+				rivet_follow(shop_tab, _23, rivet_shows[2])
 				shop_tab.TextColor3 = LIGHT
 				shop_tab.TextScaled = true
 				shop_tab.Font = Enum.Font.BuilderSansBold
@@ -1301,9 +1303,9 @@ do
 
 				shop_tab.Parent = frame____
 
-				shop_tab.Activated:Connect(rivet_thread("`on` at main.rivet:452", function()
+				shop_tab.Activated:Connect(rivet_thread("`on` at main.rivet:425", function()
 					tab = 0
-					rivet_show(rivet_shows[1])
+					rivet_show(rivet_shows[2])
 				end, true))
 
 				local board_tab = Instance.new("TextButton")
@@ -1315,7 +1317,7 @@ do
 					board_tab.BackgroundColor3 = tab_color(tab == 1)
 				end
 
-				rivet_follow(board_tab, _25, rivet_shows[1])
+				rivet_follow(board_tab, _25, rivet_shows[2])
 				board_tab.TextColor3 = LIGHT
 				board_tab.TextScaled = true
 				board_tab.Font = Enum.Font.BuilderSansBold
@@ -1330,9 +1332,9 @@ do
 
 				board_tab.Parent = frame____
 
-				board_tab.Activated:Connect(rivet_thread("`on` at main.rivet:468", function()
+				board_tab.Activated:Connect(rivet_thread("`on` at main.rivet:441", function()
 					tab = 1
-					rivet_show(rivet_shows[1])
+					rivet_show(rivet_shows[2])
 				end, true))
 
 				local frame_____ = Instance.new("Frame")
@@ -1341,7 +1343,7 @@ do
 					frame_____.Visible = tab == 0
 				end
 
-				rivet_follow(frame_____, _27, rivet_shows[1])
+				rivet_follow(frame_____, _27, rivet_shows[2])
 				frame_____.Position = UDim2.new(0, 0, 0, 44)
 				frame_____.Size = UDim2.new(1, 0, 1, -44)
 				frame_____.BackgroundTransparency = 1
@@ -1389,7 +1391,7 @@ do
 
 					sharpen_button.Parent = frame_____
 
-					sharpen_button.Activated:Connect(rivet_thread("`on` at main.rivet:496", function()
+					sharpen_button.Activated:Connect(rivet_thread("`on` at main.rivet:469", function()
 						remote_sharpen:FireServer()
 					end, true))
 				end
@@ -1401,7 +1403,7 @@ do
 					frame______.Visible = tab == 1
 				end
 
-				rivet_follow(frame______, _32, rivet_shows[1])
+				rivet_follow(frame______, _32, rivet_shows[2])
 				frame______.Position = UDim2.new(0, 0, 0, 44)
 				frame______.Size = UDim2.new(1, 0, 1, -44)
 				frame______.BackgroundColor3 = PANEL
@@ -1438,7 +1440,7 @@ do
 						end
 					end
 
-					rivet_remake(frame______, _35, rivet_shows[2])
+					rivet_remake(frame______, _35, rivet_shows[3], rivet_shows[9])
 
 					local function _37()
 						if #board == 0 then
@@ -1454,7 +1456,7 @@ do
 						end
 					end
 
-					rivet_remake(frame______, _37, rivet_shows[2])
+					rivet_remake(frame______, _37, rivet_shows[3], rivet_shows[9])
 				end
 
 				frame______.Parent = frame____
@@ -1465,7 +1467,7 @@ do
 
 		screengui.Parent = gui
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:538", function(input, typing: boolean)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:511", function(input, typing: boolean)
 			if not typing and input.KeyCode == Enum.KeyCode.F then
 				remote_strike:FireServer()
 			end

@@ -2,7 +2,7 @@ use rules.{POUCH, FULL}
 use look.{PANEL, LIGHT, DIM, HONEY}
 use board.{Row, board}
 use hive.{hive}
-use purse.{note}
+use rivet.note.{note}
 use bees.{Bee}
 
 client fn mine() -> Row? {

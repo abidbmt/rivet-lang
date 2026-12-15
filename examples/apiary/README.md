@@ -11,7 +11,7 @@ seconds later.
 |---|---|---|---|
 | Sip from a flower, or empty the pouch at the hive | E | X | The Gather button |
 
-About 670 lines of Rivet, in eleven files. The meadow, the hive, the quests and the purse never
+About 660 lines of Rivet, in eleven files. The meadow, the hive, the quests and the purse never
 call each other: each hears the events in `events.rivet`.
 
 | File | What it holds |
@@ -24,7 +24,7 @@ call each other: each hears the events in `events.rivet`.
 | [bees.rivet](bees.rivet) | The control, sipping and bringing; a test with a player |
 | [meadow.rivet](meadow.rivet) | Flowers wilt and bloom again, hearing `gathered` and `honey_made` |
 | [hive.rivet](hive.rivet) | The hive fills and makes honey, hearing `brought`; a test with two players |
-| [purse.rivet](purse.rivet) | Coins for honey and quests, told to the bee |
+| [purse.rivet](purse.rivet) | Coins for honey and quests, told to the bee with `rivet.note` |
 | [quests.rivet](quests.rivet) | One quest at a time, each hearing what it counts only while it lasts; two tests |
 | [screen.rivet](screen.rivet) | Each bee's screen: the hive, the quest, the pouch, the coins and the board |
 | [main.rivet](main.rivet) | The start |

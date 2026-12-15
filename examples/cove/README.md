@@ -14,7 +14,7 @@ finds name your title, from Beachcomber to Pirate's bane. About 740 lines of Riv
 |---|---|
 | [rules.rivet](rules.rivet) | Finds, what each is worth and how often it is buried, detector ranges and prices, beeps by distance, titles, and four tests off Roblox |
 | [look.rivet](look.rivet) | Colours |
-| [comber.rivet](comber.rivet) | The saved `Comber`, the note on each screen, the leaderboard, and `upgrade` |
+| [comber.rivet](comber.rivet) | The saved `Comber` with its leaderboard columns, the `Digger` each player is while here, and `upgrade` |
 | [beach.rivet](beach.rivet) | The beach, the sea, dunes, palms, driftwood and the detector stand |
 | [treasure.rivet](treasure.rivet) | What is buried where, `dig`, the chest that rises and opens, and two tests on Roblox |
 | [detector.rivet](detector.rivet) | The detector each new character gets, the beeps, and a test on Roblox |

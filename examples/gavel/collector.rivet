@@ -1,32 +1,18 @@
 use rules.{Curio, INCOME, collection_worth, curio_name, worth}
+use rivet.note.{tell}
 
 -- What a collector keeps between visits.
 pub saved struct Collector {
+    @leaderboard
     coins: int = 200
+
     owned: [Curio: int] = [:]
     bought: int = 0
     paid: int = 0
-}
 
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
-}
-
-on Collector.loaded |player, collector| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Coins", Value: collector.coins)
-        IntValue(Name: "Worth", Value: collection_worth(collector.owned))
+    @leaderboard
+    fn worth(self) -> int {
+        collection_worth(self.owned)
     }
 }
 

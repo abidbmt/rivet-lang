@@ -1,6 +1,7 @@
 use rules.{Design, Fitting, Hull, TALLEST, slots, cost, speed, hull_name, hull_cost, fitting_name, wind_name, without_last}
 use look.{PANEL, LIGHT, GOLD, GREY, PICKED, flag_colors}
-use captain.{Captain, note}
+use captain.{Captain}
+use rivet.note.{note}
 use race.{Stage, stage, launch}
 
 client var hull = Hull.Sloop

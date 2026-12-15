@@ -313,7 +313,12 @@ impl Walk<'_> {
                 let name = &self.p.fns[g as usize].name;
                 return self.stop(format!("the remote `{name}`"), span);
             }
-            TExprKind::SavedOf(s, _) | TExprKind::SavedLoaded(s) | TExprKind::SavedMine(s) => {
+            TExprKind::SavedOf(s, _)
+            | TExprKind::SavedLoaded(s)
+            | TExprKind::SavedMine(s)
+            | TExprKind::PlayerOf(s, _)
+            | TExprKind::PlayerAdded(s)
+            | TExprKind::PlayerReset(s) => {
                 let name = &self.p.structs[*s as usize].name;
                 return self.stop(format!("a player's `{name}`"), span);
             }

@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 939 418 948 18 949 19 950 18 952 22 953 23 954 24 955 23 956 25 957 23 958 26 959 23 960 27 961 23 962 28 963 23 964 29 965 23 966 22 968 46 969 47 970 48 971 47 972 49 973 47 974 50 975 47 976 51 977 47 978 52 979 47 980 53 981 47 982 46 984 58 985 59 986 60 987 59 988 61 989 59 990 62 991 59 992 63 993 59 994 64 995 59 996 58 998 69 999 70 1002 69 1004 74 1005 75 1006 74 1008 127 1009 128 1011 130 1012 131 1015 134 1016 131 1018 142 1019 143 1020 142 1022 205 1023 206 1024 207 1025 208 1026 214 1028 217 1029 218 1030 219 1031 218 1032 220 1033 218 1034 221 1035 218 1036 222 1037 218 1038 223 1039 218 1040 224 1041 218 1042 217 1044 229 1045 230 1046 229 1048 286 1049 287 1055 288 1056 287 1058 425 1059 426 1061 428 1062 429 1064 430 1065 431 1067 433 1068 434 1069 435 1075 428 1076 565 1078 567 1079 568 1082 570 1083 571 1088 567 1090 580 1091 581 1094 582 1095 581 1096 583 1099 584 1100 583 1101 586 1104 581 1107 590 1108 591 1113 594 1114 595 1115 596 1116 595 1118 599 1119 600 1120 601 1121 600 1123 604 1125 605 1126 606 1132 608 1137 609 1140 610 1145 611 1146 612 1147 613 1148 614 1149 615 1150 616 1151 617 1152 618 1153 609 1156 621 1159 622 1164 623 1165 624 1166 625 1167 626 1168 627 1169 628 1170 629 1171 621 1174 632 1176 633 1177 634 1178 635 1179 636 1180 637 1181 638 1182 639 1183 640 1184 632 1187 643 1189 644 1194 645 1195 646 1197 647 1206 648 1207 649 1208 650 1210 651 1211 652 1218 643 1220 655 1221 656 1224 659 1226 660 1232 661 1237 662 1238 663 1239 664 1240 665 1241 666 1242 667 1244 668 1245 669 1252 659 1254 672 1257 673 1263 674 1268 675 1269 676 1270 677 1271 678 1272 679 1273 680 1274 681 1275 672 1279 608 1281 687 1282 688 1283 689 1284 690 1285 691 1287 693 1288 694 1291 695 1297 696 1306 697 1307 698 1308 699 1309 700 1310 701 1311 694 1315 688 1318 706 1319 707 1320 708 1321 709 1322 710 1324 712 1325 713 1328 714 1334 715 1343 716 1344 717 1345 718 1346 719 1347 720 1348 713 1352 707 1355 725 1356 726 1357 727 1358 728 1359 729 1361 731 1362 732 1380 726 1383 736 1389 738 1390 739 1391 740 1394 743 1400 745 1403 746 1405 747 1408 748 1410 749 1413 750 1415 748 1416 746 1423 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "miner.rivet", 414, "digging.rivet", 466, "screen.rivet", 573, "main.rivet", 753}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 939 433 948 18 949 19 950 18 952 22 953 23 954 24 955 23 956 25 957 23 958 26 959 23 960 27 961 23 962 28 963 23 964 29 965 23 966 22 968 46 969 47 970 48 971 47 972 49 973 47 974 50 975 47 976 51 977 47 978 52 979 47 980 53 981 47 982 46 984 58 985 59 986 60 987 59 988 61 989 59 990 62 991 59 992 63 993 59 994 64 995 59 996 58 998 69 999 70 1002 69 1004 74 1005 75 1006 74 1008 127 1009 128 1011 130 1012 131 1015 134 1016 131 1018 142 1019 143 1020 142 1022 205 1023 206 1024 207 1025 208 1026 214 1028 217 1029 218 1030 219 1031 218 1032 220 1033 218 1034 221 1035 218 1036 222 1037 218 1038 223 1039 218 1040 224 1041 218 1042 217 1044 229 1045 230 1046 229 1048 286 1049 287 1055 288 1056 287 1058 415 1059 416 1061 418 1062 419 1064 420 1065 421 1067 423 1068 424 1069 425 1075 418 1076 563 1078 565 1079 566 1082 568 1083 569 1088 565 1090 579 1091 580 1094 581 1095 580 1096 582 1099 583 1100 582 1101 585 1104 580 1107 589 1108 590 1113 593 1114 594 1115 595 1116 594 1118 598 1119 599 1120 600 1121 599 1123 603 1125 604 1126 605 1132 607 1137 608 1140 609 1145 610 1146 611 1147 612 1148 613 1149 614 1150 615 1151 616 1152 617 1153 608 1156 620 1159 621 1164 622 1165 623 1166 624 1167 625 1168 626 1169 627 1170 628 1171 620 1174 631 1176 632 1177 633 1178 634 1179 635 1180 636 1181 637 1182 638 1183 639 1184 631 1187 642 1189 643 1194 644 1195 645 1197 646 1206 647 1207 648 1208 649 1210 650 1211 651 1218 642 1220 654 1221 655 1224 658 1226 659 1232 660 1237 661 1238 662 1239 663 1240 664 1241 665 1242 666 1244 667 1245 668 1252 658 1254 671 1257 672 1263 673 1268 674 1269 675 1270 676 1271 677 1272 678 1273 679 1274 680 1275 671 1279 607 1281 686 1282 687 1283 688 1284 689 1285 690 1287 692 1288 693 1291 694 1297 695 1306 696 1307 697 1308 698 1309 699 1310 700 1311 693 1315 687 1318 705 1319 706 1320 707 1321 708 1322 709 1324 711 1325 712 1328 713 1334 714 1343 715 1344 716 1345 717 1346 718 1347 719 1348 712 1352 706 1355 724 1356 725 1357 726 1358 727 1359 728 1361 730 1362 731 1380 725 1383 735 1389 737 1390 738 1391 739 1394 742 1400 744 1403 745 1405 746 1408 747 1410 748 1413 749 1415 747 1416 745 1423 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "rivet/note.rivet", 414, "miner.rivet", 428, "digging.rivet", 463, "screen.rivet", 571, "main.rivet", 752}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1064,7 +1064,7 @@ local function tell(text: string)
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at miner.rivet:19", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -1079,7 +1079,7 @@ local function opened(who: string, label: string)
 	news = `{who} opened the {label}`
 	rivet_show(rivet_shows[2])
 
-	task.delay(6, rivet_thread("`after` at digging.rivet:104", function()
+	task.delay(6, rivet_thread("`after` at digging.rivet:105", function()
 		news = ""
 		rivet_show(rivet_shows[2])
 	end, true))
@@ -1123,7 +1123,7 @@ end
 do
 	local function _2()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:33")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:34")
 
 		if gui == nil then
 			return
@@ -1217,7 +1217,7 @@ do
 
 			pick_button.Parent = screengui
 
-			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:82", function()
+			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:83", function()
 				remote_buy_pick:FireServer()
 			end, true))
 
@@ -1278,7 +1278,7 @@ do
 
 		screengui.Parent = gui
 
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:114", function(rock_)
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:115", function(rock_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 150, 0, 30)
 			billboardgui.StudsOffset = Vector3.new(0, 4, 0)
@@ -1315,7 +1315,7 @@ do
 			billboardgui.Parent = rock_
 		end, true))
 
-		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:133", function(gate_)
+		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:134", function(gate_)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 260, 0, 36)
 			billboardgui_.StudsOffset = Vector3.new(0, 8, 0)
@@ -1352,7 +1352,7 @@ do
 			billboardgui_.Parent = gate_
 		end, true))
 
-		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:152", function(cart_)
+		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:153", function(cart_)
 			local billboardgui__ = Instance.new("BillboardGui")
 			billboardgui__.Size = UDim2.new(0, 220, 0, 32)
 			billboardgui__.StudsOffset = Vector3.new(0, 4, 0)
@@ -1386,7 +1386,7 @@ do
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:165", function(input, typing: boolean)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:166", function(input, typing: boolean)
 			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end

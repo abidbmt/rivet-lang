@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1543 2 1551 0 1553 23 1554 24 1558 25 1570 26 1583 24 1586 29 1587 30 1588 31 1589 32 1590 33 1591 34 1592 35 1593 36 1594 37 1595 38 1597 41 1598 42 1599 41 1601 80 1602 81 1603 82 1604 81 1605 83 1606 81 1607 84 1608 81 1609 80 1611 88 1612 89 1613 90 1614 89 1615 91 1616 89 1617 92 1618 89 1619 88 1621 96 1622 97 1623 98 1624 97 1625 99 1626 97 1627 100 1628 97 1629 96 1631 105 1632 106 1633 107 1634 106 1635 108 1636 106 1637 109 1638 106 1639 105 1641 113 1642 114 1646 115 1647 114 1649 116 1650 114 1651 117 1652 114 1653 118 1654 114 1655 113 1657 122 1658 123 1662 124 1663 123 1665 125 1666 123 1667 126 1668 123 1669 127 1670 123 1671 122 1673 131 1674 132 1676 134 1677 135 1680 138 1681 135 1683 142 1684 143 1688 144 1691 147 1692 148 1695 149 1697 150 1702 155 1705 156 1706 157 1710 161 1712 163 1713 164 1716 167 1717 164 1719 172 1720 173 1721 175 1724 176 1728 177 1731 178 1736 183 1737 178 1739 187 1740 188 1741 189 1742 188 1743 190 1744 188 1745 191 1746 188 1747 192 1748 188 1749 187 1751 196 1752 197 1753 198 1754 197 1755 199 1756 197 1757 200 1758 197 1759 201 1760 197 1761 196 1763 206 1764 207 1766 209 1767 210 1770 213 1771 210 1773 216 1774 217 1775 216 1777 262 1778 263 1779 262 1781 267 1782 268 1783 267 1785 271 1786 272 1787 274 1791 275 1793 276 1794 277 1795 278 1796 279 1797 280 1798 281 1799 282 1800 275 1803 285 1805 286 1806 287 1807 288 1808 289 1809 290 1810 291 1811 285 1814 294 1816 295 1817 296 1818 297 1819 298 1820 299 1821 300 1822 294 1825 303 1827 304 1828 305 1829 306 1830 307 1831 308 1832 309 1833 303 1837 274 1839 313 1840 314 1841 315 1842 316 1845 319 1847 320 1848 321 1849 322 1850 323 1851 324 1852 325 1853 326 1854 327 1855 319 1858 331 1859 332 1861 333 1862 334 1863 335 1864 336 1865 337 1866 338 1867 339 1868 332 1871 343 1872 344 1873 345 1874 344 1875 346 1876 344 1877 347 1878 344 1879 343 1881 352 1882 353 1883 354 1885 356 1886 357 1887 358 1888 359 1889 360 1890 361 1891 362 1892 363 1894 365 1895 366 1901 367 1903 368 1904 369 1905 370 1906 371 1907 372 1908 373 1909 374 1910 367 1914 366 1917 356 1918 379 1919 382 1921 383 1923 385 1924 386 1925 387 1927 388 1928 389 1931 392 1932 393 1933 392 1935 396 1936 397 1937 398 1938 399 1939 400 1940 401 1941 402 1942 403 1943 404 1944 405 1945 398 1946 397 1948 409 1952 411 1953 412 1954 414 1955 421 1959 424 1960 425 1961 427 1962 434 1966 443 1967 444 1969 447 1970 448 1972 449 1982 481 1983 482 1984 483 1985 484 1987 488 2109 490 2115 492 2116 493 2117 494 2120 497 2121 498 2122 499 2123 500 2127 504 2128 505 2129 506 2132 509 2137 511 2140 512 2141 513 2142 514 2143 516 2144 524 2147 526 2151 489 2154 530 2155 531 2156 532 2162 533 2165 534 2168 536 2169 537 2174 540 2177 543 2178 544 2179 545 2180 544 2181 546 2182 544 2183 547 2184 544 2185 548 2186 544 2187 543 2189 553 2190 554 2191 555 2194 558 2195 559 2196 560 2199 563 2201 564 2203 566 2204 567 2205 568 2206 569 2211 574 2212 575 2213 576 2214 577 2218 581 2219 577 2221 585 2222 586 2223 587 2224 588 2225 589 2227 591 2228 592 2229 598 2232 601 2233 602 2236 605 2237 606 2238 607 2240 609 2241 610 2242 611 2245 614 2246 621 2247 622 2250 625 2252 627 2253 628 2254 629 2258 633 2259 634 2261 636 2262 637 2265 640 2270 647 2271 648 2272 647 2274 937 2275 938 2276 0", {"captain.rivet", 0, "look.rivet", 28, "rules.rivet", 49, "water.rivet", 254, "race.rivet", 452, "screen.rivet", 693, "main.rivet", 933}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1543 2 1551 0 1553 2 1563 3 1575 8 1588 11 1589 12 1590 13 1591 14 1592 15 1593 16 1594 17 1595 18 1596 19 1597 20 1599 23 1600 24 1601 23 1603 62 1604 63 1605 64 1606 63 1607 65 1608 63 1609 66 1610 63 1611 62 1613 70 1614 71 1615 72 1616 71 1617 73 1618 71 1619 74 1620 71 1621 70 1623 78 1624 79 1625 80 1626 79 1627 81 1628 79 1629 82 1630 79 1631 78 1633 87 1634 88 1635 89 1636 88 1637 90 1638 88 1639 91 1640 88 1641 87 1643 95 1644 96 1648 97 1649 96 1651 98 1652 96 1653 99 1654 96 1655 100 1656 96 1657 95 1659 104 1660 105 1664 106 1665 105 1667 107 1668 105 1669 108 1670 105 1671 109 1672 105 1673 104 1675 113 1676 114 1678 116 1679 117 1682 120 1683 117 1685 124 1686 125 1690 126 1693 129 1694 130 1697 131 1699 132 1704 137 1707 138 1708 139 1712 143 1714 145 1715 146 1718 149 1719 146 1721 154 1722 155 1723 157 1726 158 1730 159 1733 160 1738 165 1739 160 1741 169 1742 170 1743 171 1744 170 1745 172 1746 170 1747 173 1748 170 1749 174 1750 170 1751 169 1753 178 1754 179 1755 180 1756 179 1757 181 1758 179 1759 182 1760 179 1761 183 1762 179 1763 178 1765 188 1766 189 1768 191 1769 192 1772 195 1773 192 1775 198 1776 199 1777 198 1779 258 1780 259 1781 258 1783 263 1784 264 1785 263 1787 267 1788 268 1789 270 1793 271 1795 272 1796 273 1797 274 1798 275 1799 276 1800 277 1801 278 1802 271 1805 281 1807 282 1808 283 1809 284 1810 285 1811 286 1812 287 1813 281 1816 290 1818 291 1819 292 1820 293 1821 294 1822 295 1823 296 1824 290 1827 299 1829 300 1830 301 1831 302 1832 303 1833 304 1834 305 1835 299 1839 270 1841 309 1842 310 1843 311 1844 312 1847 315 1849 316 1850 317 1851 318 1852 319 1853 320 1854 321 1855 322 1856 323 1857 315 1860 327 1861 328 1863 329 1864 330 1865 331 1866 332 1867 333 1868 334 1869 335 1870 328 1873 339 1874 340 1875 341 1876 340 1877 342 1878 340 1879 343 1880 340 1881 339 1883 348 1884 349 1885 350 1887 352 1888 353 1889 354 1890 355 1891 356 1892 357 1893 358 1894 359 1896 361 1897 362 1903 363 1905 364 1906 365 1907 366 1908 367 1909 368 1910 369 1911 370 1912 363 1916 362 1919 352 1920 375 1921 378 1923 379 1925 381 1926 382 1927 383 1929 384 1930 385 1933 388 1934 389 1935 388 1937 392 1938 393 1939 394 1940 395 1941 396 1942 397 1943 398 1944 399 1945 400 1946 401 1947 394 1948 393 1950 405 1954 407 1955 408 1956 410 1957 417 1961 420 1962 421 1963 423 1964 430 1968 439 1969 440 1971 443 1972 444 1974 445 1984 478 1985 479 1986 480 1987 481 1989 485 2111 487 2117 489 2118 490 2119 491 2122 494 2123 495 2124 496 2125 497 2129 501 2130 502 2131 503 2134 506 2139 508 2142 509 2143 510 2144 511 2145 513 2146 521 2149 523 2153 486 2156 527 2157 528 2158 529 2164 530 2167 531 2170 533 2171 534 2176 537 2179 540 2180 541 2181 542 2182 541 2183 543 2184 541 2185 544 2186 541 2187 545 2188 541 2189 540 2191 550 2192 551 2193 552 2196 555 2197 556 2198 557 2201 560 2203 561 2205 563 2206 564 2207 565 2208 566 2213 571 2214 572 2215 573 2216 574 2220 578 2221 574 2223 582 2224 583 2225 584 2226 585 2227 586 2229 588 2230 589 2231 595 2234 598 2235 599 2238 602 2239 603 2240 604 2242 606 2243 607 2244 608 2247 611 2248 618 2249 619 2252 622 2254 624 2255 625 2256 626 2260 630 2261 631 2263 633 2264 634 2267 637 2272 644 2273 645 2274 644 2276 935 2277 936 2278 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 690, "main.rivet", 931}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1550,37 +1550,39 @@ end, {
 
 local buoy, fit, place_name
 
-Captain.loaded:Connect(rivet_thread("`on` at captain.rivet:23", function(player, captain: {any})
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
+Captain.loaded:Connect(rivet_thread("`on` at captain.rivet:2", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
-	do
-		do
-			local _1 = Instance.new("IntValue")
-			_1.Name = "Coins"
-
-			local function _2()
-				_1.Value = captain.coins
-			end
-
-			rivet_follow(_1, _2, rivet_shows[5])
-			_1.Parent = folder
-		end
-
-		do
-			local _3 = Instance.new("IntValue")
-			_3.Name = "Wins"
-
-			local function _4()
-				_3.Value = captain.wins
-			end
-
-			rivet_follow(_3, _4, rivet_shows[7])
-			_3.Parent = folder
-		end
+	if rivet_board == nil then
+		local _1 = Instance.new("Folder")
+		_1.Name = "leaderstats"
+		_1.Parent = rivet_player
+		rivet_board = _1
 	end
 
-	folder.Parent = player
+	do
+		local _2 = Instance.new("IntValue")
+		_2.Name = "Coins"
+
+		local function _3()
+			_2.Value = rivet_it.coins
+		end
+
+		rivet_follow(_2, _3, rivet_shows[5])
+		_2.Parent = rivet_board
+	end
+
+	do
+		local _4 = Instance.new("IntValue")
+		_4.Name = "Wins"
+
+		local function _5()
+			_4.Value = rivet_it.wins
+		end
+
+		rivet_follow(_4, _5, rivet_shows[7])
+		_4.Parent = rivet_board
+	end
 end, true))
 
 local PANEL: Color3 = Color3.fromRGB(24, 34, 48)
@@ -1639,15 +1641,15 @@ local function hull_speed(hull: number)
 end
 
 @native local function fitting_name(fitting: {any})
-	local _5 = fitting[1]
+	local _6 = fitting[1]
 
-	if _5 == "Sail" then
+	if _6 == "Sail" then
 		local height = fitting[2]
 		return `Sail {height}`
-	elseif _5 == "Oars" then
+	elseif _6 == "Oars" then
 		local pairs = fitting[2]
 		return `Oars {pairs}`
-	elseif _5 == "Flag" then
+	elseif _6 == "Flag" then
 		return "Flag"
 	else
 		return "Lantern"
@@ -1655,15 +1657,15 @@ end
 end
 
 @native local function fitting_cost(fitting: {any})
-	local _6 = fitting[1]
+	local _7 = fitting[1]
 
-	if _6 == "Sail" then
+	if _7 == "Sail" then
 		local height = fitting[2]
 		return 8 * height
-	elseif _6 == "Oars" then
+	elseif _7 == "Oars" then
 		local pairs = fitting[2]
 		return 12 * pairs
-	elseif _6 == "Flag" then
+	elseif _7 == "Flag" then
 		return 3
 	else
 		return 5
@@ -1689,11 +1691,11 @@ end
 	end
 
 	for _, fitting: {any} in design_fittings do
-		local _7 = fitting[1]
+		local _8 = fitting[1]
 
-		if _7 == "Sail" and (fitting[2] < 1 or fitting[2] > 3) then
+		if _8 == "Sail" and (fitting[2] < 1 or fitting[2] > 3) then
 			return {rivet_err, `A sail is 1 to {3} high`}
-		elseif _7 == "Oars" and (fitting[2] < 1 or fitting[2] > 3) then
+		elseif _8 == "Oars" and (fitting[2] < 1 or fitting[2] > 3) then
 			return {rivet_err, `A boat rows 1 to {3} pairs of oars`}
 		else
 		end
@@ -1721,12 +1723,12 @@ end
 	local design_fittings_: {any} = design.fittings
 
 	for _, fitting: {any} in design_fittings_ do
-		local _8 = fitting[1]
+		local _9 = fitting[1]
 
-		if _8 == "Sail" then
+		if _9 == "Sail" then
 			local height = fitting[2]
 			push += 1.5 * height * wind
-		elseif _8 == "Oars" then
+		elseif _9 == "Oars" then
 			local pairs = fitting[2]
 			push += 2.5 * pairs
 		else
@@ -1784,57 +1786,57 @@ end
 
 @native local function build_lake()
 	Lighting.ClockTime = 17.5
-	local folder_ = Instance.new("Folder")
-	folder_.Name = "Lake"
+	local folder = Instance.new("Folder")
+	folder.Name = "Lake"
 
 	do
 		do
-			local _9 = Instance.new("Part")
-			_9.Name = "Water"
-			_9.Size = Vector3.new(140, 1, 340)
-			_9.CFrame = CFrame.new(0, 0.5, 0)
-			_9.Color = WATER
-			_9.Material = Enum.Material.SmoothPlastic
-			_9.Transparency = 0.15
-			_9.Anchored = true
-			_9.Parent = folder_
-		end
-
-		do
 			local _10 = Instance.new("Part")
-			_10.Name = "Shore"
-			_10.Size = Vector3.new(160, 1, 40)
-			_10.CFrame = CFrame.new(0, 0.6, -154)
-			_10.Color = SAND
-			_10.Material = Enum.Material.Sand
+			_10.Name = "Water"
+			_10.Size = Vector3.new(140, 1, 340)
+			_10.CFrame = CFrame.new(0, 0.5, 0)
+			_10.Color = WATER
+			_10.Material = Enum.Material.SmoothPlastic
+			_10.Transparency = 0.15
 			_10.Anchored = true
-			_10.Parent = folder_
+			_10.Parent = folder
 		end
 
 		do
 			local _11 = Instance.new("Part")
-			_11.Name = "Dock"
-			_11.Size = Vector3.new(94, 1, 8)
-			_11.CFrame = CFrame.new(0, 1.2, -129)
-			_11.Color = PLANK
-			_11.Material = Enum.Material.WoodPlanks
+			_11.Name = "Shore"
+			_11.Size = Vector3.new(160, 1, 40)
+			_11.CFrame = CFrame.new(0, 0.6, -154)
+			_11.Color = SAND
+			_11.Material = Enum.Material.Sand
 			_11.Anchored = true
-			_11.Parent = folder_
+			_11.Parent = folder
 		end
 
 		do
-			local _12 = Instance.new("SpawnLocation")
-			_12.Size = Vector3.new(10, 1, 6)
-			_12.CFrame = CFrame.new(0, 1, -142)
+			local _12 = Instance.new("Part")
+			_12.Name = "Dock"
+			_12.Size = Vector3.new(94, 1, 8)
+			_12.CFrame = CFrame.new(0, 1.2, -129)
+			_12.Color = PLANK
+			_12.Material = Enum.Material.WoodPlanks
 			_12.Anchored = true
-			_12.Neutral = true
-			_12.Transparency = 1
-			_12.CanCollide = false
-			_12.Parent = folder_
+			_12.Parent = folder
+		end
+
+		do
+			local _13 = Instance.new("SpawnLocation")
+			_13.Size = Vector3.new(10, 1, 6)
+			_13.CFrame = CFrame.new(0, 1, -142)
+			_13.Anchored = true
+			_13.Neutral = true
+			_13.Transparency = 1
+			_13.CanCollide = false
+			_13.Parent = folder
 		end
 	end
 
-	folder_.Parent = workspace
+	folder.Parent = workspace
 
 	for lane = 0, 8 do
 		local x: number = lane_x(lane) + 5.5
@@ -1843,28 +1845,28 @@ end
 	end
 
 	do
-		local _13 = Instance.new("Part")
-		_13.Name = "Finish"
-		_13.Size = Vector3.new(88, 0.2, 1)
-		_13.CFrame = CFrame.new(0, 1.1, 120)
-		_13.Color = GOLD
-		_13.Material = Enum.Material.Neon
-		_13.Anchored = true
-		_13.CanCollide = false
-		_13.Parent = workspace
+		local _14 = Instance.new("Part")
+		_14.Name = "Finish"
+		_14.Size = Vector3.new(88, 0.2, 1)
+		_14.CFrame = CFrame.new(0, 1.1, 120)
+		_14.Color = GOLD
+		_14.Material = Enum.Material.Neon
+		_14.Anchored = true
+		_14.CanCollide = false
+		_14.Parent = workspace
 	end
 end
 
 @native function buoy(at: vector)
 	do
-		local _14 = Instance.new("Part")
-		_14.Name = "Buoy"
-		_14.Shape = Enum.PartType.Ball
-		_14.Size = Vector3.new(1.6, 1.6, 1.6)
-		_14.CFrame = CFrame.new(at)
-		_14.Color = BUOY
-		_14.Anchored = true
-		_14.Parent = workspace
+		local _15 = Instance.new("Part")
+		_15.Name = "Buoy"
+		_15.Shape = Enum.PartType.Ball
+		_15.Size = Vector3.new(1.6, 1.6, 1.6)
+		_15.CFrame = CFrame.new(at)
+		_15.Color = BUOY
+		_15.Anchored = true
+		_15.Parent = workspace
 	end
 end
 
@@ -1899,15 +1901,15 @@ end
 
 		do
 			do
-				local _15 = Instance.new("TextLabel")
-				_15.Text = name
-				_15.Size = UDim2.new(1, 0, 1, 0)
-				_15.BackgroundTransparency = 1
-				_15.TextColor3 = CANVAS
-				_15.TextStrokeTransparency = 0.3
-				_15.TextScaled = true
-				_15.Font = Enum.Font.BuilderSansBold
-				_15.Parent = billboardgui
+				local _16 = Instance.new("TextLabel")
+				_16.Text = name
+				_16.Size = UDim2.new(1, 0, 1, 0)
+				_16.BackgroundTransparency = 1
+				_16.TextColor3 = CANVAS
+				_16.TextStrokeTransparency = 0.3
+				_16.TextScaled = true
+				_16.Font = Enum.Font.BuilderSansBold
+				_16.Parent = billboardgui
 			end
 		end
 
@@ -1934,26 +1936,26 @@ end
 
 @native function fit(boat_, fitting: {any}, at: CFrame)
 	local function part(name: string, size: vector, offset: CFrame, color: Color3)
-		local _16 = Instance.new("Part")
-		_16.Name = name
-		_16.Size = size
-		_16.CFrame = at * offset
-		_16.Color = color
-		_16.Anchored = true
-		_16.CanCollide = false
-		_16.Parent = boat_
-		return _16
+		local _17 = Instance.new("Part")
+		_17.Name = name
+		_17.Size = size
+		_17.CFrame = at * offset
+		_17.Color = color
+		_17.Anchored = true
+		_17.CanCollide = false
+		_17.Parent = boat_
+		return _17
 	end
 
-	local _17 = fitting[1]
+	local _18 = fitting[1]
 
-	if _17 == "Sail" then
+	if _18 == "Sail" then
 		local height = fitting[2]
 		local tall: number = 3 + 2.5 * height
 		part("Mast", Vector3.new(0.3, tall, 0.3), CFrame.new(0, tall / 2, 0), PLANK)
 		local sail = part("Sail", Vector3.new(4, tall - 1.5, 0.15), CFrame.new(0, tall / 2 + 0.5, -0.3), CANVAS)
 		sail.Material = Enum.Material.Fabric
-	elseif _17 == "Oars" then
+	elseif _18 == "Oars" then
 		local pairs = fitting[2]
 
 		for i = 1, pairs do
@@ -1961,7 +1963,7 @@ end
 			part("Oar", Vector3.new(7, 0.2, 0.3), CFrame.new(0, 0.2, z) * CFrame.Angles(0, 0, 0.25), PLANK)
 			part("Oar", Vector3.new(7, 0.2, 0.3), CFrame.new(0, 0.2, z) * CFrame.Angles(0, 0, -0.25), PLANK)
 		end
-	elseif _17 == "Flag" then
+	elseif _18 == "Flag" then
 		local color = fitting[2]
 		part("Pole", Vector3.new(0.2, 4, 0.2), CFrame.new(0, 2, 0), PLANK)
 		part("Flag", Vector3.new(0.1, 1.2, 1.8), CFrame.new(0, 3.4, -0.9), color)
@@ -1970,11 +1972,11 @@ end
 		lamp.Material = Enum.Material.Neon
 
 		do
-			local _18 = Instance.new("PointLight")
-			_18.Color = GOLD
-			_18.Range = 14
-			_18.Brightness = 2
-			_18.Parent = lamp
+			local _19 = Instance.new("PointLight")
+			_19.Color = GOLD
+			_19.Range = 14
+			_19.Brightness = 2
+			_19.Parent = lamp
 		end
 	end
 end
@@ -2130,10 +2132,10 @@ local finished: number = 0
 	end
 
 	local captain_coins: number = captain.coins
-	local _19 = check(design, captain_coins)
+	local _20 = check(design, captain_coins)
 
-	if type(_19) ~= "table" then
-		local price = _19
+	if type(_20) ~= "table" then
+		local price = _20
 		captain.coins = captain_coins - price
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
@@ -2143,7 +2145,7 @@ local finished: number = 0
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
 	else
-		local why = _19[2]
+		local why = _20[2]
 		remote_tell:FireClient(player, why)
 	end
 end
@@ -2186,7 +2188,7 @@ function place_name(place: number)
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:101", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:102", @native function(dt: number)
 	if open then
 		return
 	end
@@ -2219,7 +2221,7 @@ end, true))
 end
 
 local function run_races()
-	task.spawn(rivet_thread("`spawn` at race.rivet:134", @native function()
+	task.spawn(rivet_thread("`spawn` at race.rivet:135", @native function()
 		while true do
 			wind = math.random(0, 3)
 			open = true

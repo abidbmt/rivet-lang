@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 869 228 879 68 880 69 881 70 882 69 883 71 884 69 885 72 886 69 887 73 888 69 889 68 891 77 892 78 893 79 894 78 895 80 896 78 897 81 898 78 899 82 900 78 901 77 903 87 904 88 905 89 906 88 907 90 908 88 909 91 910 88 911 87 913 131 914 132 915 131 917 236 918 237 920 239 921 240 923 241 924 242 926 244 927 245 928 246 934 239 935 275 936 276 937 277 938 278 940 283 941 284 942 285 943 284 944 286 945 284 946 287 947 284 948 288 949 284 950 283 952 587 953 588 955 590 956 591 957 590 958 592 965 593 966 592 967 595 968 592 969 597 970 592 971 590 972 588 974 601 975 602 977 603 982 604 983 605 984 606 986 607 995 608 996 609 997 610 999 611 1000 612 1007 615 1008 616 1013 619 1014 616 1016 622 1018 623 1019 624 1025 626 1030 628 1033 629 1038 630 1039 631 1040 632 1041 633 1042 634 1043 635 1044 636 1045 637 1046 628 1049 640 1051 641 1052 642 1053 643 1054 644 1055 645 1056 646 1057 647 1058 648 1059 640 1062 652 1063 653 1064 654 1065 655 1066 656 1068 657 1069 658 1075 660 1076 661 1077 662 1078 663 1079 664 1080 665 1081 666 1082 667 1083 668 1085 669 1086 670 1093 660 1094 673 1095 674 1096 675 1097 676 1099 677 1108 678 1109 679 1110 680 1112 681 1113 682 1120 673 1122 685 1123 686 1124 687 1127 690 1128 691 1129 692 1130 693 1132 694 1133 695 1134 696 1135 697 1136 698 1139 690 1142 652 1143 702 1145 703 1151 704 1156 705 1157 706 1158 707 1159 708 1160 709 1161 710 1163 711 1164 712 1171 702 1174 626 1180 0", {"rules.rivet", 0, "keeper.rivet", 224, "look.rivet", 272, "meadow.rivet", 290, "lanterns.rivet", 396, "screen.rivet", 581, "main.rivet", 715}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 869 243 879 68 880 69 881 70 882 69 883 71 884 69 885 72 886 69 887 73 888 69 889 68 891 77 892 78 893 79 894 78 895 80 896 78 897 81 898 78 899 82 900 78 901 77 903 87 904 88 905 89 906 88 907 90 908 88 909 91 910 88 911 87 913 131 914 132 915 131 917 225 918 226 920 228 921 229 923 230 924 231 926 233 927 234 928 235 934 228 935 272 936 273 937 274 938 275 940 280 941 281 942 282 943 281 944 283 945 281 946 284 947 281 948 285 949 281 950 280 952 586 953 587 955 589 956 590 957 589 958 591 965 592 966 591 967 594 968 591 969 596 970 591 971 589 972 587 974 600 975 601 977 602 982 603 983 604 984 605 986 606 995 607 996 608 997 609 999 610 1000 611 1007 614 1008 615 1013 618 1014 615 1016 621 1018 622 1019 623 1025 625 1030 627 1033 628 1038 629 1039 630 1040 631 1041 632 1042 633 1043 634 1044 635 1045 636 1046 627 1049 639 1051 640 1052 641 1053 642 1054 643 1055 644 1056 645 1057 646 1058 647 1059 639 1062 651 1063 652 1064 653 1065 654 1066 655 1068 656 1069 657 1075 659 1076 660 1077 661 1078 662 1079 663 1080 664 1081 665 1082 666 1083 667 1085 668 1086 669 1093 659 1094 672 1095 673 1096 674 1097 675 1099 676 1108 677 1109 678 1110 679 1112 680 1113 681 1120 672 1122 684 1123 685 1124 686 1127 689 1128 690 1129 691 1130 692 1132 693 1133 694 1134 695 1135 696 1136 697 1139 689 1142 651 1143 701 1145 702 1151 703 1156 704 1157 705 1158 706 1159 707 1160 708 1161 709 1163 710 1164 711 1171 701 1174 625 1180 0", {"rules.rivet", 0, "rivet/note.rivet", 224, "keeper.rivet", 238, "look.rivet", 269, "meadow.rivet", 287, "lanterns.rivet", 393, "screen.rivet", 579, "main.rivet", 714}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -867,13 +867,13 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 end
 
 local Keeper = rivet_mine("Keeper", function()
-	return {sparks = 20, hues = {[0] = true}, hue = 0, released = 0, lit = 0}
+	return {sparks = 20, hues = {[0] = true}, hue = 0, lit = 0, released = 0}
 end, {
 	{"sparks", "int", nil},
 	{"hues", {key = {cases = {"Gold", "Rose", "Jade", "Sky"}}, map = "bool"}, nil},
 	{"hue", {cases = {"Gold", "Rose", "Jade", "Sky"}}, nil},
-	{"released", "int", nil},
 	{"lit", "int", nil},
+	{"released", "int", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
 local function hue_name(hue: number)
@@ -923,7 +923,7 @@ local function tell(text: string)
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(5, rivet_thread("`after` at keeper.rivet:20", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -1004,7 +1004,7 @@ local function hue_button(hue: number, x: number)
 		end
 	end
 
-	button.Activated:Connect(rivet_thread("`on` at screen.rivet:34", function()
+	button.Activated:Connect(rivet_thread("`on` at screen.rivet:35", function()
 		local _5 = buffer.create(1)
 		buffer.writeu8(_5, 0, hue)
 		remote_pick_hue:FireServer(_5)
@@ -1016,7 +1016,7 @@ end
 do
 	local function _6()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:43")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:44")
 
 		if gui == nil then
 			return
@@ -1119,7 +1119,7 @@ do
 
 				send.Parent = frame
 
-				send.Activated:Connect(rivet_thread("`on` at screen.rivet:104", function()
+				send.Activated:Connect(rivet_thread("`on` at screen.rivet:105", function()
 					remote_release:FireServer(wish.Text)
 					wish.Text = ""
 				end, true))

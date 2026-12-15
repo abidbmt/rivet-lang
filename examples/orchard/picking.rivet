@@ -1,6 +1,7 @@
 use rules.{Fruit, REACH, REGROW, BASKET, crop, room_for, basket_count, pies_in, sale, fruit_name, held}
 use orchard.{Tree, Stall, regrow}
-use grower.{Grower, tell}
+use grower.{Grower}
+use rivet.note.{tell}
 
 -- Is the player's character near enough to this part to reach it?
 pub fn near(player: Player, part: BasePart) -> bool {

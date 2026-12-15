@@ -425,7 +425,7 @@ impl Scan<'_> {
                 let b = *b;
                 self.branches(&[&|s: &mut Self| s.expr(b)], true);
             }
-            TExprKind::Retain(l, keep) => {
+            TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
                 self.expr(*l);
                 match &p.expr(*keep).kind {
                     TExprKind::Closure { body, .. } => {
@@ -471,11 +471,14 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Push(..)
         | TExprKind::Clear(_)
         | TExprKind::Retain(..)
+        | TExprKind::Sort(..)
         | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
         | TExprKind::SetAdd(..)
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
+        | TExprKind::PlayerOf(..)
+        | TExprKind::PlayerReset(_)
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
         | TExprKind::AsKids(..)
@@ -860,7 +863,7 @@ fn post_order(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
             }
         }
     }
-    if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+    if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
         && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
     {
         block_nodes(p, body, out);

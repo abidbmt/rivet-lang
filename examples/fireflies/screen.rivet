@@ -1,7 +1,8 @@
 use rules.{Glow, clock, glow_name}
 use look.{PANEL, LIGHT, DIM}
 use flies.{color_of}
-use round.{Net, Row, round, board, note}
+use round.{Net, Row, round, board}
+use rivet.note.{note}
 
 -- What only this player's screen hears: the board, opened and shut.
 client input struct Menu {

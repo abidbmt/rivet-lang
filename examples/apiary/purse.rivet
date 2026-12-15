@@ -1,19 +1,7 @@
 use rules.{share, reward, describe}
 use board.{row_of}
 use events.{honey_made, quest_done}
-
-pub client var note = ""
-
--- Coins earned, told to the bee that earned them.
-client remote fn tell(text: string) {
-    note = text
-
-    after(3) {
-        if note == text {
-            note = ""
-        }
-    }
-}
+use rivet.note.{tell}
 
 -- A jar's coins, shared by what each bee brought to it.
 on honey_made |jars, shares| {

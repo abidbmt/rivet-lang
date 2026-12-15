@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 398 407 399 408 400 409 401 410 402 411 403 412 405 415 406 416 409 415 411 419 413 420 419 421 425 422 430 423 436 425 437 426 438 427 441 430 442 431 450 433 464 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 611 1 612 2 614 4 615 5 617 6 618 7 620 9 621 10 622 11 628 4 630 413 632 414 638 415 644 417 649 418 651 419 652 420 653 421 654 422 656 423 665 418 669 417 670 427 676 429 677 430 678 431 681 434 682 435 690 437 704 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -149,6 +149,219 @@ do
 	end
 end
 
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- note
+}
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -258,8 +471,8 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
+local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_build = rivet_remotes:WaitForChild("build")
-local remote_say = rivet_remotes:WaitForChild("say")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -395,18 +608,24 @@ do
 	end
 end
 
-local message = Instance.new("TextLabel")
-message.Size = UDim2.new(0, 480, 0, 36)
-message.Position = UDim2.new(0.5, -240, 1, -96)
-message.BackgroundTransparency = 0.4
-message.TextScaled = true
-message.Text = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
+local note: string = ""
+local notes: number = 0
 
-local function say(text: string)
-	message.Text = text
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
+
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
+		end
+	end, true))
 end
 
-remote_say.OnClientEvent:Connect(rivet_thread("remote `say`", say, true))
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 do
 	local function _1()
@@ -416,44 +635,65 @@ do
 			return
 		end
 
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:421")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:401")
 
 		if gui == nil then
 			return
 		end
 
-		local _2 = Instance.new("ScreenGui")
-		_2.Name = "Wave"
-		_2.ResetOnSpawn = false
-		_2.Parent = gui
-		message.Parent = _2
+		local screengui = Instance.new("ScreenGui")
+		screengui.Name = "Wave"
+		screengui.ResetOnSpawn = false
+
+		do
+			do
+				local _2 = Instance.new("TextLabel")
+				_2.Size = UDim2.new(0, 480, 0, 36)
+				_2.Position = UDim2.new(0.5, -240, 1, -96)
+				_2.BackgroundTransparency = 0.4
+				_2.TextScaled = true
+
+				local function _3()
+					if note == "" then
+						_2.Text = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
+					else
+						_2.Text = note
+					end
+				end
+
+				rivet_follow(_2, _3, rivet_shows[1])
+				_2.Parent = screengui
+			end
+		end
+
+		screengui.Parent = gui
 		local mouse = player:GetMouse()
 
 		if mouse == nil then
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:425", function(input, typing: boolean)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:415", function(input, typing: boolean)
 			if typing then
 				return
 			end
 
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				local _3 = buffer.create(13)
-				buffer.writeu8(_3, 0, 0)
-				local _4 = mouse.Hit.Position
-				buffer.writef32(_3, 1, _4.X)
-				buffer.writef32(_3, 5, _4.Y)
-				buffer.writef32(_3, 9, _4.Z)
-				remote_build:FireServer(_3)
+				local _4 = buffer.create(13)
+				buffer.writeu8(_4, 0, 0)
+				local _5 = mouse.Hit.Position
+				buffer.writef32(_4, 1, _5.X)
+				buffer.writef32(_4, 5, _5.Y)
+				buffer.writef32(_4, 9, _5.Z)
+				remote_build:FireServer(_4)
 			elseif input.KeyCode == Enum.KeyCode.R then
-				local _5 = buffer.create(13)
-				buffer.writeu8(_5, 0, 1)
-				local _6 = mouse.Hit.Position
-				buffer.writef32(_5, 1, _6.X)
-				buffer.writef32(_5, 5, _6.Y)
-				buffer.writef32(_5, 9, _6.Z)
-				remote_build:FireServer(_5)
+				local _6 = buffer.create(13)
+				buffer.writeu8(_6, 0, 1)
+				local _7 = mouse.Hit.Position
+				buffer.writef32(_6, 1, _7.X)
+				buffer.writef32(_6, 5, _7.Y)
+				buffer.writef32(_6, 9, _7.Z)
+				remote_build:FireServer(_6)
 			end
 		end, true))
 	end
