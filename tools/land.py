@@ -12,13 +12,14 @@
 The queue is the open pull requests labelled `land`, in the order they were
 first put in it: one sent back and put back keeps its place. The lander:
 
-1. takes up to ten pull requests from the front of the queue. It doesn't wait
-   for their own checks: one whose checks have failed is sent back, except a
+1. takes pull requests from the front of the queue. It doesn't wait for
+   their own checks: one whose checks have failed is sent back, except a
    check that stopped because the branch conflicts with main.
-2. merges each into main, one after the other. Conflicts in files the
-   compiler writes are settled as tools/catch-up.py settles them. One that
-   conflicts with main in a file a person writes is sent back; one that
-   conflicts only with another in the batch waits for the next batch.
+2. merges each into main, one after the other, until ten are in. Conflicts
+   in files the compiler writes are settled as tools/catch-up.py settles
+   them. One that conflicts with main in a file a person writes is sent
+   back; one that conflicts only with another in the batch waits for the
+   next batch.
 3. writes every file the compiler writes again from the whole batch, and runs
    `sh tools/check.sh` on it, once.
 4. lands each pull request of the batch in order (squash), if main is still
@@ -357,13 +358,9 @@ def attempt(n, tools, here=False, dry=False):
     branch, head = pr["head"]["ref"], pr["head"]["sha"]
     say(f"\n== #{n} {pr['title']} ({branch} at {head[:10]})")
 
-    commit = api("GET", f"repos/{REPO}/commits/{head}")
-    pushed = stamp(commit["commit"]["committer"]["date"])
-    checks = checks_of(head, pushed)
-    if checks == WAIT:
-        say(f"#{n}: its checks are still running")
-        return WAIT
-    if checks:
+    # As in a batch: its own checks are not waited for, only a failure already seen sends it back.
+    checks = checks_of(head, 0)
+    if checks not in (None, WAIT):
         return send_back(n, checks, dry=dry)
 
     if here:
@@ -530,6 +527,8 @@ def stack(batch, catch, dry=False):
     git("checkout", "-q", "--detach", base)
     stacked, later = [], []
     for n, pr in batch:
+        if len(stacked) == BATCH:
+            break
         branch, head = pr["head"]["ref"], pr["head"]["sha"]
         git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
         if rev(f"origin/{branch}") != head:
@@ -746,8 +745,9 @@ def run_batches(here=False, dry=False):
                         batch = [(n, pr)]
                         break
                     continue
+                # More than a batch: those that conflict drop out as it is merged.
                 batch.append((n, pr))
-                if len(batch) == BATCH:
+                if len(batch) == 3 * BATCH:
                     break
             if not batch:
                 break
