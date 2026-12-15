@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1766 11 1774 16 1776 19 1777 20 1779 22 1780 23 1783 26 1784 23 1786 30 1787 31 1788 32 1789 34 1793 35 1806 36 1818 38 1820 39 1832 41 1834 42 1855 34 1856 47 1858 57 1859 59 1863 60 1865 61 1886 63 1888 64 1912 59 1914 69 1940 70 1944 69 1947 73 1973 74 1977 73 1980 77 1981 78 1985 77 1993 81 1994 82 1998 81 2010 85 2011 86 2015 85 2023 89 2024 90 2030 91 2032 92 2037 89 2045 143 2046 144 2049 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1779 11 1787 16 1789 19 1790 20 1792 22 1793 23 1796 26 1797 23 1799 30 1800 31 1801 32 1802 34 1806 35 1819 36 1831 38 1833 39 1845 41 1847 42 1868 34 1869 47 1871 57 1872 59 1876 60 1878 61 1899 63 1901 64 1925 59 1927 69 1953 70 1957 69 1960 73 1986 74 1990 73 1993 77 1994 78 1998 77 2006 81 2007 82 2011 81 2023 85 2024 86 2028 85 2036 89 2037 90 2043 91 2045 92 2050 89 2058 143 2059 144 2062 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -53,13 +53,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -71,13 +72,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

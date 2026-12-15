@@ -736,6 +736,7 @@ fn show_method(
                 },
             ],
             ret: Some(ret),
+            until: None,
             body: Some(Block {
                 stmts: vec![body],
                 span,
@@ -765,6 +766,7 @@ fn in_language(t: &mut Tree, lang: &str, arms: Vec<Arm>, at: &Name, span: Span) 
             generics: Vec::new(),
             params: vec![self_param(at.span)],
             ret: Some(ret),
+            until: None,
             body: Some(Block {
                 stmts: vec![body],
                 span,

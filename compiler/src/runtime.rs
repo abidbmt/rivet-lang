@@ -450,12 +450,13 @@ do
 		end
 		return nil
 	end
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
-		local out = { text }
+		local out = {}
+		local first = nil
 		local level = 2
 		while true do
 			local s, l, name = debug.info(level, "sln")
@@ -463,11 +464,20 @@ do
 				break
 			end
 			local at = s == source and place(l)
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 			level += 1
 		end
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			if at and first and framework(at) then
+				at = first
+			end
+			return if at then `{at}: ` else nil
+		end)
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -536,30 +546,14 @@ RIVET_LAST				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 	end
 end"#;
 
-/// `every(n) { ... }`: the function of a thread that runs its block at n,
-/// 2n, 3n seconds from where the repeat started, each turn in the first frame
-/// after it is due, as `task.wait` resumes, so the schedule never drifts. A
-/// turn whose lines wait holds up the next. The next turn is the first due
-/// after a turn ends, so turns missed while the server stalled, or while a
-/// turn waited, are skipped, not run late in a heap. Each turn runs through
-/// `rivet_thread`, as an `on` block's run does, so a stop ends that turn
-/// alone: it is shown from a thread of its own, and the repeat goes on. The
-/// seconds are read once, as it starts; the `...` keeps Luau from inlining
-/// this at level 2, which would lose the caller's line.
-pub const EVERY: &str = r#"local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
-	return function()
-		local start, n = os.clock(), 1
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+/// A block given after a call, run to its end by the function it is given
+/// to, `await turn()`: a stop in it ends that run alone. It came through
+/// `rivet_thread`, which names its stop; this shows the stop from a thread
+/// of its own and goes on.
+pub const RUN: &str = r#"local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end"#;
 
@@ -4388,6 +4382,10 @@ local function rivet_person(name, id, locale)
 	end
 	function p.GetFullName()
 		return "Players." .. name
+	end
+	-- A test player sends nothing over a network, so its ping is none.
+	function p.GetNetworkPing()
+		return 0
 	end
 	function p.IsDescendantOf(_, x)
 		return x == rivet_stand or x == rivet_stand_game

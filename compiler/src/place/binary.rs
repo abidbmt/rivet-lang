@@ -578,6 +578,13 @@ impl Out {
 
 /// Writes the instances reachable from the roots, as a place or a model.
 pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
+    // A property Roblox once saved as a string and now saves as a shared
+    // one, as `Tags` is, can meet both ways in one place: a 2019 world put
+    // into today's template. One column holds one type, so the fewer take
+    // the type of the more; the bytes are the same either way.
+    if let Some(fixed) = one_string_type(dom) {
+        return write(&fixed);
+    }
     // Referents in depth-first order from the roots.
     let mut order = Vec::new();
     let mut stack: Vec<usize> = dom.roots.iter().rev().copied().collect();
@@ -952,6 +959,55 @@ fn write_values(
     }
 }
 
+/// The place with each property that holds both strings and shared strings
+/// across one class's instances given one of the two, the one more of them
+/// hold; `None` when none does.
+fn one_string_type(dom: &Dom) -> Option<Dom> {
+    use std::collections::HashMap;
+    let mut counts: HashMap<(&str, &str), (usize, usize)> = HashMap::new();
+    for inst in &dom.instances {
+        for (name, v) in &inst.props {
+            let c = counts.entry((&inst.class, name)).or_default();
+            match v {
+                Value::String(_) => c.0 += 1,
+                Value::SharedString(_) => c.1 += 1,
+                _ => {}
+            }
+        }
+    }
+    let mixed: HashMap<(String, String), bool> = counts
+        .into_iter()
+        .filter(|(_, (a, b))| *a > 0 && *b > 0)
+        .map(|((class, name), (a, b))| ((class.to_string(), name.to_string()), b > a))
+        .collect();
+    if mixed.is_empty() {
+        return None;
+    }
+    let mut out = dom.clone();
+    for i in 0..out.instances.len() {
+        let class = out.instances[i].class.clone();
+        for p in 0..out.instances[i].props.len() {
+            let name = out.instances[i].props[p].0.clone();
+            let Some(&shared) = mixed.get(&(class.clone(), name)) else {
+                continue;
+            };
+            let value = match &out.instances[i].props[p].1 {
+                Value::String(bytes) if shared => {
+                    // Hashed as rbx-dom hashes a shared string, the first 16
+                    // bytes of its BLAKE3, which Roblox reads from Rojo's files.
+                    let hash: [u8; 16] = crate::archive::blake3(bytes)[..16].try_into().unwrap();
+                    out.shared.push((hash, bytes.clone()));
+                    Value::SharedString(out.shared.len() - 1)
+                }
+                Value::SharedString(s) if !shared => Value::String(out.shared[*s].1.clone()),
+                _ => continue,
+            };
+            out.instances[i].props[p].1 = value;
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1012,5 +1068,33 @@ mod tests {
             .filter(|&i| special_rotation(i).is_some())
             .collect();
         assert_eq!(ids.len(), 24);
+    }
+
+    #[test]
+    fn one_property_one_string_type() {
+        // A 2019 world's Camera.Tags is a String, today's template's a
+        // SharedString: in one file, the one more of them hold.
+        let mut dom = Dom::default();
+        for (name, shared) in [("A", false), ("B", true), ("C", true)] {
+            let mut cam = Instance::new("Camera", name);
+            let tags = if shared {
+                dom.shared.push(([0; 16], b"x".to_vec()));
+                Value::SharedString(dom.shared.len() - 1)
+            } else {
+                Value::String(b"y".to_vec())
+            };
+            cam.set("Tags", tags);
+            dom.add(cam, None);
+        }
+        let back = Dom::read(&write(&dom).unwrap()).unwrap();
+        let tags: Vec<_> = back
+            .instances
+            .iter()
+            .map(|i| match i.get("Tags") {
+                Some(Value::SharedString(s)) => back.shared[*s].1.clone(),
+                _ => panic!("not one type"),
+            })
+            .collect();
+        assert_eq!(tags, [b"y".to_vec(), b"x".to_vec(), b"x".to_vec()]);
     }
 }

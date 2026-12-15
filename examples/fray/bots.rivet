@@ -1,0 +1,326 @@
+use moves.{BODY, MIDDLE, face_of, toward, seen_from}
+use fighters.{Fighter, Stance, Goal, Act, Shown, near, shown, move_of}
+use combat.{act, pace}
+use field.{LONG, walled, clear_of_walls}
+
+-- How often a bot thinks, in seconds, and how many fight one foe at once; the rest wait round.
+pub let THINK = 0.15
+pub let CROWD = 2
+
+-- Seconds, about, between a bot's swings: it gets its breath, as a player does.
+pub let CALM = 7
+
+-- Studs a bot keeps from its friends, and from its foe while it waits its turn.
+pub let ROOM = 3.2
+pub let WAITING = 5
+
+-- How fast a bot turns, radians a second: quick when ready, slow while it swings.
+pub let TURN = 7
+pub let TURN_SWINGING = 1.2
+
+let nearby: [Fighter] = []
+
+fn alive(f: Fighter?) -> Fighter? {
+    let one = f ?? return nil
+
+    if not Fighter.has(one) or one.stance == .Down {
+        return nil
+    }
+
+    one
+}
+
+-- The foe a bot is about, if any.
+pub fn foe_of(bot: Fighter) -> Fighter? {
+    match bot.goal {
+        Muster => nil
+        Close(foe) => alive(foe)
+        Fight(foe, _) => alive(foe)
+        Wait(foe, _) => alive(foe)
+    }
+}
+
+-- Counts, for each fighter, the bots fighting it now.
+pub fn count_attackers() {
+    for f in Fighter {
+        f.attackers = 0
+    }
+
+    for bot in Fighter {
+        if bot.player != nil {
+            continue
+        }
+
+        match bot.goal {
+            Fight(foe, _) => {
+                if let one = alive(foe) {
+                    one.attackers += 1
+                }
+            }
+            Muster | Close(_) | Wait(_, _) => {}
+        }
+    }
+}
+
+-- The nearest foe worth going for: near ones not crowded first, then the nearest anywhere.
+fn choose_foe(bot: Fighter) -> Fighter? {
+    near(bot.at, 40, nearby)
+    var best: Fighter? = nil
+    var best_score = math.huge
+
+    for other in nearby {
+        if other.side == bot.side or other.stance == .Down {
+            continue
+        }
+
+        let score = (other.at - bot.at).Magnitude + other.attackers * 8
+
+        if score < best_score {
+            best = other
+            best_score = score
+        }
+    }
+
+    if best != nil {
+        return best
+    }
+
+    for other in Fighter {
+        if other.side == bot.side or other.stance == .Down {
+            continue
+        }
+
+        let d = (other.at - bot.at).Magnitude
+
+        if d < best_score {
+            best = other
+            best_score = d
+        }
+    }
+
+    best
+}
+
+-- The fighter of the other side whose wind-up is coming at a bot now, if any: any of them near,
+-- not only its own foe.
+fn threat_to(bot: Fighter, now: Moment) -> Fighter? {
+    near(bot.at, 13, nearby)
+
+    for other in nearby {
+        if other.side == bot.side {
+            continue
+        }
+
+        match other.stance {
+            Attacking(move, heavy, since, wind) => {
+                let reach = move_of(other.weapon.set(), move, heavy).reach
+                let coming = wind - (now - since)
+                let seen = seen_from(other.at, other.face, bot.at)
+
+                if coming > 0 and seen.far < reach + BODY + 1 and math.abs(seen.turn) < 80 {
+                    return other
+                }
+            }
+            Ready | Blocking(_) | Dodging(_, _) | Staggered(_) | Down => {}
+        }
+    }
+
+    nil
+}
+
+-- A bot weighs what its foe is doing: blocks a swing coming at it, as well as its skill lets it,
+-- swings when in reach, a heavy blow at a foe who blocks, and backs off when spent.
+fn fight(bot: Fighter, foe: Fighter, now: Moment) {
+    let set = bot.weapon.set()
+    let far = (foe.at - bot.at).Magnitude
+    let reach = set.lights[1].reach
+
+    if let threat = threat_to(bot, now) {
+        -- Raise the block in time, as well as its skill lets it, or step aside.
+        if math.random() < 0.45 + bot.skill * 0.5 {
+            act(bot, .Block, now)
+        } else if math.random() < bot.skill * 0.3 {
+            act(bot, .Dodge(way: toward(face_of(bot.at - threat.at), if math.random() < 0.5 { 90 } else { -90 })), now)
+        }
+
+        return
+    }
+
+    -- Hold a block a moment after the blow, then lower it.
+    if shown(bot.stance) == .Blocking {
+        if math.random() < 0.6 {
+            act(bot, .Lower, now)
+        }
+
+        return
+    }
+
+    if far > reach + BODY - 0.3 {
+        return
+    }
+
+    if bot.stamina < 20 and math.random() < 0.6 {
+        return
+    }
+
+    let ahead = math.abs(seen_from(bot.at, bot.face, foe.at).turn) < 35
+
+    if not ahead {
+        return
+    }
+
+    let opening = match foe.stance {
+        Staggered(_) => 0.8
+        Attacking(_, _, _, _) => 0.2
+        Blocking(_) => 0.15
+        Ready | Dodging(_, _) | Down => 0.15 + bot.skill * 0.15
+    }
+
+    if now < bot.calm_until {
+        return
+    }
+
+    if math.random() < opening {
+        bot.calm_until = now + CALM * (0.6 + math.random() * 0.8)
+        let heavy = shown(foe.stance) == .Blocking and math.random() < 0.6 or math.random() < 0.12
+        act(bot, if heavy { .Heavy } else { .Light }, now)
+    }
+}
+
+-- A bot's think: what it is about now, and what it does.
+fn think(bot: Fighter, now: Moment) {
+    bot.think_at = now + THINK * (0.8 + math.random() * 0.4)
+    var foe = foe_of(bot)
+
+    if foe == nil or math.random() < 0.1 {
+        foe = choose_foe(bot) ?? foe
+    }
+
+    if let one = foe {
+        go_for(bot, one, now)
+    } else {
+        bot.goal = .Muster
+    }
+}
+
+fn go_for(bot: Fighter, one: Fighter, now: Moment) {
+    let reach = bot.weapon.set().lights[1].reach
+    let far = (one.at - bot.at).Magnitude
+    let round = math.random() * 2 * math.pi
+
+    bot.goal = if far > reach + WAITING + 4 {
+        .Close(foe: one)
+    } else if one.attackers >= CROWD and not fighting(bot, one) {
+        .Wait(foe: one, round: round)
+    } else {
+        .Fight(foe: one, round: if math.random() < 0.5 { 1 } else { -1 })
+    }
+
+    if fighting(bot, one) {
+        fight(bot, one, now)
+    }
+}
+
+fn fighting(bot: Fighter, foe: Fighter) -> bool {
+    match bot.goal {
+        Fight(them, _) => them == foe
+        Muster | Close(_) | Wait(_, _) => false
+    }
+}
+
+-- Where a bot wants to be this step.
+fn aim_of(bot: Fighter, foe: Fighter?) -> Vector3 {
+    let reach = bot.weapon.set().lights[1].reach
+    let one = foe ?? return Vector3(bot.at.X, 0, -bot.side.end() * LONG)
+
+    match bot.goal {
+        Muster => Vector3(bot.at.X, 0, -bot.side.end() * LONG)
+        Close(_) => one.at
+        Fight(_, round) => {
+            -- Keep at the edge of reach, and edge round the foe.
+            let away = bot.at - one.at
+            let flat = Vector3(away.X, 0, away.Z)
+            let out = if flat.Magnitude > 0.01 { flat.Unit } else { toward(one.face, 0) }
+            let side = Vector3(-out.Z, 0, out.X) * round
+            one.at + out * (reach * 0.8) + side * 1.5
+        }
+        Wait(_, round) => one.at + Vector3(math.sin(round), 0, math.cos(round)) * (reach + WAITING)
+    }
+}
+
+fn turn_toward(from: number, to: number, most: number) -> number {
+    let d = (to - from + math.pi) % (2 * math.pi) - math.pi
+    from + math.clamp(d, -most, most)
+}
+
+-- A bot walks toward where it wants to be, keeps room from its friends, and turns to its foe.
+fn steer(bot: Fighter, dt: number) {
+    let foe = foe_of(bot)
+    let aim = aim_of(bot, foe)
+    var way = Vector3(aim.X - bot.at.X, 0, aim.Z - bot.at.Z)
+    let gap = way.Magnitude
+    way = if gap > 0.5 { way.Unit * math.min(1, gap / 2) } else { Vector3(0, 0, 0) }
+
+    -- A wall between a bot and its foe: go round it, the way its goal edges.
+    if let one = foe {
+        if gap > 2 and walled(bot.at + Vector3(0, MIDDLE, 0), one.at + Vector3(0, MIDDLE, 0)) {
+            way = (way + Vector3(-way.Z, 0, way.X) * 1.2).Unit
+        }
+    }
+
+    near(bot.at, ROOM, nearby)
+
+    for other in nearby {
+        if other == bot {
+            continue
+        }
+
+        let d = bot.at - other.at
+        let flat = Vector3(d.X, 0, d.Z)
+        let apart = flat.Magnitude
+
+        if apart > 0.01 {
+            way += flat.Unit * (ROOM - apart) / ROOM * 1.5
+        }
+    }
+
+    let speed = if shown(bot.stance) == .Dodging { 0.0 } else { bot.weapon.set().walk * pace(bot.stance) }
+
+    if way.Magnitude > 1 {
+        way = way.Unit
+    }
+
+    bot.walking = way * speed
+    bot.at = clear_of_walls(bot.at + bot.walking * dt, BODY)
+
+    -- Face the foe when near it, else the way it walks.
+    let looking = if let one = foe {
+        if (one.at - bot.at).Magnitude < 14 { one.at - bot.at } else { way }
+    } else {
+        way
+    }
+
+    if looking.Magnitude > 0.01 {
+        let most = if shown(bot.stance) == .Attacking { TURN_SWINGING } else { TURN }
+        bot.face = turn_toward(bot.face, face_of(looking), most * dt)
+    }
+}
+
+-- Every bot: those due think, and all walk.
+pub fn step_bots(dt: number, now: Moment) {
+    count_attackers()
+
+    for bot in Fighter {
+        if bot.player != nil or bot.stance == .Down {
+            continue
+        }
+
+        if now >= bot.think_at {
+            think(bot, now)
+        }
+
+        if shown(bot.stance) != .Dodging and bot.push.Magnitude < 1 {
+            steer(bot, dt)
+        }
+    }
+}

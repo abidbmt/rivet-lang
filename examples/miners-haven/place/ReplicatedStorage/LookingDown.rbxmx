@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="CFrameValue" referent="RBX0">
+    <Properties>
+      <string name="Name">LookingDown</string>
+      <string name="Tags"></string>
+      <CoordinateFrame name="Value"><X>-2.0479774</X><Y>4.831561</Y><Z>1.9943331</Z><R00>-0.9281524</R00><R01>-0.36761814</R01><R02>0.05822495</R02><R10>-0</R10><R11>0.15643436</R11><R12>0.9876884</R12><R20>-0.37220052</R20><R21>0.91672534</R21><R22>-0.14519492</R22></CoordinateFrame>
+    </Properties>
+  </Item>
+</roblox>

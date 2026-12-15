@@ -148,6 +148,26 @@ impl SourceFile {
         }
     }
 
+    /// One file, compiled alone: with the framework's prelude before it when
+    /// it names what the prelude gives (`every`), as a game's files have it.
+    pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
+        let (name, text) = (name.into(), text.into());
+        let prelude = crate::project::uses_of(&text)
+            .is_ok_and(|uses| uses.iter().any(|u| u.file == crate::framework::PRELUDE));
+        if !prelude {
+            return SourceFile::new(name, text);
+        }
+        let given = crate::framework::FILES
+            .iter()
+            .find(|(f, _)| *f == crate::framework::PRELUDE)
+            .map(|(_, t)| t.to_string())
+            .unwrap_or_default();
+        SourceFile::join(vec![
+            (crate::framework::PRELUDE.to_string(), given),
+            (name, text),
+        ])
+    }
+
     /// The files of a project as one text, in the order given, which is the
     /// order they run. Each file is `(name, text)`; the first names the whole.
     pub fn join(files: Vec<(String, String)>) -> SourceFile {
