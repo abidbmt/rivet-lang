@@ -323,10 +323,15 @@ impl Printer<'_> {
             DeclKind::Enum {
                 name,
                 generics,
+                supers,
                 members,
             } => {
                 let _ = write!(self.out, "enum {}", name.text);
                 self.generics(generics);
+                if !supers.is_empty() {
+                    self.out.push_str(": ");
+                    self.bounds(supers);
+                }
                 self.out.push(' ');
                 self.members(members.len(), |p, i| match &members[i] {
                     CaseMember::Case { name, fields } => {

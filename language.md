@@ -519,12 +519,35 @@ let newest = kept.pop() ?? 0
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
     Sword
     Bow
+
+    fn reach(self) -> int {
+        match self {
+            Sword => 4
+            Bow => 30
+        }
+    }
+
+    fn all() -> [Tool] {
+        [.Sword, .Bow]
+    }
+}
+
+enum Rank: Priced {
+    Common
+    Rare
+
+    fn price(self) -> int {
+        match self {
+            Common => 1
+            Rare => 9
+        }
+    }
 }
 
 struct Wall {
@@ -552,10 +575,9 @@ match goal {
     Stunned(ends) => print(ends)
 }
 
-let reach = match Tool.Bow {
-    Sword => 4
-    Bow => 30
-}
+let reach = Tool.Bow.reach()
+let reaches = Tool.all().map(|tool| tool.reach())
+let dear = cheapest([Rank.Rare, Rank.Common])
 
 let size = match score {
     0 => "none"
@@ -1718,6 +1740,25 @@ shop.init()
 print(shop.VERSION)
 ```
 
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+
+```text
+my-game/
+    main.rivet
+    place/ServerScriptService/Modules/ShopManager.luau
+```
+
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in.
+
+```text
+$ rivet convert simple-game simple-game-rivet
+wrote coin_manager.rivet, 95 lines
+wrote game_logic.rivet, 81 lines
+kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
+left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
+by hand game_logic.rivet:81: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+```
+
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
 
 ```rivet
@@ -2188,18 +2229,6 @@ let size = match score {
 ### Structs, enums and traits
 
 ```rivet
-enum Gear {
-    Sword
-    Bow
-
-    fn reach(self) -> int {
-        match self {
-            Sword => 4
-            Bow => 30
-        }
-    }
-}
-
 impl Priced for Part {
     fn price(self) -> int {
         1

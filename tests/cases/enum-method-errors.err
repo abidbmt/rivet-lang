@@ -1,0 +1,24 @@
+enum-method-errors.rivet:5:6: error: `Ore` is `Named`, and has no `name`
+  5 | enum Ore: Named {
+    |      ^^^
+   help: write `fn name(self) -> string { ... }` inside `Ore`
+enum-method-errors.rivet:9:8: error: `Stone` is already a case of `Ore`
+  9 |     fn Stone(self) -> int {
+    |        ^^^^^
+enum-method-errors.rivet:20:8: error: `worth` is already a method of `Ore`
+  20 |     fn worth(self) -> int {
+     |        ^^^^^
+enum-method-errors.rivet:30:11: error: `Ore` has no method `wroth`
+  30 | print(ore.wroth())
+     |           ^^^^^
+    help: did you mean `worth`?
+enum-method-errors.rivet:31:11: error: `all` has no `self`, so it is called on the enum's name: `Ore.all(...)`
+  31 | print(ore.all())
+     |           ^^^
+enum-method-errors.rivet:32:11: error: `worth` is called on a value of `Ore`: `ore.worth(...)`
+  32 | print(Ore.worth())
+     |           ^^^^^
+enum-method-errors.rivet:33:11: error: `Ore` has no method `shine`
+  33 | print(ore.shine())
+     |           ^^^^^
+    help: a method goes inside the enum, after its cases: `fn shine(self) { match self { ... } }`

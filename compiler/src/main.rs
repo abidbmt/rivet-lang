@@ -62,6 +62,12 @@ usage:
                                     then writes `use <name>`, by default the package's own
                                     name. rivet.toml asks for it, rivet.lock pins it
   rivet remove [<project>] <name>   take a package out of the game
+  rivet convert <luau game> <folder> [--keep <path>]...
+                                    write a Luau game, laid out as Rojo lays it, again in
+                                    Rivet, in a new folder; a file that can't be written in
+                                    Rivet stays Luau under <folder>/place/, used from the
+                                    Rivet by its path, as --keep keeps one by its path in
+                                    the place (ServerScriptService/Modules/Shop)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
                                     run the program's tests off Roblox, each on its own,
@@ -199,6 +205,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
+        ["convert", from, to, flags @ ..] => convert(from, to, flags),
         ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
             (Ok(place), Ok(user)) => {
                 let change = change.join(" ");
@@ -320,6 +327,44 @@ fn dev(dir: &Path, level: Level, play: bool) -> Result<(), String> {
         rivet::studio::play_through(port);
     }
     rivet::dev::run_with(dir, level, &luau_binary(), play)
+}
+
+/// `rivet convert <luau game> <folder> [--keep <path>]...`.
+fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
+    let mut keep = Vec::new();
+    let mut it = flags.iter();
+    while let Some(f) = it.next() {
+        match (*f, it.next()) {
+            ("--keep", Some(p)) => keep.push(p.to_string()),
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let to = Path::new(to);
+    if to.exists() && std::fs::read_dir(to).map_or(true, |mut d| d.next().is_some()) {
+        return Err(format!(
+            "{}: not empty; rivet convert writes a new folder",
+            to.display()
+        ));
+    }
+    let scratch = std::env::temp_dir().join(format!("rivet-convert-{}", std::process::id()));
+    let out = rivet::convert::convert(Path::new(from), &keep, &scratch);
+    let _ = std::fs::remove_dir_all(&scratch);
+    let out = out?;
+    let write = |name: &str, text: &str| {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    for (name, text) in &out.files {
+        write(name, text)?;
+    }
+    for (name, text, _) in &out.kept {
+        write(name, text)?;
+    }
+    print!("{}", rivet::convert::report(&out));
+    Ok(())
 }
 
 /// What `rivet add` and a build say as they fetch packages.

@@ -1,4 +1,4 @@
-use rules.{Side, Weapon, HIT, TURRET_DAMAGE, other, gun, damage, blast, fly, fall, blocked, covers, weapon_name}
+use rules.{Side, Weapon, HIT, TURRET_DAMAGE, damage, blast, fly, fall, blocked, covers}
 use look.{side_color, shot_size, GOLD}
 use arena.{Beacon, Relay, Turret, Soldier}
 use combat.{hurt, hit_beacon, hit_relay, body_of, shielded}
@@ -72,14 +72,14 @@ fn power(shot: Shot) -> int {
 }
 
 fn with(shot: Shot) -> string {
-    if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
+    if shot.turret { "Turret" } else { shot.weapon.name() }
 }
 
 -- A shell's blast: everyone and everything of the other side near where it landed.
 fn burst(shot: Shot, radius: number) {
-    let enemy = other(shot.side)
+    let enemy = shot.side.other()
     let full = power(shot)
-    let walls = math.round(full * gun(shot.weapon).walls)
+    let walls = math.round(full * shot.weapon.gun().walls)
 
     for beacon in Beacon {
         if beacon.side == enemy {
@@ -128,7 +128,7 @@ fn burst(shot: Shot, radius: number) {
 
 fn land(shot: Shot) {
     shot.done = true
-    let radius = gun(shot.weapon).splash
+    let radius = shot.weapon.gun().splash
 
     if radius > 0 and not shot.turret {
         burst(shot, radius)
@@ -144,8 +144,8 @@ fn land(shot: Shot) {
 
 -- What a shot hit, if anything: the enemy's beacon, relays, turrets, then players.
 fn strike(shot: Shot) {
-    let g = gun(shot.weapon)
-    let enemy = other(shot.side)
+    let g = shot.weapon.gun()
+    let enemy = shot.side.other()
     let walls = math.round(power(shot) * g.walls)
 
     for beacon in Beacon {
@@ -209,7 +209,7 @@ fn strike(shot: Shot) {
 -- One step of every shot, then what the clients hear of it.
 pub fn step_shots(dt: number) {
     for shot in shots {
-        let g = gun(shot.weapon)
+        let g = shot.weapon.gun()
         shot.at = fly(shot.at, shot.speed, dt)
         shot.flown += shot.speed.Magnitude * dt
         shot.speed = fall(shot.speed, dt, g.drops)
@@ -273,7 +273,7 @@ client remote fn shots_flew(list: [Flight]) {
             Parent: workspace,
         )
 
-        drawn[f.id] = Drawn(part: part, speed: f.speed, drops: gun(f.weapon).drops)
+        drawn[f.id] = Drawn(part: part, speed: f.speed, drops: f.weapon.gun().drops)
         ids.push(f.id)
     }
 }

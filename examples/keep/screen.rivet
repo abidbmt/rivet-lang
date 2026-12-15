@@ -1,5 +1,5 @@
 use look.{GOLD, EMBER, FROST, PANEL, GREEN, GREY, RED, LIGHT, short}
-use hero.{Hero, Power, powers, power_name, power_says, price, level, buy}
+use hero.{Hero, Power, powers, level, buy}
 use powers.{bolt, nova, nova_ready}
 use round.{Stage, Line, WAVES, round, board}
 use monsters.{HEART_MAX, heart, left}
@@ -23,7 +23,7 @@ client fn pay_color(cost: int) -> Color3 {
 }
 
 client fn next_price(power: Power) -> int {
-    price(power, level(Hero.mine, power) + 1)
+    power.price(level(Hero.mine, power) + 1)
 }
 
 -- One row of the shop: a power, its level and what it does, and a button to raise it.
@@ -32,7 +32,7 @@ client fn shop_row(power: Power) -> Frame {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: "{power_name(power)}  {level(Hero.mine, power)}",
+            Text: "{power.name()}  {level(Hero.mine, power)}",
             Position: UDim2(0, 12, 0, 6),
             Size: UDim2(1, -128, 0, 30),
             BackgroundTransparency: 1,
@@ -43,7 +43,7 @@ client fn shop_row(power: Power) -> Frame {
         )
 
         TextLabel(
-            Text: power_says(power, level(Hero.mine, power)),
+            Text: power.says(level(Hero.mine, power)),
             Position: UDim2(0, 12, 0, 36),
             Size: UDim2(1, -128, 0, 20),
             BackgroundTransparency: 1,

@@ -28,13 +28,21 @@ enum Ability {
     Sword
     Fireball
     Heal
-}
 
-fn label(ability: Ability) -> string {
-    match ability {
-        Sword => "Sword"
-        Fireball => "Fireball"
-        Heal => "Heal"
+    fn label(self) -> string {
+        match self {
+            Sword => "Sword"
+            Fireball => "Fireball"
+            Heal => "Heal"
+        }
+    }
+
+    fn cooldown(self) -> number {
+        match self {
+            Sword => 0.5
+            Fireball => 1.5
+            Heal => 8
+        }
     }
 }
 
@@ -44,14 +52,6 @@ fn ability_named(name: string) -> Ability? {
         "Fireball" => .Fireball
         "Heal" => .Heal
         _ => nil
-    }
-}
-
-fn cooldown(ability: Ability) -> number {
-    match ability {
-        Sword => 0.5
-        Fireball => 1.5
-        Heal => 8
     }
 }
 
@@ -91,7 +91,7 @@ SpawnLocation(
 
 -- The backpack: one tool for each ability, given to every player at each spawn.
 fn give(ability: Ability, handle: Color3) {
-    Tool(Name: label(ability), CanBeDropped: false, Parent: StarterPack) {
+    Tool(Name: ability.label(), CanBeDropped: false, Parent: StarterPack) {
         Part(
             Name: "Handle",
             Size: Vector3(0.6, 0.6, 2),
@@ -372,8 +372,8 @@ server remote fn cast(player: Player, ability: Ability, at: Vector3) {
         return
     }
 
-    fighter.ready[ability] = now + cooldown(ability)
-    cooled(player, ability, cooldown(ability))
+    fighter.ready[ability] = now + ability.cooldown()
+    cooled(player, ability, ability.cooldown())
 
     match ability {
         Sword => swing(player, body)
@@ -432,7 +432,7 @@ client remote fn cooled(ability: Ability, seconds: number) {
 
 client fn waiting(ability: Ability) -> string {
     let left = (ready_at[ability] ?? 0) - now
-    if left <= 0 { "{label(ability)} ready" } else { "{label(ability)} {math.ceil(left)}" }
+    if left <= 0 { "{ability.label()} ready" } else { "{ability.label()} {math.ceil(left)}" }
 }
 
 client {

@@ -1,4 +1,4 @@
-use rules.{Side, KILL_COINS, SHIELD_REACH, other, beacon_damage}
+use rules.{Side, KILL_COINS, SHIELD_REACH, beacon_damage}
 use rivet.note.{tell}
 use fighter.{Fighter}
 use arena.{Beacon, Relay, Soldier, relays_up}
@@ -58,7 +58,7 @@ pub fn shielded(at: Vector3, side: Side) -> bool {
     for player in Players.GetPlayers() {
         let soldier = Soldier.of(player) ?? continue
 
-        if soldier.side != other(side) or soldier.shield < now {
+        if soldier.side != side.other() or soldier.shield < now {
             continue
         }
 

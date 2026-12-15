@@ -88,7 +88,7 @@ end
 ```
 
 ## slip: A remote to a client that names no player
-main.rivet: `cooled(player, ability, cooldown(ability))` → `cooled(ability, cooldown(ability))`
+main.rivet: `cooled(player, ability, ability.cooldown())` → `cooled(ability, ability.cooldown())`
 
 In Luau, `FireClient(ability, ...)` stops with "FireClient: player argument must be a Player object" the first time anyone casts.
 

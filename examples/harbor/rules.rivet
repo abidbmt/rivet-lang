@@ -8,6 +8,72 @@ pub enum Fish {
     Tuna
     Swordfish
     Moonfish
+
+    fn name(self) -> string {
+        match self {
+            Sardine => "Sardine"
+            Mackerel => "Mackerel"
+            Cod => "Cod"
+            Salmon => "Salmon"
+            Tuna => "Tuna"
+            Swordfish => "Swordfish"
+            Moonfish => "Moonfish"
+        }
+    }
+
+    -- How rare a fish is: 0 is everywhere, 6 is a story told on the pier.
+    fn rarity(self) -> int {
+        match self {
+            Sardine => 0
+            Mackerel => 1
+            Cod => 2
+            Salmon => 3
+            Tuna => 4
+            Swordfish => 5
+            Moonfish => 6
+        }
+    }
+
+    -- How often a fish bites, beside the others: a better rod finds the rarer ones.
+    fn chance(self, rod: int) -> number {
+        let base = match self {
+            Sardine => 40
+            Mackerel => 30
+            Cod => 18
+            Salmon => 8
+            Tuna => 3
+            Swordfish => 1
+            Moonfish => 0.2
+        }
+
+        base * (1 + (rod - 1) * self.rarity() / 4)
+    }
+
+    -- The lightest and heaviest a fish comes, in kilograms.
+    fn weight_range(self) -> Vector3 {
+        match self {
+            Sardine => Vector3(0.1, 0.3, 0)
+            Mackerel => Vector3(0.4, 1.2, 0)
+            Cod => Vector3(2, 8, 0)
+            Salmon => Vector3(3, 12, 0)
+            Tuna => Vector3(20, 80, 0)
+            Swordfish => Vector3(50, 200, 0)
+            Moonfish => Vector3(1, 3, 0)
+        }
+    }
+
+    -- Coins a kilogram fetches at the market when nobody wants it more or less.
+    fn per_kg(self) -> int {
+        match self {
+            Sardine => 20
+            Mackerel => 12
+            Cod => 5
+            Salmon => 6
+            Tuna => 3
+            Swordfish => 2
+            Moonfish => 400
+        }
+    }
 }
 
 pub let MAX_ROD = 5
@@ -35,81 +101,15 @@ pub fn fishes() -> [Fish] {
     [.Sardine, .Mackerel, .Cod, .Salmon, .Tuna, .Swordfish, .Moonfish]
 }
 
-pub fn fish_name(fish: Fish) -> string {
-    match fish {
-        Sardine => "Sardine"
-        Mackerel => "Mackerel"
-        Cod => "Cod"
-        Salmon => "Salmon"
-        Tuna => "Tuna"
-        Swordfish => "Swordfish"
-        Moonfish => "Moonfish"
-    }
-}
-
--- How rare a fish is: 0 is everywhere, 6 is a story told on the pier.
-pub fn rarity(fish: Fish) -> int {
-    match fish {
-        Sardine => 0
-        Mackerel => 1
-        Cod => 2
-        Salmon => 3
-        Tuna => 4
-        Swordfish => 5
-        Moonfish => 6
-    }
-}
-
--- How often a fish bites, beside the others: a better rod finds the rarer ones.
-pub fn chance(fish: Fish, rod: int) -> number {
-    let base = match fish {
-        Sardine => 40
-        Mackerel => 30
-        Cod => 18
-        Salmon => 8
-        Tuna => 3
-        Swordfish => 1
-        Moonfish => 0.2
-    }
-
-    base * (1 + (rod - 1) * rarity(fish) / 4)
-}
-
--- The lightest and heaviest a fish comes, in kilograms.
-pub fn weight_range(fish: Fish) -> Vector3 {
-    match fish {
-        Sardine => Vector3(0.1, 0.3, 0)
-        Mackerel => Vector3(0.4, 1.2, 0)
-        Cod => Vector3(2, 8, 0)
-        Salmon => Vector3(3, 12, 0)
-        Tuna => Vector3(20, 80, 0)
-        Swordfish => Vector3(50, 200, 0)
-        Moonfish => Vector3(1, 3, 0)
-    }
-}
-
 -- A fish's weight from a roll between 0 and 1, to a tenth of a kilogram.
 pub fn weigh(fish: Fish, roll: number) -> number {
-    let range = weight_range(fish)
+    let range = fish.weight_range()
     math.max(0.1, math.round((range.X + (range.Y - range.X) * roll) * 10) / 10)
-}
-
--- Coins a kilogram fetches at the market when nobody wants it more or less.
-pub fn per_kg(fish: Fish) -> int {
-    match fish {
-        Sardine => 20
-        Mackerel => 12
-        Cod => 5
-        Salmon => 6
-        Tuna => 3
-        Swordfish => 2
-        Moonfish => 400
-    }
 }
 
 -- What a catch sells for, with the market's want for it in hundredths: 150 is half as much again.
 pub fn worth(c: Catch, want: int) -> int {
-    math.max(1, math.round(c.weight * per_kg(c.fish) * want / 100))
+    math.max(1, math.round(c.weight * c.fish.per_kg() * want / 100))
 }
 
 -- The harbor's part of a sale.
@@ -239,17 +239,17 @@ pub fn count[T](items: [T], keep: fn(T) -> bool) -> int {
 }
 
 test("a low roll gives the first fish and a high one the last") {
-    expect(pick(fishes(), |f| chance(f, 1), 0) == .Sardine)
-    expect(pick(fishes(), |f| chance(f, 1), 0.9999) == .Moonfish)
-    expect(pick(fishes(), |f| chance(f, 1), 0.5) == .Mackerel)
+    expect(pick(fishes(), |f| f.chance(1), 0) == .Sardine)
+    expect(pick(fishes(), |f| f.chance(1), 0.9999) == .Moonfish)
+    expect(pick(fishes(), |f| f.chance(1), 0.5) == .Mackerel)
     let none: [Fish] = []
-    expect(pick(none, |f| chance(f, 1), 0.5) == nil)
+    expect(pick(none, |f| f.chance(1), 0.5) == nil)
 }
 
 test("a better rod makes rare fish likelier and common ones no likelier") {
-    expect(chance(.Sardine, MAX_ROD) == chance(.Sardine, 1))
-    expect(chance(.Tuna, MAX_ROD) == chance(.Tuna, 1) * 5)
-    expect(chance(.Moonfish, 3) > chance(.Moonfish, 2))
+    expect(Fish.Sardine.chance(MAX_ROD) == Fish.Sardine.chance(1))
+    expect(Fish.Tuna.chance(MAX_ROD) == Fish.Tuna.chance(1) * 5)
+    expect(Fish.Moonfish.chance(3) > Fish.Moonfish.chance(2))
 }
 
 test("a fish weighs within its range, to a tenth") {
@@ -292,7 +292,7 @@ test("the heaviest catch, the bucket's worth, and the kinds found") {
     expect(best(empty, |c| c.weight) == nil)
     expect(total(bucket, |c| worth(c, 100)) == 15 + 120 + 35)
     expect(count(bucket, |c| c.fish == .Cod) == 2)
-    expect(count(fishes(), |f| rarity(f) > 4) == 2)
+    expect(count(fishes(), |f| f.rarity() > 4) == 2)
 }
 
 test("each rod costs two and a half times the one before") {

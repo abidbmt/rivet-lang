@@ -97,7 +97,7 @@ screen.rivet: `bid(raise)` → `lot.bid += raise`
 In Luau the client's copy changes, its own screen shows the bid, and nobody else sees it until the server's next send puts it back.
 
 ## slip: A stage the headline forgets
-screen.rivet: `Unsold => "No sale: the {curio_name(lot.curio)} goes back"` → ``
+screen.rivet: `Unsold => "No sale: the {lot.curio.name()} goes back"` → ``
 
 In Luau an `if` chain over the stage's name falls through, and the headline goes blank when a lot goes unsold.
 
