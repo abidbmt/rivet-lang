@@ -101,6 +101,14 @@ pub enum Lint {
     /// `Players.GetPlayers()`, which counts players still loading: who can
     /// play is `Players.playing`.
     LoadingPlayers,
+    /// `Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return)`: a
+    /// player found from a part's parent, which misses an accessory's
+    /// handle. A player coming into a part is `on part.entered`, and the
+    /// player a part belongs to is `rivet.hits`' `player_of(part)`.
+    PlayerFromParent,
+    /// `workspace.GetServerTimeNow()`, the clock every side shares as a
+    /// bare number, which `Moment.now()` is with a moment's checks.
+    ServerTime,
     /// A `leaderstats` folder made by hand, which `@leaderboard` says.
     Leaderstats,
     /// A `SoundId` or `AnimationId` written where it plays, which an
@@ -157,6 +165,8 @@ impl Lint {
             Lint::TagByHand => "tag_by_hand",
             Lint::PlayerMap => "player_map",
             Lint::LoadingPlayers => "loading_players",
+            Lint::PlayerFromParent => "player_from_parent",
+            Lint::ServerTime => "server_time",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
             Lint::TreeByHand => "tree_by_hand",
@@ -191,6 +201,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         else_ifs: HashSet::new(),
         joined: HashSet::new(),
         analysis: None,
+        lets: HashMap::new(),
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -235,6 +246,9 @@ struct Linter<'a> {
     /// What each block can change, and what the program's code changes
     /// anywhere, made when a lint first needs them.
     analysis: Option<(crate::effects::Analysis, crate::effects::Effects)>,
+    /// The value each `let` names, for a lint that follows a name back to
+    /// where its value came from.
+    lets: HashMap<LocalId, TExprId>,
 }
 
 impl<'a> Linter<'a> {
@@ -1536,6 +1550,15 @@ impl<'a> Linter<'a> {
         self.uncalled();
         self.not_uploaded();
         let p = self.p;
+        for b in self.blocks() {
+            for s in &b.stmts {
+                if let TStmt::Let { local, value, .. } = s
+                    && !p.locals[*local as usize].mutable
+                {
+                    self.lets.insert(*local, *value);
+                }
+            }
+        }
         for b in self.blocks() {
             for s in &b.stmts {
                 if let TStmt::Expr { expr, .. } = s {
