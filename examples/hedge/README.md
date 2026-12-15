@@ -50,16 +50,19 @@ The pain it removes (plan.md):
 ```rivet
 use astar
 
-pub fn grid_of(open: [bool]) -> astar.Grid {
+pub fn grid_of(open: Set[Cell]) -> astar.Grid {
     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)
+
     for y in 1..SIZE {
         for x in 1..SIZE {
             let node = grid.getNode(x, y) ?? continue
-            node.walkable = open[index(x, y)]
+            node.walkable = open.has(Cell(x: x, y: y))
         }
     }
+
     grid
 }
+
 let path = astar.AStar(grid: grid).findPath(from.x, from.y, to.x, to.y) ?? return cells
 ```
 

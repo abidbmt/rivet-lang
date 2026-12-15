@@ -1031,12 +1031,26 @@ impl Parser {
 
     fn pat_args(&mut self) -> R<Vec<PatId>> {
         self.expect(&Tok::LParen, "`(`")?;
-        let mut args = vec![self.pattern()?];
+        let mut args = vec![self.pat_arg()?];
         while self.eat(&Tok::Comma) {
-            args.push(self.pattern()?);
+            args.push(self.pat_arg()?);
         }
         self.expect(&Tok::RParen, "`)` or `,`")?;
         Ok(args)
+    }
+
+    /// One of a struct's or a case's values in a pattern: a pattern, or
+    /// `name: pattern` for the value of that name.
+    fn pat_arg(&mut self) -> R<PatId> {
+        if matches!(self.peek(), Tok::Name(_)) && *self.peek2() == Tok::Colon {
+            let start = self.span();
+            let name = self.name("a value's name")?;
+            self.bump();
+            let pat = self.pattern()?;
+            let span = self.from(start);
+            return Ok(self.tree.add_pat(PatKind::Named(name, pat), span));
+        }
+        self.pattern()
     }
 
     fn lit_pat(&mut self) -> R<Lit> {

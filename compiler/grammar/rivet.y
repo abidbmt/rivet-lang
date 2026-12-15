@@ -193,15 +193,17 @@ types: type | types COMMA type ;
 /* ---- Patterns ---- */
 
 pattern: NAME
-       | NAME LPAREN pats RPAREN
+       | NAME LPAREN pat_args RPAREN
        | path DOT NAME
-       | path DOT NAME LPAREN pats RPAREN
+       | path DOT NAME LPAREN pat_args RPAREN
        | LPAREN pattern COMMA pats RPAREN
        | NAME IS type
        | literal_pat
        | literal_pat DOTDOT literal_pat
        ;
 pats: pattern | pats COMMA pattern ;
+pat_args: pat_arg | pat_args COMMA pat_arg ;
+pat_arg: pattern | NAME COLON pattern ;
 literal_pat: NUMBER | MINUS NUMBER | STRING | TRUE | FALSE | NIL ;
 or_pattern: pattern | or_pattern PIPE pattern ;
 
