@@ -7,8 +7,22 @@ use std::process::Command;
 /// The game `rivet new` writes: a pad that changes colour, and one test.
 pub const STARTER: &str = include_str!("starter/main.rivet");
 
-/// The VS Code extension's package, as the release ships it beside rivet.exe.
-pub const EXTENSION: &str = "rivet-vscode-win32-x64.vsix";
+/// The VS Code extension's package for this system, as the release ships it
+/// beside rivet: `rivet-vscode-win32-x64.vsix`, by VS Code's names for
+/// systems and processors.
+pub fn extension() -> String {
+    let os = match std::env::consts::OS {
+        "windows" => "win32",
+        "macos" => "darwin",
+        other => other,
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    format!("rivet-vscode-{os}-{arch}.vsix")
+}
 
 /// `rivet new <dir>`: a folder holding `main.rivet`, ready for `rivet dev`.
 pub fn new_game(dir: &Path) -> Result<String, String> {
@@ -18,6 +32,17 @@ pub fn new_game(dir: &Path) -> Result<String, String> {
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&main, STARTER).map_err(|e| format!("{}: {e}", main.display()))?;
+    // The game needs at least the Rivet that made it.
+    if let Some(v) = crate::version::RELEASE {
+        let toml = dir.join(crate::packages::MANIFEST);
+        if !toml.exists() {
+            std::fs::write(
+                &toml,
+                format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n"),
+            )
+            .map_err(|e| format!("{}: {e}", toml.display()))?;
+        }
+    }
     let place = dir.join("build").join("place.rbxl");
     Ok(format!(
         "made {}\nnext: rivet dev {}, which makes {}: open it in Studio\n",
@@ -83,12 +108,13 @@ pub fn setup() -> Result<String, String> {
 
     out.push_str(&on_path(&to)?);
 
-    let vsix = from.join(EXTENSION);
+    let extension = extension();
+    let vsix = from.join(&extension);
     if vsix.is_file() {
         out.push_str(&install_extension(&vsix));
     } else {
         out.push_str(&format!(
-            "no {EXTENSION} beside rivet, so the VS Code extension was left as it is\n"
+            "no {extension} beside rivet, so the VS Code extension was left as it is\n"
         ));
     }
     out.push_str(&match crate::sync::install_plugin()? {

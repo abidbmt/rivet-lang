@@ -173,6 +173,7 @@ pub fn load_using(
     given: &std::collections::HashMap<String, String>,
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<SourceFile, LoadError> {
+    crate::version::check(dir).map_err(LoadError::Io)?;
     let installed = crate::packages::installed(dir).map_err(LoadError::Io)?;
     let scopes = installed.scopes();
     let mut all = Vec::new();

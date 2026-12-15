@@ -3242,3 +3242,16 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet --version      -- rivet, built from main at d39aef020f15
   why:     the owner asked for one command. The repository is private, so the release needs a GitHub login: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com, which Git for Windows' Credential Manager holds once the owner has cloned or pushed. The login goes to curl on its standard input, never its command line, and curl does not send it on to the host GitHub redirects the file to. The download is installed by the new rivet's own `setup`, not the old one's, so a later setup step (the Studio plugin) comes with the update that brings it. CI writes the commit into each build, so an update to the build already installed does nothing. Checked against a stand-in for GitHub in `cargo test`, and for real on Windows in the windows workflow, from the release as it is.
   undo:    easy: delete compiler/src/update.rs and its lines in main.rs and the workflow
+
+2026-12-15  Numbered releases for Windows, macOS and Linux, and the Rivet a game needs in its rivet.toml
+  before:  # one release, "latest", Windows only, no number; rivet --version names a commit
+           rivet update        -- moves to whatever "latest" holds
+  after:   # every merge to main is Rivet 0.2.<run>, with notes from its pull requests,
+           # and rivet-windows.zip, rivet-macos.zip and rivet-linux.zip
+           rivet --version     -- rivet 0.2.31, main at 7a935885bcd3
+           rivet update        -- moves to a newer number only
+
+           # rivet.toml
+           rivet = "0.2.31"
+  why:     plan step 15. Every toolchain research/product read ships numbered releases with notes and `--version` (P3, P4), and Cargo, npm and rokit let a project name the tool it needs (P5). The number is the release workflow's run, so it only grows and needs no commit to bump it; its notes are GitHub's list of the pull requests merged since the last release, so nobody writes them. The check sits where a game is read (`project::load_using`), before any code, so every command and the editor give the same one line, with what to run; a newer Rivet is taken as fine, since Rivet keeps old forms working or `rivet fmt` moves them. A rivet built by hand has no number and is taken as new enough, so working on the compiler never trips it. Each system's build runs `cargo test` on that system first (Windows needs LF checkouts and msys2's bison for the grammar test, macOS Homebrew's), then builds, checks the build, zips it with Luau's own release for that system and the extension packaged for it, and runs `setup` from the zip and `update` from the newest release.
+  undo:    medium: delete .github/workflows/release.yml and compiler/src/version.rs, and the version check in project.rs
