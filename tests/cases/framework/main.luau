@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 530 15 531 16 532 17 534 19 535 20 536 21 537 22 540 25 543 29 544 30 545 31 549 37 552 39 553 40 556 39 564 53 565 54 567 55 575 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 536 15 537 16 538 17 540 19 541 20 542 21 543 22 546 25 549 29 550 30 551 31 555 37 558 39 559 40 562 39 570 53 571 54 573 55 581 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -237,6 +237,12 @@ do
 			end
 		end
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_in_players = game:GetService("Players")
@@ -550,7 +556,7 @@ local seconds: number = 0
 rivet_syncs[1] = rivet_sync(function() return seconds end, function(v) remote_synced_seconds:FireAllClients(rivet_pack.synced_seconds(v)) end, function(p, v) remote_synced_seconds:FireClient(p, rivet_pack.synced_seconds(v)) end)
 
 local function ask(player)
-	remote_tell:FireClient(player, "Hello " .. player.Name)
+	remote_tell:FireClient(player, `Hello {rivet_rich(player.Name)}`)
 end
 
 remote_ask.OnServerEvent:Connect(rivet_thread("remote `ask`", function(player)

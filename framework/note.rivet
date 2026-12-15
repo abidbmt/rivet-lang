@@ -1,7 +1,7 @@
-pub client var note = ""
+pub client var note: Rich = ""
 client var notes = 0
 
-pub client remote fn tell(text: string) {
+pub client remote fn tell(text: Rich) {
     note = text
     notes += 1
     let this_note = notes

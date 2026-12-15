@@ -35,7 +35,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 14. [Tests](tour/14-tests.md)
 15. [A whole game](tour/15-a-whole-game.md)
 
-**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [screens](guides/screens.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
+**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
 
 **[Reference](reference/README.md)**: [every form](../language.md), [every command](reference/commands.md), [a game's files](reference/project.md).
 

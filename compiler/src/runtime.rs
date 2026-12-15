@@ -171,6 +171,20 @@ local function rivet_quote(text: string): string
 	return `"{escaped}"`
 end"#;
 
+/// A value put into a `Rich`, shown as itself: rich text's five escapes, so
+/// a player's name can't open a tag (Roblox's "Rich text markup", "Escape
+/// forms").
+pub const RICH: &str = r#"local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+end"#;
+
+/// A `Color3` as a rich text attribute takes it: `#` and two hex digits a
+/// channel, as Roblox's `Color3:ToHex()` writes them.
+pub const HEX: &str = r##"local function rivet_hex(colour: Color3): string
+	return string.format("#%02x%02x%02x", math.floor(colour.R * 255 + 0.5), math.floor(colour.G * 255 + 0.5), math.floor(colour.B * 255 + 0.5))
+end"##;
+
 /// `number.parse(text)`: a number, neither an infinity nor NaN.
 pub const NUMBER_PARSE: &str = r#"local function rivet_number_parse(text: string): number?
 	local n = tonumber(text)

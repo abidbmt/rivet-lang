@@ -1,0 +1,18 @@
+let GOLD = Color3.fromRGB(255, 215, 0)
+
+fn shout(name: string) -> Rich {
+    "<b>{name}</b> wins <font color={GOLD}>gold</font>"
+}
+
+let gui = ScreenGui(Name: "Board", Parent: workspace) {
+    TextLabel(Name: "Given", Text: shout("Ana"))
+    TextLabel(Name: "Written", RichText: true, Text: "<i>{"Bo"}</i> &amp; co")
+    TextLabel(Name: "Plain", Text: "<b>{"Cy"}</b>")
+}
+
+let label = TextLabel(Parent: gui)
+label.Text = shout("Dee")
+
+if let plain = gui.FindFirstChild("Plain") as? TextLabel {
+    plain.Text = shout("Eve")
+}

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1098 69 1109 134 1119 1 1120 2 1122 4 1123 5 1125 6 1126 7 1128 9 1129 10 1130 11 1136 4 1138 335 1139 336 1141 337 1142 338 1143 339 1144 338 1146 342 1148 343 1149 344 1155 346 1160 347 1162 348 1163 349 1164 350 1165 351 1167 352 1176 347 1179 355 1181 356 1182 357 1183 358 1184 359 1185 360 1186 355 1190 346 1196 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1104 69 1115 134 1125 1 1126 2 1128 4 1129 5 1131 6 1132 7 1134 9 1135 10 1136 11 1142 4 1144 335 1145 336 1147 337 1148 338 1149 339 1150 338 1152 342 1154 343 1155 344 1161 346 1166 347 1168 348 1169 349 1170 350 1171 351 1172 347 1174 352 1183 347 1186 355 1188 356 1189 357 1190 358 1191 359 1192 360 1193 355 1197 346 1203 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -146,6 +146,12 @@ do
 			end
 		end
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -1163,10 +1169,11 @@ do
 				_2.Position = UDim2.new(0.5, -320, 1, -96)
 				_2.BackgroundTransparency = 0.4
 				_2.TextScaled = true
+				_2.RichText = true
 
 				local function _3()
 					if note == "" then
-						_2.Text = line_of(Garden.record)
+						_2.Text = rivet_rich(line_of(Garden.record))
 					else
 						_2.Text = note
 					end

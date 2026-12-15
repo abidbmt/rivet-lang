@@ -22,6 +22,7 @@ impl Checker<'_> {
                 | Ty::Number
                 | Ty::Moment
                 | Ty::String
+                | Ty::Rich
                 | Ty::Bool
                 | Ty::Error
                 | Ty::Never
@@ -47,7 +48,7 @@ impl Checker<'_> {
         let x = self.p.expr(v);
         let (ty, span) = (x.ty, x.span);
         match self.p.types.get(ty) {
-            Ty::String => v,
+            Ty::String | Ty::Rich => v,
             _ if self.plain_shown(ty) => {
                 self.p
                     .add(TExprKind::Interp(vec![Piece::Value(v)]), STRING, span)
@@ -59,7 +60,7 @@ impl Checker<'_> {
     /// The text of a value inside another: a string in quotes.
     fn inner_text(&mut self, v: TExprId) -> TExprId {
         let x = self.p.expr(v);
-        if matches!(self.p.types.get(x.ty), Ty::String) {
+        if matches!(self.p.types.get(x.ty), Ty::String | Ty::Rich) {
             let span = x.span;
             return self
                 .p
@@ -72,7 +73,7 @@ impl Checker<'_> {
     /// number, bool or Roblox value as it is, which Luau's `{}` writes.
     fn inner_piece(&mut self, v: TExprId) -> Piece {
         let ty = self.p.expr(v).ty;
-        if !matches!(self.p.types.get(ty), Ty::String) && self.plain_shown(ty) {
+        if !matches!(self.p.types.get(ty), Ty::String | Ty::Rich) && self.plain_shown(ty) {
             return Piece::Value(v);
         }
         Piece::Value(self.inner_text(v))
