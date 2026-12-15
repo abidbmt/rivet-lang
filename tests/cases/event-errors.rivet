@@ -1,0 +1,25 @@
+-- Slips with the game's own events.
+event fn scored(name: string, points: int) {
+    print(name)
+}
+
+event fn counted() -> int
+
+event fn picked(flower: Part)
+
+fn listen() {
+    on picked |flower| {
+        print(flower.Name)
+    }
+}
+
+picked("rose")
+picked(workspace)
+
+on picked |flower: string| {
+    print("{flower}")
+}
+
+on picked |flower, extra| {
+    print(flower.Name)
+}
