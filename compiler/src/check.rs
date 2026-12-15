@@ -2354,9 +2354,8 @@ impl<'a> Checker<'a> {
                 decl: decl @ DeclKind::Fn(f),
             } = &tree.stmt(id).kind
                 && attrs_built(attrs, split_pub(mods).0, decl)
-                && let Some((side, remote)) = fn_mods(split_pub(mods).0).or_else(|| {
-                    is_event(split_pub(mods).0).then_some((Side::Both, Remote::No))
-                })
+                && let Some((side, remote)) = fn_mods(split_pub(mods).0)
+                    .or_else(|| is_event(split_pub(mods).0).then_some((Side::Both, Remote::No)))
             {
                 let event = is_event(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
@@ -3826,20 +3825,29 @@ impl<'a> Checker<'a> {
         let name = &f.name.text;
         if let Some(b) = &f.body {
             self.diags.push(
-                Diagnostic::new(b.span, format!("an event has no body: what `{name}` does is each `on {name}` block"))
-                    .help(format!("`on {name} |...| {{ }}` in any file that uses it")),
+                Diagnostic::new(
+                    b.span,
+                    format!("an event has no body: what `{name}` does is each `on {name}` block"),
+                )
+                .help(format!("`on {name} |...| {{ }}` in any file that uses it")),
             );
             return false;
         }
         if f.ret.is_some() {
             self.diags.push(
-                Diagnostic::new(f.name.span, "an event gives nothing back: any number of blocks hear it")
-                    .help("a function that gives a value is a `fn` with a body"),
+                Diagnostic::new(
+                    f.name.span,
+                    "an event gives nothing back: any number of blocks hear it",
+                )
+                .help("a function that gives a value is a `fn` with a body"),
             );
             return false;
         }
         if !f.generics.is_empty() {
-            self.error(f.name.span, "an event can't be generic: each `on` names its values' types");
+            self.error(
+                f.name.span,
+                "an event can't be generic: each `on` names its values' types",
+            );
             return false;
         }
         if let Some(p) = f.params.iter().find(|p| p.default.is_some()) {
@@ -4916,18 +4924,16 @@ impl<'a> Checker<'a> {
                     self.planned(name.span, "an enum inside a block");
                 }
             }
-            DeclKind::Fn(f) if is_event(mods) => {
-                match self.top.get(&f.name.text) {
-                    Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => {
-                        out.stmts.push(TStmt::Fn { f: *fid, span })
-                    }
-                    _ if self.turned_away.contains(&f.name.span) => {}
-                    _ => self.diags.push(
-                        Diagnostic::new(f.name.span, "an event is declared at the top of a file")
-                            .help("every file that `use`s it can call it and listen with `on`"),
-                    ),
+            DeclKind::Fn(f) if is_event(mods) => match self.top.get(&f.name.text) {
+                Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => {
+                    out.stmts.push(TStmt::Fn { f: *fid, span })
                 }
-            }
+                _ if self.turned_away.contains(&f.name.span) => {}
+                _ => self.diags.push(
+                    Diagnostic::new(f.name.span, "an event is declared at the top of a file")
+                        .help("every file that `use`s it can call it and listen with `on`"),
+                ),
+            },
             DeclKind::Fn(f) => {
                 let Some(body) = &f.body else {
                     self.error(f.name.span, format!("`{}` needs a body", f.name.text));
@@ -6547,7 +6553,9 @@ impl<'a> Checker<'a> {
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
             let example = match self.p.expr(s).kind {
-                TExprKind::Fn(f) => format!("on {} until arena |...| {{ }}", self.p.fns[f as usize].name),
+                TExprKind::Fn(f) => {
+                    format!("on {} until arena |...| {{ }}", self.p.fns[f as usize].name)
+                }
                 _ => "on RunService.Heartbeat until arena |dt| { }".to_string(),
             };
             let d = Diagnostic::new(

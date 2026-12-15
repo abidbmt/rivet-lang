@@ -3,7 +3,7 @@ use world.{Flower, bloom, wilt}
 use events.{gathered, honey_made}
 
 -- An empty flower wilts, and blooms again a while later.
-on gathered |player, flower| {
+on gathered |_, flower| {
     if flower.nectar > 0 {
         return
     }

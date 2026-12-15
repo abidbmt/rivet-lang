@@ -30,7 +30,7 @@ fn ask(player: Player, n: int) {
 
     match quest {
         Gather(_) => {
-            on gathered until life |who, flower, nectar| {
+            on gathered until life |who, _, nectar| {
                 if who == player {
                     count(nectar)
                 }
@@ -46,7 +46,7 @@ fn ask(player: Player, n: int) {
         Jar => {
             spawn until life {
                 loop {
-                    let (jars, shares) = await honey_made
+                    let (_, shares) = await honey_made
 
                     if shares[player] != nil {
                         count(1)

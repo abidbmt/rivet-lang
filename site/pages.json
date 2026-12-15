@@ -1059,6 +1059,82 @@
           "error": "round.rivet:38:5: error: `Heavy.animate` is about a character's moves, which the server gives, so it runs on the server\n  38 |     Heavy.animate(Players.LocalPlayer!.Character!)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: call it from the server; a client plays its own with `Axe.of(x).chop.Play()`\n"
         }
       ]
+    },
+    {
+      "game": "apiary",
+      "title": "Game 21: Apiary",
+      "about": "A meadow of flowers around a hive. Press E by a flower to sip its nectar, and E at the hive to empty your pouch into it. Every 30 nectar the hive makes a jar of honey, shared out in coins by what each bee brought, and the whole meadow blooms again. Quests ask for nectar gathered, nectar brought, or a hand in a jar. The meadow, the hive, the quests and the purse are each in their own file, and talk only through five events.",
+      "beside": [
+        {
+          "title": "The game's events, declared once",
+          "file": "events.rivet",
+          "line": 5,
+          "note": "Each event names its values and their types. Firing one is a call, hearing it is `on`, and both are checked against this line. By hand, a signal library is required in a shared module, and nothing says what each signal carries:",
+          "rivet": "pub event fn joined(player: Player)\n\n-- A bee took nectar from a flower.\npub event fn gathered(player: Player, flower: Flower, nectar: int)\n\n-- A bee emptied its pouch into the hive.\npub event fn brought(player: Player, nectar: int)\n\n-- The hive filled: jars of honey, and what each bee brought to them.\npub event fn honey_made(jars: int, shares: [Player: int])\n\n-- A bee did what its quest asked.\npub event fn quest_done(player: Player, quest: Quest)\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- Events.luau\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Signal = require(ReplicatedStorage.Packages.Signal)\n\nlocal Events = {}\n\n-- (player)\nEvents.Joined = Signal.new()\n\n-- (player, flower, nectar)\nEvents.Gathered = Signal.new()\n\n-- (player, nectar)\nEvents.Brought = Signal.new()\n\n-- (jars, shares)\nEvents.HoneyMade = Signal.new()\n\n-- (player, quest)\nEvents.QuestDone = Signal.new()\n\nreturn Events\n"
+        },
+        {
+          "title": "The hive hears what is brought, and fires when honey is made",
+          "file": "hive.rivet",
+          "line": 16,
+          "note": "The handler runs inside the call, before `brought(player, nectar)` returns, after every handler connected before it. By hand, with sleitnick/signal, the newest handler runs first, and a stop in one is lost when the next reuses its thread:",
+          "rivet": "on brought |player, nectar| {\n    shares[player] = (shares[player] ?? 0) + nectar\n    hive.nectar += nectar\n\n    if hive.nectar < FULL {\n        return\n    }\n\n    let jars = hive.nectar // FULL\n    hive.nectar = hive.nectar % FULL\n    hive.jars += jars\n    let paid = shares\n    shares = [:]\n    honey_made(jars, paid)\n}\n",
+          "server": "brought:Connect(\"`on` at hive.rivet:16\", function(player, nectar: number)\n\tshares[player] = (shares[player] or 0) + nectar\n\thive.nectar += nectar\n\trivet_synced(2)\n\tlocal hive_nectar: number = hive.nectar\n\n\tif hive_nectar < 30 then\n\t\treturn\n\tend\n\n\tlocal jars: number = hive_nectar // 30\n\thive.nectar = hive_nectar % 30\n\trivet_synced(2)\n\thive.jars += jars\n\trivet_synced(2)\n\tlocal paid: {any} = shares\n\tshares = {}\n\trivet_fire(honey_made, jars, paid)\nend)\n\n",
+          "client": null,
+          "by_hand": "Events.Brought:Connect(function(player: Player, nectar: number)\n\tshares[player] = (shares[player] or 0) + nectar\n\thive.nectar += nectar\n\n\tif hive.nectar < FULL then\n\t\treturn\n\tend\n\n\tlocal jars = hive.nectar // FULL\n\thive.nectar %= FULL\n\thive.jars += jars\n\tlocal paid = shares\n\tshares = {}\n\tEvents.HoneyMade:Fire(jars, paid)\nend)\n"
+        },
+        {
+          "title": "A quest hears only while it lasts",
+          "file": "quests.rivet",
+          "line": 31,
+          "note": "`until life` lets go of each handler when the quest ends, and `await honey_made` waits for the next jar. By hand, each connection is kept and disconnected when the quest is done or its bee leaves:",
+          "rivet": "match quest {\n    Gather(_) => {\n        on gathered until life |who, _, nectar| {\n            if who == player {\n                count(nectar)\n            }\n        }\n    }\n    Bring(_) => {\n        on brought until life |who, nectar| {\n            if who == player {\n                count(nectar)\n            }\n        }\n    }\n    Jar => {\n        spawn until life {\n            loop {\n                let (_, shares) = await honey_made\n\n                if shares[player] != nil {\n                    count(1)\n                }\n            }\n        }\n    }\n}\n",
+          "server": "local _13 = quest[1]\n\nif _13 == \"Gather\" then\n\trivet_tie(gathered:Connect(\"`on` at quests.rivet:33\", function(who, _, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelseif _13 == \"Bring\" then\n\trivet_tie(brought:Connect(\"`on` at quests.rivet:40\", function(who, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelse\n\ttask.spawn(rivet_tie(coroutine.create(rivet_thread(\"`spawn` at quests.rivet:47\", @native function()\n\t\twhile true do\n\t\t\tlocal _, shares: {any} = rivet_wait_event(honey_made)\n\n\t\t\tif shares[player] ~= nil then\n\t\t\t\tcount(1)\n\t\t\tend\n\t\tend\n\tend)), life))\nend\n",
+          "client": null,
+          "by_hand": "local connections = {}\n\nlocal function finish()\n\tfor _, connection in connections do\n\t\tconnection:Disconnect()\n\tend\n\n\ttable.clear(connections)\nend\n\nif quest.kind == \"Gather\" then\n\ttable.insert(connections, Events.Gathered:Connect(function(who, _, nectar)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend))\nelseif quest.kind == \"Bring\" then\n\ttable.insert(connections, Events.Brought:Connect(function(who, nectar)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend))\nend\n\ntable.insert(connections, player.AncestryChanged:Connect(function(_, parent)\n\tif parent == nil then\n\t\tfinish()\n\tend\nend))\n"
+        },
+        {
+          "title": "A test that fires the events itself",
+          "file": "hive.rivet",
+          "line": 32,
+          "note": "The test fires `brought` as a bee would and waits for `honey_made`, so the hive is tested without the bees, the flowers or the screen. By hand, the signals are module state, and a test needs the whole place.",
+          "rivet": "test(\"a full hive makes a jar, shared by what each bee brought, and the meadow blooms again\") {\n    let di = await join(\"Di\", at: Vector3(0, 3, -300))\n    let ed = await join(\"Ed\", at: Vector3(300, 3, 300))\n\n    for flower in Flower {\n        flower.nectar = 0\n    }\n\n    spawn {\n        await task.wait(0.1)\n        brought(di, 20)\n        brought(ed, 12)\n    }\n\n    let (jars, shares) = await honey_made\n    expect(jars == 1)\n    expect(shares[di] == 20)\n    expect(hive.nectar == 2)\n    expect(hive.jars == 1)\n    expect(row_of(di)!.coins == 18)\n    expect(row_of(ed)!.coins == 11)\n\n    for flower in Flower {\n        expect(flower.nectar == flower.most)\n    }\n}\n",
+          "server": null,
+          "client": null,
+          "by_hand": "-- By hand: no test. In Studio, Play with two players, fill the hive, and count the coins.\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "An event fired with the wrong value",
+          "file": "hive.rivet",
+          "line": 29,
+          "before": "honey_made(jars, paid)",
+          "after": "honey_made(paid, jars)",
+          "note": "In Luau, `HoneyMade:Fire(paid, jars)` runs, and the purse stops with \"attempt to iterate over a number\" when it pays.",
+          "error": "hive.rivet:29:16: error: expected int, and this is [Player: int]\n  29 |     honey_made(paid, jars)\n     |                ^^^^\nhive.rivet:29:22: error: expected [Player: int], and this is int\n  29 |     honey_made(paid, jars)\n     |                      ^^^^\n"
+        },
+        {
+          "title": "A handler that names one value too many",
+          "file": "meadow.rivet",
+          "line": 6,
+          "before": "on gathered |_, flower| {",
+          "after": "on gathered |_, flower, nectar, more| {",
+          "note": "In Luau, the extra name is nil, and nothing says so until it is used.",
+          "error": "meadow.rivet:6:33: error: this event gives 3 values\n  6 | on gathered |_, flower, nectar, more| {\n    |                                 ^^^^\n"
+        },
+        {
+          "title": "A quest that hears forever",
+          "file": "quests.rivet",
+          "line": 40,
+          "before": "on brought until life |who, nectar| {",
+          "after": "on brought |who, nectar| {",
+          "note": "In Luau, the forgotten connection keeps counting after the quest is done, and a bee that leaves and comes back counts twice.",
+          "error": "quests.rivet:40:16: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed\n  40 |             on brought |who, nectar| {\n     |                ^^^^^^^\n    help: say when it ends, as in `on brought until arena |...| { }`, or move it to the top level\n"
+        }
+      ]
     }
   ]
 }

@@ -1187,7 +1187,7 @@ input_Bee.gather.Pressed:Connect(rivet_thread("`on` at bees.rivet:15", function(
 	rivet_fire(gathered, player, flower, sip)
 end, true))
 
-gathered:Connect("`on` at meadow.rivet:6", function(player, flower)
+gathered:Connect("`on` at meadow.rivet:6", function(_, flower)
 	if rivet_Flower_nectar(flower) > 0 then
 		return
 	end
@@ -1276,7 +1276,7 @@ local function ask(player, n: number)
 	local _13 = quest[1]
 
 	if _13 == "Gather" then
-		rivet_tie(gathered:Connect("`on` at quests.rivet:33", function(who, flower, nectar: number)
+		rivet_tie(gathered:Connect("`on` at quests.rivet:33", function(who, _, nectar: number)
 			if who == player then
 				count(nectar)
 			end
@@ -1290,7 +1290,7 @@ local function ask(player, n: number)
 	else
 		task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at quests.rivet:47", @native function()
 			while true do
-				local jars: number, shares: {any} = rivet_wait_event(honey_made)
+				local _, shares: {any} = rivet_wait_event(honey_made)
 
 				if shares[player] ~= nil then
 					count(1)
