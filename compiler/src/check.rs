@@ -24,6 +24,7 @@ use crate::types::{
     UNIT,
 };
 
+mod lines;
 mod owners;
 mod rich;
 mod show;
@@ -53,6 +54,9 @@ pub fn check_names(
     // `@leaderboard` adds a handler after its struct (`board.rs`).
     let shown = crate::board::add(tree);
     let tree = shown.as_ref().unwrap_or(tree);
+    // `text` blocks gain their enum and methods (`text.rs`).
+    let (texted, text_diags) = crate::text::add(tree, parts);
+    let tree = texted.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
         p: Program::default(),
@@ -80,10 +84,13 @@ pub fn check_names(
         game_names: HashMap::new(),
         in_defaults: false,
         spread_taken: HashSet::new(),
+        line_reader: None,
+        shown_lines: HashSet::new(),
         from_tuple: HashMap::new(),
         const_reads: Vec::new(),
         below: Vec::new(),
         turned_away: Vec::new(),
+        every_case_fns: HashSet::new(),
         product_names: HashMap::new(),
         in_test: false,
         plays: Vec::new(),
@@ -121,6 +128,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
     };
+    c.diags.extend(text_diags);
     c.declared_names();
     c.declare_top();
     let mut body = c.block_stmts(&tree.top, Want::Nothing, Span::default());
@@ -175,6 +183,19 @@ pub fn check_names(
     }
     c.diags.sort_by_key(|d| d.span.start);
     (c.p, c.diags, c.names)
+}
+
+/// The known name nearest a wrong one, if one is near enough to be meant.
+pub fn nearest_name<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Option<String> {
+    let limit = (wrong.chars().count() / 3).max(1);
+    known
+        .map(|k| {
+            let near = edit_distance(&wrong.to_lowercase(), &k.to_lowercase());
+            (near, edit_distance(wrong, k), k)
+        })
+        .filter(|&(d, _, _)| d <= limit)
+        .min()
+        .map(|(_, _, k)| k.to_string())
 }
 
 /// A case named among a case's values, `TooPoor` in `Err(TooPoor)`: the
@@ -264,6 +285,8 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
                 | ["value"]
         ),
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
+        // `text.rs` says what is wrong with the words before a `text` block.
+        DeclKind::Text { .. } => true,
         _ => false,
     }
 }
@@ -560,6 +583,12 @@ struct Checker<'a> {
     in_defaults: bool,
     /// Each `list...` a call took as the values of a `T...` parameter.
     spread_taken: HashSet<ExprId>,
+    /// Whose language a game's line given as a `Rich` is shown in, in a
+    /// client remote's values; `None` elsewhere, where it is the client's own.
+    line_reader: Option<lines::Reader>,
+    /// Each `language_here` a line shown as a `Rich` calls, for its own
+    /// message where it runs on the server.
+    shown_lines: HashSet<TExprId>,
     /// Each name a `let (a, b) = ...` made, with that pattern.
     from_tuple: HashMap<LocalId, tree::PatId>,
     /// Each `let` a default read, by the read's place and the `let`'s name's,
@@ -570,6 +599,9 @@ struct Checker<'a> {
     below: Vec<String>,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
+    /// Each function of an enum that gives every case in order, written by
+    /// hand: an old form, which `Ore.cases` says.
+    every_case_fns: HashSet<FnId>,
     /// Each developer product's name, where it was declared.
     product_names: HashMap<String, Span>,
     /// Checking a `test`'s block, where `expect` may be called.
@@ -814,6 +846,7 @@ fn decl_name(d: &DeclKind) -> &'static str {
         DeclKind::Trait { .. } => "`trait`",
         DeclKind::Impl { .. } => "`impl`",
         DeclKind::TypeAlias { .. } => "`type`",
+        DeclKind::Text { .. } => "`text`",
         DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
     }
 }
@@ -1885,6 +1918,13 @@ impl<'a> Checker<'a> {
         if self.wants_rich(Some(want)) && self.p.expr(e).ty == STRING {
             return self.escaped(e);
         }
+        // A game's line where a `Rich` is wanted is shown in its reader's
+        // language.
+        if self.wants_rich(Some(want))
+            && let Some(shown) = self.shown_line(e)
+        {
+            return shown;
+        }
         self.expect_from(e, want, Some(id));
         e
     }
@@ -1923,6 +1963,9 @@ impl<'a> Checker<'a> {
                     "a CFrame's place is its `Position`: `{text}.Position`"
                 ))
             }
+            (Ty::OwnEnum(e, _), Ty::String) if self.p.texts.contains(e) => Some(format!(
+                "a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `{text}.text(language)`"
+            )),
             (Ty::String, _) => {
                 let ExprKind::String(s) = &self.tree.expr(from).kind else {
                     return None;
@@ -2052,15 +2095,7 @@ impl<'a> Checker<'a> {
     /// Case counts only between names equally close: `helpr` is `helper`
     /// before `Helper`.
     fn nearest<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Option<String> {
-        let limit = (wrong.chars().count() / 3).max(1);
-        known
-            .map(|k| {
-                let near = edit_distance(&wrong.to_lowercase(), &k.to_lowercase());
-                (near, edit_distance(wrong, k), k)
-            })
-            .filter(|&(d, _, _)| d <= limit)
-            .min()
-            .map(|(_, _, k)| k.to_string())
+        nearest_name(wrong, known)
     }
 
     fn unknown_name(&mut self, name: &str, span: Span) -> TExprId {
@@ -2633,6 +2668,18 @@ impl<'a> Checker<'a> {
             ["Lifetime"] => LIFETIME,
             ["Moment"] => MOMENT,
             ["Rich"] => RICH,
+            [crate::text::LANGUAGE_TYPE] => {
+                match self.p.enums.iter().position(|e| e.name == "Language") {
+                    Some(eid) => self.p.types.add(Ty::OwnEnum(eid as EnumId, Vec::new())),
+                    None => {
+                        self.error(
+                            span,
+                            "a game's lines need Rivet's framework: `use rivet.text`",
+                        );
+                        ERROR
+                    }
+                }
+            }
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -2757,6 +2804,7 @@ impl<'a> Checker<'a> {
         let mut supered = Vec::new();
         let mut enum_methods = Vec::new();
         let mut enum_supers = Vec::new();
+        let mut text_methods = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -2768,6 +2816,15 @@ impl<'a> Checker<'a> {
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
             let mods = split_pub(mods).0;
+            if let DeclKind::Text {
+                name,
+                made: Some(made),
+                ..
+            } = decl
+            {
+                text_methods.push((name.text.clone(), &**made, m));
+                continue;
+            }
             match decl {
                 DeclKind::Struct {
                     name,
@@ -3159,6 +3216,19 @@ impl<'a> Checker<'a> {
             self.method_signature(Owner::Struct(sid), f);
         }
         for (eid, f, m) in enum_methods {
+            self.enter(m);
+            self.method_signature(Owner::Enum(eid), f);
+        }
+        // Each language's lines, a method of the lines' enum, wherever its
+        // block is.
+        for (name, f, m) in text_methods {
+            let Some(eid) = self.p.enums.iter().position(|e| e.name == name) else {
+                continue;
+            };
+            let eid = eid as EnumId;
+            if !self.p.texts.contains(&eid) {
+                self.p.texts.push(eid);
+            }
             self.enter(m);
             self.method_signature(Owner::Enum(eid), f);
         }
@@ -5057,6 +5127,16 @@ impl<'a> Checker<'a> {
             self.error(f.name.span, msg);
             return;
         }
+        if f.name.text == "cases" && matches!(owner, Owner::Enum(_)) {
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    format!("`{sname}.cases` is Rivet's own: every case of an enum whose cases hold nothing, in order"),
+                )
+                .help("name this function another way"),
+            );
+            return;
+        }
         let clash = match owner {
             Owner::Struct(sid) => self.p.structs[sid as usize]
                 .fields
@@ -5153,6 +5233,33 @@ impl<'a> Checker<'a> {
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.owner_methods_mut(owner)
             .push((f.name.text.clone(), fid));
+        // `fn all() -> [Ore] { [.Stone, .Copper] }`, every case written
+        // again, is `Ore.cases`.
+        if let Owner::Enum(e) = owner
+            && !has_self
+            && self.every_case_list(e, f, ret)
+        {
+            self.every_case_fns.insert(fid);
+            let mut d = Diagnostic::new(
+                f.name.span,
+                format!(
+                    "`{sname}.{}` writes every case of `{sname}` again: `{sname}.cases` is that list",
+                    f.name.text
+                ),
+            );
+            if let Some(body) = &f.body {
+                d = d.old_form(Fix::RemoveLines {
+                    title: format!("Take out `{}`, which `{sname}.cases` says", f.name.text),
+                    span: Span {
+                        start: f.name.span.start,
+                        end: body.span.end,
+                    },
+                });
+            }
+            self.diags.push(d.help(format!(
+                "`{sname}.cases` gives every case in order, and a case added later too"
+            )));
+        }
         if let (Some(a), Some(sid)) = (board, sid) {
             let alone = has_self && self.p.fns[fid as usize].params.len() == 1;
             if !alone {
@@ -6171,6 +6278,7 @@ impl<'a> Checker<'a> {
                         | DeclKind::Var { .. }
                         | DeclKind::TypeAlias { .. }
                         | DeclKind::Trait { .. }
+                        | DeclKind::Text { .. }
                 ) {
                     self.planned(at, &format!("`pub` before {}", decl_name(decl)));
                     return;
@@ -6807,6 +6915,45 @@ impl<'a> Checker<'a> {
                             out.stmts.push(TStmt::Fn { f, span });
                         }
                     }
+                }
+            }
+            DeclKind::Text {
+                name,
+                language,
+                made: Some(made),
+                ..
+            } => {
+                let Some(eid) = self.p.enums.iter().position(|e| e.name == name.text) else {
+                    return;
+                };
+                // Another language's block names the lines its first block
+                // declares.
+                if !self.names.defs.iter().any(|(s, _)| *s == name.span) {
+                    self.names.uses.push((name.span, Sym::Enum(eid as EnumId)));
+                }
+                if let Some(lines::Reader::In(l, case)) = self.language_case(&language.text) {
+                    self.names.uses.push((language.span, Sym::Case(l, case)));
+                }
+                let found = self.p.enums[eid]
+                    .methods
+                    .iter()
+                    .find(|(_, f)| self.p.fns[*f as usize].span == made.f.name.span)
+                    .map(|&(_, f)| f);
+                if let (Some(fid), Some(body)) = (found, &made.f.body) {
+                    // A line shown in another is in the same language.
+                    let was = self.line_reader;
+                    self.line_reader = self.language_case(&language.text).or(was);
+                    self.fn_body(fid, body);
+                    self.line_reader = was;
+                    out.stmts.push(TStmt::Fn { f: fid, span });
+                }
+            }
+            DeclKind::Text { name, .. } => {
+                if !self.at_top() {
+                    self.error(
+                        name.span,
+                        "a `text` block of a game's lines goes at the top level of a file",
+                    );
                 }
             }
             DeclKind::Fn(f) if is_event(mods) => match self.top.get(&f.name.text) {
@@ -7927,6 +8074,7 @@ impl<'a> Checker<'a> {
         };
         if let Some(o) = rich_label {
             let v = self.expr(value, Some(ty));
+            let v = self.shown_line(v).unwrap_or(v);
             if self.p.expr(v).ty != RICH {
                 self.expect_from(v, ty, Some(value));
                 out.stmts.push(TStmt::Assign {
@@ -7960,6 +8108,17 @@ impl<'a> Checker<'a> {
             out.stmts.push(TStmt::Assign {
                 place: Place::Field(o, "RichText".to_string()),
                 value: on,
+                span,
+            });
+            let off = self.p.add(TExprKind::Bool(false), BOOL, span);
+            let o2 = self.p.add(
+                self.p.expr(o).kind.clone(),
+                self.p.expr(o).ty,
+                self.p.expr(o).span,
+            );
+            out.stmts.push(TStmt::Assign {
+                place: Place::Field(o2, "AutoLocalize".to_string()),
+                value: off,
                 span,
             });
             out.stmts.push(TStmt::Assign {
@@ -9734,6 +9893,26 @@ impl<'a> Checker<'a> {
                     let ty = self.p.types.add(Ty::List(me));
                     self.p.add(TExprKind::Entities(sid), ty, it.span)
                 }
+                // `for ore in Ore` is `for ore in Ore.cases`.
+                ExprKind::Name(n)
+                    if let Some(Binding::Enum(e)) = self.lookup(n)
+                        && !self.p.enums[e as usize].has_data() =>
+                {
+                    let whole = format!("{n}.cases");
+                    self.diags.push(
+                        Diagnostic::new(
+                            it.span,
+                            format!("`{n}` is an enum; name one of its cases, or every one with `{whole}`"),
+                        )
+                        .help(format!("write `{whole}`, its cases in order"))
+                        .fix(Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span: it.span,
+                            text: whole.clone(),
+                        }),
+                    );
+                    return;
+                }
                 _ => self.expr(iter, None),
             };
             let lty = self.p.expr(list).ty;
@@ -10626,6 +10805,100 @@ impl<'a> Checker<'a> {
         Some(self.p.types.add(Ty::OwnEnum(e, args)))
     }
 
+    /// `Ore.cases`: every case of an enum whose cases hold nothing, in the
+    /// order written, as a new list each read, as a list written out is.
+    fn enum_cases(
+        &mut self,
+        e: EnumId,
+        field: &tree::Name,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        self.member(field.span, Recv::OwnEnum(e));
+        let def = self.p.enums[e as usize].clone();
+        if let Some(c) = def.cases.iter().find(|c| !c.fields.is_empty()) {
+            let msg = format!("`{}` has no `cases`: `{}` holds values", def.name, c.name);
+            self.diags.push(
+                Diagnostic::new(field.span, msg)
+                    .help("`.cases` lists the cases of an enum whose cases hold nothing"),
+            );
+            return self.err_expr(span);
+        }
+        self.every_case_value(e, hint, span)
+    }
+
+    /// The list `Ore.cases` gives: each case, made where it is read.
+    pub(super) fn every_case_value(
+        &mut self,
+        e: EnumId,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        let def = self.p.enums[e as usize].clone();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        if let Some(h) = hint
+            && let Ty::List(item) = self.p.types.get(self.p.types.strip_optional(h)).clone()
+            && let Ty::OwnEnum(he, hargs) = self.p.types.get(item).clone()
+            && he == e
+        {
+            found.extend(def.params.iter().copied().zip(hargs));
+        }
+        let Some(ty) = self.enum_of(e, &found, span) else {
+            return self.err_expr(span);
+        };
+        let items = (0..def.cases.len())
+            .map(|c| {
+                self.p
+                    .add(TExprKind::NewCase(e, c as u32, Vec::new()), ty, span)
+            })
+            .collect();
+        let list = self.p.types.add(Ty::List(ty));
+        self.p.add(TExprKind::NewList(items), list, span)
+    }
+
+    /// Whether a function of an enum gives every case of it in order, written
+    /// out by hand: `fn all() -> [Ore] { [.Stone, .Copper] }`, which
+    /// `Ore.cases` says.
+    fn every_case_list(&self, e: EnumId, f: &tree::FnDecl, ret: TypeId) -> bool {
+        let def = &self.p.enums[e as usize];
+        if !def.params.is_empty() || !f.params.is_empty() || def.cases.is_empty() || def.has_data()
+        {
+            return false;
+        }
+        let Ty::List(item) = self.p.types.get(ret) else {
+            return false;
+        };
+        if !matches!(self.p.types.get(*item), Ty::OwnEnum(i, args) if *i == e && args.is_empty()) {
+            return false;
+        }
+        let Some(body) = &f.body else {
+            return false;
+        };
+        let [only] = body.stmts.as_slice() else {
+            return false;
+        };
+        let StmtKind::Expr(x) = &self.tree.stmt(*only).kind else {
+            return false;
+        };
+        let x = match &self.tree.expr(*x).kind {
+            ExprKind::Return(Some(r)) => *r,
+            _ => *x,
+        };
+        let ExprKind::List(items) = &self.tree.expr(x).kind else {
+            return false;
+        };
+        items.len() == def.cases.len() && items.iter().zip(&def.cases).all(|(&i, c)| {
+            match &self.tree.expr(i).kind {
+                ExprKind::Case(n) => n.text == c.name,
+                ExprKind::Field(o, n) => {
+                    n.text == c.name
+                        && matches!(&self.tree.expr(*o).kind, ExprKind::Name(en) if *en == def.name)
+                }
+                _ => false,
+            }
+        })
+    }
+
     fn enum_item(&mut self, e: usize, item: &tree::Name, ty: TypeId, span: Span) -> TExprId {
         self.member(item.span, Recv::RobloxEnum(e));
         let en = &api().enums[e];
@@ -10948,6 +11221,9 @@ impl<'a> Checker<'a> {
                 self.member(field.span, Recv::Struct(sid));
             }
             match self.lookup(n) {
+                Some(Binding::Enum(e)) if field.text == "cases" => {
+                    return self.enum_cases(e, field, hint, span);
+                }
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     let added = match field.text.as_str() {
@@ -12681,6 +12957,25 @@ impl<'a> Checker<'a> {
                 {
                     return self.enum_fn(e, callee, method, args, hint, span);
                 }
+                Some(Binding::Enum(_)) if method.text == "cases" => {
+                    for a in args {
+                        self.expr(a.value, None);
+                    }
+                    let whole = format!("{n}.cases");
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{whole}` is every case of `{n}`, and isn't called"),
+                        )
+                        .help(format!("write `{whole}`"))
+                        .fix(Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span,
+                            text: whole.clone(),
+                        }),
+                    );
+                    return self.err_expr(span);
+                }
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     return self.tag_call(sid, method, args, span);
@@ -12772,7 +13067,9 @@ impl<'a> Checker<'a> {
                         .iter()
                         .map(|&l| self.p.locals[l as usize].ty)
                         .collect();
+                    let was = self.line_reader.replace(lines::Reader::All);
                     let values = self.args_to(&params, args, span);
+                    self.line_reader = was;
                     return self.p.add(TExprKind::FireAll(f, values), UNIT, span);
                 }
                 _ => {}
@@ -14014,6 +14311,7 @@ impl<'a> Checker<'a> {
             .types
             .add(Ty::Class(api().class("Player").unwrap() as u32));
         let name = self.p.fns[f as usize].name.clone();
+        let func_remote = func.remote;
         let plain = args.iter().all(|a| a.name.is_none());
         // The slips a remote's sides make: the server forgets whom a client
         // remote goes to, a client names itself to a server remote.
@@ -14057,6 +14355,16 @@ impl<'a> Checker<'a> {
         let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
+        // A client remote's lines are shown in the language of the player it
+        // goes to.
+        if func_remote == Remote::Client && plain && args.len() == params.len() {
+            let to = self.expr_to(args[0].value, params[0]);
+            let was = self.line_reader.replace(self.reader(to));
+            let mut values = vec![to];
+            values.extend(self.args_to(&params[1..], &args[1..], span));
+            self.line_reader = was;
+            return self.p.add(TExprKind::Call(fe, values), ret, span);
+        }
         let values = self.args_to(&params, args, span);
         self.p.add(TExprKind::Call(fe, values), ret, span)
     }
@@ -14089,19 +14397,22 @@ impl<'a> Checker<'a> {
             .add(Ty::Class(api().class("Player").unwrap() as u32));
         let mut values = Vec::new();
         let mut bad = false;
-        // `join`'s name, then where the body stands and how long they load,
-        // each `nil` when not given.
+        // `join`'s name, then where the body stands, how long they load and
+        // the locale their Roblox account is set to, each `nil` when not
+        // given.
         let mut at = None;
         let mut loading = None;
+        let mut locale = None;
         for (i, a) in args.iter().enumerate() {
             let name = a.name.as_ref().map(|n| n.text.as_str());
             let want = match (join, i, name) {
                 (true, 0, None) => Some(STRING),
-                (true, 1 | 2, Some("at")) if at.is_none() => {
+                (true, 1..=3, Some("at")) if at.is_none() => {
                     let d = api().datatype_index["Vector3"];
                     Some(self.p.types.add(Ty::Data(d as u32, Vec::new())))
                 }
-                (true, 1 | 2, Some("loading")) if loading.is_none() => Some(NUMBER),
+                (true, 1..=3, Some("loading")) if loading.is_none() => Some(NUMBER),
+                (true, 1..=3, Some("locale")) if locale.is_none() => Some(STRING),
                 (false, 0, None) => Some(player),
                 _ => None,
             };
@@ -14111,6 +14422,7 @@ impl<'a> Checker<'a> {
                     match name {
                         Some("at") => at = Some(v),
                         Some("loading") => loading = Some(v),
+                        Some("locale") => locale = Some(v),
                         _ => values.push(v),
                     }
                 }
@@ -14120,17 +14432,21 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        if join && !values.is_empty() && (at.is_some() || loading.is_some()) {
+        if join && !values.is_empty() && (at.is_some() || loading.is_some() || locale.is_some()) {
             let nil = |c: &mut Self| c.p.add(TExprKind::Nil, NIL, span);
             let at = at.unwrap_or_else(|| nil(self));
             values.push(at);
-            if let Some(loading) = loading {
+            if loading.is_some() || locale.is_some() {
+                let loading = loading.unwrap_or_else(|| nil(self));
                 values.push(loading);
+            }
+            if let Some(locale) = locale {
+                values.push(locale);
             }
         }
         if bad || values.is_empty() {
             let msg = if join {
-                "`join` takes the player's name, where their body stands if they have one, and how many seconds they are still loading, as behind a pre-roll ad: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`, `join(\"Ana\", loading: 8)`"
+                "`join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`, `join(\"Ana\", loading: 8)`, `join(\"Ana\", locale: \"es-es\")`"
             } else {
                 "`leave` takes the player who leaves: `leave(ana)`"
             };
@@ -15425,6 +15741,7 @@ impl<'a> Checker<'a> {
                         self.expr_to(a.value, RICH)
                     } else if shows_rich && name.text == "Text" {
                         let v = self.expr(a.value, Some(ty));
+                        let v = self.shown_line(v).unwrap_or(v);
                         if self.p.expr(v).ty == RICH {
                             rich_given = true;
                             if rich_on == Some(Some(false)) {
@@ -15463,6 +15780,12 @@ impl<'a> Checker<'a> {
                 .unwrap_or(props.len());
             let on = self.p.add(TExprKind::Bool(true), BOOL, span);
             props.insert(at, ("RichText".to_string(), on));
+            // Roblox's translation would take its tags out: Rivet's lines
+            // are translated already.
+            if !props.iter().any(|(n, _)| n == "AutoLocalize") {
+                let off = self.p.add(TExprKind::Bool(false), BOOL, span);
+                props.insert(at, ("AutoLocalize".to_string(), off));
+            }
         }
         let ty = self.p.types.add(Ty::Class(class as u32));
         self.p
@@ -17563,6 +17886,14 @@ impl<'a> Checker<'a> {
                                         }
                                         work.push((side, &func.body));
                                     }
+                                } else if func.side != side && self.shown_lines.contains(&e) {
+                                    errors.push(
+                                        Diagnostic::new(
+                                            x.span,
+                                            "a line is shown in its reader's language, and this runs on the server",
+                                        )
+                                        .help("send it to a player, `tell(player, line)`, or keep it in a synced var a client shows; or write `line.text(language_of(player))`"),
+                                    );
                                 } else if func.side != side {
                                     errors.push(Diagnostic::new(
                                         x.span,

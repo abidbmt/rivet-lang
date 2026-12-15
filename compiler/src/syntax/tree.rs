@@ -308,6 +308,17 @@ pub enum LuauItem {
     Let(Name, TypeId),
 }
 
+/// A line of a `text` block: `Rare(who: string, odds: int) => "..."` where
+/// the lines are declared, `Rare(who, odds) => "..."` in another language.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextLine {
+    pub name: Name,
+    /// Each value's name, and its type where the line is declared. `None`
+    /// for a line with no parentheses.
+    pub values: Option<Vec<(Name, Option<TypeId>)>>,
+    pub body: StmtId,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UseKind {
     Plain,
@@ -372,6 +383,15 @@ pub enum DeclKind {
     Use {
         path: Vec<Name>,
         kind: UseKind,
+    },
+    /// `text Say in Spanish { Rare(who) => "..." }`: a game's lines in one
+    /// language. `made` is the method `text.rs` writes from it, which the
+    /// checker reads; the parser leaves it `None`.
+    Text {
+        name: Name,
+        language: Name,
+        lines: Vec<TextLine>,
+        made: Option<Box<Method>>,
     },
     /// `use "@game/..." as shop { fn init() }`: a Luau module of the place,
     /// with what the game uses of it.
@@ -932,6 +952,27 @@ impl Tree {
                 self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
                 out.push(' ');
                 self.sx_opt(out, value, |t, o, &v| t.sx_expr(o, v));
+            }
+            DeclKind::Text {
+                name,
+                language,
+                lines,
+                ..
+            } => {
+                let _ = write!(out, "text {} {} ", name.text, language.text);
+                self.sx_list(out, lines, |t, o, line| {
+                    let _ = write!(o, "({} ", line.name.text);
+                    t.sx_opt(o, &line.values, |t, o, vs| {
+                        t.sx_list(o, vs, |t, o, (n, ty)| {
+                            let _ = write!(o, "({} ", n.text);
+                            t.sx_opt(o, ty, |t, o, &ty| t.sx_type(o, ty));
+                            o.push(')');
+                        })
+                    });
+                    o.push(' ');
+                    t.sx_stmt(o, line.body);
+                    o.push(')');
+                });
             }
             DeclKind::Fn(f) => self.sx_fn(out, f),
             DeclKind::Struct {

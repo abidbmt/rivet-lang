@@ -18,11 +18,11 @@ fn want(fish: Fish) -> int {
 
 -- Every few seconds the market moves, and wants one fish more than the rest.
 fn move_market() {
-    for fish in Fish.all() {
+    for fish in Fish.cases {
         wants[fish] = drift(want(fish), math.random())
     }
 
-    wanted = pick(Fish.all(), |f| if f == wanted { 0 } else { 1 }, math.random()) ?? .Cod
+    wanted = pick(Fish.cases, |f| if f == wanted { 0 } else { 1 }, math.random()) ?? .Cod
     wants[wanted] = 180
 }
 

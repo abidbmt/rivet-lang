@@ -280,7 +280,16 @@ impl Parser {
     }
 
     fn decl(&mut self, start: Span, attrs: Vec<Attr>) -> R<StmtId> {
-        let mods = self.mods();
+        let mut mods = self.mods();
+        // `text Say in Spanish { ... }`: the last word is the lines' name.
+        if self.at(&Tok::In) && mods.len() >= 2 {
+            let name = mods.pop().expect("two words");
+            let decl = self.text_decl(name)?;
+            let span = self.from(start);
+            return Ok(self
+                .tree
+                .add_stmt(StmtKind::Decl { attrs, mods, decl }, span));
+        }
         if !decl_keyword(self.peek()) {
             let what = if mods.is_empty() {
                 "a declaration after the attributes: `fn`, `struct`, `let` or the like"
@@ -294,6 +303,53 @@ impl Parser {
         Ok(self
             .tree
             .add_stmt(StmtKind::Decl { attrs, mods, decl }, span))
+    }
+
+    /// `in Spanish { Rare(who) => "...", ... }`, after the lines' name.
+    fn text_decl(&mut self, name: Name) -> R<DeclKind> {
+        self.expect(&Tok::In, "`in`")?;
+        let language = self.name("the language, as in `in Spanish`")?;
+        self.expect(&Tok::LBrace, "`{`")?;
+        let mut lines = Vec::new();
+        while !self.at(&Tok::RBrace) {
+            let line = self.name("a line's name")?;
+            let values = if self.eat(&Tok::LParen) {
+                let mut values = Vec::new();
+                loop {
+                    let value = self.name("a value's name")?;
+                    let ty = if self.eat(&Tok::Colon) {
+                        Some(self.ty()?)
+                    } else {
+                        None
+                    };
+                    values.push((value, ty));
+                    if !self.eat(&Tok::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&Tok::RParen, "`)` or `,`")?;
+                Some(values)
+            } else {
+                None
+            };
+            self.expect(&Tok::FatArrow, "`=>`")?;
+            let body = self.simple()?;
+            lines.push(TextLine {
+                name: line,
+                values,
+                body,
+            });
+            if !self.sep()? {
+                break;
+            }
+        }
+        self.expect(&Tok::RBrace, "`}`")?;
+        Ok(DeclKind::Text {
+            name,
+            language,
+            lines,
+            made: None,
+        })
     }
 
     fn core_decl(&mut self) -> R<DeclKind> {

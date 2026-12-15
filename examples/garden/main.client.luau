@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1119 69 1130 134 1140 1 1141 2 1143 4 1144 5 1146 6 1147 7 1149 9 1150 10 1151 11 1157 4 1159 335 1160 336 1162 337 1163 338 1164 339 1165 338 1167 342 1169 343 1170 344 1176 346 1181 347 1183 348 1184 349 1185 350 1186 351 1187 347 1189 352 1198 347 1201 355 1203 356 1204 357 1205 358 1206 359 1207 360 1208 355 1212 346 1218 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1119 69 1130 134 1140 1 1141 2 1143 4 1144 5 1146 6 1147 7 1149 9 1150 10 1151 11 1157 4 1159 334 1160 335 1162 336 1163 337 1164 338 1165 337 1167 341 1169 342 1170 343 1176 345 1181 346 1183 347 1184 348 1185 349 1186 350 1187 346 1190 351 1199 346 1202 354 1204 355 1205 356 1206 357 1207 358 1208 359 1209 354 1213 345 1219 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1167,7 +1167,7 @@ end
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:330")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:329")
 
 		if gui == nil then
 			return
@@ -1184,6 +1184,7 @@ do
 				_2.Position = UDim2.new(0.5, -320, 1, -96)
 				_2.BackgroundTransparency = 0.4
 				_2.TextScaled = true
+				_2.AutoLocalize = false
 				_2.RichText = true
 
 				local function _3()

@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 406 12 408 14 409 15 410 16 413 19 418 21 419 22 422 25 423 22 425 28 426 29 427 28 429 32 430 33 442 34 447 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 423 12 425 14 426 15 427 16 430 19 435 21 436 22 439 25 440 22 442 28 443 29 444 28 446 32 447 33 459 34 464 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -158,6 +158,17 @@ do
 	end
 end
 
+local rivet_made_meta = {}
+rivet_made_meta.__index = rivet_made_meta
+
+function rivet_made_meta.Disconnect(made: any)
+	made[1]:Destroy()
+end
+
+local function rivet_made(item: any): any
+	return setmetatable({ item }, rivet_made_meta)
+end
+
 local function rivet_go(m: any, from: number, to: number, place: string, ...)
 	if not m[from][to] then
 		error(`{place} can't go from {m.names[from]} to {m.names[to]}: {m.ways[from]}`, 2)
@@ -186,8 +197,6 @@ local function rivet_untie(item: any)
 		end
 	elseif type(item) == "function" then
 		task.spawn(item)
-	elseif typeof(item) == "Instance" then
-		item:Destroy()
 	else
 		item:Disconnect()
 	end
@@ -306,11 +315,19 @@ local function rivet_life_end(life: any)
 		local a, b = life.a, life.b
 
 		if b then
-			rivet_untie(b)
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
 		end
 
 		if a then
-			rivet_untie(a)
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
 		end
 
 		return
@@ -413,7 +430,7 @@ local function mark(body, round)
 	local glow = Instance.new("Highlight")
 	glow.FillColor = Color3.fromRGB(255, 0, 0)
 	glow.Parent = body
-	rivet_tie(glow, round)
+	rivet_tie(rivet_made(glow), round)
 
 	round:Connect(rivet_thread("`on` at made-until.rivet:21", function()
 		table.insert(heard, "tied after: the glow " .. (if glow_there(body) then "stays" else "is gone"))
@@ -441,7 +458,7 @@ local function carry(idol: {any}, base, by: string)
 	rivet_went(idol, "hold")
 	local sparkles = Instance.new("Sparkles")
 	sparkles.Parent = base
-	rivet_tie(sparkles, rivet_state_life(idol, "hold"))
+	rivet_tie(rivet_made(sparkles), rivet_state_life(idol, "hold"))
 end
 
 return nil
