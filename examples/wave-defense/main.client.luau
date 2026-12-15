@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 821 1 822 2 824 4 825 5 827 6 828 7 830 9 831 10 832 11 838 4 840 438 842 439 843 440 849 442 854 443 856 444 857 445 858 446 859 447 861 448 870 443 874 442 880 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 827 1 828 2 830 4 831 5 833 6 834 7 836 9 837 10 838 11 844 4 846 438 848 439 849 440 855 442 860 443 862 444 863 445 864 446 865 447 866 443 868 448 877 443 881 442 887 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -146,6 +146,12 @@ do
 			end
 		end
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -857,10 +863,11 @@ do
 				_2.Position = UDim2.new(0.5, -240, 1, -96)
 				_2.BackgroundTransparency = 0.4
 				_2.TextScaled = true
+				_2.RichText = true
 
 				local function _3()
 					if note == "" then
-						_2.Text = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
+						_2.Text = rivet_rich("Click to place a turret (20 coins). Press R for a wall (5 coins).")
 					else
 						_2.Text = note
 					end

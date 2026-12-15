@@ -20,10 +20,12 @@ use crate::syntax::tree::{
 };
 use crate::typed::*;
 use crate::types::{
-    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, MOMENT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
+    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, MOMENT, NEVER, NIL, NUMBER, RICH, STRING, Ty, TypeId,
+    UNIT,
 };
 
 mod owners;
+mod rich;
 mod show;
 mod traits;
 
@@ -395,7 +397,13 @@ const LUAU_HABITS: &[(&str, &str, &str)] = &[
 /// remote sends at least, whatever its values hold.
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
     match p.types.get(ty) {
-        Ty::Int | Ty::Bool | Ty::String | Ty::Optional(_) | Ty::List(_) | Ty::Map(..) => 1,
+        Ty::Int
+        | Ty::Bool
+        | Ty::String
+        | Ty::Rich
+        | Ty::Optional(_)
+        | Ty::List(_)
+        | Ty::Map(..) => 1,
         Ty::Number | Ty::Moment => 8,
         // The case's byte, then the values of the case that takes fewest.
         Ty::OwnEnum(e, _) => {
@@ -1655,7 +1663,7 @@ impl<'a> Checker<'a> {
             Ty::Optional(_) => Leave::Or("return nil"),
             Ty::Bool => Leave::Or("return false"),
             Ty::Int | Ty::Number => Leave::Or("return 0"),
-            Ty::String => Leave::Or("return \"\""),
+            Ty::String | Ty::Rich => Leave::Or("return \"\""),
             _ => Leave::IfLet,
         }
     }
@@ -1816,6 +1824,11 @@ impl<'a> Checker<'a> {
 
     fn expr_to(&mut self, id: ExprId, want: TypeId) -> TExprId {
         let e = self.expr(id, Some(want));
+        // A string where a `Rich` is wanted is shown as itself: its tags as
+        // text.
+        if self.wants_rich(Some(want)) && self.p.expr(e).ty == STRING {
+            return self.escaped(e);
+        }
         self.expect_from(e, want, Some(id));
         e
     }
@@ -2537,6 +2550,7 @@ impl<'a> Checker<'a> {
             ["any"] => ANY,
             ["Lifetime"] => LIFETIME,
             ["Moment"] => MOMENT,
+            ["Rich"] => RICH,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -3538,7 +3552,9 @@ impl<'a> Checker<'a> {
     fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
         let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
         match self.p.types.get(ty) {
-            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => None,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
+                None
+            }
             Ty::Data(d, _) => {
                 let name = &api().datatypes[*d as usize].name;
                 if matches!(name.as_str(), "Vector3" | "CFrame" | "Color3") {
@@ -5746,6 +5762,9 @@ impl<'a> Checker<'a> {
                 seen.pop();
                 why
             }
+            Ty::Rich => Some(
+                "a player's text is a `string`: the server can't trust a client's tags, so it puts the text into a `Rich` where it is shown, `\"<b>{name}</b>\"`".into(),
+            ),
             Ty::List(t) | Ty::Optional(t) => self.unsendable_from_client(*t, seen),
             Ty::Map(k, v) => {
                 let key = match self.p.types.get(*k) {
@@ -5785,7 +5804,9 @@ impl<'a> Checker<'a> {
     /// Whether a value of this type can cross a remote and be checked there.
     fn sendable(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
-            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => true,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
+                true
+            }
             Ty::Data(..) | Ty::Enum(_) | Ty::Class(_) | Ty::Tag(_) => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.sendable(*t),
@@ -5820,8 +5841,9 @@ impl<'a> Checker<'a> {
             Want::Value(Some(ret))
         };
         let owner = self.owner.take();
-        let b = self.block_stmts(&body.stmts, want, body.span);
+        let mut b = self.block_stmts(&body.stmts, want, body.span);
         self.owner = owner;
+        b.tail = b.tail.map(|t| self.rich_tail(t, ret));
         if ret != UNIT {
             match b.tail {
                 Some(t) if self.p.expr(t).ty == UNIT => {
@@ -7653,6 +7675,65 @@ impl<'a> Checker<'a> {
                 return;
             }
         };
+        // A label's text set to a `Rich`: `RichText` is turned on first.
+        let rich_label = match &place {
+            Place::Field(o, f) if f == "Text" && op == AssignOp::Set => self
+                .p
+                .types
+                .class_of(self.p.expr(*o).ty)
+                .filter(|&c| {
+                    matches!(
+                        api().member(c as usize, "RichText"),
+                        Some((_, Member::Prop { .. }))
+                    )
+                })
+                .map(|_| *o),
+            _ => None,
+        };
+        if let Some(o) = rich_label {
+            let v = self.expr(value, Some(ty));
+            if self.p.expr(v).ty != RICH {
+                self.expect_from(v, ty, Some(value));
+                out.stmts.push(TStmt::Assign {
+                    place,
+                    value: v,
+                    span,
+                });
+                return;
+            }
+            let o = if matches!(self.p.expr(o).kind, TExprKind::Local(_)) {
+                o
+            } else {
+                let (ety, espan) = (self.p.expr(o).ty, self.p.expr(o).span);
+                let l = self.p.locals.len() as LocalId;
+                self.p.locals.push(Local {
+                    name: "rivet_label".to_string(),
+                    ty: ety,
+                    mutable: false,
+                    span: espan,
+                    side: Side::Both,
+                    made: Made::Read,
+                });
+                out.stmts.push(TStmt::Let {
+                    local: l,
+                    value: o,
+                    span: espan,
+                });
+                self.p.add(TExprKind::Local(l), ety, espan)
+            };
+            let on = self.p.add(TExprKind::Bool(true), BOOL, span);
+            out.stmts.push(TStmt::Assign {
+                place: Place::Field(o, "RichText".to_string()),
+                value: on,
+                span,
+            });
+            out.stmts.push(TStmt::Assign {
+                place: Place::Field(o, "Text".to_string()),
+                value: v,
+                span,
+            });
+            return;
+        }
         let value = if op == AssignOp::Set {
             self.expr_to(value, ty)
         } else {
@@ -9390,6 +9471,9 @@ impl<'a> Checker<'a> {
                 let ty = if *whole { INT } else { NUMBER };
                 self.p.add(TExprKind::Number(*n), ty, span)
             }
+            ExprKind::String(s) if self.wants_rich(hint) => {
+                self.rich_text(&[tree::Piece::Text(s.clone())], span)
+            }
             ExprKind::String(s) => self.p.add(TExprKind::String(s.clone()), STRING, span),
             ExprKind::Bool(b) => self.p.add(TExprKind::Bool(*b), BOOL, span),
             ExprKind::Nil => {
@@ -9413,44 +9497,16 @@ impl<'a> Checker<'a> {
             },
             ExprKind::Case(name) => self.case(name, hint, span),
             ExprKind::List(items) => self.list(items, hint, span),
+            ExprKind::Interp(pieces) if self.wants_rich(hint) => self.rich_text(pieces, span),
             ExprKind::Interp(pieces) => {
                 let mut out = Vec::new();
                 for piece in pieces {
                     match piece {
                         tree::Piece::Text(t) => out.push(Piece::Text(t.clone())),
                         tree::Piece::Expr(e) => {
-                            let mut v = self.expr(*e, None);
+                            let mut v = self.interp_value(*e, false);
                             let ty = self.p.expr(v).ty;
-                            let at = self.p.expr(v).span;
-                            if self.p.types.get(ty) == &Ty::Nil {
-                                self.error(
-                                    at,
-                                    "a `{value}` in a string is a value, and this is nil",
-                                );
-                            } else if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                                // A string is often shown to players: a value
-                                // that may be nil says what to show instead.
-                                let msg = format!(
-                                    "a `{{value}}` in a string is never nil, and this is {}",
-                                    self.name_of(ty)
-                                );
-                                if let Some((_, help)) = self.nil_note(v, Some(*e), None, false) {
-                                    self.diags.push(Diagnostic::new(at, msg).help(help));
-                                }
-                            } else if ty == MOMENT {
-                                self.diags.push(
-                                    Diagnostic::new(at, "a `{value}` in a string is never a moment's own number")
-                                        .help("a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`"),
-                                );
-                            } else if !self.showable(ty) {
-                                let msg = format!(
-                                    "a `{{value}}` in a string has a known type, and {} is a type parameter here",
-                                    self.name_of(ty)
-                                );
-                                self.diags.push(Diagnostic::new(at, msg).help(
-                                    "make it text where the function is called, where its type is known",
-                                ));
-                            } else if !self.plain_shown(ty) {
+                            if !self.plain_shown(ty) {
                                 v = self.shown_text(v);
                             }
                             out.push(Piece::Value(v));
@@ -11084,6 +11140,20 @@ impl<'a> Checker<'a> {
         as_value: bool,
         span: Span,
     ) -> TExprId {
+        let mut then_b = then_b;
+        let mut els_b = els_b;
+        // Rich text beside a string: the string is shown as itself.
+        if as_value
+            && let Some(e) = els_b.as_mut()
+            && let (Some(a), Some(b)) = (then_b.tail, e.tail)
+        {
+            let (at, bt) = (self.p.expr(a).ty, self.p.expr(b).ty);
+            if at == STRING && bt == RICH {
+                then_b.tail = Some(self.escaped(a));
+            } else if at == RICH && bt == STRING {
+                e.tail = Some(self.escaped(b));
+            }
+        }
         let ty = if as_value {
             let tt = self.block_type(&then_b);
             let et = match &els_b {
@@ -11246,9 +11316,12 @@ impl<'a> Checker<'a> {
                                 .help("`==` tests a case that holds no values, such as `goal == .Walking`"),
                         );
                     }
+                } else if let Some(d) = self.never_same(op == B::Ne, (a, a_tree), (b, b_tree), span)
+                {
+                    self.diags.push(d);
                 }
                 let op = if op == B::Eq { BinOp::Eq } else { BinOp::Ne };
-                self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
+                self.compare(op, a, b, span)
             }
             B::Lt | B::Le | B::Gt | B::Ge => {
                 let a = self.expr(a, None);
@@ -11284,7 +11357,7 @@ impl<'a> Checker<'a> {
                     B::Gt => BinOp::Gt,
                     _ => BinOp::Ge,
                 };
-                self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
+                self.compare(op, a, b, span)
             }
             B::Range => {
                 self.diags.push(
@@ -11299,6 +11372,308 @@ impl<'a> Checker<'a> {
                 self.arith(op, a, b, span)
             }
         }
+    }
+
+    /// A comparison of two checked values. A map's or set's `len()` compared
+    /// with 0 asks whether it is empty, which needs no count of its keys.
+    fn compare(&mut self, op: BinOp, a: TExprId, b: TExprId, span: Span) -> TExprId {
+        let zero =
+            |c: &Self, x: TExprId| matches!(c.p.expr(x).kind, TExprKind::Number(n) if n == 0.0);
+        let counted = |c: &Self, x: TExprId| match c.p.expr(x).kind {
+            TExprKind::MapLen(m) => Some(m),
+            _ => None,
+        };
+        let empty = match (counted(self, a), counted(self, b), op) {
+            (Some(m), _, BinOp::Eq) if zero(self, b) => Some((m, true)),
+            (Some(m), _, BinOp::Ne | BinOp::Gt) if zero(self, b) => Some((m, false)),
+            (_, Some(m), BinOp::Eq) if zero(self, a) => Some((m, true)),
+            (_, Some(m), BinOp::Ne | BinOp::Lt) if zero(self, a) => Some((m, false)),
+            _ => None,
+        };
+        match empty {
+            Some((m, is)) => self.p.add(TExprKind::MapEmpty(m, is), BOOL, span),
+            None => self.p.add(TExprKind::Binary(op, a, b), BOOL, span),
+        }
+    }
+
+    /// `==` or `!=` with a list, map, set or plain struct made in place:
+    /// `[:]`, `Point(...)`, `copy()`. `==` asks whether two are the same one,
+    /// and nothing else is one just made, so `==` is always false.
+    fn never_same(
+        &self,
+        ne: bool,
+        (a, a_tree): (TExprId, ExprId),
+        (b, b_tree): (TExprId, ExprId),
+        span: Span,
+    ) -> Option<Diagnostic> {
+        let (made, kind, fresh, fresh_tree, other, other_tree) =
+            if let Some((made, kind)) = self.new_table(b, b_tree) {
+                (made, kind, b, b_tree, a, a_tree)
+            } else {
+                let (made, kind) = self.new_table(a, a_tree)?;
+                (made, kind, a, a_tree, b, b_tree)
+            };
+        let (sym, outcome, asks) = if ne {
+            ("!=", "true", "whether two are not the same")
+        } else {
+            ("==", "false", "whether two are the same")
+        };
+        let msg = format!("this is always {outcome}: {made}, and `{sym}` asks {asks} {kind}");
+        let mut d = Diagnostic::new(span, msg);
+        let both = self.new_table(other, other_tree).is_some();
+        let fix = if both {
+            None
+        } else {
+            self.same_fix(ne, other, other_tree, fresh, fresh_tree)
+        };
+        let help = match (&fix, self.p.types.get(self.p.expr(fresh).ty)) {
+            (Some(fix), _) if self.is_empty_made(fresh) => {
+                let maybe = self.p.types.is_optional(self.p.expr(other).ty);
+                match (ne, maybe) {
+                    (false, _) => format!("to ask whether it is empty: `{fix}`"),
+                    (true, false) => format!("to ask whether it holds anything: `{fix}`"),
+                    (true, true) => format!("to ask whether it isn't an empty one: `{fix}`"),
+                }
+            }
+            (Some(fix), Ty::List(_)) => format!("to compare the items: `{fix}`"),
+            (Some(fix), Ty::Map(..)) => format!("to compare the entries: `{fix}`"),
+            (Some(fix), Ty::Set(_)) => format!("to compare the values: `{fix}`"),
+            (Some(fix), _) => format!("to compare the fields: `{fix}`"),
+            (None, Ty::List(_)) => "compare its `len()` and each item you mean".to_string(),
+            (None, Ty::Map(..)) => "compare its `len()` and each entry you mean".to_string(),
+            (None, Ty::Set(_)) => {
+                "compare its `len()` and ask `has` of each value you mean".to_string()
+            }
+            (None, Ty::Struct(sid, _)) if self.could_be_value(*sid) => format!(
+                "compare the fields you mean, or make `{kind}` a `value struct`, whose `==` compares values"
+            ),
+            (None, _) => "compare the fields you mean".to_string(),
+        };
+        d = d.help(help);
+        if let Some(text) = fix {
+            d = d.fix(Fix::Replace {
+                title: format!("Change to `{text}`"),
+                span,
+                text,
+            });
+        }
+        Some(d)
+    }
+
+    /// `list.contains(x)` or `set.has(x)` with a list, map, set or plain
+    /// struct made in place, which nothing held is.
+    fn never_held(&self, method: &str, v: TExprId, tree: ExprId, span: Span) -> Option<Diagnostic> {
+        let (made, kind) = self.new_table(v, tree)?;
+        let what = if method == "has" {
+            "a value"
+        } else {
+            "an item"
+        };
+        let msg = format!(
+            "this is always false: {made}, and `{method}` asks for {what} that is the same {kind}"
+        );
+        let value = match self.p.types.get(self.p.expr(v).ty) {
+            Ty::Struct(sid, _) => self.could_be_value(*sid),
+            _ => false,
+        };
+        let help = match (method, value) {
+            ("has", true) => {
+                format!("make `{kind}` a `value struct`, which a set holds by its values")
+            }
+            ("has", false) => {
+                format!("a set holds a {kind} as the one it is, never by what it holds")
+            }
+            (_, true) => format!(
+                "find it by what it holds with `find(|item| ...)`, or make `{kind}` a `value struct`, whose `==` compares values"
+            ),
+            _ => "find it by what it holds with `find(|item| ...)`".to_string(),
+        };
+        Some(Diagnostic::new(span, msg).help(help))
+    }
+
+    /// A list, map, set or plain struct made here, which nothing else is:
+    /// what made it, as a message says it, and what it is (`map`, `Point`).
+    fn new_table(&self, e: TExprId, tree: ExprId) -> Option<(String, String)> {
+        let kind = match self.p.types.get(self.p.expr(e).ty) {
+            Ty::List(_) => "list".to_string(),
+            Ty::Map(..) => "map".to_string(),
+            Ty::Set(_) => "set".to_string(),
+            Ty::Struct(sid, _) => {
+                let def = &self.p.structs[*sid as usize];
+                if def.value || def.entity.is_some() {
+                    return None;
+                }
+                def.name.clone()
+            }
+            _ => return None,
+        };
+        let text = self.text_of(tree);
+        let short = text.chars().count() <= 24;
+        let what = match &self.p.expr(e).kind {
+            TExprKind::NewList(_) | TExprKind::NewMap(_) | TExprKind::NewSet(_) if !short => {
+                return Some((format!("the {kind} written here is a new one"), kind));
+            }
+            TExprKind::NewList(_) | TExprKind::NewMap(_) | TExprKind::NewSet(_) => {
+                format!("`{text}`")
+            }
+            TExprKind::NewStruct(..) => format!("`{kind}(...)`"),
+            TExprKind::Static(f, _) if f == "table.clone" => "`copy()`".to_string(),
+            TExprKind::ListFn(ListFn::Filter, ..) => "`filter`".to_string(),
+            TExprKind::ListFn(ListFn::Map, ..) => "`map`".to_string(),
+            TExprKind::Builtin(Builtin::SubList, _) => "`list[a..b]`".to_string(),
+            _ => return None,
+        };
+        Some((format!("{what} makes a new {kind}"), kind))
+    }
+
+    /// Whether a plain struct could be a `value struct`: every field holds
+    /// a value that never changes itself.
+    fn could_be_value(&self, sid: StructId) -> bool {
+        let def = &self.p.structs[sid as usize];
+        !def.saved
+            && !def.per_player
+            && !def.asset
+            && def.tag.is_none()
+            && def.children.is_none()
+            && def.input.is_none()
+            && def.params.is_empty()
+            && def.fields.iter().all(|(_, t, _)| self.fixed_value(*t))
+    }
+
+    /// Whether this is an empty list, map or set written out: `[]`, `[:]`,
+    /// `Set([])`.
+    fn is_empty_made(&self, e: TExprId) -> bool {
+        match &self.p.expr(e).kind {
+            TExprKind::NewList(items) => items.is_empty(),
+            TExprKind::NewMap(entries) => entries.is_empty(),
+            TExprKind::NewSet(list) => self.is_empty_made(*list),
+            _ => false,
+        }
+    }
+
+    /// The comparison meant by `==` with a list, map, set or struct made in
+    /// place: `carried.len() == 0`, `spot.x == 1 and spot.y == 2`; `None`
+    /// when it would be long, or what it holds isn't compared by value.
+    fn same_fix(
+        &self,
+        ne: bool,
+        other: TExprId,
+        other_tree: ExprId,
+        fresh: TExprId,
+        fresh_tree: ExprId,
+    ) -> Option<String> {
+        let t = &self.p.types;
+        let oty = self.p.expr(other).ty;
+        let text = self.text_of(other_tree);
+        let at = if self.postfix(other_tree) {
+            text
+        } else {
+            format!("({text})")
+        };
+        if self.is_empty_made(fresh) {
+            return Some(match (t.is_optional(oty), ne) {
+                (false, false) => format!("{at}.len() == 0"),
+                (false, true) => format!("{at}.len() > 0"),
+                (true, false) => format!("{at}?.len() == 0"),
+                (true, true) => format!("{at}?.len() != 0"),
+            });
+        }
+        // Each part reads it again, so it must be a name or a field.
+        if t.is_optional(oty) || !self.is_place(other_tree) {
+            return None;
+        }
+        let by_value = |ty: TypeId| self.shown(ty);
+        let mut parts = Vec::new();
+        match (
+            &self.tree.expr(fresh_tree).kind,
+            t.get(t.strip_optional(oty)),
+        ) {
+            (ExprKind::List(items), Ty::List(item)) if by_value(*item) => {
+                parts.push(format!("{at}.len() == {}", items.len()));
+                for (i, x) in items.iter().enumerate() {
+                    parts.push(format!("{at}[{}] == {}", i + 1, self.operand(*x)));
+                }
+            }
+            (ExprKind::Map(entries), Ty::Map(_, value)) if by_value(*value) => {
+                parts.push(format!("{at}.len() == {}", entries.len()));
+                for (k, v) in entries {
+                    let k = self.text_of(*k);
+                    parts.push(format!("{at}[{k}] == {}", self.operand(*v)));
+                }
+            }
+            (ExprKind::Call(_, args), Ty::Set(item)) if by_value(*item) => {
+                let [arg] = args.as_slice() else {
+                    return None;
+                };
+                let ExprKind::List(items) = &self.tree.expr(arg.value).kind else {
+                    return None;
+                };
+                let mut each: Vec<String> = Vec::new();
+                for x in items {
+                    let x = self.text_of(*x);
+                    if !each.contains(&x) {
+                        each.push(x);
+                    }
+                }
+                parts.push(format!("{at}.len() == {}", each.len()));
+                parts.extend(each.iter().map(|x| format!("{at}.has({x})")));
+            }
+            (ExprKind::Call(_, args), Ty::Struct(sid, _)) => {
+                let def = &self.p.structs[*sid as usize];
+                if args.len() != def.fields.len() {
+                    return None;
+                }
+                for a in args {
+                    let name = a.name.as_ref()?;
+                    let (_, ty, _) = def.fields.iter().find(|(n, _, _)| *n == name.text)?;
+                    if !by_value(*ty) {
+                        return None;
+                    }
+                    parts.push(format!("{at}.{} == {}", name.text, self.operand(a.value)));
+                }
+            }
+            _ => return None,
+        }
+        let all = parts.join(" and ");
+        let fix = if ne { format!("not ({all})") } else { all };
+        (parts.len() <= 5 && fix.chars().count() <= 90).then_some(fix)
+    }
+
+    /// Whether an expression is a name or a field of one, which reads the
+    /// same each time.
+    fn is_place(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Name(_) | ExprKind::SelfValue => true,
+            ExprKind::Field(o, _) => self.is_place(*o),
+            _ => false,
+        }
+    }
+
+    /// An expression's text, in parentheses when it would not stay whole
+    /// on the right of `==`.
+    fn operand(&self, e: ExprId) -> String {
+        let text = self.text_of(e);
+        let loose = match &self.tree.expr(e).kind {
+            ExprKind::Binary(op, ..) => matches!(
+                op,
+                tree::BinOp::Coalesce
+                    | tree::BinOp::Or
+                    | tree::BinOp::And
+                    | tree::BinOp::Eq
+                    | tree::BinOp::Ne
+                    | tree::BinOp::Lt
+                    | tree::BinOp::Le
+                    | tree::BinOp::Gt
+                    | tree::BinOp::Ge
+                    | tree::BinOp::Range
+            ),
+            ExprKind::Prefix(tree::PrefixOp::Not, _)
+            | ExprKind::If { .. }
+            | ExprKind::Match { .. }
+            | ExprKind::Closure { .. } => true,
+            _ => false,
+        };
+        if loose { format!("({text})") } else { text }
     }
 
     /// Arithmetic on two checked operands: numbers, strings joined with `+`,
@@ -11357,6 +11732,12 @@ impl<'a> Checker<'a> {
                 return self
                     .p
                     .add(TExprKind::Binary(BinOp::Join, a, b), STRING, span);
+            }
+            // Rich text joins rich text; a string beside it is shown as itself.
+            (Ty::Rich | Ty::String, Ty::Rich | Ty::String) if op == B::Add => {
+                let a = if aty == STRING { self.escaped(a) } else { a };
+                let b = if bty == STRING { self.escaped(b) } else { b };
+                return self.p.add(TExprKind::Binary(BinOp::Join, a, b), RICH, span);
             }
             _ => self.data_op(aty, op.symbol(), bty),
         };
@@ -13482,7 +13863,9 @@ impl<'a> Checker<'a> {
             | Builtin::SubList
             | Builtin::Go
             | Builtin::Went
-            | Builtin::StateLife => unreachable!(),
+            | Builtin::StateLife
+            | Builtin::Escape
+            | Builtin::Hex => unreachable!(),
         };
         if !ok {
             let wants = match b {
@@ -13497,7 +13880,9 @@ impl<'a> Checker<'a> {
                 | Builtin::SubList
                 | Builtin::Go
                 | Builtin::Went
-                | Builtin::StateLife => {
+                | Builtin::StateLife
+                | Builtin::Escape
+                | Builtin::Hex => {
                     unreachable!()
                 }
             };
@@ -13538,7 +13923,7 @@ impl<'a> Checker<'a> {
     fn shown(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
-            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Nil => true,
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Nil => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             Ty::Optional(t) => self.shown(*t),
             Ty::Data(d, _) => api().datatypes[*d as usize].name == "Vector3",
@@ -14127,6 +14512,9 @@ impl<'a> Checker<'a> {
                     }
                     "contains" if arity(self, 1, "list.contains(value)") => {
                         let v = self.expr_to(args[0].value, t);
+                        if let Some(d) = self.never_held("contains", v, args[0].value, span) {
+                            self.diags.push(d);
+                        }
                         self.p.add(TExprKind::Contains(o, v), BOOL, span)
                     }
                     "pop" if arity(self, 0, "list.pop()") => {
@@ -14303,6 +14691,19 @@ impl<'a> Checker<'a> {
         }
         let mut props: Vec<(String, TExprId)> = Vec::new();
         let me = self.p.types.add(Ty::Class(class as u32));
+        // A label's text: rich text where `RichText: true` is written, and a
+        // `Rich` given to it turns `RichText` on.
+        let shows_rich = matches!(
+            api.member(class, "RichText"),
+            Some((_, Member::Prop { .. }))
+        );
+        let rich_on = args.iter().find_map(|a| {
+            (a.name.as_ref()?.text == "RichText").then(|| match &self.tree.expr(a.value).kind {
+                ExprKind::Bool(b) => Some(*b),
+                _ => None,
+            })
+        });
+        let mut rich_given = false;
         for a in args {
             if let Some(name) = &a.name {
                 self.member(name.span, Recv::Ty(me));
@@ -14330,7 +14731,31 @@ impl<'a> Checker<'a> {
                         );
                     }
                     let ty = self.p.types.from_api(ty);
-                    let v = self.expr_to(a.value, ty);
+                    let v = if shows_rich && name.text == "Text" && rich_on == Some(Some(true)) {
+                        self.expr_to(a.value, RICH)
+                    } else if shows_rich && name.text == "Text" {
+                        let v = self.expr(a.value, Some(ty));
+                        if self.p.expr(v).ty == RICH {
+                            rich_given = true;
+                            if rich_on == Some(Some(false)) {
+                                let at = self.p.expr(v).span;
+                                self.diags.push(
+                                    Diagnostic::new(
+                                        at,
+                                        "a `Rich` shows its tags only with `RichText` on",
+                                    )
+                                    .help(
+                                        "leave `RichText` out: a label given a `Rich` turns it on",
+                                    ),
+                                );
+                            }
+                        } else {
+                            self.expect_from(v, ty, Some(a.value));
+                        }
+                        v
+                    } else {
+                        self.expr_to(a.value, ty)
+                    };
                     props.push((name.text.clone(), v));
                 }
                 Some((_, Member::Callback(_))) => self.callback(name.span, &name.text),
@@ -14339,6 +14764,15 @@ impl<'a> Checker<'a> {
                 }
                 None => self.no_member(class, name),
             }
+        }
+        if rich_given && rich_on.is_none() {
+            // Before the text, so it is read as rich text from the start.
+            let at = props
+                .iter()
+                .position(|(n, _)| n == "Text")
+                .unwrap_or(props.len());
+            let on = self.p.add(TExprKind::Bool(true), BOOL, span);
+            props.insert(at, ("RichText".to_string(), on));
         }
         let ty = self.p.types.add(Ty::Class(class as u32));
         self.p
@@ -14752,6 +15186,9 @@ impl<'a> Checker<'a> {
             }
             "has" => {
                 let v = self.expr_to(args[0].value, t);
+                if let Some(d) = self.never_held("has", v, args[0].value, span) {
+                    self.diags.push(d);
+                }
                 let held = self.p.types.optional(BOOL);
                 let read = self.p.add(TExprKind::Index(o, v), held, span);
                 let nil = self.p.add(TExprKind::Nil, NIL, span);
@@ -16065,7 +16502,7 @@ impl<'a> Checker<'a> {
             other => Want::Value(other),
         };
         let owner = self.owner.take();
-        let b = match body {
+        let mut b = match body {
             tree::ClosureBody::Expr(e) => {
                 let stmt_like = Block {
                     stmts: Vec::new(),
@@ -16099,6 +16536,7 @@ impl<'a> Checker<'a> {
                         tree::ClosureBody::Expr(e) => Some(*e),
                         tree::ClosureBody::Block(_) => None,
                     };
+                    b.tail = b.tail.map(|t| self.rich_tail(t, r));
                     match b.tail {
                         Some(t) => self.expect_from(t, r, from),
                         None if self.ends_in_jump(&b) => {}
@@ -16137,6 +16575,7 @@ impl<'a> Checker<'a> {
             Ty::Int
                 | Ty::Number
                 | Ty::String
+                | Ty::Rich
                 | Ty::Bool
                 | Ty::Data(..)
                 | Ty::Enum(_)

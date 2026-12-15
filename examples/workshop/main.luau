@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1703 83 1715 17 1716 24 1717 25 1718 24 1719 26 1720 24 1721 27 1722 24 1723 28 1724 24 1725 17 1728 34 1729 35 1730 34 1731 36 1732 34 1733 37 1734 34 1735 38 1736 34 1737 17 1740 43 1741 44 1742 43 1743 45 1744 43 1745 46 1746 43 1747 47 1748 43 1749 17 1752 52 1753 17 1755 62 1756 63 1758 65 1759 66 1762 69 1763 66 1765 73 1766 74 1768 76 1769 77 1772 80 1773 77 1775 83 1785 86 1798 94 1799 95 1800 97 1803 98 1806 101 1807 98 1809 104 1810 105 1811 104 1813 119 1814 120 1815 121 1816 122 1817 123 1818 124 1819 127 1821 130 1823 132 1824 133 1830 134 1832 135 1835 136 1839 139 1840 141 1843 140 1855 144 1877 146 1883 147 1884 148 1885 150 1888 151 1889 152 1892 155 1894 156 1896 157 1899 145 1902 160 1903 162 1909 163 1910 165 1913 166 1914 167 1917 170 1919 171 1921 172 1924 161 1936 176 1937 177 1939 179 1940 180 1946 181 1950 184 1956 185 1958 187 1959 188 1960 189 1965 193 1966 189 1968 197 1970 198 1971 199 1972 200 1973 201 1974 202 1975 203 1976 204 1977 197 1979 207 1981 208 1982 209 1983 210 1984 211 1985 207 1987 214 1988 215 1989 216 1990 217 1991 218 1992 219 1993 220 1994 223 1998 225 1999 226 2002 229 2008 230 2011 231 2016 232 2017 233 2018 234 2019 235 2020 236 2021 230 2025 229 2026 214 2028 242 2029 243 2030 244 2036 245 2037 246 2039 247 2042 248 2044 249 2049 253 2050 254 2054 258 2055 259 2058 260 2060 262 2061 263 2064 266 2066 268 2067 269 2069 270 2072 271 2076 275 2080 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1745 83 1757 17 1758 24 1759 25 1760 24 1761 26 1762 24 1763 27 1764 24 1765 28 1766 24 1767 17 1770 34 1771 35 1772 34 1773 36 1774 34 1775 37 1776 34 1777 38 1778 34 1779 17 1782 43 1783 44 1784 43 1785 45 1786 43 1787 46 1788 43 1789 47 1790 43 1791 17 1794 52 1795 17 1797 62 1798 63 1800 65 1801 66 1804 69 1805 66 1807 73 1808 74 1810 76 1811 77 1814 80 1815 77 1817 83 1827 86 1840 94 1841 95 1842 97 1845 98 1848 101 1849 98 1851 104 1852 105 1853 104 1855 119 1856 120 1857 121 1858 122 1859 123 1860 124 1861 127 1863 130 1865 132 1866 133 1872 134 1874 135 1877 136 1881 139 1882 141 1885 140 1897 144 1919 146 1925 147 1926 148 1927 150 1930 151 1931 152 1934 155 1936 156 1938 157 1941 145 1944 160 1945 162 1951 163 1952 165 1955 166 1956 167 1959 170 1961 171 1963 172 1966 161 1978 176 1979 177 1981 179 1982 180 1988 181 1992 184 1998 185 2000 187 2001 188 2002 189 2007 193 2008 189 2010 197 2012 198 2013 199 2014 200 2015 201 2016 202 2017 203 2018 204 2019 197 2021 207 2023 208 2024 209 2025 210 2026 211 2027 207 2029 214 2030 215 2031 216 2032 217 2033 218 2034 219 2035 220 2036 223 2040 225 2041 226 2044 229 2050 230 2053 231 2058 232 2059 233 2060 234 2061 235 2062 236 2063 230 2067 229 2068 214 2070 242 2071 243 2072 244 2078 245 2079 246 2081 247 2084 248 2086 249 2091 253 2092 254 2096 258 2097 259 2100 260 2102 262 2103 263 2106 266 2108 268 2109 269 2111 270 2114 271 2118 275 2122 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -310,6 +310,12 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	if from ~= list then
 		table.move(from, 1, n, 1, list)
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -1271,6 +1277,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1281,7 +1299,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = open(saved.name)
 			stores[saved] = s
 		end
 
@@ -1292,10 +1310,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -1563,7 +1605,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
@@ -1885,7 +1927,7 @@ local function hire(player, rivet_b)
 	local workshop_gears: number = workshop.gears
 
 	if workshop_gears < cost_ then
-		remote_tell:FireClient(player, Helper_name(helper) .. ": " .. short(cost_) .. " gears, and you have " .. short(workshop_gears))
+		remote_tell:FireClient(player, `{rivet_rich(Helper_name(helper))}: {rivet_rich(short(cost_))} gears, and you have {rivet_rich(short(workshop_gears))}`)
 		return
 	end
 
@@ -1893,7 +1935,7 @@ local function hire(player, rivet_b)
 	rivet_dirty(Workshop, workshop)
 	workshop.helpers[helper] = owned + 1
 	rivet_dirty(Workshop, workshop)
-	remote_tell:FireClient(player, `Hired: {Helper_name(helper)}, +{Helper_gives(helper)} gears a second`)
+	remote_tell:FireClient(player, `Hired: {rivet_rich(Helper_name(helper))}, +{Helper_gives(helper)} gears a second`)
 end
 
 remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", hire, true, nil, 2))
@@ -1910,7 +1952,7 @@ local function sharpen(player)
 	local workshop_gears_: number = workshop.gears
 
 	if workshop_gears_ < cost_ then
-		remote_tell:FireClient(player, "Sharpening: " .. short(cost_) .. " gears, and you have " .. short(workshop_gears_))
+		remote_tell:FireClient(player, `Sharpening: {rivet_rich(short(cost_))} gears, and you have {rivet_rich(short(workshop_gears_))}`)
 		return
 	end
 
@@ -2069,7 +2111,7 @@ Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:244", function(player, 
 			workshop.made += earned
 			rivet_show(rivet_shows[8])
 			rivet_dirty(Workshop, workshop)
-			remote_tell:FireClient(player, "While you were away, your helpers made " .. short(earned) .. " gears")
+			remote_tell:FireClient(player, `While you were away, your helpers made {rivet_rich(short(earned))} gears`)
 		end
 	end
 

@@ -1,0 +1,21 @@
+fn shout(name: string, coins: int) -> Rich {
+    "<b>{name}</b> wins <font color='#ffd700' size={coins * 10}>{coins} coins</font>"
+}
+
+fn as_rich(text: string) -> Rich {
+    text
+}
+
+let name = "<Ana> & 'Bo'"
+print(shout(name, 3))
+print(as_rich(name))
+let line: Rich = "a &lt; b<br/>c &#65; <!-- not shown --><uc>loud</uc>"
+print(line)
+print(line + name)
+print(name + line)
+let either = if string.len(name) > 3 { name } else { line }
+print(either)
+let fixed: Rich = "<i>{"1 < 2"}</i>"
+print(fixed)
+let tagged = "<b>Ana</b> wins"
+print(tagged)

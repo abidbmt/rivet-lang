@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2061 234 2072 0 2158 430 2162 0 2165 59 2177 12 2178 19 2179 20 2180 19 2181 21 2182 19 2183 22 2184 19 2185 23 2186 19 2187 12 2190 29 2191 30 2192 29 2193 31 2194 29 2195 32 2196 29 2197 12 2199 37 2200 44 2201 45 2202 44 2203 46 2204 44 2205 47 2206 44 2207 48 2208 44 2209 37 2211 53 2212 58 2213 59 2214 58 2215 60 2216 58 2217 53 2219 65 2220 70 2221 71 2222 70 2223 72 2224 70 2225 65 2227 78 2228 79 2230 81 2231 82 2234 85 2235 86 2238 89 2239 90 2242 93 2243 94 2246 97 2247 94 2249 101 2250 102 2251 103 2254 106 2255 107 2258 110 2259 111 2260 110 2262 114 2263 115 2264 116 2267 119 2268 116 2270 122 2271 123 2272 122 2274 136 2275 137 2276 138 2277 140 2278 138 2280 148 2281 149 2282 150 2283 151 2284 150 2286 234 2296 239 2308 242 2321 247 2343 249 2349 251 2354 253 2356 254 2358 255 2360 256 2363 258 2367 248 2369 263 2370 264 2371 265 2372 266 2373 267 2374 268 2375 269 2377 271 2378 272 2379 273 2380 272 2381 274 2382 272 2383 275 2384 272 2385 276 2386 272 2387 271 2389 284 2391 286 2392 287 2393 288 2394 290 2398 291 2400 292 2401 293 2402 294 2403 295 2404 296 2405 297 2406 291 2409 300 2411 301 2412 302 2413 303 2414 304 2415 305 2416 306 2417 307 2418 300 2421 310 2423 311 2424 312 2425 313 2426 314 2427 315 2428 316 2429 310 2433 290 2435 320 2436 321 2439 324 2440 325 2444 329 2445 330 2447 332 2449 333 2450 334 2451 335 2452 336 2453 337 2454 338 2455 332 2457 341 2458 342 2459 343 2460 344 2461 345 2462 346 2463 347 2464 348 2465 349 2467 351 2468 352 2477 341 2480 357 2481 358 2482 359 2483 360 2484 361 2485 362 2486 363 2487 364 2488 365 2489 366 2491 368 2492 369 2501 358 2502 372 2504 374 2505 375 2511 377 2512 378 2515 381 2516 382 2518 383 2520 385 2521 386 2522 387 2527 427 2529 436 2530 437 2537 438 2540 437 2542 441 2543 442 2546 441 2548 445 2549 446 2553 447 2556 448 2560 452 2561 454 2567 455 2573 456 2574 458 2579 459 2580 458 2582 461 2583 462 2584 461 2587 466 2588 467 2590 469 2595 471 2596 472 2599 475 2608 476 2609 477 2612 478 2615 481 2616 482 2617 483 2619 484 2623 453 2639 489 2640 490 2653 491 2654 493 2655 494 2656 495 2657 496 2658 497 2659 498 2660 499 2661 500 2662 501 2664 503 2665 504 2671 505 2673 506 2674 507 2675 508 2676 509 2677 510 2678 511 2679 505 2682 514 2684 515 2685 516 2686 517 2687 518 2688 519 2689 520 2690 514 2694 504 2697 493 2698 525 2703 527 2704 536 2708 538 2709 539 2712 542 2714 544 2715 545 2717 546 2737 552 2738 553 2742 555 2743 556 2745 557 2747 559 2750 560 2754 563 2755 565 2758 566 2761 567 2765 570 2769 575 2770 576 2772 578 2773 579 2774 580 2776 582 2777 583 2780 586 2781 587 2785 591 2804 730 2805 0", {"rules.rivet", 0, "rivet/note.rivet", 215, "keeper.rivet", 229, "look.rivet", 260, "meadow.rivet", 278, "lanterns.rivet", 407, "screen.rivet", 592, "main.rivet", 727}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 2103 234 2114 0 2200 430 2204 0 2207 59 2219 12 2220 19 2221 20 2222 19 2223 21 2224 19 2225 22 2226 19 2227 23 2228 19 2229 12 2232 29 2233 30 2234 29 2235 31 2236 29 2237 32 2238 29 2239 12 2241 37 2242 44 2243 45 2244 44 2245 46 2246 44 2247 47 2248 44 2249 48 2250 44 2251 37 2253 53 2254 58 2255 59 2256 58 2257 60 2258 58 2259 53 2261 65 2262 70 2263 71 2264 70 2265 72 2266 70 2267 65 2269 78 2270 79 2272 81 2273 82 2276 85 2277 86 2280 89 2281 90 2284 93 2285 94 2288 97 2289 94 2291 101 2292 102 2293 103 2296 106 2297 107 2300 110 2301 111 2302 110 2304 114 2305 115 2306 116 2309 119 2310 116 2312 122 2313 123 2314 122 2316 136 2317 137 2318 138 2319 140 2320 138 2322 148 2323 149 2324 150 2325 151 2326 150 2328 234 2338 239 2350 242 2363 247 2385 249 2391 251 2396 253 2398 254 2400 255 2402 256 2405 258 2409 248 2411 263 2412 264 2413 265 2414 266 2415 267 2416 268 2417 269 2419 271 2420 272 2421 273 2422 272 2423 274 2424 272 2425 275 2426 272 2427 276 2428 272 2429 271 2431 284 2433 286 2434 287 2435 288 2436 290 2440 291 2442 292 2443 293 2444 294 2445 295 2446 296 2447 297 2448 291 2451 300 2453 301 2454 302 2455 303 2456 304 2457 305 2458 306 2459 307 2460 300 2463 310 2465 311 2466 312 2467 313 2468 314 2469 315 2470 316 2471 310 2475 290 2477 320 2478 321 2481 324 2482 325 2486 329 2487 330 2489 332 2491 333 2492 334 2493 335 2494 336 2495 337 2496 338 2497 332 2499 341 2500 342 2501 343 2502 344 2503 345 2504 346 2505 347 2506 348 2507 349 2509 351 2510 352 2519 341 2522 357 2523 358 2524 359 2525 360 2526 361 2527 362 2528 363 2529 364 2530 365 2531 366 2533 368 2534 369 2543 358 2544 372 2546 374 2547 375 2553 377 2554 378 2557 381 2558 382 2560 383 2562 385 2563 386 2564 387 2569 427 2571 436 2572 437 2579 438 2582 437 2584 441 2585 442 2588 441 2590 445 2591 446 2595 447 2598 448 2602 452 2603 454 2609 455 2615 456 2616 458 2621 459 2622 458 2624 461 2625 462 2626 461 2629 466 2630 467 2632 469 2637 471 2638 472 2641 475 2650 476 2651 477 2654 478 2657 481 2658 482 2659 483 2661 484 2665 453 2681 489 2682 490 2695 491 2696 493 2697 494 2698 495 2699 496 2700 497 2701 498 2702 499 2703 500 2704 501 2706 503 2707 504 2713 505 2715 506 2716 507 2717 508 2718 509 2719 510 2720 511 2721 505 2724 514 2726 515 2727 516 2728 517 2729 518 2730 519 2731 520 2732 514 2736 504 2739 493 2740 525 2745 527 2746 536 2750 538 2751 539 2754 542 2756 544 2757 545 2759 546 2779 552 2780 553 2784 555 2785 556 2787 557 2789 559 2792 560 2796 563 2797 565 2800 566 2803 567 2807 570 2811 575 2812 576 2814 578 2815 579 2816 580 2818 582 2819 583 2822 586 2823 587 2827 591 2846 730 2847 0", {"rules.rivet", 0, "rivet/note.rivet", 215, "keeper.rivet", 229, "look.rivet", 260, "meadow.rivet", 278, "lanterns.rivet", 407, "screen.rivet", 592, "main.rivet", 727}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -241,6 +241,12 @@ do
 			end
 		end
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_err = table.freeze({})
@@ -1629,6 +1635,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1639,7 +1657,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = open(saved.name)
 			stores[saved] = s
 		end
 
@@ -1650,10 +1668,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -1921,7 +1963,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
@@ -2357,10 +2399,10 @@ local function pick_hue(player, rivet_b)
 		rivet_dirty(Keeper, keeper)
 		keeper.hue = hue
 		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, if price > 0 then rivet_show_Hue(hue) .. " lanterns are yours" else "Your next lantern is " .. rivet_show_Hue(hue))
+		remote_tell:FireClient(player, if price > 0 then `{rivet_rich(rivet_show_Hue(hue))} lanterns are yours` else `Your next lantern is {rivet_rich(rivet_show_Hue(hue))}`)
 	else
 		local e = _6[2]
-		remote_tell:FireClient(player, BuyError_why(e, hue))
+		remote_tell:FireClient(player, rivet_rich(BuyError_why(e, hue)))
 	end
 end
 
@@ -2579,7 +2621,7 @@ local function release(player, text: string)
 		_19 = wish
 	else
 		local e = _20[2]
-		remote_tell:FireClient(player, WishError_why(e))
+		remote_tell:FireClient(player, rivet_rich(WishError_why(e)))
 		return
 	end
 
@@ -2751,18 +2793,18 @@ function light(lantern: {any}, by)
 			rivet_dirty(Keeper, giver)
 		end
 
-		remote_tell:FireClient(by, `You lit {lantern.owner.DisplayName}'s lantern: +{2} sparks`)
+		remote_tell:FireClient(by, `You lit {rivet_rich(lantern.owner.DisplayName)}'s lantern: +{2} sparks`)
 		local owner: {any}? = Keeper.saves[lantern.owner]
 
 		if owner ~= nil then
 			owner.lit += 1
 			rivet_show(rivet_shows[4])
 			rivet_dirty(Keeper, owner)
-			remote_tell:FireClient(lantern.owner, by.DisplayName .. " lit your lantern")
+			remote_tell:FireClient(lantern.owner, `{rivet_rich(by.DisplayName)} lit your lantern`)
 		end
 	else
 		local e = _27[2]
-		remote_tell:FireClient(by, LightError_why(e))
+		remote_tell:FireClient(by, rivet_rich(LightError_why(e)))
 	end
 end
 

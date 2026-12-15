@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1711 2 1720 0 1722 118 1732 2 1742 3 1754 8 1767 11 1768 12 1769 13 1770 14 1771 15 1772 16 1773 17 1774 18 1775 19 1776 20 1778 23 1779 24 1780 23 1782 34 1783 40 1784 41 1785 40 1786 42 1787 40 1788 43 1789 40 1790 34 1793 48 1794 49 1795 48 1796 50 1797 48 1798 51 1799 48 1800 34 1803 57 1804 58 1805 57 1806 59 1807 57 1808 60 1809 57 1810 34 1812 66 1813 73 1817 74 1818 73 1820 75 1821 73 1822 76 1823 73 1824 77 1825 73 1826 66 1829 82 1833 83 1834 82 1836 84 1837 82 1838 85 1839 82 1840 86 1841 82 1842 66 1844 105 1845 106 1847 108 1848 109 1851 112 1852 109 1854 116 1855 117 1859 118 1862 121 1863 122 1866 123 1868 124 1873 129 1876 130 1877 131 1881 135 1883 137 1884 138 1887 141 1888 138 1890 146 1891 147 1892 149 1895 150 1899 151 1902 152 1907 157 1908 152 1910 161 1911 162 1912 163 1913 162 1914 164 1915 162 1916 165 1917 162 1918 166 1919 162 1920 161 1922 170 1923 171 1924 172 1925 171 1926 173 1927 171 1928 174 1929 171 1930 175 1931 171 1932 170 1934 179 1935 180 1936 179 1938 233 1939 234 1940 233 1942 238 1943 239 1944 238 1946 242 1947 243 1948 245 1952 246 1954 247 1955 248 1956 249 1957 250 1958 251 1959 252 1960 253 1961 246 1964 256 1966 257 1967 258 1968 259 1969 260 1970 261 1971 262 1972 256 1975 265 1977 266 1978 267 1979 268 1980 269 1981 270 1982 271 1983 265 1986 274 1988 275 1989 276 1990 277 1991 278 1992 279 1993 280 1994 274 1998 245 2000 284 2001 285 2002 286 2003 287 2006 290 2008 291 2009 292 2010 293 2011 294 2012 295 2013 296 2014 297 2015 298 2016 290 2019 302 2020 303 2022 304 2023 305 2024 306 2025 307 2026 308 2027 309 2028 310 2029 303 2032 314 2033 315 2034 316 2035 315 2036 317 2037 315 2038 318 2039 315 2040 314 2042 323 2043 324 2044 326 2046 327 2047 328 2048 329 2049 330 2050 331 2051 332 2052 333 2053 334 2055 335 2056 336 2062 337 2064 338 2065 339 2066 340 2067 341 2068 342 2069 343 2070 344 2071 337 2075 336 2078 327 2079 349 2080 352 2082 354 2084 355 2086 356 2087 357 2091 326 2092 361 2093 326 2095 364 2096 365 2097 366 2098 367 2099 368 2100 369 2101 370 2102 371 2103 372 2104 373 2105 366 2106 365 2108 377 2112 379 2113 380 2114 382 2115 389 2119 392 2120 393 2121 395 2122 402 2126 411 2127 412 2129 415 2130 416 2132 417 2142 433 2144 446 2145 447 2146 448 2147 449 2149 453 2271 455 2277 457 2278 458 2279 459 2282 462 2295 463 2296 464 2299 467 2300 468 2301 469 2304 472 2309 474 2312 475 2313 476 2314 477 2315 479 2316 487 2319 489 2323 454 2326 493 2327 494 2328 495 2334 496 2337 497 2340 499 2341 500 2346 503 2349 506 2350 507 2351 508 2352 507 2353 509 2354 507 2355 510 2356 507 2357 511 2358 507 2359 506 2361 516 2362 517 2363 518 2366 521 2367 522 2368 523 2371 526 2373 527 2375 529 2376 530 2377 531 2378 532 2383 537 2384 538 2401 537 2403 542 2404 543 2405 544 2406 545 2407 546 2408 548 2410 550 2411 551 2413 552 2416 555 2417 556 2420 559 2421 560 2422 561 2424 563 2425 564 2426 565 2429 568 2431 575 2434 578 2436 580 2437 581 2438 582 2442 586 2444 587 2446 589 2447 590 2450 593 2455 600 2456 601 2457 600 2459 648 2460 649 2461 648 2463 658 2464 659 2465 660 2466 661 2469 662 2472 665 2475 662 2477 670 2478 671 2479 672 2482 671 2484 676 2485 677 2486 676 2488 924 2489 925 2490 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 211, "water.rivet", 225, "race.rivet", 420, "rivet/time.rivet", 646, "screen.rivet", 678, "main.rivet", 920}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1753 2 1762 0 1764 118 1774 2 1784 3 1796 8 1809 11 1810 12 1811 13 1812 14 1813 15 1814 16 1815 17 1816 18 1817 19 1818 20 1820 23 1821 24 1822 23 1824 34 1825 40 1826 41 1827 40 1828 42 1829 40 1830 43 1831 40 1832 34 1835 48 1836 49 1837 48 1838 50 1839 48 1840 51 1841 48 1842 34 1845 57 1846 58 1847 57 1848 59 1849 57 1850 60 1851 57 1852 34 1854 66 1855 73 1859 74 1860 73 1862 75 1863 73 1864 76 1865 73 1866 77 1867 73 1868 66 1871 82 1875 83 1876 82 1878 84 1879 82 1880 85 1881 82 1882 86 1883 82 1884 66 1886 105 1887 106 1889 108 1890 109 1893 112 1894 109 1896 116 1897 117 1901 118 1904 121 1905 122 1908 123 1910 124 1915 129 1918 130 1919 131 1923 135 1925 137 1926 138 1929 141 1930 138 1932 146 1933 147 1934 149 1937 150 1941 151 1944 152 1949 157 1950 152 1952 161 1953 162 1954 163 1955 162 1956 164 1957 162 1958 165 1959 162 1960 166 1961 162 1962 161 1964 170 1965 171 1966 172 1967 171 1968 173 1969 171 1970 174 1971 171 1972 175 1973 171 1974 170 1976 179 1977 180 1978 179 1980 233 1981 234 1982 233 1984 238 1985 239 1986 238 1988 242 1989 243 1990 245 1994 246 1996 247 1997 248 1998 249 1999 250 2000 251 2001 252 2002 253 2003 246 2006 256 2008 257 2009 258 2010 259 2011 260 2012 261 2013 262 2014 256 2017 265 2019 266 2020 267 2021 268 2022 269 2023 270 2024 271 2025 265 2028 274 2030 275 2031 276 2032 277 2033 278 2034 279 2035 280 2036 274 2040 245 2042 284 2043 285 2044 286 2045 287 2048 290 2050 291 2051 292 2052 293 2053 294 2054 295 2055 296 2056 297 2057 298 2058 290 2061 302 2062 303 2064 304 2065 305 2066 306 2067 307 2068 308 2069 309 2070 310 2071 303 2074 314 2075 315 2076 316 2077 315 2078 317 2079 315 2080 318 2081 315 2082 314 2084 323 2085 324 2086 326 2088 327 2089 328 2090 329 2091 330 2092 331 2093 332 2094 333 2095 334 2097 335 2098 336 2104 337 2106 338 2107 339 2108 340 2109 341 2110 342 2111 343 2112 344 2113 337 2117 336 2120 327 2121 349 2122 352 2124 354 2126 355 2128 356 2129 357 2133 326 2134 361 2135 326 2137 364 2138 365 2139 366 2140 367 2141 368 2142 369 2143 370 2144 371 2145 372 2146 373 2147 366 2148 365 2150 377 2154 379 2155 380 2156 382 2157 389 2161 392 2162 393 2163 395 2164 402 2168 411 2169 412 2171 415 2172 416 2174 417 2184 433 2186 446 2187 447 2188 448 2189 449 2191 453 2313 455 2319 457 2320 458 2321 459 2324 462 2337 463 2338 464 2341 467 2342 468 2343 469 2346 472 2351 474 2354 475 2355 476 2356 477 2357 479 2358 487 2361 489 2365 454 2368 493 2369 494 2370 495 2376 496 2379 497 2382 499 2383 500 2388 503 2391 506 2392 507 2393 508 2394 507 2395 509 2396 507 2397 510 2398 507 2399 511 2400 507 2401 506 2403 516 2404 517 2405 518 2408 521 2409 522 2410 523 2413 526 2415 527 2417 529 2418 530 2419 531 2420 532 2425 537 2426 538 2443 537 2445 542 2446 543 2447 544 2448 545 2449 546 2450 548 2452 550 2453 551 2455 552 2458 555 2459 556 2462 559 2463 560 2464 561 2466 563 2467 564 2468 565 2471 568 2473 575 2476 578 2478 580 2479 581 2480 582 2484 586 2486 587 2488 589 2489 590 2492 593 2497 600 2498 601 2499 600 2501 648 2502 649 2503 648 2505 658 2506 659 2507 660 2508 661 2511 662 2514 665 2517 662 2519 670 2520 671 2521 672 2524 671 2526 676 2527 677 2528 676 2530 924 2531 925 2532 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 211, "water.rivet", 225, "race.rivet", 420, "rivet/time.rivet", 646, "screen.rivet", 678, "main.rivet", 920}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -243,6 +243,12 @@ end
 
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_err = table.freeze({})
@@ -1279,6 +1285,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1289,7 +1307,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = open(saved.name)
 			stores[saved] = s
 		end
 
@@ -1300,10 +1318,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -1571,7 +1613,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
@@ -2292,7 +2334,7 @@ local function launch(player, rivet_b)
 	local entry: {any}? = _21
 
 	if entry ~= nil then
-		remote_tell:FireClient(player, entry.name .. " is already at the dock")
+		remote_tell:FireClient(player, `{rivet_rich(entry.name)} is already at the dock`)
 		return
 	end
 
@@ -2313,10 +2355,10 @@ local function launch(player, rivet_b)
 		local name: string = design.name or player.Name .. "'s " .. rivet_show_Hull(design.hull)
 		local boat_ = build_boat(design, name, lane)
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
-		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
+		remote_tell:FireClient(player, `{rivet_rich(name)} waits in lane {lane}, for {price} coins`)
 	else
 		local why = _22[2]
-		remote_tell:FireClient(player, why)
+		remote_tell:FireClient(player, rivet_rich(why))
 	end
 end
 
@@ -2343,7 +2385,7 @@ local function arrive(entry: {any})
 		rivet_dirty(Captain, captain)
 	end
 
-	remote_tell:FireClient(entry.player, `{entry.name} came in {place_name(entry.place)}: +{won} coins`)
+	remote_tell:FireClient(entry.player, `{rivet_rich(entry.name)} came in {rivet_rich(place_name(entry.place))}: +{won} coins`)
 end
 
 function place_name(place: number)
@@ -2435,7 +2477,7 @@ local function run_races()
 
 			for _, entry: {any} in entries do
 				if entry.place == 0 then
-					remote_tell:FireClient(entry.player, `{entry.name} did not finish in {60} seconds`)
+					remote_tell:FireClient(entry.player, `{rivet_rich(entry.name)} did not finish in {60} seconds`)
 				end
 			end
 

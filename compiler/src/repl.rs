@@ -379,7 +379,7 @@ fn describe(
     match types.get(ty).clone() {
         Ty::Int => "\"int\"".into(),
         Ty::Number => "\"number\"".into(),
-        Ty::String => "\"string\"".into(),
+        Ty::String | Ty::Rich => "\"string\"".into(),
         Ty::Bool => "\"bool\"".into(),
         Ty::Nil => "\"nil\"".into(),
         Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => "\"instance\"".into(),

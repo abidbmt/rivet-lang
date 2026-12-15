@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2365 695 2374 0 2460 334 2468 0 2565 15 2568 17 2569 18 2580 17 2582 22 2583 23 2585 25 2586 26 2592 28 2608 29 2612 33 2613 29 2615 36 2616 37 2637 71 2638 72 2640 81 2641 82 2642 83 2645 86 2648 87 2649 86 2650 88 2651 86 2652 89 2653 86 2654 90 2655 86 2656 83 2658 95 2659 96 2660 97 2661 96 2663 102 2664 103 2665 104 2666 103 2668 109 2669 110 2670 111 2673 114 2674 116 2675 114 2677 124 2678 125 2679 124 2681 129 2682 130 2683 129 2685 172 2686 173 2687 174 2689 176 2690 177 2691 178 2692 179 2695 182 2698 186 2699 187 2700 188 2704 202 2707 204 2708 205 2712 206 2713 205 2714 207 2715 205 2716 204 2718 212 2719 213 2725 214 2728 217 2729 218 2733 221 2734 222 2735 223 2738 225 2739 226 2740 227 2741 228 2745 231 2746 232 2750 236 2751 237 2752 238 2755 240 2756 241 2761 245 2762 246 2763 247 2764 248 2765 249 2766 250 2767 251 2768 252 2773 338 2774 339 2780 340 2786 341 2792 343 2793 344 2796 347 2798 349 2799 350 2802 353 2804 354 2806 355 2808 356 2809 357 2812 361 2813 362 2819 363 2825 365 2826 366 2829 369 2831 370 2832 371 2833 372 2835 374 2836 375 2840 421 2841 422 2842 423 2843 424 2844 425 2845 426 2846 427 2847 428 2848 429 2849 430 2850 431 2851 432 2852 440 2854 447 2856 451 2857 452 2863 453 2864 454 2866 456 2869 457 2871 458 2872 459 2873 460 2874 461 2875 462 2876 463 2877 457 2880 466 2882 467 2883 468 2884 469 2885 470 2886 471 2887 472 2888 473 2889 466 2892 476 2894 477 2895 478 2896 479 2897 480 2898 481 2899 482 2900 483 2901 476 2904 486 2907 487 2909 488 2910 489 2911 490 2912 491 2913 492 2914 493 2915 494 2916 487 2919 497 2920 498 2921 499 2922 500 2923 501 2924 502 2925 503 2926 504 2927 497 2929 507 2931 508 2932 509 2933 510 2934 511 2935 512 2936 513 2937 507 2940 516 2941 517 2942 518 2943 519 2944 520 2945 521 2946 522 2947 516 2948 525 2949 526 2950 486 2951 456 2952 530 2956 532 2957 533 2958 534 2960 535 2961 536 2962 537 2963 538 2964 539 2965 540 2966 541 2967 534 2971 546 2972 534 2974 550 2975 551 2982 552 2985 555 2986 556 2987 555 2989 565 2990 566 2991 567 2992 568 2995 569 2998 572 3001 569 3003 577 3004 578 3005 579 3008 578 3010 583 3011 584 3012 583 3014 695 3015 704 3018 705 3019 704 3020 707 3021 704 3022 695 3034 696 3046 702 3059 712 3060 713 3066 714 3070 716 3071 717 3074 718 3076 720 3080 725 3081 727 3087 729 3090 730 3091 731 3095 735 3098 736 3100 737 3103 726 3114 941 3115 942 3116 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2407 695 2416 0 2502 334 2510 0 2607 15 2610 17 2611 18 2622 17 2624 22 2625 23 2627 25 2628 26 2634 28 2650 29 2654 33 2655 29 2657 36 2658 37 2679 71 2680 72 2682 81 2683 82 2684 83 2687 86 2690 87 2691 86 2692 88 2693 86 2694 89 2695 86 2696 90 2697 86 2698 83 2700 95 2701 96 2702 97 2703 96 2705 102 2706 103 2707 104 2708 103 2710 109 2711 110 2712 111 2715 114 2716 116 2717 114 2719 124 2720 125 2721 124 2723 129 2724 130 2725 129 2727 172 2728 173 2729 174 2731 176 2732 177 2733 178 2734 179 2737 182 2740 186 2741 187 2742 188 2746 202 2749 204 2750 205 2754 206 2755 205 2756 207 2757 205 2758 204 2760 212 2761 213 2767 214 2770 217 2771 218 2775 221 2776 222 2777 223 2780 225 2781 226 2782 227 2783 228 2787 231 2788 232 2792 236 2793 237 2794 238 2797 240 2798 241 2803 245 2804 246 2805 247 2806 248 2807 249 2808 250 2809 251 2810 252 2815 338 2816 339 2822 340 2828 341 2834 343 2835 344 2838 347 2840 349 2841 350 2844 353 2846 354 2848 355 2850 356 2851 357 2854 361 2855 362 2861 363 2867 365 2868 366 2871 369 2873 370 2874 371 2875 372 2877 374 2878 375 2882 421 2883 422 2884 423 2885 424 2886 425 2887 426 2888 427 2889 428 2890 429 2891 430 2892 431 2893 432 2894 440 2896 447 2898 451 2899 452 2905 453 2906 454 2908 456 2911 457 2913 458 2914 459 2915 460 2916 461 2917 462 2918 463 2919 457 2922 466 2924 467 2925 468 2926 469 2927 470 2928 471 2929 472 2930 473 2931 466 2934 476 2936 477 2937 478 2938 479 2939 480 2940 481 2941 482 2942 483 2943 476 2946 486 2949 487 2951 488 2952 489 2953 490 2954 491 2955 492 2956 493 2957 494 2958 487 2961 497 2962 498 2963 499 2964 500 2965 501 2966 502 2967 503 2968 504 2969 497 2971 507 2973 508 2974 509 2975 510 2976 511 2977 512 2978 513 2979 507 2982 516 2983 517 2984 518 2985 519 2986 520 2987 521 2988 522 2989 516 2990 525 2991 526 2992 486 2993 456 2994 530 2998 532 2999 533 3000 534 3002 535 3003 536 3004 537 3005 538 3006 539 3007 540 3008 541 3009 534 3013 546 3014 534 3016 550 3017 551 3024 552 3027 555 3028 556 3029 555 3031 565 3032 566 3033 567 3034 568 3037 569 3040 572 3043 569 3045 577 3046 578 3047 579 3050 578 3052 583 3053 584 3054 583 3056 695 3057 704 3060 705 3061 704 3062 707 3063 704 3064 695 3076 696 3088 702 3101 712 3102 713 3108 714 3112 716 3113 717 3116 718 3118 720 3122 725 3123 727 3129 729 3132 730 3133 731 3137 735 3140 736 3142 737 3145 726 3156 941 3157 942 3158 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -245,6 +245,12 @@ end
 
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -1933,6 +1939,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return false, err
 	end
 
+	-- In Studio every store is opened under the scope "studio", so a
+	-- playtest never loads, locks or writes a live player's save.
+	local studio = game:GetService("RunService"):IsStudio()
+
+	local function open(name: string): DataStore
+		if studio then
+			return DataStoreService:GetDataStore(name, "studio")
+		end
+
+		return DataStoreService:GetDataStore(name)
+	end
+
 	local stores = {}
 
 	local function store(saved)
@@ -1943,7 +1961,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = open(saved.name)
 			stores[saved] = s
 		end
 
@@ -1954,10 +1972,34 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = DataStoreService:GetDataStore("RivetTrades")
+			trades = open("RivetTrades")
 		end
 
 		return trades
+	end
+
+	-- Studio without access to data stores says so once, not for each save
+	-- of each player.
+	local told = false
+
+	local function not_loaded(saved, player, err)
+		local text = tostring(err)
+
+		if studio and (string.find(text, "403", 1, true) or string.find(text, "publish", 1, true)) then
+			if not told then
+				told = true
+
+				if string.find(text, "publish", 1, true) then
+					warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				else
+					warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				end
+			end
+
+			return
+		end
+
+		warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
 	end
 
 	local function wrote(_: number) end
@@ -2225,7 +2267,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		elseif player.Parent ~= nil then
-			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+			not_loaded(saved, player, err)
 		end
 
 		if player.Parent == nil then
@@ -3071,9 +3113,9 @@ rivet_event_on(rang, "`on` at keeper.rivet:25", function(player, took: number)
 		keeper.best = took
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, "Your fastest yet: " .. clock(took, 2))
+		remote_tell:FireClient(player, `Your fastest yet: {rivet_rich(clock(took, 2))}`)
 	else
-		remote_tell:FireClient(player, "Rung in " .. clock(took, 2))
+		remote_tell:FireClient(player, `Rung in {rivet_rich(clock(took, 2))}`)
 	end
 end)
 

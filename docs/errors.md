@@ -10,6 +10,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`order`](#order-a-name-used-before-the-line-that-makes-it) | a name used before the line that makes it |
 | [`wrong-type`](#wrong-type-a-value-of-one-type-where-another-is-wanted) | a value of one type where another is wanted |
 | [`numbers`](#numbers-an-int-that-would-get-a-fraction) | an int that would get a fraction |
+| [`same`](#same--with-a-list-map-set-or-struct-just-made-which-is-never-the-same-one) | `==` with a list, map, set or struct just made, which is never the same one |
 | [`read-only`](#read-only-a-let-or-a-property-roblox-only-lets-you-read-set) | a `let`, or a property Roblox only lets you read, set |
 | [`needs-type`](#needs-type-a-value-whose-type-rivet-cant-tell) | a value whose type Rivet can't tell |
 | [`maybe-nil`](#maybe-nil-a-value-that-may-be-nil-used-as-if-it-cant-be) | a value that may be nil, used as if it can't be |
@@ -35,6 +36,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`input`](#input-input-structs-and-their-keys) | input structs and their keys |
 | [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
+| [`rich`](#rich-rich-texts-tags-and-a-rich-where-a-string-goes) | rich text's tags, and a `Rich` where a string goes |
 | [`test`](#test-tests-and-benches) | tests and benches |
 | [`plugin`](#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin) | a Studio plugin's names used in a game, or a game's in a plugin |
 | [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
@@ -271,6 +273,39 @@ main.rivet:2:1: error[numbers]: `score` is an int, and this change makes it a nu
 ```
 
 A name holds the type of the value it starts with, and `0` is an `int`. Start it at `0.0`, or write its type, `var score: number = 0`.
+
+## `same`: `==` with a list, map, set or struct just made, which is never the same one
+
+```rivet,fails
+let carried: [string: string] = [:]
+print(carried == [:])
+```
+
+```text
+main.rivet:2:7: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
+  2 | print(carried == [:])
+    |       ^^^^^^^^^^^^^^
+   help: to ask whether it is empty: `carried.len() == 0`
+```
+
+```rivet,fails
+struct Spot {
+    x: int
+    y: int
+}
+
+let start = Spot(x: 1, y: 2)
+print(start == Spot(x: 1, y: 2))
+```
+
+```text
+main.rivet:7:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
+  7 | print(start == Spot(x: 1, y: 2))
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: to compare the fields: `start.x == 1 and start.y == 2`
+```
+
+`==` asks whether two are the same value. A number, string, bool, enum case, Vector3 or value struct is the same as another that holds the same. A list, map, set or struct is the same only as itself, as a table is in Luau, so one just made (`[:]`, `[1, 2]`, `Set([])`, `Spot(...)`, `copy()`, `filter`, `map` or `list[a..b]`) is never `==` to another, and `!=` is always true. `contains` and a set's `has` ask `==` too. Ask what you mean: whether it is empty, `carried.len() == 0`, or its items, entries or fields, which the help writes out when they are few. A struct compared by what it holds is a `value struct`.
 
 ## `read-only`: a `let`, or a property Roblox only lets you read, set
 
@@ -1050,6 +1085,24 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+## `rich`: rich text's tags, and a `Rich` where a string goes
+
+```rivet,fails
+fn won(name: string) -> Rich {
+    "<b>{name}</b> won <font color='gold'>the crown</font>"
+}
+
+print(won("Ana"))
+```
+
+```text
+main.rivet:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
+  2 |     "<b>{name}</b> won <font color='gold'>the crown</font>"
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+A `Rich` is read as Rivet compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
+
 ## `test`: tests and benches
 
 ```rivet,fails
@@ -1171,6 +1224,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
+| `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
 
 ```rivet,warns
 fn struck(target: Model, power: int) {

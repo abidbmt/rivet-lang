@@ -1,0 +1,57 @@
+use rules.{Bird, FEED_LINES, BOARD_ROWS, odds, income}
+use look.{bird_colour}
+use rivet.text.{grouped}
+
+-- What a player keeps between visits: their coins, the eggs in their basket, their birds, and
+-- what they bought.
+pub saved struct Flock {
+    @leaderboard
+    coins: int = 0
+
+    eggs: int = 0
+    birds: [Bird: int] = [:]
+    basket: int = 0
+    warmth: int = 0
+}
+
+-- A row of the board every screen shows.
+pub struct Row {
+    name: string
+    coins: int
+}
+
+-- The rare hatches everyone hears of, newest last, and the richest flocks.
+pub synced var feed: [Rich] = []
+pub synced var board: [Row] = []
+
+-- The line the feed shows for a rare hatch.
+pub fn hatch_line(player: Player, bird: Bird, warmth: int) -> Rich {
+    "<b>{player.DisplayName}</b> hatched <font color={bird_colour(bird)}>{bird.one()}</font>, 1 in {grouped(odds(bird, warmth))}"
+}
+
+pub fn tell_all(line: Rich) {
+    feed.push(line)
+
+    if feed.len() > FEED_LINES {
+        feed.remove(1)
+    }
+}
+
+-- Each second a flock's birds lay their coins, and the board is sorted again.
+on Players.entered |player, stay| {
+    every(1) until stay {
+        let flock = Flock.of(player) ?? return
+        flock.coins += income(flock.birds)
+    }
+}
+
+every(1) {
+    var rows = Players.playing.map(|p| Row(name: p.DisplayName, coins: Flock.of(p)?.coins ?? 0))
+    rows.sort(|a, b| a.coins > b.coins)
+
+    while rows.len() > BOARD_ROWS {
+        rows.pop()
+    }
+
+    board = rows
+}
