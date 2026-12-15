@@ -6,7 +6,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 184 2 185 3 186 4 187 5 191 9 192 10 195 11 197 13 198 14 201 17 202 18 205 21 206 22 207 23 208 24 212 28 213 29 214 30 217 33 218 34 219 35 223 39 224 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 205 2 206 3 207 4 208 5 212 9 213 10 216 11 218 13 219 14 222 17 223 18 226 21 227 22 230 25 231 26 232 27 235 30 236 31 237 32 241 36 242 0", {"lifetimes.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -148,6 +148,27 @@ do
 	end
 end
 
+local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+
+	return function()
+		local start, n = os.clock(), 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end
+end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
 
 local function rivet_until<T>(item: T, owner: Instance): T
@@ -202,19 +223,16 @@ local function round(number: number)
 		print("too late")
 	end, true)), arena)
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at lifetimes.rivet:21", @native function()
-		while true do
-			task.wait(0.5)
-			print("ticking")
-		end
-	end)), arena))
+	task.spawn(rivet_until(coroutine.create(rivet_every(0.5, rivet_thread("`every` at lifetimes.rivet:21", function()
+		print("ticking")
+	end, true))), arena))
 
 	countdown(3)
 	arena:Destroy()
 	print(`round {number} took {frames} frames`)
 end
 
-task.spawn(rivet_thread("`spawn` at lifetimes.rivet:33", @native function()
+task.spawn(rivet_thread("`spawn` at lifetimes.rivet:30", @native function()
 	for n = 1, 2 do
 		round(n)
 	end

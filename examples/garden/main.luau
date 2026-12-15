@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1678 69 1689 0 1775 111 1779 0 1782 134 1792 22 1793 29 1794 30 1795 29 1796 31 1797 29 1798 32 1799 29 1800 22 1803 37 1804 38 1805 37 1806 39 1807 37 1808 40 1809 37 1810 22 1813 45 1814 46 1815 45 1816 47 1817 45 1818 48 1819 45 1820 22 1823 53 1824 54 1825 53 1826 55 1827 53 1828 56 1829 53 1830 22 1832 69 1842 75 1855 82 1857 83 1858 84 1859 85 1860 86 1861 87 1862 88 1863 89 1864 82 1866 92 1868 93 1869 94 1870 95 1871 96 1872 92 1874 99 1875 100 1876 101 1877 100 1879 115 1881 117 1882 118 1883 117 1885 123 1886 124 1892 125 1893 126 1894 127 1895 128 1896 129 1899 132 1900 133 1902 134 1907 135 1908 136 1909 137 1910 138 1911 139 1912 142 1913 143 1916 147 1917 149 1923 150 1936 151 1938 153 1939 154 1940 155 1943 158 1950 160 1951 161 1953 163 1954 164 1955 165 1958 168 1959 169 1960 170 1964 174 1965 175 1967 177 1968 178 1969 179 1972 182 1974 183 1975 184 1977 185 1980 148 1996 188 1997 189 2000 191 2001 192 2002 193 2005 196 2024 197 2030 198 2031 199 2032 200 2034 201 2038 204 2039 205 2046 209 2064 210 2070 211 2074 209 2077 214 2078 216 2084 217 2086 219 2089 220 2090 221 2093 224 2095 225 2101 215 2113 228 2114 230 2120 231 2133 232 2136 233 2139 229 2151 237 2152 238 2153 239 2155 241 2156 242 2162 243 2175 245 2176 246 2182 253 2183 254 2189 256 2190 257 2191 258 2194 261 2196 262 2213 263 2214 265 2215 266 2216 267 2217 268 2219 269 2224 270 2225 271 2226 272 2227 275 2228 276 2229 277 2231 279 2232 280 2233 281 2236 284 2237 285 2240 288 2243 289 2247 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1699 69 1710 0 1796 111 1800 0 1803 134 1813 22 1814 29 1815 30 1816 29 1817 31 1818 29 1819 32 1820 29 1821 22 1824 37 1825 38 1826 37 1827 39 1828 37 1829 40 1830 37 1831 22 1834 45 1835 46 1836 45 1837 47 1838 45 1839 48 1840 45 1841 22 1844 53 1845 54 1846 53 1847 55 1848 53 1849 56 1850 53 1851 22 1853 69 1863 75 1876 82 1878 83 1879 84 1880 85 1881 86 1882 87 1883 88 1884 89 1885 82 1887 92 1889 93 1890 94 1891 95 1892 96 1893 92 1895 99 1896 100 1897 101 1898 100 1900 115 1902 117 1903 118 1904 117 1906 123 1907 124 1913 125 1914 126 1915 127 1916 128 1917 129 1920 132 1921 133 1923 134 1928 135 1929 136 1930 137 1931 138 1932 139 1933 142 1934 143 1937 147 1938 149 1944 150 1957 151 1958 153 1961 154 1962 155 1965 158 1972 160 1973 161 1975 163 1976 164 1977 165 1980 168 1981 169 1982 170 1986 174 1987 175 1990 177 1991 178 1992 179 1995 182 1997 183 1998 184 2000 185 2003 148 2019 188 2020 189 2023 191 2024 192 2025 193 2028 196 2047 197 2054 198 2055 199 2056 200 2058 201 2062 204 2063 205 2070 209 2088 210 2094 211 2098 209 2101 214 2102 216 2108 217 2110 219 2113 220 2114 221 2117 224 2119 225 2125 215 2137 228 2138 230 2144 231 2157 232 2160 233 2163 229 2175 237 2176 238 2177 239 2183 240 2196 242 2197 243 2202 249 2203 250 2209 252 2210 253 2211 254 2214 257 2216 258 2233 259 2234 261 2235 262 2236 263 2237 264 2239 265 2244 266 2245 267 2246 268 2247 271 2248 272 2249 273 2251 275 2252 276 2253 277 2256 280 2257 281 2260 284 2263 285 2267 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -229,6 +229,27 @@ do
 
 				error(text, 0)
 			end
+		end
+	end
+end
+
+local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+
+	return function()
+		local start, n = os.clock(), 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
 		end
 	end
 end
@@ -1934,13 +1955,14 @@ end
 	end
 
 	local offset: vector = at - plot.center
+	local offset_X: number = offset.X
 
-	if math.abs(offset.X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
+	if math.abs(offset_X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
 		remote_tell:FireClient(player, "Click on your own plot")
 		return
 	end
 
-	local _7 = math.round(offset.X)
+	local _7 = math.round(offset_X)
 	if _7 * 0 ~= 0 then rivet_whole("math.round") end
 	local _8 = _7
 	local _9 = math.round(offset.Z)
@@ -1962,14 +1984,15 @@ end
 	end
 
 	local seed: number = garden.chosen
-	local have: number = garden.seeds[seed] or 0
+	local garden_seeds: {any} = garden.seeds
+	local have: number = garden_seeds[seed] or 0
 
 	if have == 0 then
 		remote_tell:FireClient(player, `No {rivet_show_Seed(seed)} seeds: press B to buy one for {Seed_price(seed)} coins`)
 		return
 	end
 
-	garden.seeds[seed] = have - 1
+	garden_seeds[seed] = have - 1
 	rivet_dirty(Garden, garden)
 	local plant: {any} = {seed = seed, spot = spot, planted = os.time()}
 	table.insert(garden.plants, plant)
@@ -2021,24 +2044,25 @@ rivet_said[1] = {"tap", false, "v"}
 	end
 
 	rivet_dirty(Garden, garden)
-	local part = plot.shown[plant]
+	local plot_shown: {any} = plot.shown
+	local part = plot_shown[plant]
 
 	if part == nil then
 		return
 	end
 
 	part:Destroy()
-	plot.shown[plant] = nil
-	garden.coins += Seed_worth(plant.seed)
+	plot_shown[plant] = nil
+	garden.coins += Seed_worth(plant_seed)
 	rivet_dirty(Garden, garden)
 	garden.harvested += 1
 	rivet_show(rivet_shows[6])
 	rivet_dirty(Garden, garden)
 
 	if math.random(1, 3) == 1 then
-		local garden_seeds: {any} = garden.seeds
+		local garden_seeds_: {any} = garden.seeds
 		local plant_seed_: number = plant.seed
-		garden_seeds[plant_seed_] = (garden_seeds[plant_seed_] or 0) + 1
+		garden_seeds_[plant_seed_] = (garden_seeds_[plant_seed_] or 0) + 1
 		rivet_dirty(Garden, garden)
 	end
 end
@@ -2090,11 +2114,11 @@ local function buy(player)
 		return
 	end
 
-	garden.coins -= cost
+	garden.coins = garden_coins - cost
 	rivet_dirty(Garden, garden)
-	local garden_seeds_: {any} = garden.seeds
+	local garden_seeds__: {any} = garden.seeds
 	local garden_chosen_: number = garden.chosen
-	garden_seeds_[garden_chosen_] = (garden_seeds_[garden_chosen_] or 0) + 1
+	garden_seeds__[garden_chosen_] = (garden_seeds__[garden_chosen_] or 0) + 1
 	rivet_dirty(Garden, garden)
 end
 
@@ -2148,38 +2172,34 @@ end, true, nil, 4))
 
 rivet_said[4] = {"paint", false}
 
-task.spawn(rivet_thread("`spawn` at main.rivet:223", @native function()
-	while true do
-		task.wait(1)
+task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:223", @native function()
+	for _, player in rivet_playing() do
+		local garden: {any} = Garden.saves[player]
 
-		for _, player in rivet_playing() do
-			local garden: {any} = Garden.saves[player]
+		if garden == nil then
+			continue
+		end
 
-			if garden == nil then
-				continue
-			end
+		local plot: {any}
+		local it__: {any}? = Gardener.of[player]
 
-			local plot: {any}
-			local it__: {any}? = Gardener.of[player]
+		if it__ ~= nil then
+			plot = it__.plot
+		else
+			plot = nil
+		end
 
-			if it__ ~= nil then
-				plot = it__.plot
-			else
-				plot = nil
-			end
+		if plot == nil then
+			continue
+		end
 
-			if plot == nil then
-				continue
-			end
-
-			for _, plant: {any} in garden.plants do
-				draw(plot, plant)
-			end
+		for _, plant: {any} in garden.plants do
+			draw(plot, plant)
 		end
 	end
-end))
+end, true)))
 
-Garden.loaded:Connect(rivet_thread("`on` at main.rivet:239", @native function(player, garden: {any})
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:235", @native function(player, garden: {any})
 	local gardener: {any} = Gardener.of[player]
 
 	if gardener == nil then
@@ -2228,7 +2248,7 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:239", @native function(pl
 	gardener.plot = plot
 	local here = rivet_life(player)
 
-	here:Connect(rivet_thread("`on` at main.rivet:265", function()
+	here:Connect(rivet_thread("`on` at main.rivet:261", function()
 		ground:Destroy()
 		table.insert(free, slot)
 	end, true))

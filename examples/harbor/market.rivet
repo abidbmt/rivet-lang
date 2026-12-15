@@ -69,20 +69,13 @@ pub server remote fn sell(player: Player) {
     angler.bucket.clear()
 }
 
-pub fn open_market() {
+-- The market sets its prices at once and moves them every few seconds; every so often the chest is shared out.
+move_market()
+
+every(MARKET_EVERY) {
     move_market()
+}
 
-    spawn {
-        loop {
-            await task.wait(MARKET_EVERY)
-            move_market()
-        }
-    }
-
-    spawn {
-        loop {
-            await task.wait(SPLIT_EVERY)
-            share_chest()
-        }
-    }
+every(SPLIT_EVERY) {
+    share_chest()
 }

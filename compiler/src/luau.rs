@@ -1046,6 +1046,9 @@ fn write_with(
             .any(|s| matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].event));
         w.lines(&crate::runtime::threads(defer, w.heard_row, events));
     }
+    if uses_every(program, &body) {
+        w.lines(crate::runtime::EVERY);
+    }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
     }
@@ -2096,6 +2099,22 @@ fn uses_defer(p: &Program, body: &Block) -> bool {
     blocks
         .iter()
         .any(|b| b.stmts.iter().any(|s| matches!(s, TStmt::Defer { .. })))
+}
+
+/// Whether a side's code says `every` anywhere, in its top level or a
+/// function it declares.
+fn uses_every(p: &Program, body: &Block) -> bool {
+    let mut blocks = crate::effects::blocks_within(p, body);
+    for s in &body.stmts {
+        if let TStmt::Fn { f, .. } = s {
+            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
+        }
+    }
+    blocks.iter().any(|b| {
+        b.stmts
+            .iter()
+            .any(|s| matches!(s, TStmt::After { every: true, .. }))
+    })
 }
 
 /// Whether a block writes a list's place, `list[i] = v`.
@@ -6274,6 +6293,42 @@ impl Writer<'_> {
                 };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
+            }
+            // A thread that keeps the schedule (`runtime::EVERY`), each turn
+            // through `rivet_thread`, as an `on` block's run is; tied to its
+            // owner as a `spawn` block's thread is, before it starts.
+            TStmt::After {
+                delay,
+                until,
+                body,
+                every: true,
+                ..
+            } => {
+                let mut vs =
+                    self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
+                let owner = until.map(|u| (vs.pop().unwrap(), self.tie(u)));
+                let d = vs.pop().unwrap();
+                let started = self.started("`every`");
+                let native = self.native_head(body, false);
+                self.name_thread("`every`");
+                let turn = format!(
+                    "rivet_every({}, rivet_thread({started}, {native}function()",
+                    d.text
+                );
+                match &owner {
+                    Some((_, tie)) => {
+                        self.line(&format!("task.spawn({tie}(coroutine.create({turn}"))
+                    }
+                    None => self.line(&format!("task.spawn({turn}")),
+                }
+                self.indent += 1;
+                self.fn_block(body, &Tail::Discard);
+                self.indent -= 1;
+                let timed = if self.can_wait(body) { "" } else { ", true" };
+                match owner {
+                    Some((o, _)) => self.line(&format!("end{timed}))), {}))", o.text)),
+                    None => self.line(&format!("end{timed})))")),
+                }
             }
             TStmt::After {
                 delay, until, body, ..

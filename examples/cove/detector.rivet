@@ -60,36 +60,30 @@ on Players.PlayerAdded |player| {
     }
 }
 
--- Five times a second, everyone holding a detector hears how near the nearest find is.
-pub fn listen() {
-    spawn {
-        loop {
-            await task.wait(0.2)
-
-            for player in Players.playing {
-                let comber = Comber.of(player) ?? continue
-                let digger = Digger.of(player) ?? continue
-                let character = player.Character ?? continue
-
-                let now = if character.FindFirstChild("Detector") != nil {
-                    beeps(nearest(character.HumanoidRootPart.Position), comber.level)
-                } else {
-                    0
-                }
-
-                if now != digger.heard {
-                    digger.heard = now
-                    beep(player, now)
-                }
-            }
-        }
-    }
-}
-
 pub client var rate = 0
 
 client remote fn beep(now: int) {
     rate = now
+}
+
+-- Five times a second, everyone holding a detector hears how near the nearest find is.
+every(0.2) {
+    for player in Players.playing {
+        let comber = Comber.of(player) ?? continue
+        let digger = Digger.of(player) ?? continue
+        let character = player.Character ?? continue
+
+        let now = if character.FindFirstChild("Detector") != nil {
+            beeps(nearest(character.HumanoidRootPart.Position), comber.level)
+        } else {
+            0
+        }
+
+        if now != digger.heard {
+            digger.heard = now
+            beep(player, now)
+        }
+    }
 }
 
 -- The detector in this player's hands, when they hold it.

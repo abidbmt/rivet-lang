@@ -259,13 +259,10 @@ pub fn run_matches() {
 
 -- Four times a second: who picked each side and is ready, and the board. Every screen hears what
 -- changed.
-spawn {
-    loop {
-        await task.wait(0.25)
-        round.red_players = if fighting { count(.Red) } else { picked_count(.Red) }
-        round.blue_players = if fighting { count(.Blue) } else { picked_count(.Blue) }
-        round.ready = ready_count()
-        round.waiting = Players.playing.len()
-        board = rows()
-    }
+every(0.25) {
+    round.red_players = if fighting { count(.Red) } else { picked_count(.Red) }
+    round.blue_players = if fighting { count(.Blue) } else { picked_count(.Blue) }
+    round.ready = ready_count()
+    round.waiting = Players.playing.len()
+    board = rows()
 }

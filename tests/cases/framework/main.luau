@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 524 15 525 16 527 18 528 19 529 20 530 21 533 24 536 28 537 29 538 30 542 36 545 38 546 39 549 38 557 52 558 53 560 54 568 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 32}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 524 15 525 16 526 17 528 19 529 20 530 21 531 22 534 25 537 29 538 30 539 31 543 37 546 39 547 40 550 39 558 53 559 54 561 55 569 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -522,11 +522,12 @@ do
 end
 
 @native local function count_down(seconds: number, shown)
+	local ends: number = os.clock() + seconds
 	local left: number = seconds
 
 	while left > 0 do
 		shown(left)
-		task.wait(1)
+		task.wait(ends - (left - 1) - os.clock())
 		left -= 1
 	end
 
