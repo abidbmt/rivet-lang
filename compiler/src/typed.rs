@@ -299,10 +299,12 @@ pub struct InputDef {
 pub struct ActionDef {
     pub name: String,
     /// What its state is: `Bool`, `Direction1D` or `Direction2D`, Roblox's
-    /// `InputActionType` for a `bool`, `number` or `Vector2` field.
+    /// `InputActionType` for a `bool`, `number` or `Vector2` field; `Aim`
+    /// for an `Aim`, a `bool` whose press says where.
     pub kind: ActionKind,
     pub keys: Vec<Keys>,
-    /// The text of the touch button Rivet makes for it, if any.
+    /// The text of the touch button Rivet makes for it, if any. An `Aim`'s
+    /// button picks which of its struct's `Aim`s a tap on the world presses.
     pub touch: Option<String>,
     /// What the game's server hears of it, and so what each client sends:
     /// worked out from the whole game but its tests.
@@ -359,15 +361,27 @@ pub enum ActionKind {
     Bool,
     Direction1D,
     Direction2D,
+    /// An `Aim`: a button, a `Bool` on Roblox, whose press says where the
+    /// player aims (`Aim`): the mouse, the middle of the screen on a
+    /// gamepad, or the tap that pressed it on touch.
+    Aim,
 }
 
 impl ActionKind {
+    /// Its name in the Luau Rivet writes: Roblox's `InputActionType`, or
+    /// `Aim`, which the client makes a `Bool`.
     pub fn name(self) -> &'static str {
         match self {
             ActionKind::Bool => "Bool",
             ActionKind::Direction1D => "Direction1D",
             ActionKind::Direction2D => "Direction2D",
+            ActionKind::Aim => "Aim",
         }
+    }
+
+    /// Whether it is pressed and let go, as a button is.
+    pub fn button(self) -> bool {
+        matches!(self, ActionKind::Bool | ActionKind::Aim)
     }
 }
 
@@ -615,7 +629,8 @@ pub enum TStmt {
     /// `for x in list`.
     Each {
         /// Over a map, `for (key, value) in m`: the key's name, and `var`
-        /// is the value's.
+        /// is the value's. Over a list, `for (i, x) in list.enumerate()`:
+        /// each item's place (`Program::walks_list`). Over a set, the value.
         key: Option<LocalId>,
         var: Option<LocalId>,
         list: TExprId,
@@ -636,11 +651,14 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
-    /// `after(seconds) { ... }`.
+    /// `after(seconds) { ... }`; with `every`, `every(seconds) { ... }`: the
+    /// block runs at each `seconds` from now, one turn at a time, until its
+    /// `until` ends.
     After {
         delay: TExprId,
         until: Option<TExprId>,
         body: Block,
+        every: bool,
         span: Span,
     },
     /// `spawn { ... }`: the block runs now, on its own thread, so a wait in it
@@ -1124,6 +1142,12 @@ impl Program {
 
     pub fn input(&self, sid: StructId) -> &InputDef {
         self.inputs.iter().find(|d| d.sid == sid).unwrap()
+    }
+
+    /// Whether a `for` goes over a list, so its `Each::key` is each item's
+    /// place, not a map's key or a set's value.
+    pub fn walks_list(&self, list: TExprId) -> bool {
+        matches!(self.types.get(self.expr(list).ty), Ty::List(_))
     }
 
     /// Whether a field of an entity struct kept in groups sorts its things

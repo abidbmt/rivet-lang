@@ -255,7 +255,7 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
@@ -312,28 +312,30 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			end
 		end
 
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 				table.insert(new, r)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 					table.insert(new, r)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 
 			if known ~= nil then
@@ -467,7 +469,7 @@ end
 	end
 end
 
-local rivet_ticks = { { {}, {}, {} }, { {}, {}, {}, {} } }
+local rivet_ticks = { { {}, {}, {} }, { {}, {}, {}, {}, {} } }
 
 local rivet_shows = {
 	rivet_set(), -- climbers
@@ -478,19 +480,22 @@ local rivet_shows = {
 
 game:GetService("RunService").Heartbeat:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[4]) rivet_clock = nil if not ok then error(message, 0) end end)
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _1
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _2
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_2)
 end
 
 local function clock_to(ends: number, places: number)
@@ -524,15 +529,16 @@ end)
 
 table.insert(rivet_tick_runs, @native function()
 	local _9 = rivet_ticks[2]
-	local _10, _11, _13 = _9[1], _9[2], _9[4]
+	local _10, _11, _13, _14 = _9[1], _9[2], _9[4], _9[5]
 
 	for _12 = #_10, 1, -1 do
-		local _14: {any} = _13[_12]
-		local _15 = _14.name .. " " .. clock_since(_14.started, 0)
+		local _15: string = _13[_12]
+		local _16: number = _14[_12]
+		local _17 = _15 .. " " .. clock_since(_16, 0)
 
-		if _15 ~= _11[_12] then
-			_11[_12] = _15
-			_10[_12].Text = _15
+		if _17 ~= _11[_12] then
+			_11[_12] = _17
+			_10[_12].Text = _17
 		end
 	end
 end)
@@ -543,44 +549,44 @@ local function board(holder)
 
 	do
 		do
-			local _16 = Instance.new("TextLabel")
-			_16.Name = "Title"
-			local _17 = rivet_tick(rivet_ticks[1], _16, nil)
+			local _18 = Instance.new("TextLabel")
+			_18.Name = "Title"
+			local _19 = rivet_tick(rivet_ticks[1], _18, nil)
 
-			local function _18()
-				local _19
-				_19 = title .. " " .. clock_since(opened, 0)
-				local _20 = _17[1]
+			local function _20()
+				local _21
+				_21 = title .. " " .. clock_since(opened, 0)
+				local _22 = _19[1]
 
-				if _20 ~= nil and _19 ~= rivet_ticks[1][2][_20] then
-					rivet_ticks[1][2][_20] = _19
-					_16.Text = _19
+				if _22 ~= nil and _21 ~= rivet_ticks[1][2][_22] then
+					rivet_ticks[1][2][_22] = _21
+					_18.Text = _21
 				end
 			end
 
-			rivet_follow(_16, _18, rivet_shows[2])
-			_16.Parent = folder
+			rivet_follow(_18, _20, rivet_shows[2])
+			_18.Parent = folder
 		end
 
-		@native local function _21()
-			local function _22(climber: {any}, _23)
+		@native local function _23()
+			local function _24(climber: {any}, _25)
 				do
-					local _24 = Instance.new("TextLabel")
-					_24.Name = climber.name
-					local _25 = climber.name .. " " .. clock_since(climber.started, 0)
-					_24.Text = _25
-					rivet_tick(rivet_ticks[2], _24, _25, climber)
-					_24.Parent = folder
-					rivet_made(_23, _24)
+					local _26 = Instance.new("TextLabel")
+					_26.Name = climber.name
+					local _27 = climber.name .. " " .. clock_since(climber.started, 0)
+					_26.Text = _27
+					rivet_tick(rivet_ticks[2], _26, _27, climber.name, climber.started)
+					_26.Parent = folder
+					rivet_made(_25, _26)
 				end
 			end
 
 			for _, climber: {any} in climbers do
-				rivet_row(climber, _22)
+				rivet_row(climber, _24)
 			end
 		end
 
-		rivet_rows(folder, _21, true, "flat", rivet_shows[1])
+		rivet_rows(folder, _23, true, "flat", rivet_shows[1])
 	end
 
 	folder.Parent = holder
@@ -608,22 +614,22 @@ local function lap(holder)
 	local from_shows = rivet_set()
 
 	do
-		local _26 = Instance.new("TextLabel")
-		_26.Name = "Lap"
-		local _27
+		local _28 = Instance.new("TextLabel")
+		_28.Name = "Lap"
+		local _29
 
-		@native local function _28()
-			local _29
-			_29 = clock_since(from, 0)
+		@native local function _30()
+			local _31
+			_31 = clock_since(from, 0)
 
-			if _29 ~= _27 then
-				_27 = _29
-				_26.Text = _29
+			if _31 ~= _29 then
+				_29 = _31
+				_28.Text = _31
 			end
 		end
 
-		rivet_follow(_26, _28, from_shows, rivet_shows[4])
-		_26.Parent = holder
+		rivet_follow(_28, _30, from_shows, rivet_shows[4])
+		_28.Parent = holder
 	end
 
 	from -= 5

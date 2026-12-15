@@ -4,15 +4,10 @@
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
-
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1392 321 1403 0 1489 399 1493 489 1497 0 1500 579 1518 3 1519 14 1520 15 1521 14 1522 16 1523 14 1524 17 1525 14 1526 18 1527 14 1528 19 1529 14 1530 20 1531 14 1532 21 1533 14 1534 3 1537 27 1540 28 1541 27 1542 29 1543 27 1544 30 1545 27 1546 31 1547 27 1548 32 1549 27 1550 33 1551 27 1552 34 1553 27 1555 37 1556 27 1558 3 1559 42 1560 43 1561 42 1562 44 1563 42 1564 45 1565 42 1566 46 1567 42 1568 47 1569 42 1570 48 1571 42 1572 49 1573 42 1574 3 1577 55 1578 56 1579 55 1580 57 1581 55 1582 58 1583 55 1584 59 1585 55 1586 60 1587 55 1588 61 1589 55 1590 62 1591 55 1592 3 1595 67 1596 3 1598 76 1599 77 1601 82 1602 83 1606 92 1607 93 1608 94 1614 98 1615 99 1618 98 1620 103 1621 104 1622 103 1624 113 1625 114 1626 115 1629 118 1630 115 1632 122 1633 123 1636 124 1637 123 1639 128 1640 129 1641 128 1643 133 1644 134 1645 133 1647 137 1648 138 1649 137 1651 142 1652 143 1654 145 1655 146 1658 149 1659 146 1661 152 1662 153 1663 152 1665 165 1666 166 1668 168 1669 169 1672 172 1674 174 1675 175 1677 177 1678 178 1682 182 1685 183 1688 186 1689 183 1691 190 1692 191 1693 192 1695 194 1696 195 1698 197 1699 198 1700 199 1704 203 1705 199 1707 206 1708 207 1710 209 1711 210 1714 213 1715 210 1717 216 1718 217 1720 219 1721 220 1722 221 1726 225 1727 221 1729 321 1739 322 1751 329 1764 335 1765 337 1771 339 1772 340 1773 341 1776 344 1778 346 1779 347 1780 348 1783 351 1786 352 1788 353 1791 336 1802 357 1803 358 1804 359 1805 360 1806 361 1807 362 1808 363 1809 364 1810 365 1811 366 1813 368 1814 369 1815 370 1816 369 1817 371 1818 369 1819 372 1820 369 1821 373 1822 369 1823 374 1824 369 1825 375 1826 369 1827 376 1828 369 1829 368 1831 381 1832 382 1833 381 1835 394 1836 395 1837 396 1839 403 1840 404 1841 403 1843 408 1844 409 1845 410 1850 413 1856 414 1861 418 1862 419 1863 420 1865 421 1885 422 1886 423 1889 425 1890 426 1893 429 1894 430 1910 431 1916 432 1919 433 1924 438 1925 440 1931 441 1944 443 1945 444 1946 445 1949 448 1950 449 1951 450 1954 453 1959 454 1960 455 1963 456 1965 457 1966 458 1970 439 1982 461 1983 462 1985 464 1986 465 1987 466 1988 467 1992 471 1993 472 1994 473 1995 474 2000 494 2001 496 2007 497 2013 499 2016 500 2017 501 2020 504 2033 506 2034 507 2035 508 2038 511 2039 512 2040 513 2043 516 2044 517 2045 518 2048 521 2054 522 2055 523 2056 525 2057 526 2058 527 2059 528 2060 529 2061 530 2062 531 2063 532 2064 533 2065 534 2066 535 2067 538 2068 539 2069 540 2071 542 2072 543 2073 544 2074 545 2075 546 2076 547 2077 548 2078 549 2082 495 2098 553 2099 554 2105 555 2111 556 2112 557 2115 560 2116 561 2118 563 2119 564 2120 565 2123 568 2128 569 2129 570 2131 571 2135 572 2138 573 2140 575 2141 576 2145 579 2146 580 2149 583 2150 584 2151 585 2152 586 2153 587 2154 588 2155 589 2156 590 2157 591 2158 592 2159 593 2160 594 2161 595 2163 598 2164 599 2168 603 2169 604 2172 610 2173 611 2174 613 2178 614 2180 615 2181 616 2182 617 2183 618 2184 619 2185 620 2186 621 2187 614 2190 624 2192 625 2193 626 2194 627 2195 628 2196 629 2197 630 2198 624 2201 633 2203 634 2204 635 2205 636 2206 637 2207 638 2208 639 2209 633 2212 642 2214 643 2215 644 2216 645 2217 646 2218 647 2219 648 2220 642 2224 613 2226 652 2227 653 2228 654 2231 657 2232 658 2235 661 2236 662 2238 663 2239 664 2240 665 2241 666 2242 667 2243 668 2244 662 2246 671 2247 672 2248 673 2249 674 2250 675 2251 676 2252 677 2253 678 2254 679 2256 681 2257 682 2266 671 2269 687 2270 688 2272 689 2273 690 2274 691 2275 692 2276 693 2277 694 2278 695 2279 688 2281 698 2283 699 2284 700 2285 701 2286 702 2287 703 2288 704 2289 705 2290 698 2292 708 2294 709 2295 710 2296 711 2297 712 2298 713 2299 714 2300 708 2302 717 2304 718 2305 719 2306 720 2307 721 2308 722 2309 723 2310 717 2312 726 2313 727 2314 728 2315 729 2316 730 2317 731 2319 733 2320 734 2325 735 2327 736 2328 737 2329 738 2330 739 2331 740 2332 741 2333 735 2336 744 2338 745 2344 734 2347 726 2350 751 2351 752 2353 753 2358 754 2359 755 2360 756 2362 757 2371 758 2372 759 2373 760 2374 752 2375 751 2377 765 2378 766 2379 767 2380 768 2381 769 2382 770 2383 771 2384 772 2386 774 2387 775 2393 776 2396 777 2401 778 2402 779 2403 780 2404 781 2405 782 2406 776 2409 785 2411 786 2412 787 2413 788 2414 789 2415 790 2416 791 2417 785 2421 775 2424 766 2427 969 2428 970 2429 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1469 321 1480 0 1566 399 1570 482 1574 0 1577 572 1595 3 1596 14 1597 15 1598 14 1599 16 1600 14 1601 17 1602 14 1603 18 1604 14 1605 19 1606 14 1607 20 1608 14 1609 21 1610 14 1611 3 1614 27 1617 28 1618 27 1619 29 1620 27 1621 30 1622 27 1623 31 1624 27 1625 32 1626 27 1627 33 1628 27 1629 34 1630 27 1632 37 1633 27 1635 3 1636 42 1637 43 1638 42 1639 44 1640 42 1641 45 1642 42 1643 46 1644 42 1645 47 1646 42 1647 48 1648 42 1649 49 1650 42 1651 3 1654 55 1655 56 1656 55 1657 57 1658 55 1659 58 1660 55 1661 59 1662 55 1663 60 1664 55 1665 61 1666 55 1667 62 1668 55 1669 3 1672 67 1673 3 1675 76 1676 77 1678 82 1679 83 1683 92 1684 93 1685 94 1691 98 1692 99 1695 98 1697 103 1698 104 1699 103 1701 113 1702 114 1703 115 1706 118 1707 115 1709 122 1710 123 1713 124 1714 123 1716 128 1717 129 1718 128 1720 133 1721 134 1722 133 1724 137 1725 138 1726 137 1728 142 1729 143 1731 145 1732 146 1735 149 1736 146 1738 152 1739 153 1740 152 1742 165 1743 166 1745 168 1746 169 1749 172 1751 174 1752 175 1754 177 1755 178 1759 182 1762 183 1765 186 1766 183 1768 190 1769 191 1770 192 1772 194 1773 195 1775 197 1776 198 1777 199 1781 203 1782 199 1784 206 1785 207 1787 209 1788 210 1791 213 1792 210 1794 216 1795 217 1797 219 1798 220 1799 221 1803 225 1804 221 1806 321 1816 322 1828 329 1841 335 1842 337 1848 339 1849 340 1850 341 1853 344 1855 346 1856 347 1857 348 1860 351 1863 352 1865 353 1868 336 1879 357 1880 358 1881 359 1882 360 1883 361 1884 362 1885 363 1886 364 1887 365 1888 366 1890 368 1891 369 1892 370 1893 369 1894 371 1895 369 1896 372 1897 369 1898 373 1899 369 1900 374 1901 369 1902 375 1903 369 1904 376 1905 369 1906 368 1908 381 1909 382 1910 381 1912 394 1913 395 1914 396 1916 403 1917 404 1918 403 1920 408 1921 409 1922 410 1927 413 1933 414 1938 418 1939 419 1940 420 1942 421 1962 422 1963 423 1966 425 1967 426 1970 429 1971 430 1987 431 1993 432 1996 433 2001 438 2002 440 2008 441 2021 443 2022 444 2023 445 2026 448 2027 449 2028 450 2031 453 2036 454 2037 455 2040 456 2042 457 2043 458 2047 439 2058 462 2060 464 2061 465 2064 468 2065 469 2068 487 2069 489 2075 490 2081 492 2084 493 2085 494 2088 497 2101 499 2102 500 2103 501 2106 504 2107 505 2108 506 2111 509 2112 510 2113 511 2116 514 2122 515 2123 516 2124 518 2125 519 2126 520 2127 521 2128 522 2129 523 2130 524 2131 525 2132 526 2133 527 2134 528 2135 531 2136 532 2137 533 2139 535 2140 536 2141 537 2142 538 2143 539 2144 540 2145 541 2146 542 2150 488 2166 546 2167 547 2173 548 2179 549 2180 550 2183 553 2184 554 2186 556 2187 557 2188 558 2191 561 2196 562 2197 563 2199 564 2203 565 2206 566 2208 568 2209 569 2213 572 2214 573 2217 576 2218 577 2219 578 2220 579 2221 580 2222 581 2223 582 2224 583 2225 584 2226 585 2227 586 2228 587 2229 588 2231 591 2232 592 2236 596 2237 597 2240 603 2241 604 2242 606 2246 607 2248 608 2249 609 2250 610 2251 611 2252 612 2253 613 2254 614 2255 607 2258 617 2260 618 2261 619 2262 620 2263 621 2264 622 2265 623 2266 617 2269 626 2271 627 2272 628 2273 629 2274 630 2275 631 2276 632 2277 626 2280 635 2282 636 2283 637 2284 638 2285 639 2286 640 2287 641 2288 635 2292 606 2294 645 2295 646 2296 647 2299 650 2300 651 2303 654 2304 655 2306 656 2307 657 2308 658 2309 659 2310 660 2311 661 2312 655 2314 664 2315 665 2316 666 2317 667 2318 668 2319 669 2320 670 2321 671 2322 672 2324 674 2325 675 2334 664 2337 680 2338 681 2340 682 2341 683 2342 684 2343 685 2344 686 2345 687 2346 688 2347 681 2349 691 2351 692 2352 693 2353 694 2354 695 2355 696 2356 697 2357 698 2358 691 2360 701 2362 702 2363 703 2364 704 2365 705 2366 706 2367 707 2368 701 2370 710 2372 711 2373 712 2374 713 2375 714 2376 715 2377 716 2378 710 2380 719 2381 720 2382 721 2383 722 2384 723 2385 724 2387 726 2388 727 2393 728 2395 729 2396 730 2397 731 2398 732 2399 733 2400 734 2401 728 2404 737 2406 738 2411 727 2414 719 2417 744 2418 745 2420 746 2425 747 2426 748 2427 749 2429 750 2438 751 2439 752 2440 753 2441 745 2442 744 2444 758 2445 759 2446 760 2447 761 2448 762 2449 763 2450 764 2451 765 2453 767 2454 768 2460 769 2463 770 2468 771 2469 772 2470 773 2471 774 2472 775 2473 769 2476 778 2478 779 2479 780 2480 781 2481 782 2482 783 2483 784 2484 778 2488 768 2491 759 2494 959 2495 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 470, "harbor.rivet", 598, "screen.rivet", 788, "main.rivet", 956}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -240,6 +235,27 @@ do
 	end
 end
 
+local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+
+	return function()
+		local start, n = os.clock(), 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end
+end
+
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
@@ -275,6 +291,67 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1860,7 +1937,7 @@ end
 
 @native local function share_chest()
 	local now: number = os.clock()
-	local anglers: {any} = Players:GetPlayers()
+	local anglers: {any} = rivet_playing()
 
 	local function _10(p)
 		local _12
@@ -1978,24 +2055,15 @@ remote_sell.OnServerEvent:Connect(rivet_thread("remote `sell`", function(player)
 end, true, nil, 2))
 
 rivet_said[2] = {"sell", false}
+move_market()
 
-local function open_market()
+task.spawn(rivet_every(30, rivet_thread("`every` at market.rivet:75", function()
 	move_market()
+end, true)))
 
-	task.spawn(rivet_thread("`spawn` at market.rivet:75", @native function()
-		while true do
-			task.wait(30)
-			move_market()
-		end
-	end))
-
-	task.spawn(rivet_thread("`spawn` at market.rivet:82", @native function()
-		while true do
-			task.wait(90)
-			share_chest()
-		end
-	end))
-end
+task.spawn(rivet_every(90, rivet_thread("`every` at market.rivet:79", function()
+	share_chest()
+end, true)))
 
 local function cast(player, at: vector)
 	local angler: {any} = Angler.saves[player]
@@ -2334,9 +2402,8 @@ function stall(harbor)
 			end
 
 			do
-				for i = 1, #Fish_all() do
-					local _28 = Fish_all()
-					price_row(_28[i] or rivet_past_end(_28, i), i).Parent = surfacegui
+				for i: number, fish: number in Fish_all() do
+					price_row(fish, i).Parent = surfacegui
 				end
 			end
 		end
@@ -2348,30 +2415,30 @@ function stall(harbor)
 end
 
 function price_row(fish: number, i: number)
-	local _29 = Instance.new("TextLabel")
+	local _28 = Instance.new("TextLabel")
 
-	local function _30()
-		_29.Text = `{rivet_show_Fish(fish)}   {Fish_per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
+	local function _29()
+		_28.Text = `{rivet_show_Fish(fish)}   {Fish_per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
 	end
 
-	rivet_follow(_29, _30, rivet_shows[2], rivet_shows[3], rivet_shows[14])
-	_29.Position = UDim2.new(0, 16, 0, 4 + i * 38)
-	_29.Size = UDim2.new(1, -32, 0, 34)
-	_29.BackgroundTransparency = 1
+	rivet_follow(_28, _29, rivet_shows[2], rivet_shows[3], rivet_shows[14])
+	_28.Position = UDim2.new(0, 16, 0, 4 + i * 38)
+	_28.Size = UDim2.new(1, -32, 0, 34)
+	_28.BackgroundTransparency = 1
 
-	local function _31()
+	local function _30()
 		if fish == wanted then
-			_29.TextColor3 = GOLD
+			_28.TextColor3 = GOLD
 		else
-			_29.TextColor3 = fish_color(fish)
+			_28.TextColor3 = fish_color(fish)
 		end
 	end
 
-	rivet_follow(_29, _31, rivet_shows[3])
-	_29.TextScaled = true
-	_29.TextXAlignment = Enum.TextXAlignment.Left
-	_29.Font = Enum.Font.BuilderSans
-	return _29
+	rivet_follow(_28, _30, rivet_shows[3])
+	_28.TextScaled = true
+	_28.TextXAlignment = Enum.TextXAlignment.Left
+	_28.Font = Enum.Font.BuilderSans
+	return _28
 end
 
 function chest_box(harbor)
@@ -2391,30 +2458,30 @@ function chest_box(harbor)
 
 		do
 			do
-				local _32 = Instance.new("TextLabel")
+				local _31 = Instance.new("TextLabel")
 
-				local function _33()
-					_32.Text = `Harbor chest: {chest} coins`
+				local function _32()
+					_31.Text = `Harbor chest: {chest} coins`
 				end
 
-				rivet_follow(_32, _33, rivet_shows[4])
-				_32.Size = UDim2.new(1, 0, 0.6, 0)
-				_32.BackgroundTransparency = 1
-				_32.TextColor3 = GOLD
-				_32.TextScaled = true
-				_32.Font = Enum.Font.BuilderSansBold
-				_32.Parent = billboardgui
+				rivet_follow(_31, _32, rivet_shows[4])
+				_31.Size = UDim2.new(1, 0, 0.6, 0)
+				_31.BackgroundTransparency = 1
+				_31.TextColor3 = GOLD
+				_31.TextScaled = true
+				_31.Font = Enum.Font.BuilderSansBold
+				_31.Parent = billboardgui
 			end
 
 			do
-				local _34 = Instance.new("TextLabel")
-				_34.Text = `shared every {90} s among anglers`
-				_34.Position = UDim2.new(0, 0, 0.6, 0)
-				_34.Size = UDim2.new(1, 0, 0.4, 0)
-				_34.BackgroundTransparency = 1
-				_34.TextColor3 = LIGHT
-				_34.TextScaled = true
-				_34.Parent = billboardgui
+				local _33 = Instance.new("TextLabel")
+				_33.Text = `shared every {90} s among anglers`
+				_33.Position = UDim2.new(0, 0, 0.6, 0)
+				_33.Size = UDim2.new(1, 0, 0.4, 0)
+				_33.BackgroundTransparency = 1
+				_33.TextColor3 = LIGHT
+				_33.TextScaled = true
+				_33.Parent = billboardgui
 			end
 		end
 
@@ -2425,7 +2492,6 @@ function chest_box(harbor)
 end
 
 build_harbor()
-open_market()
 rivet_saved_start({Angler})
 
 return {
@@ -2459,9 +2525,6 @@ return {
 	["look"] = {
 		fish_color = fish_color,
 		short = short,
-	},
-	["market"] = {
-		open_market = open_market,
 	},
 	["harbor"] = {
 		build_harbor = build_harbor,

@@ -1,17 +1,19 @@
 pub fn count_down(seconds: int, shown: fn(int)) {
+    let ends = os.clock() + seconds
     var left = seconds
 
     while left > 0 {
         shown(left)
-        await task.wait(1)
+        await task.wait(ends - (left - 1) - os.clock())
         left -= 1
     }
 
     shown(0)
 }
 
+-- Waits until `count` players can play: one still loading, or watching an ad, isn't counted.
 pub fn wait_for_players(count: int) {
-    while Players.GetPlayers().len() < count {
+    while Players.playing.len() < count {
         await task.wait(1)
     }
 }

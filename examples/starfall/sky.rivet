@@ -125,12 +125,12 @@ fn land(at: Vector3, size: number, sky: Folder) {
         throw(at + Vector3(0, 1, 0), burst(i, n, 16 + math.random() * 12), sky)
     }
 
-    for i in 1..walkers.len() {
-        if (spots[i] - at).Magnitude < HIT {
+    for (i, spot) in spots.enumerate() {
+        if (spot - at).Magnitude < HIT {
             let lost = knock(walkers[i], at)
 
             for j in 1..lost {
-                throw(spots[i], burst(j, lost, 22), sky)
+                throw(spot, burst(j, lost, 22), sky)
             }
         }
     }
@@ -168,8 +168,8 @@ fn step_motes(dt: number) {
         var near: number = PULL
 
         if mote.age > LOOSE {
-            for i in 1..spots.len() {
-                let d = (spots[i] - mote.at).Magnitude
+            for (i, spot) in spots.enumerate() {
+                let d = (spot - mote.at).Magnitude
 
                 if d < near {
                     near = d
@@ -213,7 +213,7 @@ fn find_walkers() {
     walkers.clear()
     spots.clear()
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let root = player.Character?.HumanoidRootPart ?? continue
         walkers.push(player)
         spots.push(root.Position - Vector3(0, 1.5, 0))

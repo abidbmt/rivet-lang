@@ -21,11 +21,17 @@ on pad.entered |player| {
 }
 
 on Players.PlayerAdded |player| {
-    print("{player.Name} joined")
+    print("{player.Name} is joining")
+}
+
+on Players.entered |player| {
+    print("{player.Name} can play")
 }
 ```
 
 `Touched` is Roblox's: it fires for every part that bumps the pad, many times a step. `entered` is Rivet's: it runs once when a player's body comes into the pad, and not again until they step off. It runs the same off Roblox, so a test can play it.
+
+`PlayerAdded` is Roblox's too: it fires as a player starts joining, while their device may still be loading, or showing a pre-roll ad. `Players.entered` runs once they can play, so that is where play starts. `Players.playing` is who can play now.
 
 A handler can leave out values it doesn't use, or all of them. An event a method gives works the same:
 
@@ -40,12 +46,22 @@ on pad.GetPropertyChangedSignal("Color") {
 `after(n)` runs its block once, `n` seconds later. The code after it goes on at once.
 
 ```rivet
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     after(5) {
         print("{player.Name} has been here 5 seconds")
     }
 }
 ```
+
+`every(n)` runs its block every `n` seconds, the first `n` seconds on:
+
+```rivet
+every(1) {
+    pad.Transparency = if pad.Transparency == 0 { 0.5 } else { 0 }
+}
+```
+
+It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs.
 
 ## Waiting
 
@@ -123,6 +139,10 @@ fn start_match(seconds: int) {
         print("time is up")
     }
 
+    every(10) until arena {
+        print("ten seconds more")
+    }
+
     spawn until arena {
         await task.wait(seconds)
         arena.Destroy()
@@ -130,7 +150,7 @@ fn start_match(seconds: int) {
 }
 ```
 
-Rivet makes you say it: a handler inside a function, on an event that never ends, is a compile error without `until`, since each call would add one more and none would ever go.
+Rivet makes you say it: a handler inside a function, on an event that never ends, is a compile error without `until`, and so is an `every`, since each call would add one more and none would ever go.
 
 ```rivet,fails
 fn start_match() {

@@ -12,7 +12,7 @@
 //! code reads it as, and the Rivet asks for that type with `as?` where the
 //! value comes from (`wants`, which flow back along the edges).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::luau::*;
 use crate::roblox::{self, ApiType, Member};
@@ -301,6 +301,12 @@ pub struct Types {
     pub remote_vars: HashMap<usize, usize>,
     /// Each `OnServerInvoke` set, by its target's id, which goes.
     pub remote_sets: HashMap<u32, usize>,
+    /// Lists of connections, Rivet's `Lifetime`s (`connections.rs`): their
+    /// bindings' ids, then their variables.
+    lifetime_bindings: HashSet<u32>,
+    pub lifetime_vars: HashSet<usize>,
+    /// Each `{}` given back as an empty one, by its id.
+    pub empty_lifetimes: HashSet<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -1255,7 +1261,9 @@ pub fn infer(units: &[Unit]) -> Types {
     for (i, u) in units.iter().enumerate() {
         let n = t.node();
         t.unit_value[i] = Some(n);
-        let _ = u;
+        let lists = super::connections::find(&u.chunk.body);
+        t.lifetime_bindings.extend(lists.bindings);
+        t.empty_lifetimes.extend(lists.empty);
     }
     for (i, u) in units.iter().enumerate() {
         let mut w = Walker {
@@ -1514,6 +1522,12 @@ impl Walker<'_> {
                 for (i, b) in names.iter().enumerate() {
                     let v = self.declare(b, kind);
                     let node = self.t.vars[v].node;
+                    // A list of connections is a `Lifetime`.
+                    if self.t.lifetime_bindings.contains(&b.id) {
+                        self.t.lifetime_vars.insert(v);
+                        self.t.add(node, Ty::Data("RBXScriptConnection".into()));
+                        continue;
+                    }
                     match vals.get(i) {
                         Some(&n) => {
                             self.t.edge(n, node, Filter::Plain);
@@ -1604,6 +1618,22 @@ impl Walker<'_> {
                 self.assign(target, r);
             }
             StmtKind::Call(e) => {
+                // `table.insert(conns, c)` of a list of connections: `c`
+                // is tied to it.
+                if let ExprKind::Call(f, args) = &e.kind
+                    && let ExprKind::Field(lib, insert) = &f.kind
+                    && matches!(&lib.kind, ExprKind::Name(n) if n == "table" && self.lookup(n).is_none())
+                    && insert == "insert"
+                    && let [list, c] = args.as_slice()
+                    && let ExprKind::Name(n) = &list.kind
+                    && self
+                        .lookup(n)
+                        .is_some_and(|v| self.t.lifetime_vars.contains(&v))
+                {
+                    self.expr(list);
+                    self.expr(c);
+                    return;
+                }
                 self.expr(e);
             }
             StmtKind::Do(b) => self.block(b),
@@ -1677,6 +1707,37 @@ impl Walker<'_> {
                 self.scopes.pop();
             }
             StmtKind::GenFor { vars, exprs, body } => {
+                // `for _, c in conns do c:Disconnect() end` of a list of
+                // connections: its end.
+                if let [e] = exprs.as_slice() {
+                    let list = match &e.kind {
+                        ExprKind::Call(f, args)
+                            if matches!(&f.kind, ExprKind::Name(n) if (n == "pairs" || n == "ipairs") && self.lookup(n).is_none())
+                                && args.len() == 1 =>
+                        {
+                            &args[0]
+                        }
+                        _ => e,
+                    };
+                    if let ExprKind::Name(n) = &list.kind
+                        && self
+                            .lookup(n)
+                            .is_some_and(|v| self.t.lifetime_vars.contains(&v))
+                    {
+                        self.expr(list);
+                        self.scopes.push(Scope {
+                            names: HashMap::new(),
+                        });
+                        for b in vars {
+                            let v = self.declare(b, VarKind::For);
+                            let node = self.t.vars[v].node;
+                            self.t.add(node, Ty::Data("RBXScriptConnection".into()));
+                        }
+                        self.block(body);
+                        self.scopes.pop();
+                        return;
+                    }
+                }
                 let ns: Vec<N> = exprs.iter().map(|e| self.expr(e)).collect();
                 let ns = match exprs.first().map(|e| &e.kind) {
                     // `pairs(t)`, `ipairs(t)`: the table itself.
@@ -2014,6 +2075,10 @@ impl Walker<'_> {
                 let fid = self.function(f, None);
                 self.t.node_of(Ty::Func(fid))
             }
+            // An empty list of connections given back.
+            ExprKind::Table(_) if self.t.empty_lifetimes.contains(&e.id) => {
+                self.t.node_of(Ty::Data("RBXScriptConnection".into()))
+            }
             ExprKind::Table(fields) => {
                 let tb = self.t.new_table();
                 self.t.tables[tb].made_at.push(e.id);
@@ -2236,12 +2301,12 @@ impl Walker<'_> {
                 let n = self.expr(x);
                 let t = self.annotation(ty, "");
                 let r = self.t.node();
-                // A cast to a class narrows what is there, and is `as?` in
-                // Rivet, which may give `nil`.
+                // A cast to a class says it is one: Rivet checks it once,
+                // `as? C ?? return`, and it is one after.
                 match t.strip() {
                     Ty::Class(k) => {
                         self.t.edge(n, r, Filter::IsA(k));
-                        self.t.add(r, opt(Ty::Class(k)));
+                        self.t.add(r, Ty::Class(k));
                     }
                     _ => {
                         self.t.edge(n, r, Filter::Plain);

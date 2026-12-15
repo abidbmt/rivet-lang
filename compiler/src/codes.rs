@@ -95,6 +95,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` gives back a value, after `->`",
             "`*` takes exactly the value on its right",
             "`fn *` is a struct's or an enum's operator",
+            "`every` waits more than 0 seconds*",
         ],
     ),
     (
@@ -272,6 +273,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` is a `client input struct`*",
             "`*` is a `*`: only a `bool` is pressed and released",
             "`@keys*",
+            "`*` is the only `Aim` in `*`*",
+            "`*` has * `Aim`s, and on touch*",
+            "`*` is an `Aim`*",
+            "`at:` *",
         ],
     ),
     (
@@ -350,6 +355,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* can't leave a `defer`*",
             "a `Lifetime` *",
             "a handler, timer or `spawn` block takes `until`*",
+            "this repeat never ends*",
         ],
     ),
     (
@@ -426,6 +432,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`continue` *",
             "`return` is for functions and handlers*",
             "`for` *",
+            "`enumerate()` walks a list in a `for`*",
+            "a place is an int*",
             "no loop named * around this *",
             "a loop around this one is named * already",
             "* is a loop outside this function, *",
@@ -641,6 +649,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a list has no method *",
             "a set has no method *",
             "a map has no method *",
+            "a map has no places*",
             "`self` *",
             "* has no `*`",
         ],

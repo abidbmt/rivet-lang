@@ -28,7 +28,7 @@ fn move_market() {
 -- The chest is shared among everyone who cast a line since the last share.
 fn share_chest() {
     let now = os.clock()
-    let anglers = Players.GetPlayers()
+    let anglers = Players.playing
     let fishing = count(anglers, |p| now - (Caster.of(p)?.last_cast ?? -1000) < SPLIT_EVERY)
     let parts = share(chest, fishing)
     chest = parts.left
@@ -69,20 +69,13 @@ pub server remote fn sell(player: Player) {
     angler.bucket.clear()
 }
 
-pub fn open_market() {
+-- The market sets its prices at once and moves them every few seconds; every so often the chest is shared out.
+move_market()
+
+every(MARKET_EVERY) {
     move_market()
+}
 
-    spawn {
-        loop {
-            await task.wait(MARKET_EVERY)
-            move_market()
-        }
-    }
-
-    spawn {
-        loop {
-            await task.wait(SPLIT_EVERY)
-            share_chest()
-        }
-    }
+every(SPLIT_EVERY) {
+    share_chest()
 }

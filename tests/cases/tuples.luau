@@ -87,11 +87,9 @@ local r: number = x_r[2]
 print(p + q + r)
 
 @native local function find(grid: {any}, v: number)
-	for y = 1, #grid do
-		local grid_item: {any} = grid[y]
-
-		for x = 1, #grid_item do
-			if grid_item[x] == v then
+	for y: number, row: {any} in grid do
+		for x: number, cell: number in row do
+			if cell == v then
 				return {"At", {x, y}}
 			end
 		end

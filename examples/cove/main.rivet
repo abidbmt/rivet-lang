@@ -1,7 +1,5 @@
 use beach.{build_beach}
 use treasure.{bury_all}
-use detector.{listen}
 
 build_beach()
 bury_all()
-listen()

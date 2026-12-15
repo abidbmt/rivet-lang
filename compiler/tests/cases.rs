@@ -117,13 +117,22 @@ fn analyzed(dir: &Path) -> String {
         return String::new();
     }
     assert!(!files.is_empty());
-    let run = Command::new(luau_analyze())
-        .args(&files)
-        .output()
-        .unwrap_or_else(|e| {
-            panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
-        });
-    rivet::tests::printed(&run)
+    // Names, not whole paths, and a few hundred at a time: Windows takes a
+    // command line of at most 32,767 characters, and every case at every
+    // level is a file here.
+    let names: Vec<_> = files.iter().map(|f| f.file_name().unwrap()).collect();
+    let mut said = String::new();
+    for some in names.chunks(200) {
+        let run = Command::new(luau_analyze())
+            .current_dir(dir)
+            .args(some)
+            .output()
+            .unwrap_or_else(|e| {
+                panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
+            });
+        said += &rivet::tests::printed(&run);
+    }
+    said
 }
 
 /// What one file did at one level.

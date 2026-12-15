@@ -2,30 +2,62 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from value-roblox.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_ids = setmetatable({}, {__mode = "k"})
-local rivet_last_id = 0
+local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
 
-local function rivet_id(x: any): number
-	local id = rivet_ids[x]
+local rivet_value_up = setmetatable({}, {__mode = "k"})
 
-	if id == nil then
-		rivet_last_id += 1
-		id = rivet_last_id
-		rivet_ids[x] = id
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
 	end
 
-	return id
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
 end
 
-local rivet_pool_Mark = setmetatable({}, {__mode = "v"})
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end
+
+local rivet_pool_Mark = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Mark(v1: any, v2: any, v3: any): any
-	local key = string.pack("<ddddd", rivet_id(v1), v2.X + 0, v2.Y + 0, v2.Z + 0, rivet_id(v3))
-	local made = rivet_pool_Mark[key]
+	local row = rivet_pool_Mark[v1]
+	row = row and row[v2]
+	local made = row and row[v3]
 
 	if made == nil then
-		made = {part = v1, at = v2, look = v3}
-		rivet_pool_Mark[key] = made
+		made = rivet_value_find(rivet_pool_Mark, {part = v1, at = v2, look = v3}, v1, v2, v3)
 	end
 
 	return made

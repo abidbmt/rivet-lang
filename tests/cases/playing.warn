@@ -1,0 +1,4 @@
+playing.rivet:26:12: warning: `Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet
+  26 |     expect(Players.GetPlayers().len() == 2)
+     |            ^^^^^^^^^^^^^^^^^^^^
+    help: write `Players.playing`, who can play now; `on Players.entered` runs as each one can

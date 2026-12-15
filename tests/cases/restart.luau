@@ -2,11 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from restart.rivet at -O1. Edit the Rivet file, not this one.
-local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 881 1 888 6 890 8 891 9 893 11 894 12 897 15 898 16 904 17 908 0", {"restart.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 941 1 948 6 950 8 951 9 953 11 954 12 957 15 958 16 964 17 968 0", {"restart.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -146,6 +145,67 @@ do
 			end
 		end
 	end
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
 end
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -894,7 +954,7 @@ game.ServerRestartScheduled:Connect(rivet_thread("`on` at restart.rivet:8", @nat
 		print(`Roblox restarts this server in {restart_in} s`)
 	end
 
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		local record: {any} = Record.saves[player]
 
 		if record == nil then

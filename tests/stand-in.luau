@@ -1,12 +1,20 @@
 -- A stand-in for the little of Roblox some case tests need off Roblox: a
--- clock, `task` on it, and Instances with a name, a parent and `Destroying`.
--- A Roblox program that has an `.out` beside it in tests/cases runs on it:
--- the program's Luau is made the function `program`, on the same lines, with
--- this after it, and runs at -O2 until nothing is left to run. Every such
--- case runs on real Roblox too (tests/roblox).
+-- clock, `task` and `os.clock` on it, and Instances with a name, a parent
+-- and `Destroying`. A Roblox program that has an `.out` beside it in
+-- tests/cases runs on it: the program's Luau is made the function
+-- `program`, on the same lines, with this after it, and runs at -O2 until
+-- nothing is left to run. Every such case runs on real Roblox too
+-- (tests/roblox).
 local now = 0
 local queue = {}
 local order = 0
+
+-- `os.clock()` reads the stand-in's clock, as `task` waits on it.
+os = setmetatable({
+	clock = function(): number
+		return now
+	end,
+}, { __index = os })
 
 -- A thread to resume at a time; those due at the same time go in the order
 -- they were put in.
@@ -94,6 +102,12 @@ function Instance.new(class: string): any
 	return i
 end
 workspace = Instance.new("Workspace")
+-- Roblox's server time moves between two reads, by about a microsecond.
+local server_time = 0
+function workspace:GetServerTimeNow(): number
+	server_time = math.max(server_time + 1e-6, 1797283421 + now)
+	return server_time
+end
 function warn(...)
 	print("warning:", ...)
 end

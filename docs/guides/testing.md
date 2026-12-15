@@ -34,7 +34,7 @@ Keep the rules a game's tests check in functions with no Roblox in them, such as
 
 ## Time that jumps
 
-A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running every `spawn` block, `after` timer and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
+A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
 
 ```rivet
 var shield_up = false
@@ -72,8 +72,9 @@ Only in a test:
 
 | | |
 |---|---|
-| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded` and `.added` handlers run |
+| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded`, `.added` and `Players.entered` handlers run |
 | `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
+| `await join("Cy", loading: 8)` | Cy joins still loading, or watching a pre-roll ad: `PlayerAdded` runs at once, `on Players.entered` after 8 seconds |
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |

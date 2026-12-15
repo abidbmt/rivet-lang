@@ -152,8 +152,8 @@ const MODIFIERS: &[&str] = &[
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story", "client",
-    "Ok", "Err", "time", "require", "Lifetime", "Moment",
+    "tilt", "crash", "spawn", "after", "every", "defer", "test", "bench", "measure", "story",
+    "client", "Ok", "Err", "time", "require", "Lifetime", "Moment",
 ];
 
 impl Analysis {
@@ -629,6 +629,7 @@ impl Analysis {
                 | "Result"
                 | "Set"
                 | "Character"
+                | "Aim"
                 | "Iterator"
                 | "Moves"
         ) {
@@ -1084,7 +1085,15 @@ impl Analysis {
                         .member_names(*c as usize)
                         .into_iter()
                         .map(String::from)
-                        .collect()
+                        .collect();
+                    // Rivet's own: a part's `entered` and `players`, and
+                    // `Players.entered` and `Players.playing`.
+                    for own in ["entered", "players", "playing"] {
+                        if crate::check::zone_member(*c, own) || crate::check::game_member(*c, own)
+                        {
+                            names.push(own.to_string());
+                        }
+                    }
                 }
                 Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
@@ -1092,8 +1101,20 @@ impl Analysis {
                 }
                 Ty::List(_) => {
                     names = [
-                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
-                        "find", "contains", "filter", "map",
+                        "len",
+                        "push",
+                        "pop",
+                        "clear",
+                        "retain",
+                        "sort",
+                        "remove",
+                        "join",
+                        "copy",
+                        "find",
+                        "contains",
+                        "filter",
+                        "map",
+                        "enumerate",
                     ]
                     .map(String::from)
                     .to_vec()
@@ -1231,6 +1252,12 @@ impl Analysis {
                     "Character, a player's character: a Model with Humanoid, HumanoidRootPart and Head?".to_string(),
                     &mut out,
                 );
+                add(
+                    "Aim",
+                    Kind::Type,
+                    "Aim, an input struct's button whose press says where the player aims: at: Vector3, part: BasePart?".to_string(),
+                    &mut out,
+                );
                 for c in &api.classes {
                     add(
                         &c.name,
@@ -1325,6 +1352,9 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "contains" => "list.contains(value) -> bool",
         "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
         "map" => "list.map(|value| made) -> list, a new list of what each made",
+        "enumerate" => {
+            "for (i, value) in list.enumerate(), each value with its place, from 1; only after `for`"
+        }
         _ => return None,
     })
 }
@@ -1422,6 +1452,19 @@ pub fn sig_text(s: &Sig) -> String {
 /// A member of a Roblox class, or of the classes it inherits, as Rivet
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
+    if crate::check::game_member(c as u32, name) {
+        return Some(if name == "entered" {
+            (
+                Kind::Event,
+                "Players.entered: an event giving (player: Player, stay: Lifetime), once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave".to_string(),
+            )
+        } else {
+            (
+                Kind::Property,
+                "Players.playing: [Player], who can play now, in the order they came in: not those still loading or watching a pre-roll ad (read only)".to_string(),
+            )
+        });
+    }
     if crate::check::zone_member(c as u32, name) {
         return Some(if name == "entered" {
             (

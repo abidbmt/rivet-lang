@@ -39,8 +39,7 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
     let d = end_pos - start_pos
     let len = d.Magnitude
 
-    boxes: for i in 1..boxes.len() {
-        let b = boxes[i]
+    boxes: for (i, b) in boxes.enumerate() {
         data.checks += 1
 
         if inside(start_pos, b) {

@@ -30,20 +30,59 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
 
-/// Each Instance, enum item or value struct a value struct's field holds, by
-/// a number of its own, for the key of the value struct's pool. A thing gone
-/// takes its number with it, and no number is given twice.
-pub const VALUE_ID: &str = r#"local rivet_ids = setmetatable({}, {__mode = "k"})
-local rivet_last_id = 0
-local function rivet_id(x: any): number
-	local id = rivet_ids[x]
-	if id == nil then
-		rivet_last_id += 1
-		id = rivet_last_id
-		rivet_ids[x] = id
+/// What every value struct's pool shares (`luau.rs`, `value_pool`). A pool
+/// is a table of rows, one level a field: the first field's value finds a
+/// row, the next field's value a row in it, and the last the value struct
+/// itself. Each row holds what it finds weakly, so a value struct nothing
+/// else holds goes; `rivet_value_up` keeps a row while anything found
+/// through it is held. `rivet_value_find` is the way when a row or the
+/// value struct isn't there yet: it makes the rows, and keeps `made` for
+/// these values, or gives the one kept already. A key is the value itself,
+/// so a number, a string, a Vector3, an Instance or another value struct
+/// finds by what it is, `-0` as `0`; `nil` and NaN, which can't be keys,
+/// have keys of their own.
+pub const VALUE_POOL: &str = r##"local rivet_value_none = {}
+local rivet_value_weak = {__mode = "v"}
+local rivet_value_up = setmetatable({}, {__mode = "k"})
+
+local function rivet_value_key(v: any): any
+	if v == nil then
+		return rivet_value_none
 	end
-	return id
-end"#;
+
+	local kind = type(v)
+
+	if kind == "number" and v ~= v then
+		return string.pack("<d", v)
+	elseif kind == "vector" and v ~= v then
+		return string.pack("<ddd", v.X, v.Y, v.Z)
+	end
+
+	return v
+end
+
+local function rivet_value_find(pool: any, made: any, ...: any): any
+	local n = select("#", ...)
+	local row = pool
+
+	for i = 1, n do
+		local key = rivet_value_key((select(i, ...)))
+		local found = row[key]
+
+		if found == nil then
+			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			row[key] = found
+
+			if row ~= pool then
+				rivet_value_up[found] = row
+			end
+		end
+
+		row = found
+	end
+
+	return row
+end"##;
 
 /// `list.sort(before)`: runs of 16 put in order one by one, then merged
 /// two by two. A value moves ahead of another only when `before` says so,
@@ -416,6 +455,33 @@ RIVET_LAST				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 	end
 end"#;
 
+/// `every(n) { ... }`: the function of a thread that runs its block at n,
+/// 2n, 3n seconds from where the repeat started, each turn in the first frame
+/// after it is due, as `task.wait` resumes, so the schedule never drifts. A
+/// turn whose lines wait holds up the next. The next turn is the first due
+/// after a turn ends, so turns missed while the server stalled, or while a
+/// turn waited, are skipped, not run late in a heap. Each turn runs through
+/// `rivet_thread`, as an `on` block's run does, so a stop ends that turn
+/// alone: it is shown from a thread of its own, and the repeat goes on. The
+/// seconds are read once, as it starts; the `...` keeps Luau from inlining
+/// this at level 2, which would lose the caller's line.
+pub const EVERY: &str = r#"local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
+	end
+	return function()
+		local start, n = os.clock(), 1
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			local ok, message = pcall(turn)
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end
+end"#;
+
 /// `defer { ... }`: `rivet_defer` puts the block on the running thread's
 /// list as it is reached, and `rivet_done` runs it where its block ends, with
 /// any left above it (by a call that stopped inside a `try`'s `pcall`), last
@@ -716,14 +782,22 @@ pub fn until(defer: bool) -> String {
 /// `Lifetime()`: a table of what is tied to it, which `life.end()`, or the
 /// end of what it is within, ends last tied first: a handler disconnected, a
 /// thread cancelled, a lifetime within it ended, an `on life.ended` block
-/// run. Each is numbered as it is tied, so every run ends them in one order.
-/// Threads are held weakly, so one that has ended is let go before then, and
-/// a lifetime that ends lets go of itself where it was held. Anything tied to
-/// a lifetime that has ended ends at once: a `spawn` block never starts.
-/// The lifetime is a connection to what holds it, and an event to `on`.
+/// run. The first two things tied, other than threads, sit in its own
+/// fields, `a` before `b`, so most lifetimes are one table and end with no
+/// list and no sort. A third, or a thread, moves them into a map, `items`,
+/// where each is numbered as it is tied, so every run ends them in one
+/// order; threads are held weakly, in a table of their own beside it, so
+/// one that has ended is let go before then. `items` is `true` once the
+/// lifetime has ended. Its fields are made with it, `false` where empty, so
+/// tying never grows it. `up` is what it is within: the lifetime that holds
+/// it, which it lets go of when it ends, or its handler on an Instance's
+/// `Destroying`. Anything tied to a lifetime that has ended ends at once: a
+/// `spawn` block never starts. The lifetime is a connection to what holds
+/// it, and an event to `on`.
 const LIFE: &str = r#"local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
@@ -736,42 +810,119 @@ local function rivet_untie(item: any)
 	end
 end
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+	if items == true then
 		rivet_untie(item)
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
 		end
 		return item
 	end
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+			if not a then
+				life.a = item
+				return item
+			end
+			local b = life.b
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
 	rivet_tied += 1
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 	return item
 end
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+	if items == true then
 		return
 	end
-	life.live = false
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	life.items = true
+	local up = life.up
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+		return
 	end
 	local ending = {}
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 	for _, e in ending do
 		rivet_untie(e[2])
 	end
@@ -781,27 +932,36 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 	rivet_tie(f, life)
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	if within == nil then
+		return life
+	end
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
 	return life
 end"#;
 
+/// A new `Lifetime` within nothing, as `rivet_life` makes one: `Lifetime()`
+/// is written as this, a call less.
+pub const NEW_LIFE: &str =
+    "setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)";
+
 /// LIFE; in a module with `defer` and threads, a thread ends through
 /// `rivet_end`, which runs what it deferred, and which `END` gives unless
 /// `until`'s runtime gave it already.
 pub fn life(defer: bool, end_written: bool) -> String {
+    debug_assert!(LIFE.contains(&format!("local life = {NEW_LIFE}")));
     if !defer {
         return LIFE.to_string();
     }
@@ -823,7 +983,8 @@ pub fn life(defer: bool, end_written: bool) -> String {
 /// root's bottom less its Humanoid's `HipHeight`, or 2 studs of legs where
 /// that is 0, as an R6 rig's is) to 1.5 studs over the root, where the head
 /// is: so standing on a part counts. Only a character whose Humanoid is alive
-/// counts. Each frame, after physics (`Heartbeat`), every part an `on` hears
+/// counts, of a player who can play: not one still loading, or watching a
+/// pre-roll ad, whose character may stand in the world already. Each frame, after physics (`Heartbeat`), every part an `on` hears
 /// is tested against each body by the separating axes of two boxes, once a
 /// body's sphere reaches the part's; nothing is asked of Roblox's physics,
 /// so a part that is anchored, moved by code, or neither touched nor
@@ -838,7 +999,7 @@ local rivet_zones = {}
 local rivet_zone_beat = nil
 local function rivet_body(player: any): (CFrame?, vector, number)
 	local body = player.Character
-	if body == nil then
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
 		return nil, vector.zero, 0
 	end
 	local root = body:FindFirstChild("HumanoidRootPart")
@@ -991,6 +1152,123 @@ local function rivet_entered(part: BasePart): any
 			return {
 				Disconnect = function()
 					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end"#;
+
+/// `Players.entered` and `Players.playing`: a player can play once their
+/// `Presence` is `Connected`, when their device has loaded and nothing, such
+/// as a pre-roll ad, is shown in front of the game; `PlayerAdded` fires as
+/// they start joining, before that. Each player is watched from `PlayerAdded`
+/// (and those here already when the module starts) until their `Presence`
+/// says so, then joins `rivet_in_list`, in the order they came in, and runs
+/// every `on Players.entered` on a thread of its own, with a `Lifetime` for
+/// their stay. A player who leaves is out of the list before any
+/// `PlayerRemoving` handler of the game's runs, and each stay ends. An `on`
+/// that starts runs first for everyone who can play already.
+pub fn playing(entered: bool) -> String {
+    let (top, come, gone, on) = if entered {
+        (PLAYING_HEARD, PLAYING_COME, PLAYING_GONE, PLAYING_ON)
+    } else {
+        ("", "", "", "")
+    };
+    format!(
+        r#"local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {{}}
+local rivet_in_waits = {{}}
+{top}local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+	table.insert(rivet_in_list, player)
+{come}end
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+	local watch: any
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+	rivet_in_waits[player] = watch
+end
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+	local i = table.find(rivet_in_list, player)
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+{gone}end)
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+local function rivet_playing(): {{ Player }}
+	return table.clone(rivet_in_list)
+end{on}"#
+    )
+}
+
+/// What `on Players.entered` adds to `playing`: each `on` and the stays it
+/// gave.
+const PLAYING_HEARD: &str = r#"local rivet_in_heard = {}
+local function rivet_in_run(h: any, player: Player)
+	if h.live and h.stays[player] == nil then
+		local stay = rivet_life()
+		h.stays[player] = stay
+		task.spawn(h.f, player, stay)
+	end
+end
+"#;
+const PLAYING_COME: &str = r#"	for _, h in table.clone(rivet_in_heard) do
+		rivet_in_run(h, player)
+	end
+"#;
+const PLAYING_GONE: &str = r#"	for _, h in table.clone(rivet_in_heard) do
+		local stay = h.stays[player]
+		if stay ~= nil then
+			h.stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+"#;
+const PLAYING_ON: &str = r#"
+local function rivet_game_entered(): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, stays = {}, live = true }
+			table.insert(rivet_in_heard, h)
+			for _, player in table.clone(rivet_in_list) do
+				rivet_in_run(h, player)
+			end
+			return {
+				Disconnect = function()
+					if not h.live then
+						return
+					end
+					h.live = false
+					local i = table.find(rivet_in_heard, h)
+					if i ~= nil then
+						table.remove(rivet_in_heard, i)
+					end
+					for player, stay in h.stays do
+						h.stays[player] = nil
+						rivet_life_end(stay)
+					end
 				end,
 			}
 		end,
@@ -1517,18 +1795,20 @@ end"#;
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
 /// A game's own events, `event fn`: each a list of the handlers listening,
-/// oldest first, made new at each change. A call runs each in turn, over the
-/// list as it was when the call began, skipping one that stopped listening
-/// since, so a handler that begins listening meanwhile waits for the next. A handler that can't wait
-/// runs inside the call, and one that can on a thread of its own, so the
-/// call never waits; a stop in either ends that handler alone. `await e`
-/// waits for the next call and gives its values.
+/// oldest first. A call runs each in turn, over the list as it was when the
+/// call began, skipping one that stopped listening since, so a handler that
+/// begins listening meanwhile waits for the next. A handler that begins
+/// listening goes on the end of the list in place: a call going over it
+/// stops at the length it had when it began. One that stops is marked, and
+/// skipped; once more than half the list is marked, a new list holds the
+/// rest, so a call going over the old one still sees it whole. A handler
+/// that can't wait runs inside the call, and one that can on a thread of
+/// its own, so the call never waits; a stop in either ends that handler
+/// alone. `await e` waits for the next call and gives its values.
 pub const EVENTS: &str = r#"local rivet_events = {}
 rivet_events.__index = rivet_events
-local rivet_hearing = {}
-rivet_hearing.__index = rivet_hearing
 local function rivet_event(): any
-	return setmetatable({ list = {} }, rivet_events)
+	return setmetatable({ list = {}, dead = 0 }, rivet_events)
 end
 local function rivet_fire(event: any, ...: any)
 	local list = event.list
@@ -1543,23 +1823,44 @@ local function rivet_fire(event: any, ...: any)
 		end
 	end
 end
-local function rivet_event_on(event: any, started: string, f: any): any
-	local list = table.clone(event.list)
-	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
-	table.insert(list, node)
-	event.list = list
-	return node
-end
--- Ends a handler: a call going over the list now skips it.
-function rivet_hearing.Disconnect(node: any)
+local function rivet_hearing_off(node: any)
 	if not node.f then
 		return
 	end
 	node.f = false
 	local event = node.event
-	local list = table.clone(event.list)
-	table.remove(list, table.find(list, node))
-	event.list = list
+	local list = event.list
+	local dead = event.dead + 1
+	local n = #list
+	if dead * 2 > n then
+		local live = table.create(n)
+		local k = 0
+		for i = 1, n do
+			local x = list[i]
+			if x.f then
+				k += 1
+				live[k] = x
+			end
+		end
+		event.list = live
+		event.dead = 0
+	else
+		event.dead = dead
+	end
+end
+local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+	local list = event.list
+	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	list[#list + 1] = node
+	-- `until life`: the runtime of `Lifetime`s comes first in the module.
+	if life ~= nil then
+		if not life.items and not life.a then
+			life.a = node
+		else
+			rivet_tie(node, life)
+		end
+	end
+	return node
 end
 rivet_events.Connect = rivet_event_on
 function rivet_events.ConnectThread(event: any, f: any): any
@@ -2715,7 +3016,7 @@ const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	end
 	return out
 end
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
 		row.made = instance
@@ -2803,27 +3104,29 @@ end
 			table.insert(new, r)
 		end
 @fields-end
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 @fields 				keep(r, item)
 @plain 				table.insert(new, r)
 				return
 			end
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 @fields 					keep(r, item)
 @plain 					table.insert(new, r)
 					return
 				end
 			end
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 			if known ~= nil then
 				for _, child in owner:GetChildren() do
@@ -3087,9 +3390,13 @@ end
 function os.time(): number
 	return rivet_epoch + rivet_frame // 60
 end
--- `Moment.now()`, on the same clock.
+-- `Moment.now()`, on the same clock. Roblox's server time moves between two
+-- reads in one frame, by about a microsecond, so each read is a microsecond
+-- past the last.
+local rivet_now_last = 0
 local function rivet_now(): number
-	return rivet_epoch + rivet_frame / 60
+	rivet_now_last = math.max(rivet_now_last + 1e-6, rivet_epoch + rivet_frame / 60)
+	return rivet_now_last
 end
 -- A handler, timer or `spawn` block: a stop in it names where it started.
 local function rivet_thread(
@@ -3471,6 +3778,7 @@ local function rivet_person(name, id)
 		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
 		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
+		Presence = Enum.PlayerPresence.Loading, rivet_presence = rivet_signal(),
 	}
 	local pack = rivet_real_instance.new("Backpack")
 	pack.Parent = root
@@ -3480,6 +3788,12 @@ local function rivet_person(name, id)
 		p[m] = function(_, ...)
 			return root[m](root, ...)
 		end
+	end
+	function p.GetPropertyChangedSignal(_, name)
+		if name == "Presence" then
+			return p.rivet_presence
+		end
+		return root:GetPropertyChangedSignal(name)
 	end
 	function p.IsA(_, class)
 		return class == "Player" or class == "Instance"
@@ -3506,7 +3820,7 @@ function rivet_play.real(v)
 	end
 	return v
 end
-function rivet_play.join(name, at)
+function rivet_play.join(name, at, loading)
 	local id = rivet_ids[name]
 	if id == nil then
 		id = 4000000000 + math.random(1, 999999999)
@@ -3544,6 +3858,19 @@ function rivet_play.join(name, at)
 	rivet_stand.PlayerAdded.fire(p)
 	if p.Character ~= nil then
 		p.CharacterAdded.fire(p.Character)
+	end
+	-- As on Roblox, the player can play only after `PlayerAdded`: at once,
+	-- or once they have loaded (or their pre-roll ad ended).
+	local function connected()
+		if p.Parent ~= nil then
+			p.Presence = Enum.PlayerPresence.Connected
+			p.rivet_presence.fire()
+		end
+	end
+	if loading ~= nil and loading > 0 then
+		task.delay(loading, connected)
+	else
+		connected()
 	end
 	local started = os.clock()
 	for _, kind in rivet_play.kinds do
@@ -3665,6 +3992,13 @@ end
 -- what the server hears of the action.
 local rivet_held = {}
 local rivet_states = {}
+-- Where a test's press of an `Aim` aims: a point, or a part, at its position.
+local function rivet_play_aim(v)
+	if typeof(v) == "Instance" then
+		return v.Position, v
+	end
+	return v, nil
+end
 function rivet_play.input(p, verb, moves, value)
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
@@ -3675,7 +4009,7 @@ function rivet_play.input(p, verb, moves, value)
 		rivet_held[p][key] = held
 		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
 		local function state()
-			if kind == "Bool" then
+			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
 					if v == true or (type(v) == "number" and v >= 0.5) then
 						return true
@@ -3702,7 +4036,7 @@ function rivet_play.input(p, verb, moves, value)
 			local now = state()
 			local was = rivet_states[p][key]
 			if was == nil then
-				was = if kind == "Bool" then false elseif kind == "Direction1D" then 0 else Vector2.zero
+				was = if kind == "Bool" or kind == "Aim" then false elseif kind == "Direction1D" then 0 else Vector2.zero
 			end
 			if now == was then
 				return
@@ -3710,13 +4044,17 @@ function rivet_play.input(p, verb, moves, value)
 			rivet_states[p][key] = now
 			local client = rivet_play.from(p, remote)
 			if hears == "presses" then
-				if now == true then
+				if now == true and kind == "Aim" then
+					client:FireServer(rivet_play_aim(value))
+				elseif now == true then
 					client:FireServer()
 				end
 			elseif hears == "releases" then
 				if now == false then
 					client:FireServer()
 				end
+			elseif now == true and kind == "Aim" then
+				client:FireServer(now, rivet_play_aim(value))
 			else
 				client:FireServer(now)
 			end
@@ -3925,6 +4263,286 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 	end)
 
 	return heard
+end"#;
+
+/// What `INPUT_HEARD` changes for a struct with an `Aim`: a press comes with
+/// where the player aimed, checked, and `Pressed` fires with it.
+const HEARD_AIM: [(&str, &str); 4] = [
+    (
+        r#"	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+"#,
+        r#"	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	-- Where a client says its player aimed: a finite point, and a part or
+	-- nothing; the press is dropped otherwise.
+	local function aimed(at, part)
+		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+			return nil
+		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+			return nil
+		end
+
+		return { at = at, part = part }
+	end
+"#,
+    ),
+    (
+        r#"		if hears == "presses" then
+"#,
+        r#"		if hears == "presses" and kind == "Aim" then
+			remote.OnServerEvent:Connect(function(player, at, part)
+				local aim = aimed(at, part)
+
+				if allowed(player) and aim ~= nil then
+					s.Pressed.fire(player, aim)
+				end
+			end)
+
+			continue
+		elseif hears == "presses" then
+"#,
+    ),
+    (
+        r#"		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+"#,
+        r#"		remote.OnServerEvent:Connect(function(player, v, at, part)
+			local aim = nil
+
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" or kind == "Aim" then
+				if type(v) ~= "boolean" then
+					return
+				elseif kind == "Aim" and v then
+					aim = aimed(at, part)
+
+					if aim == nil then
+						return
+					end
+				end
+"#,
+    ),
+    (
+        r#"			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+"#,
+        r#"			if kind == "Bool" or kind == "Aim" then
+				if v then
+					s.Pressed.fire(player, aim)
+"#,
+    ),
+];
+
+/// `INPUT_HEARD`, with `HEARD_AIM` when a struct the server hears has an
+/// `Aim`, so a game with none sends nothing of it.
+pub fn input_heard(aim: bool) -> String {
+    let mut out = INPUT_HEARD.to_string();
+    if aim {
+        for (from, to) in HEARD_AIM {
+            assert!(
+                out.contains(from),
+                "INPUT_HEARD lost a line HEARD_AIM changes"
+            );
+            out = out.replacen(from, to, 1);
+        }
+    }
+    out
+}
+
+/// A client's `Aim`s, after `INPUT_CLIENT` has made their actions, each a
+/// `Bool`: where the player aims as each is pressed, a ray from the camera
+/// 1,000 studs long past their own character, as Roblox's `Mouse.Hit` and
+/// `Mouse.Target` are: through the mouse with a keyboard and mouse, through
+/// the middle of the screen otherwise, where a dot shows on a gamepad. On
+/// touch, a tap on the world (`TouchTapInWorld`, which skips the screen's
+/// buttons) presses the `Aim` picked last with its button, the first until
+/// then, through a `Scriptable` binding, at the tap. Each `Aim`'s `Pressed`
+/// is Rivet's, with the aim; an `Aim` the server hears sends the aim with
+/// the press.
+pub const INPUT_AIM: &str = r#"local rivet_aim_input = game:GetService("UserInputService")
+local rivet_aim_taps = {}
+local rivet_aim_dotted = false
+
+local function rivet_aim_through(ray: Ray)
+	local params = RaycastParams.new()
+	local player = game:GetService("Players").LocalPlayer
+	local character = player and player.Character
+
+	if character ~= nil then
+		params.FilterDescendantsInstances = { character }
+	end
+
+	local found = workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+
+	if found ~= nil then
+		return { at = found.Position, part = found.Instance }
+	end
+
+	return { at = ray.Origin + ray.Direction * 1000, part = nil }
+end
+
+local function rivet_aim_now()
+	local camera = workspace.CurrentCamera
+
+	if rivet_aim_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = rivet_aim_input:GetMouseLocation()
+		return rivet_aim_through(camera:ViewportPointToRay(mouse.X, mouse.Y))
+	end
+
+	local size = camera.ViewportSize
+	return rivet_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
+end
+
+local function rivet_aim_dot()
+	if rivet_aim_dotted then
+		return
+	end
+
+	rivet_aim_dotted = true
+	local player = game:GetService("Players").LocalPlayer
+	local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+	if gui == nil then
+		return
+	end
+
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "Rivet aim"
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+	screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+
+	rivet_aim_input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+	end)
+
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(8, 8)
+	dot.BackgroundColor3 = Color3.new(1, 1, 1)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = dot
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 1.5
+	edge.Color = Color3.new(0, 0, 0)
+	edge.Parent = dot
+	dot.Parent = screen
+	screen.Parent = gui
+end
+
+local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+	local out = {}
+	local aims = {}
+	local picked = nil
+
+	local function shade()
+		for _, a in aims do
+			if a.button ~= nil then
+				a.button.BackgroundTransparency = if a == (picked or aims[1]) then 0.1 else 0.45
+			end
+		end
+	end
+
+	for _, d in defs do
+		local action = actions[d[1]]
+		local text, hears, remote = d[2], d[3], d[4]
+		local list = {}
+		local pressed = {}
+
+		function pressed.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		out[d[1]] = pressed
+		local tap = Instance.new("InputBinding")
+		tap.Name = "Tap"
+		tap.Type = Enum.InputBindingType.Scriptable
+		tap.Parent = action
+		local aim = { action = action, tap = tap }
+		table.insert(aims, aim)
+
+		action.Pressed:Connect(function()
+			local t = rivet_aim_taps[action]
+			rivet_aim_taps[action] = nil
+			local where = if t ~= nil and os.clock() - t[2] < 0.5 then t[1] else rivet_aim_now()
+
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], where)
+				end
+			end
+		end)
+
+		if remote ~= nil then
+			if hears == "presses" then
+				pressed:Connect(function(where)
+					remote:FireServer(where.at, where.part)
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			else
+				pressed:Connect(function(where)
+					remote:FireServer(true, where.at, where.part)
+				end)
+
+				action.Released:Connect(function()
+					remote:FireServer(false)
+				end)
+			end
+		end
+
+		if text ~= nil then
+			task.spawn(function()
+				local holder = {}
+				rivet_touch_button(text, holder)
+				aim.button = holder.UIButton
+
+				if aim.button ~= nil then
+					aim.button.Activated:Connect(function()
+						picked = aim
+						shade()
+					end)
+
+					shade()
+				end
+			end)
+		end
+	end
+
+	rivet_aim_input.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
+		local aim = picked or aims[1]
+
+		if processed or aim == nil or not context.Enabled or not aim.action.Enabled then
+			return
+		end
+
+		local camera = workspace.CurrentCamera
+		rivet_aim_taps[aim.action] = { rivet_aim_through(camera:ScreenPointToRay(position.X, position.Y)), os.clock() }
+		aim.tap:Fire(true)
+		aim.tap:Fire(false)
+	end)
+
+	task.spawn(rivet_aim_dot)
+	return out
 end"#;
 
 /// An `input struct` on a client: its `InputContext` in ReplicatedStorage,

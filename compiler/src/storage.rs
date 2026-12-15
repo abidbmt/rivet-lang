@@ -1,6 +1,6 @@
 //! Where values live in the Luau, at `-O1`: the layout the writer follows.
 //!
-//! Two choices, each invisible to the Rivet program:
+//! Three choices, each invisible to the Rivet program:
 //!
 //! - **An enum field keeps its case in the struct's own fields.** A struct
 //!   field holding an enum whose cases have values is the case's name, and
@@ -18,6 +18,10 @@
 //!   length. Then no code can tell the two layouts apart, and the item is its
 //!   place in the list. This is the layout fast hand-written Luau uses (pain
 //!   36): `enemies.position[i]` instead of `enemies[i].position`.
+//!
+//! - **A value struct of constants is made once.** `Cell(x: 2, y: 0)` inside
+//!   a loop or a function is a local at the top, made as the module starts,
+//!   since its pool would give the same table each time anyway.
 //!
 //! `-O0` keeps a table per struct and per case, so every test checks the two
 //! layouts give the same results (hard limit 1).
@@ -48,6 +52,10 @@ pub struct Storage {
     /// read nothing could have removed since uses the slot in hand
     /// (`crate::entities`).
     pub entity_rows: bool,
+    /// A value struct made of constants alone, inside a function or a loop,
+    /// is made once at the top and read from its local there
+    /// (`luau::made_once`).
+    pub made_once: bool,
 }
 
 impl Storage {
@@ -243,6 +251,7 @@ pub fn storage(p: &Program) -> Storage {
     cases_in_parts(p, &parents, &mut out);
     columns(p, &parents, &mut out);
     out.entity_rows = true;
+    out.made_once = true;
     out
 }
 

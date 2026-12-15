@@ -4,13 +4,13 @@ wrote coin_manager.rivet, 95 lines
 wrote environment_manager.rivet, 65 lines
 wrote game_logic.rivet, 76 lines
 wrote shop_manager.rivet, 51 lines
-wrote client_coin_animator_client.rivet, 6 lines
+wrote client_coin_animator_client.rivet, 4 lines
 wrote client_init.rivet, 22 lines
 wrote client_shop_client.rivet, 4 lines
+wrote client_coin_animator.rivet, 65 lines
 wrote client_shop.rivet, 128 lines
 wrote music_player.rivet, 25 lines
 wrote music_player_client.rivet, 4 lines
-kept place/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.luau as Luau: client_coin_animator.rivet:53: expected BasePart, and this is BasePart?
 left Packages: not in the folder
 left ReplicatedStorage/Packages: packages, used as they are
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
@@ -20,7 +20,10 @@ left ServerScriptService/Modules/ShopManager.spec: a test or story, left out
 left StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.spec: a test or story, left out
 left StarterPlayer/StarterPlayerScripts/Modules/ClientShop.spec: a test or story, left out
 left StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.spec: a test or story, left out
+note src/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.lua:73: `isInitialized` is first set inside a function: Rivet's `var is_initialized` starts at `false`, where Luau's field starts as `nil`
 note src/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.lua:13: `currentTrackIndex` is first set inside a function: Rivet's `var current_track_index` starts at `0`, where Luau's field starts as `nil`
+by hand client_coin_animator.rivet:86: `GetInstanceAddedSignal` finds tagged things by a tag nothing checks: name the tag in a `tag struct X: Class { }`: `on X.added` runs for each, those there already too, and `for x in X` goes over them
+by hand client_coin_animator.rivet:95: `GetTagged` finds tagged things by a tag nothing checks: name the tag in a `tag struct X: Class { }`: `on X.added` runs for each, those there already too, and `for x in X` goes over them
 by hand client_init.rivet:11: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 by hand shop_manager.rivet:54: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 by hand client_shop.rivet:6: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
@@ -28,5 +31,8 @@ by hand client_shop.rivet:103: `WaitForChild` waits for a child by a name nothin
 by hand client_shop.rivet:104: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 by hand coin_manager.rivet:127: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
 by hand environment_manager.rivet:23: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
+by hand game_logic.rivet:62: this repeat waits after each turn, so it falls behind by up to a frame a turn, and its first stop ends it: write `every(60) until arena { ... }`: it keeps its schedule, and a stop ends that turn alone
+by hand game_logic.rivet:66: `Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet: write `Players.playing`, who can play now; `on Players.entered` runs as each one can
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 by hand music_player.rivet:32: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
+by hand main.rivet:87: `rank` reads `top_data[rank]` and is used on its own: `top_data.enumerate()` gives both: write `for (rank, item) in top_data.enumerate()`, with `item` for each `top_data[rank]`

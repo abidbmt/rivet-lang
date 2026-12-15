@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1079 11 1086 16 1087 95 1088 96 1090 98 1091 99 1095 98 1099 102 1100 103 1101 102 1103 107 1104 108 1108 109 1115 108 1116 109 1118 113 1120 114 1126 115 1132 117 1137 118 1149 120 1163 121 1170 120 1172 124 1173 125 1175 126 1178 129 1187 130 1192 132 1194 133 1206 136 1208 137 1219 129 1222 117 1228 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1081 11 1088 16 1089 95 1090 96 1092 98 1093 99 1097 98 1101 102 1102 103 1103 102 1105 107 1106 108 1110 109 1117 108 1118 109 1120 113 1122 114 1128 115 1134 117 1139 118 1151 120 1165 121 1172 120 1174 124 1175 125 1177 126 1180 129 1189 130 1194 132 1196 133 1208 136 1210 137 1221 129 1224 117 1230 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -395,7 +395,7 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
@@ -452,28 +452,30 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			end
 		end
 
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 				table.insert(new, r)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 					table.insert(new, r)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 
 			if known ~= nil then

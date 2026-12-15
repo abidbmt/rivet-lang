@@ -141,7 +141,7 @@ fn body_of(player: Player) -> Body? {
 fn bodies() -> [Body] {
     let found: [Body] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if let body = body_of(player) {
             found.push(body)
         }
@@ -401,8 +401,8 @@ client let ready_at: [Ability: number] = [:]
 client var now = 0.0
 
 client input struct Casting {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
-    cast: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    cast: Aim
 }
 
 client remote fn cooled(ability: Ability, seconds: number) {
@@ -442,13 +442,11 @@ client {
         )
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Casting.cast.Pressed {
+    on Casting.cast.Pressed |aim| {
         let character = me.Character ?? return
         let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
         let ability = ability_named(tool.Name) ?? return
-        cast(ability, mouse.Hit.Position)
+        cast(ability, aim.at)
     }
 }
 

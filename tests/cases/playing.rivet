@@ -1,0 +1,56 @@
+var seen: [string] = []
+
+on Players.entered |player, stay| {
+    seen.push("{player.Name} in")
+
+    on stay.ended {
+        seen.push("{player.Name} out")
+    }
+}
+
+on Players.PlayerAdded |player| {
+    seen.push("{player.Name} joining")
+}
+
+fn greet_while(sign: Part) {
+    on Players.entered until sign |player| {
+        seen.push("hello {player.Name}")
+    }
+}
+
+test("a player is in once they can play, and out when they leave") {
+    let ana = await join("Ana")
+    let bo = await join("Bo", loading: 6)
+    expect(seen.join(", ") == "Ana joining, Ana in, Bo joining")
+    expect(Players.playing.len() == 1)
+    expect(Players.GetPlayers().len() == 2)
+    await task.wait(6.5)
+    expect(seen.join(", ") == "Ana joining, Ana in, Bo joining, Bo in")
+    expect(Players.playing[2] == bo)
+    await leave(ana)
+    expect(seen[5] == "Ana out")
+    expect(Players.playing.len() == 1)
+    expect(Players.playing[1] == bo)
+}
+
+test("one who leaves while still loading never comes in") {
+    let cy = await join("Cy", loading: 5)
+    await leave(cy)
+    await task.wait(6)
+    expect(seen.join(", ") == "Cy joining")
+    expect(Players.playing.len() == 0)
+}
+
+test("an `on` that starts later runs first for everyone in, and ends with its lifetime") {
+    let ana = await join("Ana")
+    let sign = Part(Parent: workspace)
+    greet_while(sign)
+    expect(seen[3] == "hello Ana")
+    sign.Destroy()
+    await task.wait(0.1)
+    let bo = await join("Bo")
+    expect(not seen.contains("hello Bo"))
+    expect(Players.playing.len() == 2)
+    expect(Players.playing[1] == ana)
+    expect(Players.playing[2] == bo)
+}

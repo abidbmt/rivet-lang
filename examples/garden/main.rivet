@@ -220,17 +220,13 @@ server remote fn paint(player: Player) {
 }
 
 -- Every plant grows a little each second, on every plot.
-spawn {
-    loop {
-        await task.wait(1)
+every(1) {
+    for player in Players.playing {
+        let garden = Garden.of(player) ?? continue
+        let plot = Gardener.of(player)?.plot ?? continue
 
-        for player in Players.GetPlayers() {
-            let garden = Garden.of(player) ?? continue
-            let plot = Gardener.of(player)?.plot ?? continue
-
-            for plant in garden.plants {
-                draw(plot, plant)
-            }
+        for plant in garden.plants {
+            draw(plot, plant)
         }
     }
 }
@@ -285,8 +281,8 @@ client fn line_of(garden: Garden) -> string {
 }
 
 client input struct Gardening {
-    @keys(.MouseLeftButton, .ButtonR2, touch: "Plant")
-    tap: bool
+    @keys(.MouseLeftButton, .ButtonR2)
+    tap: Aim
 
     @keys(.One, .DPadLeft, touch: "Carrot")
     carrot: bool
@@ -326,10 +322,8 @@ client {
         )
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Gardening.tap.Pressed {
-        tap(mouse.Hit.Position)
+    on Gardening.tap.Pressed |aim| {
+        tap(aim.at)
     }
 
     on Gardening.carrot.Pressed {

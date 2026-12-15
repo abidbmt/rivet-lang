@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1387 74 1388 75 1389 74 1391 107 1392 108 1393 109 1394 110 1395 317 1406 318 1417 320 1419 323 1420 324 1422 325 1424 327 1425 328 1426 329 1432 323 1434 602 1435 603 1436 604 1437 605 1440 606 1443 609 1446 611 1447 609 1449 620 1450 621 1451 622 1454 621 1456 636 1457 637 1458 638 1469 637 1471 641 1472 642 1476 643 1477 642 1479 644 1480 642 1481 641 1483 649 1484 650 1485 649 1487 654 1488 655 1493 656 1495 657 1496 658 1497 659 1498 656 1501 662 1503 663 1504 664 1505 665 1506 666 1507 667 1508 668 1509 669 1510 670 1511 662 1515 655 1516 662 1518 709 1532 675 1534 676 1535 677 1541 678 1543 680 1544 681 1545 682 1546 683 1548 684 1554 686 1555 687 1558 688 1563 689 1564 690 1565 691 1566 692 1567 693 1568 687 1572 681 1575 698 1580 699 1581 700 1582 701 1583 702 1584 703 1585 704 1587 705 1588 706 1594 708 1596 709 1610 710 1611 711 1612 712 1613 713 1614 714 1615 715 1616 708 1619 718 1622 719 1658 720 1659 721 1660 722 1661 723 1662 724 1663 718 1667 699 1668 728 1670 729 1675 730 1676 731 1677 732 1678 733 1680 734 1681 735 1687 736 1688 737 1691 728 1692 740 1693 741 1694 742 1695 743 1696 744 1697 745 1699 746 1700 747 1706 748 1714 749 1720 751 1722 752 1723 753 1724 754 1725 755 1726 756 1727 751 1730 759 1732 760 1735 761 1740 762 1741 763 1742 764 1743 765 1744 766 1745 760 1758 740 1759 771 1761 772 1767 773 1772 774 1773 775 1774 776 1775 777 1776 778 1777 779 1778 780 1780 781 1781 782 1788 771 1791 698 1797 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 100, "forest.rivet", 110, "round.rivet", 287, "rivet/time.rivet", 599, "screen.rivet", 628, "main.rivet", 785}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1389 74 1390 75 1391 74 1393 107 1394 108 1395 109 1396 110 1397 317 1408 318 1419 320 1421 323 1422 324 1424 325 1426 327 1427 328 1428 329 1434 323 1436 601 1437 602 1438 601 1440 611 1441 612 1442 613 1443 614 1446 615 1449 618 1452 615 1454 623 1455 624 1456 625 1459 624 1461 639 1462 640 1463 641 1474 640 1476 644 1477 645 1481 646 1482 645 1484 647 1485 645 1486 644 1488 652 1489 653 1490 652 1492 657 1493 658 1498 659 1500 660 1501 661 1502 662 1503 659 1506 665 1508 666 1509 667 1510 668 1511 669 1512 670 1513 671 1514 672 1515 673 1516 665 1520 658 1521 665 1523 712 1537 678 1539 679 1540 680 1546 681 1548 683 1549 684 1550 685 1551 686 1553 687 1559 689 1560 690 1563 691 1568 692 1569 693 1570 694 1571 695 1572 696 1573 690 1577 684 1580 701 1585 702 1586 703 1587 704 1588 705 1589 706 1590 707 1592 708 1593 709 1599 711 1601 712 1615 713 1616 714 1617 715 1618 716 1619 717 1620 718 1621 711 1624 721 1627 722 1663 723 1664 724 1665 725 1666 726 1667 727 1668 721 1672 702 1673 731 1675 732 1680 733 1681 734 1682 735 1683 736 1685 737 1686 738 1692 739 1693 740 1696 731 1697 743 1698 744 1699 745 1700 746 1701 747 1702 748 1704 749 1705 750 1711 751 1719 752 1725 754 1727 755 1728 756 1729 757 1730 758 1731 759 1732 754 1735 762 1737 763 1740 764 1745 765 1746 766 1747 767 1748 768 1749 769 1750 763 1763 743 1764 774 1766 775 1772 776 1777 777 1778 778 1779 779 1780 780 1781 781 1782 782 1783 783 1785 784 1786 785 1793 774 1796 701 1802 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 100, "forest.rivet", 110, "round.rivet", 287, "rivet/time.rivet", 599, "screen.rivet", 631, "main.rivet", 788}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -403,7 +403,7 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
@@ -505,28 +505,30 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			table.insert(new, r)
 		end
 
-		local function row(item: any, make: (any, any) -> ())
+		-- A row is kept while its item is the same, and over `enumerate()`
+		-- its place too.
+		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
 				taken[at] = true
 				keep(r, item)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and rivet_same(r.item, item) then
 					taken[i] = true
 					keep(r, item)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
 			local outer = rivet_scope
 			rivet_scope = r
-			make(item, r)
+			make(item, r, place)
 			rivet_scope = outer
 
 			if known ~= nil then
@@ -1431,19 +1433,22 @@ end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _1
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _2
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_2)
 end
 
 @native local function clock_to(ends: number, places: number)

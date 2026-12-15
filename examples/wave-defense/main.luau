@@ -2,7 +2,6 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local function rivet_past_end(list: { any }, i: number, ...): never
@@ -12,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1356 113 1363 15 1364 16 1366 18 1367 19 1368 20 1369 21 1372 24 1375 27 1376 28 1377 29 1381 37 1382 46 1384 61 1385 66 1386 67 1387 66 1388 68 1389 66 1390 61 1393 73 1394 74 1395 73 1396 75 1397 73 1398 61 1400 113 1410 114 1423 120 1424 121 1425 122 1426 123 1427 124 1429 127 1430 128 1431 129 1433 131 1435 132 1436 133 1437 134 1438 135 1439 136 1440 137 1441 138 1442 131 1445 142 1446 143 1451 144 1452 143 1454 145 1455 143 1457 146 1458 143 1460 147 1461 143 1462 142 1464 151 1465 152 1466 153 1467 154 1469 155 1470 156 1472 158 1473 159 1479 160 1482 161 1487 162 1488 163 1489 164 1490 165 1491 166 1492 160 1496 159 1499 151 1501 171 1502 172 1508 173 1512 177 1513 178 1516 177 1518 181 1542 182 1548 183 1549 185 1552 186 1553 187 1556 190 1558 192 1559 193 1560 194 1563 197 1564 203 1565 205 1566 206 1567 207 1568 208 1569 209 1570 210 1571 211 1572 214 1573 215 1574 216 1575 217 1578 181 1581 221 1582 222 1584 224 1585 225 1588 227 1589 228 1591 229 1592 230 1595 233 1599 234 1600 235 1603 238 1607 240 1608 241 1609 242 1611 244 1615 248 1618 249 1620 251 1621 252 1626 256 1627 257 1633 265 1634 266 1635 267 1636 268 1639 271 1640 272 1643 273 1646 276 1647 277 1649 278 1651 280 1652 281 1655 284 1658 285 1659 286 1660 287 1661 288 1662 289 1663 290 1664 291 1666 294 1667 295 1670 298 1675 303 1676 304 1677 305 1678 306 1682 310 1699 312 1700 313 1701 314 1702 315 1706 319 1724 322 1725 323 1726 324 1730 329 1731 330 1733 332 1734 333 1735 335 1736 336 1737 337 1738 338 1739 339 1740 340 1741 341 1742 342 1743 343 1744 344 1745 347 1749 351 1750 352 1751 353 1757 355 1758 356 1762 360 1763 361 1765 362 1767 364 1768 365 1771 368 1772 369 1776 374 1777 375 1778 376 1780 377 1782 379 1783 380 1786 383 1787 384 1790 387 1791 388 1794 391 1795 392 1804 396 1805 392 1807 400 1808 401 1809 402 1812 403 1818 404 1819 405 1820 406 1824 410 1825 411 1826 412 1827 413 1828 414 1829 415 1832 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 31}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1416 115 1423 15 1424 16 1425 17 1427 19 1428 20 1429 21 1430 22 1433 25 1436 29 1437 30 1438 31 1442 39 1443 48 1445 63 1446 68 1447 69 1448 68 1449 70 1450 68 1451 63 1454 75 1455 76 1456 75 1457 77 1458 75 1459 63 1461 115 1471 116 1484 122 1485 123 1486 124 1487 125 1488 126 1490 129 1491 130 1492 131 1494 133 1496 134 1497 135 1498 136 1499 137 1500 138 1501 139 1502 140 1503 133 1506 144 1507 145 1512 146 1513 145 1515 147 1516 145 1518 148 1519 145 1521 149 1522 145 1523 144 1525 153 1526 154 1527 155 1528 156 1530 157 1531 158 1533 160 1534 161 1540 162 1543 163 1548 164 1549 165 1550 166 1551 167 1552 168 1553 162 1557 161 1560 153 1562 173 1563 174 1569 175 1573 179 1574 180 1577 179 1579 183 1603 184 1609 185 1610 187 1613 188 1614 189 1617 192 1619 194 1620 195 1621 196 1624 199 1625 205 1626 207 1627 208 1628 209 1629 210 1630 211 1631 212 1632 213 1633 216 1634 217 1635 218 1636 219 1639 183 1642 223 1643 224 1645 226 1646 227 1649 229 1650 230 1652 231 1653 232 1656 235 1660 236 1661 237 1664 240 1668 242 1669 243 1670 244 1672 246 1676 250 1679 251 1681 253 1682 254 1687 258 1688 259 1694 267 1695 268 1696 269 1697 270 1700 273 1701 274 1704 275 1707 278 1708 279 1710 280 1712 282 1713 283 1716 286 1719 287 1720 288 1721 289 1722 290 1723 291 1724 292 1725 293 1727 296 1728 297 1731 300 1736 305 1737 306 1738 307 1739 308 1743 312 1760 314 1761 315 1762 316 1763 317 1767 321 1785 324 1786 325 1787 326 1791 331 1792 332 1794 334 1795 335 1796 337 1797 338 1798 339 1799 340 1800 341 1801 342 1802 343 1803 344 1804 345 1805 346 1806 349 1810 353 1811 354 1812 355 1818 357 1819 358 1823 362 1824 363 1826 364 1828 366 1829 367 1832 370 1833 371 1837 376 1838 377 1839 378 1841 379 1843 381 1844 382 1847 385 1848 386 1851 389 1852 390 1855 393 1856 394 1865 398 1866 394 1868 402 1869 403 1870 404 1873 405 1879 406 1880 407 1881 408 1885 412 1886 413 1887 414 1888 415 1889 416 1890 417 1893 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -275,6 +274,67 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
 end
 
 local rivet_scope: { any }? = nil
@@ -1361,11 +1421,12 @@ end, {
 }, false)
 
 @native local function count_down(seconds: number, shown)
+	local ends: number = os.clock() + seconds
 	local left: number = seconds
 
 	while left > 0 do
 		shown(left)
-		task.wait(1)
+		task.wait(ends - (left - 1) - os.clock())
 		left -= 1
 	end
 
@@ -1373,7 +1434,7 @@ end, {
 end
 
 @native local function wait_for_players(count: number)
-	while #Players:GetPlayers() < count do
+	while #rivet_playing() < count do
 		task.wait(1)
 	end
 end
@@ -1747,7 +1808,7 @@ end
 end
 
 @native local function end_round(held: number)
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		local progress: {any} = Progress.saves[player]
 
 		if progress == nil then
@@ -1787,7 +1848,7 @@ end
 			return wave - 1
 		end
 
-		for _, player in Players:GetPlayers() do
+		for _, player in rivet_playing() do
 			pay(player, 10)
 		end
 

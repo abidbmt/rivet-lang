@@ -2,3 +2,7 @@ activation.rivet:137:16: warning: controls read from `InputBegan` by hand, for a
   137 |             on UserInputService.InputBegan until life |input, processed| {
       |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+button.rivet:25:19: warning: `GetTagged` finds tagged things by a tag nothing checks
+  25 |     for button in CollectionService.GetTagged("Button") {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: name the tag in a `tag struct X: Class { }`: `on X.added` runs for each, those there already too, and `for x in X` goes over them

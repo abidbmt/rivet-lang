@@ -1,7 +1,5 @@
-use "@game/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator" as client_coin_animator {
-    fn init() -> any
-}
+use client_coin_animator.{client_coin_animator_init}
 
 client {
-    client_coin_animator.init()
+    client_coin_animator_init()
 }

@@ -94,7 +94,7 @@ Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the bl
 
 ```rivet
 fn heal_all(amount: number) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let character = player.Character ?? continue
         let humanoid = character.Humanoid
         humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
@@ -535,7 +535,21 @@ let served = table.remove(in_line) ?? "nobody"
 print(table.concat(in_line, ", "))
 ```
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, `for item in list`. When the place matters too, as a row's number on a board or the nearest one found, walk both with `for (i, item) in list.enumerate()`, never `for i in 1..list.len()` and `list[i]`; the warning names the walk. Keep `list[i]` for a place the loop writes, `list[i] = ...`, or a neighbour it reads, `list[i + 1]`. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
+
+```rivet
+let finishers = ["Ana", "Bo", "Cy"]
+
+for (place, name) in finishers.enumerate() {
+    print("{place}. {name}")
+}
+```
+
+```rivet,avoid
+for i in 1..finishers.len() {
+    print("{i}. {finishers[i]}")
+}
+```
 
 ## Building the world
 
@@ -611,16 +625,26 @@ on workspace.ChildAdded |child| {
 
 ## Events and time
 
-`on` runs a block each time an event fires, `after(n)` once later, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
+`on` runs a block each time an event fires, `after(n)` once later, `every(n)` every `n` seconds, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
 
 ```rivet
-on Players.PlayerAdded |player| {
-    print("{player.Name} joined")
+on Players.entered |player| {
+    print("{player.Name} can play")
 
     after(30) {
         print("{player.Name} has been here 30 seconds")
     }
 }
+
+every(60) {
+    print("a minute passed")
+}
+```
+
+```rivet,avoid
+Players.PlayerAdded.Connect(|player| {
+    task.delay(30, || print("..."))
+})
 
 spawn {
     loop {
@@ -630,17 +654,7 @@ spawn {
 }
 ```
 
-```rivet,avoid
-Players.PlayerAdded.Connect(|player| {
-    task.delay(30, || print("..."))
-})
-
-task.spawn(|| {
-    while true {
-        task.wait(60)
-    }
-})
-```
+A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
 A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`.
 
@@ -684,7 +698,7 @@ on delivered |player, crates| {
     print("{player.Name} delivered {crates}")
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     delivered(player, 2)
 }
 ```
@@ -756,7 +770,7 @@ fn run_match(seconds: int) {
         print(dt)
     }
 
-    if Players.GetPlayers().len() < 2 {
+    if Players.playing.len() < 2 {
         return
     }
 
@@ -787,7 +801,7 @@ fn run_match(seconds: int) {
         }
     }
 
-    if Players.GetPlayers().len() < 2 {
+    if Players.playing.len() < 2 {
         running = false
         arena.Destroy()
         return
@@ -947,6 +961,38 @@ on Players.PlayerRemoving |player| {
 on Players.PlayerAdded |player| {
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Wins", Value: 0)
+    }
+}
+```
+
+Play starts when a player can play: `on Players.entered`, not `on Players.PlayerAdded`, which fires while their device may still be loading, or showing a pre-roll ad, with their character in the world. Who is in a round is `Players.playing`, not `Players.GetPlayers()`, which counts them too. What a player needs before they can play, a tool or a row on a board, may still come on `PlayerAdded`.
+
+```rivet
+player struct Climb {
+    started: number = 0
+}
+
+on Players.entered |player| {
+    let climb = Climb.of(player) ?? return
+    climb.started = os.clock()
+}
+
+fn to_start(spot: CFrame) {
+    for player in Players.playing {
+        player.Character?.PivotTo(spot)
+    }
+}
+```
+
+```rivet,avoid
+on Players.PlayerAdded |player| {
+    let climb = Climb.of(player) ?? return
+    climb.started = os.clock()
+}
+
+fn to_start(spot: CFrame) {
+    for player in Players.GetPlayers() {
+        player.Character?.PivotTo(spot)
     }
 }
 ```
@@ -1124,9 +1170,20 @@ client {
 }
 ```
 
-A control that aims, such as a click that throws at the point under the mouse, is a `client input struct` action that calls a remote with the point:
+A control that aims, such as a click that throws at the point under the mouse, is an `Aim`. Its press says where: the mouse on a computer, the middle of the screen on a gamepad, the tap on touch. A mouse's `Hit` is where a mouse last was, which on a gamepad is nowhere the player looks.
 
 ```rivet
+input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    throw: Aim
+}
+
+on Throwing.throw.Pressed |player, aim| {
+    print("{player.Name} throws at {aim.at.X}, {aim.at.Z}")
+}
+```
+
+```rivet,avoid
 client input struct Throwing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Throw")
     throw: bool
@@ -1142,6 +1199,26 @@ client {
 
     on Throwing.throw.Pressed {
         throw_at(mouse.Hit.Position)
+    }
+}
+```
+
+A press the client decides on first, such as which tool is out, or one that needs a remote's `@limit`, is an `Aim` in a `client input struct` whose handler sends `aim.at` to a remote:
+
+```rivet
+client input struct Building {
+    @keys(.MouseLeftButton, .ButtonR2)
+    tower: Aim
+}
+
+@limit(per_second: 4)
+server remote fn build_tower(player: Player, at: Vector3) {
+    print("{player.Name} builds at {at.X}, {at.Z}")
+}
+
+client {
+    on Building.tower.Pressed |aim| {
+        build_tower(aim.at)
     }
 }
 ```
