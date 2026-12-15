@@ -16,10 +16,11 @@ The port is under way. Files ported so far, each from the original's:
 | [mission/boss.rivet](mission/boss.rivet) | `Bosses/Boss`, `Boss1` (the Giga Zombie) | its boulders, slams and summons, from the original's tables |
 | [mission/waves.rivet](mission/waves.rivet) | `Gamemodes/WaveDefense` (the wave room of a mission) | |
 | [mission/powerups.rivet](mission/powerups.rivet), [mission/lives.rivet](mission/lives.rivet) | `Libraries/Buffs`, `TankBuff`, `RespawnHandler` | |
+| [perks.rivet](perks.rivet), [mission/perked.rivet](mission/perked.rivet) | `Core/Perks` (`Basic`, `DamageMods`, `Defeat`, `FireRateMods`, `Shooting`, the list in `index`, the legendary perks' numbers) | each rarity's count of perks, none twice, legendary ones only on a legendary; each perk's number between its ends and grown by upgrades; Gunpowder's damage; Vampire, Finisher, Tank and Hustle |
 | [mission/rewards.rivet](mission/rewards.rivet) | `Libraries/GenerateLoot`, `GenerateTreasureLoot`, `ExperienceUtil` | a legendary's chance with its pity timer; the rarities' chances; the first mission's epic rifle and gold |
 | [mission/camera.rivet](mission/camera.rivet), [mission/screen.rivet](mission/screen.rivet) | the over-the-shoulder camera, the HUD, nametags, the death and results screens | |
 
-The mission plays the Retro City's tutorial whole: rooms of zombies, the treasure room, the boss. Still to come: the other five campaigns' special zombies and bosses, perks, the Arena, Boss and Wave Defense modes, and the hub.
+The mission plays the Retro City's tutorial whole: rooms of zombies, the treasure room, the boss. A new gun rolls its perks as the original's do, and the 22 that aren't legendary work; Hustle's speed comes back after each kill, where the original's gave it only on the first. Still to come: the 21 legendary perks' effects, the treasure room's loot, the other five campaigns' special zombies and bosses, the Arena, Boss and Wave Defense modes, and the hub.
 
 ## The world
 

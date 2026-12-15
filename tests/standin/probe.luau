@@ -434,4 +434,82 @@ say("Shuffle of a list with a hole", try(function()
 	Random.new(1):Shuffle({ 1, nil, 3 })
 end))
 
+-- A range written high end first
+local seen = {}
+local dice = Random.new(3)
+for _ = 1, 200 do
+	seen[dice:NextInteger(-10, -13)] = true
+end
+local same = true
+for s = 1, 16 do
+	same = same
+		and Random.new(s):NextInteger(5, 6.5) == Random.new(s):NextInteger(5, 6)
+		and Random.new(s):NextInteger(-5, -6.5) == Random.new(s):NextInteger(-6, -5)
+end
+say("NextInteger of a fraction takes the whole number toward 0", same)
+say("NextInteger(-10, -13) gives -13 to -10", seen[-13] == true and seen[-10] == true and seen[-14] == nil and seen[-9] == nil)
+
+-- A clone's references inside it name the copies
+local rig = Instance.new("Model")
+local hip = Instance.new("Part")
+hip.Name = "Hip"
+hip.Parent = rig
+local leg = Instance.new("Part")
+leg.Parent = rig
+local weld = Instance.new("Weld")
+weld.Part0 = hip
+weld.Part1 = leg
+weld.Parent = hip
+rig.PrimaryPart = hip
+local copy = rig:Clone()
+say("Clone's PrimaryPart is its own", copy.PrimaryPart == copy.Hip)
+say("Clone's weld holds its own parts", copy.Hip.Weld.Part0 == copy.Hip and copy.Hip.Weld.Part1 ~= leg)
+
+-- An attachment is where its part puts it
+local base = Instance.new("Part")
+base.Anchored = true
+base.CFrame = CFrame.new(1, 2, 3) * CFrame.Angles(0, math.pi / 2, 0)
+local spot = Instance.new("Attachment")
+spot.Position = Vector3.new(0, 0, -2)
+spot.Parent = base
+say("Attachment.WorldPosition", comps(CFrame.new(spot.WorldPosition)))
+spot.WorldPosition = Vector3.new(1, 5, 3)
+say("Attachment.Position after WorldPosition", comps(CFrame.new(spot.Position)))
+
+-- A humanoid told to walk, with no physics to walk it
+local body = Instance.new("Model")
+local root = Instance.new("Part")
+root.Name = "HumanoidRootPart"
+root.Size = Vector3.new(2, 2, 1)
+root.Anchored = true
+root.Position = Vector3.new(0, 1003, 0)
+root.Parent = body
+local walker = Instance.new("Humanoid")
+walker.Parent = body
+body.PrimaryPart = root
+body.Parent = workspace
+walker:Move(Vector3.new(1, 0, 0))
+say("Humanoid.MoveDirection after Move", walker.MoveDirection)
+walker:MoveTo(Vector3.new(30, 1, 0))
+say("Humanoid.WalkToPoint after MoveTo", walker.WalkToPoint)
+say("SetNetworkOwner of an anchored part", try(function()
+	local pinned = Instance.new("Part")
+	pinned.Anchored = true
+	pinned.Parent = workspace
+	pinned:SetNetworkOwner(nil)
+end))
+say("SetNetworkOwner outside the Workspace", try(function()
+	Instance.new("Part"):SetNetworkOwner(nil)
+end))
+
+-- A humanoid hears its health change
+local hurt = Instance.new("Humanoid")
+local heard = 0
+hurt.HealthChanged:Connect(function(health)
+	heard = health
+end)
+hurt.Health = 40
+task.wait()
+say("Humanoid.HealthChanged", heard)
+
 print(table.concat(out, "\n"))

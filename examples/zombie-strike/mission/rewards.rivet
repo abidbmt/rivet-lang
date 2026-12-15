@@ -1,5 +1,6 @@
 use campaigns.{LootKind, CAMPAIGNS}
 use items.{Gun, GunType, Rarity, Wearable, WearSlot, GunAttachment, AttachmentType}
+use perks.{roll_perks}
 use profile.{Profile, INVENTORY_SPACE, xp_needed}
 use here.{DUNGEON}
 use lives.{Toll}
@@ -156,6 +157,7 @@ fn roll_item(profile: Profile, free: bool) -> Item {
             model: model_for(loot_kind(kind), rarity),
             uuid: uuid(),
             seed: rng.NextInteger(0, 1000),
+            perks: roll_perks(kind, rarity, rng),
         ))
     }
 

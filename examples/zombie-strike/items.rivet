@@ -1,6 +1,8 @@
 -- The loot of Zombie Strike: guns, armor, helmets, attachments and pets, and
 -- the numbers each has at its level and rarity.
 
+use perks.{Perk, boost}
+
 let LEVEL_CAP = 70
 let MAX_BONUS_DAMAGE = 0.14
 let PERFECT_BONUS = 35
@@ -218,7 +220,7 @@ pub enum AttachmentType {
 
 -- A perk on a gun: which one, and how many times it was upgraded.
 pub struct PerkRoll {
-    perk: int
+    perk: Perk
     upgrades: int
 }
 
@@ -242,11 +244,11 @@ pub struct Gun {
     perks: [PerkRoll] = []
     attachment: GunAttachment? = nil
 
-    -- The gun's numbers with its bonus and attachment. Perks change them as
-    -- it fires (perks.rivet).
+    -- The gun's numbers with its bonus, its perks' boosts and its attachment.
     fn stats(self) -> GunStats {
         let stats = self.kind.base_stats(self.level, self.rarity)
         stats.damage += stats.damage * (self.bonus / PERFECT_BONUS * MAX_BONUS_DAMAGE)
+        boost(stats, self)
         let fitted = self.attachment ?? return stats
         let rank = fitted.rarity.rank()
 

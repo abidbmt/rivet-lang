@@ -2,6 +2,7 @@ use items.{Gun, GunStats, GunType}
 use profile.{Profile}
 use zombies.{Zombie, ZombieBody, walker_of, hurt_zombie, damage_number}
 use powerups.{powerup}
+use perked.{dealt, killed, fire_rate, reloaded}
 use rivet.hits.{ray}
 
 -- A gun as a player holds it: its handle, with the point its shots leave from.
@@ -136,7 +137,7 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
             continue
         }
 
-        var damage: number = damage_at(hand.stats, part, from)
+        var damage = dealt(player, hand.gun, walker, damage_at(hand.stats, part, from))
         let crit = math.random() <= hand.stats.crit_chance
 
         if crit {
@@ -157,6 +158,7 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
 
             if body.Humanoid.Health <= 0 {
                 profile.zombies_killed += 1
+                killed(player, hand.gun)
 
                 if part.Name == "Head" {
                     body.Head.Transparency = 1
@@ -391,6 +393,7 @@ client fn start_reload() {
 
         ammo = stats.magazine
         reloading = false
+        reloaded()
     }
 }
 
@@ -402,7 +405,7 @@ client fn hold_fire() {
         while Shooting.fire.GetState() and can_shoot() {
             cooling = true
             fire_once(stats)
-            await task.wait(1 / stats.fire_rate)
+            await task.wait(1 / fire_rate(Profile.mine.held(), stats.fire_rate))
             cooling = false
         }
 

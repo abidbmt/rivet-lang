@@ -5,7 +5,10 @@ use zombies.{spawn_zombie}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
-use items.{GunType, Rarity}
+use items.{Gun, GunType, PerkRoll, Rarity}
+use perks.{Perk, roll_perks, perk_value}
+use perked.{dealt, killed, after_perks}
+use powerups.{Pace}
 
 test("the tutorial's rooms: four of zombies, the room before the boss, then the boss's") {
     let kinds = ROOMS.map(|room| "{room.kind}")
@@ -97,4 +100,82 @@ test("a first mission's end gives an epic rifle and the difficulty's gold") {
     expect(profile.guns[2].rarity == .Epic)
     expect(profile.gold == DUNGEON.level().style.gold())
     expect(profile.missions_played == 1)
+}
+
+test("each rarity rolls its count of perks, never one twice, legendary ones only on a legendary") {
+    let counts = [Rarity.Common: (1, 1), .Uncommon: (1, 2), .Rare: (2, 3), .Epic: (3, 4), .Legendary: (3, 4)]
+
+    for seed in 1..200 {
+        let kind = GunType.cases[seed % GunType.cases.len() + 1]
+        let rarity = Rarity.cases[seed % Rarity.cases.len() + 1]
+        let rolls = roll_perks(kind, rarity, Random.new(seed))
+        let (least, most) = counts[rarity]!
+        expect(rolls.len() >= least and rolls.len() <= most)
+        expect(Set(rolls.map(|roll| roll.perk)).len() == rolls.len())
+        let legendary = rolls.filter(|roll| roll.perk.legendary()).len()
+
+        for roll in rolls {
+            expect(roll.perk.fits(kind))
+        }
+
+        if rarity == .Legendary {
+            expect(legendary >= 1)
+        } else {
+            expect(legendary == 0)
+        }
+    }
+}
+
+test("a perk's number lies between its ends, and grows with its upgrades") {
+    for perk in Perk.cases {
+        for (index, range) in perk.ranges().enumerate() {
+            let low = math.min(range.low, range.high)
+            let high = math.max(range.low, range.high)
+            let value = perk_value(perk, 77, 0, index)
+            expect(value >= low - 0.000001 and value <= high + 0.000001)
+            let grown = range.upgrades ?? [1, 1.15, 1.3, 1.45]
+            expect(math.abs(perk_value(perk, 77, 3, index) - value * grown[4]) < 0.000001)
+        }
+    }
+}
+
+fn gun_with(perk: Perk) -> Gun {
+    Gun(kind: .Rifle, level: 1, rarity: .Rare, model: 1, uuid: "perked", seed: 9, perks: [PerkRoll(perk: perk, upgrades: 0)])
+}
+
+test("Gunpowder adds a tenth or more to a gun's damage, a whole number") {
+    let plain = Gun(kind: .Rifle, level: 1, rarity: .Rare, model: 1, uuid: "plain", seed: 9)
+    let damage = gun_with(.Gunpowder).stats().damage
+    let more = perk_value(.Gunpowder, 9, 0, 1)
+    expect(more >= 0.1 and more <= 0.13)
+    expect(damage == math.floor(plain.stats().damage * (1 + more) + 0.5))
+}
+
+test("Vampire heals by what a shot deals, and Finisher deals more to a zombie nearly dead") {
+    let ana = await join("Ana")
+    let humanoid = ana.Character!.Humanoid
+    let walker = spawn_zombie(.Common, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -40), false)
+    humanoid.Health = 10
+    expect(dealt(ana, gun_with(.Vampire), walker, 100) == 100)
+    expect(humanoid.Health >= 14 and humanoid.Health <= 18)
+    expect(dealt(ana, gun_with(.Finisher), walker, 100) == 100)
+    walker.body.Humanoid.Health = walker.body.Humanoid.MaxHealth * 0.2
+    let finished = dealt(ana, gun_with(.Finisher), walker, 100)
+    expect(finished >= 125 and finished <= 130)
+}
+
+test("after a kill, Tank takes less for two seconds and Hustle runs faster for a second and a half") {
+    let ana = await join("Ana")
+    let tank = gun_with(.Tank)
+    let hustle = gun_with(.Hustle)
+    expect(after_perks(ana, tank, 100) == 100)
+    killed(ana, tank)
+    killed(ana, hustle)
+    let less = after_perks(ana, tank, 100)
+    expect(less >= 62 and less <= 70)
+    expect(Pace.of(ana)!.speed > 1.02)
+    await task.wait(1.6)
+    expect(Pace.of(ana)!.speed == 1)
+    await task.wait(0.5)
+    expect(after_perks(ana, tank, 100) == 100)
 }

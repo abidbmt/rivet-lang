@@ -1,0 +1,170 @@
+use items.{Gun}
+use perks.{Perk, perk_value}
+use powerups.{Pace, set_speed}
+use zombies.{Walker}
+use here.{DUNGEON}
+
+-- What a player's perks remember through one life: their last kill, and the speed Hustle gave
+-- them for it.
+pub player struct Perked {
+    killed_at: number = -math.huge until life
+    hustle: number = 0 until life
+    hustles: int = 0 until life
+}
+
+let BERSERK_LIFE_LEFT = 0.25
+let CQC_RANGE = 25
+let FINISHER_LIFE_LEFT = 0.25
+let RAMPAGE_TIME = 1.5
+let HUSTLE_TIME = 1.5
+let READIED_TIME = 1.5
+let STRESS_LIFE = 0.3
+
+-- A perk's `index`th number on this gun.
+fn value(gun: Gun, perk: Perk, upgrades: int, index: int) -> number {
+    perk_value(perk, gun.seed, upgrades, index)
+}
+
+-- A shot's damage to a zombie, after each perk of the gun in turn: Vampire heals by what it
+-- deals, and the rest deal more when the player is low, near, finishing it off, on a kill
+-- streak, or facing a boss or a special zombie.
+pub fn dealt(player: Player, gun: Gun, walker: Walker, damage: number) -> number {
+    let body = player.Character ?? return damage
+    let perked = Perked.of(player) ?? return damage
+    var dealt = damage
+
+    for roll in gun.perks {
+        let more = value(gun, roll.perk, roll.upgrades, 1)
+        let zombie = walker.body.Humanoid
+
+        match roll.perk {
+            Vampire => body.Humanoid.Health += dealt * more
+            Berserk => {
+                if body.Humanoid.Health <= body.Humanoid.MaxHealth * BERSERK_LIFE_LEFT {
+                    dealt *= 1 + more
+                }
+            }
+            BossSlayer => {
+                if walker.kind == .Boss {
+                    dealt *= 1 + more
+                }
+            }
+            Cqc => {
+                if (body.HumanoidRootPart.Position - walker.body.HumanoidRootPart.Position).Magnitude <= CQC_RANGE {
+                    dealt *= 1 + more
+                }
+            }
+            Finisher => {
+                if zombie.Health <= zombie.MaxHealth * FINISHER_LIFE_LEFT {
+                    dealt *= 1 + more
+                }
+            }
+            SuperSlayer => {
+                if DUNGEON.info().special_zombies.contains(walker.kind) {
+                    dealt *= 1 + more
+                }
+            }
+            Rampage => {
+                if os.clock() - perked.killed_at <= RAMPAGE_TIME {
+                    dealt *= 1 + more
+                }
+            }
+            _ => {}
+        }
+    }
+
+    dealt
+}
+
+-- A player's shot killed a zombie: Eater heals them by a share of their health, and Hustle
+-- speeds them up until a second and a half after their last kill.
+pub fn killed(player: Player, gun: Gun) {
+    let perked = Perked.of(player) ?? return
+    perked.killed_at = os.clock()
+
+    for roll in gun.perks {
+        let more = value(gun, roll.perk, roll.upgrades, 1)
+
+        match roll.perk {
+            Eater => {
+                let humanoid = player.Character?.Humanoid ?? continue
+                humanoid.Health += humanoid.MaxHealth * more
+            }
+            Hustle => hustle(player, perked, more)
+            _ => {}
+        }
+    }
+}
+
+fn hustle(player: Player, perked: Perked, more: number) {
+    let pace = Pace.of(player) ?? return
+
+    if perked.hustle == 0 {
+        perked.hustle = more
+        pace.speed += more
+        set_speed(player)
+    }
+
+    perked.hustles += 1
+    let mine = perked.hustles
+
+    after(HUSTLE_TIME) {
+        if perked.hustles == mine and perked.hustle > 0 {
+            pace.speed -= perked.hustle
+            perked.hustle = 0
+            set_speed(player)
+        }
+    }
+}
+
+-- What hurts a player, after their gun's perks: Tank takes less for a moment after a kill.
+pub fn after_perks(player: Player, gun: Gun, damage: number) -> number {
+    let perked = Perked.of(player) ?? return damage
+    var taken = damage
+
+    for roll in gun.perks {
+        match roll.perk {
+            Tank => {
+                if os.clock() - perked.killed_at <= value(gun, roll.perk, roll.upgrades, 2) {
+                    taken *= value(gun, roll.perk, roll.upgrades, 1)
+                }
+            }
+            _ => {}
+        }
+    }
+
+    taken
+}
+
+-- On each client: how fast the gun fires, after its perks. Readied fires faster just after a
+-- reload, and Stress while the player is low.
+client var reloaded_at = -math.huge
+
+pub client fn fire_rate(gun: Gun, rate: number) -> number {
+    let humanoid = Players.LocalPlayer?.Character?.Humanoid ?? return rate
+    var faster = rate
+
+    for roll in gun.perks {
+        let more = value(gun, roll.perk, roll.upgrades, 1)
+
+        match roll.perk {
+            Readied => {
+                if os.clock() - reloaded_at <= READIED_TIME {
+                    faster *= 1 + more
+                }
+            }
+            Stress => {
+                if humanoid.Health / humanoid.MaxHealth <= STRESS_LIFE {
+                    faster *= 1 + more
+                }
+            }
+            _ => {}
+        }
+    }
+
+    faster
+}
+
+pub client fn reloaded() {
+    reloaded_at = os.clock()
+}

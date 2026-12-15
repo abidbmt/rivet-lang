@@ -2,6 +2,8 @@ use profile.{Profile, level_health}
 use items.{WearSlot}
 use zombies.{hurt_player}
 use powerups.{powerup}
+use guns.{Arms}
+use perked.{after_perks}
 use here.{DUNGEON, START_PAD}
 
 -- Where a player who dies comes back: the start, then each room's respawn point as its gate
@@ -112,6 +114,10 @@ on hurt_player |player, damage| {
 
     toll.hit_at = os.clock()
     var taken = damage * (1 - DEATH_BUFF * toll.deaths)
+
+    if let hand = Arms.of(player)?.hand {
+        taken = after_perks(player, hand.gun, taken)
+    }
 
     match powerup {
         Bulletstorm(_) => taken *= BULLETSTORM_TAKEN

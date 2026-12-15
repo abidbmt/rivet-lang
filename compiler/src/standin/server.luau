@@ -906,7 +906,14 @@ Random = {
 		end
 		return a + (b - a) * x
 	end,
+	-- Roblox draws from the same range whichever end comes first, each end
+	-- a whole number toward 0: `NextInteger(5, 6.5)` is `NextInteger(5, 6)`.
 	NextInteger = function(r, a, b)
+		a = if a < 0 then math.ceil(a) else math.floor(a)
+		b = if b < 0 then math.ceil(b) else math.floor(b)
+		if a > b then
+			a, b = b, a
+		end
 		return a + math.floor(next_state(r) * (b - a + 1))
 	end,
 	Clone = function(r)
@@ -1840,7 +1847,7 @@ local function owned_part(i)
 		p = rec[p].parent
 	end
 	if p == nil then
-		fail("Can only call Network Ownership API on a part that is descendant of Workspace")
+		fail("Can only call Network Ownership API on a part that is descendent of Workspace")
 	end
 	return r
 end
@@ -1855,11 +1862,19 @@ end
 -- the direction or the point (Roblox 0.751, 2026-12-15, a task on the test
 -- place: `Move(Vector3.new(1, 0, 0))` gives `MoveDirection` 1, 0, 0 and
 -- `MoveTo` its `WalkToPoint`). How Roblox scales a direction not one long
--- is unasked, so reading `MoveDirection` after one is a gap.
+-- is unasked, and a humanoid outside the Workspace keeps 0, 0, 0, so
+-- reading `MoveDirection` after either is a gap.
 function methods.Move(i, direction, relative: boolean?)
 	local r = rec[i]
 	local long = vector.magnitude(direction)
-	if long == 1 or long == 0 then
+	local p = i
+	while p ~= nil and rec[p].class.name ~= "Workspace" do
+		p = rec[p].parent
+	end
+	-- Asked of Roblox only for a body in the Workspace; one outside keeps 0.
+	if p == nil then
+		r.unsure_move = true
+	elseif long == 1 or long == 0 then
 		r.unsure_move = nil
 		set(i, r, "MoveDirection", direction)
 	else
