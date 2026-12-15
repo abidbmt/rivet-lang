@@ -1,0 +1,96 @@
+use rules.{Quest, REST, quest_at, describe, goal}
+use look.{PETALS}
+use world.{plant}
+use board.{row_of}
+use events.{joined, gathered, brought, honey_made, quest_done}
+
+-- One quest at a time. Each listens for what it counts, until it is done or its bee leaves.
+fn ask(player: Player, n: int) {
+    let row = row_of(player) ?? return
+    let quest = quest_at(n)
+    let life = Lifetime(within: player)
+    row.quest = describe(quest)
+    row.done = 0
+    row.goal = goal(quest)
+
+    fn count(by: int) {
+        row.done = math.min(row.goal, row.done + by)
+
+        if row.done < row.goal {
+            return
+        }
+
+        life.end()
+        quest_done(player, quest)
+
+        after(REST) until player {
+            ask(player, n + 1)
+        }
+    }
+
+    match quest {
+        Gather(_) => {
+            on gathered until life |who, flower, nectar| {
+                if who == player {
+                    count(nectar)
+                }
+            }
+        }
+        Bring(_) => {
+            on brought until life |who, nectar| {
+                if who == player {
+                    count(nectar)
+                }
+            }
+        }
+        Jar => {
+            spawn until life {
+                loop {
+                    let (jars, shares) = await honey_made
+
+                    if shares[player] != nil {
+                        count(1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+on joined |player| {
+    ask(player, 0)
+}
+
+test("a quest counts what its bee gathers, pays when done, and the next one follows") {
+    let bo = await join("Bo", at: Vector3(-300, 3, 0))
+    let row = row_of(bo)!
+    expect(row.quest == "Gather 6 nectar")
+    plant(Vector3(-303, 0, 0), 3, PETALS[1], workspace)
+    plant(Vector3(-297, 0, 0), 3, PETALS[1], workspace)
+    press(bo, .E)
+    expect(row.done == 3)
+    expect(row.coins == 0)
+    press(bo, .E)
+    expect(row.done == 6)
+    expect(row.coins == 12)
+    gathered(bo, plant(Vector3(-290, 0, 0), 3, PETALS[1], workspace), 3)
+    expect(row.done == 6)
+    await task.wait(REST + 0.1)
+    expect(row.quest == "Bring 12 nectar to the hive")
+    expect(row.done == 0)
+    brought(bo, 5)
+    expect(row.done == 5)
+}
+
+test("the jar quest waits for a jar its bee helped make") {
+    let cy = await join("Cy", at: Vector3(0, 3, 300))
+    let row = row_of(cy)!
+    ask(cy, 2)
+    expect(row.quest == "Help make a jar of honey")
+    honey_made(1, [:])
+    await task.wait(0.1)
+    expect(row.done == 0)
+    honey_made(1, [cy: 3])
+    expect(row.done == 1)
+    expect(row.coins == 55)
+}

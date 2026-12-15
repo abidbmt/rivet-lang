@@ -1,0 +1,25 @@
+use rules.{REGROW}
+use world.{Flower, bloom, wilt}
+use events.{gathered, honey_made}
+
+-- An empty flower wilts, and blooms again a while later.
+on gathered |player, flower| {
+    if flower.nectar > 0 {
+        return
+    }
+
+    wilt(flower)
+
+    after(REGROW) until flower {
+        if flower.nectar == 0 {
+            bloom(flower)
+        }
+    }
+}
+
+-- A jar of honey makes the whole meadow bloom at once.
+on honey_made {
+    for flower in Flower {
+        bloom(flower)
+    }
+}

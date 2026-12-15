@@ -2,10 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from events.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 373 5 375 7 376 8 377 9 380 12 381 13 384 16 385 17 386 18 387 19 391 23 393 25 394 26 396 28 397 29 401 33 402 34 403 35 406 38 407 39 408 40 409 41 411 43 412 44 413 45 414 46 415 47 418 50 419 51 420 52 422 57 423 58 424 59 427 62 430 65 431 66 434 69 435 70 436 71 437 81 439 83 440 84 443 87 444 88 445 89 446 90 449 93 450 0", {"events.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 358 5 360 7 361 8 362 9 365 12 366 13 369 16 370 17 371 18 372 19 376 23 378 25 379 26 381 28 382 29 386 33 387 34 388 35 391 38 392 39 393 40 394 41 396 43 397 44 398 45 399 46 400 47 403 50 404 51 405 52 407 57 408 58 409 59 412 62 415 65 416 66 419 69 420 70 421 71 422 81 424 83 425 84 428 87 429 88 430 89 431 90 434 93 435 0", {"events.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -74,6 +74,8 @@ do
 
 		return table.concat(out, "\n")
 	end
+
+	rivet_trace = trace
 
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
@@ -285,68 +287,51 @@ local rivet_hearing = {}
 rivet_hearing.__index = rivet_hearing
 
 local function rivet_event(): any
-	return setmetatable({ head = false, tail = false, count = 0 }, rivet_events)
+	return setmetatable({ list = {} }, rivet_events)
 end
 
 local function rivet_fire(event: any, ...: any)
-	local node, top = event.head, event.count
+	local list = event.list
 
-	while node do
+	for i = 1, #list do
+		local node = list[i]
 		local f = node.f
 
-		if f and node.n <= top then
-			local ok, message = pcall(f, ...)
+		if f then
+			local ok, message = xpcall(f, rivet_trace, ...)
 
 			if not ok then
-				task.spawn(error, message, 0)
+				task.spawn(rivet_thread(node.started, error), message, 0)
 			end
 		end
-
-		node = node.next
 	end
 end
 
-local function rivet_event_on(event: any, f: any): any
-	event.count += 1
-	local node = setmetatable({ f = f, n = event.count, next = false, prev = event.tail, event = event }, rivet_hearing)
-
-	if event.tail then
-		event.tail.next = node
-	else
-		event.head = node
-	end
-
-	event.tail = node
+local function rivet_event_on(event: any, started: string, f: any): any
+	local list = table.clone(event.list)
+	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
+	table.insert(list, node)
+	event.list = list
 	return node
 end
 
--- Ends a handler: a call going over the chain now skips it, and goes on
--- past it, since it keeps its `next`.
+-- Ends a handler: a call going over the list now skips it.
 function rivet_hearing.Disconnect(node: any)
 	if not node.f then
 		return
 	end
 
 	node.f = false
-	local event, prev, next = node.event, node.prev, node.next
-
-	if prev then
-		prev.next = next
-	else
-		event.head = next
-	end
-
-	if next then
-		next.prev = prev
-	else
-		event.tail = prev
-	end
+	local event = node.event
+	local list = table.clone(event.list)
+	table.remove(list, table.find(list, node))
+	event.list = list
 end
 
 rivet_events.Connect = rivet_event_on
 
 function rivet_events.ConnectThread(event: any, f: any): any
-	return rivet_event_on(event, function(...)
+	return rivet_event_on(event, "", function(...)
 		task.spawn(f, ...)
 	end)
 end
@@ -355,7 +340,7 @@ local function rivet_wait_event(event: any): ...any
 	local thread = coroutine.running()
 	local node
 
-	node = rivet_event_on(event, function(...)
+	node = rivet_event_on(event, "`await`", function(...)
 		node:Disconnect()
 
 		if coroutine.status(thread) == "suspended" then
@@ -372,31 +357,31 @@ local fell = rivet_event()
 local brought = rivet_event()
 local total: number = 0
 
-scored:Connect(rivet_thread("`on` at events.rivet:7", function(name: string, points: number)
+scored:Connect("`on` at events.rivet:7", function(name: string, points: number)
 	total += points
 	print(`first: {name} +{points}, {total} in all`)
-end))
+end)
 
-scored:Connect(rivet_thread("`on` at events.rivet:12", function(name: string)
+scored:Connect("`on` at events.rivet:12", function(name: string)
 	print(`second: {name}`)
-end))
+end)
 
 local function listen_once(life)
-	rivet_tie(scored:Connect(rivet_thread("`on` at events.rivet:17", function(name: string)
+	rivet_tie(scored:Connect("`on` at events.rivet:17", function(name: string)
 		print(`once: {name}`)
 		rivet_life_end(life)
-	end)), life)
+	end), life)
 end
 
 listen_once(rivet_life())
 
-rang:Connect(rivet_thread("`on` at events.rivet:25", function()
+rang:Connect("`on` at events.rivet:25", function()
 	print("rang, and a handler that begins now hears the next ring")
 
-	rivet_until(rang:Connect(rivet_thread("`on` at events.rivet:28", function()
+	rivet_until(rang:Connect("`on` at events.rivet:28", function()
 		print("late")
-	end)), workspace)
-end))
+	end), workspace)
+end)
 
 rang:ConnectThread(rivet_thread("`on` at events.rivet:33", function()
 	task.wait(1)
@@ -419,26 +404,26 @@ rivet_fire(scored, "Cy", 5)
 rivet_fire(rang)
 print(total)
 
-fell:Connect(rivet_thread("`on` at events.rivet:57", function(height: number)
+fell:Connect("`on` at events.rivet:57", function(height: number)
 	if height > 10 then
 		error(`too high: {height}`)
 	end
 
 	print(`fell {height}`)
-end))
+end)
 
-fell:Connect(rivet_thread("`on` at events.rivet:65", function(height: number)
+fell:Connect("`on` at events.rivet:65", function(height: number)
 	print(`still heard: {height}`)
-end))
+end)
 
 rivet_fire(fell, 3)
 rivet_fire(fell, 12)
 print("the call went on")
 local hive: {any} = {nectar = 0}
 
-brought:Connect(rivet_thread("`on` at events.rivet:83", function(amount: number)
+brought:Connect("`on` at events.rivet:83", function(amount: number)
 	hive.nectar += amount
-end))
+end)
 
 local function bring()
 	local before: number = hive.nectar

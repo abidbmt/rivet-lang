@@ -912,7 +912,11 @@ fn write_with(
     if threads {
         own_line = Some(w.text.lines().count() + 3);
         w.heard_row = w.heard_row();
-        w.lines(&crate::runtime::threads(defer, w.heard_row));
+        let events = body
+            .stmts
+            .iter()
+            .any(|s| matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].event));
+        w.lines(&crate::runtime::threads(defer, w.heard_row, events));
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
@@ -5454,17 +5458,24 @@ impl Writer<'_> {
                 // `defer`: then on a thread of its own.
                 let event = matches!(self.p.expr(*signal).kind,
                     TExprKind::Fn(f) if self.p.fns[f as usize].event);
-                let connect = if event && (self.can_wait(body) || has_defer(self.p, body)) {
-                    "ConnectThread"
+                let inside = event && !self.can_wait(body) && !has_defer(self.p, body);
+                let head = if inside {
+                    format!(
+                        "{}:Connect({started}, {native}function({})",
+                        s.at(P_ATOM),
+                        params.join(", ")
+                    )
                 } else {
-                    "Connect"
+                    format!(
+                        "{}:{}(rivet_thread({started}, {native}function({})",
+                        s.at(P_ATOM),
+                        if event { "ConnectThread" } else { "Connect" },
+                        params.join(", ")
+                    )
                 };
-                let head = format!(
-                    "{}:{connect}(rivet_thread({started}, {native}function({})",
-                    s.at(P_ATOM),
-                    params.join(", ")
-                );
-                let close = if event {
+                let close = if inside {
+                    "end)".to_string()
+                } else if event {
                     "end))".to_string()
                 } else {
                     self.thread_close(body)
