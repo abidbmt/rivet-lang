@@ -1294,13 +1294,44 @@ fn write_with(
             matches!(&program.expr(e).kind,
                 TExprKind::Static(path, _) if path == "rivet_playing")
         });
+    // A state machine's checks, and the lifetimes of its places' cases.
+    let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
+    let mut states = false;
+    for &e in &used {
+        match &program.expr(e).kind {
+            TExprKind::Builtin(Builtin::Go, args) if !program.goes_proven.contains(&e) => {
+                if let TExprKind::Number(n) = program.expr(args[0]).kind {
+                    checked_enums.insert(n as EnumId);
+                }
+            }
+            TExprKind::Builtin(Builtin::Went, args) => {
+                if let TExprKind::Number(n) = program.expr(args[0]).kind
+                    && program.lived.contains(&(n as EnumId))
+                {
+                    states = true;
+                }
+            }
+            TExprKind::Builtin(Builtin::StateLife, _) => states = true,
+            _ => {}
+        }
+    }
+    if !checked_enums.is_empty() {
+        w.lines(crate::runtime::GO);
+        for eid in checked_enums {
+            w.lines(&goes_table(program, eid));
+        }
+    }
     if zones
         || game_entered
+        || states
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
     {
         w.lines(&crate::runtime::life(defer && threads, until));
+    }
+    if states {
+        w.lines(crate::runtime::STATE_LIFE);
     }
     if zones {
         w.lines(crate::runtime::ZONES);
@@ -2110,6 +2141,46 @@ fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
                 (Remote::Server, Side::Server) | (Remote::Client, Side::Client)
             )
         })
+}
+
+/// `rivet_goes_Watch`: for each case, counted from 1, the cases it goes to;
+/// with each case's name and what it goes to, as `runtime::GO`'s error says.
+fn goes_table(p: &Program, eid: EnumId) -> String {
+    let def = &p.enums[eid as usize];
+    let quote = |t: &str| {
+        let mut s = String::new();
+        string(&mut s, t);
+        s
+    };
+    let names: Vec<String> = def.cases.iter().map(|c| quote(&c.name)).collect();
+    let mut out = format!(
+        "local rivet_goes_{} = {{\n\tnames = {{ {} }},\n\tways = {{\n",
+        def.name,
+        names.join(", ")
+    );
+    for (c, case) in def.cases.iter().enumerate() {
+        let way = if case.goes.is_empty() {
+            format!("{} is an end: it goes nowhere", case.name)
+        } else {
+            format!("{} goes to {}", case.name, def.goes_text(c as u32))
+        };
+        out.push_str(&format!("\t\t{},\n", quote(&way)));
+    }
+    out.push_str("\t},\n");
+    for c in &def.cases {
+        let to: Vec<String> = c
+            .goes
+            .iter()
+            .map(|t| format!("[{}] = true", t + 1))
+            .collect();
+        if to.is_empty() {
+            out.push_str("\t{},\n");
+        } else {
+            out.push_str(&format!("\t{{ {} }},\n", to.join(", ")));
+        }
+    }
+    out.push('}');
+    out
 }
 
 /// Whether a side's code says `until` an Instance anywhere: on a handler,
@@ -8275,6 +8346,31 @@ impl Writer<'_> {
             TExprKind::PlayerReset(sid) => {
                 let name = self.saved_names[*sid as usize].clone();
                 self.line(&format!("rivet_reset({name})"));
+            }
+            // A state machine's change, checked where `crate::goes` couldn't
+            // prove it goes.
+            TExprKind::Builtin(Builtin::Go, args) => {
+                if self.p.goes_proven.contains(&e) {
+                    return;
+                }
+                let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
+                    unreachable!()
+                };
+                let table = format!("rivet_goes_{}", self.p.enums[n as usize].name);
+                let vs = self.values(&args[1..]);
+                let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                self.line(&format!("rivet_go({table}, {})", vs.join(", ")));
+            }
+            TExprKind::Builtin(Builtin::Went, args) => {
+                let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
+                    unreachable!()
+                };
+                if !self.p.lived.contains(&(n as EnumId)) {
+                    return;
+                }
+                let vs = self.values(&args[1..]);
+                let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                self.line(&format!("rivet_went({})", vs.join(", ")));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
             TExprKind::Pop(l) => {

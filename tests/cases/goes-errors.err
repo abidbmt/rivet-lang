@@ -1,0 +1,31 @@
+goes-errors.rivet:4:20: error[match]: `Gren` is no case of `Light`
+  4 |     Red -> Green | Gren
+    |                    ^^^^
+   help: its cases are Green, Amber, Red, Off
+goes-errors.rivet:5:20: error[twice]: `Green` is named twice after `->`
+  5 |     Off -> Green | Green
+    |                    ^^^^^
+goes-errors.rivet:23:14: error[goes]: `crossing.light` can't go from Amber to Green: Amber goes to Red
+  23 |     Amber => crossing.light = .Green
+     |              ^^^^^^^^^^^^^^^^^^^^^^^
+    help: if it may, name it after `Amber ->` in `enum Light`
+goes-errors.rivet:28:5: error[goes]: `crossing.light` can't go from Red to Amber: Red goes to Green
+  28 |     crossing.light = .Amber
+     |     ^^^^^^^^^^^^^^^^^^^^^^^
+    help: if it may, name it after `Red ->` in `enum Light`
+goes-errors.rivet:32:1: error[goes]: `round` can't go from Waiting to Over: Waiting goes to Playing
+  32 | round = .Over
+     | ^^^^^^^^^^^^^
+    help: if it may, name it after `Waiting ->` in `enum Round`
+goes-errors.rivet:33:1: error[goes]: `round` can't go from Over to Gone: Over goes to Waiting
+  33 | round = .Gone
+     | ^^^^^^^^^^^^^
+    help: if it may, name it after `Over ->` in `enum Round`
+goes-errors.rivet:38:20: error[lifetime]: `until` ends with the case a struct's field or a top-level `var` holds, and this Light is neither
+  38 |     after(1) until at {
+     |                    ^^
+    help: keep the state in a field, `guard.watch`, or a `var` at the top of the file
+goes-errors.rivet:44:5: error[goes]: `round` can't go to Gone: no case of `Round` goes there
+  44 |     round = .Gone
+     |     ^^^^^^^^^^^^^
+    help: a place may start in any case, but goes only where a case's `->` says: name it after each case that may go there

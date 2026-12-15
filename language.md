@@ -714,6 +714,32 @@ let saved = Outcome.Done(5)
 let lost: Outcome[string] = .Failed("busy")
 ```
 
+A case says where it may go with `->`: `Patrol(stop: int) -> Listen | Chase`. An enum whose cases say so is a state machine, and a case without `->` is an end, which goes nowhere. Every set of a field, a `var` or a list's place that holds one is a move, checked: where Rivet knows the case, in a `match` arm, after a set, in an `if` that compared it with `==`, or in a block tied `until` the place, a move its case doesn't name is an error (`goes`), and a right one costs nothing. Elsewhere the place may hold any case: a move every case may make is right, one no case makes is an error, and the rest are checked as they happen, a wrong one stopping at its line, `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. A map's entries are not checked. A move to its own case is named too, `Ringing -> Ringing`.
+
+```rivet
+enum Watch {
+    Patrol(stop: int) -> Patrol | Listen | Chase
+    Listen(at: Vector3) -> Search | Chase
+    Chase(thief: Player) -> Search | Patrol
+    Search(at: Vector3) -> Chase | Patrol
+}
+
+struct Guard {
+    watch: Watch = .Patrol(stop: 1)
+}
+
+fn hear(guard: Guard, at: Vector3) {
+    match guard.watch {
+        Patrol(_) => guard.watch = .Listen(at)
+        Listen(_) | Chase(_) | Search(_) => {}
+    }
+}
+
+fn give_up(guard: Guard, at: Vector3) {
+    guard.watch = .Search(at)
+}
+```
+
 ### Optional values and maps
 
 `T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
@@ -1091,6 +1117,33 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
             light_up(lamp, fresh)
             lit = fresh
         }
+    }
+}
+```
+
+`until idol.hold` ties a handler, timer or `spawn` block to the case a state machine's place holds now: it ends when the place is set again, to any case, its own too. The place is a struct's field or a top-level `var`. Inside, Rivet knows the case, so its moves are checked before the game runs.
+
+```rivet
+enum Hold {
+    Stand -> Carried
+    Carried(by: Player) -> Dropped
+    Dropped(at: Vector3) -> Carried | Stand
+}
+
+struct Idol {
+    hold: Hold = .Stand
+}
+
+fn drop(idol: Idol, at: Vector3) {
+    match idol.hold {
+        Carried(_) => {
+            idol.hold = .Dropped(at)
+
+            after(12) until idol.hold {
+                idol.hold = .Stand
+            }
+        }
+        Stand | Dropped(_) => {}
     }
 }
 ```
