@@ -1015,8 +1015,8 @@ end
 
 do
 	local function _6()
-		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:44")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:44")
 
 		if gui == nil then
 			return

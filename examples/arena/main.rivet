@@ -168,7 +168,7 @@ fn bodies() -> [Body] {
     found
 }
 
-fn hurt(body: Body, amount: number, by: Player?) {
+fn hurt(body: Body, amount: number, by: Player? = nil) {
     if body.humanoid.Health <= 0 {
         return
     }
@@ -272,7 +272,7 @@ fn step_dummies(now: number, dt: number) {
             dummy.root.CFrame = CFrame.lookAt(next, next + flat)
         } else if now >= dummy.next_swing {
             dummy.next_swing = now + DUMMY_SWING
-            hurt(target, DUMMY_HIT, nil)
+            hurt(target, DUMMY_HIT)
         }
     }
 }
@@ -284,7 +284,7 @@ fn clear_dummies() {
             continue
         }
 
-        flash(dummy.root.Position, Color3.fromRGB(120, 120, 120), 5)
+        flash(dummy.root.Position, Color3.fromRGB(120, 120, 120), size: 5)
         dummy.model.Destroy()
         let home = dummy.home
 
@@ -318,11 +318,11 @@ fn swing(player: Player, body: Body) {
         let offset = other.root.Position - body.root.Position
 
         if offset.Magnitude <= SWORD_REACH and offset.Unit.Dot(front) > 0.3 {
-            hurt(other, SWORD_HIT, player)
+            hurt(other, SWORD_HIT, by: player)
         }
     }
 
-    flash(body.root.Position + front * 4, Color3.fromRGB(230, 230, 255), 4)
+    flash(body.root.Position + front * 4, Color3.fromRGB(230, 230, 255), size: 4)
 }
 
 fn throw(player: Player, body: Body, at: Vector3) {
@@ -359,7 +359,7 @@ fn throw(player: Player, body: Body, at: Vector3) {
 
 fn heal(body: Body) {
     body.humanoid.Health = math.min(body.humanoid.MaxHealth, body.humanoid.Health + HEAL)
-    flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)
+    flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)
 }
 
 @limit(per_second: 6)
@@ -395,8 +395,8 @@ fn step_fireballs(now: number, dt: number) {
             }
 
             if (body.root.Position - ball.position).Magnitude <= FIREBALL_SIZE {
-                hurt(body, FIREBALL_HIT, ball.owner)
-                flash(ball.position, Color3.fromRGB(255, 160, 40), 7)
+                hurt(body, FIREBALL_HIT, by: ball.owner)
+                flash(ball.position, Color3.fromRGB(255, 160, 40), size: 7)
                 ball.ends = 0
                 break
             }

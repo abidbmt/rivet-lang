@@ -6,7 +6,7 @@ use rivet.note.{note}
 use bees.{Bee}
 
 client fn mine() -> Row? {
-    let me = Players.LocalPlayer?.Name ?? return nil
+    let me = Players.LocalPlayer!.Name
 
     for row in board {
         if row.name == me {

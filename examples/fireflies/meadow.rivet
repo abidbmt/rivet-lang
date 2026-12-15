@@ -34,7 +34,7 @@ pub fn build_meadow() -> Folder {
     Lighting.Ambient = Color3.fromRGB(40, 46, 70)
     Lighting.OutdoorAmbient = Color3.fromRGB(54, 60, 90)
 
-    let meadow = Folder(Name: "Meadow", Parent: workspace) {
+    Folder(Name: "Meadow", Parent: workspace) {
         Part(
             Name: "Grass",
             Size: Vector3(SIZE + 40, 2, SIZE + 40),
@@ -53,28 +53,25 @@ pub fn build_meadow() -> Folder {
             Anchored: true,
             Neutral: true,
         )
+
+        for i in 0..11 {
+            let turn = math.rad(i * 30)
+            let at = Vector3(math.cos(turn) * (SIZE / 2 + 8), 0, math.sin(turn) * (SIZE / 2 + 8))
+            tree(at, 14 + (i % 3) * 4)
+        }
+
+        for i in 0..4 {
+            let turn = math.rad(i * 72 + 20)
+
+            Part(
+                Name: "Stone",
+                Shape: .Ball,
+                Size: Vector3(5, 3, 5),
+                Position: Vector3(math.cos(turn) * 30, 0.6, math.sin(turn) * 30),
+                Color: STONE,
+                Material: .Slate,
+                Anchored: true,
+            )
+        }
     }
-
-    for i in 0..11 {
-        let turn = math.rad(i * 30)
-        let at = Vector3(math.cos(turn) * (SIZE / 2 + 8), 0, math.sin(turn) * (SIZE / 2 + 8))
-        tree(at, 14 + (i % 3) * 4).Parent = meadow
-    }
-
-    for i in 0..4 {
-        let turn = math.rad(i * 72 + 20)
-
-        Part(
-            Name: "Stone",
-            Shape: .Ball,
-            Size: Vector3(5, 3, 5),
-            Position: Vector3(math.cos(turn) * 30, 0.6, math.sin(turn) * 30),
-            Color: STONE,
-            Material: .Slate,
-            Anchored: true,
-            Parent: meadow,
-        )
-    }
-
-    meadow
 }

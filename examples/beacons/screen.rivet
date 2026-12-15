@@ -179,8 +179,8 @@ client input struct Controls {
 }
 
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Beacons", ResetOnSpawn: false, Parent: gui) {
         -- The match's clock, and each beacon's health.
@@ -530,7 +530,7 @@ client {
     }
 
     -- Your health, from your character's Humanoid.
-    on player.CharacterAdded |body| {
+    on me.CharacterAdded |body| {
         let character = await body as? Character ?? return
         let humanoid = character.Humanoid
         health = humanoid.Health
@@ -541,7 +541,7 @@ client {
         }
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
     on Controls.fire.Pressed {
         if mine != nil and not shop_open {
