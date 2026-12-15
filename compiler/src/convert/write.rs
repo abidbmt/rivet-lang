@@ -5881,6 +5881,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                 self.note(e.line, format!("`{g}(...)` read as a value"), true);
                 R::new("\"\"", L_POSTFIX)
             }
+            "setmetatable" if args.len() == 2 && !matches!(args[0].kind, ExprKind::Table(_)) => {
+                self.note(
+                    e.line,
+                    "`setmetatable` of a table made before it: an object Rivet writes as a struct made whole",
+                    true,
+                );
+                R::new("nil", L_POSTFIX)
+            }
             "setmetatable" if args.len() == 2 => {
                 if !matches!(args[0].kind, ExprKind::Table(_)) {
                     return Some(self.expr(&args[0], L_ANY));

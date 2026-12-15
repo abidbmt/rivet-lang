@@ -45,6 +45,7 @@ on Tower.ring.Pressed |player| {
 on Tower.wind.Pressed |player| {
     let climber = Climber.of(player) ?? return
     let body = player.Character ?? return
+    let life = player.life ?? return
 
     if Moment.now() < climber.wind_ready {
         return
@@ -55,7 +56,7 @@ on Tower.wind.Pressed |player| {
     humanoid.UseJumpPower = false
     humanoid.JumpHeight = WOUND_JUMP
 
-    after(WOUND) until body {
+    after(WOUND) until life {
         humanoid.JumpHeight = JUMP
     }
 }
@@ -101,4 +102,16 @@ test("a wind lasts a few seconds, and is ready again after its wait") {
     await task.wait(WIND)
     press(cy, .ButtonY)
     expect(humanoid.JumpHeight == WOUND_JUMP)
+}
+
+test("a climber who dies can't wind, and winds again once they spawn") {
+    let di = await join("Di", at: BASE)
+    let ready = Climber.of(di)!.wind_ready
+    di.Character!.Humanoid.Health = 0
+    await task.wait(0.1)
+    press(di, .Q)
+    expect(Climber.of(di)!.wind_ready == ready)
+    await di.LoadCharacterAsync()
+    press(di, .Q)
+    expect(di.Character!.Humanoid.JumpHeight == WOUND_JUMP)
 }
