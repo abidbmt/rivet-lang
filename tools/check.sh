@@ -33,6 +33,10 @@ cd "$root/compiler"
 cargo fmt --check
 cargo clippy -q --all-targets -- -D warnings
 
+say "The playground builds against the compiler"
+(cd "$root/site/playground" && cargo check -q)
+cd "$root/compiler"
+
 say "cargo test"
 cargo test -q
 
