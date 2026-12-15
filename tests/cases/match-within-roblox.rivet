@@ -1,0 +1,18 @@
+fn material(m: Enum.Material) -> Result[Enum.Material, string] {
+    if m == .Grass {
+        return Err("grass")
+    }
+
+    Ok(m)
+}
+
+fn shine(m: Enum.Material) -> string {
+    match material(m) {
+        Ok(Neon) | Ok(Glass) => "shines"
+        Ok(_) => "dull"
+        Err(message) => message
+    }
+}
+
+let part = Part(Material: .Neon, Parent: workspace)
+part.Name = shine(part.Material)
