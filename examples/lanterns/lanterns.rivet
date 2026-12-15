@@ -14,7 +14,7 @@ struct Lantern {
     from: Vector3
     born: number
     seed: int
-    lit_by: [int: bool] = [:]
+    lit_by: Set[int] = Set([])
 }
 
 var sky: [Lantern] = []
@@ -124,7 +124,6 @@ fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
         from: from,
         born: os.clock(),
         seed: sky.len(),
-        lit_by: [:],
     )
 
     let detector = ClickDetector(MaxActivationDistance: 300, Parent: part)
@@ -144,9 +143,9 @@ fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
 -- Someone else clicks a lantern: it glows brighter, its owner's light grows,
 -- and the one who lit it gets sparks.
 fn light(lantern: Lantern, by: Player) {
-    match may_light(lantern.owner.UserId, by.UserId, lantern.lit_by[by.UserId] ?? false) {
+    match may_light(lantern.owner.UserId, by.UserId, lantern.lit_by.has(by.UserId)) {
         Ok => {
-            lantern.lit_by[by.UserId] = true
+            lantern.lit_by.add(by.UserId)
             lantern.glow.Brightness += 0.6
             lantern.glow.Range += 2
 

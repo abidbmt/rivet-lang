@@ -9,7 +9,7 @@ client fn hue_text(hue: Hue) -> string {
 
     if keeper.hue == hue {
         "{hue} *"
-    } else if keeper.hues[hue] ?? false {
+    } else if keeper.hues.has(hue) {
         "{hue}"
     } else if keeper.released < hue.needs() {
         "{hue}: {hue.needs()} lanterns"

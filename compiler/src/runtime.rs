@@ -1418,10 +1418,47 @@ end
 	return nil, at
 end"#;
 
+/// `text` with the lines of a part only some games need: those between
+/// `--rivet:<part>` and `--rivet:else <part>` or `--rivet:end <part>` when
+/// `keep`, and those between `--rivet:else <part>` and its end when not.
+fn part(text: &str, name: &str, keep: bool) -> String {
+    let (start, other, end) = (
+        format!("--rivet:{name}"),
+        format!("--rivet:else {name}"),
+        format!("--rivet:end {name}"),
+    );
+    let mut out = String::new();
+    let mut skip = false;
+    for line in text.lines() {
+        match line.trim() {
+            l if l == start => skip = !keep,
+            l if l == other => skip = keep,
+            l if l == end => skip = false,
+            _ if !skip => {
+                out.push_str(line);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    out.pop();
+    out
+}
+
+/// The codec, with a set's lines only for a game that saves one.
+pub fn codec(sets: bool) -> String {
+    part(CODEC, "set", sets)
+}
+
+/// `.mine` on a client, with a set's lines only for a game that saves one.
+pub fn mine(sets: bool) -> String {
+    part(MINE, "set", sets)
+}
+
 /// How a saved struct's values are kept: turned to JSON and back by the shape
 /// the compiler writes for each struct. The server saves with it, and sends a
 /// client its `.mine` with it.
-pub const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
 local function rivet_decode(shape: any, raw: any): (boolean, any)
@@ -1483,6 +1520,24 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			end
 		end
 		return true, out
+--rivet:set
+	elseif shape.set then
+		-- Kept as a map to true. A map to bools an older save kept holds the
+		-- keys set to true, and a list holds its items.
+		local out = {}
+		for k, item in raw do
+			local fits, value
+			if item == true then
+				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			elseif item ~= false then
+				fits, value = rivet_decode(shape.key, item)
+			end
+			if fits and value ~= nil then
+				out[value] = true
+			end
+		end
+		return true, out
+--rivet:end set
 	end
 	-- A struct: a field that does not fit takes its default, and a struct
 	-- missing a field with none does not fit.
@@ -1551,6 +1606,17 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
 		end
 		return true, out
+--rivet:set
+	elseif shape.set then
+		local out = {}
+		for k in v do
+			if shape.key == "string" and utf8.len(k) == nil then
+				return false, nil
+			end
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
+		end
+		return true, out
+--rivet:end set
 	end
 	local out = {}
 	for _, field in shape.fields do
@@ -2947,7 +3013,7 @@ pub fn rows(fields: bool) -> String {
 /// `Progress.mine` on a client: the record the server sends, copied into the
 /// same tables each time, so every name held for it or for what it holds
 /// stays good; then what follows it runs.
-pub const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
+const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
 	if type(shape) ~= "table" or shape.cases then
 		return new
 	elseif shape.maybe then
@@ -2965,14 +3031,22 @@ pub const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: 
 		for i = #new + 1, n do
 			old[i] = nil
 		end
+--rivet:set
+	elseif shape.map or shape.set then
+--rivet:else set
 	elseif shape.map then
+--rivet:end set
 		for k in old do
 			if new[k] == nil then
 				old[k] = nil
 			end
 		end
 		for k, item in new do
+--rivet:set
+			old[k] = if shape.set then true else rivet_merge(shape.map, old[k], item)
+--rivet:else set
 			old[k] = rivet_merge(shape.map, old[k], item)
+--rivet:end set
 		end
 	else
 		for _, field in shape.fields do

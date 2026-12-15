@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 231 3 232 4 233 5 234 6 235 7 236 8 237 9 239 10 240 11 241 12 242 13 245 14 246 15 249 16 250 17 252 19 253 20 256 23 257 24 260 33 261 34 262 33 264 45 265 46 266 45 268 61 269 62 271 64 272 65 273 66 276 69 293 70 297 74 298 75 301 78 304 79 307 82 308 79 310 85 312 87 313 88 314 89 315 88 317 92 323 93 329 95 330 96 331 97 334 100 335 101 339 102 347 101 350 106 351 107 352 109 355 110 356 128 357 129 358 130 359 131 375 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 293 135 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 432 110 433 128 434 129 435 130 436 131 452 132 453 133 454 134 455 135 456 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -157,6 +157,58 @@ local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
+local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+
+			list[j + 1] = x
+		end
+	end
+
+	if n <= 16 then
+		return
+	end
+
+	local from, to = list, table.create(n)
+	local width = 16
+
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+
+		from, to = to, from
+		width *= 2
+	end
+
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end
+
 local function rivet_map_len(map: { [any]: any }): number
 	local n = 0
 
@@ -165,6 +217,16 @@ local function rivet_map_len(map: { [any]: any }): number
 	end
 
 	return n
+end
+
+local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+
+local function rivet_quote(text: string): string
+	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
+	end)
+
+	return `"{escaped}"`
 end
 
 local rivet_in_players = game:GetService("Players")
@@ -228,24 +290,39 @@ local function rivet_playing(): { Player }
 	return table.clone(rivet_in_list)
 end
 
+@native local function rivet_show_list_string_int(value: {any})
+	local parts: {any} = {}
+
+	for item: string, held: number in value do
+		table.insert(parts, `{rivet_quote(item)}: {held}`)
+	end
+
+	local function _1(a: string, b: string)
+		return a < b
+	end
+
+	rivet_sort(parts, _1)
+	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+end
+
 local coins: number = 125
 coins += 5
 coins += 5
 local name: string = "Ana"
 name ..= "!"
 local list: {any} = {1, 2}
-local _1 = list[1] + 1
-list[1] = _1
+local _2 = list[1] + 1
+list[1] = _2
 local greeting: string = "hi " .. name
 local joined: string = name .. name
 local kind_text: string = `{name} has {coins} coins`
-local _2 = coins // 40
-if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-local crates: number = _2
-local shares: number = coins // 40
-local _3 = coins // 2.5
+local _3 = coins // 40
 if _3 * 0 ~= 0 then rivet_whole("math.floor") end
-local scale: number = _3
+local crates: number = _3
+local shares: number = coins // 40
+local _4 = coins // 2.5
+if _4 * 0 ~= 0 then rivet_whole("math.floor") end
+local scale: number = _4
 local flag: boolean = coins > 3
 local maybe: boolean? = nil
 
@@ -273,23 +350,23 @@ end
 			top = row
 		end
 
-		local _4 = row.score
-		local _6
+		local _5 = row.score
+		local _7
 		local it: {any}? = top
 
 		if it ~= nil then
-			_6 = it.score
+			_7 = it.score
 		else
-			_6 = nil
+			_7 = nil
 		end
 
-		local _5 = _6
+		local _6 = _7
 
-		if _5 == nil then
-			_5 = 0
+		if _6 == nil then
+			_6 = 0
 		end
 
-		if _4 > _5 then
+		if _5 > _6 then
 			top = row
 		end
 	end
@@ -314,17 +391,17 @@ local function local_scores()
 	return rivet_map_len(mine)
 end
 
-local function _7()
+local function _8()
 	print("now")
 end
 
-task.spawn(_7)
+task.spawn(_8)
 
-local function _8()
+local function _9()
 	print("later")
 end
 
-task.delay(1, _8)
+task.delay(1, _9)
 
 task.spawn(rivet_thread("`spawn` at older-forms.rivet:95", function()
 	local lamp = workspace:WaitForChild("Lamp", 5)
@@ -337,10 +414,10 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", functi
 
 	do
 		do
-			local _9 = Instance.new("IntValue")
-			_9.Name = "Coins"
-			_9.Value = 0
-			_9.Parent = folder
+			local _10 = Instance.new("IntValue")
+			_10.Name = "Coins"
+			_10.Value = 0
+			_10.Parent = folder
 		end
 	end
 
@@ -356,20 +433,24 @@ ding.SoundId = "rbxassetid://9120972445"
 print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
 print(rivet_map_len(scores) + local_scores())
-local _11
+local _12
 local it__: {any}? = top_row({{score = 3}})
 
 if it__ ~= nil then
-	_11 = it__.score
+	_12 = it__.score
 else
-	_11 = nil
+	_12 = nil
 end
 
-local _10 = _11
+local _11 = _12
 
-if _10 == nil then
-	_10 = 0
+if _11 == nil then
+	_11 = 0
 end
 
-print(_10)
+print(_11)
+local caught: {any} = {}
+caught["cod"] = (caught["cod"] or 0) + 1
+caught["cod"] = (caught["cod"] or 0) + 1
+print(rivet_show_list_string_int(caught))
 return nil

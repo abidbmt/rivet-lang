@@ -31,6 +31,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
 | `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
+| `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |
+| `list[i] = list[i] + x`, `list[i] += x` | `list[i] += x`, which stops past either end |
 | `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
 | `setmetatable(t, { __add = add })` | `fn +(self, other: Money) -> Money` inside the struct |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
