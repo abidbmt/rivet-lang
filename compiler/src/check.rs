@@ -1922,11 +1922,28 @@ impl<'a> Checker<'a> {
                     Some(t) => format!("({t})"),
                     None => "x".to_string(),
                 };
-                d = d.help(format!(
-                    "{} is a kind of its own: if this is one, say so, `{what} as {}`",
-                    self.name_of(wanted),
-                    self.name_of(wanted)
-                ));
+                // Roblox's ids: kinds built into Rivet that take no plain
+                // number.
+                let id = |t: TypeId| {
+                    matches!(self.p.types.get(t), Ty::Distinct(d)
+                        if (*d as usize) < crate::types::BUILT_IN_KINDS.len()
+                            && !self.p.types.plain_fits(*d))
+                };
+                d = d.help(if id(wanted) && id(inner) {
+                    format!(
+                        "{} and {} are Roblox's ids of two kinds of thing, and one never stands for the other",
+                        self.name_of(inner),
+                        self.name_of(wanted)
+                    )
+                } else {
+                    format!(
+                        "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                        self.name_of(wanted),
+                        self.name_of(wanted)
+                    )
+                });
+            } else if let Some(help) = from.and_then(|f| self.user_help(f, inner, wanted)) {
+                d = d.help(help);
             } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
@@ -1948,6 +1965,30 @@ impl<'a> Checker<'a> {
             }
             self.diags.push(d);
         }
+    }
+
+    /// A user's id where Roblox takes a `User`: the help names the
+    /// player's own, `player.User`, or `User.fromId(id)`.
+    fn user_help(&self, from: ExprId, have: TypeId, wanted: TypeId) -> Option<String> {
+        let user = api().datatype_index.get("User")?;
+        let id = self.p.types.find(&Ty::Distinct(
+            crate::types::BUILT_IN_KINDS
+                .iter()
+                .position(|k| k.0 == "UserId")? as u32,
+        ));
+        if self.p.types.get(wanted) != &Ty::Data(*user as u32, Vec::new())
+            || !(Some(have) == id || have == INT)
+        {
+            return None;
+        }
+        let text = self.text_of(from);
+        Some(match text.strip_suffix(".UserId") {
+            Some(player) => format!("Roblox takes a `User` here: `{player}.User`"),
+            None if self.postfix(from) => {
+                format!("Roblox takes a `User` here: `User.fromId({text})`")
+            }
+            None => "Roblox takes a `User` here: `User.fromId(id)`".to_string(),
+        })
     }
 
     fn expr_to(&mut self, id: ExprId, want: TypeId) -> TExprId {

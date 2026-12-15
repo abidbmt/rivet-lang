@@ -239,6 +239,12 @@ fn kind(ty: &ApiType) -> char {
             _ => 'x',
         },
         ApiType::Named(n) if api().class_index.contains_key(n) => 'o',
+        // A kind built into Rivet, `PlaceId`: its base.
+        ApiType::Named(n) => match crate::types::built_in_base(n) {
+            Some(crate::types::INT) => 'i',
+            Some(crate::types::NUMBER) => 'n',
+            _ => 'x',
+        },
         _ => 'x',
     }
 }

@@ -658,7 +658,8 @@ impl Analysis {
                 | "Moves"
                 | "Image"
                 | "block"
-        ) {
+        ) || crate::types::built_in_base(name).is_some()
+        {
             return Some((Kind::Type, LIBRARY));
         }
         if name == "Enum" || api.library_index.contains_key(name) {
@@ -1297,6 +1298,19 @@ impl Analysis {
                     "Aim, an input struct's button whose press says where the player aims: at: Vector3, part: BasePart?".to_string(),
                     &mut out,
                 );
+                for (name, base, _) in crate::types::BUILT_IN_KINDS {
+                    let base = if *base == crate::types::INT {
+                        "an int"
+                    } else {
+                        "a number"
+                    };
+                    add(
+                        name,
+                        Kind::Type,
+                        format!("{name}, a type of its own made of {base}, Rivet's own"),
+                        &mut out,
+                    );
+                }
                 for c in &api.classes {
                     add(
                         &c.name,

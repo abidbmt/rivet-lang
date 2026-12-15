@@ -2,15 +2,15 @@ use rivet.note.{tell}
 
 -- Each place's id, from its page on Creator Hub once it is published; 0
 -- until then. Roblox moves players between places only when published.
-let LOBBY_ID = 0
-let MATCH_ID = 0
+let LOBBY_ID: PlaceId = 0
+let MATCH_ID: PlaceId = 0
 
 pub enum Place {
     Lobby
     Match
 }
 
-fn id_of(place: Place) -> int {
+fn id_of(place: Place) -> PlaceId {
     match place {
         Lobby => LOBBY_ID
         Match => MATCH_ID

@@ -237,7 +237,7 @@ OVERRIDES = {
         " -> DataStorePages?",
     ],
     ("GlobalDataStore", "UpdateAsync"): [
-        "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?)"
+        "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [UserId], [string: any])?)"
         " -> (any, DataStoreKeyInfo?)",
     ],
     # "The value of the data store prior to deletion and a DataStoreKeyInfo
@@ -253,13 +253,13 @@ OVERRIDES = {
     # DataStoreKeyInfo object" (index.md, "Metadata"). userIds: "A table of
     # UserIds" (the same, for SetAsync).
     ("GlobalDataStore", "IncrementAsync"): [
-        "IncrementAsync(key: string, delta: int = default, userIds: [int] = default,"
+        "IncrementAsync(key: string, delta: int = default, userIds: [UserId] = default,"
         " options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?)",
     ],
     # Returns "The version identifier of the newly created version";
     # OrderedDataStores "do not support versioning", and give none.
     ("GlobalDataStore", "SetAsync"): [
-        "SetAsync(key: string, value: any, userIds: [int] = default,"
+        "SetAsync(key: string, value: any, userIds: [UserId] = default,"
         " options: DataStoreSetOptions = default) -> string?",
     ],
     # "The value of the key at the specified version and a DataStoreKeyInfo
@@ -271,10 +271,9 @@ OVERRIDES = {
     ("DataStore", "GetVersionAtTimeAsync"): [
         "GetVersionAtTimeAsync(key: string, timestamp: int) -> (any, DataStoreKeyInfo?)",
     ],
-    # "An array of UserIds associated with the object"; a UserId is an int
-    # (Player.UserId).
+    # "An array of UserIds associated with the object": `Player.UserId`.
     ("DataStoreKeyInfo", "GetUserIds"): [
-        "GetUserIds() -> [int]",
+        "GetUserIds() -> [UserId]",
     ],
     # Metadata is a "Dictionary": "Metadata should be in key-value pair form",
     # with a "Key name" of at most 50 characters (error-codes-and-limits.md,
@@ -321,6 +320,68 @@ NEVER_NIL = {
     # outside the Workspace, it throws an error.
     ("Animator", "LoadAnimation"),
 }
+
+# The ids Roblox hands out, each a type of its own built into Rivet
+# (BUILT_IN_KINDS in compiler/src/types.rs), so one never passes for another:
+# a whole number, or a list of them, whose name ends in one of these words
+# (`placeId`, `templatePlaceID`, `receiverUserId`, `userIds`). A number of any
+# other name stays `int`.
+ID_WORDS = [
+    ("placeid", "PlaceId"),
+    ("universeid", "UniverseId"),
+    ("userid", "UserId"),
+    ("productid", "ProductId"),
+    ("gamepassid", "GamePassId"),
+    ("badgeid", "BadgeId"),
+    ("groupid", "GroupId"),
+    ("assetid", "AssetId"),
+]
+
+# Where the name says nothing, or not which id: the kind by owner and member,
+# and for a parameter by its name too. None keeps the number plain.
+ID_MEMBERS = {
+    # "This property describes the ID of the experience (universe) that the
+    # place running on the server belongs to" (DataModel.yaml, GameId).
+    ("DataModel", "GameId"): "UniverseId",
+    # "the UserId of the Player that owns the private server".
+    ("DataModel", "PrivateServerOwnerId"): "UserId",
+    # A `User`'s id in its domain, Roblox's for a player: `Player.User.Id`.
+    ("User", "Id"): "UserId",
+    # What these give back: "the UserId of the user", "the PlaceId of the
+    # new place", "The asset ID of the selected asset", "the list of user IDs".
+    ("Players", "GetUserIdFromNameAsync"): "UserId",
+    ("StudioService", "GetUserId"): "UserId",
+    ("AudioDeviceInput", "GetUserIdAccessList"): "UserId",
+    ("AssetService", "CreatePlaceAsync"): "PlaceId",
+    ("AssetService", "CreatePlaceInPlayerInventoryAsync"): "PlaceId",
+    ("CaptureService", "InternalGetStartPlaceIdAsync"): "PlaceId",
+    ("Plugin", "PromptForExistingAssetId"): "AssetId",
+    ("Plugin", "PromptForExistingAssetIdAsync"): "AssetId",
+    # The id of the kind `infoType` names: an asset's, a developer
+    # product's, a game pass's, a bundle's or a subscription's.
+    ("MarketplaceService", "GetProductInfoAsync", "assetId"): None,
+}
+
+
+def kind_of(owner, member, name, t):
+    """`t`, a whole number or a list of them, as the id it holds. `name` is
+    a parameter's name, a property's or field's own, or None for what a
+    function gives back."""
+    if (owner, member, name) in ID_MEMBERS:
+        kind = ID_MEMBERS[(owner, member, name)]
+    elif (owner, member) in ID_MEMBERS and name in (None, member):
+        kind = ID_MEMBERS[(owner, member)]
+    else:
+        lower = (name or "").lower()
+        kind = next((k for w, k in ID_WORDS if lower.endswith(w) or lower.endswith(w + "s")), None)
+    if kind is None:
+        return t
+    base = t.rstrip("?")
+    if base in ("int", "number"):
+        return kind + t[len(base):]
+    if base in ("[int]", "[number]"):
+        return "[" + kind + "]" + t[len(base):]
+    return t
 
 
 def load_docs(root):
@@ -399,7 +460,7 @@ def main():
                 return m
         return None
 
-    def params(ps, docs=None):
+    def params(owner, member, ps, docs=None):
         out = []
         for i, p in enumerate(ps):
             t = dump_type(p["Type"])
@@ -408,6 +469,7 @@ def main():
                 if dt is not None and dt.rstrip("?") == t.rstrip("?") or (dt or "").startswith("["):
                     t = dt
             name = p["Name"]
+            t = kind_of(owner, member, name, t)
             # The dump's `Tuple`, always last, is any count of values, as
             # `BindableEvent:Fire(...)` takes and its `Event` gives.
             if p["Type"] == {"Category": "Group", "Name": "Tuple"} and i == len(ps) - 1:
@@ -437,7 +499,7 @@ def main():
             and not t.endswith("?")
         ):
             t += "?"
-        return t
+        return kind_of(cls, fname, None, t)
 
     # Which scripts may use a member: "game" for any script, "plugin" for a
     # Studio plugin alone (PluginSecurity), or None.
@@ -495,6 +557,7 @@ def main():
                         t = dt
                 if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
                     t += "?"
+                t = kind_of(c["Name"], name, name, t)
                 sec = m.get("Security") or {}
                 fixed = "ReadOnly" in (m.get("Tags") or [])
                 readonly = fixed or sec.get("Write") not in ("None", "PluginSecurity")
@@ -508,7 +571,7 @@ def main():
                 )
             elif kind == "Function":
                 docs = doc_member(c["Name"], "methods", name)
-                ps = params(m["Parameters"], docs)
+                ps = params(c["Name"], name, m["Parameters"], docs)
                 # A method that may yield lets any other code run before it returns.
                 yields = " yields" if {"Yields", "CanYield"} & set(m.get("Tags") or []) else ""
                 if (c["Name"], name) in OVERRIDES:
@@ -517,9 +580,9 @@ def main():
                     continue
                 w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}{only}")
             elif kind == "Event":
-                w(f"  event {name}{params(m['Parameters'])}{only}")
+                w(f"  event {name}{params(c['Name'], name, m['Parameters'])}{only}")
             elif kind == "Callback":
-                w(f"  callback {name}{params(m['Parameters'])} -> {dump_type(m['ReturnType'])}{only}")
+                w(f"  callback {name}{params(c['Name'], name, m['Parameters'])} -> {dump_type(m['ReturnType'])}{only}")
     w("")
 
     for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
@@ -529,11 +592,12 @@ def main():
             w(f"  item {i['Name']} {i['Value']}")
     w("")
 
-    def doc_params(ps):
+    def doc_params(owner, member, ps):
         out = []
         for p in ps or []:
             t = docs_type(p.get("type") or "") or "any"
             name = p["name"]
+            t = kind_of(owner, member, name, t)
             if name == "...":
                 m = re.fullmatch(r"Tuple<(.+)>", p.get("type") or "")
                 t = (docs_type(m.group(1)) if m else None) or "any"
@@ -562,23 +626,26 @@ def main():
         w(f"datatype {name}")
         for m in d.get("constructors") or []:
             if live(m):
-                w(f"  new {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {name}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  new {short}{doc_params(name, short, m.get('parameters'))} -> {name}")
         for m in d.get("constants") or []:
             if live(m):
                 w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("properties") or []:
             if live(m):
-                w(f"  field {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  field {short}: {kind_of(name, short, short, docs_type(m.get('type') or '') or 'any')}")
         for m in d.get("methods") or []:
             short = m["name"].split(":", 1)[1]
             if (name, short) in OVERRIDES:
                 for sig in OVERRIDES[(name, short)]:
                     w(f"  method {sig}")
             elif live(m):
-                w(f"  method {short}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                w(f"  method {short}{doc_params(name, short, m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
         for m in d.get("functions") or []:
             if live(m):
-                w(f"  static {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  static {short}{doc_params(name, short, m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
         for m in d.get("math_operations") or []:
             if live(m):
                 a = docs_type(m["type_a"]) or "any"
@@ -607,7 +674,7 @@ def main():
                     head, ret = sig.rsplit(" -> ", 1)
                     w(f"  static {head} -> {whole(ret)}")
             elif live(m):
-                w(f"  static {short}{doc_params(m.get('parameters'))} -> {whole(doc_returns(m.get('returns')))}")
+                w(f"  static {short}{doc_params(name, short, m.get('parameters'))} -> {whole(doc_returns(m.get('returns')))}")
     w("")
 
     for name in sorted(doc_globals):
@@ -620,7 +687,7 @@ def main():
                 w(f"global {m['name']}: {t}{only}")
         for m in d.get("functions") or []:
             if live(m):
-                w(f"global fn {m['name']}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                w(f"global fn {m['name']}{doc_params(name, m['name'], m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
 
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
