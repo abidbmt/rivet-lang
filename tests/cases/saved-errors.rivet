@@ -40,3 +40,7 @@ saved struct Inner {
 saved struct Outer {
     inner: Inner? = nil
 }
+
+on Bad.loaded |_, bad| {
+    print(bad.coins)
+}

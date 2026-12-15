@@ -86,6 +86,23 @@ while let left = next_turn() {
 }
 ```
 
+A loop can have a name, written before it. `break` and `continue` with the name leave that loop, or go on to its next turn, from a loop inside it:
+
+```rivet
+let shelves = [[4, 2], [0, 7], [5]]
+
+shelves: for shelf in shelves {
+    for jars in shelf {
+        if jars == 0 {
+            print("an empty place")
+            break shelves
+        }
+    }
+}
+```
+
+In Luau, the inner loop sets a flag, breaks, and the outer loop tests the flag after it. Rivet writes that Luau for you.
+
 ## match
 
 `match` picks the arm that fits a value. Its full power is in [the next chapter but one](06-enums.md); on numbers and strings it is a tidy `if` chain, and gives a value:
@@ -115,6 +132,7 @@ again
 2 to go
 1 to go
 0 to go
+an empty place
 many
 ```
 

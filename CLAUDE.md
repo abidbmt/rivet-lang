@@ -65,7 +65,7 @@ cargo run -- dev ../examples/beacons  # build and test on every save; Rivet's St
 cargo run -- play ../examples/beacons # `rivet dev`, then Studio opened on the place and a playtest; its output here in Rivet lines
 cargo run -- lsp                      # the language server an editor starts; editors/vscode is the extension
 cargo run -- debug                    # the debugger an editor starts: a program's tests stopped at breakpoints on Rivet lines
-cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a Wally package, or a Rivet one from a folder or git; `remove` takes it out
+cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a Wally package, or a Rivet one from a folder, git or a Rivet registry (`rivet:scope/name`, which `rivet publish <package>` fills); `remove` takes it out
 cargo run -- convert ../tests/convert/simple-game /tmp/simple   # a Luau game into Rivet; what Rivet can't write stays Luau in place/
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself
 python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives

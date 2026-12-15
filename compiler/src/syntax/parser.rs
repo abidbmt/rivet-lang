@@ -791,6 +791,14 @@ impl Parser {
                 self.bump();
                 StmtKind::Loop(self.block()?)
             }
+            Tok::Name(_) if matches!(self.peek2(), Tok::Colon) => {
+                let name = self.name("a loop's name")?;
+                self.bump();
+                if !matches!(self.peek(), Tok::For | Tok::While | Tok::Loop) {
+                    return Err(self.expected("a loop after its name: `outer: for ...`"));
+                }
+                StmtKind::Label(name, self.simple()?)
+            }
             t if starts_postfix(t) => {
                 let left = self.postfix()?;
                 if let Some(op) = assign_op(self.peek()) {
@@ -1083,6 +1091,15 @@ impl Parser {
         }
     }
 
+    /// The loop a `break` or `continue` names, as in `break outer`.
+    fn label(&mut self) -> Option<Name> {
+        let Tok::Name(text) = self.peek().clone() else {
+            return None;
+        };
+        let span = self.bump().span;
+        Some(Name { text, span })
+    }
+
     fn jump(&mut self) -> R<ExprId> {
         let t = self.bump();
         let kind = match t.tok {
@@ -1093,8 +1110,8 @@ impl Parser {
                     ExprKind::Return(None)
                 }
             }
-            Tok::Break => ExprKind::Break,
-            _ => ExprKind::Continue,
+            Tok::Break => ExprKind::Break(self.label()),
+            _ => ExprKind::Continue(self.label()),
         };
         let span = self.from(t.span);
         Ok(self.tree.add(kind, span))

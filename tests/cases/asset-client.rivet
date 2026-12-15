@@ -1,4 +1,4 @@
-asset struct Moves {
+asset struct Strides: Moves {
     @id(616168032)
     walk: Animation
 }
@@ -6,5 +6,5 @@ asset struct Moves {
 client {
     let me = Players.LocalPlayer!
     let body = me.Character ?? return
-    print(Moves.animates(body))
+    print(Strides.animates(body))
 }

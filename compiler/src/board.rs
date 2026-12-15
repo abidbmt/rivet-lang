@@ -3,16 +3,15 @@
 //! has one gains a handler right after it, as if the game had written it:
 //!
 //! ```text
-//! on Hero.loaded |rivet_player, rivet_it| {
+//! on Hero.added |rivet_player, rivet_it| {
 //!     let rivet_board = rivet_player.FindFirstChild("leaderstats") ?? Folder(Name: "leaderstats", Parent: rivet_player)
 //!     IntValue(Name: "Kills", Value: rivet_it.kills, Parent: rivet_board)
 //! }
 //! ```
 //!
-//! (`Hero.added` for a player struct.) Each value follows what it reads, as
-//! any property does, so it changes as the field does. The checker says what
-//! is wrong with an `@leaderboard` it can't show; this adds only the ones it
-//! can, so a mistake gives one error.
+//! Each value follows what it reads, as any property does, so it changes as
+//! the field does. The checker says what is wrong with an `@leaderboard` it
+//! can't show; this adds only the ones it can, so a mistake gives one error.
 
 use crate::source::Span;
 use crate::syntax::tree::{
@@ -88,7 +87,7 @@ pub fn add(tree: &Tree) -> Option<Tree> {
             .filter(|m| *m != "pub")
             .collect();
         let signal = match words.as_slice() {
-            ["saved"] => "loaded",
+            ["saved"] => "added",
             ["player"] => "added",
             _ => continue,
         };
@@ -159,7 +158,7 @@ fn call(t: &mut Tree, callee: &str, args: Vec<(&str, ExprId)>, span: Span) -> Ex
     t.add(ExprKind::Call(f, args), span)
 }
 
-/// `on Hero.loaded |rivet_player, rivet_it| { ... }`, as the module's doc
+/// `on Hero.added |rivet_player, rivet_it| { ... }`, as the module's doc
 /// shows it.
 fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) -> u32 {
     let player = |t: &mut Tree| t.add(ExprKind::Name("rivet_player".into()), span);
