@@ -1,6 +1,6 @@
 # Large game: Vesteria
 
-Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
+Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. In the third they form parties and trade with each other. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
 
 ## beside: A monster's mind
 rivet: foes.rivet "pub enum Mood"
@@ -61,6 +61,33 @@ local function saveVersion(player, data)
 	dataStore:SetAsync(player.UserId .. "/" .. version, data)
 	orderedStore:SetAsync(player.UserId, version)
 end
+```
+
+## beside: A trade between two heroes
+rivet: trade.rivet "fn finish"
+
+Both saves change together, or neither does, wherever the server stops. The original changes both players' data in memory and writes each save on its own later, so a server that stops between the two writes copies items or loses them:
+
+```luau
+-- remove items from playerFrom
+revokePlayerItemsByInventoryTransferDataCollection(playerFrom, inventoryTransferData_intermediateCollection_playerFrom)
+
+-- remove items from playerTo
+revokePlayerItemsByInventoryTransferDataCollection(playerTo, inventoryTransferData_intermediateCollection_playerTo)
+
+-- grant items to playerFrom
+grantPlayerItemsByInventoryTranferData_intermediateCollection(playerFrom, inventoryTransferData_intermediateCollection_playerTo)
+
+-- grant items to playerTo
+grantPlayerItemsByInventoryTranferData_intermediateCollection(playerTo, inventoryTransferData_intermediateCollection_playerFrom)
+
+local source = "player:trade"
+
+playerFromData.nonSerializeData.incrementPlayerData("gold", -gold_playerFrom, source)
+playerFromData.nonSerializeData.incrementPlayerData("gold", gold_playerTo * 0.7, source)
+
+playerToData.nonSerializeData.incrementPlayerData("gold", -gold_playerTo, source)
+playerToData.nonSerializeData.incrementPlayerData("gold", gold_playerFrom * 0.7, source)
 ```
 
 ## slip: A potion that doesn't exist

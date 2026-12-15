@@ -33,12 +33,14 @@ stronger, and now and then a giant.
 | [moves.rivet](moves.rivet) | Running, jumping and stamina |
 | [skills.rivet](skills.rivet) | Regeneration and Ground Slam: mana, cooldowns, windup, and the ring each client sees |
 | [shop.rivet](shop.rivet) | Mushtown's shelf, buying and selling by the shopkeeper |
-| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the fallen screen |
+| [party.rivet](party.rivet) | Parties of up to six: invitations, joining, leaving, kicking |
+| [trade.rivet](trade.rivet) | Trading items and gold, both saves changed together |
+| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the party, the trade, the fallen screen |
 | [world.rivet](world.rivet) | Mushtown and its stall, the forest, the spawn regions, and the day |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/vesteria            # 23 tests, off Roblox
+cargo run -- test ../examples/vesteria            # 29 tests, off Roblox
 cargo run -- test ../examples/vesteria --roblox   # and on real servers
 cargo run -- place ../examples/vesteria           # build/place.rbxl: open it in Studio and press Play
 ```
@@ -51,6 +53,15 @@ then it all comes back in 3. Press 1 for Regeneration (5 mana, every 10 seconds:
 within 10 studs by 6) and 2 for Ground Slam (10 mana, every 15 seconds: the hero's own blow on every
 monster within 18 studs); each holds the hero still while they wind up. The shopkeeper at Mushtown's
 stall sells potions, food, arrows and oak gear, and buys anything from the bag at its price.
+
+## Slice 3: parties and trading
+
+Walk up to another player: E invites them to your party, F asks them to trade. A party holds up to
+six, led by whoever asked first; the leader may send anyone out, and if the leader leaves the game
+the next to have joined leads. Each member who hits a monster gets a tenth more of its experience
+(a fifth in a party of six). A trade shows both offers, items from the bag and gold; when both
+say they are ready, it waits six seconds and goes through, and any change in between makes both say
+so again. Gold loses three tenths on the way, as in the original.
 
 ## Pains it removes
 
@@ -68,6 +79,11 @@ stall sells potions, food, arrows and oak gear, and buys anything from the bag a
   `asset struct`, each id checked on Roblox.
 - **11, 46:** a skill's mana, cooldown and damage are checked on the server. The original's client
   says which monsters a Ground Slam hit, and the server takes its word.
+- **65:** the original's trade changes both players' data in memory, and each save is written on its
+  own later, so a server that stops between the two loses one side's items or copies them.
+  `Hero.trade` writes both or neither.
+- **60:** a trade's countdown is `after(6) until deal.stage`: any change to the deal's stage ends it,
+  where the original polls a ticket in a loop to see whether anything changed.
 - **1, 4:** the original's Chicken uses old field names, so its `maxHealth` is `nil` and it never
   spawns; `KindInfo` has no field a kind can leave out. Items' effects are an enum, `Effect`.
 
@@ -96,6 +112,7 @@ Choices, since the original's assets and settings were never released:
   server keeps it, and a client only says when its hero jumps.
 - Ground Slam's blow is the hero's own damage, as the original's is: its listed 25 is never read.
 - Mushtown's shelf: the original keeps each shop's stock in its place files, never released.
+- Gold that arrives in a trade is rounded down to whole coins; the original keeps the fraction.
 - Swing time, reach and arc are set here (`fight.rivet`), since they came from animations; the
   damage of each hit is the original's.
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
@@ -105,5 +122,5 @@ Choices, since the original's assets and settings were never released:
   `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
 Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
-release holds only a test quest and a test talk), parties, guilds, trading, crafting, professions,
-scrolls and name tags, pets, the other places and teleports.
+release holds only a test quest and a test talk), guilds, crafting, professions, scrolls and name
+tags, pets, the other places and teleports, and a party's walk through a door to another place.

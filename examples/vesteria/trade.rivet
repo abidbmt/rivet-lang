@@ -3,6 +3,7 @@ use rivet.note.{tell}
 
 let COUNTDOWN = 6       -- seconds both must stay ready before the trade goes through, as the original's
 let ASK_GAP = 3         -- seconds between two asks from one player
+let GOLD_KEPT = 0.7     -- of the gold given, what reaches the other side, as the original's
 
 enum Stage {
     Open -> Counting | Off
@@ -143,8 +144,8 @@ fn finish(deal: Deal) {
             stow(a.bag, stack.item, stack.count)
         }
 
-        a.gold += two.gold - one.gold
-        b.gold += one.gold - two.gold
+        a.gold += math.floor(two.gold * GOLD_KEPT) - one.gold
+        b.gold += math.floor(one.gold * GOLD_KEPT) - two.gold
     })
 
     close(deal, if traded { "Trade complete." } else { "The trade fell through." })
@@ -314,7 +315,7 @@ test("two heroes trade items and gold once both stay ready six seconds") {
     let b = Hero.of(bo)!
     expect(held(a.bag, .RedPotion) == 2)
     expect(held(a.bag, .OakSword) == 1)
-    expect(a.gold == 210)
+    expect(a.gold == 10 + 140)
     expect(held(b.bag, .RedPotion) == 3)
     expect(b.gold == 100)
     expect(Dealing.of(ana)!.with == nil)
