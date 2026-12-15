@@ -20,8 +20,8 @@
 //! - ```` ```rivet,kits ```` gives the program tests/cases/kits' packages,
 //!   `use signal` among them.
 //! - A ```` ```text ```` block right after a ```` ```rivet ```` block that
-//!   starts `$ rivet run <file>`, `$ rivet test <folder>`, `$ rivet doc
-//!   <folder>` or `$ rivet check
+//!   starts `$ rivet run <file>`, `$ rivet test <folder>`, `$ rivet story
+//!   <folder>`, `$ rivet doc <folder>` or `$ rivet check
 //!   <folder>` is checked: the program, as it is after that block, is
 //!   written there and the command run; the rest of the block is what it
 //!   prints.
@@ -294,7 +294,7 @@ fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
     ))
 }
 
-/// What one of `rivet run`, `test`, `check` or `doc` prints for the program,
+/// What one of `rivet run`, `test`, `story`, `check` or `doc` prints for the program,
 /// written where the command names it; or what `rivet explain` prints, which
 /// needs no program.
 fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, String> {
@@ -310,13 +310,13 @@ fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, Stri
             assert!(t.ends_with("main.rivet") && program.files.len() == 1);
             Some(scratch.join(Path::new(t).parent().unwrap_or(Path::new(""))))
         }
-        ("test" | "check" | "doc", Some(t)) => Some(scratch.join(t)),
-        ("run" | "test" | "check" | "doc", None) => {
+        ("test" | "story" | "check" | "doc", Some(t)) => Some(scratch.join(t)),
+        ("run" | "test" | "story" | "check" | "doc", None) => {
             return Err(format!("no file or folder in `{said}`"));
         }
         _ => {
             return Err(format!(
-                "only run, test, check, doc and explain are checked: {said}"
+                "only run, test, story, check, doc and explain are checked: {said}"
             ));
         }
     };
@@ -472,7 +472,13 @@ fn every_sample_in_the_docs_is_true() {
             // The commands right after it, one block each, are run in turn.
             while let Some(n) = all.get(i)
                 && n.info.first().map(String::as_str) == Some("text")
-                && ["$ rivet run ", "$ rivet test ", "$ rivet check ", "$ rivet doc "]
+                && [
+                    "$ rivet run ",
+                    "$ rivet test ",
+                    "$ rivet story ",
+                    "$ rivet check ",
+                    "$ rivet doc ",
+                ]
                     .iter()
                     .any(|c| n.text.starts_with(c))
                 // A line `...` marks an excerpt of another program's run.

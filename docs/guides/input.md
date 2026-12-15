@@ -43,7 +43,7 @@ A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone.
 
 ## On the server
 
-Each client sends the server each change. The server checks what arrives: a `bool` that isn't one, a number outside -1 to 1, and more than 60 changes a second are dropped.
+Each client sends the server what the game hears of each action, and no more. An action the server hears only pressed sends each press alone, one call with nothing in it; one it hears only released sends each release. One whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`, sends each change with its state. One the server never names sends nothing. The server checks what arrives: a `bool` that isn't one, a number outside -1 to 1, and more than 60 calls a second are dropped.
 
 ```rivet
 on Controls.swing.Pressed |player| {
@@ -121,6 +121,36 @@ $ rivet test my-game
 ok    a swing counts on a gamepad and on a phone
 1 test: 1 passed, 0 failed
 ```
+
+A test reads what the game reads. A game that hears `swing` pressed and nothing more keeps no state for it, since no client sends one, so its tests can't read `Controls.of(ana).swing` either:
+
+```rivet,fails
+input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+}
+
+var swings = 0
+
+on Controls.swing.Pressed {
+    swings += 1
+}
+
+test("a held trigger swings once") {
+    let ana = await join("Ana")
+    hold(ana, .ButtonR2)
+    expect(Controls.of(ana).swing)
+}
+```
+
+```text
+main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
+  15 |     expect(Controls.of(ana).swing)
+     |            ^^^^^^^^^^^^^^^^^^^^^^
+    help: the game hears `Controls.swing` pressed, and no more: test what a press does
+```
+
+Test what a press does instead, as above: count the swings.
 
 Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them.
 

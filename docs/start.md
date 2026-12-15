@@ -141,6 +141,14 @@ Now change `GOAL = 10` to `GOAL = 3` and save. The terminal builds and tests aga
 
 Press Play and step on the blue pad.
 
+Change `GOAL` again while the playtest runs, and save. The game starts again in the playtest with the new code, and you stay in it, where you stood:
+
+```text
+[Rivet] build 3: the game restarted, players kept (1 ms)
+```
+
+What the game made, its parts and screens, is made again; what the place holds stays.
+
 Rivet's scripts are in a folder named `Rivet` in `ServerScriptService`, and, once your game has code for players' screens, another in `StarterPlayer.StarterPlayerScripts`. Rivet owns those folders and nothing else in the place. `rivet place my-game` makes the place again on its own, without watching.
 
 A mistake builds nothing: the terminal shows the error, Studio's output says the place keeps the last build that compiled, and the game in Studio runs on. A script changed in Studio by hand is put back, and named, since the `.rivet` files are the game.

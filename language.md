@@ -1359,7 +1359,7 @@ An `input struct` is what a player does, written once for every device. Each fie
 
 Rivet makes Roblox's own input actions from it on each client: `Net` is the InputContext, and `Net.swing` its InputAction, so `InputActionLabel(InputAction: Net.swing)` draws the key, button or finger for the device in hand, and `Net.Enabled = false` turns them all off. The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
 
-Each client sends the server each change. On the server, `on Net.swing.Pressed |player|` runs when a player presses it, `Released` when they let go, `StateChanged |player, value|` on any change, and `Net.of(player).swing` is its state now. The server checks what a client sends: a `bool` that isn't one, a number that isn't between -1 and 1, and more than 60 changes a second are dropped. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
+On the server, `on Net.swing.Pressed |player|` runs when a player presses it, `Released` when they let go, `StateChanged |player, value|` on any change, and `Net.of(player).swing` is its state now. Each client sends the server what the game hears of each action, and no more: each press alone, with no state, for an action the server hears only `Pressed`; each release alone for one it hears only `Released`; each change with its state for one whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`; nothing for one the server never names. The server checks what a client sends: a `bool` that isn't one, a number that isn't between -1 and 1, and more than 60 calls a second are dropped. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
 
 A `client input struct` stays on the client: its screens alone hear it, and the server can't. On a client, `Net.swing.GetState()` is its own player's state, and a screen that reads it follows it.
 
@@ -1795,7 +1795,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and goes through the checks a client's send does; one bound to no action the server hears is a compile error.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -1915,6 +1915,61 @@ carving a maze
 the gardener's way across a maze
       interpreted   51.5 µs a run   ±0.5%   19,391 runs
       native        38.3 µs a run   ±0.7%   26,111 runs
+```
+
+### Stories
+
+`story("what it shows") { ... }` at the top level of a file is a story: one screen shown on its own, with values made up for it, as UI Labs' stories do. The game never runs it. It runs on the client, and its last line gives the screen: a ScreenGui, or a Frame or any GUI object, which `rivet story` puts in a ScreenGui named `Story`. The lines before it set what the screen reads, a `synced var` and `.mine` included, so a screen written as a `client fn` shows in each state without playing to it. The player who sees it, `Players.LocalPlayer`, is named You.
+
+```rivet
+struct Auction {
+    number: int
+    bid: int
+    leader: string?
+}
+
+synced var auction = Auction(number: 0, bid: 0, leader: nil)
+
+client fn auction_panel() -> Frame {
+    Frame(Size: UDim2(0, 460, 0, 132)) {
+        TextLabel(
+            Text: "Lot {auction.number}",
+            Size: UDim2(1, 0, 0, 34),
+        )
+
+        TextLabel(
+            Text: if let leader = auction.leader { "{auction.bid} coins, {leader}" } else { "No bids yet" },
+            Position: UDim2(0, 0, 0, 40),
+            Size: UDim2(1, 0, 0, 50),
+        )
+    }
+}
+
+story("a lot with no bids") {
+    auction = Auction(number: 3, bid: 0, leader: nil)
+    auction_panel()
+}
+
+story("a lot Ana leads") {
+    auction = Auction(number: 4, bid: 120, leader: "Ana")
+    auction_panel()
+}
+```
+
+`rivet story` shows each on Rivet's stand-in server, an Instance a line, with its name where it isn't its class, its text or image, its place where it isn't the corner, its size, and `hidden` when it isn't visible; `rivet story auction "a lot Ana leads"` shows one. `rivet test` shows each once, as a test, so a story that stops fails.
+
+```text
+$ rivet story auction
+a lot with no bids
+  ScreenGui  "Story"
+    Frame  size {0, 460}, {0, 132}
+      TextLabel  text "Lot 3"  size {1, 0}, {0, 34}
+      TextLabel  text "No bids yet"  at {0, 0}, {0, 40}  size {1, 0}, {0, 50}
+a lot Ana leads
+  ScreenGui  "Story"
+    Frame  size {0, 460}, {0, 132}
+      TextLabel  text "Lot 4"  size {1, 0}, {0, 34}
+      TextLabel  text "120 coins, Ana"  at {0, 0}, {0, 40}  size {1, 0}, {0, 50}
 ```
 
 ### Warnings

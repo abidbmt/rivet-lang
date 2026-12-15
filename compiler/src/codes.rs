@@ -216,6 +216,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "input",
         &[
+            "the game never reads *, so no client sends its state",
             "`.*` is not a key, a button, a trigger or a stick",
             "`touch:` is *",
             "* has no action `*`",
