@@ -1,0 +1,78 @@
+use airframes.{Plane}
+use airports.{airports}
+use units.{mps_of}
+
+-- People or cargo to fly from one airport to another.
+pub struct Job {
+    from: int                 -- the airport's place in `airports()`
+    to: int
+    load: int                 -- people aboard
+    pay: int
+    plane: Plane
+    due: Moment = Moment.now()
+}
+
+-- What each kind of aircraft is paid a kilometre, by the people it carries.
+fn rate(plane: Plane, load: int) -> number {
+    match plane {
+        Trainer => 40 + load * 10
+        Airliner => 30 + load * 0.8
+        Jet => 110
+    }
+}
+
+-- The jobs on the board at an airport for an aircraft, from a roll between 0 and 1.
+pub fn offers(at: int, plane: Plane, roll: number) -> [Job] {
+    let all = airports()
+    let here = all[at]
+    var out: [Job] = []
+
+    for (i, there) in all.enumerate() {
+        if i == at {
+            continue
+        }
+
+        let load = math.max(1, math.round(plane.seats() * (0.5 + roll * 0.5)))
+        let km = here.distance(there) / 1000
+        out.push(Job(from: at, to: i, load: load, pay: math.round(km * rate(plane, load)), plane: plane))
+    }
+
+    out
+}
+
+-- Seconds a job allows: the trip at the aircraft's cruise speed, half again, and three
+-- minutes on the ground.
+pub fn allowed(job: Job) -> number {
+    let all = airports()
+    let metres = all[job.from].distance(all[job.to])
+    metres / mps_of(job.plane.frame().cruise) * 1.5 + 180
+}
+
+-- What a job pays once landed, for the landing's grade and whether it came in time.
+pub fn payout(job: Job, grade_pays: number, late: bool) -> int {
+    let paid = job.pay * grade_pays
+    math.round(if late { paid * 0.7 } else { paid })
+}
+
+test("a job pays more for a longer trip and a fuller aircraft") {
+    let near = offers(1, .Trainer, 1)
+    let gull_pine = near[1]
+    let gull_coral = near[2]
+    expect(gull_pine.to == 2 and gull_coral.to == 3)
+    expect(gull_pine.load == 3)
+
+    let half = offers(1, .Trainer, 0)[1]
+    expect(half.load == 2)
+    expect(half.pay < gull_pine.pay)
+
+    let big = offers(1, .Airliner, 1)[1]
+    expect(big.load == 150)
+    expect(big.pay > gull_pine.pay * 2)
+}
+
+test("a good landing on time pays the most") {
+    let job = offers(2, .Trainer, 1)[1]
+    expect(payout(job, 1.25, false) > payout(job, 1, false))
+    expect(payout(job, 1, true) < payout(job, 1, false))
+    expect(allowed(job) > 180)
+}
