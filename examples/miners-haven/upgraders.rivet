@@ -1,0 +1,959 @@
+use mine.{brick}
+
+use odd_upgraders.{
+    aether,
+        ancient_coliseum,
+        ancient_temple,
+        angels_blessing,
+        arcane,
+        astral_predicter,
+        astral_setter,
+        azure,
+        azure_spore,
+        beehive,
+        big_bad_blaster,
+        birthday,
+        burst,
+        caramel_cake,
+        catalyzed_star,
+        chemical,
+        christmas_past,
+        collider,
+        deadly_spore,
+        deluxe_sleigh,
+        diamond_egg,
+        dragon_blaster,
+        dragonglass_blaster,
+        dystopian,
+        eggcelent,
+        endpoint,
+        executive,
+        final_upgrader,
+        flamethrower,
+        freeze,
+        freon_blast,
+        freon_bombarder,
+        freon_sprayer,
+        freon_supressor,
+        gingerbread,
+        golden_flame,
+        great_pumpkin,
+        heat_condenser,
+        hydra_blaster,
+        illuminator,
+        indoctrinator,
+        ion_field,
+        large_ore,
+        leprechaun,
+        lightning,
+        loop_de_loop,
+        lunar,
+        macrowave,
+        magnifier,
+        molten_forge,
+        morning_star,
+        neutron_far_side,
+        neutron_star,
+        nova_star,
+        ore_cannon,
+        ore_crane,
+        ore_roaster,
+        ore_stopper,
+        ore_tracker,
+        pirate_cove,
+        pizza_parlor,
+        plasma_polisher,
+        precision,
+        predicter,
+        premium_tracker,
+        purifier,
+        radioactive,
+        rainbow_upgrader,
+        raised_wide,
+        rush,
+        satellite_beam,
+        schrodinger,
+        scorch,
+        scorching,
+        sink,
+        snowglobe,
+        spectral,
+        start_arcane,
+        start_charge,
+        start_dragonglass,
+        start_lightning,
+        start_lunar,
+        start_pirate,
+        start_predicter,
+        start_rainbow,
+        start_rush,
+        start_stamp,
+        start_tixicator,
+        start_welder,
+        steamer,
+        strawberry_cake,
+        sweep,
+        tesla_refute,
+        tesla_reset,
+        tixicator,
+        twitch_scan,
+        ultimate_sacrifice,
+        vampire_spore,
+        vesterian,
+        virtual_enhancer,
+        vulcan,
+        welder,
+        wild_spore,
+        winterheart,
+        yellow_trans,
+}
+
+use ore.{Ore}
+use upgrader.{Tier, Upgrader, refuse, upgrade}
+use world.{Item}
+
+-- Every upgrader, by its name in `Items`.
+let upgraders: [string: Upgrader] = [
+    "100M Upgrader": Upgrader(
+        takes: .Once("100M"),
+        times: 2,
+        shine: 0.05,
+        back: brick("Gold"),
+    ),
+    "Advanced Ore Atomizer": Upgrader(
+        takes: .Below(10 ^ 21),
+        times: 1.4,
+        shine: 0.05,
+        back: brick("Deep orange"),
+    ),
+    "Advanced Ore Scanner": Upgrader(
+        takes: .Once("Scanned"),
+        times: 3,
+        round: .Off,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("Really red"),
+        part: "Scan",
+        start: sweep,
+    ),
+    "Aether Schrodinger": Upgrader(
+        does: aether,
+    ),
+    "Alien Relic": Upgrader(
+        takes: .Once("Alien"),
+        times: 4,
+        shine: -0.05,
+        back: brick("Lilac"),
+    ),
+    "Ancient Coliseum": Upgrader(
+        back: brick("White"),
+        does: ancient_coliseum,
+    ),
+    "Ancient Temple": Upgrader(
+        back: brick("White"),
+        does: ancient_temple,
+    ),
+    "Angel's Blessing": Upgrader(
+        back: Color3.fromRGB(255, 219, 252),
+        does: angels_blessing,
+    ),
+    "Arcane Lightning": Upgrader(
+        does: arcane,
+        start: start_arcane,
+    ),
+    "Astral Predicter": Upgrader(
+        takes: .Once("Astral"),
+        round: .Off,
+        shine: 0.05,
+        back: brick("Ghost grey"),
+        then: astral_predicter,
+    ),
+    "Astral Setter": Upgrader(
+        takes: .Once("Astral"),
+        round: .Off,
+        shine: 0.05,
+        back: brick("White"),
+        then: astral_setter,
+    ),
+    "Azure Refiner": Upgrader(
+        back: brick("Bright blue"),
+        does: azure,
+    ),
+    "Azure Spore": Upgrader(
+        back: brick("Teal"),
+        does: azure_spore,
+    ),
+    "Big Bad Blaster": Upgrader(
+        does: big_bad_blaster,
+    ),
+    "Big Bertha": Upgrader(
+        takes: .Once("Bertha"),
+        times: 12,
+        shine: 0.1,
+        back: brick("Eggplant"),
+    ),
+    "Birthday Upgrader": Upgrader(
+        back: brick("Hot pink"),
+        does: birthday,
+    ),
+    "Burst Refiner": Upgrader(
+        back: brick("Bright red"),
+        face: "Upgrade",
+        part: "Charge",
+        does: burst,
+        start: start_charge,
+    ),
+    "Caramel Birthday Cake": Upgrader(
+        does: caramel_cake,
+    ),
+    "Catalyzed Star": Upgrader(
+        back: brick("Bright red"),
+        does: catalyzed_star,
+    ),
+    "Chemical Refiner": Upgrader(
+        flash: 0.15,
+        back: brick("Lime green"),
+        does: chemical,
+    ),
+    "Clockwork": Upgrader(
+        takes: .Once("Clockwork"),
+        times: 5,
+        shine: 0.05,
+        back: brick("New Yeller"),
+    ),
+    "Clover Refiner": Upgrader(
+        takes: .Once("Clovered"),
+        times: 1.8,
+        shine: 0.04,
+        back: brick("Shamrock"),
+    ),
+    "Clover Shrine": Upgrader(
+        takes: .Once("CloverShrine"),
+        times: 3,
+        back: brick("Artichoke"),
+    ),
+    "Cursed Ore Purifier": Upgrader(
+        plus: 40000,
+        round: .Off,
+        shine: 0.09,
+    ),
+    "Deadly Spore": Upgrader(
+        does: deadly_spore,
+    ),
+    "Diamond Egg": Upgrader(
+        back: brick("White"),
+        does: diamond_egg,
+    ),
+    "Digital Ore Cleaner ": Upgrader(
+        tiers: [
+            Tier(upto: 100000000, times: 2, shine: 0.07),
+            Tier(upto: 1000000000, times: 1.3, shine: 0.05),
+            Tier(upto: 500000000000, times: 1.1, shine: 0.02),
+            Tier(upto: 10000000000000, times: 1.04, shine: 0.01),
+        ],
+        back: brick("Lime green"),
+    ),
+    "Dragon Blaster": Upgrader(
+        does: dragon_blaster,
+    ),
+    "Dragonglass Blaster": Upgrader(
+        does: dragonglass_blaster,
+        start: start_dragonglass,
+    ),
+    "Drone Upgrader": Upgrader(
+        takes: .Once("Drone"),
+        times: 2,
+        plus: 10_000,
+        shine: 0.04,
+        back: brick("Neon orange"),
+    ),
+    "Dystopian Refiner": Upgrader(
+        back: brick("Lily white"),
+        does: dystopian,
+        start: start_charge,
+    ),
+    "Eggcelent Upgrader": Upgrader(
+        back: brick("Pastel violet"),
+        does: eggcelent,
+    ),
+    "Endpoint Refiner": Upgrader(
+        back: brick("Medium blue"),
+        does: endpoint,
+    ),
+    "Executive Pillars": Upgrader(
+        flash: 0.2,
+        back: brick("Really red"),
+        does: executive,
+    ),
+    "Festive Spirit": Upgrader(
+        takes: .Once("Festive"),
+        times: 2,
+        flash: 0.2,
+        back: brick("White"),
+    ),
+    "Final Eclipse Gate": Upgrader(
+        does: schrodinger,
+    ),
+    "Fine-Point Upgrader": Upgrader(
+        plus: 10,
+        round: .Off,
+        shine: 0.05,
+    ),
+    "Flaming Ore Scanner": Upgrader(
+        takes: .Once("Scanned"),
+        times: 5,
+        round: .Off,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("Deep orange"),
+        part: "Scan",
+        then: scorch,
+        start: sweep,
+    ),
+    "Flaming Schrodinger": Upgrader(
+        does: schrodinger,
+    ),
+    "Freon Bombarder": Upgrader(
+        does: freon_bombarder,
+    ),
+    "Freon Sprayer": Upgrader(
+        does: freon_sprayer,
+    ),
+    "Freon Supressor": Upgrader(
+        back: brick("Toothpaste"),
+        does: freon_supressor,
+    ),
+    "Freon-Blast Upgrader": Upgrader(
+        back: brick("Toothpaste"),
+        does: freon_blast,
+    ),
+    "Frozen Eclipse": Upgrader(
+        does: schrodinger,
+    ),
+    "Gate of Eclipse": Upgrader(
+        does: schrodinger,
+    ),
+    "Ghost of Christmas Past": Upgrader(
+        flash: 0.15,
+        back: brick("Bright violet"),
+        does: christmas_past,
+    ),
+    "Gingerbread House": Upgrader(
+        back: brick("Forest green"),
+        does: gingerbread,
+    ),
+    "Golden Clover Blaster": Upgrader(
+        takes: .Once("GoldClover"),
+        times: 4,
+        shine: 0.08,
+        back: brick("Hot pink"),
+        then: golden_flame,
+    ),
+    "Great Pumpkin": Upgrader(
+        back: brick("Hot pink"),
+        does: great_pumpkin,
+    ),
+    "Heat Condenser": Upgrader(
+        back: brick("Bright blue"),
+        does: heat_condenser,
+    ),
+    "Hopeless Bog": Upgrader(
+        takes: .Once("Bogg"),
+        times: 2,
+        shine: 0.03,
+        back: brick("Hot pink"),
+        then: sink,
+    ),
+    "Hydra Blaster": Upgrader(
+        does: hydra_blaster,
+    ),
+    "Industrial Ore Welder": Upgrader(
+        does: welder,
+        start: start_welder,
+    ),
+    "Ion FIeld": Upgrader(
+        back: brick("Neon orange"),
+        does: ion_field,
+    ),
+    "Jagged Enhancer": Upgrader(
+        takes: .Dull(0.14),
+        times: 3.5,
+        round: .Up,
+        shine: 0.07,
+        back: brick("Dark blue"),
+    ),
+    "Large Ore Upgrader": Upgrader(
+        flash: 0.15,
+        back: brick("New Yeller"),
+        does: large_ore,
+    ),
+    "Leprechaun's Rune": Upgrader(
+        does: leprechaun,
+    ),
+    "Lightningbolt Predicter": Upgrader(
+        back: brick("Bright yellow"),
+        does: predicter,
+        start: start_predicter,
+    ),
+    "Lightningbolt Refiner": Upgrader(
+        does: lightning,
+        start: start_lightning,
+    ),
+    "Loop-de-Loop": Upgrader(
+        back: brick("Persimmon"),
+        does: loop_de_loop,
+    ),
+    "Lunar Refiner": Upgrader(
+        flash: 0.2,
+        back: brick("Royal purple"),
+        does: lunar,
+        start: start_lunar,
+    ),
+    "Molten Forge": Upgrader(
+        back: brick("Hot pink"),
+        does: molten_forge,
+    ),
+    "Molten Upgrader": Upgrader(
+        takes: .Between(10 ^ 12, 50 * 10 ^ 18),
+        times: 1.8,
+        shine: 0.05,
+        back: brick("Deep orange"),
+    ),
+    "Morning Star": Upgrader(
+        back: brick("Deep orange"),
+        does: morning_star,
+        start: start_stamp,
+    ),
+    "Neutron Star": Upgrader(
+        back: brick("Pastel light blue"),
+        does: neutron_star,
+        start: start_stamp,
+    ),
+    "Nova Star": Upgrader(
+        back: brick("Alder"),
+        does: nova_star,
+    ),
+    "Orbitable Upgrader": Upgrader(
+        takes: .Upto("Orby", times: 4),
+        times: 1.4,
+        round: .Off,
+        shine: 0.05,
+        back: brick("Really red"),
+    ),
+    "Ore Cannon": Upgrader(
+        part: "Cannon",
+        does: ore_cannon,
+    ),
+    "Ore Collider": Upgrader(
+        part: "Cannon",
+        does: collider,
+    ),
+    "Ore Crane": Upgrader(
+        back: brick("Steel blue"),
+        does: ore_crane,
+    ),
+    "Ore Hoister": Upgrader(
+        takes: .Once("Hoist"),
+        times: 2.5,
+        shine: 0.07,
+        back: brick("Royal purple"),
+    ),
+    "Ore Illuminator": Upgrader(
+        does: illuminator,
+    ),
+    "Ore Indoctrinator": Upgrader(
+        does: indoctrinator,
+    ),
+    "Ore Magnifier": Upgrader(
+        back: brick("Really blue"),
+        does: magnifier,
+    ),
+    "Ore Negator": Upgrader(
+        takes: .Once("Negated"),
+        times: 1.3,
+        shine: -0.08,
+        back: brick("Royal purple"),
+    ),
+    "Ore Purifier Machine": Upgrader(
+        does: purifier,
+    ),
+    "Ore Recliner": Upgrader(
+        takes: .Upto("Recliner", times: 4),
+        times: 1.5,
+        round: .Off,
+        shine: 0.06,
+        back: brick("Bright blueish green"),
+    ),
+    "Ore Roaster": Upgrader(
+        back: brick("Deep orange"),
+        does: ore_roaster,
+    ),
+    "Ore Scanner": Upgrader(
+        takes: .Once("Scanned"),
+        times: 2.5,
+        round: .Off,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("Really red"),
+        part: "Scan",
+        start: sweep,
+    ),
+    "Ore Steamer": Upgrader(
+        does: steamer,
+    ),
+    "Ore Thermocrusher": Upgrader(
+        takes: .Below(10 ^ 25),
+        times: 1.3,
+        shine: 0.05,
+        back: brick("Deep orange"),
+    ),
+    "Ore Tixicator": Upgrader(
+        back: brick("Gold"),
+        does: tixicator,
+        start: start_tixicator,
+    ),
+    "Ore Tracker": Upgrader(
+        does: ore_tracker,
+    ),
+    "Ore Transistor": Upgrader(
+        takes: .Between(10 ^ 24, 10 ^ 30),
+        times: 1.45,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("White"),
+    ),
+    "Ore Transponder": Upgrader(
+        takes: .Below(10 ^ 33),
+        times: 2,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("Lime green"),
+    ),
+    "Ore Winder": Upgrader(
+        takes: .Upto("Winder", times: 4),
+        times: 3,
+        round: .Off,
+        shine: 0.1,
+        back: brick("Bright green"),
+    ),
+    "Ore Zapper": Upgrader(
+        takes: .Upto("Zappy", times: 4),
+        times: 1.25,
+        round: .Off,
+        shine: 0.05,
+        back: brick("New Yeller"),
+    ),
+    "Overhang Upgrader": Upgrader(
+        takes: .Once("Overhang"),
+        times: 4,
+        plus: 10_000,
+        shine: 0.1,
+        back: brick("Bright orange"),
+    ),
+    "Overlord Device": Upgrader(
+        takes: .Once("Overlord"),
+        times: 10,
+        shine: 1,
+        back: brick("Deep orange"),
+        face: "FakeUpgrade",
+    ),
+    "Permafrost Refiner": Upgrader(
+        takes: .Once("PermaFrost"),
+        times: 3,
+        shine: 0.07,
+        flash: 0.2,
+        back: brick("Pastel blue"),
+        then: freeze,
+    ),
+    "Pinapple Refiner": Upgrader(
+        takes: .Once("Pineapple"),
+        times: 2,
+        shine: 0.05,
+        flash: 0.2,
+        back: brick("New Yeller"),
+    ),
+    "Pirate Cove": Upgrader(
+        back: brick("Beige"),
+        does: pirate_cove,
+        start: start_pirate,
+    ),
+    "Pizza Blaster": Upgrader(
+        takes: .Once("PizzaBlast"),
+        times: 4,
+        shine: 0.05,
+        back: brick("Bright orange"),
+    ),
+    "Pizza Parlor": Upgrader(
+        back: brick("Bright red"),
+        does: pizza_parlor,
+    ),
+    "Plasma Iron Polisher": Upgrader(
+        does: plasma_polisher,
+    ),
+    "Portable Flamethrower": Upgrader(
+        does: flamethrower,
+    ),
+    "Portable Macrowave": Upgrader(
+        back: brick("Sea green"),
+        does: macrowave,
+    ),
+    "Portable Ore Advancer": Upgrader(
+        takes: .Upto("Porty", times: 31),
+        times: 1.05,
+        round: .Off,
+        shine: 0.03,
+        back: brick("Royal purple"),
+    ),
+    "Portable Ore Enhancer": Upgrader(
+        takes: .Upto("Porty", times: 31),
+        times: 1.08,
+        round: .Off,
+        shine: 0.04,
+        back: brick("Baby blue"),
+    ),
+    "Portable Ore Stopper": Upgrader(
+        back: brick("Pastel green"),
+        does: ore_stopper,
+    ),
+    "Precision Refiner": Upgrader(
+        back: brick("Deep orange"),
+        does: precision,
+    ),
+    "Premium Tracker": Upgrader(
+        does: premium_tracker,
+    ),
+    "Professional Upgrader": Upgrader(
+        takes: .Upto("Professional", times: 4),
+        times: 1.3,
+        round: .Off,
+        shine: 0.05,
+        flash: 0.2,
+        back: brick("Really red"),
+    ),
+    "Pumpkin Hero": Upgrader(
+        takes: .Once("PumpkinHero"),
+        times: 2,
+        plus: 1000,
+        shine: 0.04,
+        back: brick("Reddish brown"),
+    ),
+    "Pumpkin Patch": Upgrader(
+        takes: .Once("PumpkinPatch"),
+        times: 2,
+        shine: 0.04,
+        back: brick("Bright orange"),
+    ),
+    "Quantum Clockwork": Upgrader(
+        takes: .Once("OverClocked"),
+        times: 4.5,
+        round: .Up,
+        shine: 0.06,
+        back: brick("New Yeller"),
+    ),
+    "Quantum Ore Cleaner ": Upgrader(
+        takes: .Once("OverClocked"),
+        times: 4,
+        shine: 0.05,
+        back: brick("Hot pink"),
+    ),
+    "Quantum Ore Polisher": Upgrader(
+        takes: .Once("OverClocked"),
+        times: 7,
+        shine: 0.09,
+        back: brick("Hot pink"),
+    ),
+    "Radioactive Refiner": Upgrader(
+        flash: 0.5,
+        back: brick("Lavender"),
+        does: radioactive,
+    ),
+    "Rainbow Refiner": Upgrader(
+        takes: .Once("Cloveredd"),
+        times: 4,
+        shine: 0.07,
+        back: brick("Shamrock"),
+    ),
+    "Rainbow Upgrader": Upgrader(
+        does: rainbow_upgrader,
+        start: start_rainbow,
+    ),
+    "Raised Wide Upgrader": Upgrader(
+        does: raised_wide,
+    ),
+    "Robotic Enhancer": Upgrader(
+        takes: .Below(300_000_000),
+        times: 4,
+        shine: 0.08,
+        back: brick("Really red"),
+    ),
+    "Rush Upgrader": Upgrader(
+        back: brick("Lily white"),
+        does: rush,
+        start: start_rush,
+    ),
+    "Santa's Deluxe Sleigh": Upgrader(
+        flash: 0.2,
+        back: brick("Daisy orange"),
+        does: deluxe_sleigh,
+    ),
+    "Santa's Sleigh": Upgrader(
+        takes: .Once("SantaS"),
+        times: 2,
+        shine: 0.05,
+        flash: 0.2,
+        back: brick("Steel blue"),
+    ),
+    "Satellite Beam": Upgrader(
+        back: brick("Lily white"),
+        does: satellite_beam,
+    ),
+    "Saturated Catalyst": Upgrader(
+        takes: .Once("Catalyst"),
+        times: 7,
+        shine: 0.05,
+        back: brick("Really red"),
+    ),
+    "Schrodinger Evaluator": Upgrader(
+        does: schrodinger,
+    ),
+    "Scorching Heat": Upgrader(
+        back: brick("Light orange"),
+        does: scorching,
+    ),
+    "Serpentine Upgrader": Upgrader(
+        takes: .Below(10_000_000_000_000),
+        times: 1.4,
+        shine: 0.05,
+        back: brick("Olivine"),
+    ),
+    "Snowglobe Refiner": Upgrader(
+        back: brick("Toothpaste"),
+        does: snowglobe,
+    ),
+    "Solar Large Upgrader": Upgrader(
+        takes: .Below(50_000),
+        times: 1.35,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("New Yeller"),
+    ),
+    "Spectral Upgrader": Upgrader(
+        back: brick("Medium blue"),
+        does: spectral,
+    ),
+    "Spooktastic Refiner": Upgrader(
+        takes: .Below(5_000_000),
+        times: 1.75,
+        shine: 0.04,
+        flash: 0.15,
+        back: brick("Bright orange"),
+    ),
+    "Statue of Knowledge": Upgrader(
+        takes: .Once("Knowledgee"),
+        times: 2.5,
+        round: .Up,
+        shine: 0.07,
+        back: brick("Bright yellow"),
+    ),
+    "Strawberry Cake": Upgrader(
+        flash: 0.15,
+        back: brick("Pink"),
+        does: strawberry_cake,
+    ),
+    "Super Schrodinger": Upgrader(
+        does: schrodinger,
+    ),
+    "Suspended Lava Refiner": Upgrader(
+        takes: .Below(10 ^ 27),
+        times: 1.15,
+        shine: 0.05,
+        flash: 0.15,
+        dark: brick("New Yeller"),
+        back: brick("Really red"),
+    ),
+    "Suspended Refiner": Upgrader(
+        takes: .Below(10 ^ 18),
+        times: 1.7,
+        shine: 0.05,
+        flash: 0.15,
+        back: brick("Lime green"),
+    ),
+    "Tesla Refuter": Upgrader(
+        flash: 0.2,
+        dark: brick("Really red"),
+        back: brick("Bright yellow"),
+        quiet: true,
+        does: tesla_refute,
+    ),
+    "Tesla Resetter": Upgrader(
+        flash: 0.2,
+        dark: brick("Really red"),
+        back: brick("Bright yellow"),
+        quiet: true,
+        does: tesla_reset,
+    ),
+    "The Beehive": Upgrader(
+        back: brick("Neon orange"),
+        does: beehive,
+    ),
+    "The Catalyst": Upgrader(
+        takes: .Once("Catalyst"),
+        times: 4,
+        shine: 0.05,
+        back: brick("Really red"),
+    ),
+    "The Final Upgrader": Upgrader(
+        flash: 0.2,
+        dark: brick("Really red"),
+        back: brick("Lily white"),
+        does: final_upgrader,
+    ),
+    "The Grand Prism": Upgrader(
+        takes: .Once("Prism"),
+        times: 100,
+        shine: 1,
+        back: brick("Hot pink"),
+    ),
+    "The Ultimate Sacrifice": Upgrader(
+        flash: 0.2,
+        dark: brick("Really red"),
+        back: brick("Lily white"),
+        does: ultimate_sacrifice,
+    ),
+    "Transylvanian Refiner": Upgrader(
+        takes: .Once("RedTrans"),
+        times: 2.5,
+        back: brick("Really red"),
+        part: "UpgradeRed",
+    ),
+    "Tropical Breeze": Upgrader(
+        takes: .Once("TropicBreeze"),
+        times: 6,
+        shine: 0.3,
+        back: brick("Moss"),
+        face: "FakeUpgrade",
+    ),
+    "True Overlord Device": Upgrader(
+        takes: .Once("Overlord"),
+        times: 100,
+        shine: 1,
+        back: brick("Eggplant"),
+    ),
+    "Twitch Scanner": Upgrader(
+        flash: 0.15,
+        back: brick("Royal purple"),
+        part: "Scan",
+        does: twitch_scan,
+        start: sweep,
+    ),
+    "Twitch-Powered Upgrader": Upgrader(
+        takes: .Once("Twitch"),
+        times: 1.6,
+        round: .Off,
+        shine: 0.05,
+        flash: 0.2,
+        back: brick("Royal purple"),
+        quiet: true,
+    ),
+    "Utopian Refiner": Upgrader(
+        takes: .Once("Utopian"),
+        times: 20,
+        round: .Up,
+        shine: 0.07,
+        back: brick("Lily white"),
+    ),
+    "Vampire Spore": Upgrader(
+        back: brick("Dark red"),
+        does: vampire_spore,
+        start: start_charge,
+    ),
+    "Vesterian Upgrader": Upgrader(
+        back: Color3.fromRGB(253, 234, 141),
+        does: vesterian,
+    ),
+    "Virtual Enhancer": Upgrader(
+        back: brick("Pastel blue-green"),
+        does: virtual_enhancer,
+    ),
+    "Vulcan's Grasp": Upgrader(
+        back: brick("Neon orange"),
+        does: vulcan,
+    ),
+    "Way-Up-High Upgrader": Upgrader(
+        tiers: [
+            Tier(upto: 4000000, times: 1.8, shine: 0.07),
+            Tier(upto: 10000000, times: 1.4, shine: 0.05),
+            Tier(upto: 500000000, times: 1.2, shine: 0.03),
+            Tier(upto: 1000000000, times: 1.05, shine: 0.01),
+        ],
+        back: brick("Institutional white"),
+    ),
+    "Wild Spore": Upgrader(
+        does: wild_spore,
+    ),
+    "Winterheart": Upgrader(
+        back: brick("Pearl"),
+        does: winterheart,
+    ),
+]
+
+-- An item's second upgrader, on a part of its own.
+let also: [string: Upgrader] = [
+    "Quantum Clockwork": Upgrader(
+        takes: .Once("Clockwork"),
+        times: 5.5,
+        shine: 0.06,
+        back: brick("New Yeller"),
+        face: "Upgrade",
+        part: "Upgrade2",
+    ),
+    "Neutron Star": Upgrader(
+        back: brick("Pastel light blue"),
+        part: "Upgrade2",
+        does: neutron_far_side,
+    ),
+    "Transylvanian Refiner": Upgrader(
+        takes: .Once("YellowTrans"),
+        times: 2.5,
+        back: brick("Deep orange"),
+        part: "UpgradeYellow",
+        then: yellow_trans,
+    ),
+]
+
+-- Starts the upgrader `item` is, if it is one; false if it isn't.
+pub fn start_upgrader(item: Item) -> bool {
+    let up = upgraders[item.Name] ?? return false
+
+    if let start = up.start {
+        start(item)
+    }
+
+    hear(item, up)
+
+    if let second = also[item.Name] {
+        hear(item, second)
+    }
+
+    true
+}
+
+-- `up` hears ore touch its part.
+fn hear(item: Item, up: Upgrader) {
+    let part = item.Model.FindFirstChild(up.part) as? BasePart ?? return
+
+    on part.Touched |hit| {
+        await touch(item, up.part, hit)
+    }
+}
+
+-- What an upgrader does when `hit` touches its part named `part`.
+pub fn touch(item: Item, part: string, hit: BasePart) {
+    let first = upgraders[item.Name] ?? return
+    let up = if first.part == part { first } else { also[item.Name] ?? return }
+    let ore = hit as? Ore ?? return
+
+    if not upgrade(up, ore, item) {
+        await refuse(item, up)
+    }
+}
