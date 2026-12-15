@@ -4279,8 +4279,10 @@ setmetatable(rivet_stand, {
 		return v
 	end,
 })
+local rivet_remotes = {}
 local function rivet_remote(class)
 	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
+	table.insert(rivet_remotes, r)
 	r.OnServerEvent = {
 		Connect = function(_, f)
 			table.insert(r.handlers, f)
@@ -4291,7 +4293,7 @@ local function rivet_remote(class)
 		table.insert(r.sent, { p, table.pack(...) })
 	end
 	function r.FireAllClients(_, ...)
-		table.insert(r.sent, { false, table.pack(...) })
+		table.insert(r.sent, { false, table.pack(...), if RIVET_WEIGH then table.clone(rivet_list) else nil })
 	end
 	function r.IsA(_, c)
 		return c == class or c == "Instance"
@@ -4588,7 +4590,33 @@ local function rivet_play_aim(v)
 	end
 	return v, nil
 end
+-- A test's heads and hands: where each player's client last had each, and
+-- what it sends of them, numbered, as a client does before each press.
+local rivet_posed = {}
+local rivet_pose_numbers = {}
+local function rivet_play_poses(p, heard)
+	if heard.sure == nil then
+		return
+	end
+	local mine = rivet_posed[p] and rivet_posed[p][heard] or {}
+	local values = {}
+	for i, a in heard.tracked do
+		values[i] = mine[a[1]] or heard.resting(p, a[4])
+	end
+	rivet_pose_numbers[p] = (rivet_pose_numbers[p] or 0) + 1
+	rivet_play.from(p, heard.sure):FireServer(rivet_pose_numbers[p], table.unpack(values, 1, #heard.tracked))
+end
 function rivet_play.input(p, verb, moves, value)
+	if verb == "pose" then
+		for _, m in moves do
+			local heard, i = m[1], m[2]
+			rivet_posed[p] = rivet_posed[p] or {}
+			rivet_posed[p][heard] = rivet_posed[p][heard] or {}
+			rivet_posed[p][heard][heard.actions[i][1]] = value
+			rivet_play_poses(p, heard)
+		end
+		return
+	end
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
 		local key = tostring(heard) .. "/" .. i
@@ -4631,6 +4659,9 @@ function rivet_play.input(p, verb, moves, value)
 				return
 			end
 			rivet_states[p][key] = now
+			if kind == "Bool" or kind == "Aim" then
+				rivet_play_poses(p, heard)
+			end
 			local client = rivet_play.from(p, remote)
 			if hears == "presses" then
 				if now == true and kind == "Aim" then
@@ -4671,6 +4702,7 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	end
 end)
 local rivet_result = nil
+local rivet_began = os.clock()
 local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
@@ -4696,6 +4728,98 @@ else
 		rivet_result = "error\nthe test still ran after RIVET_LIMIT s"
 	end
 end
+-- With `rivet test --verbose`: the bytes the server sent each player, weighed
+-- by RemotePacketSizeCounter's model (PysephWasntAvailable, MIT, Copyright
+-- (c) 2023 PysephRBX), as bench/targets/snapshot ports it: 9 bytes a call,
+-- each value by its kind, a buffer whole. A kind it has no size for is
+-- counted apart and named. Only for a test a second long or more, since a
+-- rate over less says little.
+local rivet_lasted = os.clock() - rivet_began
+if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
+	local seconds = rivet_lasted
+	local fixed = { ["nil"] = 0, boolean = 1, number = 8, Vector3 = 12, vector = 12, EnumItem = 4 }
+	local unweighed = {}
+	local seen = {}
+	local function size(value: any): number
+		local kind = typeof(value)
+		-- A test's player, or the stand-in's Players, goes as an Instance.
+		if kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil) then
+			kind = "Instance"
+		end
+		if fixed[kind] then
+			return fixed[kind]
+		elseif kind == "string" or kind == "buffer" then
+			local n = if kind == "string" then #value else buffer.len(value)
+			return math.max(math.ceil(math.log(n + 1, 128)), 1) + n
+		elseif kind == "table" then
+			if seen[value] then
+				return 0
+			end
+			seen[value] = true
+			local total, keys, array = 0, 1, value[1] ~= nil
+			for key, item in value do
+				keys += 1
+				if not array then
+					total += size(key) + 1
+				end
+				total += size(item) + 1
+			end
+			return math.max(math.ceil(math.log(keys + 1, 128)), 1) + total
+		end
+		unweighed[kind] = (unweighed[kind] or 0) + 1
+		return 0
+	end
+	local bytes, calls, by = {}, {}, {}
+	for _, p in rivet_used do
+		bytes[p], calls[p] = 0, 0
+	end
+	for _, r in rivet_remotes do
+		local name = tostring(r.Name)
+		for _, s in r.sent do
+			local weight = 9
+			table.clear(seen)
+			for i = 1, s[2].n do
+				weight += size(s[2][i]) + 1
+			end
+			for _, p in (if s[1] then { s[1] } else s[3] or rivet_used) do
+				if bytes[p] then
+					bytes[p] += weight
+					calls[p] += 1
+					by[name] = (by[name] or 0) + weight
+				end
+			end
+		end
+	end
+	local total, most, count = 0, 0, 0
+	for _, p in rivet_used do
+		total += bytes[p]
+		count += calls[p]
+		most = math.max(most, bytes[p])
+	end
+	local n = #rivet_used
+	local apart = {}
+	for kind, k in unweighed do
+		table.insert(apart, `{k} {kind}`)
+	end
+	table.sort(apart)
+	local names = {}
+	for name in by do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		return by[a] > by[b]
+	end)
+	local most_sent = {}
+	for i = 1, math.min(5, #names) do
+		table.insert(most_sent, string.format("%s %d", names[i], by[names[i]] / #rivet_used / seconds))
+	end
+	print(string.format(
+		"sent: %d bytes a second to each of %d players, most %d, in %.1f calls a second, over %.1f s%s",
+		total / n / seconds, n, most / seconds, count / n / seconds, seconds,
+		if #apart > 0 then "; not weighed: " .. table.concat(apart, ", ") else ""
+	))
+	print("sent most: " .. table.concat(most_sent, ", "))
+end
 print("--rivet--\n" .. rivet_result)
 for _, p in rivet_used do
 	for _, kind in rivet_play.kinds do
@@ -4720,7 +4844,8 @@ return nil"#;
 /// changes nothing. A line that starts `@aim` is written only into a game
 /// with an `Aim` the server hears, and `@ring` only where a stop names the
 /// last calls heard; `@!aim` and `@!ring` only where not (`input_heard`).
-const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
+const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
+@pose local function rivet_heard(actions: { any }, sure: RemoteEvent?, stream: UnreliableRemoteEvent?)
 	local heard = { states = {}, actions = actions }
 
 	local function event()
@@ -4763,22 +4888,80 @@ const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 @aim
 @aim		return { at = at, part = part }
 @aim	end
-
-	local function fresh()
+@pose
+@pose	-- The heads and hands the server hears, in the order a client sends
+@pose	-- them, and where each is before its client sent one: from the
+@pose	-- character, the head over its root and the hands before it.
+@pose	local tracked = {}
+@pose
+@pose	for _, a in actions do
+@pose		if a[2] == "Pose" and a[3] ~= nil then
+@pose			table.insert(tracked, a)
+@pose		end
+@pose	end
+@pose
+@pose	heard.tracked = tracked
+@pose	heard.sure = sure
+@pose
+@pose	local function root_of(player)
+@pose		local c = player.Character
+@pose		local root = c and (c:FindFirstChild("HumanoidRootPart") or c.PrimaryPart)
+@pose		return if root ~= nil and root:IsA("BasePart") then root else nil
+@pose	end
+@pose
+@pose	local function head_of(player, root)
+@pose		local h = player.Character and player.Character:FindFirstChild("Head")
+@pose		return if h ~= nil and h:IsA("BasePart") then h.CFrame else root.CFrame * CFrame.new(0, 1.5, 0)
+@pose	end
+@pose
+@pose	local function resting(player, track)
+@pose		local root = root_of(player)
+@pose
+@pose		if root == nil then
+@pose			return CFrame.identity
+@pose		end
+@pose
+@pose		local head = head_of(player, root)
+@pose
+@pose		if track == "Head" then
+@pose			return head
+@pose		end
+@pose
+@pose		return head * CFrame.new(if track == "LeftHand" then -1 else 1, -1.5, -1)
+@pose	end
+@pose
+@pose	heard.resting = resting
+@pose	local named = {}
+@pose
+@pose	for _, a in actions do
+@pose		named[a[1]] = a
+@pose	end
+@pose
+@!pose	local function fresh()
+@pose	local function fresh(player)
 		local t = {}
 
 		for _, a in actions do
-			if a[3] == "changes" then
+@!pose			if a[3] == "changes" then
+@pose			if a[3] == "changes" and a[2] ~= "Pose" then
 				t[a[1]] = rest[a[2]]
 			end
 		end
+@pose
+@pose		setmetatable(t, {
+@pose			__index = function(_, k)
+@pose				local a = named[k]
+@pose				return if a ~= nil and a[2] == "Pose" then resting(player, a[4]) else nil
+@pose			end,
+@pose		})
 
 		return t
 	end
 
 	-- A player whose client sent nothing yet holds every action at rest.
 	function heard.of(player)
-		return heard.states[player] or fresh()
+@!pose		return heard.states[player] or fresh()
+@pose		return heard.states[player] or fresh(player)
 	end
 
 	local calls = {}
@@ -4809,6 +4992,11 @@ const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 @!ring		local n, kind, hears, remote, limit = a[1], a[2], a[3], a[4], a[5]
 @ring		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
+@pose		if kind == "Pose" then
+@pose			heard[n] = { StateChanged = event() }
+@pose			continue
+@pose		end
+@pose
 		if remote == nil then
 			continue
 		end
@@ -4881,7 +5069,8 @@ const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 			local state = heard.states[player]
 
 			if state == nil then
-				state = fresh()
+@!pose				state = fresh()
+@pose				state = fresh(player)
 				heard.states[player] = state
 			end
 
@@ -4909,35 +5098,163 @@ const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
 		end)
 	end
 
+@pose	-- A client's heads and hands, numbered so an older one that arrives
+@pose	-- late changes nothing: each a finite CFrame, the head pulled back to
+@pose	-- its reach of the character's root and each hand to its reach of the
+@pose	-- head. All are dropped while the player has no character.
+@pose	local numbers = {}
+@pose	local streamed = {}
+@pose
+@pose	local function pulled(cf: CFrame, from: Vector3, reach: number): CFrame
+@pose		local d = cf.Position - from
+@pose
+@pose		if vector.magnitude(d) <= reach then
+@pose			return cf
+@pose		end
+@pose
+@pose		return cf.Rotation + (from + vector.normalize(d) * reach)
+@pose	end
+@pose
+@pose	local function took(player, n, ...)
+@pose		local last = numbers[player]
+@pose
+@pose		if type(n) ~= "number" or not (n > (last or -math.huge)) or select('#', ...) ~= #tracked then
+@pose			return
+@pose		end
+@pose
+@pose		local root = root_of(player)
+@pose
+@pose		if root == nil then
+@pose			return
+@pose		end
+@pose
+@pose		local got = { ... }
+@pose
+@pose		for i = 1, #tracked do
+@pose			local v = got[i]
+@pose
+@pose			if typeof(v) ~= "CFrame" then
+@pose				return
+@pose			end
+@pose
+@pose			local x, y, z, a, b, c, d, e, f, g, h, k = v:GetComponents()
+@pose
+@pose			if (x + y + z + a + b + c + d + e + f + g + h + k) * 0 ~= 0 then
+@pose				return
+@pose			end
+@pose		end
+@pose
+@pose		numbers[player] = n
+@pose		local head = nil
+@pose
+@pose		for i, a in tracked do
+@pose			if a[4] == "Head" then
+@pose				got[i] = pulled(got[i], root.Position, a[5])
+@pose				head = got[i]
+@pose			end
+@pose		end
+@pose
+@pose		head = head or head_of(player, root)
+@pose
+@pose		for i, a in tracked do
+@pose			if a[4] ~= "Head" then
+@pose				got[i] = pulled(got[i], head.Position, a[5])
+@pose			end
+@pose		end
+@pose
+@pose		local state = heard.states[player]
+@pose
+@pose		if state == nil then
+@pose			state = fresh(player)
+@pose			heard.states[player] = state
+@pose		end
+@pose
+@pose		for i, a in tracked do
+@pose			if rawget(state, a[1]) ~= got[i] then
+@pose				state[a[1]] = got[i]
+@pose				heard[a[1]].StateChanged.fire(player, got[i])
+@pose			end
+@pose		end
+@pose	end
+@pose
+@pose	if sure ~= nil and stream ~= nil then
+@pose		-- With each press, as it goes; between them, at most 30 a second.
+@pose		sure.OnServerEvent:Connect(function(player, ...)
+@pose			if allowed(player) then
+@pose				took(player, ...)
+@pose			end
+@pose		end)
+@pose
+@pose		stream.OnServerEvent:Connect(function(player, ...)
+@pose			local now = os.clock()
+@pose			local c = streamed[player]
+@pose
+@pose			if c == nil or now - c[1] >= 1 then
+@pose				c = { now, 0 }
+@pose				streamed[player] = c
+@pose			end
+@pose
+@pose			c[2] += 1
+@pose
+@pose			if c[2] <= 30 then
+@pose				took(player, ...)
+@pose			end
+@pose		end)
+@pose	end
+@pose
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
 		calls[player] = nil
+@pose		numbers[player] = nil
+@pose		streamed[player] = nil
 	end)
 
 	return heard
 end"#;
 
 /// `INPUT_HEARD` as a game needs it: with the `Aim` lines when a struct the
-/// server hears has an `Aim`, so a game with none sends nothing of it, and
-/// with the `@ring` lines when a stop names the last calls heard.
-pub fn input_heard(aim: bool, ring: bool) -> String {
+/// server hears has an `Aim`, so a game with none sends nothing of it, with
+/// the `@ring` lines when a stop names the last calls heard, and the `@pose`
+/// lines when it hears a head or hand.
+pub fn input_heard(aim: bool, ring: bool, pose: bool) -> String {
+    tagged(INPUT_HEARD, &[("aim", aim), ("ring", ring), ("pose", pose)])
+}
+
+/// `INPUT_CLIENT` as a game needs it: with the `@vr` lines when an action
+/// names a headset's button, and the `@pose` lines when a struct the server
+/// hears tracks a head or hand, so a press sends where they are first.
+pub fn input_client(vr: bool, pose: bool) -> String {
+    tagged(INPUT_CLIENT, &[("vr", vr), ("pose", pose)])
+}
+
+/// `INPUT_AIM` as a game needs it: with the `@pose` lines when a struct the
+/// server hears tracks a head or hand, which a press sends first.
+pub fn input_aim(pose: bool) -> String {
+    tagged(INPUT_AIM, &[("pose", pose)])
+}
+
+/// Fixed Luau whose lines may start with tags: `@name` keeps a line only
+/// when `name` is on, `@!name` only when it is off. A tag before a line with
+/// no indent is followed by a space.
+fn tagged(text: &str, tags: &[(&str, bool)]) -> String {
     let mut out = String::new();
-    for line in INPUT_HEARD.lines() {
+    for line in text.lines() {
         let mut rest = line;
         let mut keep = true;
-        while let Some(tagged) = rest.strip_prefix('@') {
-            let end = tagged.find(['@', '\t']).unwrap_or(tagged.len());
-            let (tag, after) = tagged.split_at(end);
+        while let Some(t) = rest.strip_prefix('@') {
+            let end = t.find(['@', '\t', ' ']).unwrap_or(t.len());
+            let (tag, after) = t.split_at(end);
+            let after = after.strip_prefix(' ').unwrap_or(after);
             let (not, name) = match tag.strip_prefix('!') {
                 Some(name) => (true, name),
                 None => (false, tag),
             };
-            keep &= not
-                != match name {
-                    "aim" => aim,
-                    "ring" => ring,
-                    _ => panic!("INPUT_HEARD has no tag `@{tag}`"),
-                };
+            let on = tags
+                .iter()
+                .find(|(n, _)| *n == name)
+                .unwrap_or_else(|| panic!("no tag `@{tag}` here"))
+                .1;
+            keep &= not != on;
             rest = after;
         }
         if keep {
@@ -4959,7 +5276,7 @@ pub fn input_heard(aim: bool, ring: bool) -> String {
 /// then, through a `Scriptable` binding, at the tap. Each `Aim`'s `Pressed`
 /// is Rivet's, with the aim; an `Aim` the server hears sends the aim with
 /// the press.
-pub const INPUT_AIM: &str = r#"local rivet_aim_input = game:GetService("UserInputService")
+const INPUT_AIM: &str = r#"local rivet_aim_input = game:GetService("UserInputService")
 local rivet_aim_taps = {}
 local rivet_aim_dotted = false
 
@@ -5033,8 +5350,17 @@ local function rivet_aim_dot()
 	screen.Parent = gui
 end
 
-local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+@!pose local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+@pose local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any }, before: (() -> ())?)
 	local out = {}
+@pose
+@pose	local function fire(remote, ...)
+@pose		if before ~= nil then
+@pose			before()
+@pose		end
+@pose
+@pose		remote:FireServer(...)
+@pose	end
 	local aims = {}
 	local picked = nil
 
@@ -5086,19 +5412,23 @@ local function rivet_aims(context: InputContext, actions: { [string]: InputActio
 		if remote ~= nil then
 			if hears == "presses" then
 				pressed:Connect(function(where)
-					remote:FireServer(where.at, where.part)
+@!pose					remote:FireServer(where.at, where.part)
+@pose					fire(remote, where.at, where.part)
 				end)
 			elseif hears == "releases" then
 				action.Released:Connect(function()
-					remote:FireServer()
+@!pose					remote:FireServer()
+@pose					fire(remote)
 				end)
 			else
 				pressed:Connect(function(where)
-					remote:FireServer(true, where.at, where.part)
+@!pose					remote:FireServer(true, where.at, where.part)
+@pose					fire(remote, true, where.at, where.part)
 				end)
 
 				action.Released:Connect(function()
-					remote:FireServer(false)
+@!pose					remote:FireServer(false)
+@pose					fire(remote, false)
 				end)
 			end
 		end
@@ -5145,7 +5475,7 @@ end"#;
 /// its RemoteEvent, and sends that: each press alone, each release alone,
 /// or each change, a `bool` at once and a `number` or `Vector2` at most 20
 /// times a second, the newest last.
-pub const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
 
 local function rivet_touch_button(text: string, binding: InputBinding)
 	local column = rivet_touch_column
@@ -5211,15 +5541,40 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any })
+@vr -- A headset's controllers report as a gamepad, so while one is worn an
+@vr -- action with a `vr:` button has that bound in place of its gamepad's.
+@vr local rivet_vr = game:GetService("VRService")
+@vr
+@vr local function rivet_pad(keys): boolean
+@vr	for _, v in keys do
+@vr		if typeof(v) == "EnumItem" and ((v.Value >= 1000 and v.Value <= 1025) or (v.Value >= 1051 and v.Value <= 1056)) then
+@vr			return true
+@vr		end
+@vr	end
+@vr
+@vr	return false
+@vr end
+@vr
+@!pose local function rivet_input(name: string, actions: { any })
+@pose local function rivet_input(name: string, actions: { any }, before: (() -> ())?)
 	local context = Instance.new("InputContext")
 	context.Name = name
 	local out = {}
+@pose
+@pose	-- Where the server hears a head or hand, it goes before each press.
+@pose	local function fire(remote, ...)
+@pose		if before ~= nil then
+@pose			before()
+@pose		end
+@pose
+@pose		remote:FireServer(...)
+@pose	end
 
 	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 		action.Type = Enum.InputActionType[a[2]]
+@vr		local pad, vr = {}, {}
 
 		for _, keys in a[3] do
 			local binding = Instance.new("InputBinding")
@@ -5229,7 +5584,38 @@ local function rivet_input(name: string, actions: { any })
 			end
 
 			binding.Parent = action
+@vr
+@vr			if a[7] ~= nil and rivet_pad(keys) then
+@vr				table.insert(pad, binding)
+@vr			end
 		end
+@vr
+@vr		-- `vr: nil` is `false`: no button while a headset is worn.
+@vr		if a[7] ~= nil then
+@vr			if a[7] then
+@vr				local binding = Instance.new("InputBinding")
+@vr				binding.Name = "VR"
+@vr
+@vr				for k, v in a[7] do
+@vr					binding[k] = v
+@vr				end
+@vr
+@vr				table.insert(vr, binding)
+@vr			end
+@vr
+@vr			local function worn()
+@vr				for _, b in pad do
+@vr					b.Parent = if rivet_vr.VREnabled then nil else action
+@vr				end
+@vr
+@vr				for _, b in vr do
+@vr					b.Parent = if rivet_vr.VREnabled then action else nil
+@vr				end
+@vr			end
+@vr
+@vr			worn()
+@vr			rivet_vr:GetPropertyChangedSignal("VREnabled"):Connect(worn)
+@vr		end
 
 		if a[4] ~= nil then
 			local binding = Instance.new("InputBinding")
@@ -5245,15 +5631,18 @@ local function rivet_input(name: string, actions: { any })
 		if remote ~= nil then
 			if hears == "presses" then
 				action.Pressed:Connect(function()
-					remote:FireServer()
+@!pose					remote:FireServer()
+@pose					fire(remote)
 				end)
 			elseif hears == "releases" then
 				action.Released:Connect(function()
-					remote:FireServer()
+@!pose					remote:FireServer()
+@pose					fire(remote)
 				end)
 			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(v == true)
+@!pose					remote:FireServer(v == true)
+@pose					fire(remote, v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -5284,6 +5673,161 @@ local function rivet_input(name: string, actions: { any })
 
 	context.Parent = game:GetService("ReplicatedStorage")
 	return context, out
+end"#;
+
+/// A client's heads and hands (`Pose`s): each a table whose `GetState()` is
+/// where it is in the world now. With a headset, the `UserCFrame` Roblox
+/// tracks, from the camera and its `HeadScale`, as Roblox's `VRService`
+/// docs place it. Without one, or while it doesn't track that hand, the
+/// head is the camera, the left hand before it, low, and the right hand
+/// along the ray through the mouse, or the middle of the screen, looking
+/// where it points. Those the server hears go to it: each press first sends
+/// them reliably, numbered (`send`), and between presses they go when one
+/// moved, at most 20 times a second, unreliably. `StateChanged` fires on a
+/// frame where it moved.
+pub const INPUT_POSES: &str = r#"local rivet_pose_vr = game:GetService("VRService")
+local rivet_pose_input = game:GetService("UserInputService")
+
+local function rivet_pose(track: Enum.UserCFrame): CFrame
+	local camera = workspace.CurrentCamera
+
+	if rivet_pose_vr.VREnabled and rivet_pose_vr:GetUserCFrameEnabled(track) then
+		local o = rivet_pose_vr:GetUserCFrame(track)
+		return camera.CFrame * (o.Rotation + o.Position * camera.HeadScale)
+	end
+
+	local view = camera.CFrame
+
+	if track == Enum.UserCFrame.Head then
+		return view
+	elseif track == Enum.UserCFrame.LeftHand then
+		return view * CFrame.new(-0.9, -1, -1.6)
+	end
+
+	local ray
+
+	if rivet_pose_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = rivet_pose_input:GetMouseLocation()
+		ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	else
+		local size = camera.ViewportSize
+		ray = camera:ViewportPointToRay(size.X / 2, size.Y / 2)
+	end
+
+	local at = ray.Origin + ray.Direction * 2.2 - view.UpVector * 0.5
+	return CFrame.lookAt(at, ray.Origin + ray.Direction * 200)
+end
+
+local function rivet_moved(a: CFrame, b: CFrame?): boolean
+	return b == nil
+		or (a.Position - b.Position).Magnitude > 0.01
+		or a.LookVector:Dot(b.LookVector) < 0.99995
+		or a.UpVector:Dot(b.UpVector) < 0.99995
+end
+
+local function rivet_poses(defs: { any }, sure: RemoteEvent?, stream: UnreliableRemoteEvent?)
+	local out = {}
+	local heard = {}
+
+	for _, d in defs do
+		local track = Enum.UserCFrame[d[2]]
+		local pose = {}
+		local list = {}
+		local watching = false
+
+		function pose.GetState(_)
+			return rivet_pose(track)
+		end
+
+		local changed = {}
+
+		function changed.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+
+			if not watching then
+				watching = true
+				local was = nil
+
+				game:GetService("RunService").RenderStepped:Connect(function()
+					local now = rivet_pose(track)
+
+					if not rivet_moved(now, was) then
+						return
+					end
+
+					was = now
+
+					for _, h in table.clone(list) do
+						if h[1].Connected then
+							task.spawn(h[2], now)
+						end
+					end
+				end)
+			end
+
+			return c
+		end
+
+		pose.StateChanged = changed
+		out[d[1]] = pose
+
+		if d[3] then
+			table.insert(heard, track)
+		end
+	end
+
+	if sure == nil or stream == nil or #heard == 0 then
+		return out, nil
+	end
+
+	local n, sent, last = 0, {}, -1
+
+	local function now()
+		local v = table.create(#heard)
+
+		for i, track in heard do
+			v[i] = rivet_pose(track)
+		end
+
+		return v
+	end
+
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local clock = os.clock()
+
+		if clock - last < 0.05 then
+			return
+		end
+
+		local v = now()
+		local moved = false
+
+		for i, cf in v do
+			if rivet_moved(cf, sent[i]) then
+				moved = true
+				break
+			end
+		end
+
+		if moved then
+			last = clock
+			n += 1
+			sent = v
+			stream:FireServer(n, table.unpack(v))
+		end
+	end)
+
+	return out, function()
+		n += 1
+		sent = now()
+		sure:FireServer(n, table.unpack(sent))
+	end
 end"#;
 
 /// Asset structs (`asset struct Axe`): each field a table of its name,

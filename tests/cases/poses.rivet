@@ -1,0 +1,71 @@
+input struct Body {
+    @track(.Head)
+    @reach(3)
+    head: CFrame
+
+    @track(.RightHand)
+    @reach(4)
+    right: CFrame
+
+    @track(.LeftHand)
+    @reach(4)
+    left: CFrame
+
+    @keys(.MouseLeftButton, .ButtonR2, vr: .ButtonR1, touch: "Grab")
+    grab: bool
+
+    @keys(.R, .ButtonX, vr: nil, touch: "Reload")
+    reload: bool
+}
+
+var grabbed_at: [Vector3] = []
+var reloads = 0
+
+on Body.grab.Pressed |player| {
+    grabbed_at.push(Body.of(player).right.Position)
+}
+
+on Body.reload.Pressed {
+    reloads += 1
+}
+
+client {
+    on RunService.RenderStepped {
+        let hand = Body.right.GetState()
+        print(hand.Position.X)
+    }
+}
+
+test("a grab reads the hand where it was") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    pose(ana, .RightHand, CFrame(1, 4, -2))
+    press(ana, .MouseLeftButton)
+    await task.wait(0.1)
+    expect(grabbed_at.len() == 1)
+    expect(grabbed_at[1] == Vector3(1, 4, -2))
+}
+
+test("a hand past its reach is pulled back") {
+    let bo = await join("Bo", at: Vector3(0, 3, 0))
+    pose(bo, .RightHand, CFrame(0, 4.5, -40))
+    press(bo, .MouseLeftButton)
+    await task.wait(0.1)
+    let head = bo.Character!.Head!.Position
+    expect((grabbed_at[1] - head).Magnitude < 4.01)
+    expect(grabbed_at[1].Z < -3.9)
+}
+
+test("a hand not yet sent rests by the body") {
+    let cy = await join("Cy", at: Vector3(10, 3, 0))
+    press(cy, .MouseLeftButton)
+    await task.wait(0.1)
+    let head = cy.Character!.Head!.Position
+    expect((grabbed_at[1] - head).Magnitude < 4.01)
+}
+
+test("a flat reload still has its key") {
+    let di = await join("Di", at: Vector3(0, 3, 0))
+    press(di, .R)
+    await task.wait(0.1)
+    expect(reloads == 1)
+}

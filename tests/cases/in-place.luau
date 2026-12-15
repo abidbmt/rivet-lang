@@ -260,9 +260,7 @@ local function pick()
 end
 
 local _10 = pick()
-local _11 = Coins_add(purses[_10] or rivet_past_end(purses, _10), {count = 10})
-if purses[_10] == nil then rivet_past_end(purses, _10) end
-purses[_10] = _11
+purses[_10] = Coins_add(purses[_10], {count = 10})
 print(purses[2].count)
 print(picks)
 local short: {any} = {1, 2}

@@ -1,0 +1,8 @@
+use hall.{build_hall}
+use waves.{run_waves}
+
+build_hall()
+
+spawn {
+    await run_waves()
+}
