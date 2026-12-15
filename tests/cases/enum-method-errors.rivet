@@ -1,0 +1,33 @@
+trait Named {
+    fn name(self) -> string
+}
+
+enum Ore: Named {
+    Stone
+    Gold
+
+    fn Stone(self) -> int {
+        1
+    }
+
+    fn worth(self) -> int {
+        match self {
+            Stone => 1
+            Gold => 10
+        }
+    }
+
+    fn worth(self) -> int {
+        2
+    }
+
+    fn all() -> [Ore] {
+        [.Stone, .Gold]
+    }
+}
+
+let ore = Ore.Gold
+print(ore.wroth())
+print(ore.all())
+print(Ore.worth())
+print(ore.shine())

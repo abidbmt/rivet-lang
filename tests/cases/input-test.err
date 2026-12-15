@@ -1,4 +1,4 @@
-input-test.rivet:13:16: error: no action the server hears is bound to `.Tab`
+input-test.rivet:13:16: error[input]: no action the server hears is bound to `.Tab`
   13 |     press(ana, .Tab)
      |                ^^^^
     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run

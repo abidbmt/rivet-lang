@@ -789,6 +789,186 @@ pub fn life(defer: bool, end_written: bool) -> String {
     }
 }
 
+/// `part.entered` and `part.players`: a player is in a part while their
+/// body overlaps the part's box. The body is a box turned as the character's
+/// root part, as wide and deep as it, from half a stud under the feet (the
+/// root's bottom less its Humanoid's `HipHeight`, or 2 studs of legs where
+/// that is 0, as an R6 rig's is) to 1.5 studs over the root, where the head
+/// is: so standing on a part counts. Only a character whose Humanoid is alive
+/// counts. Each frame, after physics (`Heartbeat`), every part an `on` hears
+/// is tested against each body by the separating axes of two boxes, once a
+/// body's sphere reaches the part's; nothing is asked of Roblox's physics,
+/// so a part that is anchored, moved by code, or neither touched nor
+/// collided with counts the same, off Roblox and on it. A part outside the
+/// Workspace holds nobody. Each `on` keeps whom it saw in the part: one who
+/// comes in runs it on a thread of its own, with a `Lifetime` for the stay,
+/// ended when they are not in it at a frame, or the `on` or the part ends.
+/// A handler that takes the part out of the world, a coin that destroys
+/// itself, stops the frame's other entries to it.
+pub const ZONES: &str = r#"local rivet_zone_players = game:GetService("Players")
+local rivet_zones = {}
+local rivet_zone_beat = nil
+local function rivet_body(player: any): (CFrame?, vector, number)
+	local body = player.Character
+	if body == nil then
+		return nil, vector.zero, 0
+	end
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return nil, vector.zero, 0
+	end
+	local size: vector = root.Size
+	local legs: number = humanoid.HipHeight
+	if legs <= 0 then
+		legs = 2
+	end
+	local down = size.y / 2 + legs + 0.5
+	local up = size.y / 2 + 1.5
+	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+end
+local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local d = b.Position - a.Position
+	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
+	return true
+end
+local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
+		return false
+	end
+	return rivet_overlaps(pcf, phalf, cf, half)
+end
+local function rivet_inside(part: BasePart): { Player }
+	local out = {}
+	if not part:IsDescendantOf(workspace) then
+		return out
+	end
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+			table.insert(out, player)
+		end
+	end
+	return out
+end
+local function rivet_zone_step()
+	local bodies = {}
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+		if cf ~= nil then
+			table.insert(bodies, { player, cf, half, reach })
+		end
+	end
+	for part, zone in rivet_zones do
+		local now = {}
+		if part:IsDescendantOf(workspace) then
+			for _, b in bodies do
+				if rivet_holds(part, b[2], b[3], b[4]) then
+					now[b[1]] = true
+				end
+			end
+		end
+		for _, h in table.clone(zone.heard) do
+			if h.live then
+				for player, stay in h.inside do
+					if not now[player] then
+						h.inside[player] = nil
+						rivet_life_end(stay)
+					end
+				end
+				for _, b in bodies do
+					local player = b[1]
+					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+						local stay = rivet_life(part)
+						h.inside[player] = stay
+						task.spawn(h.f, player, stay)
+					end
+				end
+			end
+		end
+	end
+end
+local function rivet_zone_drop(part: BasePart, h: any)
+	local zone = rivet_zones[part]
+	if not h.live then
+		return
+	end
+	h.live = false
+	for player, stay in h.inside do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+	if zone ~= nil then
+		local i = table.find(zone.heard, h)
+		if i ~= nil then
+			table.remove(zone.heard, i)
+		end
+		if #zone.heard == 0 then
+			rivet_zones[part] = nil
+			zone.gone:Disconnect()
+			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
+				rivet_zone_beat:Disconnect()
+				rivet_zone_beat = nil
+			end
+		end
+	end
+end
+local function rivet_entered(part: BasePart): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, inside = {}, live = true }
+			local zone = rivet_zones[part]
+			if zone == nil then
+				zone = { heard = {} }
+				zone.gone = part.Destroying:Connect(function()
+					for _, x in table.clone(zone.heard) do
+						rivet_zone_drop(part, x)
+					end
+				end)
+				rivet_zones[part] = zone
+			end
+			table.insert(zone.heard, h)
+			if rivet_zone_beat == nil then
+				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
+			end
+			return {
+				Disconnect = function()
+					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end"#;
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the

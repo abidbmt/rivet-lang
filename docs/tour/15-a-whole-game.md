@@ -77,8 +77,6 @@ fn random_spot() -> Vector3 {
 }
 
 fn drop_coin(round: Lifetime) {
-    var taken = false
-
     let coin = Part(
         Name: "Coin",
         Shape: .Cylinder,
@@ -95,16 +93,9 @@ fn drop_coin(round: Lifetime) {
         coin.Destroy()
     }
 
-    on coin.Touched |hit| {
-        if taken {
-            return
-        }
-
-        let character = hit.Parent as? Model ?? return
-        let player = Players.GetPlayerFromCharacter(character) ?? return
+    on coin.entered |player| {
         let purse = Purse.of(player) ?? return
         let runner = Runner.of(player) ?? return
-        taken = true
         coin.Destroy()
         purse.coins += 1
         runner.picked += 1
@@ -112,7 +103,7 @@ fn drop_coin(round: Lifetime) {
 }
 ```
 
-`?? return` four times: the toucher may not be a model, the model may not be a player's, and the player's purse may not have loaded yet, or the player may have just left. After those lines, the code has all of them.
+`on coin.entered` runs when a player's body comes into the coin, once for each player, and destroying the coin ends it, so it pays once. `?? return` twice: the player's purse may not have loaded yet, or the player may have just left. After those lines, the code has both.
 
 ## Step 4: rounds
 

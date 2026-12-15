@@ -1,12 +1,66 @@
 # Errors explained
 
-Rivet's errors name the file, line and column, say what is wrong in words, mark the place, and often say how to fix it in a `help` line. This page takes the common ones, grouped by what went wrong: a sample that fails, what Rivet says, why, and the fix. Every sample is compiled by `cargo test`, so each error is word for word what Rivet says today.
+Every error says where it is, what is wrong in words, marks the place, and often how to fix it in a `help` line. It starts with its code: `error[no-name]`. This page has a part for each code, and `rivet explain no-name` prints that part in the terminal. The editor shows the code beside the error. Each part shows code that fails, what Rivet says, why, and the fix. Every sample is checked by `cargo test`, so each error is word for word what Rivet says today.
 
-Then the [warnings](#warnings), and the [stops](#stops) a game can still make while it runs.
+| Code | What went wrong |
+|---|---|
+| [`syntax`](#syntax-the-text-cant-be-read-as-rivet) | the text can't be read as Rivet |
+| [`no-name`](#no-name-a-name-that-isnt-there) | a name that isn't there |
+| [`no-member`](#no-member-a-field-method-case-or-child-that-isnt-there) | a field, method, case or child that isn't there |
+| [`order`](#order-a-name-used-before-the-line-that-makes-it) | a name used before the line that makes it |
+| [`wrong-type`](#wrong-type-a-value-of-one-type-where-another-is-wanted) | a value of one type where another is wanted |
+| [`numbers`](#numbers-an-int-that-would-get-a-fraction) | an int that would get a fraction |
+| [`read-only`](#read-only-a-let-or-a-property-roblox-only-lets-you-read-set) | a `let`, or a property Roblox only lets you read, set |
+| [`needs-type`](#needs-type-a-value-whose-type-rivet-cant-tell) | a value whose type Rivet can't tell |
+| [`maybe-nil`](#maybe-nil-a-value-that-may-be-nil-used-as-if-it-cant-be) | a value that may be nil, used as if it can't be |
+| [`match`](#match-a-match-that-misses-a-case) | a `match` that misses a case |
+| [`result`](#result-a-result-left-unread-or-try-misplaced) | a Result left unread, or `try` misplaced |
+| [`values`](#values-a-call-given-the-wrong-values) | a call given the wrong values |
+| [`generic`](#generic-type-parameters-and-traits) | type parameters and traits |
+| [`await`](#await-a-call-that-waits-without-await) | a call that waits, without `await` |
+| [`flow`](#flow-if-loops-break-and-return) | `if`, loops, `break` and `return` |
+| [`event`](#event-events-and-handlers) | events and handlers |
+| [`lifetime`](#lifetime-until-defer-and-lifetime) | `until`, `defer` and `Lifetime` |
+| [`side`](#side-the-server-and-the-client) | the server and the client |
+| [`remote`](#remote-what-a-remote-sends-and-takes) | what a remote sends and takes |
+| [`synced`](#synced-a-synced-var-changed-where-it-cant-be) | a synced var changed where it can't be |
+| [`save`](#save-what-a-saved-struct-can-keep) | what a saved struct can keep |
+| [`player`](#player-player-structs) | player structs |
+| [`leaderboard`](#leaderboard-a-field-on-the-leaderboard) | a field on the leaderboard |
+| [`product`](#product-a-robux-purchase-product) | a Robux purchase, `@product` |
+| [`instance`](#instance-an-instances-block-and-its-children) | an Instance's block and its children |
+| [`tag`](#tag-tag-structs-and-attributes) | tag structs and attributes |
+| [`entity`](#entity-entity-structs) | entity structs |
+| [`input`](#input-input-structs-and-their-keys) | input structs and their keys |
+| [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
+| [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
+| [`test`](#test-tests-and-benches) | tests and benches |
+| [`plugin`](#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin) | a Studio plugin's names used in a game, or a game's in a plugin |
+| [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
+| [`twice`](#twice-a-name-or-key-given-twice) | a name or key given twice |
+| [`roblox`](#roblox-robloxs-api-used-as-roblox-says-not-to) | Roblox's API used as Roblox says not to |
+| [`limits`](#limits-past-what-a-luau-function-can-hold) | past what a Luau function can hold |
+| [`planned`](#planned-a-form-that-is-planned-not-built-yet) | a form that is planned, not built yet |
 
-## Names and types
+Then the [warnings](#warnings), which have no code and never stop a build, and the [stops](#stops) a game can still make while it runs.
 
-### no name `x` here
+## `syntax`: the text can't be read as Rivet
+
+```rivet,fails
+fn heal(amount: int {
+    print(amount)
+}
+```
+
+```text
+main.rivet:1:8: error[syntax]: this `(` is never closed
+  1 | fn heal(amount: int {
+    |        ^
+```
+
+A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
+
+## `no-name`: a name that isn't there
 
 ```rivet,fails
 let coins = 10
@@ -14,13 +68,17 @@ print(coin)
 ```
 
 ```text
-main.rivet:2:7: error: no name `coin` here
+main.rivet:2:7: error[no-name]: no name `coin` here
   2 | print(coin)
     |       ^^^^
    help: did you mean `coins`?
 ```
 
 A name is used that was never made, or is spelt differently. Rivet has no globals, so a typo never quietly reads `nil` or makes a new global, as it does in Luau. The `help` names the nearest name there is.
+
+A name made inside a block is gone after it, and a name made on the server is not on a client ([`side`](#side-the-server-and-the-client)).
+
+## `no-member`: a field, method, case or child that isn't there
 
 ### `T` has no field `f`
 
@@ -34,7 +92,7 @@ print(gold.valeu)
 ```
 
 ```text
-main.rivet:6:12: error: `Kind` has no field `valeu`
+main.rivet:6:12: error[no-member]: `Kind` has no field `valeu`
   6 | print(gold.valeu)
     |            ^^^^^
    help: did you mean `value`?
@@ -42,71 +100,87 @@ main.rivet:6:12: error: `Kind` has no field `valeu`
 
 The same for a struct, a tag struct, a saved struct and a Roblox class. In Luau, `gold.valeu` is `nil`.
 
-### expected A, and this is B
+### an enum item that isn't there
 
 ```rivet,fails
-fn heal(amount: int) {
-    print(amount)
+let coin = Part(Material: .Neom, Parent: workspace)
+```
+
+```text
+main.rivet:1:28: error[no-member]: `Enum.Material` has no `Neom`
+  1 | let coin = Part(Material: .Neom, Parent: workspace)
+    |                            ^^^^
+   help: did you mean `Neon`?
+```
+
+Every property, method, event and enum item is checked against Roblox's API, so a typo is an error here, not a stop in the middle of a play test.
+
+### a child that isn't there
+
+```rivet,fails
+type Chest = Model {
+    Lid: BasePart
 }
 
-heal("lots")
+on workspace.ChildAdded |child| {
+    let chest = child as? Chest ?? return
+    chest.Lit.Transparency = 1
+}
 ```
 
 ```text
-main.rivet:5:6: error: expected int, and this is string
-  5 | heal("lots")
-    |      ^^^^^^
+main.rivet:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
+  7 |     chest.Lit.Transparency = 1
+    |           ^^^
+   help: did you mean `Lid`?
 ```
 
-A value of one type is given where another is wanted: to a function, a field, a `let` with a type, or an operator. Change the value, or the type you declared.
+A `type` names a model's children, so a child it doesn't name is an error, with the nearest one it does name.
 
-### expected int, and this is number
+### a line that starts with `.`
 
 ```rivet,fails
-var gold = 40
-gold = gold / 3
+enum Opening {
+    Rewarded
+    Wait(seconds: int)
+}
+
+fn open(now: number) -> Opening {
+    let ready = now > 10
+
+    print(ready)
+        .Rewarded
+}
 ```
 
 ```text
-main.rivet:2:8: error: expected int, and this is number
-  2 | gold = gold / 3
-    |        ^^^^^^^^
-   help: `/` always gives a number; `//` divides ints into an int: `gold // 3`
+main.rivet:10:10: error[no-member]: () has no field `Rewarded`
+  10 |         .Rewarded
+     |          ^^^^^^^^
 ```
 
-An `int` is always whole, and `/` always gives a `number`. Divide with `//`, which rounds down, or turn a number into an int with `math.floor`, `math.ceil` or `math.round`. If the value really can have a fraction, declare it a `number`: `var gold: number = 40`.
+A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
 
-### `x` is a `let`, which never changes
+### a Model has no `entered`
 
 ```rivet,fails
-let lives = 3
-lives -= 1
+let hut = Model(Parent: workspace)
+
+on hut.entered |player| {
+    print("{player.Name} came in")
+}
 ```
 
 ```text
-main.rivet:2:1: error: `lives` is a `let`, which never changes
-  2 | lives -= 1
-    | ^^^^^
-   help: declare it with `var lives` to change it
+main.rivet:3:8: error[no-member]: Model has no `entered`
+  3 | on hut.entered |player| {
+    |        ^^^^^^^
+   help: a part holds players: `entered` and `players` are a `BasePart`'s
 ```
 
-Make it with `var` where it is declared. A struct, list or map named with `let` can still change what it holds; only the name can't be set again.
+A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.
 
-### an empty list needs its type
-
-```rivet,fails
-let names = []
-```
-
-```text
-main.rivet:1:13: error: an empty list needs its type: `let names: [string] = []`
-  1 | let names = []
-    |             ^^
-```
-
-There is nothing in the list to tell its type, so write it: `let names: [string] = []`. The same goes for an empty map, `[:]`.
-
-### `x` is made further down
+## `order`: a name used before the line that makes it
 
 ```rivet,fails
 fn price() -> int {
@@ -119,7 +193,7 @@ let BASE = 10
 ```
 
 ```text
-main.rivet:2:5: error: `BASE` is made further down, and a function reads only the top-level names made above it
+main.rivet:2:5: error[order]: `BASE` is made further down, and a function reads only the top-level names made above it
   2 |     BASE * 2
     |     ^^^^
    help: move `let BASE` above `fn price`
@@ -127,7 +201,93 @@ main.rivet:2:5: error: `BASE` is made further down, and a function reads only th
 
 Top-level lines run in order when the game starts, and a function may be called by any of them, so it reads only the top-level names made above it. Move the `let` above the function. Functions themselves can call each other in any order.
 
-## Values that may be nil
+In a game of several files, main.rivet runs last, and each other file in the order its `use` lines say ([files](tour/13-files.md)).
+
+## `wrong-type`: a value of one type where another is wanted
+
+```rivet,fails
+fn heal(amount: int) {
+    print(amount)
+}
+
+heal("lots")
+```
+
+```text
+main.rivet:5:6: error[wrong-type]: expected int, and this is string
+  5 | heal("lots")
+    |      ^^^^^^
+```
+
+A value of one type is given where another is wanted: to a function, a field, a `let` with a type, or an operator. Change the value, or the type you declared.
+
+## `numbers`: an int that would get a fraction
+
+### `/` gives a number
+
+```rivet,fails
+var gold = 40
+gold = gold / 3
+```
+
+```text
+main.rivet:2:8: error[numbers]: expected int, and this is number
+  2 | gold = gold / 3
+    |        ^^^^^^^^
+   help: `/` always gives a number; `//` divides ints into an int: `gold // 3`
+```
+
+An `int` is always whole, and `/` always gives a `number`. Divide with `//`, which rounds down, or turn a number into an int with `math.floor`, `math.ceil` or `math.round`. If the value really can have a fraction, declare it a `number`: `var gold: number = 40`.
+
+### a change that makes an int a number
+
+```rivet,fails
+var score = 0
+score += 1.5
+```
+
+```text
+main.rivet:2:1: error[numbers]: `score` is an int, and this change makes it a number
+  2 | score += 1.5
+    | ^^^^^^^^^^^^
+   help: `score` holds ints, since it starts as `0`, written whole: `var score: number = 0` holds any number
+```
+
+A name holds the type of the value it starts with, and `0` is an `int`. Start it at `0.0`, or write its type, `var score: number = 0`.
+
+## `read-only`: a `let`, or a property Roblox only lets you read, set
+
+```rivet,fails
+let lives = 3
+lives -= 1
+```
+
+```text
+main.rivet:2:1: error[read-only]: `lives` is a `let`, which never changes
+  2 | lives -= 1
+    | ^^^^^
+   help: declare it with `var lives` to change it
+```
+
+Make it with `var` where it is declared. A struct, list or map named with `let` can still change what it holds; only the name can't be set again.
+
+The same for a property Roblox lets you read but not set, such as `Part.Mass`.
+
+## `needs-type`: a value whose type Rivet can't tell
+
+```rivet,fails
+let names = []
+```
+
+```text
+main.rivet:1:13: error[needs-type]: an empty list needs its type: `let names: [string] = []`
+  1 | let names = []
+    |             ^^
+```
+
+There is nothing in the list to tell its type, so write it: `let names: [string] = []`. The same goes for an empty map, `[:]`.
+
+## `maybe-nil`: a value that may be nil, used as if it can't be
 
 ### expected T, and this is T?
 
@@ -145,7 +305,7 @@ fn doubled_age(name: string) -> int {
 ```
 
 ```text
-main.rivet:9:12: error: expected int, and this is int?
+main.rivet:9:12: error[maybe-nil]: expected int, and this is int?
   9 |     double(age)
     |            ^^^
    help: handle the nil where `age` is made: `let age = ages[name] ?? return 0`
@@ -161,7 +321,7 @@ found.Transparency = 1
 ```
 
 ```text
-main.rivet:2:1: error: `found` may be nil (BasePart?), so it has no `Transparency` to set
+main.rivet:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `Transparency` to set
   2 | found.Transparency = 1
     | ^^^^^
    help: handle the nil where `found` is made: `if let found = workspace.FindFirstChild("Door") as? BasePart { ... }`
@@ -177,7 +337,7 @@ found?.Transparency = 1
 ```
 
 ```text
-main.rivet:2:1: error: a field read through `?.` can't be set: there may be nothing to set it on
+main.rivet:2:1: error[maybe-nil]: a field read through `?.` can't be set: there may be nothing to set it on
   2 | found?.Transparency = 1
     | ^^^^^^^^^^^^^^^^^^^
    help: set it where it is there: `if let found = found { found.Transparency = ... }`
@@ -193,9 +353,7 @@ if let door = found {
 }
 ```
 
-## Enums, match and Results
-
-### this `match` misses a case
+## `match`: a `match` that misses a case
 
 ```rivet,fails
 enum Tool {
@@ -213,13 +371,15 @@ fn reach(tool: Tool) -> int {
 ```
 
 ```text
-main.rivet:8:5: error: this `match` misses `Staff`
+main.rivet:8:5: error[match]: this `match` misses `Staff`
   8 |     match tool {
     |     ^^^^^^^^^^^^
    help: add `Staff => ...`, or `_ => ...` for the rest
 ```
 
 A `match` must handle every case, so a case added later can't be forgotten anywhere. Add the arm, or `_ => ...` for every case not named, if the rest really are all alike.
+
+## `result`: a Result left unread, or `try` misplaced
 
 ### a Result nobody looks at
 
@@ -232,7 +392,7 @@ buy(5, 10)
 ```
 
 ```text
-main.rivet:5:1: error: this gives back a Result, and nothing looks at it: what went wrong would be lost
+main.rivet:5:1: error[result]: this gives back a Result, and nothing looks at it: what went wrong would be lost
   5 | buy(5, 10)
     | ^^^^^^^^^^
    help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose
@@ -258,16 +418,14 @@ fn buy_two(coins: int) -> Result[int, string] {
 ```
 
 ```text
-main.rivet:10:16: error: this fails with Why, and this function's errors are string
+main.rivet:10:16: error[result]: this fails with Why, and this function's errors are string
   10 |     let left = try buy(coins)
      |                ^^^^^^^^^^^^^^
 ```
 
 `try` gives back the error as it is, so the function's own error type must be the same. Make both the same type, or `match` the call and give back an error of the function's own type.
 
-## Calls and functions
-
-### this takes n values, and is given m
+## `values`: a call given the wrong values
 
 ```rivet,fails
 fn heal(amount: int) {
@@ -278,12 +436,33 @@ heal(5, 10)
 ```
 
 ```text
-main.rivet:5:1: error: `heal` takes 1 value, and is given 2
+main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
   5 | heal(5, 10)
     | ^^^^^^^^^^^
 ```
 
-### `x` can wait: write `await` before the call
+The same for a struct made with a field missing or named twice, an enum case with values, and a pattern that names more values than its case holds.
+
+## `generic`: type parameters and traits
+
+```rivet,fails
+fn first[T](items: [T]) -> T? {
+    items[1]
+}
+
+let pick = first
+```
+
+```text
+main.rivet:5:12: error[generic]: `first` is generic, so it is called, not held
+  5 | let pick = first
+    |            ^^^^^
+   help: `|x| first(x)` holds a call of it
+```
+
+A generic function is made for each type it is called with, so it can't be held as one value. Hold a call of it instead: `let pick = |items: [int]| first(items)`. The same code covers traits: a bound that names no trait, a type that lacks a method its trait names, and a trait used as a type.
+
+## `await`: a call that waits, without `await`
 
 ```rivet,fails
 fn rest() {
@@ -296,14 +475,30 @@ fn round() {
 ```
 
 ```text
-main.rivet:6:5: error: `rest` can wait, and other code runs meanwhile: write `await` before the call
+main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
   6 |     rest()
     |     ^^^^^^
 ```
 
 While a call waits, other code runs, and the world may have changed when it returns: the player may have left, the part may be gone. So every call that can wait says `await`, and so does every call of a function whose lines wait. Read each `await` as "check your assumptions after this line".
 
-### this event never ends
+## `flow`: `if`, loops, `break` and `return`
+
+```rivet,fails
+fn pay(coins: int) {
+    break
+}
+```
+
+```text
+main.rivet:2:5: error[flow]: `break` needs a loop around it
+  2 |     break
+    |     ^^^^^
+```
+
+`break` and `continue` leave a loop, and `return` leaves a function or handler. The same code covers an `if` that gives a value with no `else`, and a function whose last line gives no value though it says it gives one back.
+
+## `event`: events and handlers
 
 ```rivet,fails
 fn start_match() {
@@ -314,7 +509,7 @@ fn start_match() {
 ```
 
 ```text
-main.rivet:2:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+main.rivet:2:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   2 |     on RunService.Heartbeat |dt| {
     |        ^^^^^^^^^^^^^^^^^^^^
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
@@ -322,31 +517,26 @@ main.rivet:2:8: error: this event never ends, and these lines can run more than 
 
 Each call of `start_match` would add another handler, and none would ever be removed. Say what it ends with: `on RunService.Heartbeat until arena |dt|`, with an Instance or a `Lifetime` ([lifetimes and cleanup](guides/lifetimes.md)). A handler at the top level runs once, so it needs none.
 
-### a line that starts with `.`
+## `lifetime`: `until`, `defer` and `Lifetime`
 
 ```rivet,fails
-enum Opening {
-    Rewarded
-    Wait(seconds: int)
-}
-
-fn open(now: number) -> Opening {
-    let ready = now > 10
-
-    print(ready)
-        .Rewarded
+for i in 1..3 {
+    defer {
+        break
+    }
 }
 ```
 
 ```text
-main.rivet:10:10: error: () has no field `Rewarded`
-  10 |         .Rewarded
-     |          ^^^^^^^^
+main.rivet:3:9: error[lifetime]: `break` can't leave a `defer`: it runs every line, so all of it cleans up
+  3 |         break
+    |         ^^^^^
+   help: put the lines to skip inside an `if`
 ```
 
-A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
+A `defer` block runs when its block ends, however it ends, to clean up. So it runs to its last line. See [lifetimes and cleanup](guides/lifetimes.md).
 
-## Server and client
+## `side`: the server and the client
 
 ### `x` lives on the server, and this runs on the client
 
@@ -359,7 +549,7 @@ client {
 ```
 
 ```text
-main.rivet:4:11: error: `round` lives on the server, and this runs on the client
+main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
    help: give the client its own with `client let`, or send it in a client remote
@@ -380,7 +570,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:6:5: error: `cooled` runs on one player's client: name the player first
+main.rivet:6:5: error[side]: `cooled` runs on one player's client: name the player first
   6 |     cooled(3)
     |     ^^^^^^^^^
    help: `cooled(player, 3)`, or `cooled.all(3)` for every player
@@ -388,7 +578,24 @@ main.rivet:6:5: error: `cooled` runs on one player's client: name the player fir
 
 The server calls a client remote on one player's client, so it names the player first, or calls `.all` for every player.
 
-### a synced var changed on a client
+## `remote`: what a remote sends and takes
+
+```rivet,fails
+server remote fn buy(item: string) {
+    print(item)
+}
+```
+
+```text
+main.rivet:1:18: error[remote]: a server remote's first value is the player who called it
+  1 | server remote fn buy(item: string) {
+    |                  ^^^
+   help: `server remote fn buy(player: Player, ...)`
+```
+
+Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)).
+
+## `synced`: a synced var changed where it can't be
 
 ```rivet,fails
 synced var round_left = 60
@@ -399,7 +606,7 @@ client {
 ```
 
 ```text
-main.rivet:4:5: error: `round_left` is synced from the server to every client: a change here would be lost at its next send
+main.rivet:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
   4 |     round_left = 0
     |     ^^^^^^^^^^^^^^
    help: change it on the server, from a server remote
@@ -407,7 +614,7 @@ main.rivet:4:5: error: `round_left` is synced from the server to every client: a
 
 The server's next send would undo it. Ask the server to change it, through a `server remote fn`.
 
-## Saving
+## `save`: what a saved struct can keep
 
 ### a data store can't keep it
 
@@ -419,7 +626,7 @@ saved struct Garden {
 ```
 
 ```text
-main.rivet:3:5: error: a data store can't keep `shed`: it holds Part
+main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
   3 |     shed: Part? = nil
     |     ^^^^
    help: an Instance can't be saved: save what makes it, such as its position
@@ -436,7 +643,7 @@ saved struct Garden {
 ```
 
 ```text
-main.rivet:2:5: error: `coins` needs a default: a new player starts with it
+main.rivet:2:5: error[save]: `coins` needs a default: a new player starts with it
   2 |     coins: int
     |     ^^^^^
    help: `coins: int = 0`
@@ -444,46 +651,128 @@ main.rivet:2:5: error: `coins` needs a default: a new player starts with it
 
 A new player starts with each field's default, so every field has one.
 
-## Roblox
-
-### an enum item that isn't there
+## `player`: player structs
 
 ```rivet,fails
-let coin = Part(Material: .Neom, Parent: workspace)
-```
-
-```text
-main.rivet:1:28: error: `Enum.Material` has no `Neom`
-  1 | let coin = Part(Material: .Neom, Parent: workspace)
-    |                            ^^^^
-   help: did you mean `Neon`?
-```
-
-Every property, method, event and enum item is checked against Roblox's API, so a typo is an error here, not a stop in the middle of a play test.
-
-### a child that isn't there
-
-```rivet,fails
-type Chest = Model {
-    Lid: BasePart
-}
-
-on workspace.ChildAdded |child| {
-    let chest = child as? Chest ?? return
-    chest.Lit.Transparency = 1
+player struct Bag {
+    coins: int
 }
 ```
 
 ```text
-main.rivet:7:11: error: `Chest` has no child `Lit`, and Model has no `Lit`
-  7 |     chest.Lit.Transparency = 1
-    |           ^^^
-   help: did you mean `Lid`?
+main.rivet:2:5: error[player]: `coins` needs a default: each player's starts with it as they join
+  2 |     coins: int
+    |     ^^^^^
+   help: `coins: int = 0`
 ```
 
-A `type` names a model's children, so a child it doesn't name is an error, with the nearest one it does name.
+Rivet makes each player's `Bag` as they join, with no values given, so each field starts from its default ([players](guides/players.md)).
 
-### a control with no gamepad button
+## `leaderboard`: a field on the leaderboard
+
+```rivet,fails
+saved struct Stats {
+    @leaderboard
+    seen: [string] = []
+}
+```
+
+```text
+main.rivet:3:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
+  3 |     seen: [string] = []
+    |     ^^^^
+   help: show a number worked out from it, with a method: `@leaderboard fn worth(self) -> int`
+```
+
+Roblox's player list shows one plain value for each player. Show a number worked out from the field instead, such as how many it holds:
+
+```rivet,new
+saved struct Stats {
+    seen: [string] = []
+
+    @leaderboard
+    fn found(self) -> int {
+        self.seen.len()
+    }
+}
+```
+
+## `product`: a Robux purchase, `@product`
+
+```rivet,fails
+saved struct Garden {
+    seeds: int = 0
+}
+
+@product(3485522871)
+@limit(per_second: 1)
+server remote fn seed_pack(player: Player, garden: Garden) {
+    garden.seeds += 5
+}
+```
+
+```text
+main.rivet:5:10: error[product]: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
+  5 | @product(3485522871)
+    |          ^^^^^^^^^^
+   help: `@product("250 coins", robux: 25)`: the name players see, and its price
+```
+
+A product's function runs once for each purchase Roblox confirms, never because a client asked, so it needs no limit. It can't wait either: Roblox wants its answer at once ([saving](guides/saving.md#robux-purchases)).
+
+## `instance`: an Instance's block and its children
+
+```rivet,fails
+let door = Model(Name: "Door", Parent: workspace) {
+    Part(Name: "Frame", Parent: workspace)
+}
+```
+
+```text
+main.rivet:2:33: error[instance]: this goes in the Instance whose block it is in, so it takes no `Parent`
+  2 |     Part(Name: "Frame", Parent: workspace)
+    |                                 ^^^^^^^^^
+   help: leave out `Parent`, or make it outside the block
+```
+
+What an Instance's block makes are its children, so their `Parent` is already said.
+
+## `tag`: tag structs and attributes
+
+```rivet,fails
+tag struct Lava: BasePart {
+    damage: int
+}
+```
+
+```text
+main.rivet:2:5: error[tag]: `damage` needs a default: an Instance tagged in Studio may not have it
+  2 |     damage: int
+    |     ^^^^^^
+   help: `damage: int = 0`, or `damage: int?`
+```
+
+A tag struct's fields are the tagged Instance's attributes, and a part tagged by hand in Studio may have none set. Give a default, or make it `int?` and handle the `nil` ([tags](guides/tags.md)).
+
+## `entity`: entity structs
+
+```rivet,fails
+entity struct Mote {
+    speed: number
+}
+
+let mote = Mote(speed: 4)
+```
+
+```text
+main.rivet:5:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
+  5 | let mote = Mote(speed: 4)
+    |            ^^^^^^^^^^^^^^
+```
+
+An entity struct keeps every one of its things together, for speed, so a thing is added to them with `Mote.add(speed: 4)` and taken out with `remove` ([many things at once](guides/entities.md)).
+
+## `input`: input structs and their keys
 
 ```rivet,fails
 input struct Controls {
@@ -493,7 +782,7 @@ input struct Controls {
 ```
 
 ```text
-main.rivet:3:5: error: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
   3 |     swing: bool
     |     ^^^^^
    help: give it one too, such as `.ButtonX`
@@ -523,7 +812,7 @@ test("a held trigger swings once") {
 ```
 
 ```text
-main.rivet:15:12: error: the game never reads `Controls.of(player).swing`, so no client sends its state
+main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
   15 |     expect(Controls.of(ana).swing)
      |            ^^^^^^^^^^^^^^^^^^^^^^
     help: the game hears `Controls.swing` pressed, and no more: test what a press does
@@ -531,16 +820,150 @@ main.rivet:15:12: error: the game never reads `Controls.of(player).swing`, so no
 
 Each client sends the server what the game hears of an action, and no more: here each press, with no state. A test that reads the state, or hears `Released`, would check what no client sends, so it is an error. Test what the game does with a press: count the swings.
 
-## Planned forms
+## `asset`: asset structs: animations and sounds
 
-### `x` is planned, not built yet
+```rivet,fails
+asset struct Sounds {
+    Chop: Sound
+}
+```
+
+```text
+main.rivet:2:5: error[asset]: `Chop` doesn't say which sound it is
+  2 |     Chop: Sound
+    |     ^^^^
+   help: `@id(...)` before it, with the id Creator Hub shows for a sound
+```
+
+Each animation and sound is named once, by its id, so it is played by name everywhere else:
+
+```rivet,new
+asset struct Sounds {
+    @id(9118823106)
+    Chop: Sound
+}
+```
+
+## `screen`: a screen that follows values
+
+```rivet,fails
+var names: [string] = []
+
+fn panel() {
+    Frame(Parent: workspace) {
+        for name in names {
+            if name == "stop" {
+                return
+            }
+        }
+    }
+}
+
+on Players.PlayerAdded |player| {
+    names.push(player.Name)
+}
+```
+
+```text
+main.rivet:7:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+  7 |                 return
+    |                 ^^^^^^
+   help: leave with `return`, `break` or `continue` outside the Instance's block
+```
+
+A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
+
+## `test`: tests and benches
+
+```rivet,fails
+expect(1 + 1 == 2)
+```
+
+```text
+main.rivet:1:1: error[test]: `expect` goes in a `test`
+  1 | expect(1 + 1 == 2)
+    | ^^^^^^^^^^^^^^^^^^
+   help: to stop the game when something is wrong, use `error("...")`
+```
+
+`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
+
+## `plugin`: a Studio plugin's names used in a game, or a game's in a plugin
+
+```rivet,fails
+print(plugin.Name)
+```
+
+```text
+main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
+  1 | print(plugin.Name)
+    |       ^^^^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
+```
+
+A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
+
+## `files`: files, `use`, `pub` and packages
+
+```rivet,fails
+use rivet.note.{shout}
+
+shout("hi")
+```
+
+```text
+main.rivet:1:17: error[files]: rivet/note.rivet has no `shout`
+  1 | use rivet.note.{shout}
+    |                 ^^^^^
+main.rivet:3:1: error[no-name]: no name `shout` here
+  3 | shout("hi")
+    | ^^^^^
+```
+
+A `use` names what it brings in, and each name must be there and `pub`. Rivet's own framework has `tell` and `note` in `rivet.note`; `rivet doc rivet.note` lists them. One slip often gives a second error further down, as here: fix the first and run again.
+
+## `twice`: a name or key given twice
+
+```rivet,fails
+let prices = ["sword": 10, "sword": 12]
+```
+
+```text
+main.rivet:1:28: error[twice]: `"sword"` is a key twice in this map
+  1 | let prices = ["sword": 10, "sword": 12]
+    |                            ^^^^^^^
+   help: a map keeps one value for each key: take one of them out
+```
+
+The same for a field, a method, a case or a value named twice.
+
+## `roblox`: Roblox's API used as Roblox says not to
+
+```rivet,fails
+print(tick())
+```
+
+```text
+main.rivet:1:7: error[roblox]: `tick()` can be off by up to a second and differs between time zones, Roblox's docs say
+  1 | print(tick())
+    |       ^^^^
+   help: `time()` is the game's clock; `os.clock()` times a stretch of code, and `DateTime.now()` gives the date
+```
+
+Where Roblox's docs say a function is deprecated or wrong, Rivet turns it away and names the one to use.
+
+## `limits`: past what a Luau function can hold
+
+Luau gives a function at most 200 local names alive at once and 255 registers. Rivet's code stays far under these, so this error comes only from very long generated code, such as a function with hundreds of lines of `let`. Split it into smaller functions.
+
+## `planned`: a form that is planned, not built yet
 
 ```rivet,fails
 let whole = 3.0 as int
 ```
 
 ```text
-main.rivet:1:13: error: `as` is planned, not built yet
+main.rivet:1:13: error[planned]: `as` is planned, not built yet
   1 | let whole = 3.0 as int
     |             ^^^^^^^^^^
    help: language.md lists what is built and what is planned

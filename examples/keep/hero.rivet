@@ -6,26 +6,41 @@ pub enum Power {
     Bolt
     Nova
     Haste
+
+    fn name(self) -> string {
+        match self {
+            Bolt => "Bolt"
+            Nova => "Nova"
+            Haste => "Haste"
+        }
+    }
+
+    fn says(self, level: int) -> string {
+        match self {
+            Bolt => "{bolt_damage(level)} damage a click"
+            Nova => "{nova_radius(level)} studs around you, Q"
+            Haste => "bolt every {bolt_wait(level)} s"
+        }
+    }
+
+    -- What raising a power to `level` costs: level 2 the first price, then half as much again each level.
+    fn price(self, level: int) -> int {
+        var p = match self {
+            Bolt => 20
+            Nova => 30
+            Haste => 25
+        }
+
+        for _ in 3..level {
+            p = p * 3 // 2
+        }
+
+        p
+    }
 }
 
 pub fn powers() -> [Power] {
     [Power.Bolt, Power.Nova, Power.Haste]
-}
-
-pub fn power_name(power: Power) -> string {
-    match power {
-        Bolt => "Bolt"
-        Nova => "Nova"
-        Haste => "Haste"
-    }
-}
-
-pub fn power_says(power: Power, level: int) -> string {
-    match power {
-        Bolt => "{bolt_damage(level)} damage a click"
-        Nova => "{nova_radius(level)} studs around you, Q"
-        Haste => "bolt every {bolt_wait(level)} s"
-    }
 }
 
 pub fn bolt_damage(level: int) -> int {
@@ -42,21 +57,6 @@ pub fn nova_damage(level: int) -> int {
 
 pub fn bolt_wait(level: int) -> number {
     math.max(0.15, 0.6 - level * 0.05)
-}
-
--- What raising a power to `level` costs: level 2 the first price, then half as much again each level.
-pub fn price(power: Power, level: int) -> int {
-    var p = match power {
-        Bolt => 20
-        Nova => 30
-        Haste => 25
-    }
-
-    for _ in 3..level {
-        p = p * 3 // 2
-    }
-
-    p
 }
 
 pub saved struct Hero {
@@ -80,14 +80,14 @@ pub fn level(hero: Hero, power: Power) -> int {
 pub server remote fn buy(player: Player, power: Power) {
     let hero = Hero.of(player) ?? return
     let now = level(hero, power)
-    let cost = price(power, now + 1)
+    let cost = power.price(now + 1)
 
     if hero.coins < cost {
-        tell(player, "{power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}")
+        tell(player, "{power.name()} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}")
         return
     }
 
     hero.coins -= cost
     hero.levels[power] = now + 1
-    tell(player, "{power_name(power)} {now + 1}: {power_says(power, now + 1)}")
+    tell(player, "{power.name()} {now + 1}: {power.says(now + 1)}")
 }

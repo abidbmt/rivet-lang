@@ -1,0 +1,261 @@
+//! `rivet convert` on the Luau games in `tests/convert/`.
+//!
+//! Each folder `x/` there is a Luau game as its repository lays it out, for
+//! Rojo. Beside it:
+//! - `x.rivet/` is what `rivet convert` writes from it: its Rivet files, the
+//!   files kept as Luau under `place/`, and `convert.txt`, what the command
+//!   says. `RIVET_ACCEPT=1` writes it again; then read the diff.
+//! - The Rivet must build, at every level of Rivet's. Its warnings, which
+//!   name a form to rewrite it in by hand, are in `convert.txt`.
+//! - `x.port`, when there is one, names a port in `ports/` that plays the
+//!   same game: the converted server runs on that port's `stand-in.luau`,
+//!   at every level, and must print the port's `expected.out`, which is
+//!   what the original prints. A line `keep <path>` after it names a module
+//!   the port's world stands in for, as it does for the original's (one
+//!   that loads models from Roblox's cloud): the game is converted again
+//!   with `--keep` for each, and that one plays.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use rivet::optimize::Level;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn luau_binary() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return p.into();
+    }
+    let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
+    let home = std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        });
+    let p = home.join(version.trim()).join("build/luau");
+    assert!(
+        p.exists(),
+        "no Luau at {}: run `eval \"$(sh tools/build-luau.sh)\"` first",
+        p.display()
+    );
+    p
+}
+
+/// Every file under `dir`, by its path from `dir`, with its text.
+fn files(dir: &Path) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((rel, std::fs::read_to_string(&p).unwrap_or_default()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// `text` with each `--#include path` line replaced by that file of `dir`.
+fn expand(dir: &Path, text: &str) -> String {
+    let mut out = String::new();
+    for line in text.lines() {
+        match line.strip_prefix("--#include ") {
+            Some(path) => {
+                let file = std::fs::read_to_string(dir.join(path.trim()))
+                    .unwrap_or_else(|_| panic!("{}: no {path} to include", dir.display()));
+                out.push_str(&file);
+                if !file.ends_with('\n') {
+                    out.push('\n');
+                }
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_game_converts_builds_and_plays() {
+    let root = repo().join("tests/convert");
+    let scratch = std::env::temp_dir().join(format!("rivet-convert-test-{}", std::process::id()));
+    let mut games: Vec<PathBuf> = std::fs::read_dir(&root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && p.extension().is_none())
+        .collect();
+    games.sort();
+    assert!(!games.is_empty());
+    let mut failures = Vec::new();
+    for game in &games {
+        let name = game.file_name().unwrap().to_string_lossy().into_owned();
+        let out = match rivet::convert::convert(game, &[], &scratch.join(&name)) {
+            Ok(o) => o,
+            Err(e) => {
+                failures.push(format!("{name}: {e}"));
+                continue;
+            }
+        };
+        let mut written: Vec<(String, String)> = out.files.clone();
+        for (path, text, _) in &out.kept {
+            written.push((path.clone(), text.clone()));
+        }
+        written.push(("convert.txt".into(), rivet::convert::report(&out)));
+        written.sort();
+        let expected_dir = root.join(format!("{name}.rivet"));
+        if std::env::var_os("RIVET_ACCEPT").is_some() {
+            let _ = std::fs::remove_dir_all(&expected_dir);
+            for (path, text) in &written {
+                let p = expected_dir.join(path);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, text).unwrap();
+            }
+        }
+        let expected = files(&expected_dir);
+        if expected != written {
+            let names =
+                |v: &[(String, String)]| v.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+            let differ: Vec<String> = written
+                .iter()
+                .filter(|w| !expected.contains(w))
+                .map(|(n, _)| n.clone())
+                .collect();
+            failures.push(format!(
+                "{name}: rivet convert writes differently from {name}.rivet/ (RIVET_ACCEPT=1 writes it): {differ:?}; written {:?}, expected {:?}",
+                names(&written),
+                names(&expected)
+            ));
+            continue;
+        }
+        let file = match rivet::project::load(&expected_dir) {
+            Ok(f) => f,
+            Err(e) => {
+                failures.push(format!("{name}.rivet: {e}"));
+                continue;
+            }
+        };
+        let port_text =
+            std::fs::read_to_string(root.join(format!("{name}.port"))).unwrap_or_default();
+        let mut port_lines = port_text.lines().map(str::trim).filter(|l| !l.is_empty());
+        let port = port_lines.next().map(|p| repo().join(p));
+        let keep: Vec<String> = port_lines
+            .filter_map(|l| l.strip_prefix("keep "))
+            .map(|k| k.trim().to_string())
+            .collect();
+        // What plays: the converted game, with what the port's world
+        // stands in for kept as Luau.
+        let played = if keep.is_empty() {
+            None
+        } else {
+            let out = match rivet::convert::convert(game, &keep, &scratch.join(&name)) {
+                Ok(o) => o,
+                Err(e) => {
+                    failures.push(format!("{name} with {keep:?} kept: {e}"));
+                    continue;
+                }
+            };
+            let dir = scratch.join(format!("{name}-played"));
+            for (path, text) in out
+                .files
+                .iter()
+                .map(|(p, t)| (p, t))
+                .chain(out.kept.iter().map(|(p, t, _)| (p, t)))
+            {
+                let p = dir.join(path);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, text).unwrap();
+            }
+            match rivet::project::load(&dir) {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    failures.push(format!("{name} with {keep:?} kept: {e}"));
+                    continue;
+                }
+            }
+        };
+        for &level in &Level::ALL {
+            let sides = match rivet::compile_sides(&file, level) {
+                Ok(s) => s,
+                Err(d) => {
+                    failures.push(format!(
+                        "{name}.rivet did not build at {}:\n{}",
+                        level.name(),
+                        rivet::diag::render_all(&d, &file)
+                    ));
+                    continue;
+                }
+            };
+            let Some(port) = &port else { continue };
+            let around = expand(
+                port,
+                &std::fs::read_to_string(port.join("stand-in.luau")).unwrap(),
+            );
+            let want = std::fs::read_to_string(port.join("expected.out")).unwrap();
+            let luau = match &played {
+                None => sides.server,
+                Some(f) => match rivet::compile_sides(f, level) {
+                    Ok(s) => s.server,
+                    Err(d) => {
+                        failures.push(format!(
+                            "{name} with {keep:?} kept did not build at {}:\n{}",
+                            level.name(),
+                            rivet::diag::render_all(&d, f)
+                        ));
+                        continue;
+                    }
+                },
+            };
+            let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
+            let around = if around.lines().any(|l| l == "--#program") {
+                around.replace("\n--#program\n", "\nprogram()\n")
+            } else {
+                format!("{around}program()\n")
+            };
+            let text = format!("local function program()\n{rest}end\n{around}");
+            std::fs::create_dir_all(&scratch).unwrap();
+            let script = scratch.join(format!("{name}{}.luau", level.name()));
+            std::fs::write(&script, &text).unwrap();
+            let done = Command::new(luau_binary())
+                .current_dir(port)
+                .arg("-O2")
+                .arg(&script)
+                .output()
+                .unwrap();
+            let printed = format!(
+                "{}{}",
+                String::from_utf8_lossy(&done.stdout),
+                String::from_utf8_lossy(&done.stderr)
+            );
+            let printed = luau.map.translate(&printed, &script.to_string_lossy());
+            if printed != want {
+                failures.push(format!(
+                    "{name}.rivet at {} prints differently from {}/expected.out\n--- printed\n{printed}---",
+                    level.name(),
+                    port.display()
+                ));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}

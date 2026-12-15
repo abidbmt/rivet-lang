@@ -227,6 +227,21 @@ fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
 /// `rivet dev` needs nothing else. A game of several places builds each, on
 /// any save, since a shared file is in every one.
 pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
+    run_with(dir, level, luau, false)
+}
+
+/// The game's name, as Studio's place is marked with it.
+pub fn game_name(dir: &Path) -> String {
+    project::game_of(dir)
+        .map(|g| g.name())
+        .unwrap_or_else(|_| "rivet".to_string())
+}
+
+/// `rivet dev`, and with `play`, `rivet play`: once the first build is in
+/// the place, a playtest, in the Studio that has the place open, or in one
+/// opened on it when none finds `rivet dev` within a few seconds. A game of
+/// several places plays its first.
+pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     let mut stdout = std::io::stdout();
     if project::is_plugin(dir).unwrap_or(false) {
         plugin(dir, level, luau);
@@ -249,9 +264,7 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     };
     let mut places: Vec<Watched> = Vec::new();
     for dir in targets {
-        let game = project::game_of(&dir)
-            .map(|g| g.name())
-            .unwrap_or_else(|_| "rivet".to_string());
+        let game = game_name(&dir);
         let server = match sync::Server::start(&game, &dir, |line| println!("{line}")) {
             Ok(s) => Some(s),
             Err(e) => {
@@ -263,11 +276,11 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     }
     // Looked at before the first build, so a save during it is not missed.
     let mut seen = snapshot(&root);
-    for watched in &places {
+    for (i, watched) in places.iter().enumerate() {
         let dir = watched.dir.as_path();
         let (text, outcome) = step(dir, level);
-        let _ = write!(stdout, "{text}");
         send(&watched.server, dir, &outcome);
+        let _ = write!(stdout, "{text}");
         if outcome.is_ok() {
             let _ = write!(stdout, "{}", tests(dir, level, luau));
         }
@@ -295,12 +308,39 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
         };
         if let Some(server) = &watched.server {
             let open = place
-                .map(|p| format!("open {} in Studio", shown(&p)))
+                .as_ref()
+                .map(|p| format!("open {} in Studio", shown(p)))
                 .unwrap_or_else(|| "open the game's place in Studio".to_string());
             println!(
                 "syncing with Studio on 127.0.0.1:{}: {open}, and Rivet's plugin syncs it by itself",
                 server.port
             );
+        }
+        if play
+            && i == 0
+            && let Some(server) = &watched.server
+        {
+            if outcome.is_err() {
+                println!("no playtest: the game doesn't build");
+            } else {
+                server.play();
+                let started = Instant::now();
+                while !server.connected() && started.elapsed() < crate::studio::WAIT_FOR_OPEN {
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                if server.connected() {
+                    println!("asked Studio for a playtest");
+                } else if let Some(place) = &place {
+                    match crate::studio::open(place) {
+                        Ok(said) => {
+                            println!(
+                                "{said}; the playtest starts once Rivet's plugin has the build"
+                            )
+                        }
+                        Err(e) => println!("{e}"),
+                    }
+                }
+            }
         }
     }
     let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", root.display());
@@ -311,9 +351,10 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
         for watched in &places {
             let dir = watched.dir.as_path();
             let (text, outcome) = step(dir, level);
+            // The build is the plugin's before the line saying so is printed.
+            send(&watched.server, dir, &outcome);
             let _ = write!(stdout, "{text}");
             let _ = stdout.flush();
-            send(&watched.server, dir, &outcome);
             if outcome.is_ok() {
                 let _ = write!(stdout, "{}", tests(dir, level, luau));
             }

@@ -1,4 +1,4 @@
-use rules.{Design, Fitting, LANES, COURSE, ENTRIES, LONGEST, check, speed, prize, hull_name}
+use rules.{Design, Fitting, LANES, COURSE, ENTRIES, LONGEST, check, speed, prize}
 use captain.{Captain}
 use rivet.note.{tell}
 use water.{build_boat, spot}
@@ -43,11 +43,9 @@ pub server remote fn launch(player: Player, design: Design) {
         return
     }
 
-    for entry in entries {
-        if entry.player == player {
-            tell(player, "{entry.name} is already at the dock")
-            return
-        }
+    if let entry = entries.find(|entry| entry.player == player) {
+        tell(player, "{entry.name} is already at the dock")
+        return
     }
 
     if entries.len() >= LANES {
@@ -59,7 +57,7 @@ pub server remote fn launch(player: Player, design: Design) {
         Ok(price) => {
             captain.coins -= price
             let lane = entries.len() + 1
-            let name = design.name ?? "{player.Name}'s {hull_name(design.hull)}"
+            let name = design.name ?? "{player.Name}'s {design.hull.name()}"
             let boat = build_boat(design, name, lane)
 
             entries.push(Entry(
@@ -121,13 +119,7 @@ on RunService.Heartbeat |dt| {
 }
 
 fn winner() -> string? {
-    for entry in entries {
-        if entry.place == 1 {
-            return entry.name
-        }
-    }
-
-    nil
+    entries.find(|entry| entry.place == 1)?.name
 }
 
 -- Races, one after another, for as long as the server runs.

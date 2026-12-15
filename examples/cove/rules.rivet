@@ -6,6 +6,37 @@ pub enum Find {
     SilverRing
     Doubloon
     Crown
+
+    fn name(self) -> string {
+        match self {
+            BottleCap => "Bottle cap"
+            OldCoin => "Old coin"
+            SilverRing => "Silver ring"
+            Doubloon => "Gold doubloon"
+            Crown => "Pirate crown"
+        }
+    }
+
+    fn worth(self) -> int {
+        match self {
+            BottleCap => 1
+            OldCoin => 5
+            SilverRing => 15
+            Doubloon => 40
+            Crown => 120
+        }
+    }
+
+    -- Out of 100: how often each find is the one buried.
+    fn weight(self) -> int {
+        match self {
+            BottleCap => 40
+            OldCoin => 30
+            SilverRing => 18
+            Doubloon => 9
+            Crown => 3
+        }
+    }
 }
 
 pub let BURIED = 14        -- treasures under the sand at once
@@ -18,43 +49,12 @@ pub fn finds() -> [Find] {
     [.BottleCap, .OldCoin, .SilverRing, .Doubloon, .Crown]
 }
 
-pub fn find_name(find: Find) -> string {
-    match find {
-        BottleCap => "Bottle cap"
-        OldCoin => "Old coin"
-        SilverRing => "Silver ring"
-        Doubloon => "Gold doubloon"
-        Crown => "Pirate crown"
-    }
-}
-
-pub fn worth(find: Find) -> int {
-    match find {
-        BottleCap => 1
-        OldCoin => 5
-        SilverRing => 15
-        Doubloon => 40
-        Crown => 120
-    }
-}
-
--- Out of 100: how often each find is the one buried.
-fn weight(find: Find) -> int {
-    match find {
-        BottleCap => 40
-        OldCoin => 30
-        SilverRing => 18
-        Doubloon => 9
-        Crown => 3
-    }
-}
-
 -- The find a roll of 1 to 100 buries.
 pub fn pick(roll: int) -> Find {
     var left = roll
 
     for find in finds() {
-        left -= weight(find)
+        left -= find.weight()
 
         if left <= 0 {
             return find
@@ -110,7 +110,7 @@ test("every roll from 1 to 100 picks a find, and the weights add up to 100") {
     var total = 0
 
     for find in finds() {
-        total += weight(find)
+        total += find.weight()
     }
 
     expect(total == 100)

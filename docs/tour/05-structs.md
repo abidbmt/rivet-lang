@@ -26,7 +26,7 @@ print(coin.valeu)
 ```
 
 ```text
-main.rivet:7:12: error: `Coin` has no field `valeu`
+main.rivet:7:12: error[no-member]: `Coin` has no field `valeu`
   7 | print(coin.valeu)
     |            ^^^^^
    help: did you mean `value`?

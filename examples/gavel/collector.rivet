@@ -1,4 +1,4 @@
-use rules.{Curio, INCOME, collection_worth, curio_name, worth}
+use rules.{Curio, INCOME, collection_worth}
 use rivet.note.{tell}
 
 -- What a collector keeps between visits.
@@ -29,9 +29,9 @@ pub fn pay(player: Player, curio: Curio, price: int) -> bool {
     collector.owned[curio] = (collector.owned[curio] ?? 0) + 1
     collector.bought += 1
     collector.paid += price
-    let gain = worth(curio) - price
+    let gain = curio.worth() - price
     let deal = if gain > 0 { "{gain} under its worth" } else if gain < 0 { "{-gain} over its worth" } else { "at its worth" }
-    tell(player, "The {curio_name(curio)} is yours for {price}, {deal}")
+    tell(player, "The {curio.name()} is yours for {price}, {deal}")
     true
 }
 

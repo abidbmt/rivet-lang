@@ -13,8 +13,10 @@ let pad = Part(
 )
 
 on pad.Touched |hit| {
-    let character = hit.Parent as? Model ?? return
-    let player = Players.GetPlayerFromCharacter(character) ?? return
+    print("{hit.Name} touched the pad")
+}
+
+on pad.entered |player| {
     print("{player.Name} stepped on the pad")
 }
 
@@ -22,6 +24,8 @@ on Players.PlayerAdded |player| {
     print("{player.Name} joined")
 }
 ```
+
+`Touched` is Roblox's: it fires for every part that bumps the pad, many times a step. `entered` is Rivet's: it runs once when a player's body comes into the pad, and not again until they step off. It runs the same off Roblox, so a test can play it.
 
 A handler can leave out values it doesn't use, or all of them. An event a method gives works the same:
 
@@ -72,7 +76,7 @@ fn round() {
 ```
 
 ```text
-main.rivet:6:5: error: `rest` can wait, and other code runs meanwhile: write `await` before the call
+main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
   6 |     rest()
     |     ^^^^^^
 ```
@@ -137,7 +141,7 @@ fn start_match() {
 ```
 
 ```text
-main.rivet:2:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+main.rivet:2:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   2 |     on RunService.Heartbeat |dt| {
     |        ^^^^^^^^^^^^^^^^^^^^
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level

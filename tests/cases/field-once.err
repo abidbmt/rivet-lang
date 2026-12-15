@@ -1,15 +1,15 @@
-field-once.rivet:6:17: error: `Kind` has no field `valeu`
+field-once.rivet:6:17: error[no-member]: `Kind` has no field `valeu`
   6 | let kind = Kind(valeu: 3)
     |                 ^^^^^
    help: did you mean `value`?
-field-once.rivet:13:32: error: `Mote` has no field `sped`
+field-once.rivet:13:32: error[no-member]: `Mote` has no field `sped`
   13 | Mote.add(at: Vector3(0, 0, 0), sped: 2)
      |                                ^^^^
     help: did you mean `speed`?
-field-once.rivet:22:16: error: `Chest.Base` has no child `Light`, and BasePart has no `Light`
+field-once.rivet:22:16: error[no-member]: `Chest.Base` has no child `Light`, and BasePart has no `Light`
   22 |     chest.Base.Light.Brightness = 3
      |                ^^^^^
     help: `Chest.Base` holds `Glow`
-field-once.rivet:25:20: error: an empty list needs its type: `var sales: [string] = []`
+field-once.rivet:25:20: error[needs-type]: an empty list needs its type: `var sales: [string] = []`
   25 | synced var sales = []
      |                    ^^

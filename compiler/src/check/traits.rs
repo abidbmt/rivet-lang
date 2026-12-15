@@ -350,13 +350,22 @@ impl Checker<'_> {
         params
     }
 
-    /// `struct Item: Priced`: the struct has each method the trait names,
-    /// as the trait names it, or takes the trait's default.
-    pub(super) fn conform(&mut self, sid: StructId, supers: &[tree::TypeId], at: Span) {
+    /// `struct Item: Priced`, or `enum Ore: Priced`: it has each method the
+    /// trait names, as the trait names it, or takes the trait's default.
+    pub(super) fn conform(&mut self, owner: Owner, supers: &[tree::TypeId], at: Span) {
         let mut seen: Vec<u32> = Vec::new();
         for &s in supers {
             if self.iterator_named(s) {
-                self.iterator(sid, s, at);
+                match owner {
+                    Owner::Struct(sid) => self.iterator(sid, s, at),
+                    Owner::Enum(_) => {
+                        let span = self.tree.ty(s).span;
+                        self.diags.push(
+                            Diagnostic::new(span, "an enum can't be an `Iterator`".to_string())
+                                .help("`for` walks a struct that holds where it is, through its `fn next(self) -> T?`"),
+                        );
+                    }
+                }
                 continue;
             }
             let Some(tid) = self.trait_named(s, false) else {
@@ -369,21 +378,30 @@ impl Checker<'_> {
                 continue;
             }
             seen.push(tid);
-            let def = &self.p.structs[sid as usize];
-            let (sname, sparams) = (def.name.clone(), def.params.clone());
-            let me = self.p.types.add(Ty::Struct(sid, sparams));
+            let (sname, _) = self.owner_name(owner);
+            let me = self.owner_type(owner);
             let mut fns = Vec::new();
             for j in 0..self.traits[tid as usize].methods.len() as u32 {
                 let m = &self.traits[tid as usize].methods[j as usize];
                 let (mname, default) = (m.name.clone(), m.default);
                 let want = self.trait_fn_ty(tid, j, me);
-                let def = &self.p.structs[sid as usize];
-                let own = def
-                    .methods
+                let own = self
+                    .owner_methods(owner)
                     .iter()
                     .find(|(n, _)| *n == mname)
                     .map(|&(_, f)| f);
-                let field = def.fields.iter().any(|(n, _, _)| *n == mname);
+                let field = match owner {
+                    Owner::Struct(sid) => self.p.structs[sid as usize]
+                        .fields
+                        .iter()
+                        .any(|(n, _, _)| *n == mname)
+                        .then_some("field"),
+                    Owner::Enum(eid) => self.p.enums[eid as usize]
+                        .cases
+                        .iter()
+                        .any(|c| c.name == mname)
+                        .then_some("case"),
+                };
                 if let Some(f) = own {
                     let func = &self.p.fns[f as usize];
                     let has_self = func
@@ -409,13 +427,13 @@ impl Checker<'_> {
                         continue;
                     }
                     fns.push(f);
-                } else if field {
+                } else if let Some(what) = field {
                     self.error(
                         at,
-                        format!("`{mname}` is a field of `{sname}`, and `{tname}` names a method `{mname}`"),
+                        format!("`{mname}` is a {what} of `{sname}`, and `{tname}` names a method `{mname}`"),
                     );
                 } else if default.is_some() {
-                    fns.push(self.default_wrapper(sid, tid, j, me));
+                    fns.push(self.default_wrapper(owner, tid, j, me));
                 } else {
                     let shown = self.trait_fn_text(tid, j);
                     self.diags.push(
@@ -427,7 +445,7 @@ impl Checker<'_> {
                     );
                 }
             }
-            self.conforms.insert((sid, tid), fns);
+            self.conforms.insert((owner, tid), fns);
         }
     }
 
@@ -461,7 +479,7 @@ impl Checker<'_> {
     /// `Item.label` for a struct that takes `label` from a trait's default:
     /// its body, made by `default_bodies`, calls the default with the
     /// struct's methods.
-    fn default_wrapper(&mut self, sid: StructId, tid: u32, j: u32, me: TypeId) -> FnId {
+    fn default_wrapper(&mut self, owner: Owner, tid: u32, j: u32, me: TypeId) -> FnId {
         let t = &self.traits[tid as usize];
         let m = &t.methods[j as usize];
         let map = HashMap::from([(t.me, me)]);
@@ -495,11 +513,11 @@ impl Checker<'_> {
             add(self, n, p);
         }
         let ret = self.p.types.subst(ret, &map);
-        let def = &self.p.structs[sid as usize];
+        let (oname, oparams) = self.owner_name(owner);
         let fid = self.p.fns.len() as FnId;
         self.p.fns.push(Function {
-            name: format!("{}.{mname}", def.name),
-            generics: def.params.clone(),
+            name: format!("{oname}.{mname}"),
+            generics: oparams,
             params: locals,
             defaults: Vec::new(),
             ret,
@@ -514,8 +532,8 @@ impl Checker<'_> {
             event: false,
             test: None,
         });
-        self.p.structs[sid as usize].methods.push((mname, fid));
-        self.defaulted.push((sid, tid, j, fid));
+        self.owner_methods_mut(owner).push((mname, fid));
+        self.defaulted.push((owner, tid, j, fid));
         fid
     }
 
@@ -593,8 +611,13 @@ impl Checker<'_> {
         let n = self.traits[tid as usize].methods.len() as u32;
         match self.p.types.get(u).clone() {
             Ty::Error => Some(Vec::new()),
-            Ty::Struct(sid, _) => {
-                let fns = self.conforms.get(&(sid, tid))?.clone();
+            Ty::Struct(_, _) | Ty::OwnEnum(_, _) => {
+                let owner = match self.p.types.get(u) {
+                    Ty::Struct(sid, _) => Owner::Struct(*sid),
+                    Ty::OwnEnum(eid, _) => Owner::Enum(*eid),
+                    _ => unreachable!(),
+                };
+                let fns = self.conforms.get(&(owner, tid))?.clone();
                 if fns.len() != n as usize {
                     // Told where the struct is declared.
                     return Some(Vec::new());
@@ -634,8 +657,16 @@ impl Checker<'_> {
                     "say so where it is declared, `struct {sname}: {tname}`, and give it what `{tname}` names"
                 )
             }
+            Ty::OwnEnum(eid, _) => {
+                let ename = self.p.enums[*eid as usize].name.clone();
+                format!(
+                    "say so where it is declared, `enum {ename}: {tname}`, and give it what `{tname}` names"
+                )
+            }
             Ty::Param(_) => format!("bind it by `{tname}` too: `[{uname}: {tname}]`"),
-            _ => format!("a struct is `{tname}` when it says so: `struct Item: {tname}`"),
+            _ => {
+                format!("a struct or an enum is `{tname}` when it says so: `struct Item: {tname}`")
+            }
         };
         self.diags.push(Diagnostic::new(span, msg).help(help));
     }

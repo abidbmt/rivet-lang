@@ -23,6 +23,7 @@ use crate::types::{
     ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, MOMENT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
 };
 
+mod owners;
 mod show;
 mod traits;
 
@@ -202,6 +203,13 @@ enum Binding {
     Alias(u32),
     /// `trait Priced`, by its index in `Checker::traits`.
     Trait(u32),
+}
+
+/// What a method belongs to: a struct or an enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Owner {
+    Struct(StructId),
+    Enum(EnumId),
 }
 
 /// `type PlayerId = int`, or `type Pair[T] = (T, T)`: another name for a
@@ -434,16 +442,17 @@ struct Checker<'a> {
     witnesses: HashMap<(TypeId, u32, u32), LocalId>,
     /// The function of each method of a trait a struct says it is, in the
     /// trait's order: its own, or one that calls the trait's default.
-    conforms: HashMap<(StructId, u32), Vec<FnId>>,
+    conforms: HashMap<(Owner, u32), Vec<FnId>>,
     /// Each struct that says it is an `Iterator`, which `for` walks through
     /// its `fn next(self) -> T?`.
     iterators: HashSet<StructId>,
     /// Each asset struct that says it is `Moves`: a character's moves, which
     /// `Heavy.animate(body)` gives it.
     moves: HashSet<StructId>,
-    /// A struct's method made for a trait's default, `Item.label`, with its
-    /// struct, trait and the method's place, whose body is made last.
-    defaulted: Vec<(StructId, u32, u32, FnId)>,
+    /// A struct's or enum's method made for a trait's default,
+    /// `Item.label`, with its owner, trait and the method's place, whose
+    /// body is made last.
+    defaulted: Vec<(Owner, u32, u32, FnId)>,
     /// The function that shows each type as text, for `print` and `{}`
     /// (`show.rs`), and the order they were made in.
     show_fns: HashMap<TypeId, FnId>,
@@ -2355,6 +2364,8 @@ impl<'a> Checker<'a> {
         let mut kid_types = Vec::new();
         let mut traits = Vec::new();
         let mut supered = Vec::new();
+        let mut enum_methods = Vec::new();
+        let mut enum_supers = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -2447,6 +2458,7 @@ impl<'a> Checker<'a> {
                 DeclKind::Enum {
                     name,
                     generics,
+                    supers,
                     members,
                 } if mods.is_empty() => {
                     if self.top.contains_key(&name.text) {
@@ -2462,11 +2474,15 @@ impl<'a> Checker<'a> {
                         name: name.text.clone(),
                         cases: Vec::new(),
                         params,
+                        methods: Vec::new(),
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
                     self.names.defs.push((name.span, Sym::Enum(eid)));
                     enums.push((eid, members, m));
+                    if !supers.is_empty() {
+                        enum_supers.push((eid, supers, name.span, m));
+                    }
                 }
                 DeclKind::TypeAlias {
                     name,
@@ -2546,6 +2562,7 @@ impl<'a> Checker<'a> {
             .collect();
         for (eid, members, m) in enums {
             self.enter(m);
+            let module = m;
             self.type_params = self.named_params(&self.p.enums[eid as usize].params.clone());
             let mut cases: Vec<CaseDef> = Vec::new();
             for m in members {
@@ -2574,7 +2591,7 @@ impl<'a> Checker<'a> {
                             fields: fs,
                         });
                     }
-                    tree::CaseMember::Method(m) => self.planned(m.f.name.span, "a method"),
+                    tree::CaseMember::Method(f) => enum_methods.push((eid, f, module)),
                 }
             }
             self.p.enums[eid as usize].cases = cases;
@@ -2690,11 +2707,19 @@ impl<'a> Checker<'a> {
         }
         for (sid, f, m) in methods {
             self.enter(m);
-            self.method_signature(sid, f);
+            self.method_signature(Owner::Struct(sid), f);
+        }
+        for (eid, f, m) in enum_methods {
+            self.enter(m);
+            self.method_signature(Owner::Enum(eid), f);
         }
         for (sid, supers, at, m) in supered {
             self.enter(m);
-            self.conform(sid, supers, at);
+            self.conform(Owner::Struct(sid), supers, at);
+        }
+        for (eid, supers, at, m) in enum_supers {
+            self.enter(m);
+            self.conform(Owner::Enum(eid), supers, at);
         }
         self.default_bodies();
         for (sid, spans, span) in saved {
@@ -4170,12 +4195,18 @@ impl<'a> Checker<'a> {
     /// `fn fire(self, value: T)` inside `struct Signal[T]`: a function whose
     /// first value is the struct, called `signal.fire(1)`. Its body is
     /// checked where the struct is declared.
-    fn method_signature(&mut self, sid: StructId, m: &tree::Method) {
+    fn method_signature(&mut self, owner: Owner, m: &tree::Method) {
         let f = &m.f;
-        let def = &self.p.structs[sid as usize];
-        let (sname, sparams) = (def.name.clone(), def.params.clone());
-        let board = m.attrs.iter().find(|a| a.name.text == "leaderboard");
-        if let Some(a) = m.attrs.iter().find(|a| a.name.text != "leaderboard") {
+        let (sname, sparams) = self.owner_name(owner);
+        let sid = match owner {
+            Owner::Struct(sid) => Some(sid),
+            Owner::Enum(_) => None,
+        };
+        let board = m
+            .attrs
+            .iter()
+            .find(|a| a.name.text == "leaderboard" && sid.is_some());
+        if let Some(a) = m.attrs.iter().find(|a| Some(*a) != board) {
             self.planned(a.span, "an attribute on a method");
             return;
         }
@@ -4183,9 +4214,12 @@ impl<'a> Checker<'a> {
             self.planned(w.span, "a word before a method's `fn`");
             return;
         }
-        if def.tag.is_some() || def.entity.is_some() {
-            self.planned(f.name.span, "a method of a tag or entity struct");
-            return;
+        if let Some(sid) = sid {
+            let def = &self.p.structs[sid as usize];
+            if def.tag.is_some() || def.entity.is_some() {
+                self.planned(f.name.span, "a method of a tag or entity struct");
+                return;
+            }
         }
         if !f.generics.is_empty() {
             self.planned(f.name.span, "a generic method");
@@ -4193,17 +4227,33 @@ impl<'a> Checker<'a> {
         }
         // With no `self`, it is called on the struct's name: `Coin.gold(5)`.
         let has_self = f.params.first().is_some_and(|p| p.is_self);
-        if def.methods.iter().any(|(n, _)| *n == f.name.text) {
+        if self
+            .owner_methods(owner)
+            .iter()
+            .any(|(n, _)| *n == f.name.text)
+        {
             let msg = format!("`{}` is already a method of `{sname}`", f.name.text);
             self.error(f.name.span, msg);
             return;
         }
-        if def.fields.iter().any(|(n, _, _)| *n == f.name.text) {
-            let msg = format!("`{}` is already a field of `{sname}`", f.name.text);
+        let clash = match owner {
+            Owner::Struct(sid) => self.p.structs[sid as usize]
+                .fields
+                .iter()
+                .any(|(n, _, _)| *n == f.name.text)
+                .then_some("field"),
+            Owner::Enum(eid) => self.p.enums[eid as usize]
+                .cases
+                .iter()
+                .any(|c| c.name == f.name.text)
+                .then_some("case"),
+        };
+        if let Some(what) = clash {
+            let msg = format!("`{}` is already a {what} of `{sname}`", f.name.text);
             self.error(f.name.span, msg);
             return;
         }
-        if has_self && f.name.text == "copy" {
+        if has_self && f.name.text == "copy" && sid.is_some() {
             self.diags.push(
                 Diagnostic::new(
                     f.name.span,
@@ -4216,7 +4266,7 @@ impl<'a> Checker<'a> {
             return;
         }
         self.type_params = self.named_params(&sparams);
-        let me = self.p.types.add(Ty::Struct(sid, sparams.clone()));
+        let me = self.owner_type(owner);
         let mut params = Vec::new();
         let mut defaults = Vec::new();
         for (i, p) in f.params.iter().enumerate() {
@@ -4278,10 +4328,9 @@ impl<'a> Checker<'a> {
             event: false,
         });
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
-        self.p.structs[sid as usize]
-            .methods
+        self.owner_methods_mut(owner)
             .push((f.name.text.clone(), fid));
-        if let Some(a) = board {
+        if let (Some(a), Some(sid)) = (board, sid) {
             let alone = has_self && self.p.fns[fid as usize].params.len() == 1;
             if !alone {
                 self.diags.push(
@@ -5577,9 +5626,35 @@ impl<'a> Checker<'a> {
                     self.synced(name, span, out);
                 }
             }
-            DeclKind::Enum { name, .. } => {
+            DeclKind::Enum { name, members, .. } => {
                 if !self.at_top() {
                     self.planned(name.span, "an enum inside a block");
+                } else if let Some(&Binding::Enum(eid)) = self.top.get(&name.text) {
+                    // Each method's body, checked where its enum is declared.
+                    for m in members {
+                        let tree::CaseMember::Method(m) = m else {
+                            continue;
+                        };
+                        let found = self.p.enums[eid as usize]
+                            .methods
+                            .iter()
+                            .find(|(_, f)| self.p.fns[*f as usize].span == m.f.name.span)
+                            .map(|&(_, f)| f);
+                        let Some(fid) = found else {
+                            continue;
+                        };
+                        let Some(body) = &m.f.body else {
+                            self.error(m.f.name.span, format!("`{}` needs a body", m.f.name.text));
+                            continue;
+                        };
+                        self.fn_body(fid, body);
+                        out.stmts.push(TStmt::Fn { f: fid, span });
+                    }
+                    for &(o, _, _, f) in &self.defaulted {
+                        if o == Owner::Enum(eid) {
+                            out.stmts.push(TStmt::Fn { f, span });
+                        }
+                    }
                 }
             }
             DeclKind::Fn(f) if is_event(mods) => match self.top.get(&f.name.text) {
@@ -5660,8 +5735,8 @@ impl<'a> Checker<'a> {
                         self.fn_body(fid, body);
                         out.stmts.push(TStmt::Fn { f: fid, span });
                     }
-                    for &(s, _, _, f) in &self.defaulted {
-                        if s == sid {
+                    for &(o, _, _, f) in &self.defaulted {
+                        if o == Owner::Struct(sid) {
                             out.stmts.push(TStmt::Fn { f, span });
                         }
                     }
@@ -6378,6 +6453,13 @@ impl<'a> Checker<'a> {
                         }
                         Some(_) => {
                             self.error(field.span, format!("`{}` is not a property", field.text));
+                            return;
+                        }
+                        None if zone_member(c, &field.text) => {
+                            self.error(
+                                field.span,
+                                format!("`{}` can be read but not set", field.text),
+                            );
                             return;
                         }
                         None => {
@@ -8605,6 +8687,8 @@ impl<'a> Checker<'a> {
                 ),
             )
             .help(PLUGIN_HELP);
+        } else if matches!(field.text.as_str(), "entered" | "players") {
+            d = d.help("a part holds players: `entered` and `players` are a `BasePart`'s");
         } else if let Some(near) = near {
             d = d.did_you_mean(&near);
         }
@@ -9120,7 +9204,7 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Attr(o, sid, i as u32), ty, span);
             }
             let base = def.tag.unwrap();
-            if api.member(base as usize, &field.text).is_none() {
+            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -9133,7 +9217,7 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
             }
             let base = def.children.unwrap();
-            if api.member(base as usize, &field.text).is_none() {
+            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -9166,6 +9250,11 @@ impl<'a> Checker<'a> {
                     return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
                 }
             }
+        }
+        if let Ty::Class(c) = found
+            && zone_member(c, &field.text)
+        {
+            return self.zone_field(o, field, span);
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
@@ -9831,6 +9920,14 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
             match self.lookup(n) {
+                Some(Binding::Enum(e))
+                    if self.p.enums[e as usize]
+                        .methods
+                        .iter()
+                        .any(|(n, _)| *n == method.text) =>
+                {
+                    return self.enum_fn(e, callee, method, args, hint, span);
+                }
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     return self.tag_call(sid, method, args, span);
@@ -10192,6 +10289,26 @@ impl<'a> Checker<'a> {
             MOMENT,
             span,
         )
+    }
+
+    /// `part.entered`, the event a player's body coming into a part fires,
+    /// with the player and a `Lifetime` that ends when they leave it; and
+    /// `part.players`, who is in it now. Rivet's own, worked out each frame
+    /// from where bodies and the part are (`runtime::ZONES`), never `Touched`.
+    fn zone_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        if field.text == "entered" {
+            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
+            return self
+                .p
+                .add(TExprKind::Static("rivet_entered".into(), vec![o]), ty, span);
+        }
+        let ty = self.p.types.add(Ty::List(player));
+        self.p
+            .add(TExprKind::Static("rivet_inside".into(), vec![o]), ty, span)
     }
 
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
@@ -12016,6 +12133,7 @@ impl<'a> Checker<'a> {
             Ty::Set(t) => self.set_method(o, t, name, args, span),
             Ty::Struct(sid, _) => self.struct_method(o, sid, name, args, span),
             Ty::Param(_) => self.bound_method(o, name, args, span),
+            Ty::OwnEnum(eid, _) => self.enum_method(o, eid, name, args, span),
             Ty::Optional(_) => {
                 let call = format!("{}(...)", name.text);
                 let through = self.may_be_nil == Some(span);
@@ -14359,6 +14477,15 @@ fn title(name: &str) -> String {
             .replace('_', " "),
         None => String::new(),
     }
+}
+
+/// Whether `name` is one of Rivet's own members of a part, `entered` and
+/// `players`, on a class that is a `BasePart` and has no member of that name.
+pub(crate) fn zone_member(class: u32, name: &str) -> bool {
+    let api = api();
+    matches!(name, "entered" | "players")
+        && api.is_a(class as usize, api.class("BasePart").unwrap())
+        && api.member(class as usize, name).is_none()
 }
 
 /// The file `@file` names, checked: a path in the game's folder, with `/`

@@ -1,0 +1,12 @@
+let pad = Part(Parent: workspace)
+let box = Model(Parent: workspace)
+
+on box.entered |player| {
+    print(player.Name)
+}
+
+on pad.entered |player, stay, more| {
+    print(player.Name)
+}
+
+pad.players = []

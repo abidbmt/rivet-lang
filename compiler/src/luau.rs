@@ -47,6 +47,9 @@ pub struct Luau {
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
+    /// In the tests' module `rivet debug` runs, each place it can stop, in
+    /// the order of their ids (`crate::debug`).
+    pub stops: Vec<crate::debug::Stop>,
     /// For writing around Luau's limits: the lines of each block written as
     /// a function's or a scope's, in the order reached, and each `let`
     /// declared as a Luau local, with the lines its statement took and its
@@ -642,6 +645,16 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
+        "rivet_entered",
+        "rivet_inside",
+        "rivet_zones",
+        "rivet_zone_players",
+        "rivet_zone_beat",
+        "rivet_zone_step",
+        "rivet_zone_drop",
+        "rivet_body",
+        "rivet_overlaps",
+        "rivet_holds",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -831,6 +844,10 @@ fn write_with(
         testing,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
+        debug: tests
+            .filter(|r| r.debug)
+            .map(|_| crate::debug::scopes(program)),
+        stops: Vec::new(),
         covered: HashSet::new(),
         many_ret: false,
         analysis: None,
@@ -866,7 +883,12 @@ fn write_with(
     // (decisions.md).
     w.line("--!nocheck");
     w.line("--!nolint");
-    w.line("--!optimize 2");
+    // `rivet debug` shows every function's frame: Luau inlines none at 1.
+    w.line(if w.debug.is_some() {
+        "--!optimize 1"
+    } else {
+        "--!optimize 2"
+    });
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
         // Luau keeps 200 locals at most: the names used least live here.
@@ -877,6 +899,9 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        if w.debug.is_some() {
+            w.lines(crate::debug::HOOK);
+        }
         w.lines(crate::runtime::EXPECT);
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH);
@@ -1137,11 +1162,19 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    if used
-        .iter()
-        .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
+    let zones = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
+    });
+    if zones
+        || used
+            .iter()
+            .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
     {
         w.lines(&crate::runtime::life(defer && threads, until));
+    }
+    if zones {
+        w.lines(crate::runtime::ZONES);
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -1525,6 +1558,7 @@ fn write_with(
             beside: Vec::new(),
             packages: None,
             past: Vec::new(),
+            stops: Vec::new(),
             regions: w.regions,
             lets: w.lets,
         };
@@ -1576,6 +1610,7 @@ fn write_with(
             beside: Vec::new(),
             packages: None,
             past: Vec::new(),
+            stops: w.stops,
             regions: w.regions,
             lets: w.lets,
         };
@@ -1670,6 +1705,7 @@ fn write_with(
         beside: Vec::new(),
         packages: None,
         past: Vec::new(),
+        stops: Vec::new(),
         regions: w.regions,
         lets: w.lets,
     }
@@ -3014,6 +3050,10 @@ struct Writer<'a> {
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
     /// player is a table, so one given to Roblox is its stand-in Instance.
     play: bool,
+    /// For `rivet debug`: the names each statement sees, by where it
+    /// starts, and each place written so far that can stop.
+    debug: Option<HashMap<u32, Vec<LocalId>>>,
+    stops: Vec<crate::debug::Stop>,
     /// What `Luau::functions` holds, as it is written.
     functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
@@ -5169,6 +5209,7 @@ impl Writer<'_> {
                 continue;
             }
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
+            self.stop_here(s.span().start);
             self.stmt(s, last);
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
@@ -5178,6 +5219,9 @@ impl Writer<'_> {
             Some(Frame::Block(ds)) => ds.first().cloned(),
             _ => None,
         };
+        if let Some(t) = b.tail {
+            self.stop_here(self.p.expr(t).span.start);
+        }
         match (first, b.tail) {
             (None, Some(t)) => self.tail(t, tail),
             (None, None) => {}
@@ -5311,6 +5355,33 @@ impl Writer<'_> {
             }
         }
         self.at = saved;
+    }
+
+    /// For `rivet debug`: a line that can stop before the statement or last
+    /// value at `at`, given what its names hold.
+    fn stop_here(&mut self, at: u32) {
+        let Some(scopes) = &self.debug else {
+            return;
+        };
+        let Some(seen) = scopes.get(&at) else {
+            return;
+        };
+        let locals: Vec<LocalId> = seen
+            .iter()
+            .copied()
+            .filter(|&l| self.names[l as usize] != "_")
+            .collect();
+        let locals = locals[locals.len().saturating_sub(crate::debug::MOST)..].to_vec();
+        let line = self.file.text_line(at);
+        let mut call = format!("rivet_at({}", self.stops.len());
+        for &l in &locals {
+            call.push_str(", ");
+            call.push_str(&self.names[l as usize]);
+        }
+        call.push(')');
+        self.at = line;
+        self.line(&call);
+        self.stops.push(crate::debug::Stop { line, locals });
     }
 
     fn stmt(&mut self, s: &TStmt, last: bool) {
@@ -6366,6 +6437,22 @@ impl Writer<'_> {
         } else {
             self.bind(&name, value, Some(&typed));
         }
+    }
+
+    /// Whether `b` reads a local made before `own` whose Luau name is
+    /// `name`. Locals are numbered as they are made, so one made inside `b`
+    /// comes after `own`.
+    fn block_mentions(&self, b: &Block, name: &str, own: LocalId) -> bool {
+        let mut found = false;
+        self.p.each_expr_in_block(b, &mut |x| {
+            if let TExprKind::Local(l) = self.p.expr(x).kind
+                && l < own
+                && self.names[l as usize] == name
+            {
+                found = true;
+            }
+        });
+        found
     }
 
     /// Whether `e` reads a local other than `own` whose Luau name is `name`.
@@ -7465,6 +7552,26 @@ impl Writer<'_> {
                     let read = self.field_at(*o, &ov, f);
                     self.line(&format!("local {typed} = {read}"));
                     self.line(&format!("if {name} then"));
+                } else if let Some(b) = els
+                    && !name.contains('.')
+                    && !self.spilled.contains(&l)
+                    && !self.storage.columns.contains_key(&l)
+                    && self.block_mentions(b, &name, l)
+                {
+                    // The `else` reads an outer name the new one would hide
+                    // there: the value waits in a temporary, and the name
+                    // is made inside.
+                    let t = self.temp();
+                    let typed_t = match self.luau_type(self.p.expr(cond).ty) {
+                        Some(ty) => format!("{t}: {ty}"),
+                        None => t.clone(),
+                    };
+                    let v = self.value(cond);
+                    self.line(&format!("local {typed_t} = {}", v.text));
+                    self.line(&format!("if {t} ~= nil then"));
+                    self.indent += 1;
+                    self.line(&format!("local {typed} = {t}"));
+                    self.indent -= 1;
                 } else {
                     self.let_as(l, cond, typed);
                     self.line(&format!("if {name} ~= nil then"));

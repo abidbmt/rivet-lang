@@ -1,4 +1,4 @@
-slow.rivet:4:1: error: this waits as the game starts, and every file that runs after slow.rivet waits with it
+slow.rivet:4:1: error[order]: this waits as the game starts, and every file that runs after slow.rivet waits with it
   4 | await task.wait(1)
     | ^^^^^^^^^^^^^^^^^^
    help: wait inside `spawn { }`, which runs on its own, or in main.rivet, which runs last

@@ -234,6 +234,14 @@ impl Analysis {
         }
     }
 
+    /// The doc comment of something the program declares (`crate::doc`).
+    pub fn doc(&self, sym: Sym) -> Option<String> {
+        let span = self.def_span(sym)?;
+        let part = self.part_of(span.start);
+        let start = self.file.parts[part].start;
+        crate::doc::comment_at(self.part_text(part), (span.start - start) as usize)
+    }
+
     /// The program's own thing a name after a `.` names, if any.
     pub fn member_sym(&self, recv: Recv, name: &str) -> Option<Sym> {
         let p = &self.program;
@@ -258,14 +266,21 @@ impl Analysis {
                 .find(|(n, _)| n == name)
                 .map(|&(_, f)| Sym::Fn(f))
         };
+        let enum_fn = |e: u32| {
+            p.enums[e as usize]
+                .methods
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|&(_, f)| Sym::Fn(f))
+        };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Struct(s, _) => field(*s).or_else(|| method(*s)),
                 Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
-                Ty::OwnEnum(e, _) => case(*e),
+                Ty::OwnEnum(e, _) => case(*e).or_else(|| enum_fn(*e)),
                 _ => None,
             },
-            Recv::OwnEnum(e) => case(e),
+            Recv::OwnEnum(e) => case(e).or_else(|| enum_fn(e)),
             // An input struct's actions: `Net.swing`.
             Recv::Struct(s) if p.structs[s as usize].input.is_some() => field(s),
             // An asset struct's animations and sounds: `Axe.chop`, `Axe.of(x).chop`.
@@ -278,8 +293,18 @@ impl Analysis {
     /// A struct's functions: its methods on a struct, `self` first, or those
     /// called on its name.
     fn struct_fns(&self, s: u32, on_self: bool, out: &mut Vec<(String, Kind, String)>) {
+        self.type_fns(&self.program.structs[s as usize].methods, on_self, out);
+    }
+
+    /// A struct's or enum's functions, by name.
+    fn type_fns(
+        &self,
+        methods: &[(String, u32)],
+        on_self: bool,
+        out: &mut Vec<(String, Kind, String)>,
+    ) {
         let p = &self.program;
-        for (n, f) in &p.structs[s as usize].methods {
+        for (n, f) in methods {
             let f = &p.fns[*f as usize];
             let has_self = f
                 .params
@@ -311,36 +336,10 @@ impl Analysis {
     }
 
     /// The colour and description of a Roblox or Luau name after a `.`.
-    fn member_roblox(&self, recv: Recv, name: &str) -> Option<(Kind, String)> {
+    pub fn member_roblox(&self, recv: Recv, name: &str) -> Option<(Kind, String)> {
         let api = api();
         let p = &self.program;
-        let class_member = |c: usize| -> Option<(Kind, String)> {
-            let (owner, m) = api.member(c, name)?;
-            let owner = &api.classes[owner].name;
-            Some(match m {
-                Member::Prop { ty, readonly } => (
-                    Kind::Property,
-                    format!(
-                        "{owner}.{name}: {}{}",
-                        api_ty(ty),
-                        if *readonly { " (read only)" } else { "" }
-                    ),
-                ),
-                Member::Method(sig) | Member::Callback(sig) => {
-                    (Kind::Method, format!("{owner}:{name}{}", sig_text(sig)))
-                }
-                Member::Event(ps) => (
-                    Kind::Event,
-                    format!(
-                        "{owner}.{name}: an event giving ({})",
-                        ps.iter()
-                            .map(|p| format!("{}: {}", p.name, api_ty(&p.ty)))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                ),
-            })
-        };
+        let class_member = |c: usize| class_member(c, name);
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Class(c)
@@ -364,7 +363,7 @@ impl Analysis {
                         dt.methods.get(name).map(|forms| {
                             let lines: Vec<String> = forms
                                 .iter()
-                                .map(|s| format!("{}:{name}{}", dt.name, sig_text(s)))
+                                .map(|s| format!("{}.{name}{}", dt.name, sig_text(s)))
                                 .collect();
                             (Kind::Method, lines.join("\n"))
                         })
@@ -626,6 +625,8 @@ impl Analysis {
                 | "Result"
                 | "Set"
                 | "Character"
+                | "Iterator"
+                | "Moves"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
@@ -1089,6 +1090,7 @@ impl Analysis {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                     }
+                    self.type_fns(&p.enums[*e as usize].methods, true, &mut out);
                 }
                 Ty::Enum(e) => {
                     names = api.enums[*e as usize]
@@ -1103,6 +1105,7 @@ impl Analysis {
                 for c in &p.enums[e as usize].cases {
                     out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                 }
+                self.type_fns(&p.enums[e as usize].methods, false, &mut out);
             }
             Recv::Library(l) => {
                 let lib = &api.libraries[l];
@@ -1284,7 +1287,7 @@ pub fn lex_lenient(text: &str) -> Vec<lexer::Token> {
     }
 }
 
-fn list_method(name: &str) -> Option<&'static str> {
+pub fn list_method(name: &str) -> Option<&'static str> {
     Some(match name {
         "len" => "list.len() -> int",
         "push" => "list.push(value)",
@@ -1303,7 +1306,7 @@ fn list_method(name: &str) -> Option<&'static str> {
     })
 }
 
-fn map_method(name: &str) -> Option<&'static str> {
+pub fn map_method(name: &str) -> Option<&'static str> {
     Some(match name {
         "len" => "map.len() -> int",
         "remove" => "map.remove(key)",
@@ -1313,7 +1316,7 @@ fn map_method(name: &str) -> Option<&'static str> {
     })
 }
 
-fn set_method(name: &str) -> Option<&'static str> {
+pub fn set_method(name: &str) -> Option<&'static str> {
     Some(match name {
         "add" => "set.add(value)",
         "remove" => "set.remove(value)",
@@ -1360,7 +1363,7 @@ pub fn api_ty(t: &ApiType) -> String {
     }
 }
 
-fn sig_text(s: &Sig) -> String {
+pub fn sig_text(s: &Sig) -> String {
     let mut ps: Vec<String> = s
         .params
         .iter()
@@ -1391,4 +1394,48 @@ fn sig_text(s: &Sig) -> String {
         ps.join(", "),
         if s.yields { " (waits)" } else { "" }
     )
+}
+
+/// A member of a Roblox class, or of the classes it inherits, as Rivet
+/// types it: its colour and a line saying what it is.
+pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
+    if crate::check::zone_member(c as u32, name) {
+        return Some(if name == "entered" {
+            (
+                Kind::Event,
+                "BasePart.entered: an event giving (player: Player, stay: Lifetime), once each time a player's body comes in; `stay` ends when they leave".to_string(),
+            )
+        } else {
+            (
+                Kind::Property,
+                "BasePart.players: [Player], who is in the part now (read only)".to_string(),
+            )
+        });
+    }
+    let api = api();
+    let (owner, m) = api.member(c, name)?;
+    let owner = &api.classes[owner].name;
+    Some(match m {
+        Member::Prop { ty, readonly } => (
+            Kind::Property,
+            format!(
+                "{owner}.{name}: {}{}",
+                api_ty(ty),
+                if *readonly { " (read only)" } else { "" }
+            ),
+        ),
+        Member::Method(sig) | Member::Callback(sig) => {
+            (Kind::Method, format!("{owner}.{name}{}", sig_text(sig)))
+        }
+        Member::Event(ps) => (
+            Kind::Event,
+            format!(
+                "{owner}.{name}: an event giving ({})",
+                ps.iter()
+                    .map(|p| format!("{}: {}", p.name, api_ty(&p.ty)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ),
+    })
 }

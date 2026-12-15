@@ -71,7 +71,7 @@ fn reach(tool: Tool) -> int {
 ```
 
 ```text
-main.rivet:8:5: error: this `match` misses `Staff`
+main.rivet:8:5: error[match]: this `match` misses `Staff`
   8 |     match tool {
     |     ^^^^^^^^^^^^
    help: add `Staff => ...`, or `_ => ...` for the rest
@@ -92,6 +92,36 @@ print(urgent(goal))
 ```
 
 `match` works on ints and strings too, where `_` takes the rest.
+
+## Methods
+
+What each case is worth or says goes inside the enum, after its cases, as a struct's methods do ([chapter 5](05-structs.md)). `self` is the case:
+
+```rivet
+enum Gem {
+    Ruby
+    Pearl
+    Opal
+
+    fn worth(self) -> int {
+        match self {
+            Ruby => 50
+            Pearl => 20
+            Opal => 35
+        }
+    }
+
+    fn all() -> [Gem] {
+        [.Ruby, .Pearl, .Opal]
+    }
+}
+
+let found = Gem.Pearl
+print(found.worth())
+print(Gem.all().map(|gem| gem.worth()))
+```
+
+A method without `self`, such as `all`, is called on the enum's name. In Luau, a table of worths keyed by string sits beside the enum, and a typo in a key gives `nil`. An enum can be a trait's too, `enum Gem: Priced`, as a struct is.
 
 ## Comparing cases
 
@@ -131,6 +161,8 @@ print(shown)
 $ rivet run tour/main.rivet
 hitting a wall at 40, again at 3
 false
+20
+[50, 20, 35]
 aim
 level 3
 ```

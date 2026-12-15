@@ -8,6 +8,7 @@
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
 local RunService = game:GetService("RunService")
 local SerializationService = game:GetService("SerializationService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -399,6 +400,31 @@ local function request(port: number, method: string, path: string, body: string?
 	return nil
 end
 
+-- Starts a playtest, as `rivet play` or the editor asked, telling the
+-- playtest's own copies of this plugin where `rivet dev` is, so they send it
+-- the output.
+local function play(info)
+	local ok, test = pcall(game.GetService, game, "StudioTestService")
+	if not ok then
+		return
+	end
+	local active = true
+	pcall(function()
+		active = test.EditModeActive
+	end)
+	if not active then
+		print("[Rivet] a playtest is already running: stop it, then play again")
+		return
+	end
+	print(`[Rivet] playtest asked for by rivet dev`)
+	task.spawn(function()
+		local done, err = pcall(test.ExecutePlayModeAsync, test, { rivetPort = info.port, rivetGame = info.game })
+		if not done then
+			warn(`[Rivet] Studio didn't start the playtest: {err}`)
+		end
+	end)
+end
+
 -- Every `rivet dev` running on this computer, by asking each of its ports.
 local function find(all: boolean)
 	local found = {}
@@ -498,7 +524,7 @@ local function start(plugin: Plugin)
 	local function session(info)
 		connected = info
 		button:SetActive(true)
-		local state = { sent = {}, seen = {}, kept = {}, version = 0, good = 0 }
+		local state = { sent = {}, seen = {}, kept = {}, version = 0, good = 0, played = 0 }
 		current = state
 		print(`[Rivet] syncing {info.game} with rivet dev in {info.dir}`)
 		if info.protocol ~= PROTOCOL then
@@ -542,6 +568,10 @@ local function start(plugin: Plugin)
 				end
 				if build.error then
 					warn(`[Rivet] not built, so the place keeps build {state.good}:\n{build.error}`)
+				end
+				if build.play and build.play > state.played and not paused then
+					state.played = build.play
+					play(info)
 				end
 				if build.authority == "server" and not warned
 					and workspace.AuthorityMode ~= Enum.AuthorityMode.Server
@@ -616,7 +646,7 @@ local function live()
 			end
 			local version = info.version
 			while true do
-				local response = request(info.port, "GET", `/sync?after={version}&good=0&place={HttpService:UrlEncode(place)}`)
+				local response = request(info.port, "GET", `/sync?after={version}&good=0&playtest=1&place={HttpService:UrlEncode(place)}`)
 				if not response then
 					if request(info.port, "GET", "/rivet") then
 						continue
@@ -680,6 +710,55 @@ function Sync.follow(player: Player)
 	end)
 end
 
+-- In a playtest, Studio runs this plugin again in the playtest's server and
+-- client. There it sends their output to `rivet dev`, which prints it named
+-- by Rivet's lines: to the `rivet dev` that started the playtest, or, for one
+-- started by Studio's Play button, the one of this place's game.
+local function forward()
+	local port = nil
+	do
+		local ok, test = pcall(game.GetService, game, "StudioTestService")
+		if ok then
+			local got, args = pcall(test.GetTestArgs, test)
+			if got and type(args) == "table" and type(args.rivetPort) == "number" then
+				port = args.rivetPort
+			end
+		end
+	end
+	if not port then
+		local mine = placeGame()
+		for _, info in find(true) do
+			if mine == nil or info.game == mine then
+				port = info.port
+				break
+			end
+		end
+	end
+	if not port then
+		return
+	end
+	local side = if RunService:IsServer() then "server" else "client"
+	local lines = {}
+	LogService.MessageOut:Connect(function(text, kind)
+		table.insert(lines, { text = text, kind = kind.Name })
+	end)
+	local function flush()
+		if #lines == 0 then
+			return
+		end
+		local sending = lines
+		lines = {}
+		request(port, "POST", "/output", HttpService:JSONEncode({ side = side, lines = sending }))
+	end
+	pcall(function()
+		game:BindToClose(flush)
+	end)
+	while true do
+		task.wait(0.2)
+		flush()
+	end
+end
+
 if plugin then
 	if RunService:IsEdit() then
 		task.spawn(start, plugin)
@@ -690,6 +769,7 @@ if plugin then
 		elseif RunService:IsServer() then
 			task.spawn(live)
 		end
+		task.spawn(forward)
 	end
 end
 

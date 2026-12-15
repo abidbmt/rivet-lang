@@ -20,6 +20,11 @@ usage:
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Rivet's Studio plugin puts each build in the open place
                                     by itself. Makes build/place.rbxl when there is none
+  rivet play [<project>] [-O0|-O1]  `rivet dev`, then a playtest in Studio: in the Studio
+                                    that has the game's place open, or in one it opens on
+                                    build/place.rbxl. Studio's output follows, each line of
+                                    the game's Luau named by its Rivet line. With a
+                                    `rivet dev` of the game running, asks it instead
   rivet build <project> [-O0|-O1]   write the project's build folder
   rivet place <project> [-O0|-O1] [--template <place>] [--archive]
                                     build, then make build/place.rbxl and build/rivet.rbxm;
@@ -32,6 +37,9 @@ usage:
                                     through Open Cloud: a saved version, or with --live a
                                     published one; --restart then moves players on older
                                     versions to it. The key is $ROBLOX_API_KEY
+  rivet publish <package>           check a Rivet package and put this version of it in the
+                                    registry its rivet.toml names, where games add it as
+                                    `rivet:scope/name`
   rivet products <project> <place id>
                                     make the game's developer products, each `@product`, in
                                     the place's game through Open Cloud, or change them to
@@ -52,11 +60,18 @@ usage:
                                     server of the game, which would save over the change
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
-                                    `@1.2` for a version, for a Luau package; a folder or a
-                                    git address (`#tag` for a tag) for a Rivet one. Its code
+                                    `@1.2` for a version, for a Luau package; for a Rivet
+                                    one, `rivet:scope/name` from the game's registry, a
+                                    folder, or a git address (`#tag` for a tag). Its code
                                     then writes `use <name>`, by default the package's own
                                     name. rivet.toml asks for it, rivet.lock pins it
   rivet remove [<project>] <name>   take a package out of the game
+  rivet convert <luau game> <folder> [--keep <path>]...
+                                    write a Luau game, laid out as Rojo lays it, again in
+                                    Rivet, in a new folder; a file that can't be written in
+                                    Rivet stays Luau under <folder>/place/, used from the
+                                    Rivet by its path, as --keep keeps one by its path in
+                                    the place (ServerScriptService/Modules/Shop)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
                                     run the program's tests off Roblox, each on its own,
@@ -91,7 +106,15 @@ usage:
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
+  rivet doc [<project>] [<name>]    the game's structs, enums and functions with their doc
+                                    comments; with a name, that one whole: the game's, Roblox's
+                                    (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
+                                    Rivet's (`list.sort`)
+  rivet explain [<code>]            what an error's code means, the code that gives it, and
+                                    the fix: `rivet explain no-name`; with none, every code
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
+  rivet debug                       Rivet's debugger, for an editor, on stdin and stdout: a
+                                    program's tests stop at breakpoints on Rivet lines
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
@@ -176,6 +199,9 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        ["publish", dir] => {
+            rivet::packages::registry::publish(Path::new(dir), &mut log).map(|r| println!("{r}"))
+        }
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
         ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),
@@ -192,6 +218,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
+        ["convert", from, to, flags @ ..] => convert(from, to, flags),
         ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
             (Ok(place), Ok(user)) => {
                 let change = change.join(" ");
@@ -220,15 +247,24 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["new", dir, start] => {
             rivet::setup::new_game(Path::new(dir), Some(start)).map(|r| print!("{r}"))
         }
-        ["dev"] => dev(Path::new("."), level),
-        ["dev", dir] => dev(Path::new(dir), level),
+        ["dev"] => dev(Path::new("."), level, false),
+        ["dev", dir] => dev(Path::new(dir), level, false),
+        ["play"] => dev(Path::new("."), level, true),
+        ["play", dir] => dev(Path::new(dir), level, true),
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
             .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
+        ["debug"] => rivet::debug::serve(luau_binary()),
         ["check", path] => return check(Path::new(path)),
+        ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
+        ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
+        ["doc"] => return doc(Path::new("."), None),
+        ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
+        ["doc", name] => return doc(Path::new("."), Some(name)),
+        ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
@@ -295,7 +331,7 @@ fn shown(path: &Path) -> String {
 }
 
 /// `rivet dev`, once the folder holds a game.
-fn dev(dir: &Path, level: Level) -> Result<(), String> {
+fn dev(dir: &Path, level: Level, play: bool) -> Result<(), String> {
     if !rivet::project::is_game(dir) {
         let here = if dir == Path::new(".") {
             "this folder".to_string()
@@ -306,7 +342,48 @@ fn dev(dir: &Path, level: Level) -> Result<(), String> {
             "no game in {here}: a game is a folder with main.rivet. `rivet new <folder>` makes one"
         ));
     }
-    rivet::dev::run(dir, level, &luau_binary())
+    if play && let Some(port) = rivet::studio::running_dev(&rivet::dev::game_name(dir), dir) {
+        rivet::studio::play_through(port);
+    }
+    rivet::dev::run_with(dir, level, &luau_binary(), play)
+}
+
+/// `rivet convert <luau game> <folder> [--keep <path>]...`.
+fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
+    let mut keep = Vec::new();
+    let mut it = flags.iter();
+    while let Some(f) = it.next() {
+        match (*f, it.next()) {
+            ("--keep", Some(p)) => keep.push(p.to_string()),
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let to = Path::new(to);
+    if to.exists() && std::fs::read_dir(to).map_or(true, |mut d| d.next().is_some()) {
+        return Err(format!(
+            "{}: not empty; rivet convert writes a new folder",
+            to.display()
+        ));
+    }
+    let scratch = std::env::temp_dir().join(format!("rivet-convert-{}", std::process::id()));
+    let out = rivet::convert::convert(Path::new(from), &keep, &scratch);
+    let _ = std::fs::remove_dir_all(&scratch);
+    let out = out?;
+    let write = |name: &str, text: &str| {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    for (name, text) in &out.files {
+        write(name, text)?;
+    }
+    for (name, text, _) in &out.kept {
+        write(name, text)?;
+    }
+    print!("{}", rivet::convert::report(&out));
+    Ok(())
 }
 
 /// What `rivet add` and a build say as they fetch packages.
@@ -491,6 +568,40 @@ fn read(path: &Path) -> Result<SourceFile, String> {
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on
 /// either, for CI.
+/// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
+/// says. With no game in the folder, a name is looked up in Roblox's API
+/// and Rivet's own alone.
+fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
+    let file = if dir.join("main.rivet").is_file() {
+        match rivet::packages::install(dir, &mut log).and_then(|_| rivet::project::load(dir)) {
+            Ok(f) => f,
+            Err(e) => {
+                eprint!("{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else if name.is_some() {
+        SourceFile::new("main.rivet", String::new())
+    } else {
+        eprintln!("{}: no main.rivet here", dir.display());
+        return ExitCode::FAILURE;
+    };
+    let said = rivet::deep(|| {
+        let a = rivet::editor::analysis::analyze(file, None);
+        rivet::doc::doc(&a, name)
+    });
+    match said {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn check(path: &Path) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::root_of(path)

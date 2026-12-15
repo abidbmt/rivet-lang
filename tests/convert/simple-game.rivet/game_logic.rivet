@@ -1,0 +1,105 @@
+use coin_manager.{spawn_coin}
+use environment_manager.{spawn_trees}
+
+use "@game/ServerScriptService/Modules/ShopManager" as shop_manager {
+    fn applyUpgrades(player: Player, character: Model)
+    fn init()
+}
+
+let coin_store = DataStoreService.GetDataStore("PlayerCoinsStore")!
+let leaderboard_store = DataStoreService.GetOrderedDataStore("GlobalCoinLeaderboard")!
+
+-- Updated save function
+fn save_player_data(player: Player) {
+    if let leaderstats = player.FindFirstChild("leaderstats") {
+        if let coins = leaderstats.FindFirstChild("Coins") as? IntValue {
+            -- NEW: Save an entire table (Dictionary) of data
+            let data_to_save = [
+                "coins": coins.Value,
+                "SpeedPurchases": player.GetAttribute("SpeedPurchases") as? int ?? 0,
+                "JumpPurchases": player.GetAttribute("JumpPurchases") as? int ?? 0,
+            ]
+
+            let _ = catch await coin_store.SetAsync("{player.UserId}", data_to_save)
+
+            -- For the leaderboard, we continue to save just one number
+            let _ = catch await leaderboard_store.SetAsync("{player.UserId}", coins.Value)
+        }
+    }
+}
+
+pub fn init() {
+    shop_manager.init()
+
+    Part(
+        Name: "Baseplate",
+        Size: Vector3(100, 1, 100),
+        Position: Vector3(0, 0, 0),
+        Anchored: true,
+        BrickColor: BrickColor("Dark green"),
+        Parent: workspace,
+    )
+
+    SpawnLocation(
+        Name: "SpawnLocation",
+        Size: Vector3(12, 1, 12),
+        Position: Vector3(0, 1, 0),
+        Anchored: true,
+        BrickColor: BrickColor("Medium stone grey"),
+        Parent: workspace,
+    )
+
+    spawn {
+        await spawn_trees()
+    }
+
+    on Players.PlayerAdded until workspace |player| {
+        await on_player_added(player)
+    }
+
+    on Players.PlayerRemoving until workspace |player| {
+        await save_player_data(player)
+    }
+
+    spawn_coin()
+
+    spawn {
+        loop {
+            await task.wait(60)
+
+            for player in Players.GetPlayers() {
+                await save_player_data(player)
+            }
+        }
+    }
+}
+
+pub fn on_player_added(player: Player) {
+    let leaderstats = Folder(Name: "leaderstats", Parent: player)
+
+    let coins = IntValue(
+        Name: "Coins",
+        Value: 0,
+        Parent: leaderstats,
+    )
+
+    -- Load data
+    let (saved_data, _) = catch await coin_store.GetAsync("{player.UserId}") ?? (nil, nil)
+
+    if let saved_data = saved_data {
+        -- DATA MIGRATION: If the player played before, their save is a number
+        if let saved_data = saved_data as? int {
+            coins.Value = saved_data
+            -- If they already have a new save, it's a table
+        } else if let saved_data = saved_data as? [string: any] {
+            coins.Value = saved_data["coins"] as? int ?? 0
+            player.SetAttribute("SpeedPurchases", saved_data["SpeedPurchases"] as? int ?? 0)
+            player.SetAttribute("JumpPurchases", saved_data["JumpPurchases"] as? int ?? 0)
+        }
+    }
+
+    -- NEW: Every time the character spawns/respawns, apply the boosts
+    on player.CharacterAdded |character| {
+        shop_manager.applyUpgrades(player, character)
+    }
+}

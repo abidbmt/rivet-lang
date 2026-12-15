@@ -1,4 +1,4 @@
-use rules.{Side, MATCH_SECONDS, over, winner, reward, side_name, pick_side, score}
+use rules.{Side, MATCH_SECONDS, over, winner, reward, pick_side, score}
 use rivet.note.{tell}
 use rivet.round.{wait_for_players}
 use fighter.{Fighter}
@@ -195,7 +195,7 @@ fn finish() {
         } else if won == side {
             "Your beacon held. You win!"
         } else {
-            "{side_name(side)} lost this one"
+            "{side.name()} lost this one"
         }
 
         tell(player, "{result} +{coins} coins")
