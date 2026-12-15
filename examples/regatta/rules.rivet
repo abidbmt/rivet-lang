@@ -5,14 +5,6 @@ pub enum Hull {
     Sloop
     Clipper
 
-    fn name(self) -> string {
-        match self {
-            Raft => "Raft"
-            Sloop => "Sloop"
-            Clipper => "Clipper"
-        }
-    }
-
     fn slots(self) -> int {
         match self {
             Raft => 3
@@ -92,7 +84,7 @@ pub fn cost(design: Design) -> int {
 -- What the dock says to a design it turns away, or what the boat costs.
 pub fn check(design: Design, coins: int) -> Result[int, string] {
     if design.fittings.len() > design.hull.slots() {
-        return Err("A {design.hull.name()} holds {design.hull.slots()} fittings")
+        return Err("A {design.hull} holds {design.hull.slots()} fittings")
     }
 
     for fitting in design.fittings {

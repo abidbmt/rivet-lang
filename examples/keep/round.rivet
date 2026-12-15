@@ -1,7 +1,7 @@
 use hero.{Hero}
 use monsters.{Kind, Score, HEART_MAX, heart, left, spawn_monster, clear_monsters}
 use rivet.note.{tell}
-use rivet.round.{count_down, wait_for_players}
+use rivet.round.{wait_for_players}
 
 pub let WAVES = 10
 let COUNTDOWN = 15      -- seconds before a round, once someone is here
@@ -21,7 +21,7 @@ pub enum Stage {
 pub struct Round {
     stage: Stage = .Waiting
     wave: int = 0
-    seconds: int = 0
+    ends: Moment = Moment.now()   -- when the countdown or the rest ends
 }
 
 -- One line of the board at the end of a round.
@@ -131,7 +131,8 @@ fn play_round() {
 
         if w < WAVES {
             round.stage = .Resting
-            await count_down(REST, |s| { round.seconds = s })
+            round.ends = Moment.now() + REST
+            await task.wait(REST)
         }
     }
 
@@ -147,7 +148,8 @@ pub fn run_rounds() {
         round.wave = 0
         await wait_for_players(1)
         round.stage = .Starting
-        await count_down(COUNTDOWN, |s| { round.seconds = s })
+        round.ends = Moment.now() + COUNTDOWN
+        await task.wait(COUNTDOWN)
         await play_round()
     }
 }

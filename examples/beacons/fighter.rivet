@@ -25,7 +25,7 @@ pub let PACK_COINS = 250
 @limit(per_second: 4)
 pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
-    let name = weapon.name()
+    let name = "{weapon}"
 
     if let level = fighter.guns[weapon] {
         if level >= MAX_LEVEL {
@@ -62,7 +62,7 @@ pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
 @limit(per_second: 4)
 pub server remote fn buy_ability(player: Player, ability: Ability) {
     let fighter = Fighter.of(player) ?? return
-    let name = ability.name()
+    let name = "{ability}"
 
     if fighter.powers[ability] == true {
         fighter.ability = ability
@@ -89,7 +89,7 @@ pub server remote fn hold(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
 
     if fighter.guns[weapon] == nil {
-        tell(player, "Buy the {weapon.name()} in the shop (B) first")
+        tell(player, "Buy the {weapon} in the shop (B) first")
         return
     }
 

@@ -48,6 +48,10 @@ pub enum Curio {
             DragonEgg => 1000
         }
     }
+
+    fn all() -> [Curio] {
+        [.Teacup, .Pocketwatch, .Snowglobe, .Compass, .MusicBox, .Telescope, .Hourglass, .Globe, .Lantern, .Astrolabe, .Crown, .DragonEgg]
+    }
 }
 
 pub enum Rarity {
@@ -61,11 +65,6 @@ pub let LAST_CALL = 5       -- a bid with less time left than this puts the cloc
 pub let SOLD_SECONDS = 5    -- how long a sale stays on the screens before the next lot
 pub let INCOME = 10         -- coins each collector gets every 10 seconds in the hall
 pub let MARROW = "Old Marrow"
-
--- Every curio, from the commonest to the rarest.
-pub fn curios() -> [Curio] {
-    [.Teacup, .Pocketwatch, .Snowglobe, .Compass, .MusicBox, .Telescope, .Hourglass, .Globe, .Lantern, .Astrolabe, .Crown, .DragonEgg]
-}
 
 pub fn rarity(curio: Curio) -> Rarity {
     let w = curio.worth()
@@ -85,7 +84,7 @@ fn weight(curio: Curio) -> int {
 pub fn pick(roll: int) -> Curio {
     var left = roll
 
-    for curio in curios() {
+    for curio in Curio.all() {
         left -= weight(curio)
 
         if left <= 0 {
@@ -137,7 +136,7 @@ pub fn title(total: int) -> string {
 test("every roll from 1 to 100 picks a curio, and the weights add up to 100") {
     var total = 0
 
-    for curio in curios() {
+    for curio in Curio.all() {
         total += weight(curio)
     }
 
