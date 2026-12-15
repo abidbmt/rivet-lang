@@ -463,9 +463,11 @@ impl Lock {
     }
 
     pub fn write(&self, dir: &Path) -> Result<(), String> {
-        let mut out = String::from(
-            "# Written by rivet: the exact packages and products this game builds with. Keep it beside rivet.toml.\n",
-        );
+        let mut out = String::from(if self.products.is_some() {
+            "# Written by rivet: the exact packages and products this game builds with. Keep it beside rivet.toml.\n"
+        } else {
+            "# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.\n"
+        });
         if !self.game.is_empty() {
             out.push_str("\n[game]\n");
             for (k, v) in &self.game {
