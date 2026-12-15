@@ -513,23 +513,27 @@ fn recognize(bin: &Path, programs: &[Vec<Token>]) -> Vec<Option<usize>> {
 }
 
 /// The token lists one step from `toks`: each token dropped, doubled, swapped
-/// with the next, or with a line break before it.
-fn neighbours(toks: &[Token]) -> Vec<Vec<Token>> {
+/// with the next, or with a line break before it. They are made as they are
+/// read: held at once, a 6,000-token file's took more than 10 GB.
+fn neighbours(toks: &[Token]) -> impl Iterator<Item = Vec<Token>> + '_ {
     let n = toks.len() - 1; // the last is Eof, kept
-    let mut out = Vec::with_capacity(4 * n);
-    for i in 0..n {
-        let mut v = toks.to_vec();
-        v.remove(i);
-        out.push(v);
-        let mut v = toks.to_vec();
-        v.insert(i, toks[i].clone());
-        out.push(v);
-        if i + 1 < n {
+    (0..n).flat_map(move |i| {
+        let dropped = {
+            let mut v = toks.to_vec();
+            v.remove(i);
+            v
+        };
+        let doubled = {
+            let mut v = toks.to_vec();
+            v.insert(i, toks[i].clone());
+            v
+        };
+        let swapped = (i + 1 < n).then(|| {
             let mut v = toks.to_vec();
             v.swap(i, i + 1);
-            out.push(v);
-        }
-        if toks[i].tok != Tok::Newline {
+            v
+        });
+        let broken = (toks[i].tok != Tok::Newline).then(|| {
             let mut v = toks.to_vec();
             v.insert(
                 i,
@@ -538,10 +542,12 @@ fn neighbours(toks: &[Token]) -> Vec<Vec<Token>> {
                     span: toks[i].span,
                 },
             );
-            out.push(v);
-        }
-    }
-    out
+            v
+        });
+        [Some(dropped), Some(doubled), swapped, broken]
+            .into_iter()
+            .flatten()
+    })
 }
 
 /// The grammar has no ambiguity, and the parser reads exactly its language:
