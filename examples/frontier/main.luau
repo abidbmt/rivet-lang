@@ -8219,11 +8219,11 @@ end
 	end
 
 	for _, view: {any} in news_fresh__ do
-		bytes = bytes + (2 + rivet_top.int_bytes(view.move.id) + 7)
+		bytes = bytes + (1 + rivet_top.int_bytes(view.move.id) + 5)
 	end
 
 	for _, move: {any} in news_moved_ do
-		bytes = bytes + (rivet_top.int_bytes(move.id) + 7)
+		bytes = bytes + (rivet_top.int_bytes(move.id) + 5)
 	end
 
 	return bytes
