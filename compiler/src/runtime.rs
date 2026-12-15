@@ -3382,15 +3382,20 @@ end
 @fast-begin
 -- A set whose one function is a kept list's tells its `fast`, which the
 -- compiler writes, that list's function for each field it sets again on one
--- item's row: where the field is changed, that function is called at once.
--- Any other function, or none, tells it no fields.
-local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+-- item's row, and its rows by item: where the field is changed, that
+-- function is called at once, or the row found and set there. Any other
+-- function, or none, tells it no fields and no rows.
+local rivet_fast: { [any]: { fields: { [string]: (any) -> () }, rows: { [any]: any } } } = setmetatable({}, { __mode = "k" }) :: any
 local function rivet_one(set: any, one: ((any?, string?) -> ())?)
 	set.one = one
 	local tell = set.fast
 	if tell ~= nil then
-		local fast = if one ~= nil then rivet_fast[one] else nil
-		tell(fast or {})
+		local list = if one ~= nil then rivet_fast[one] else nil
+		if list ~= nil then
+			tell(list.fields, list.rows)
+		else
+			tell({}, nil)
+		end
 	end
 end
 @fast-end
@@ -3587,9 +3592,9 @@ end"##;
 /// of an item into its row and sets again the properties that read it, given
 /// the rows by item and the whole run: a change to the field in one item runs
 /// it on that item's row, which stays. A set whose one function is these
-/// rows' tells its `fast` these functions (`rivet_one`), and the change calls
-/// its field's at once; with several, `rivet_show` hands each the item and
-/// the field.
+/// rows' tells its `fast` these functions and the rows by item (`rivet_one`),
+/// and the change calls its field's at once, or sets the row itself; with
+/// several, `rivet_show` hands each the item and the field.
 const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
@@ -3748,7 +3753,7 @@ end
 		all()
 	end
 	if fast ~= nil then
-		rivet_fast[run] = fast
+		rivet_fast[run] = { fields = fast, rows = by_item }
 	end
 @fields-end
 @plain 	local run = all

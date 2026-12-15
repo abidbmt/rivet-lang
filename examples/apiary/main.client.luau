@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1098 91 1099 92 1100 93 1101 94 1102 235 1113 259 1124 401 1125 402 1127 404 1128 405 1130 406 1131 407 1133 409 1134 410 1135 411 1141 404 1143 544 1144 545 1145 546 1156 545 1158 550 1159 551 1160 550 1162 554 1163 555 1164 556 1165 557 1166 558 1167 559 1168 560 1169 561 1170 555 1171 554 1173 565 1175 566 1176 567 1182 569 1187 570 1188 571 1189 572 1190 573 1191 574 1192 575 1194 576 1195 577 1201 579 1204 580 1209 581 1210 582 1211 583 1212 584 1213 585 1214 586 1215 579 1218 589 1219 590 1220 591 1221 592 1223 593 1224 594 1230 596 1232 597 1237 598 1239 599 1240 600 1247 596 1250 589 1253 570 1254 605 1255 606 1256 607 1257 608 1258 609 1259 610 1261 611 1262 612 1268 613 1276 614 1282 615 1330 616 1346 617 1362 619 1373 620 1375 621 1376 622 1377 623 1378 620 1381 626 1383 627 1384 628 1385 629 1386 630 1387 631 1388 632 1389 633 1390 626 1394 619 1397 605 1398 638 1399 639 1400 640 1401 641 1402 642 1403 643 1405 644 1406 645 1412 646 1420 647 1426 648 1428 650 1430 651 1488 638 1489 655 1493 656 1499 657 1504 658 1505 659 1506 660 1507 661 1508 662 1509 663 1510 664 1512 665 1513 666 1520 655 1523 569 1529 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1104 91 1105 92 1106 93 1107 94 1108 235 1119 259 1130 401 1131 402 1133 404 1134 405 1136 406 1137 407 1139 409 1140 410 1141 411 1147 404 1149 544 1150 545 1151 546 1162 545 1164 550 1165 551 1166 550 1168 554 1169 555 1170 556 1171 557 1172 558 1173 559 1174 560 1175 561 1176 555 1177 554 1179 565 1181 566 1182 567 1188 569 1193 570 1194 571 1195 572 1196 573 1197 574 1198 575 1200 576 1201 577 1207 579 1210 580 1215 581 1216 582 1217 583 1218 584 1219 585 1220 586 1221 579 1224 589 1225 590 1226 591 1227 592 1229 593 1230 594 1236 596 1238 597 1243 598 1245 599 1246 600 1253 596 1256 589 1259 570 1260 605 1261 606 1262 607 1263 608 1264 609 1265 610 1267 611 1268 612 1274 613 1282 614 1288 615 1336 616 1352 617 1368 619 1379 620 1381 621 1382 622 1383 623 1384 620 1387 626 1389 627 1390 628 1391 629 1392 630 1393 631 1394 632 1395 633 1396 626 1400 619 1403 605 1404 638 1405 639 1406 640 1407 641 1408 642 1409 643 1411 644 1412 645 1418 646 1426 647 1432 648 1434 650 1436 651 1494 638 1495 655 1499 656 1505 657 1510 658 1511 659 1512 660 1513 661 1514 662 1515 663 1516 664 1518 665 1519 666 1526 655 1529 569 1535 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -285,17 +285,23 @@ end
 
 -- A set whose one function is a kept list's tells its `fast`, which the
 -- compiler writes, that list's function for each field it sets again on one
--- item's row: where the field is changed, that function is called at once.
--- Any other function, or none, tells it no fields.
-local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+-- item's row, and its rows by item: where the field is changed, that
+-- function is called at once, or the row found and set there. Any other
+-- function, or none, tells it no fields and no rows.
+local rivet_fast: { [any]: { fields: { [string]: (any) -> () }, rows: { [any]: any } } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rivet_one(set: any, one: ((any?, string?) -> ())?)
 	set.one = one
 	local tell = set.fast
 
 	if tell ~= nil then
-		local fast = if one ~= nil then rivet_fast[one] else nil
-		tell(fast or {})
+		local list = if one ~= nil then rivet_fast[one] else nil
+
+		if list ~= nil then
+			tell(list.fields, list.rows)
+		else
+			tell({}, nil)
+		end
 	end
 end
 
@@ -617,7 +623,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	if fast ~= nil then
-		rivet_fast[run] = fast
+		rivet_fast[run] = { fields = fast, rows = by_item }
 	end
 
 	local function stop(gone: boolean?)

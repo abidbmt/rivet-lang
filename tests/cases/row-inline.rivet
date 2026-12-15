@@ -1,0 +1,120 @@
+struct Ware {
+    name: string
+    price: int
+}
+
+struct Deal {
+    name: string
+    off: int
+}
+
+var wares: [Ware] = []
+var deals: [Deal] = []
+
+fn reprice(i: int, price: int) {
+    wares[i].price = price
+}
+
+fn cut(i: int, off: int) {
+    deals[i].off = off
+}
+
+fn stall(holder: Instance) -> Folder {
+    Folder(Name: "Stall", Parent: holder) {
+        for ware in wares {
+            Frame(Name: ware.name) {
+                TextLabel(Name: "Price", Text: "{ware.price} coins")
+                TextLabel(Name: "Tag", Text: "{ware.name}: {ware.price}", Visible: ware.price > 0)
+            }
+        }
+    }
+}
+
+fn board(holder: Instance) -> Folder {
+    Folder(Name: "Board", Parent: holder) {
+        for deal in deals {
+            TextLabel(Name: deal.name, Text: "{deal.off}{off_sign(deal.off)}")
+        }
+    }
+}
+
+fn off_sign(off: int) -> string {
+    if off >= 50 {
+        "% off, half or more"
+    } else {
+        "% off"
+    }
+}
+
+fn first_price(holder: Instance) -> TextLabel {
+    TextLabel(Name: "First", Text: "first {wares[1].price}", Parent: holder)
+}
+
+fn text(holder: Instance, row: string, name: string) -> string {
+    (holder.FindFirstChild(row)?.FindFirstChild(name) as? TextLabel)?.Text ?? "gone"
+}
+
+test("a change written before its list sets the row where it is, and the row stays") {
+    wares = [Ware(name: "hat", price: 5), Ware(name: "cap", price: 3)]
+    let shop = stall(workspace)
+    let hat = shop.FindFirstChild("hat")
+    reprice(1, 9)
+    expect(text(shop, "hat", "Price") == "9 coins")
+    expect(text(shop, "hat", "Tag") == "hat: 9")
+    expect(shop.FindFirstChild("hat") == hat)
+    reprice(1, 0)
+    let tag = shop.FindFirstChild("hat")?.FindFirstChild("Tag") as? TextLabel
+    expect(tag?.Visible == false)
+    wares.push(Ware(name: "box", price: 1))
+    expect(shop.FindFirstChild("hat") == hat)
+    expect(text(shop, "box", "Price") == "1 coins")
+    shop.Destroy()
+}
+
+test("two lists, a label, or none: the change still reaches what shows it") {
+    wares = [Ware(name: "hat", price: 5)]
+    let a = stall(workspace)
+    let b = stall(workspace)
+    reprice(1, 6)
+    expect(text(a, "hat", "Price") == "6 coins")
+    expect(text(b, "hat", "Price") == "6 coins")
+    a.Destroy()
+    b.Destroy()
+    await task.wait(0.1)
+    let first = first_price(workspace)
+    reprice(1, 7)
+    expect(first.Text == "first 7")
+    first.Destroy()
+    await task.wait(0.1)
+    reprice(1, 8)
+    let shop = stall(workspace)
+    expect(text(shop, "hat", "Price") == "8 coins")
+    shop.Destroy()
+}
+
+test("an item shown twice is made again on both rows") {
+    let hat = Ware(name: "hat", price: 5)
+    wares = [hat, hat]
+    let shop = stall(workspace)
+    reprice(1, 7)
+    let rows = shop.GetChildren()
+    expect(rows.len() == 2)
+
+    for frame in rows {
+        expect((frame.FindFirstChild("Price") as? TextLabel)?.Text == "7 coins")
+    }
+
+    shop.Destroy()
+}
+
+test("a row that calls a function calls its list's function") {
+    deals = [Deal(name: "hat", off: 10)]
+    let shown = board(workspace)
+    let hat = shown.FindFirstChild("hat")
+    cut(1, 20)
+    expect((shown.FindFirstChild("hat") as? TextLabel)?.Text == "20% off")
+    cut(1, 60)
+    expect((shown.FindFirstChild("hat") as? TextLabel)?.Text == "60% off, half or more")
+    expect(shown.FindFirstChild("hat") == hat)
+    shown.Destroy()
+}

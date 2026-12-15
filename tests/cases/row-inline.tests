@@ -1,0 +1,5 @@
+ok    a change written before its list sets the row where it is, and the row stays
+ok    two lists, a label, or none: the change still reaches what shows it
+ok    an item shown twice is made again on both rows
+ok    a row that calls a function calls its list's function
+4 tests: 4 passed, 0 failed

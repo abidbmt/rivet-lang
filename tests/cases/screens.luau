@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1827 11 1835 16 1837 19 1838 20 1840 22 1841 23 1844 26 1845 23 1847 30 1848 31 1849 32 1850 34 1854 35 1867 36 1879 38 1881 39 1893 41 1895 42 1916 34 1917 47 1919 57 1920 59 1924 60 1926 61 1935 63 1937 64 1963 61 1965 64 1986 61 1987 64 1996 59 1998 69 2024 70 2034 69 2037 73 2063 74 2067 73 2070 77 2071 78 2075 77 2083 81 2084 82 2088 81 2100 85 2101 86 2105 85 2113 89 2114 90 2120 91 2122 92 2127 89 2135 143 2136 144 2139 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1833 11 1841 16 1843 19 1844 20 1846 22 1847 23 1850 26 1851 23 1853 30 1854 31 1855 32 1856 34 1860 35 1873 36 1885 38 1887 39 1899 41 1901 42 1922 34 1923 47 1925 57 1926 59 1930 60 1932 61 1941 63 1943 64 1969 61 1971 64 1992 61 1993 64 2002 59 2004 69 2030 70 2041 61 2042 70 2049 69 2052 73 2078 74 2082 73 2085 77 2086 78 2090 77 2098 81 2099 82 2103 81 2115 85 2116 86 2120 85 2128 89 2129 90 2135 91 2137 92 2142 89 2150 143 2151 144 2154 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -381,17 +381,23 @@ end
 
 -- A set whose one function is a kept list's tells its `fast`, which the
 -- compiler writes, that list's function for each field it sets again on one
--- item's row: where the field is changed, that function is called at once.
--- Any other function, or none, tells it no fields.
-local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+-- item's row, and its rows by item: where the field is changed, that
+-- function is called at once, or the row found and set there. Any other
+-- function, or none, tells it no fields and no rows.
+local rivet_fast: { [any]: { fields: { [string]: (any) -> () }, rows: { [any]: any } } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rivet_one(set: any, one: ((any?, string?) -> ())?)
 	set.one = one
 	local tell = set.fast
 
 	if tell ~= nil then
-		local fast = if one ~= nil then rivet_fast[one] else nil
-		tell(fast or {})
+		local list = if one ~= nil then rivet_fast[one] else nil
+
+		if list ~= nil then
+			tell(list.fields, list.rows)
+		else
+			tell({}, nil)
+		end
 	end
 end
 
@@ -713,7 +719,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	if fast ~= nil then
-		rivet_fast[run] = fast
+		rivet_fast[run] = { fields = fast, rows = by_item }
 	end
 
 	local function stop(gone: boolean?)
@@ -748,10 +754,10 @@ local rivet_shows = {
 	rivet_set(), -- wares
 }
 
-local rivet_wares_price: ((any) -> ())? = nil
+local rivet_wares_rows: { [any]: any }? = nil
 
-rivet_shows[4].fast = function(fast)
-	rivet_wares_price = fast.price
+rivet_shows[4].fast = function(fast, rows)
+	rivet_wares_rows = rows
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -2022,12 +2028,21 @@ local function reprice(player, rivet_b)
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	;(wares[i] or rivet_past_end(wares, i)).price = price
-	local _26 = wares[i]
 
-	if rivet_wares_price ~= nil then
-		rivet_wares_price(_26)
-	else
-		rivet_show(rivet_shows[4], _26, "price")
+	do
+		local ware: {any} = wares[i]
+		local _26 = if rivet_wares_rows ~= nil then rivet_wares_rows[ware] else nil
+
+		if _26 then
+			_26[6] = ware.price
+			local _27 = _26[8]
+
+			if _27 then
+				_27.Value = `{ware.name}: {ware.price}`
+			end
+		else
+			rivet_show(rivet_shows[4], ware, "price")
+		end
 	end
 end
 

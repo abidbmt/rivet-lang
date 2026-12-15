@@ -118,17 +118,23 @@ end
 
 -- A set whose one function is a kept list's tells its `fast`, which the
 -- compiler writes, that list's function for each field it sets again on one
--- item's row: where the field is changed, that function is called at once.
--- Any other function, or none, tells it no fields.
-local rivet_fast: { [any]: { [string]: (any) -> () } } = setmetatable({}, { __mode = "k" }) :: any
+-- item's row, and its rows by item: where the field is changed, that
+-- function is called at once, or the row found and set there. Any other
+-- function, or none, tells it no fields and no rows.
+local rivet_fast: { [any]: { fields: { [string]: (any) -> () }, rows: { [any]: any } } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rivet_one(set: any, one: ((any?, string?) -> ())?)
 	set.one = one
 	local tell = set.fast
 
 	if tell ~= nil then
-		local fast = if one ~= nil then rivet_fast[one] else nil
-		tell(fast or {})
+		local list = if one ~= nil then rivet_fast[one] else nil
+
+		if list ~= nil then
+			tell(list.fields, list.rows)
+		else
+			tell({}, nil)
+		end
 	end
 end
 
@@ -450,7 +456,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	if fast ~= nil then
-		rivet_fast[run] = fast
+		rivet_fast[run] = { fields = fast, rows = by_item }
 	end
 
 	local function stop(gone: boolean?)
