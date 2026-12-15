@@ -80,6 +80,9 @@ pub enum Builtin {
     /// `number.parse(text)`: the number the text writes, if it is one and
     /// neither an infinity nor NaN; else nil.
     ParseNumber,
+    /// A string as Rivet writes it, in quotes with its escapes: how a string
+    /// inside a list, map or struct is shown (`check/show.rs`).
+    Quote,
     /// The test of a `bench`'s `measure` loop: true while the runner wants
     /// another run (`runtime::BENCH`).
     Measuring,
@@ -101,7 +104,29 @@ impl Builtin {
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
             Builtin::ParseInt => "rivet_int_parse",
             Builtin::ParseNumber => "rivet_number_parse",
+            Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
+        }
+    }
+}
+
+/// What `TExprKind::ListFn` makes of a list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListFn {
+    /// The first item the function says yes to, or nil.
+    Find,
+    /// A new list of the items the function says yes to, in order.
+    Filter,
+    /// A new list of what the function gives for each item, in order.
+    Map,
+}
+
+impl ListFn {
+    pub fn name(self) -> &'static str {
+        match self {
+            ListFn::Find => "find",
+            ListFn::Filter => "filter",
+            ListFn::Map => "map",
         }
     }
 }
@@ -611,6 +636,15 @@ pub enum TExprKind {
     ListRemove(TExprId, TExprId),
     /// `list.join(sep)`: a list of strings as one, `sep` between each two.
     Join(TExprId, TExprId),
+    /// `list.find(|x| test)`, `list.filter(|x| keep)` or `list.map(|x|
+    /// value)`: a value made by a function run on each item, in order, over
+    /// the list as it is when it starts. A function written in place runs in
+    /// place, as `retain`'s does.
+    ListFn(ListFn, TExprId, TExprId),
+    /// `list.contains(value)`: whether an item is `==` to the value.
+    Contains(TExprId, TExprId),
+    /// `list.pop()`: the last item, taken out; nil when there is none.
+    Pop(TExprId),
     /// `map.len()`: how many keys a map holds, counted one by one; and
     /// `set.len()`, how many values a set holds.
     MapLen(TExprId),
@@ -915,6 +949,9 @@ pub struct Program {
     pub locals: Vec<Local>,
     pub exprs: Vec<TExpr>,
     pub fns: Vec<Function>,
+    /// Each `type X = ...` without children: its name and the type it names,
+    /// for the editor. Every use is that type itself.
+    pub aliases: Vec<(String, TypeId)>,
     pub structs: Vec<StructDef>,
     pub enums: Vec<EnumDef>,
     /// The file's top level, in order.
@@ -1076,10 +1113,13 @@ impl Program {
             | TExprKind::Retain(a, b)
             | TExprKind::Sort(a, b)
             | TExprKind::ListRemove(a, b)
-            | TExprKind::Join(a, b) => {
+            | TExprKind::Join(a, b)
+            | TExprKind::ListFn(_, a, b)
+            | TExprKind::Contains(a, b) => {
                 vec![*a, *b]
             }
             TExprKind::ListLen(a)
+            | TExprKind::Pop(a)
             | TExprKind::MapLen(a)
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
@@ -1180,6 +1220,8 @@ impl Program {
             | TExprKind::Retain(..)
             | TExprKind::Sort(..)
             | TExprKind::ListRemove(..)
+            | TExprKind::ListFn(..)
+            | TExprKind::Pop(_)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
             | TExprKind::PlayerOf(..)
@@ -1247,6 +1289,21 @@ impl Program {
                     self.each_expr(g, f);
                 }
             }
+        }
+    }
+
+    /// The function a list's `retain`, `sort`, `find`, `filter` or `map`
+    /// runs on each item, when it is written in place: it runs there, not
+    /// where it is made.
+    pub fn in_place_fn(&self, e: TExprId) -> Option<&Block> {
+        match &self.expr(e).kind {
+            TExprKind::Retain(_, f) | TExprKind::Sort(_, f) | TExprKind::ListFn(_, _, f) => {
+                match &self.expr(*f).kind {
+                    TExprKind::Closure { body, .. } => Some(body),
+                    _ => None,
+                }
+            }
+            _ => None,
         }
     }
 

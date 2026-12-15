@@ -10,13 +10,7 @@ pub struct Row {
 pub synced var board: [Row] = []
 
 pub fn row_of(player: Player) -> Row? {
-    for row in board {
-        if row.name == player.Name {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == player.Name)
 }
 
 -- Whoever rang fastest this round, if anyone rang.

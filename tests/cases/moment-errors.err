@@ -17,7 +17,7 @@ moment-errors.rivet:7:9: error: `-` does not work on number and Moment
   7 | let e = os.clock() - started
     |         ^^^^^^^^^^^^^^^^^^^^
    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`
-moment-errors.rivet:8:9: error: a `{value}` in a string is a number, a string or a bool, and this is Moment
+moment-errors.rivet:8:9: error: a `{value}` in a string is never a moment's own number
   8 | print("{started}")
     |         ^^^^^^^
    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`

@@ -13,7 +13,7 @@ every twenty hours, on any server, a gift of coins waits for you.
 | Ring the bell, at the top | E | X | The Ring button |
 | Wind up | Q | Y | The Wind button |
 
-About 870 lines of Rivet with its tests, in eleven files. Every time in it is a `Moment`, on the clock the
+About 860 lines of Rivet with its tests, in eleven files. Every time in it is a `Moment`, on the clock the
 server and every client share: the round's end, each climber's start, a wind's end, a gift's
 next. The server sends each once; every screen counts from it each frame, and the steps and
 pistons move on every client at the same moment with nothing sent.

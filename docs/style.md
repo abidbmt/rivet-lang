@@ -55,6 +55,15 @@ let summary = tostring(crates) + " crates for " + tostring(coins) + " coins"
 
 `math.round`, `math.floor` and `math.ceil` turn a `number` into an `int` where the game needs a whole one.
 
+A type written out more than once, or one whose meaning its name says better, gets a name with `type`. Show a value with `print(value)` or `"{value}"`, whole, rather than field by field.
+
+```rivet
+type Standings = [string: int]
+
+let standings: Standings = ["Ana": 3, "Bo": 1]
+print(standings)
+```
+
 ## Values that may be missing
 
 Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the block reads straight. Use `if let` when both cases do something. Read through a chain with `?.`. Give a default with `??`.
@@ -251,6 +260,43 @@ print(found.has("cave"))
 let found: [string: bool] = [:]
 found["spring"] = true
 print(found["cave"] ?? false)
+```
+
+Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
+
+```rivet
+struct Haul {
+    who: string
+    fish: int
+}
+
+let hauls = [Haul(who: "Ana", fish: 2), Haul(who: "Bo", fish: 5)]
+
+fn fish_caught_by(who: string) -> int {
+    hauls.find(|c| c.who == who)?.fish ?? 0
+}
+
+let fishers = hauls.map(|c| c.who)
+let landed_any = hauls.filter(|c| c.fish > 0)
+print(fishers.contains("Bo"))
+```
+
+```rivet,avoid
+fn fish_caught_by(who: string) -> int {
+    for c in hauls {
+        if c.who == who {
+            return c.fish
+        }
+    }
+
+    0
+}
+
+let fishers: [string] = []
+
+for c in hauls {
+    fishers.push(c.who)
+}
 ```
 
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
@@ -820,6 +866,25 @@ fn buy(coins: int, price: int, left: int) -> int {
     }
 
     coins - price
+}
+```
+
+What must always hold, and stops the game when it doesn't because the code itself is wrong, is an `assert`, not an `if` with an `error` inside.
+
+```rivet
+fn share_of(pot: int, players: int) -> int {
+    assert(players > 0, "a pot is shared by someone")
+    pot // players
+}
+```
+
+```rivet,avoid
+fn share_of(pot: int, players: int) -> int {
+    if players <= 0 {
+        error("a pot is shared by someone")
+    }
+
+    pot // players
 }
 ```
 

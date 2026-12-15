@@ -1139,7 +1139,8 @@ fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
         | TExprKind::Clear(l)
         | TExprKind::Retain(l, _)
         | TExprKind::Sort(l, _)
-        | TExprKind::ListRemove(l, _) => Some((ShowKey::List(p.expr(*l).ty), *l)),
+        | TExprKind::ListRemove(l, _)
+        | TExprKind::Pop(l) => Some((ShowKey::List(p.expr(*l).ty), *l)),
         TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
             Some((ShowKey::Map(p.expr(*m).ty), *m))
         }

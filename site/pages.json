@@ -1154,11 +1154,11 @@
         {
           "title": "The screen counts down by itself",
           "file": "screen.rivet",
-          "line": 22,
+          "line": 15,
           "note": "`clock_to(ends)` reads the shared clock, so the label is worked out every frame and set only when the text changes, once a second. By hand, a handler on every frame formats the time and sets the text:",
           "rivet": "client fn round_text() -> string {\n    match round {\n        Waiting => \"Waiting for a climber\"\n        Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"\n        Resting(next, winner, took) => {\n            let who = if let name = winner { \"{name} rang fastest, in {clock(took, places: 2)}\" } else { \"Nobody rang the bell\" }\n            \"{who}. Next climb in {clock_to(next)}\"\n        }\n    }\n}\n",
           "server": null,
-          "client": "local function round_text()\n\tlocal _31 = round\n\tlocal _32 = _31[1]\n\n\tif _32 == \"Waiting\" then\n\t\treturn \"Waiting for a climber\"\n\telseif _32 == \"Climbing\" then\n\t\tlocal ends = _31[2]\n\t\treturn `Ring the bell at the top: {clock_to(ends, 0)} left`\n\telse\n\t\tlocal next, winner, took = _31[2], _31[3], _31[4]\n\t\tlocal who: string = if winner ~= nil then `{winner} rang fastest, in {clock(took, 2)}` else \"Nobody rang the bell\"\n\t\treturn `{who}. Next climb in {clock_to(next, 0)}`\n\tend\nend\n\n",
+          "client": "local function round_text()\n\tlocal _33 = round\n\tlocal _34 = _33[1]\n\n\tif _34 == \"Waiting\" then\n\t\treturn \"Waiting for a climber\"\n\telseif _34 == \"Climbing\" then\n\t\tlocal ends = _33[2]\n\t\treturn `Ring the bell at the top: {clock_to(ends, 0)} left`\n\telse\n\t\tlocal next, winner, took = _33[2], _33[3], _33[4]\n\t\tlocal who: string = if winner ~= nil then `{winner} rang fastest, in {clock(took, 2)}` else \"Nobody rang the bell\"\n\t\treturn `{who}. Next climb in {clock_to(next, 0)}`\n\tend\nend\n\n",
           "by_hand": "local RunService = game:GetService(\"RunService\")\n\nlocal function clock(seconds: number, places: number?): string\n\tlocal scale = 10 ^ (places or 0)\n\tlocal ticks = math.floor(math.max(seconds, 0) * scale + 0.000001)\n\tlocal whole = ticks // scale\n\tlocal text = string.format(\"%d:%02d\", whole // 60, whole % 60)\n\n\tif places and places > 0 then\n\t\ttext ..= string.format(\".%0\" .. places .. \"d\", ticks % scale)\n\tend\n\n\treturn text\nend\n\nlocal function clockTo(ends: number): string\n\treturn clock(math.ceil(ends - workspace:GetServerTimeNow() - 0.000001))\nend\n\nlocal last = nil\n\nRunService.PreRender:Connect(function()\n\tlocal text\n\n\tif round.kind == \"Waiting\" then\n\t\ttext = \"Waiting for a climber\"\n\telseif round.kind == \"Climbing\" then\n\t\ttext = `Ring the bell at the top: {clockTo(round.ends)} left`\n\telse\n\t\tlocal who = if round.winner\n\t\t\tthen `{round.winner} rang fastest, in {clock(round.took, 2)}`\n\t\t\telse \"Nobody rang the bell\"\n\t\ttext = `{who}. Next climb in {clockTo(round.next)}`\n\tend\n\n\tif text ~= last then\n\t\tlast = text\n\t\troundLabel.Text = text\n\tend\nend)\n"
         },
         {
@@ -1195,11 +1195,11 @@
         {
           "title": "A moment shown as its number",
           "file": "screen.rivet",
-          "line": 25,
+          "line": 18,
           "before": "Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"",
           "after": "Climbing(ends) => \"Ring the bell at the top: {ends} left\"",
           "note": "In Luau, the label reads \"Ring the bell at the top: 1797302940.2 left\".",
-          "error": "screen.rivet:25:55: error: a `{value}` in a string is a number, a string or a bool, and this is Moment\n  25 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
+          "error": "screen.rivet:18:55: error: a `{value}` in a string is never a moment's own number\n  18 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
         },
         {
           "title": "Seconds where a moment goes",

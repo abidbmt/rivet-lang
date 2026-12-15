@@ -9,14 +9,7 @@ use rivet.time.{clock, clock_to, clock_since}
 
 client fn mine() -> Row? {
     let me = Players.LocalPlayer?.Name ?? return nil
-
-    for row in board {
-        if row.name == me {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == me)
 }
 
 client fn round_text() -> string {
