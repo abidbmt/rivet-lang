@@ -730,6 +730,9 @@ fn write_with(
         "rivet_template",
         "rivet_animator",
         "rivet_held",
+        "rivet_voices",
+        "rivet_sound_play",
+        "rivet_sound_stop",
         "rivet_animate",
         "rivet_animates",
         "rivet_moving",
@@ -867,6 +870,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
         debug: tests
@@ -3223,6 +3227,10 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// This side reads an asset struct's sound, so `Play` and `Stop` on a
+    /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
+    /// (`runtime::VOICES`).
+    voices: bool,
     /// Writing the client with its stories (`write_stories`): no remote is
     /// heard, since no server sends.
     story: bool,
@@ -3471,6 +3479,14 @@ impl Writer<'_> {
             return;
         }
         self.lines(crate::runtime::ASSETS);
+        let sound = crate::roblox::api().class("Sound").map(|c| c as u32);
+        self.voices = used.iter().any(|&e| {
+            matches!(self.p.expr(e).kind, TExprKind::AssetOf(..))
+                && self.p.types.class_of(self.p.expr(e).ty) == sound
+        });
+        if self.voices {
+            self.lines(crate::runtime::VOICES);
+        }
         if used.iter().any(|&e| {
             matches!(
                 self.p.expr(e).kind,
@@ -9293,6 +9309,20 @@ impl Writer<'_> {
                 if let Some(twin) = self.vector_twin(*o, name) {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
+                if self.voices
+                    && args.is_empty()
+                    && (name == "Play" || name == "Stop")
+                    && self.p.types.class_of(self.p.expr(*o).ty)
+                        == crate::roblox::api().class("Sound").map(|c| c as u32)
+                {
+                    let s = it.next().unwrap().text;
+                    let f = if name == "Play" {
+                        "rivet_sound_play"
+                    } else {
+                        "rivet_sound_stop"
+                    };
+                    return Val::atom(format!("{f}({s})"));
                 }
                 let stand_in =
                     matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");

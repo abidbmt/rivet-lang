@@ -89,6 +89,7 @@ local function rivet_animator(x: Instance, ...): Animator
 end
 
 local rivet_held = setmetatable({}, { __mode = "k" })
+local rivet_voices = setmetatable({}, { __mode = "k" })
 
 local function rivet_asset(item: any, x: Instance, ...): any
 	local held = rivet_held[x]
@@ -114,12 +115,47 @@ local function rivet_asset(item: any, x: Instance, ...): any
 		else
 			v = rivet_template(item):Clone()
 			v.Parent = x
+			rivet_voices[v] = {}
 		end
 
 		held[item] = v
 	end
 
 	return v
+end
+
+local function rivet_play(s: Sound)
+	local copies = rivet_voices[s]
+
+	if copies == nil or not s.IsPlaying or s.Looped then
+		s:Play()
+		return
+	end
+
+	local copy = s:Clone()
+	copy.TimePosition = 0
+	copy.Parent = s.Parent
+	copies[copy] = true
+
+	copy.Ended:Once(function()
+		copies[copy] = nil
+		copy:Destroy()
+	end)
+
+	copy:Play()
+end
+
+local function rivet_stop(s: Sound)
+	s:Stop()
+	local copies = rivet_voices[s]
+
+	if copies ~= nil then
+		for copy in copies do
+			copy:Destroy()
+		end
+
+		table.clear(copies)
+	end
 end
 
 local asset_Axe = {
@@ -185,7 +221,7 @@ end
 
 local function chop(body)
 	rivet_asset(asset_Axe.chop, body):Play()
-	rivet_asset(asset_Axe.thunk, body):Play()
+	rivet_play(rivet_asset(asset_Axe.thunk, body))
 end
 
 return nil

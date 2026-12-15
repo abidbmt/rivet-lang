@@ -104,14 +104,20 @@ if "script.Parent.Packages" in luau:
     luau = luau.replace("script.Parent.Packages", "PACKAGES")
 # The client's part, when a check runs it too, with its saved struct passed
 # to `expose_client`.
+# Each part ends with its ModuleScript's `return`: `nil`, or the table of what
+# Luau that requires the game may use.
+def body(part):
+    return part[: part.rindex("\nreturn ")]
+
+
 marker = "-- ---- each player's client ----\n"
 client = ""
 if marker in luau:
-    client = luau[luau.index(marker) + len(marker):]
-    client = client[: client.index("\nreturn nil\n")]
+    client = body(luau[luau.index(marker) + len(marker):])
     client += f"\nexpose_client({saved})"
-# The server's part, up to the line a ModuleScript ends with.
-luau = luau[: luau.index("\nreturn nil\n")]
+    luau = luau[: luau.index(marker)]
+# The server's part.
+luau = body(luau)
 
 
 def wire(part, pack, unpack):
