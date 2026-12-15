@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 256 20 257 21 263 22 264 23 265 25 268 26 271 29 284 30 287 33 288 34 294 35 295 34 297 38 298 39 300 41 301 42 302 43 307 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 276 20 277 21 283 22 284 23 285 25 288 26 291 29 304 30 307 33 308 34 314 35 315 34 317 38 318 39 320 41 321 42 322 43 327 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -253,6 +253,26 @@ local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animat
 local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
 local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
+local function rivet_is_Body(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("Model") then
+		return nil, nil, nil
+	end
+
+	local c1 = x:FindFirstChild("Humanoid")
+
+	if c1 == nil or not c1:IsA("Humanoid") then
+		return nil, nil, nil
+	end
+
+	local c2 = x:FindFirstChild("HumanoidRootPart")
+
+	if c2 == nil or not c2:IsA("BasePart") then
+		return nil, nil, nil
+	end
+
+	return x, c1, c2
+end
+
 local function open(found)
 	local chest = rivet_as_kids(found, rivet_kids_Chest)
 
@@ -285,13 +305,13 @@ local function open(found)
 end
 
 local function near(player, at: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Body, false)
+	local body, _1, _2 = rivet_is_Body(player.Character, false)
 
 	if body == nil then
 		return false
 	end
 
-	return rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) < 10
+	return _1.Health > 0 and vector.magnitude(_2.Position - at) < 10
 end
 
 workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:38", @native function(child)

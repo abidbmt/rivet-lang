@@ -387,4 +387,20 @@ say("GetServerTimeNow never goes back", not back)
 local c = workspace:GetServerTimeNow()
 say("GetServerTimeNow moves under a millisecond", workspace:GetServerTimeNow() - c < 0.001)
 
+-- A part's speed: an anchored part keeps the speed a game gives it, as a
+-- conveyor's does, and moving it by code changes nothing of it.
+local moving = Instance.new("Part")
+say("Part.AssemblyLinearVelocity", moving.AssemblyLinearVelocity)
+moving.AssemblyLinearVelocity = Vector3.new(3, 0, 4)
+say("AssemblyLinearVelocity set out of the world", moving.AssemblyLinearVelocity)
+moving.Anchored = true
+moving.AssemblyLinearVelocity = Vector3.zero
+moving.Parent = workspace
+say("AssemblyLinearVelocity anchored", moving.AssemblyLinearVelocity)
+moving.AssemblyLinearVelocity = Vector3.new(1200, 0, 0)
+say("AssemblyLinearVelocity anchored, set", moving.AssemblyLinearVelocity)
+moving.CFrame = CFrame.new(20, 500, 0)
+say("AssemblyLinearVelocity after a move by code", moving.AssemblyLinearVelocity)
+moving:Destroy()
+
 print(table.concat(out, "\n"))
