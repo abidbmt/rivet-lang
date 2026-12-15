@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 606 82 607 83 609 85 610 86 613 89 614 86 616 92 618 93 619 94 625 96 629 97 641 96 643 100 644 101 648 102 661 101 662 105 663 108 669 109 676 0", {"tags.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 667 82 668 83 670 85 671 86 674 89 675 86 677 92 679 93 680 94 686 96 690 97 702 96 704 100 705 101 709 102 722 101 723 105 724 108 730 109 737 0", {"tags.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -146,6 +157,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -666,7 +727,7 @@ do
 				return
 			end
 
-			print(rock.Name .. " runs on to " .. vein.Name)
+			rivet_logs:Output("{rock.Name} runs on to {vein.Name}", { ["rock.Name"] = rock.Name, ["vein.Name"] = vein.Name })
 		end))
 	end
 

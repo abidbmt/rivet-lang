@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 359 21 360 22 365 23 366 22 368 26 369 27 371 29 372 30 373 31 374 32 378 37 379 38 380 39 383 42 384 39 386 46 387 47 388 49 391 50 394 53 397 54 400 57 401 58 407 59 408 60 412 63 413 64 416 67 417 68 420 71 421 72 427 73 428 74 429 75 432 78 433 79 436 78 447 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 420 21 421 22 426 23 427 22 429 26 430 27 432 29 433 30 434 31 435 32 439 37 440 38 441 39 444 42 445 39 447 46 448 47 449 49 452 50 455 53 458 54 461 57 462 58 468 59 469 60 473 63 474 64 477 67 478 68 481 71 482 72 488 73 489 74 490 75 493 78 494 79 497 78 508 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -162,6 +162,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -180,7 +183,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -237,6 +248,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_tags = game:GetService("CollectionService")
@@ -388,7 +449,7 @@ local function link(rock, next)
 	local vein = rivet_Rock_vein(rock)
 
 	if vein ~= nil then
-		print(rock.Name .. " runs on to " .. vein.Name)
+		rivet_logs:Output("{rock.Name} runs on to {vein.Name}", { ["rock.Name"] = rock.Name, ["vein.Name"] = vein.Name })
 	end
 
 	local _1 = workspace:FindFirstChild("Cart")

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 484 5 486 7 487 8 488 9 491 12 492 13 495 16 496 17 497 18 498 19 502 23 504 25 505 26 507 28 508 29 512 33 513 34 514 35 517 38 518 39 519 40 520 41 522 43 523 44 524 45 525 46 526 47 529 50 530 51 531 52 533 57 534 58 535 59 538 62 541 65 542 66 545 69 546 70 547 71 548 81 550 83 551 84 554 87 555 88 556 89 557 90 560 93 561 0", {"events.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 545 5 547 7 548 8 549 9 552 12 553 13 556 16 557 17 558 18 559 19 563 23 565 25 566 26 568 28 569 29 573 33 574 34 575 35 578 38 579 39 580 40 581 41 583 43 584 44 585 45 586 46 587 47 590 50 591 51 592 52 594 57 595 58 596 59 599 62 602 65 603 66 606 69 607 70 608 71 609 81 611 83 612 84 615 87 616 88 617 89 618 90 621 93 622 0", {"events.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -93,6 +93,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -111,7 +114,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -147,6 +158,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -485,16 +546,16 @@ local total: number = 0
 
 rivet_event_on(scored, "`on` at events.rivet:7", function(name: string, points: number)
 	total += points
-	print(`first: {name} +{points}, {total} in all`)
+	rivet_logs:Output("first: {name} +{points}, {total} in all", { name = name, points = points, total = total })
 end)
 
 rivet_event_on(scored, "`on` at events.rivet:12", function(name: string)
-	print("second: " .. name)
+	rivet_logs:Output("second: {name}", { name = name })
 end)
 
 local function listen_once(life)
 	rivet_event_on(scored, "`on` at events.rivet:17", function(name: string)
-		print("once: " .. name)
+		rivet_logs:Output("once: {name}", { name = name })
 		rivet_life_end(life)
 	end, life)
 end
@@ -521,7 +582,7 @@ print("the ring went on at once")
 
 task.spawn(rivet_thread("`spawn` at events.rivet:43", function()
 	local name: string, points: number = rivet_wait_event(scored)
-	print(`waited for {name}, {points}`)
+	rivet_logs:Output("waited for {name}, {points}", { name = name, points = points })
 	rivet_wait_event(rang)
 	print("waited for a ring")
 end))
@@ -535,11 +596,11 @@ rivet_event_on(fell, "`on` at events.rivet:57", function(height: number)
 		error(`too high: {height}`)
 	end
 
-	print(`fell {height}`)
+	rivet_logs:Output("fell {height}", { height = height })
 end)
 
 rivet_event_on(fell, "`on` at events.rivet:65", function(height: number)
-	print(`still heard: {height}`)
+	rivet_logs:Output("still heard: {height}", { height = height })
 end)
 
 rivet_fire(fell, 3)
@@ -554,7 +615,7 @@ end)
 local function bring()
 	local before: number = hive.nectar
 	rivet_fire(brought, 5)
-	print(`the hive went from {before} to {hive.nectar}`)
+	rivet_logs:Output("the hive went from {before} to {hive.nectar}", { before = before, ["hive.nectar"] = hive.nectar })
 end
 
 bring()

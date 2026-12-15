@@ -2,6 +2,56 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
+end
+
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
@@ -18,10 +68,14 @@ local function rivet_sub_list(list: { any }, a: number, b: number): { any }
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end
 
-local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local rivet_rich
 
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end
 
 local function rivet_tuple(n: number, ...): { any }?
@@ -868,7 +922,7 @@ end
 local lines: {any} = {{"Eggs", 1}, {"Eggs", 3}, {"Eggs", 22}, {"Eggs", 25}, {"Eggs", 1000000}, {"Place", 2, "<Bo>"}, {"Coins", 12345}, {"Winners", {"Ana", "Bo", "Cy"}}, {"Hatched", "Ana & Bo"}}
 
 for _, language: number in {13, 40, 32, 25, 17} do
-	print(rivet_show_Language(language))
+	rivet_logs:Output("{language}", { language = rivet_show_Language(language) })
 
 	for _, line: {any} in lines do
 		print(Say_text(line, language))
@@ -876,7 +930,7 @@ for _, language: number in {13, 40, 32, 25, 17} do
 end
 
 for _, locale: string in {"en-us", "es-mx", "ES", "pt-br", "zh-tw", "zh-hans-cn", "no", "tl", "xx"} do
-	print(locale .. " reads " .. rivet_show_Language(language_of_locale(locale) or 13))
+	rivet_logs:Output("{locale} reads {language_of_locale(locale) ?? .English}", { locale = locale, ["language_of_locale(locale) ?? .English"] = rivet_show_Language(language_of_locale(locale) or 13) })
 end
 
 return {

@@ -2045,14 +2045,39 @@ remove_tag = function(i, tag: string)
 		tag_removed[tag].fire(i)
 	end
 end
--- A structured warning, written with its values filled in, as Roblox's
--- Output and server logs show it.
+-- A structured line, written with its values filled in, as Roblox's Output
+-- and server logs show it: `{{` and `}}` are a brace, `{key}` its value, any
+-- text as the key, and a key without a value stays as written.
+local function fill_template(template: string, context: { [string]: any }?): string
+	local out, at = {}, 1
+	while true do
+		local brace = string.find(template, "[{}]", at)
+		if brace == nil then
+			table.insert(out, string.sub(template, at))
+			return table.concat(out)
+		end
+		table.insert(out, string.sub(template, at, brace - 1))
+		local c = string.sub(template, brace, brace)
+		local close = string.find(template, "}", brace + 1, true)
+		if string.sub(template, brace + 1, brace + 1) == c then
+			table.insert(out, c)
+			at = brace + 2
+		elseif c == "{" and close ~= nil then
+			local v = context and context[string.sub(template, brace + 1, close - 1)]
+			table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+			at = close + 1
+		else
+			table.insert(out, c)
+			at = brace + 1
+		end
+	end
+end
 class_methods.LogService = {
+	Output = function(_, template: string, context: { [string]: any }?)
+		print(fill_template(template, context))
+	end,
 	Warn = function(_, template: string, context: { [string]: any }?)
-		print("[warning] " .. string.gsub(template, "{([%w_]+)}", function(k)
-			local v = context and context[k]
-			return if v == nil then nil else tostring(v)
-		end))
+		print("[warning] " .. fill_template(template, context))
 	end,
 }
 class_methods.CollectionService = {

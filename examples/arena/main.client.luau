@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1163 179 1169 162 1179 1 1180 2 1182 4 1183 5 1185 6 1186 7 1188 9 1189 10 1190 11 1196 4 1198 472 1199 473 1205 474 1207 475 1215 474 1217 488 1231 478 1233 479 1234 480 1240 482 1245 483 1247 484 1248 485 1249 486 1250 487 1251 488 1265 483 1268 491 1270 492 1271 493 1272 494 1273 495 1274 496 1275 497 1276 491 1279 498 1288 491 1292 482 1298 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1174 179 1180 162 1190 1 1191 2 1193 4 1194 5 1196 6 1197 7 1199 9 1200 10 1201 11 1207 4 1209 472 1210 473 1216 474 1218 475 1226 474 1228 488 1242 478 1244 479 1245 480 1251 482 1256 483 1258 484 1259 485 1260 486 1261 487 1262 488 1276 483 1279 491 1281 492 1282 493 1283 494 1284 495 1285 496 1286 497 1287 491 1290 498 1299 491 1303 482 1309 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

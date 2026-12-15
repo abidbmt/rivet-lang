@@ -1,5 +1,6 @@
 //! `rivet publish`: a project built into a place on Roblox, through Open
-//! Cloud, and `rivet errors`: that place's live errors, named by Rivet line.
+//! Cloud, `rivet errors`: that place's live errors, named by Rivet line, and
+//! `rivet logs`: its live prints and warnings, grouped.
 //!
 //! Publishing starts from the place as it is on Roblox, downloaded, so the
 //! owner's world and settings stay and only Rivet's folders change, as with
@@ -10,7 +11,8 @@
 //! by the Rivet lines it was built from, whatever was built since.
 //!
 //! Errors come from the game server logs of each version published from here,
-//! and from the client logs of each play session on those servers.
+//! and from the client logs of each play session on those servers; `rivet
+//! logs` reads every other line there, each kind once by its template.
 //!
 //! References, read 2026-12-14:
 //! <https://create.roblox.com/docs/cloud/guides/usage-place-publishing>
@@ -168,10 +170,16 @@ pub fn publish(
         ));
     }
 
-    // The line maps this version was built with.
+    // The line maps this version was built with, and its Luau, where
+    // `rivet logs` finds each line's template.
     let record = record_dir(&build, place, version);
     std::fs::create_dir_all(&record).map_err(|e| format!("{}: {e}", record.display()))?;
-    for map in ["main.luau.map", "client.luau.map"] {
+    for map in [
+        "main.luau.map",
+        "client.luau.map",
+        "main.luau",
+        "client.luau",
+    ] {
         let from = build.join("luau").join(map);
         if from.exists() {
             std::fs::copy(&from, record.join(map))
@@ -378,64 +386,18 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
             }
         };
 
-        // Every server that ran this version, and its logs.
-        let servers = pages(
-            &format!(
-                "/server-management/v1/universes/{universe}/places/{place}/versions/{version}/game-servers"
-            ),
-            "gameServers",
-        )?;
-        for s in &servers {
-            let Some(job) = s.get_str("jobId") else {
-                continue;
-            };
-            let log = pages(
-                &format!(
-                    "/server-management/v1/universes/{universe}/places/{place}/versions/{version}/game-servers/{job}/logs"
-                ),
-                "gameServerLogs",
-            )?;
-            add(&log, "server");
-        }
-        // Every play session on this version, and its client's logs.
-        let sessions = cloud::call(
-            "POST",
-            &format!(
-                "/universe-session-metadata-service/v1/universes/{universe}/play-sessions/query"
-            ),
-            &Body::Json(format!(
-                "{{\"placeIds\":[{place}],\"placeVersions\":[{version}]}}"
-            )),
-            "universe:read",
-        )?;
-        let sessions = match sessions.get("playSessions") {
-            Some(Json::Arr(list)) => list.clone(),
-            _ => Vec::new(),
-        };
-        for s in &sessions {
-            let (Some(job), Some(id)) = (s.get_str("jobId"), s.get_str("playSessionId")) else {
-                continue;
-            };
-            let log = pages(
-                &format!(
-                    "/server-management/v1/universes/{universe}/places/{place}/game-servers/{job}/client-sessions/{id}/logs"
-                ),
-                "clientLogs",
-            )?;
-            add(&log, "client");
+        let (servers, sessions, logs) = read_logs(place, version, universe)?;
+        for (log, side) in &logs {
+            add(log, side);
         }
         let count: u64 = seen.iter().map(|s| s.times).sum();
         report.push_str(&format!(
             "place {place}, version {version}: {} on {} {}, {} {}\n",
             plural(count, "error"),
-            servers.len(),
-            if servers.len() == 1 {
-                "server"
-            } else {
-                "servers"
-            },
-            sessions.len(),
-            if sessions.len() == 1 {
+            servers,
+            if servers == 1 { "server" } else { "servers" },
+            sessions,
+            if sessions == 1 {
                 "play session"
             } else {
                 "play sessions"
@@ -459,6 +421,305 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         report.push('\n');
     }
     Ok(report)
+}
+
+/// One kind of line, by its template: as many times as it was written.
+struct Line {
+    side: &'static str,
+    severity: u8,
+    /// Its template, or its text when it was written as plain text.
+    template: String,
+    times: u64,
+    /// Lines Roblox left out as repeats of it, counted in `times`.
+    skipped: u64,
+    last: String,
+    /// The values of the latest, in the template's order.
+    values: Vec<(String, String)>,
+}
+
+/// Reads the live lines of every version published from the project, each
+/// kind once by its template, with the Rivet line that writes it. A stop
+/// is left to `rivet errors`.
+pub fn logs(dir: &Path, versions: usize) -> Result<String, String> {
+    let build = dir.join("build");
+    let records = records(&build);
+    if records.is_empty() {
+        return Err(format!(
+            "nothing was published from {}: `rivet publish {} <place id>` first",
+            dir.display(),
+            dir.display()
+        ));
+    }
+    let mut report = String::new();
+    for (place, version, universe, folder) in records.into_iter().take(versions) {
+        let server = read_map(&folder.join("main.luau.map"));
+        let client = read_map(&folder.join("client.luau.map"));
+        let built = [
+            (
+                "server",
+                std::fs::read_to_string(folder.join("main.luau")).ok(),
+                server.as_ref(),
+            ),
+            (
+                "client",
+                std::fs::read_to_string(folder.join("client.luau")).ok(),
+                client.as_ref(),
+            ),
+        ];
+        let (servers, sessions, logs) = read_logs(place, version, universe)?;
+        let mut lines: Vec<Line> = Vec::new();
+        let (mut stops, mut limited) = (0u64, 0u64);
+        for (log, side) in &logs {
+            for entry in log {
+                limited += cloud::number(entry.get("rateLimitedCount")).unwrap_or(0);
+                let severity = severity(entry);
+                let message = entry.get_str("message").unwrap_or("");
+                let template = entry
+                    .get_str("messageTemplate")
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or(message);
+                // A stop is an error and the warning just before it.
+                if severity == 3 || template == "{stop}\n{more}" {
+                    if severity == 3 {
+                        stops += 1;
+                    }
+                    continue;
+                }
+                let template = translate(template, server.as_ref(), client.as_ref());
+                let context = entry.get_str("context").and_then(|c| Json::parse(c).ok());
+                let values = keys(&template)
+                    .into_iter()
+                    .filter_map(|k| {
+                        let v = context.as_ref()?.get(&k)?;
+                        Some((k, shown(v)))
+                    })
+                    .collect();
+                let when = entry
+                    .get_str("messageTimestampMs")
+                    .unwrap_or("")
+                    .to_string();
+                let skipped = cloud::number(entry.get("skippedCount")).unwrap_or(0);
+                match lines
+                    .iter_mut()
+                    .find(|l| l.side == *side && l.severity == severity && l.template == template)
+                {
+                    Some(l) => {
+                        l.times += 1 + skipped;
+                        l.skipped += skipped;
+                        if when >= l.last {
+                            l.last = when;
+                            l.values = values;
+                        }
+                    }
+                    None => lines.push(Line {
+                        side,
+                        severity,
+                        template,
+                        times: 1 + skipped,
+                        skipped,
+                        last: when,
+                        values,
+                    }),
+                }
+            }
+        }
+        let count: u64 = lines.iter().map(|l| l.times).sum();
+        report.push_str(&format!(
+            "place {place}, version {version}: {} on {} {}, {} {}",
+            plural(count, "line"),
+            servers,
+            if servers == 1 { "server" } else { "servers" },
+            sessions,
+            if sessions == 1 {
+                "play session"
+            } else {
+                "play sessions"
+            },
+        ));
+        if stops > 0 {
+            report.push_str(&format!(", and {} (`rivet errors`)", plural(stops, "stop")));
+        }
+        report.push('\n');
+        if limited > 0 {
+            report.push_str(&format!(
+                "Roblox dropped {limited} more {} over its rate limit\n",
+                if limited == 1 { "line" } else { "lines" }
+            ));
+        }
+        lines.sort_by(|a, b| b.times.cmp(&a.times).then_with(|| b.last.cmp(&a.last)));
+        let width = lines
+            .iter()
+            .map(|l| l.times.to_string().len())
+            .max()
+            .unwrap_or(1);
+        for l in lines {
+            let kind = match l.severity {
+                0 => "print",
+                1 => "info",
+                _ => "warning",
+            };
+            let mut first = l.template.lines();
+            report.push_str(&format!(
+                "\n{kind:<7}  {:>width$}  {}\n",
+                l.times,
+                first.next().unwrap_or("")
+            ));
+            let pad = " ".repeat(9 + width + 2);
+            for more in first {
+                report.push_str(&format!("{pad}{more}\n"));
+            }
+            let from =
+                built
+                    .iter()
+                    .find(|(side, _, _)| *side == l.side)
+                    .and_then(|(_, luau, map)| {
+                        written_at(luau.as_deref()?, (*map)?, &l.template, l.severity)
+                    });
+            let mut said = match from {
+                Some(at) => format!("{at}, on the {}", l.side),
+                None => format!("on the {}", l.side),
+            };
+            said.push_str(&format!(", last at {}", l.last));
+            if l.skipped > 0 {
+                said.push_str(&format!(", {} skipped by Roblox as repeats", l.skipped));
+            }
+            report.push_str(&format!("{pad}{said}\n"));
+            if !l.values.is_empty() {
+                let values: Vec<String> =
+                    l.values.iter().map(|(k, v)| format!("{k} = {v}")).collect();
+                report.push_str(&format!("{pad}{}\n", values.join(", ")));
+            }
+        }
+        report.push('\n');
+    }
+    Ok(report)
+}
+
+/// A line's severity as the logs give it: Enum.MessageType's number, 0 to
+/// 3, or its name.
+fn severity(entry: &Json) -> u8 {
+    match entry.get("severity") {
+        Some(Json::Num(n)) => n.parse().unwrap_or(0),
+        Some(Json::Str(s)) if s.contains("Error") => 3,
+        Some(Json::Str(s)) if s.contains("Warning") => 2,
+        Some(Json::Str(s)) if s.contains("Info") => 1,
+        Some(Json::Str(s)) => s.parse().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// The keys of a template, in order, each once: what is between `{` and
+/// `}`, where `{{` and `}}` are a brace.
+fn keys(template: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = template;
+    while let Some(at) = rest.find(['{', '}']) {
+        let c = &rest[at..at + 1];
+        let after = &rest[at + 1..];
+        if after.starts_with(c) {
+            rest = &after[1..];
+        } else if c == "{"
+            && let Some(close) = after.find('}')
+        {
+            let key = &after[..close];
+            if !out.iter().any(|k| k == key) {
+                out.push(key.to_string());
+            }
+            rest = &after[close + 1..];
+        } else {
+            rest = after;
+        }
+    }
+    out
+}
+
+/// A value of a line's context, as Rivet writes it: a string in quotes.
+fn shown(v: &Json) -> String {
+    match v {
+        Json::Str(s) => format!("{s:?}"),
+        Json::Num(n) => n.clone(),
+        Json::Bool(b) => b.to_string(),
+        Json::Null => "nil".into(),
+        other => other.to_string(),
+    }
+}
+
+/// The Rivet line that writes a template, found in the Luau a version was
+/// built with: `rivet_logs:Warn("...")` for a structured line, and
+/// `print("...")` or `warn("...")` for one of plain text.
+fn written_at(luau: &str, map: &LineMap, template: &str, severity: u8) -> Option<String> {
+    let quoted = crate::luau::quoted(template);
+    let calls = if severity == 2 {
+        [
+            format!("rivet_logs:Warn({quoted}, "),
+            format!("warn({quoted})"),
+        ]
+    } else {
+        [
+            format!("rivet_logs:Output({quoted}, "),
+            format!("print({quoted})"),
+        ]
+    };
+    let at = luau
+        .lines()
+        .position(|l| calls.iter().any(|c| l.contains(c.as_str())))?;
+    let line = map.rivet_line(at as u32 + 1)?;
+    (line != 0).then(|| map.place(line))
+}
+
+/// The logs of one published version: those of every server that ran it,
+/// and of every play session's client on it. Gives the count of servers and
+/// of play sessions, and each log with its side.
+#[allow(clippy::type_complexity)]
+fn read_logs(
+    place: u64,
+    version: u64,
+    universe: u64,
+) -> Result<(usize, usize, Vec<(Vec<Json>, &'static str)>), String> {
+    let mut out = Vec::new();
+    let servers = pages(
+        &format!(
+            "/server-management/v1/universes/{universe}/places/{place}/versions/{version}/game-servers"
+        ),
+        "gameServers",
+    )?;
+    for s in &servers {
+        let Some(job) = s.get_str("jobId") else {
+            continue;
+        };
+        let log = pages(
+            &format!(
+                "/server-management/v1/universes/{universe}/places/{place}/versions/{version}/game-servers/{job}/logs"
+            ),
+            "gameServerLogs",
+        )?;
+        out.push((log, "server"));
+    }
+    let sessions = cloud::call(
+        "POST",
+        &format!("/universe-session-metadata-service/v1/universes/{universe}/play-sessions/query"),
+        &Body::Json(format!(
+            "{{\"placeIds\":[{place}],\"placeVersions\":[{version}]}}"
+        )),
+        "universe:read",
+    )?;
+    let sessions = match sessions.get("playSessions") {
+        Some(Json::Arr(list)) => list.clone(),
+        _ => Vec::new(),
+    };
+    for s in &sessions {
+        let (Some(job), Some(id)) = (s.get_str("jobId"), s.get_str("playSessionId")) else {
+            continue;
+        };
+        let log = pages(
+            &format!(
+                "/server-management/v1/universes/{universe}/places/{place}/game-servers/{job}/client-sessions/{id}/logs"
+            ),
+            "clientLogs",
+        )?;
+        out.push((log, "client"));
+    }
+    Ok((servers.len(), sessions.len(), out))
 }
 
 /// A thread's stop on Roblox is two entries: a warning with all of it, its

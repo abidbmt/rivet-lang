@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 886 18 1072 19 1075 18 1078 22 1109 23 1112 22 1115 26 1116 28 1119 27 1131 46 1132 47 1133 46 1135 50 1184 51 1187 50 1190 60 1191 61 1194 0", {"wire.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 947 18 1133 19 1136 18 1139 22 1170 23 1173 22 1176 26 1177 28 1180 27 1192 46 1193 47 1194 46 1196 50 1245 51 1248 50 1251 60 1252 61 1255 0", {"wire.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -163,6 +163,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -181,7 +184,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -238,6 +249,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -1069,7 +1130,7 @@ local function every(player, rivet_b, rivet_x)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4], rivet_r[5] = rivet_r[1], player, rivet_stamp + 1, rivet_b, rivet_x
-	print(`every {i}`)
+	rivet_logs:Output("every {i}", { i = i })
 end
 
 remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", every, true, nil, 1))
@@ -1106,14 +1167,14 @@ local function aim(player, rivet_b)
 	local held = rivet_c1 == 1
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
-	print(`aim {at_X}`)
+	rivet_logs:Output("aim {at.X}", { ["at.X"] = at_X })
 end
 
 remote_aim.OnServerEvent:Connect(rivet_thread("remote `aim`", aim, true, nil, 2))
 rivet_said[2] = {"aim", rivet_unpack.aim, {"Small", "Big"}, "v", "v"}
 
 local function long(player, text: string)
-	print(`long {string.len(text)}`)
+	rivet_logs:Output("long {string.len(text)}", { ["string.len(text)"] = string.len(text) })
 end
 
 remote_long.OnServerEvent:Connect(rivet_thread("remote `long`", function(player, text)
@@ -1181,7 +1242,7 @@ local function cells(player, rivet_b)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, rivet_b
-	print(`cells {#list}`)
+	rivet_logs:Output("cells {list.len()}", { ["list.len()"] = #list })
 end
 
 remote_cells.OnServerEvent:Connect(rivet_thread("remote `cells`", cells, true, nil, 4))

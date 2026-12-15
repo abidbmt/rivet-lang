@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 733 286 740 148 741 149 742 148 744 263 745 265 746 266 747 267 748 268 749 269 751 271 752 272 754 273 755 274 757 276 758 277 759 278 765 271 767 662 769 663 770 664 776 666 781 667 784 668 789 669 790 670 791 671 793 672 802 673 803 674 804 675 805 676 806 667 809 679 812 680 817 681 818 682 819 683 820 684 821 685 822 686 823 687 824 679 827 690 829 691 830 692 831 693 832 694 833 695 834 696 835 697 836 698 837 690 840 701 844 702 850 703 855 704 856 705 857 706 858 707 859 708 860 709 862 710 863 711 870 701 873 666 879 0", {"rules.rivet", 0, "look.rivet", 258, "rivet/note.rivet", 267, "keeper.rivet", 281, "garden.rivet", 329, "rivet/hits.rivet", 488, "gardener.rivet", 549, "screen.rivet", 656, "main.rivet", 714}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 744 286 751 148 752 149 753 148 755 263 756 265 757 266 758 267 759 268 760 269 762 271 763 272 765 273 766 274 768 276 769 277 770 278 776 271 778 662 780 663 781 664 787 666 792 667 795 668 800 669 801 670 802 671 804 672 813 673 814 674 815 675 816 676 817 667 820 679 823 680 828 681 829 682 830 683 831 684 832 685 833 686 834 687 835 679 838 690 840 691 841 692 842 693 843 694 844 695 845 696 846 697 847 698 848 690 851 701 855 702 861 703 866 704 867 705 868 706 869 707 870 708 871 709 873 710 874 711 881 701 884 666 890 0", {"rules.rivet", 0, "look.rivet", 258, "rivet/note.rivet", 267, "keeper.rivet", 281, "garden.rivet", 329, "rivet/hits.rivet", 488, "gardener.rivet", 549, "screen.rivet", 656, "main.rivet", 714}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

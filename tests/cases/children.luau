@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 276 20 277 21 283 22 284 23 285 25 288 26 291 29 304 30 307 33 308 34 314 35 315 34 317 38 318 39 320 41 321 42 322 43 327 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 287 20 288 21 294 22 295 23 296 25 299 26 302 29 315 30 318 33 319 34 325 35 326 34 328 38 329 39 331 41 332 42 333 43 338 0", {"children.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

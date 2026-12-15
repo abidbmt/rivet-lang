@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 288 7 289 8 291 10 292 11 299 12 312 13 316 17 317 18 319 19 320 20 321 21 322 22 323 19 324 25 325 26 326 27 327 28 328 29 330 30 331 31 339 25 340 34 345 35 346 18 347 38 350 41 351 42 353 43 357 44 359 45 362 44 363 43 364 49 365 42 366 52 367 53 368 52 370 56 373 57 376 56 377 60 378 71 379 72 380 73 381 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 349 7 350 8 352 10 353 11 360 12 373 13 377 17 378 18 380 19 381 20 382 21 383 22 384 19 385 25 386 26 387 27 388 28 389 29 391 30 392 31 400 25 401 34 406 35 407 18 408 38 411 41 412 42 414 43 418 44 420 45 423 44 424 43 425 49 426 42 427 52 428 53 429 52 431 56 434 57 437 56 438 60 439 71 440 72 441 73 442 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -145,6 +156,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -363,7 +424,7 @@ local function build_boat(name: string)
 	hull.Parent = boat
 	boat.PrimaryPart = hull
 	boat.Parent = workspace
-	print(`{boat.Name}'s hull holds {#hull:GetChildren()}, its label says {label.Text}`)
+	rivet_logs:Output("{boat.Name}'s hull holds {hull.GetChildren().len()}, its label says {label.Text}", { ["boat.Name"] = boat.Name, ["hull.GetChildren().len()"] = #hull:GetChildren(), ["label.Text"] = label.Text })
 	return boat
 end
 
