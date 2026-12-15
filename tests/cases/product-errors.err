@@ -17,7 +17,7 @@ product-errors.rivet:22:25: error[product]: a product's price is a whole number 
 product-errors.rivet:27:1: error[product]: `@product` goes before a `server remote fn`
   27 | @product("Plain", robux: 5)
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: a client's call opens Roblox's purchase prompt, and the server runs it once the player pays
+    help: a client's `.buy()` opens Roblox's purchase prompt, and the server runs it once the player pays
 product-errors.rivet:32:10: error[product]: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
   32 | @product(12)
      |          ^^
@@ -34,6 +34,14 @@ product-errors.rivet:47:28: error[product]: `@product` takes the name players se
   47 | @product("Wind", robux: 5, colour: "blue")
      |                            ^^^^^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:54:5: error[values]: this takes 0 values, and is given 1
+product-errors.rivet:54:5: error[product]: `waits` is a developer product: it runs once its player pays, so a call doesn't run it
   54 |     waits(1)
      |     ^^^^^^^^
+    help: `waits.buy()` opens Roblox's purchase prompt on a client
+product-errors.rivet:55:5: error[values]: `limited.buy()` takes no values
+  55 |     limited.buy(2)
+     |     ^^^^^^^^^^^^^^
+    help: the player who buys is the client's own, and the server is given their saved struct once they pay
+product-errors.rivet:56:11: error[product]: a developer product is bought, `waits.buy()`, which opens Roblox's purchase prompt
+  56 |     waits.pay()
+     |           ^^^

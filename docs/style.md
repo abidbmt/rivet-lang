@@ -391,7 +391,7 @@ for row in crates {
 
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
 ## Building the world
 
@@ -749,7 +749,7 @@ fn sling(player: Player) {
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`.
 
 ```rivet
 player struct Runner {
@@ -771,9 +771,23 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
+on Racer.added |player, racer| {
+    racer.coins += 5
+}
+
 @product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
+}
+
+client fn shop_button() -> TextButton {
+    let buy = TextButton(Text: "500 coins")
+
+    on buy.Activated {
+        coin_pack.buy()
+    }
+
+    buy
 }
 ```
 
@@ -983,6 +997,22 @@ ding.Play()
 ```
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
+
+A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
+
+```rivet
+asset struct Heavy: Moves {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+}
+
+fn carry(body: Character, log: Part) {
+    Heavy.animate(body) until log
+}
+```
 
 ## Screens
 

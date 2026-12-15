@@ -371,7 +371,7 @@ fn products_made_changed_and_taken_off_sale() {
                  server remote fn open_crate(player: Player, wallet: Wallet) {\n    wallet.coins += 1\n}\n",
             );
         }
-        text.push_str("\nclient {\n    coin_pack()\n}\n");
+        text.push_str("\nclient {\n    coin_pack.buy()\n}\n");
         std::fs::write(dir.join("main.rivet"), text).unwrap();
     };
     game(true);
