@@ -1,7 +1,8 @@
 use rules.{Fruit, BASKET, PIE, fruits, fruit_name, price, held, basket_count, pies_in, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
 use orchard.{Tree, Stall}
-use grower.{Grower, note}
+use grower.{Grower}
+use rivet.note.{note}
 use picking.{pick, sell}
 use trading.{offer, accept, decline, offered}
 
@@ -83,6 +84,11 @@ client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
     }
 
     button
+}
+
+client input struct Hands {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Reach")
+    reach: bool
 }
 
 client {
@@ -218,11 +224,7 @@ client {
 
     let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Hands.reach.Pressed {
         let target = mouse.Target ?? return
 
         if let tree = target as? Tree {

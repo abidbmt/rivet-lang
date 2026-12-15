@@ -1,6 +1,7 @@
 use rules.{fishes, Fish, MAX_ROD, fish_name, bucket_size, rod_price, title, best, count}
 use look.{PANEL, LIGHT, GOLD, GREY, fish_color, short}
-use angler.{Angler, buy_rod, note}
+use angler.{Angler, buy_rod}
+use rivet.note.{note}
 use market.{sell}
 use fishing.{cast}
 
@@ -39,6 +40,11 @@ client fn rod_text() -> string {
 client fn rod_ready() -> bool {
     let rod = Angler.mine.rod
     rod < MAX_ROD and Angler.mine.coins >= rod_price(rod + 1)
+}
+
+client input struct Fishing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+    cast: bool
 }
 
 client {
@@ -158,13 +164,7 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
-
-        if input.UserInputType == .MouseButton1 or input.KeyCode == .E {
-            cast(mouse.Hit.Position)
-        }
+    on Fishing.cast.Pressed {
+        cast(mouse.Hit.Position)
     }
 }

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 746 140 754 65 755 66 756 65 758 79 759 80 760 79 762 146 763 147 765 149 766 150 768 151 769 152 771 154 772 155 773 156 779 149 781 162 782 163 802 164 803 165 804 166 805 167 808 162 809 217 810 220 811 221 812 368 814 370 815 371 819 370 821 622 823 623 824 624 830 626 835 627 838 628 843 629 844 630 845 631 846 632 847 633 848 634 849 635 850 636 851 627 854 639 857 640 862 641 863 642 864 643 865 644 866 645 867 646 868 647 869 639 872 650 874 651 875 652 876 653 877 654 878 655 879 656 880 657 881 658 882 650 885 661 888 662 894 663 899 664 900 665 901 666 902 667 903 668 904 669 905 670 906 661 909 673 911 674 913 675 918 676 919 677 920 678 921 679 922 680 923 681 924 682 925 683 926 673 930 626 936 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 210, "meadow.rivet", 244, "sky.rivet", 337, "screen.rivet", 616, "main.rivet", 686}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 746 155 754 65 755 66 756 65 758 79 759 80 760 79 762 137 763 138 765 140 766 141 768 142 769 143 771 145 772 146 773 147 779 140 781 166 782 167 802 168 803 169 804 170 805 171 808 166 809 214 810 217 811 218 812 365 814 367 815 368 819 367 821 620 823 621 824 622 830 624 835 625 838 626 843 627 844 628 845 629 846 630 847 631 848 632 849 633 850 634 851 625 854 637 857 638 862 639 863 640 864 641 865 642 866 643 867 644 868 645 869 637 872 648 874 649 875 650 876 651 877 652 878 653 879 654 880 655 881 656 882 648 885 659 888 660 894 661 899 662 900 663 901 664 902 665 903 666 904 667 905 668 906 659 909 671 911 672 913 673 918 674 919 675 920 676 921 677 922 678 923 679 924 680 925 681 926 671 930 624 936 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -744,10 +744,10 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 end
 
 local Gatherer = rivet_mine("Gatherer", function()
-	return {carried = 0, banked = 0, most = 0}
+	return {banked = 0, carried = 0, most = 0}
 end, {
-	{"carried", "int", nil},
 	{"banked", "int", nil},
+	{"carried", "int", nil},
 	{"most", "int", nil},
 }, rivet_shows[3], rivet_shows[4])
 
@@ -768,7 +768,7 @@ local function tell(text: string)
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at gatherer.rivet:18", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -821,7 +821,7 @@ remote_shower_now.OnClientEvent:Connect(rivet_thread("remote `shower_now`", show
 do
 	local function _1()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:8")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:9")
 
 		if gui == nil then
 			return

@@ -1,19 +1,20 @@
 use look.{GOLD, EMBER, FROST, PANEL, GREEN, GREY, RED, LIGHT, short}
-use hero.{Hero, Power, powers, power_name, power_says, price, level, buy, note}
+use hero.{Hero, Power, powers, power_name, power_says, price, level, buy}
 use powers.{bolt, nova, nova_ready}
-use round.{Stage, Line, WAVES, view, board}
-use monsters.{HEART_MAX}
+use round.{Stage, Line, WAVES, round, board}
+use monsters.{HEART_MAX, heart, left}
+use rivet.note.{note}
 
 client var shop_open = false
 
 client fn round_text() -> string {
-    match view.stage {
+    match round.stage {
         Waiting => "Waiting for players"
-        Starting => "The round starts in {view.seconds}"
-        Fighting => "Wave {view.wave} of {WAVES}: {view.left} monsters"
-        Resting => "Wave {view.wave + 1} comes in {view.seconds}"
+        Starting => "The round starts in {round.seconds}"
+        Fighting => "Wave {round.wave} of {WAVES}: {left} monsters"
+        Resting => "Wave {round.wave + 1} comes in {round.seconds}"
         Won => "The heart held!"
-        Lost => "The heart fell on wave {view.wave}"
+        Lost => "The heart fell on wave {round.wave}"
     }
 }
 
@@ -81,6 +82,17 @@ client fn board_row(line: Line) -> TextLabel {
     )
 }
 
+client input struct Spells {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Bolt")
+    bolt: bool
+
+    @keys(.Q, .ButtonL1, touch: "Nova")
+    nova: bool
+
+    @keys(.B, .ButtonY, touch: "Shop")
+    shop: bool
+}
+
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
@@ -113,8 +125,8 @@ client {
                 UICorner(CornerRadius: UDim(0, 7))
 
                 Frame(
-                    Size: UDim2(view.heart / HEART_MAX, 0, 1, 0),
-                    BackgroundColor3: if view.heart * 4 > HEART_MAX { FROST } else { RED },
+                    Size: UDim2(heart / HEART_MAX, 0, 1, 0),
+                    BackgroundColor3: if heart * 4 > HEART_MAX { FROST } else { RED },
                 ) {
                     UICorner(CornerRadius: UDim(0, 7))
                 }
@@ -220,19 +232,15 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on mouse.Button1Down {
+    on Spells.bolt.Pressed {
         bolt(mouse.Hit.Position)
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Spells.nova.Pressed {
+        nova()
+    }
 
-        if input.KeyCode == .Q {
-            nova()
-        } else if input.KeyCode == .B {
-            shop_open = not shop_open
-        }
+    on Spells.shop.Pressed {
+        shop_open = not shop_open
     }
 }

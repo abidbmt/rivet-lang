@@ -1,0 +1,898 @@
+# Writing Rivet well
+
+Rivet has one form for each job a game does. This page lists, job by job, the form to write and the Luau habit it replaces. Every game, port, test and doc sample in this repository is written this way, and so is code shown to the owner. [language.md](../language.md) says what each form does; this page says which one to reach for.
+
+Two rules sit under all of it:
+
+- **When Rivet has a form for a job, use it,** not the Luau way written in Rivet. A form is checked by the compiler, made fast by it, and read the same in every game.
+- **Say what the code means.** A name that never changes is a `let`. A value that may be missing is `T?`, and the code says what happens when it is. A choice between a few things is an enum.
+
+`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
+
+## Names and layout
+
+`snake_case` for values, functions, fields and remotes. `PascalCase` for types, structs, enums and their cases, and for an Instance's `Name`. `UPPER_CASE` for a top-level `let` whose value is written out, a number or colour that tunes the game, with its unit in a comment when it has one.
+
+```rivet
+let SWING_REACH = 8         -- studs
+let SWING_COOLDOWN = 0.5    -- seconds
+
+struct Swing {
+    reach: number = SWING_REACH
+    ready_at: number = 0
+
+    fn ready(self, now: number) -> bool {
+        now >= self.ready_at
+    }
+
+    fn swung(self, now: number) {
+        self.ready_at = now + SWING_COOLDOWN
+    }
+}
+```
+
+A name Luau code outside Rivet calls, such as a port's functions a Luau game requires, keeps the name that code uses.
+
+A comment says why, or what a block is for, never what the next line says. Notes about the game's design go in its README or decisions.md, not at the top of a file.
+
+## Values
+
+`let` unless the name is set again; then `var`. A count, a score or an amount of money is an `int`; `//` divides ints and gives an int. A string with values in it is written with `{ }`, not joined with `+`. A name changed by itself is changed with `+=`.
+
+```rivet
+let coins = 125
+let crates = coins // 40
+var tally = 0
+tally += crates
+let summary = "{crates} crates for {coins} coins, {tally} so far"
+```
+
+```rivet,avoid
+let crates = math.floor(coins / 40)
+tally = tally + crates
+let summary = tostring(crates) + " crates for " + tostring(coins) + " coins"
+```
+
+`math.round`, `math.floor` and `math.ceil` turn a `number` into an `int` where the game needs a whole one.
+
+A type written out more than once, or one whose meaning its name says better, gets a name with `type`. Show a value with `print(value)` or `"{value}"`, whole, rather than field by field.
+
+```rivet
+type Standings = [string: int]
+
+let standings: Standings = ["Ana": 3, "Bo": 1]
+print(standings)
+```
+
+## Values that may be missing
+
+Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the block reads straight. Use `if let` when both cases do something. Read through a chain with `?.`. Give a default with `??`.
+
+```rivet
+fn heal_all(amount: number) {
+    for player in Players.GetPlayers() {
+        let character = player.Character ?? continue
+        let humanoid = character.Humanoid
+        humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+    }
+}
+
+fn speed_of(player: Player) -> number {
+    player.Character?.Humanoid.WalkSpeed ?? 16
+}
+```
+
+```rivet,avoid
+fn speed_of(player: Player) -> number {
+    if player.Character == nil {
+        return 16
+    }
+
+    player.Character!.Humanoid.WalkSpeed
+}
+```
+
+`!` says "this is never `nil`, and a stop names the line if it is": in a test, and for `Players.LocalPlayer` on a client. Never test for `nil` and then use `!`.
+
+The best of a list so far is an optional, compared through `?.` and `??`:
+
+```rivet
+struct Catch {
+    who: string
+    fish: int
+}
+
+fn top_catch(rows: [Catch]) -> Catch? {
+    var top: Catch? = nil
+
+    for row in rows {
+        if row.fish > (top?.fish ?? 0) {
+            top = row
+        }
+    }
+
+    top
+}
+```
+
+```rivet,avoid
+if row.fish > 0 and (top == nil or row.fish > top!.fish) {
+    top = row
+}
+```
+
+`while let` runs while a value is there:
+
+```rivet
+let waiting: [string] = ["Ana", "Bo"]
+
+fn next_in_line() -> string? {
+    if waiting.len() == 0 { nil } else { waiting.remove(1) }
+}
+
+while let name = next_in_line() {
+    print("{name} goes in")
+}
+```
+
+## Choices
+
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value.
+
+```rivet
+enum Weapon {
+    Blaster
+    Scatter
+    Lance
+}
+
+fn damage(weapon: Weapon, close: bool) -> int {
+    match weapon {
+        Blaster => 12
+        Scatter => if close { 30 } else { 8 }
+        Lance => 40
+    }
+}
+
+fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+    }
+}
+```
+
+```rivet,avoid
+fn damage(weapon: string, close: bool) -> int {
+    var hit = 0
+
+    if weapon == "Blaster" {
+        hit = 12
+    } else if weapon == "Scatter" {
+        if close {
+            hit = 30
+        } else {
+            hit = 8
+        }
+    } else if weapon == "Lance" {
+        hit = 40
+    }
+
+    hit
+}
+```
+
+A function that names each case, as `weapon_name` does, sits beside its enum until enums have methods of their own.
+
+## Functions
+
+Give a parameter a default instead of writing a second function, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method.
+
+```rivet
+fn burst(at: Vector3, color: Color3, size: number = 4, seconds: number = 0.15) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: color,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    after(seconds) {
+        part.Destroy()
+    }
+}
+
+burst(Vector3(0, 5, 0), Color3.fromRGB(255, 160, 40))
+burst(Vector3(0, 5, 0), Color3.fromRGB(80, 230, 120), size: 6)
+
+fn split_coins(coins: int, players: int) -> (int, int) {
+    (coins // players, coins % players)
+}
+
+let (each, kept) = split_coins(125, 3)
+
+struct Plot {
+    owner: string
+    crops: int = 0
+    size: int = 4
+
+    fn full(self) -> bool {
+        self.crops >= self.size * self.size
+    }
+}
+
+let plot = Plot(owner: "Ana")
+print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
+```
+
+## Lists, maps and sets
+
+A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+
+```rivet
+struct Score {
+    name: string
+    points: int
+}
+
+let scores = [Score(name: "Ana", points: 3), Score(name: "Bo", points: 9)]
+scores.retain(|s| s.points > 0)
+scores.sort(|a, b| a.points > b.points)
+let names: [string] = []
+
+for score in scores {
+    names.push("{score.name} {score.points}")
+}
+
+print(names.join(", "))
+let found: Set[string] = Set(["cave"])
+found.add("spring")
+print(found.has("cave"))
+```
+
+```rivet,avoid
+let found: [string: bool] = [:]
+found["spring"] = true
+print(found["cave"] ?? false)
+```
+
+Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
+
+```rivet
+struct Haul {
+    who: string
+    fish: int
+}
+
+let hauls = [Haul(who: "Ana", fish: 2), Haul(who: "Bo", fish: 5)]
+
+fn fish_caught_by(who: string) -> int {
+    hauls.find(|c| c.who == who)?.fish ?? 0
+}
+
+let fishers = hauls.map(|c| c.who)
+let landed_any = hauls.filter(|c| c.fish > 0)
+print(fishers.contains("Bo"))
+```
+
+```rivet,avoid
+fn fish_caught_by(who: string) -> int {
+    for c in hauls {
+        if c.who == who {
+            return c.fish
+        }
+    }
+
+    0
+}
+
+let fishers: [string] = []
+
+for c in hauls {
+    fishers.push(c.who)
+}
+```
+
+A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
+
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point.
+
+## Building the world
+
+An Instance is made with its properties, `Parent` last, and its children in a block after it: the whole tree goes into its parent at once. A function that makes a model gives it back.
+
+```rivet
+fn give_tool(name: string, color: Color3) {
+    Tool(Name: name, CanBeDropped: false, Parent: StarterPack) {
+        Part(
+            Name: "Handle",
+            Size: Vector3(0.6, 0.6, 2),
+            Color: color,
+            Material: .Neon,
+            CanCollide: false,
+            Massless: true,
+        )
+    }
+}
+
+give_tool("Sword", Color3.fromRGB(220, 220, 240))
+```
+
+```rivet,avoid
+fn give_tool(name: string, color: Color3) {
+    let tool = Tool(Name: name, CanBeDropped: false)
+    let handle = Part(Name: "Handle", Size: Vector3(0.6, 0.6, 2))
+    handle.Color = color
+    handle.Parent = tool
+    tool.Parent = StarterPack
+}
+```
+
+Keep what you make: a struct field or a `let` holds the Instance, so code never finds it again by name.
+
+## What an Instance holds
+
+A `type` with children names what a model holds; `as?` checks it once, and then `chest.Lid` reads the child. A player's character is a `Character`: `player.Character?.Humanoid`. Wait for what is still streaming in with `await`: `await x as? Chest`, `await chest.Glow`.
+
+```rivet
+type Crate = Model {
+    Lid: BasePart
+
+    Lamp: BasePart? {
+        Light: PointLight
+    }
+}
+
+fn open(crate: Crate) {
+    crate.Lid.Transparency = 1
+
+    if let lamp = crate.Lamp {
+        lamp.Light.Enabled = true
+    }
+}
+
+on workspace.ChildAdded |child| {
+    let crate = await child as? Crate ?? return
+    open(crate)
+}
+```
+
+```rivet,avoid
+on workspace.ChildAdded |child| {
+    let lid = child.WaitForChild("Lid") as? BasePart ?? return
+    lid.Transparency = 1
+    let lamp = child.FindFirstChild("Lamp")
+    let light = lamp?.FindFirstChild("Light") as? PointLight
+    light?.Enabled = true
+}
+```
+
+`FindFirstChild` with a name is for something the game neither made nor typed, such as the template's `Baseplate`.
+
+## Events and time
+
+`on` runs a block each time an event fires, `after(n)` once later, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
+
+```rivet
+on Players.PlayerAdded |player| {
+    print("{player.Name} joined")
+
+    after(30) {
+        print("{player.Name} has been here 30 seconds")
+    }
+}
+
+spawn {
+    loop {
+        await task.wait(60)
+        print("a minute passed")
+    }
+}
+```
+
+```rivet,avoid
+Players.PlayerAdded.Connect(|player| {
+    task.delay(30, || print("..."))
+})
+
+task.spawn(|| {
+    while true {
+        task.wait(60)
+    }
+})
+```
+
+Parts of a game tell each other what happened through the game's own events: `event fn`, with its values and no body, in one file the others `use`. Fire it by calling it, hear it with `on`, for a while with `until`, and wait for the next with `await`. Not a signal library, a `BindableEvent`, or a struct holding a list of functions.
+
+```rivet
+pub event fn delivered(player: Player, crates: int)
+
+on delivered |player, crates| {
+    print("{player.Name} delivered {crates}")
+}
+
+on Players.PlayerAdded |player| {
+    delivered(player, 2)
+}
+```
+
+```rivet,avoid
+let delivered = BindableEvent()
+
+on delivered.Event |who, crates| {
+    print("{who} delivered {crates}")
+}
+
+delivered.Fire(player, 2)
+```
+
+## Cleaning up
+
+What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
+
+```rivet
+fn run_match(seconds: int) {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+
+    defer {
+        arena.Destroy()
+    }
+
+    on RunService.Heartbeat until arena |dt| {
+        print(dt)
+    }
+
+    if Players.GetPlayers().len() < 2 {
+        return
+    }
+
+    await task.wait(seconds)
+}
+
+fn glow_while(part: BasePart, lit: Lifetime) {
+    let light = PointLight(Parent: part)
+
+    on RunService.Heartbeat until lit {
+        light.Brightness = 1 + math.sin(os.clock() * 4)
+    }
+
+    on lit.ended {
+        light.Destroy()
+    }
+}
+```
+
+```rivet,avoid
+fn run_match(seconds: int) {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+    var running = true
+
+    on RunService.Heartbeat |dt| {
+        if not running {
+            return
+        }
+    }
+
+    if Players.GetPlayers().len() < 2 {
+        running = false
+        arena.Destroy()
+        return
+    }
+
+    await task.wait(seconds)
+    running = false
+    arena.Destroy()
+}
+```
+
+## Players
+
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote.
+
+```rivet
+player struct Runner {
+    laps: int = 0
+    boost_at: number = 0
+}
+
+saved struct Racer {
+    @leaderboard
+    wins: int = 0
+
+    coins: int = 0
+}
+
+fn finish(player: Player) {
+    let runner = Runner.of(player) ?? return
+    let racer = Racer.of(player) ?? return
+    runner.laps += 1
+    racer.coins += 10
+}
+
+@product(3485522871)
+server remote fn coin_pack(player: Player, racer: Racer) {
+    racer.coins += 500
+}
+```
+
+```rivet,avoid
+let laps: [Player: int] = [:]
+
+on Players.PlayerRemoving |player| {
+    laps.remove(player)
+}
+
+on Players.PlayerAdded |player| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Wins", Value: 0)
+    }
+}
+```
+
+## Server and client
+
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
+
+```rivet
+enum Stage {
+    Waiting
+    Racing(left: int)
+    Over(winner: string?)
+}
+
+synced var stage = Stage.Waiting
+
+@limit(per_second: 4)
+server remote fn boost(player: Player) {
+    let runner = Runner.of(player) ?? return
+
+    if os.clock() < runner.boost_at {
+        return
+    }
+
+    runner.boost_at = os.clock() + 5
+    boosted(player, 5)
+}
+
+client var boost_ready = true
+
+client remote fn boosted(seconds: number) {
+    boost_ready = false
+
+    after(seconds) {
+        boost_ready = true
+    }
+}
+
+fn start_race() {
+    stage = .Racing(left: 90)
+}
+```
+
+```rivet,avoid
+client var stage = Stage.Waiting
+
+client remote fn show_stage(now: Stage) {
+    stage = now
+}
+
+fn start_race() {
+    show_stage.all(.Racing(left: 90))
+}
+```
+
+`rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
+
+## Tagged things
+
+A thing placed in Studio, or made by the game, that has fields of its own and is found again is a `tag struct`. Its fields are attributes every client can read.
+
+```rivet
+tag struct Pad: BasePart {
+    boost: number = 40
+    uses: int = 0
+}
+
+on Pad.added |pad| {
+    on pad.Touched until pad |hit| {
+        let character = hit.Parent as? Model ?? return
+        let root = character.PrimaryPart ?? return
+        root.AssemblyLinearVelocity += pad.CFrame.LookVector * pad.boost
+        pad.uses += 1
+    }
+}
+```
+
+```rivet,avoid
+for pad in CollectionService.GetTagged("Pad") {
+    let boost = pad.GetAttribute("Boost") as? number ?? 40
+}
+```
+
+## Thousands of things
+
+Things a game makes and throws away by the thousand, such as bullets, motes or enemies in a wave, are an `entity struct`: a column per field, nothing for the collector to sweep.
+
+```rivet
+entity struct Mote {
+    at: Vector3
+    drift: Vector3 = Vector3(0, 2, 0)
+    age: number = 0
+}
+
+on RunService.Heartbeat |dt| {
+    for mote in Mote {
+        mote.age += dt
+
+        if mote.age > 4 {
+            Mote.remove(mote)
+            continue
+        }
+
+        mote.at += mote.drift * dt
+    }
+}
+```
+
+A list of structs is right for tens of things; `retain` takes out the ones that are done.
+
+## Controls
+
+What a player does is an `input struct`, written once for a keyboard and mouse, a gamepad and touch. A control only a client's own screens hear is a `client input struct`. Neither `UserInputService.InputBegan` nor a mouse's `Button1Down` is read for controls.
+
+```rivet
+input struct Moves {
+    @keys(.Space, .ButtonA, touch: "Jump")
+    leap: bool
+}
+
+on Moves.leap.Pressed |player| {
+    let character = player.Character ?? return
+    character.HumanoidRootPart.AssemblyLinearVelocity += Vector3(0, 60, 0)
+}
+
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Scores")
+    scores: bool
+}
+
+client var scores_open = false
+
+client {
+    on Menu.scores.Pressed {
+        scores_open = not scores_open
+    }
+}
+```
+
+```rivet,avoid
+client {
+    on UserInputService.InputBegan |input, typing| {
+        if typing {
+            return
+        }
+
+        if input.KeyCode == .Tab {
+            scores_open = not scores_open
+        }
+    }
+}
+```
+
+A control that aims, such as a click that throws at the point under the mouse, is a `client input struct` action that calls a remote with the point:
+
+```rivet
+client input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Throw")
+    throw: bool
+}
+
+@limit(per_second: 4)
+server remote fn throw_at(player: Player, at: Vector3) {
+    print("{player.Name} throws at {at.X}, {at.Z}")
+}
+
+client {
+    let mouse = Players.LocalPlayer!.GetMouse() ?? return
+
+    on Throwing.throw.Pressed {
+        throw_at(mouse.Hit.Position)
+    }
+}
+```
+
+## Animations and sounds
+
+Every animation and sound is named once, by its id, in an `asset struct`, and played by name.
+
+```rivet
+asset struct Chimes {
+    @id(9120972444, volume: 0.4, range: 40)
+    ding: Sound
+}
+
+fn chime(at: BasePart) {
+    Chimes.of(at).ding.Play()
+}
+```
+
+```rivet,avoid
+let ding = Sound(SoundId: "rbxassetid://9120972444", Volume: 0.4, Parent: part)
+ding.Play()
+```
+
+## Screens
+
+A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
+
+```rivet
+client var picked = Weapon.Blaster
+
+client fn stage_text() -> string {
+    match stage {
+        Waiting => "Waiting for players"
+        Racing(left) => "{left} s left"
+        Over(winner) => "{winner ?? "Nobody"} wins"
+    }
+}
+
+client fn weapon_button(weapon: Weapon) -> TextButton {
+    let button = TextButton(
+        Text: weapon_name(weapon),
+        Size: UDim2(0, 120, 0, 40),
+        BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
+    )
+
+    on button.Activated {
+        picked = weapon
+    }
+
+    button
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Race", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: stage_text(), Size: UDim2(0, 300, 0, 36), Visible: not scores_open)
+        TextLabel(Text: if boost_ready { "Boost ready" } else { "Boost charging" })
+
+        Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
+            UIListLayout(FillDirection: .Horizontal)
+
+            for weapon in [Weapon.Blaster, .Scatter, .Lance] {
+                weapon_button(weapon)
+            }
+        }
+    }
+}
+```
+
+```rivet,avoid
+client {
+    let label = TextLabel(Text: "Waiting for players", Parent: gui)
+
+    on RunService.RenderStepped {
+        label.Text = stage_text()
+    }
+}
+```
+
+A screen for each device reads `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`, which it follows too.
+
+## Errors
+
+A step that can fail in a way the caller should handle gives a `Result`, with an enum for why. `try` passes the error up; `match` handles each case; `??` gives a value instead. A Roblox call that can fail is caught with `catch`, or `try` in a function that gives a `Result[T, string]`.
+
+```rivet
+enum BuyError {
+    TooPoor
+    SoldOut
+}
+
+fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
+    if left == 0 {
+        return Err(.SoldOut)
+    }
+
+    if coins < price {
+        return Err(.TooPoor)
+    }
+
+    Ok(coins - price)
+}
+
+fn why(e: BuyError) -> string {
+    match e {
+        TooPoor => "not enough coins"
+        SoldOut => "none left"
+    }
+}
+
+match buy(30, 40, 2) {
+    Ok(change) => print("bought, {change} left")
+    Err(e) => print("not bought: {why(e)}")
+}
+
+fn shown_name(id: User) -> string {
+    catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
+}
+```
+
+```rivet,avoid
+fn buy(coins: int, price: int, left: int) -> int {
+    if left == 0 or coins < price {
+        return -1
+    }
+
+    coins - price
+}
+```
+
+What must always hold, and stops the game when it doesn't because the code itself is wrong, is an `assert`, not an `if` with an `error` inside.
+
+```rivet
+fn share_of(pot: int, players: int) -> int {
+    assert(players > 0, "a pot is shared by someone")
+    pot // players
+}
+```
+
+```rivet,avoid
+fn share_of(pot: int, players: int) -> int {
+    if players <= 0 {
+        error("a pot is shared by someone")
+    }
+
+    pot // players
+}
+```
+
+## Speed
+
+Write the plain form first. Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, and an `entity struct` keeps its fields in columns. `rivet profile` names the lines that are slow, in Rivet's names.
+
+## Files
+
+A game of more than a few hundred lines is split by part: the rules, the world, the round, the screens. `pub` only what another file uses. `main.rivet` runs last and starts the game. Shared numbers and colours sit in one file the others `use`.
+
+## Tests
+
+A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock. In a test, `!` is right: a `nil` is a failure.
+
+```rivet
+test("a finish pays ten coins") {
+    let ana = await join("Ana")
+    finish(ana)
+    expect(Racer.of(ana)!.coins == 10)
+    expect(Runner.of(ana)!.laps == 1)
+}
+
+test("the top catch is the biggest") {
+    let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
+    expect(top!.who == "Bo")
+}
+```
+
+A bench sits beside the test of what it times, never a script that reads `os.clock()` before and after a loop. Set up before `measure`, and use what the timed lines give in an `expect`, so the time is of work the game keeps.
+
+```rivet
+bench("the top catch of 1,000") {
+    let catches: [Catch] = []
+
+    for i in 1..1000 {
+        catches.push(Catch(who: "Ana", fish: i % 7))
+    }
+
+    measure {
+        expect(top_catch(catches)!.fish == 6)
+    }
+}
+```

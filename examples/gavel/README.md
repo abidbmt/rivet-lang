@@ -14,7 +14,7 @@ Rivet, in seven files:
 |---|---|
 | [rules.rivet](rules.rivet) | The curios, their worth and rarity, how often each comes up, the next bid, when Old Marrow bids, titles, and four tests |
 | [look.rivet](look.rivet) | Colours, and each curio's part |
-| [collector.rivet](collector.rivet) | The saved `Collector`, the note on each screen, the leaderboard, `pay`, and the allowance |
+| [collector.rivet](collector.rivet) | The saved `Collector` with its leaderboard columns, `pay`, and the allowance |
 | [auction.rivet](auction.rivet) | The lot, the sales and the board, all `synced var`; `bid`, the clock, the hammer, and six tests |
 | [hall.rivet](hall.rivet) | The hall, the chairs, the plinth and the gavel |
 | [screen.rivet](screen.rivet) | Each player's screen |

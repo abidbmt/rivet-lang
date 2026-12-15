@@ -1,10 +1,11 @@
 use rules.{Side, Weapon, BEACON_MAX, weapons, side_name, weapon_name, ability_name, clock}
 use look.{RED, BLUE, GOLD, PANEL, DARK, GREY, GREEN, LIGHT, side_color, maybe_color, ability_color}
-use fighter.{Fighter, note, hold}
+use rivet.note.{note}
+use fighter.{Fighter, hold}
 use arena.{Beacon, Relay, beacon_hp, relays_up}
-use combat.{Line, feed}
+use combat.{Line, feed, red_kills, blue_kills}
 use weapons.{fire, use_ability, fire_ready, ability_ready}
-use round.{Stage, Row, view, mine, board, results, picked, is_ready, pick, pick_any, set_ready}
+use round.{Stage, Row, round, mine, board, results, picked, is_ready, pick, pick_any, set_ready}
 use shop.{shop_open}
 
 client var health = 100.0
@@ -12,10 +13,10 @@ client var max_health = 100.0
 client var board_open = false
 
 client fn round_text() -> string {
-    match view.stage {
+    match round.stage {
         Waiting => "Waiting for players"
-        Starting => "The match starts in {view.seconds}"
-        Fighting => clock(view.seconds)
+        Starting => "The match starts in {round.seconds}"
+        Fighting => clock(round.seconds)
         Over => if let side = results.winner { "{side_name(side)} wins!" } else { "A draw" }
     }
 }
@@ -29,7 +30,7 @@ client fn side_text() -> string {
 }
 
 client fn kills(side: Side) -> int {
-    if side == .Red { view.red_kills } else { view.blue_kills }
+    if side == .Red { red_kills } else { blue_kills }
 }
 
 client fn relay_marks(side: Side) -> string {
@@ -69,18 +70,18 @@ client fn weapon_text() -> string {
 }
 
 client fn owned_text() -> string {
-    var text = ""
+    let owned: [string] = []
     var key = 1
 
     for weapon in weapons() {
         if Fighter.mine.guns[weapon] != nil {
-            text = text + "{key} {weapon_name(weapon)}   "
+            owned.push("{key} {weapon_name(weapon)}")
         }
 
         key += 1
     }
 
-    text
+    owned.join("   ")
 }
 
 client fn pick_color(side: Side?) -> Color3 {
@@ -88,8 +89,8 @@ client fn pick_color(side: Side?) -> Color3 {
 }
 
 client fn lobby_text() -> string {
-    match view.stage {
-        Starting => "Starts in {view.seconds}   {view.ready} of {view.waiting} ready"
+    match round.stage {
+        Starting => "Starts in {round.seconds}   {round.ready} of {round.waiting} ready"
         Waiting => "Waiting for players"
         _ => "A match is on: you join the next one"
     }
@@ -106,18 +107,6 @@ client fn row_label(row: Row, order: int) -> TextLabel {
         TextScaled: true,
         TextXAlignment: .Left,
     )
-}
-
-client fn rows_of(list: [Row], side: Side) -> [Row] {
-    let out: [Row] = []
-
-    for row in list {
-        if row.side == side {
-            out.push(row)
-        }
-    }
-
-    out
 }
 
 client fn side_title(side: Side) -> TextLabel {
@@ -138,8 +127,10 @@ client fn result_list(side: Side, x: number) -> Frame {
         UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
         side_title(side)
 
-        for row in rows_of(results.rows, side) {
-            row_label(row, 1)
+        for row in results.rows {
+            if row.side == side {
+                row_label(row, 1)
+            }
         }
     }
 }
@@ -149,14 +140,42 @@ client fn board_list(side: Side, x: number) -> Frame {
         UIListLayout(Padding: UDim(0, 4), SortOrder: .LayoutOrder)
         side_title(side)
 
-        for row in rows_of(board, side) {
-            row_label(row, 1)
+        for row in board {
+            if row.side == side {
+                row_label(row, 1)
+            }
         }
     }
 }
 
 client fn feed_text(line: Line) -> string {
     "{line.fell.by}  [{line.fell.with}]  {line.fell.who}"
+}
+
+client input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys(.Q, .ButtonL1, touch: "Ability")
+    ability: bool
+
+    @keys(.B, .ButtonY, touch: "Shop")
+    shop: bool
+
+    @keys(.Tab, .ButtonSelect, touch: "Board")
+    board: bool
+
+    @keys(.One, .DPadUp, touch: nil)
+    blaster: bool
+
+    @keys(.Two, .DPadRight, touch: nil)
+    scatter: bool
+
+    @keys(.Three, .DPadDown, touch: nil)
+    lance: bool
+
+    @keys(.Four, .DPadLeft, touch: nil)
+    mortar: bool
 }
 
 client {
@@ -178,7 +197,7 @@ client {
                 Position: UDim2(0, 12, 0, 6),
                 Size: UDim2(1, -24, 0, 34),
                 BackgroundTransparency: 1,
-                TextColor3: if view.stage == .Over { maybe_color(results.winner) } else { LIGHT },
+                TextColor3: if round.stage == .Over { maybe_color(results.winner) } else { LIGHT },
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
@@ -313,7 +332,7 @@ client {
 
         -- The lobby: pick a side, say you're ready.
         Frame(
-            Visible: mine == nil and view.stage != .Over,
+            Visible: mine == nil and round.stage != .Over,
             Position: UDim2(0.5, -230, 0.5, -90),
             Size: UDim2(0, 460, 0, 200),
             BackgroundColor3: PANEL,
@@ -332,7 +351,7 @@ client {
             )
 
             let red = TextButton(
-                Text: "Red  {view.red_players}",
+                Text: "Red  {round.red_players}",
                 Position: UDim2(0, 12, 0, 46),
                 Size: UDim2(0.33, -16, 0, 48),
                 BackgroundColor3: pick_color(.Red),
@@ -366,7 +385,7 @@ client {
             }
 
             let blue = TextButton(
-                Text: "Blue  {view.blue_players}",
+                Text: "Blue  {round.blue_players}",
                 Position: UDim2(0.67, 4, 0, 46),
                 Size: UDim2(0.33, -16, 0, 48),
                 BackgroundColor3: pick_color(.Blue),
@@ -410,7 +429,7 @@ client {
 
         -- The end of a match: who won, the best player, and everyone's part.
         Frame(
-            Visible: view.stage == .Over,
+            Visible: round.stage == .Over,
             Position: UDim2(0.5, -300, 0.5, -170),
             Size: UDim2(0, 600, 0, 340),
             BackgroundColor3: PANEL,
@@ -449,7 +468,7 @@ client {
 
         -- Tab: the board.
         Frame(
-            Visible: board_open and view.stage != .Over,
+            Visible: board_open and round.stage != .Over,
             Position: UDim2(0.5, -300, 0.5, -170),
             Size: UDim2(0, 600, 0, 340),
             BackgroundColor3: PANEL,
@@ -524,33 +543,37 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on mouse.Button1Down {
+    on Controls.fire.Pressed {
         if mine != nil and not shop_open {
             fire(mouse.Hit.Position)
         }
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Controls.ability.Pressed {
+        use_ability()
+    }
 
-        let key = input.KeyCode
+    on Controls.shop.Pressed {
+        shop_open = not shop_open
+    }
 
-        if key == .Q or key == .E {
-            use_ability()
-        } else if key == .B {
-            shop_open = not shop_open
-        } else if key == .Tab {
-            board_open = not board_open
-        } else if key == .One {
-            hold(.Blaster)
-        } else if key == .Two {
-            hold(.Scatter)
-        } else if key == .Three {
-            hold(.Lance)
-        } else if key == .Four {
-            hold(.Mortar)
-        }
+    on Controls.board.Pressed {
+        board_open = not board_open
+    }
+
+    on Controls.blaster.Pressed {
+        hold(.Blaster)
+    }
+
+    on Controls.scatter.Pressed {
+        hold(.Scatter)
+    }
+
+    on Controls.lance.Pressed {
+        hold(.Lance)
+    }
+
+    on Controls.mortar.Pressed {
+        hold(.Mortar)
     }
 }

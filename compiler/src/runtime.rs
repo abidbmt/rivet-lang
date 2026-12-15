@@ -17,6 +17,52 @@ pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any },
 	return table.remove(list, i)
 end"#;
 
+/// `list.sort(before)`: runs of 16 put in order one by one, then merged
+/// two by two. A value moves ahead of another only when `before` says so,
+/// so values neither is before keep their order, as Luau's `table.sort`
+/// does not promise.
+pub const SORT: &str = r#"local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+			list[j + 1] = x
+		end
+	end
+	if n <= 16 then
+		return
+	end
+	local from, to = list, table.create(n)
+	local width = 16
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+		from, to = to, from
+		width *= 2
+	end
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end"#;
+
 /// `map.len()`: a map's keys, counted one by one, since Luau keeps no count.
 pub const MAP_LEN: &str = r#"local function rivet_map_len(map: { [any]: any }): number
 	local n = 0
@@ -46,6 +92,16 @@ pub const INT_PARSE: &str = r#"local function rivet_int_parse(text: string): num
 		return n
 	end
 	return nil
+end"#;
+
+/// A string as Rivet writes it: in quotes, with `\n`, `\t`, `\"`, `\\` and
+/// `\{` written as escapes, and any other control character by its number.
+pub const QUOTE: &str = r#"local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+local function rivet_quote(text: string): string
+	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
+	end)
+	return `"{escaped}"`
 end"#;
 
 /// `number.parse(text)`: a number, neither an infinity nor NaN.
@@ -274,7 +330,7 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-RIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
+RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -515,8 +571,14 @@ const LAST: &str = r#"				local rows, row, now = {}, rivet_ring, os.clock()
 /// THREADS, with the last calls heard when `row` is a row's length (a
 /// server with server remotes), and `defer`'s part when the module writes
 /// one.
-pub fn threads(defer: bool, row: usize) -> String {
+pub fn threads(defer: bool, row: usize, events: bool) -> String {
     let mut names = String::new();
+    // `rivet_fire` reports a stop in an `on` block with the same lines.
+    let mut trace = "";
+    if events {
+        names.push_str(", rivet_trace");
+        trace = "\trivet_trace = trace\n";
+    }
     let (mut heard, mut sent, mut last) = ("", "", "");
     if row > 0 {
         names.push_str(", rivet_ring, rivet_stamp, rivet_said");
@@ -533,6 +595,7 @@ pub fn threads(defer: bool, row: usize) -> String {
             &format!("local rivet_thread{names}\n"),
             1,
         )
+        .replacen("RIVET_TRACE", trace, 1)
         .replacen("RIVET_HEARD", &format!("{heard}{}", unwind.0), 1)
         .replacen("RIVET_SENT", sent, 1)
         .replacen("\t\t\t\t-- RIVET_UNWIND\n", unwind.1, 1)
@@ -1179,6 +1242,69 @@ end"#;
 /// players once the code running now is done, so many changes send once.
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
+/// A game's own events, `event fn`: each a list of the handlers listening,
+/// oldest first, made new at each change. A call runs each in turn, over the
+/// list as it was when the call began, skipping one that stopped listening
+/// since, so a handler that begins listening meanwhile waits for the next. A handler that can't wait
+/// runs inside the call, and one that can on a thread of its own, so the
+/// call never waits; a stop in either ends that handler alone. `await e`
+/// waits for the next call and gives its values.
+pub const EVENTS: &str = r#"local rivet_events = {}
+rivet_events.__index = rivet_events
+local rivet_hearing = {}
+rivet_hearing.__index = rivet_hearing
+local function rivet_event(): any
+	return setmetatable({ list = {} }, rivet_events)
+end
+local function rivet_fire(event: any, ...: any)
+	local list = event.list
+	for i = 1, #list do
+		local node = list[i]
+		local f = node.f
+		if f then
+			local ok, message = xpcall(f, rivet_trace, ...)
+			if not ok then
+				task.spawn(rivet_thread(node.started, error), message, 0)
+			end
+		end
+	end
+end
+local function rivet_event_on(event: any, started: string, f: any): any
+	local list = table.clone(event.list)
+	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
+	table.insert(list, node)
+	event.list = list
+	return node
+end
+-- Ends a handler: a call going over the list now skips it.
+function rivet_hearing.Disconnect(node: any)
+	if not node.f then
+		return
+	end
+	node.f = false
+	local event = node.event
+	local list = table.clone(event.list)
+	table.remove(list, table.find(list, node))
+	event.list = list
+end
+rivet_events.Connect = rivet_event_on
+function rivet_events.ConnectThread(event: any, f: any): any
+	return rivet_event_on(event, "", function(...)
+		task.spawn(f, ...)
+	end)
+end
+local function rivet_wait_event(event: any): ...any
+	local thread = coroutine.running()
+	local node
+	node = rivet_event_on(event, "`await`", function(...)
+		node:Disconnect()
+		if coroutine.status(thread) == "suspended" then
+			task.spawn(thread, ...)
+		end
+	end)
+	return coroutine.yield()
+end"#;
+
 pub const SAME: &str = r#"local function rivet_same(a: any, b: any): boolean
 	if a == b then
 		return true
@@ -1666,6 +1792,81 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			task.wait(0.1)
 		end
 	end)
+end"#;
+
+/// Player structs: one for each player while they are in the game. Each
+/// kind holds every player's by the Player (`of`), made from `fresh` as they
+/// join, before any of the game's own handlers of the join run, and for
+/// those here when the game starts. `added` runs a handler for each, those
+/// here already first. A player's go once every handler of their leave has
+/// run. A reset sets each player's keys again from a fresh one, in place, so
+/// a name held for one stays good.
+pub const PER_PLAYER: &str = r#"local rivet_joined = {}
+local rivet_per_players = {}
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+	table.insert(rivet_joined, p)
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
 end"#;
 
 /// Properties and blocks that follow what they read (`crate::follow`). Each
@@ -2238,6 +2439,77 @@ local function rivet_thread(
 	end
 end"#;
 
+/// A `bench`'s `measure` loop, in the tests' module, before `TESTS`, so its
+/// clock is the machine's. With no budget, as `rivet test` runs it, the loop
+/// runs once. With one, its second value, as `rivet bench` runs it, the loop
+/// runs in batches, each long enough for the clock to time, the batch
+/// doubling until it is, until the budget's seconds are spent and five
+/// batches are timed; each batch's time a run is one sample. Only a batch's
+/// end reads the clock, so a run costs the loop one call and a count.
+pub const BENCH: &str = r#"local rivet_clock = os.clock
+local rivet_budget: number? = tonumber((select(2, ...)))
+local rivet_bench: any = nil
+local function rivet_measuring(): boolean
+	local b = rivet_bench
+	if b == nil then
+		local now = rivet_clock()
+		rivet_bench = { runs = 0, count = 0, batch = 1, from = now, at = now, samples = {} }
+		return true
+	end
+	b.runs += 1
+	local budget = rivet_budget
+	if budget == nil then
+		return false
+	end
+	local count = b.count + 1
+	if count < b.batch then
+		b.count = count
+		return true
+	end
+	local now = rivet_clock()
+	local took = now - b.at
+	b.count = 0
+	if took < 0.002 then
+		b.batch *= 2
+	else
+		table.insert(b.samples, took / b.batch)
+	end
+	local spent = now - b.from
+	if (spent >= budget and #b.samples >= 5) or (spent >= budget * 10 and #b.samples >= 1) then
+		return false
+	end
+	b.at = rivet_clock()
+	return true
+end
+-- How the bench went, after `--rivet--`: as a test, `ok`; timed, `bench`,
+-- then the middle sample, the first and third quarter's, and the runs.
+local function rivet_benched(): string
+	local b = rivet_bench
+	if b == nil then
+		return "--rivet--\nerror\nthe bench ended before its `measure` block"
+	end
+	if rivet_budget == nil then
+		return "--rivet--\nok"
+	end
+	local s = b.samples
+	if #s == 0 then
+		return "--rivet--\nerror\nthe bench's `measure` block ran no full batch"
+	end
+	table.sort(s)
+	local function at(q: number): number
+		return s[math.clamp(math.round(q * (#s - 1)) + 1, 1, #s)]
+	end
+	return `--rivet--\nbench\n{at(0.5)}\n{at(0.25)}\n{at(0.75)}\n{b.runs}`
+end"#;
+
+/// A `bench`'s `measure` loop in the game with its tests on Roblox: once,
+/// as a test.
+pub const BENCH_ONCE: &str = r#"local rivet_measured = false
+local function rivet_measuring(): boolean
+	rivet_measured = not rivet_measured
+	return rivet_measured
+end"#;
+
 /// The end of the tests' module: with a test's number as its first value, it
 /// runs that test and says how it went after a line `--rivet--`; with none,
 /// it prints each test's name, one a line. The test runs as a thread, and
@@ -2273,7 +2545,7 @@ else
 	end
 	local stop = rivet_stop and rivet_stop[1]
 	if stop == nil then
-		print("--rivet--\nok")
+		print(if rivet_tests[rivet_pick][3] then rivet_benched() else "--rivet--\nok")
 	elseif type(stop) == "table" and stop.rivet_expect then
 		print("--rivet--\nexpect\n" .. stop.rivet_expect)
 	else
@@ -2543,6 +2815,12 @@ function rivet_play.join(name, at)
 			task.wait()
 		end
 	end
+	while rivet_play.joined ~= nil and table.find(rivet_play.joined, p) == nil do
+		if os.clock() - started > 60 then
+			error(`{name} did not join in 60 s`, 0)
+		end
+		task.wait()
+	end
 	return p
 end
 function rivet_play.leave(p)
@@ -2564,6 +2842,12 @@ function rivet_play.leave(p)
 			end
 			task.wait()
 		end
+	end
+	while rivet_play.joined ~= nil and table.find(rivet_play.joined, p) ~= nil do
+		if os.clock() - started > 60 then
+			error(`{p.Name} did not leave in 60 s`, 0)
+		end
+		task.wait()
 	end
 	if p.Character ~= nil then
 		p.CharacterRemoving.fire(p.Character)

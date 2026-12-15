@@ -1,21 +1,25 @@
 use rules.{fishes, Fish, Catch, CAST_REACH, in_water, chance, weigh, worth, fish_name, bucket_size, bite_wait, bite_window, pick}
 use look.{FLOAT, BITE, fish_color}
-use angler.{Angler, tell}
-use market.{last_cast}
+use angler.{Angler}
+use market.{Caster}
+use rivet.note.{tell}
 
 struct Line {
     float: Part
     biting: bool
 }
 
-var lines: [Player: Line] = [:]
+player struct Fisher {
+    line: Line? = nil
+}
 
 -- One button for the whole of fishing: cast when no line is out, reel when one is.
 @limit(per_second: 4)
 pub server remote fn cast(player: Player, at: Vector3) {
     let angler = Angler.of(player) ?? return
+    let fisher = Fisher.of(player) ?? return
 
-    if let line = lines[player] {
+    if let line = fisher.line {
         reel(player, angler, line)
         return
     }
@@ -37,7 +41,8 @@ pub server remote fn cast(player: Player, at: Vector3) {
         return
     }
 
-    last_cast[player] = os.clock()
+    let caster = Caster.of(player) ?? return
+    caster.last_cast = os.clock()
     let spot = Vector3(at.X, 0.7, at.Z)
 
     let float = Part(
@@ -54,7 +59,7 @@ pub server remote fn cast(player: Player, at: Vector3) {
     )
 
     let line = Line(float: float, biting: false)
-    lines[player] = line
+    fisher.line = line
     let rod = angler.rod
 
     spawn until float {
@@ -69,8 +74,9 @@ pub server remote fn cast(player: Player, at: Vector3) {
 }
 
 fn end_line(player: Player) {
-    let line = lines[player] ?? return
-    lines.remove(player)
+    let fisher = Fisher.of(player) ?? return
+    let line = fisher.line ?? return
+    fisher.line = nil
     line.float.Destroy()
 }
 

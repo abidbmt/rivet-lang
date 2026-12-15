@@ -1,0 +1,32 @@
+use events.{joined}
+
+-- What every player sees of each bee.
+pub struct Row {
+    name: string
+    coins: int = 0
+    pouch: int = 0
+    quest: string = ""
+    done: int = 0
+    goal: int = 0
+}
+
+pub synced var board: [Row] = []
+
+pub fn row_of(player: Player) -> Row? {
+    for row in board {
+        if row.name == player.Name {
+            return row
+        }
+    }
+
+    nil
+}
+
+on Players.PlayerAdded |player| {
+    board.push(Row(name: player.Name))
+    joined(player)
+}
+
+on Players.PlayerRemoving |player| {
+    board.retain(|row| row.name != player.Name)
+}

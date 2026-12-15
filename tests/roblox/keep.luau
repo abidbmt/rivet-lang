@@ -27,6 +27,9 @@ end
 local heard = {}
 local gui = RealInstance.new("Folder")
 gui.Name = "PlayerGui"
+-- Where the client's input actions go, as they would in ReplicatedStorage.
+local storage = RealInstance.new("Folder")
+storage.Name = "ReplicatedStorage"
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
@@ -52,7 +55,7 @@ local function client_part(expose_client)
 			if name == "Players" then
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
-				return { WaitForChild = function() return folder end }
+				return { root = storage, WaitForChild = function() return folder end }
 			end
 			return real:GetService(name)
 		end,
@@ -80,7 +83,14 @@ local function wait_for(cond, limit)
 	return cond()
 end
 local function round()
-	return A.last("show_round", false) or {}
+	local r = A.last("synced_round", false) or {}
+	return {
+		stage = r.stage,
+		wave = r.wave,
+		seconds = r.seconds,
+		heart = A.last("synced_heart", false),
+		left = A.last("synced_left", false),
+	}
 end
 local function unlocked()
 	local options = Instance.new("DataStoreGetOptions")
@@ -109,7 +119,6 @@ check("with no coins and every power at 1", h.coins == 0 and next(h.levels) == n
 local stats = p.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and the best wave", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Best wave") ~= nil)
 check("the yard, the heart and four gates are built", workspace:FindFirstChild("Heart") ~= nil and #workspace:GetChildren() >= 8)
-check("a joining player hears the round, reliably", A.last("show_round!", p) ~= nil)
 check("the round counts down once someone is here", wait_for(function() return round().stage == 1 and round().seconds > 0 end, 3))
 check("wave 1 starts after the countdown", wait_for(function() return round().stage == 2 and round().wave == 1 end, 20))
 check("its monsters come from the gates", wait_for(function() return workspace:FindFirstChild("Grunt") ~= nil end, 3))
@@ -165,7 +174,7 @@ A.fire("nova", p)
 check("a nova hits the monsters around you", near == 0 or h.kills > 6 or A.last("nova_cooled", p) == 6)
 check("the heart falls on wave 2", wait_for(function() return round().stage == 5 end, 30))
 check("the best wave is saved", h.best_wave == 2 and stats["Best wave"].Value == 2)
-local board = A.last("show_board", false)
+local board = A.last("synced_board", false)
 check("the board goes out", board ~= nil and board[1].name == "Wren" and board[1].rank == 1 and board[1].kills >= 6)
 check("monsters go when the round ends", wait_for(function() return workspace:FindFirstChild("Grunt") == nil end, 2))
 
@@ -182,7 +191,9 @@ local function find(pattern)
 	return nil
 end
 check("it waits for players first", find("^Waiting for players$") ~= nil)
-heard.show_round({ stage = 2, wave = 3, heart = 200, left = 5, seconds = 0 })
+heard.synced_round({ stage = 2, wave = 3, seconds = 0 })
+heard.synced_heart(200)
+heard.synced_left(5)
 check("the round follows what the server sends", find("^Wave 3 of 10: 5 monsters$") ~= nil)
 check("coins start at the defaults", find("^0 coins    best wave 0$") ~= nil)
 heard.Hero({ coins = 120, levels = { Bolt = 2 }, best_wave = 4, wins = 0, kills = 9 })
@@ -190,14 +201,14 @@ check("and follow the hero", find("^120 coins    best wave 4$") ~= nil)
 heard.Hero({ coins = 10 })
 check("a send of coins alone keeps the rest", find("^10 coins    best wave 4$") ~= nil and find("^Bolt  2$") ~= nil)
 check("the shop shows each power's level", find("^Nova  1$") ~= nil)
-heard.show_board({ { rank = 1, name = "Wren", kills = 9, coins = 30 }, { rank = 2, name = "Ash", kills = 2, coins = 6 } })
+heard.synced_board({ { rank = 1, name = "Wren", kills = 9, coins = 30 }, { rank = 2, name = "Ash", kills = 2, coins = 6 } })
 local wren = find("^1%.  Wren")
 local ash = find("^2%.  Ash")
 check("the board's rows follow the board", wren ~= nil and ash ~= nil and wren.Parent.Visible)
-heard.show_board({ { rank = 1, name = "Wren", kills = 9, coins = 30 }, { rank = 2, name = "Ash", kills = 3, coins = 9 } })
+heard.synced_board({ { rank = 1, name = "Wren", kills = 9, coins = 30 }, { rank = 2, name = "Ash", kills = 3, coins = 9 } })
 check("a row whose line stays the same is kept", find("^1%.  Wren") == wren and wren.Parent ~= nil)
 check("a changed line gets a new row, and the old goes", find("^2%.  Ash    3 kills") ~= nil and ash.Parent == nil)
-heard.show_board({})
+heard.synced_board({})
 check("an empty board hides it", find("^1%.  Wren") == nil and not wren.Parent)
 heard.nova_cooled(1)
 check("the nova button shows it charging", find("^Q: nova, charging$") ~= nil)

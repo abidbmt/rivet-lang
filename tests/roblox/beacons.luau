@@ -42,6 +42,9 @@ end
 local heard = {}
 local gui = RealInstance.new("Folder")
 gui.Name = "PlayerGui"
+-- Where the client's input actions go, as they would in ReplicatedStorage.
+local storage = RealInstance.new("Folder")
+storage.Name = "ReplicatedStorage"
 local character_added = {}
 local function client_part(expose_client)
 	local remote = function(name)
@@ -69,7 +72,7 @@ local function client_part(expose_client)
 			if name == "Players" then
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
-				return { WaitForChild = function() return folder end }
+				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
 				return { RenderStepped = { Connect = function() end } }
 			end
@@ -172,7 +175,17 @@ if PART == "two" then
 end
 
 local function round()
-	return A.last("show_round", false) or {}
+	local r = A.last("synced_round", false) or {}
+	return {
+		stage = r.stage,
+		seconds = r.seconds,
+		red_players = r.red_players,
+		blue_players = r.blue_players,
+		ready = r.ready,
+		waiting = r.waiting,
+		red_kills = A.last("synced_red_kills", false),
+		blue_kills = A.last("synced_blue_kills", false),
+	}
 end
 
 if PART == "three" then
@@ -249,6 +262,9 @@ if PART == "three" then
 	check("hundreds of shots fly, dozens at once", seen_flew >= 400 and most >= 40)
 	check("the server keeps its frame rate", frames / seconds >= 55)
 	check("and no handler is slow", #slow == 0)
+	for _, text in slow do
+		print(text)
+	end
 	for _, f in all do
 		A.leave(f.p)
 	end
@@ -294,7 +310,7 @@ check("each beacon glows", workspace.BlueBeacon:FindFirstChild("Core") ~= nil an
 check("with no coins, the Blaster and Dash", a.coins == 0 and a.guns[0] == 1 and a.weapon == 0 and a.ability == 0 and a.powers[0] == true)
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and kills", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Kills") ~= nil)
-check("a joining player hears the match", A.last("show_round", ava) ~= nil)
+check("every screen hears who is here", wait_for(function() return round().waiting == 2 end, 2))
 
 -- The shop.
 A.fire("buy_weapon", ava, 1)
@@ -379,7 +395,7 @@ check("Ava hears it", A.last("tell", ava) == "You took down Bo: +5 coins")
 local line = A.last("fell", false)
 check("every client's feed hears who took down whom", line ~= nil and line.by == "Ava" and line.who == "Bo" and line.side == 0)
 check("the board counts it", wait_for(function()
-	local rows = A.last("show_board", false)
+	local rows = A.last("synced_board", false)
 	for _, row in rows or {} do
 		if row.name == "Ava" and row.kills == 1 and row.hurt > 0 then
 			return true
@@ -418,7 +434,7 @@ local fell = wait_for(function()
 end, 20)
 check("shells break the Blue beacon and end the match", fell and beacon:GetAttribute("hp") == 0)
 check("its glow goes out", beacon.Core.Transparency == 1)
-local results = A.last("show_results", false)
+local results = A.last("synced_results", false)
 check("every client hears Red won, with Ava the best player", results ~= nil and results.winner == 0 and results.best == "Ava" and #results.rows == 2)
 check("the win is paid and saved", a.wins == 1 and b.losses == 1 and stats.Wins.Value == 1)
 check("Ava hears she won", string.find(A.last("tell", ava), "^Your beacon held. You win! %+40 coins$") ~= nil)
@@ -456,11 +472,13 @@ local function find(pattern)
 	return nil
 end
 check("it starts in the lobby", find("^Waiting for players$") ~= nil and find("^In the lobby$") ~= nil and find("^Pick a side$") ~= nil)
-heard.show_round({ stage = 1, seconds = 12, red_kills = 0, blue_kills = 0, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
+heard.synced_round({ stage = 1, seconds = 12, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
 check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 12   1 of 3 ready$") ~= nil)
 heard.show_pick(1, true)
 check("your pick and ready show", find("^Ready!$") ~= nil)
-heard.show_round({ stage = 2, seconds = 75, red_kills = 2, blue_kills = 1, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.synced_round({ stage = 2, seconds = 75, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.synced_red_kills(2)
+heard.synced_blue_kills(1)
 heard.show_side(0)
 check("the clock follows the match", find("^1:15$") ~= nil)
 check("your side shows", find("^You are Red: break the other beacon$") ~= nil)
@@ -471,7 +489,7 @@ task.wait()
 check("the bar and the sign follow the attribute", find("^Red 640   2 relays   2 kills$") ~= nil and workspace.RedBeacon.BillboardGui.TextLabel.Text == "640 / 1000")
 heard.Fighter({ coins = 45, wins = 3, guns = { Blaster = 2, Scatter = 1 }, powers = { Dash = true }, weapon = "Scatter", ability = "Dash" })
 check("coins and wins follow the fighter", find("^45 coins    3 wins$") ~= nil)
-check("what you hold, and the keys for the rest", find("^Scatter 1: click$") ~= nil and find("^1 Blaster   2 Scatter   $") ~= nil and find("^Q: Dash$") ~= nil)
+check("what you hold, and the keys for the rest", find("^Scatter 1: click$") ~= nil and find("^1 Blaster   2 Scatter$") ~= nil and find("^Q: Dash$") ~= nil)
 check("the shop shows prices and levels", find("^Shop: 45 coins$") ~= nil and find("^Level 3: 60$") ~= nil and find("^200$") ~= nil and find("^250 coins for Robux$") ~= nil)
 heard.fired(0.3)
 heard.ability_used(0.3)
@@ -492,11 +510,12 @@ for _, f in character_added do
 end
 task.wait(0.1)
 check("health follows your Humanoid", find("^30$") ~= nil)
-heard.show_round({ stage = 3, seconds = 0, red_kills = 2, blue_kills = 4, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
-heard.show_results({ winner = 1, best = "Bo", rows = { { name = "Bo", side = 1, kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
+heard.synced_round({ stage = 3, seconds = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.synced_blue_kills(4)
+heard.synced_results({ winner = 1, best = "Bo", rows = { { name = "Bo", side = 1, kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
 check("the results show the winner and the best player", find("^Blue wins$") ~= nil and find("^Best player: Bo$") ~= nil)
 check("and everyone's part", find("^Bo    4 / 0    300 hurt    900 broken$") ~= nil)
-heard.show_board({ { name = "Ava", side = 0, kills = 1, deaths = 2, hurt = 40, broke = 0 } })
+heard.synced_board({ { name = "Ava", side = 0, kills = 1, deaths = 2, hurt = 40, broke = 0 } })
 check("the board (Tab) follows what the server sends", find("^Ava    1 / 2    40 hurt    0 broken$") ~= nil)
 heard.tell("Thank you! +250 coins")
 check("notes show", find("^Thank you! %+250 coins$") ~= nil)

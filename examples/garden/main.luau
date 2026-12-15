@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1097 61 1108 0 1110 12 1111 13 1112 14 1113 13 1114 15 1115 13 1116 16 1117 13 1118 12 1120 21 1121 22 1122 23 1123 22 1124 24 1125 22 1126 25 1127 22 1128 21 1130 29 1131 30 1132 31 1133 30 1134 32 1135 30 1136 33 1137 30 1138 29 1140 37 1141 38 1142 39 1143 38 1144 40 1145 38 1146 41 1147 38 1148 37 1150 45 1151 46 1152 47 1153 46 1154 48 1155 46 1156 49 1157 46 1158 45 1160 71 1162 72 1163 73 1164 74 1165 75 1166 76 1167 77 1168 78 1169 71 1171 81 1173 82 1174 83 1175 84 1176 85 1177 81 1179 88 1180 89 1181 90 1182 89 1184 100 1185 101 1187 103 1188 104 1189 103 1191 109 1192 110 1198 111 1199 112 1200 113 1201 114 1202 115 1205 118 1206 119 1207 120 1208 121 1209 122 1210 123 1211 124 1212 125 1213 128 1214 129 1217 133 1218 134 1220 135 1221 136 1222 137 1225 141 1226 143 1232 144 1238 145 1239 147 1242 148 1243 149 1246 152 1252 154 1255 155 1257 157 1258 158 1259 159 1262 162 1263 163 1264 164 1268 168 1269 169 1272 171 1273 172 1274 173 1277 176 1278 177 1279 178 1280 179 1281 180 1284 142 1300 183 1301 184 1304 186 1305 187 1306 188 1309 191 1327 192 1334 193 1335 194 1336 195 1337 196 1339 199 1340 200 1344 203 1350 204 1360 205 1361 206 1364 209 1382 210 1388 211 1389 212 1392 209 1395 215 1396 217 1402 218 1404 220 1407 221 1408 222 1411 225 1412 226 1415 227 1418 216 1430 230 1431 232 1437 233 1443 234 1445 235 1448 231 1460 239 1461 240 1462 241 1464 243 1465 244 1471 245 1477 247 1478 248 1484 275 1485 276 1486 277 1487 278 1490 281 1492 282 1509 283 1510 285 1511 286 1512 287 1513 288 1514 289 1515 290 1516 291 1517 292 1518 295 1519 296 1521 298 1522 299 1525 302 1529 303 1536 305 1539 306 1542 309 1545 312 1546 313 1552 314 1553 315 1554 316 1557 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1514 77 1525 0 1611 119 1615 0 1618 28 1619 29 1620 30 1621 29 1622 31 1623 29 1624 32 1625 29 1626 28 1628 37 1629 38 1630 39 1631 38 1632 40 1633 38 1634 41 1635 38 1636 37 1638 45 1639 46 1640 47 1641 46 1642 48 1643 46 1644 49 1645 46 1646 45 1648 53 1649 54 1650 55 1651 54 1652 56 1653 54 1654 57 1655 54 1656 53 1658 61 1659 62 1660 63 1661 62 1662 64 1663 62 1664 65 1665 62 1666 61 1668 77 1678 83 1691 90 1693 91 1694 92 1695 93 1696 94 1697 95 1698 96 1699 97 1700 90 1702 100 1704 101 1705 102 1706 103 1707 104 1708 100 1710 107 1711 108 1712 109 1713 108 1715 123 1717 125 1718 126 1719 125 1721 131 1722 132 1728 133 1729 134 1730 135 1731 136 1732 137 1735 140 1736 141 1738 142 1743 143 1744 144 1745 145 1746 146 1747 147 1748 150 1749 151 1752 155 1753 157 1759 158 1772 159 1774 161 1775 162 1776 163 1779 166 1786 168 1787 169 1789 171 1790 172 1791 173 1794 176 1795 177 1796 178 1800 182 1801 183 1803 185 1804 186 1805 187 1808 190 1810 191 1811 192 1813 193 1816 156 1832 196 1833 197 1836 199 1837 200 1838 201 1841 204 1860 205 1866 206 1867 207 1868 208 1870 209 1874 212 1875 213 1882 217 1900 218 1906 219 1910 217 1913 222 1914 224 1920 225 1922 227 1925 228 1926 229 1929 232 1931 233 1937 223 1949 236 1950 238 1956 239 1969 240 1972 241 1975 237 1987 245 1988 246 1989 247 1991 249 1992 250 1998 251 2011 253 2012 254 2018 261 2019 262 2025 264 2026 265 2027 266 2030 269 2032 270 2049 271 2050 273 2051 274 2052 275 2053 276 2055 277 2060 278 2061 279 2062 280 2063 283 2064 284 2065 285 2067 287 2068 288 2069 289 2072 292 2073 293 2076 296 2079 297 2083 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -238,6 +238,345 @@ local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
+end
+
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+
+	return true
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	false,
+	rivet_set(), -- Plant.seed
+	false,
+	false,
+	rivet_set(), -- Garden.color
+	rivet_set(), -- Garden.harvested
+}
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -262,6 +601,9 @@ end
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
+local remote_tell = Instance.new("RemoteEvent")
+remote_tell.Name = "tell"
+remote_tell.Parent = rivet_remotes
 local remote_tap = Instance.new("RemoteEvent")
 remote_tap.Name = "tap"
 remote_tap.Parent = rivet_remotes
@@ -274,9 +616,6 @@ remote_buy.Parent = rivet_remotes
 local remote_paint = Instance.new("RemoteEvent")
 remote_paint.Name = "paint"
 remote_paint.Parent = rivet_remotes
-local remote_say = Instance.new("RemoteEvent")
-remote_say.Name = "say"
-remote_say.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -639,6 +978,84 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 
 	return true, out
+end
+
+local rivet_sending = false
+local rivet_changed = {}
+
+-- Each marked record goes to its player: only the fields that differ from
+-- what that player was sent last, and the names of optional fields now nil
+-- under "-nil", a key no field can have. Nothing goes when nothing differs.
+local function rivet_send()
+	rivet_sending = false
+
+	for saved in rivet_changed do
+		local all = saved.changed_all
+		saved.changed_all = false
+
+		for player, record in saved.saves do
+			if all or saved.changed[record] then
+				local last = saved.sent[record]
+				local first = last == nil
+
+				if first then
+					last = {}
+					saved.sent[record] = last
+				end
+
+				local out, any = {}, first
+
+				for _, field in saved.fields do
+					local name = field[1]
+					local v = record[name]
+
+					if v == nil then
+						if last[name] ~= nil then
+							last[name] = nil
+							out["-nil"] = out["-nil"] or {}
+							table.insert(out["-nil"], name)
+							any = true
+						end
+					else
+						local fits, value = rivet_encode(field[2], v)
+
+						if fits and (first or not rivet_same(last[name], value)) then
+							out[name] = value
+							last[name] = value
+							any = true
+						end
+					end
+				end
+
+				if any then
+					saved.remote:FireClient(player, out)
+				end
+			end
+		end
+
+		table.clear(saved.changed)
+	end
+
+	table.clear(rivet_changed)
+end
+
+local function rivet_dirty(saved: any, record: any?)
+	if saved.remote == nil then
+		return
+	end
+
+	if record == nil then
+		saved.changed_all = true
+	else
+		saved.changed[record] = true
+	end
+
+	rivet_changed[saved] = true
+
+	if not rivet_sending then
+		rivet_sending = true
+		task.defer(rivet_send)
+	end
 end
 
 local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any)
@@ -1103,8 +1520,99 @@ end, {
 	{"plants", {list = rivet_shape_Plant}, nil},
 	{"harvested", "int", nil},
 	{"color", "Color3", nil},
-}, false)
+}, rivet_dirty)
 
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Gardener = rivet_per_player(function()
+	return {plot = nil}
+end, { "plot" })
+
+rivet_per_player_start()
 local harvest
 
 local function seed_name(seed: number)
@@ -1157,23 +1665,46 @@ local function ripe_color(seed: number)
 	end
 end
 
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:63", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _1 = Instance.new("Folder")
+		_1.Name = "leaderstats"
+		_1.Parent = rivet_player
+		rivet_board = _1
+	end
+
+	do
+		local _2 = Instance.new("IntValue")
+		_2.Name = "Harvested"
+
+		local function _3()
+			_2.Value = rivet_it.harvested
+		end
+
+		rivet_follow(_2, _3, rivet_shows[6])
+		_2.Parent = rivet_board
+	end
+end, true))
+
 do
-	local _1 = Instance.new("Part")
-	_1.Name = "Meadow"
-	_1.Size = Vector3.new(260, 2, 260)
-	_1.CFrame = CFrame.new(Vector3.new(0, -1, 0))
-	_1.Color = Color3.fromRGB(100, 160, 80)
-	_1.Material = Enum.Material.Grass
-	_1.Anchored = true
-	_1.Parent = workspace
+	local _4 = Instance.new("Part")
+	_4.Name = "Meadow"
+	_4.Size = Vector3.new(260, 2, 260)
+	_4.CFrame = CFrame.new(Vector3.new(0, -1, 0))
+	_4.Color = Color3.fromRGB(100, 160, 80)
+	_4.Material = Enum.Material.Grass
+	_4.Anchored = true
+	_4.Parent = workspace
 end
 
 do
-	local _2 = Instance.new("SpawnLocation")
-	_2.Size = Vector3.new(10, 1, 10)
-	_2.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))
-	_2.Anchored = true
-	_2.Parent = workspace
+	local _5 = Instance.new("SpawnLocation")
+	_5.Size = Vector3.new(10, 1, 10)
+	_5.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))
+	_5.Anchored = true
+	_5.Parent = workspace
 end
 
 local function slot_center(slot: number)
@@ -1181,7 +1712,6 @@ local function slot_center(slot: number)
 	return Vector3.new(math.cos(angle) * 70, 0, math.sin(angle) * 70)
 end
 
-local plots: {any} = {}
 local free: {any} = {1, 2, 3, 4, 5, 6}
 
 local function ripeness(plant: {any})
@@ -1204,7 +1734,12 @@ end
 
 local function show_plant(plot: {any}, plant: {any})
 	local part = Instance.new("Part")
-	part.Name = seed_name(plant.seed)
+
+	local function _6()
+		part.Name = seed_name(plant.seed)
+	end
+
+	rivet_follow(part, _6, rivet_shows[2])
 	part.Shape = Enum.PartType.Ball
 	part.Anchored = true
 	part.CanCollide = false
@@ -1214,14 +1749,6 @@ local function show_plant(plot: {any}, plant: {any})
 	draw(plot, plant)
 end
 
-local function tell(player, garden: {any})
-	local garden_seeds: {any} = garden.seeds
-	local carrots: number = garden_seeds[0] or 0
-	local pumpkins: number = garden_seeds[1] or 0
-	local sunflowers: number = garden_seeds[2] or 0
-	remote_say:FireClient(player, `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}`)
-end
-
 @native local function tap(player, at: vector)
 	local garden: {any} = Garden.saves[player]
 
@@ -1229,29 +1756,34 @@ end
 		return
 	end
 
-	local plot: {any} = plots[player]
+	local plot: {any}
+	local it: {any}? = Gardener.of[player]
+
+	if it ~= nil then
+		plot = it.plot
+	else
+		plot = nil
+	end
 
 	if plot == nil then
 		return
 	end
 
 	local offset: vector = at - plot.center
-	local offset_X: number = offset.X
 
-	if math.abs(offset_X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
-		remote_say:FireClient(player, "Click on your own plot")
+	if math.abs(offset.X) > 17 or math.abs(offset.Z) > 17 or math.abs(offset.Y) > 6 then
+		remote_tell:FireClient(player, "Click on your own plot")
 		return
 	end
 
-	local _3 = math.round(offset_X)
-	if _3 * 0 ~= 0 then rivet_whole("math.round") end
-	local _4 = _3
-	local _5 = math.round(offset.Z)
-	if _5 * 0 ~= 0 then rivet_whole("math.round") end
-	local spot: vector = Vector3.new(_4, 0, _5)
-	local garden_plants: {any} = garden.plants
+	local _7 = math.round(offset.X)
+	if _7 * 0 ~= 0 then rivet_whole("math.round") end
+	local _8 = _7
+	local _9 = math.round(offset.Z)
+	if _9 * 0 ~= 0 then rivet_whole("math.round") end
+	local spot: vector = Vector3.new(_8, 0, _9)
 
-	for _, plant: {any} in garden_plants do
+	for _, plant: {any} in garden.plants do
 		local gap: number = vector.magnitude(plant.spot - spot)
 
 		if gap < 2.5 then
@@ -1260,25 +1792,25 @@ end
 		end
 
 		if gap < 3 then
-			remote_say:FireClient(player, "Too close to another plant")
+			remote_tell:FireClient(player, "Too close to another plant")
 			return
 		end
 	end
 
 	local seed: number = garden.chosen
-	local garden_seeds_: {any} = garden.seeds
-	local have: number = garden_seeds_[seed] or 0
+	local have: number = garden.seeds[seed] or 0
 
 	if have == 0 then
-		remote_say:FireClient(player, `No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins`)
+		remote_tell:FireClient(player, `No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins`)
 		return
 	end
 
-	garden_seeds_[seed] = have - 1
+	garden.seeds[seed] = have - 1
+	rivet_dirty(Garden, garden)
 	local plant: {any} = {seed = seed, spot = spot, planted = os.time()}
-	table.insert(garden_plants, plant)
+	table.insert(garden.plants, plant)
+	rivet_dirty(Garden, garden)
 	show_plant(plot, plant)
-	tell(player, garden)
 end
 
 remote_tap.OnServerEvent:Connect(rivet_thread("remote `tap`", function(player, at)
@@ -1302,63 +1834,49 @@ rivet_said[1] = {"tap", false, "v"}
 	local left: number = grow_time(plant_seed) - (os.time() - plant.planted)
 
 	if left > 0 then
-		remote_say:FireClient(player, `This {seed_name(plant_seed)} is ripe in {left} s`)
+		remote_tell:FireClient(player, `This {seed_name(plant_seed)} is ripe in {left} s`)
 		return
 	end
 
 	do
-		local _6 = garden.plants
-		local _7 = 0
+		local _10 = garden.plants
+		local _11 = 0
 
-		for _8 = 1, #_6 do
-			local p = _6[_8]
+		for _12 = 1, #_10 do
+			local p = _10[_12]
 
 			if p ~= plant then
-				_7 += 1
-				_6[_7] = p
+				_11 += 1
+				_10[_11] = p
 			end
 		end
 
-		for _8 = #_6, _7 + 1, -1 do
-			_6[_8] = nil
+		for _12 = #_10, _11 + 1, -1 do
+			_10[_12] = nil
 		end
 	end
 
-	local plot_shown: {any} = plot.shown
-	local part = plot_shown[plant]
+	rivet_dirty(Garden, garden)
+	local part = plot.shown[plant]
 
 	if part == nil then
 		return
 	end
 
 	part:Destroy()
-	plot_shown[plant] = nil
-	garden.coins += worth(plant_seed)
+	plot.shown[plant] = nil
+	garden.coins += worth(plant.seed)
+	rivet_dirty(Garden, garden)
 	garden.harvested += 1
+	rivet_show(rivet_shows[6])
+	rivet_dirty(Garden, garden)
 
 	if math.random(1, 3) == 1 then
-		local garden_seeds__: {any} = garden.seeds
-		garden_seeds__[plant_seed] = (garden_seeds__[plant_seed] or 0) + 1
+		local garden_seeds: {any} = garden.seeds
+		local plant_seed_: number = plant.seed
+		garden_seeds[plant_seed_] = (garden_seeds[plant_seed_] or 0) + 1
+		rivet_dirty(Garden, garden)
 	end
-
-	local stats = player:FindFirstChild("leaderstats")
-
-	if stats == nil then
-		return
-	end
-
-	local counter = stats:FindFirstChild("Harvested")
-
-	if counter ~= nil and not counter:IsA("IntValue") then
-		counter = nil
-	end
-
-	if counter == nil then
-		return
-	end
-
-	counter.Value = garden.harvested
-	tell(player, garden)
 end
 
 local function pick(player, rivet_b)
@@ -1386,7 +1904,7 @@ local function pick(player, rivet_b)
 	end
 
 	garden.chosen = seed
-	tell(player, garden)
+	rivet_dirty(Garden, garden)
 end
 
 remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", pick, true, nil, 2))
@@ -1404,15 +1922,16 @@ local function buy(player)
 	local garden_coins: number = garden.coins
 
 	if garden_coins < cost then
-		remote_say:FireClient(player, `A {seed_name(garden_chosen)} seed costs {cost} coins, and you have {garden_coins}`)
+		remote_tell:FireClient(player, `A {seed_name(garden_chosen)} seed costs {cost} coins, and you have {garden_coins}`)
 		return
 	end
 
 	garden.coins -= cost
-	local garden_seeds___: {any} = garden.seeds
+	rivet_dirty(Garden, garden)
+	local garden_seeds_: {any} = garden.seeds
 	local garden_chosen_: number = garden.chosen
-	garden_seeds___[garden_chosen_] = (garden_seeds___[garden_chosen_] or 0) + 1
-	tell(player, garden)
+	garden_seeds_[garden_chosen_] = (garden_seeds_[garden_chosen_] or 0) + 1
+	rivet_dirty(Garden, garden)
 end
 
 remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player)
@@ -1434,15 +1953,23 @@ local function paint(player)
 		return
 	end
 
-	local plot: {any} = plots[player]
+	local plot: {any}
+	local it_: {any}? = Gardener.of[player]
+
+	if it_ ~= nil then
+		plot = it_.plot
+	else
+		plot = nil
+	end
 
 	if plot == nil then
 		return
 	end
 
-	local garden_color: Color3 = Color3.fromHSV(math.random(), 0.45, 0.6)
-	garden.color = garden_color
-	plot.ground.Color = garden_color
+	garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
+	rivet_show(rivet_shows[5])
+	rivet_dirty(Garden, garden)
+	plot.ground.Color = garden.color
 end
 
 remote_paint.OnServerEvent:Connect(rivet_thread("remote `paint`", function(player)
@@ -1457,7 +1984,7 @@ end, true, nil, 4))
 
 rivet_said[4] = {"paint", false}
 
-task.spawn(rivet_thread("`spawn` at main.rivet:239", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:231", @native function()
 	while true do
 		task.wait(1)
 
@@ -1468,7 +1995,14 @@ task.spawn(rivet_thread("`spawn` at main.rivet:239", @native function()
 				continue
 			end
 
-			local plot: {any} = plots[player]
+			local plot: {any}
+			local it__: {any}? = Gardener.of[player]
+
+			if it__ ~= nil then
+				plot = it__.plot
+			else
+				plot = nil
+			end
 
 			if plot == nil then
 				continue
@@ -1481,28 +2015,34 @@ task.spawn(rivet_thread("`spawn` at main.rivet:239", @native function()
 	end
 end))
 
-Garden.loaded:Connect(rivet_thread("`on` at main.rivet:275", @native function(player, garden: {any})
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:247", @native function(player, garden: {any})
+	local gardener: {any} = Gardener.of[player]
+
+	if gardener == nil then
+		return
+	end
+
 	if #free == 0 then
-		remote_say:FireClient(player, "Every plot is taken: your garden waits for you")
+		remote_tell:FireClient(player, "Every plot is taken: your garden waits for you")
 		return
 	end
 
 	local slot: number = free[1]
 
 	do
-		local _9 = 0
+		local _13 = 0
 
-		for _10 = 1, #free do
-			local s = free[_10]
+		for _14 = 1, #free do
+			local s = free[_14]
 
 			if s ~= slot then
-				_9 += 1
-				free[_9] = s
+				_13 += 1
+				free[_13] = s
 			end
 		end
 
-		for _10 = #free, _9 + 1, -1 do
-			free[_10] = nil
+		for _14 = #free, _13 + 1, -1 do
+			free[_14] = nil
 		end
 	end
 
@@ -1511,26 +2051,26 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:275", @native function(pl
 	ground.Name = `{player.Name}'s garden`
 	ground.Size = Vector3.new(36, 1, 36)
 	ground.CFrame = CFrame.new(center)
-	ground.Color = garden.color
+
+	local function _15()
+		ground.Color = garden.color
+	end
+
+	rivet_follow(ground, _15, rivet_shows[5])
 	ground.Material = Enum.Material.Ground
 	ground.Anchored = true
 	ground.Parent = workspace
 	local plot: {any} = {slot = slot, center = center, ground = ground, shown = {}}
-	plots[player] = plot
+	gardener.plot = plot
+	local here = rivet_life(player)
+
+	here:Connect(rivet_thread("`on` at main.rivet:273", function()
+		ground:Destroy()
+		table.insert(free, slot)
+	end, true))
 
 	for _, plant: {any} in garden.plants do
 		show_plant(plot, plant)
-	end
-
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	stats.Parent = player
-
-	do
-		local _11 = Instance.new("IntValue")
-		_11.Name = "Harvested"
-		_11.Value = garden.harvested
-		_11.Parent = stats
 	end
 
 	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
@@ -1538,20 +2078,6 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:275", @native function(pl
 	if character ~= nil then
 		character:PivotTo(CFrame.new(center + Vector3.new(0, 4, 21)))
 	end
-
-	tell(player, garden)
-end, true))
-
-Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:312", function(player)
-	local plot: {any} = plots[player]
-
-	if plot == nil then
-		return
-	end
-
-	plot.ground:Destroy()
-	plots[player] = nil
-	table.insert(free, plot.slot)
 end, true))
 
 rivet_saved_start({Garden})

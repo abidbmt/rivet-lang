@@ -153,6 +153,8 @@ pub struct Analysis {
 /// A block of code an event runs: a handler, a timer, a remote.
 struct Entry<'a> {
     body: &'a Block,
+    /// The game's own event it hears, whose calls run it.
+    event: Option<FnId>,
     /// It runs only between steps, or inside a call that yields.
     between_steps: bool,
 }
@@ -166,16 +168,22 @@ impl Analysis {
                 match s {
                     TStmt::On { signal, body, .. } => entries.push(Entry {
                         body,
+                        event: match p.expr(*signal).kind {
+                            TExprKind::Fn(f) if p.fns[f as usize].event => Some(f),
+                            _ => None,
+                        },
                         between_steps: between_steps(p, *signal),
                     }),
                     TStmt::After { body, .. } => entries.push(Entry {
                         body,
+                        event: None,
                         between_steps: true,
                     }),
                     // After its first wait, a `spawn` block goes on whenever
                     // what it waits for comes.
                     TStmt::Spawn { body, .. } => entries.push(Entry {
                         body,
+                        event: None,
                         between_steps: false,
                     }),
                     _ => {}
@@ -209,6 +217,10 @@ impl Analysis {
                 }
                 let t = entry_total[i].clone();
                 changed |= a.any_handler.add(&t);
+                // A call of the event runs every handler that hears it.
+                if let Some(f) = e.event {
+                    changed |= a.fns[f as usize].add(&t);
+                }
             }
             for &f in &remotes {
                 let t = a.fns[f as usize].clone();
@@ -261,9 +273,7 @@ impl Analysis {
     pub fn node(&self, p: &Program, e: TExprId) -> Effects {
         let mut d = Effects::default();
         node(p, e, &mut d);
-        if let TExprKind::Retain(_, keep) = &p.expr(e).kind
-            && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
-        {
+        if let Some(body) = p.in_place_fn(e) {
             d.add(&direct_block(p, body));
         }
         self.resolve(&d)
@@ -364,7 +374,10 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
 fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
-        TExprKind::SavedLoaded(_) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) => true,
+        // A handler of the game's own event runs inside its call, which
+        // counts it (`Analysis::new`), and after a wait as any handler does.
+        TExprKind::Fn(f) if p.fns[*f as usize].event => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;
@@ -477,9 +490,7 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
     }
-    if let TExprKind::Retain(_, keep) = &p.expr(e).kind
-        && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
-    {
+    if let Some(body) = p.in_place_fn(e) {
         d.add(&direct_block(p, body));
     }
     // A following property's value, and a remade block, run now too.
@@ -568,6 +579,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.roblox = true;
             d.yields = true;
         }
+        // Waits for the game's own event, so any handler may run meanwhile.
+        TExprKind::EventWait(..) => d.yields = true,
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::RowField(..) | TExprKind::Remake { .. } => {
             d.roblox = true;
@@ -579,11 +592,26 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
             d.maps.insert(p.expr(*m).ty);
         }
-        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
+        TExprKind::Push(l, _)
+        | TExprKind::Clear(l)
+        | TExprKind::ListRemove(l, _)
+        | TExprKind::Pop(l) => {
             d.resized.insert(p.expr(*l).ty);
         }
-        TExprKind::Retain(l, keep) => {
+        // Runs its function on each item: one written in place is in its
+        // own blocks, above.
+        TExprKind::ListFn(_, _, f) => match &p.expr(*f).kind {
+            TExprKind::Closure { .. } => {}
+            TExprKind::Fn(g) => {
+                d.calls.insert(*g);
+            }
+            _ => d.all = true,
+        },
+        TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
             d.resized.insert(p.expr(*l).ty);
+            if matches!(p.expr(e).kind, TExprKind::Sort(..)) {
+                d.items.insert(p.expr(*l).ty);
+            }
             match &p.expr(*keep).kind {
                 TExprKind::Closure { .. } => {}
                 TExprKind::Fn(g) => {
@@ -597,6 +625,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         TExprKind::EntityRemove(s, _) => {
             d.removed.insert(*s);
+        }
+        // Every player's struct, each field set again.
+        TExprKind::PlayerReset(s) => {
+            for (f, _, _) in &p.structs[*s as usize].fields {
+                d.fields.insert((*s, f.clone()));
+            }
         }
         TExprKind::Entities(s) => {
             d.looped.insert(*s);

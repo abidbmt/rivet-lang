@@ -1,5 +1,7 @@
 use rules.{Glow, ROUND, REST, next_jar, points, glow_name}
 use flies.{catch_near, let_fly}
+use rivet.note.{tell}
+use rivet.round.{count_down}
 
 -- What a player does, on a computer, a gamepad or a phone. Each client sends it to the server.
 pub input struct Net {
@@ -28,18 +30,6 @@ pub struct Round {
 
 pub synced var round = Round()
 pub synced var board: [Row] = []
-
-pub client var note = ""
-
-client remote fn tell(text: string) {
-    note = text
-
-    after(2) {
-        if note == text {
-            note = ""
-        }
-    }
-}
 
 fn row_of(player: Player) -> Row? {
     for row in board {
@@ -82,7 +72,7 @@ fn best() -> string? {
     var top: Row? = nil
 
     for row in board {
-        if row.caught > 0 and (top == nil or row.caught > top!.caught) {
+        if row.caught > (top?.caught ?? 0) {
             top = row
         }
     }
@@ -99,20 +89,9 @@ pub fn rounds() {
             }
 
             round.stage = .Catching
-            round.seconds = ROUND
-
-            while round.seconds > 0 {
-                await task.wait(1)
-                round.seconds -= 1
-            }
-
+            await count_down(ROUND, |left| { round.seconds = left })
             round.stage = .Resting(winner: best())
-            round.seconds = REST
-
-            while round.seconds > 0 {
-                await task.wait(1)
-                round.seconds -= 1
-            }
+            await count_down(REST, |left| { round.seconds = left })
         }
     }
 }

@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1075 69 1076 70 1077 69 1079 74 1080 75 1081 74 1083 79 1084 80 1085 79 1087 84 1088 85 1089 84 1091 89 1092 90 1093 91 1094 92 1095 91 1097 114 1098 115 1099 116 1100 117 1101 118 1102 119 1103 120 1104 121 1105 122 1106 123 1107 139 1109 142 1110 143 1111 145 1112 146 1113 147 1114 148 1115 149 1116 150 1117 151 1118 152 1120 153 1121 154 1123 155 1124 156 1125 157 1126 158 1127 159 1128 160 1129 161 1130 162 1131 154 1135 166 1136 167 1137 166 1139 171 1140 172 1141 173 1143 175 1144 176 1145 177 1147 179 1148 180 1149 181 1153 185 1154 181 1156 189 1157 190 1158 191 1160 193 1161 194 1163 196 1164 197 1165 198 1169 202 1170 198 1172 207 1173 208 1174 209 1175 211 1178 212 1181 215 1182 216 1183 217 1189 218 1190 219 1191 220 1197 222 1198 223 1199 224 1200 225 1201 226 1202 227 1205 230 1206 231 1210 236 1211 237 1217 238 1218 240 1222 241 1224 242 1225 243 1226 244 1227 245 1228 246 1229 247 1230 241 1233 250 1235 251 1236 252 1237 253 1238 254 1239 255 1240 256 1241 257 1242 250 1245 260 1246 261 1247 262 1248 263 1249 264 1250 265 1251 266 1253 267 1254 268 1256 269 1257 270 1258 271 1259 272 1260 273 1261 274 1262 275 1263 276 1264 268 1268 260 1271 240 1272 281 1273 240 1275 285 1276 286 1277 287 1280 290 1281 291 1284 294 1285 295 1286 296 1287 297 1288 298 1292 330 1294 331 1296 354 1297 355 1299 357 1300 358 1301 359 1302 360 1306 364 1307 360 1309 367 1310 368 1312 369 1315 372 1316 373 1335 374 1348 375 1351 378 1352 379 1358 380 1364 382 1365 383 1368 386 1369 387 1370 388 1372 390 1373 391 1379 392 1383 398 1384 399 1385 400 1386 401 1387 402 1388 403 1389 404 1393 405 1394 406 1395 407 1396 408 1397 409 1398 410 1399 411 1401 413 1402 414 1405 417 1406 418 1407 419 1408 420 1409 421 1410 423 1417 424 1420 427 1421 428 1422 429 1423 430 1428 436 1429 437 1431 438 1433 440 1434 441 1435 442 1441 443 1443 444 1444 445 1447 448 1453 449 1454 450 1456 451 1458 452 1459 453 1460 454 1463 457 1464 458 1470 459 1476 461 1479 462 1481 464 1487 465 1491 470 1492 471 1494 473 1495 474 1498 475 1502 479 1509 475 1511 484 1512 485 1514 487 1515 488 1516 489 1517 490 1519 491 1523 494 1524 495 1526 496 1529 498 1530 499 1531 500 1535 503 1536 504 1543 507 1545 508 1548 510 1549 511 1550 512 1557 518 1558 519 1559 520 1560 521 1564 525 1565 521 1567 528 1568 529 1569 530 1570 531 1571 532 1572 533 1573 534 1574 535 1575 538 1576 529 1578 802 1579 803 1580 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "round.rivet", 300, "screen.rivet", 635, "main.rivet", 798}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1161 366 1165 0 1167 69 1168 70 1169 69 1171 74 1172 75 1173 74 1175 79 1176 80 1177 79 1179 84 1180 85 1181 84 1183 89 1184 90 1185 91 1186 92 1187 91 1189 114 1190 115 1191 116 1192 117 1193 118 1194 119 1195 120 1196 121 1197 122 1198 123 1199 139 1201 142 1202 143 1203 145 1204 146 1205 147 1206 148 1207 149 1208 150 1209 151 1210 152 1212 153 1213 154 1215 155 1216 156 1217 157 1218 158 1219 159 1220 160 1221 161 1222 162 1223 154 1227 166 1228 167 1229 166 1231 171 1232 172 1233 173 1235 175 1236 176 1237 177 1239 179 1240 180 1241 181 1245 185 1246 181 1248 189 1249 190 1250 191 1252 193 1253 194 1255 196 1256 197 1257 198 1261 202 1262 198 1264 207 1265 208 1266 209 1267 211 1270 212 1273 215 1274 216 1275 217 1281 218 1282 219 1283 220 1289 222 1290 223 1291 224 1292 225 1293 226 1294 227 1297 230 1298 231 1302 236 1303 237 1309 238 1310 240 1314 241 1316 242 1317 243 1318 244 1319 245 1320 246 1321 247 1322 241 1325 250 1327 251 1328 252 1329 253 1330 254 1331 255 1332 256 1333 257 1334 250 1337 260 1338 261 1339 262 1340 263 1341 264 1342 265 1343 266 1345 267 1346 268 1348 269 1349 270 1350 271 1351 272 1352 273 1353 274 1354 275 1355 276 1356 268 1360 260 1363 240 1364 281 1365 240 1367 285 1368 286 1369 287 1372 290 1373 291 1376 294 1377 295 1378 296 1379 297 1380 298 1384 301 1385 302 1387 304 1388 305 1389 306 1390 307 1393 310 1396 313 1397 314 1398 315 1402 348 1404 349 1406 372 1408 374 1409 375 1410 376 1411 377 1415 381 1416 377 1418 384 1419 385 1423 388 1424 389 1443 390 1457 393 1458 394 1464 395 1470 397 1471 398 1474 401 1475 402 1476 403 1478 405 1479 406 1485 407 1489 413 1490 414 1491 415 1492 416 1493 417 1494 418 1495 419 1499 420 1500 421 1501 422 1502 423 1503 424 1504 425 1505 426 1507 428 1508 429 1511 432 1512 433 1513 434 1514 435 1515 436 1516 438 1523 439 1526 442 1527 443 1528 444 1529 445 1534 451 1535 452 1537 453 1539 455 1540 456 1541 457 1547 458 1549 459 1550 460 1553 463 1559 464 1560 465 1562 466 1564 467 1565 468 1566 469 1569 472 1570 473 1576 474 1582 476 1585 477 1587 479 1593 480 1597 485 1598 486 1600 488 1601 489 1618 490 1622 494 1629 490 1631 499 1632 500 1634 502 1635 503 1636 504 1637 505 1639 506 1643 509 1644 510 1647 511 1654 513 1655 514 1669 517 1672 518 1682 523 1683 524 1684 525 1685 526 1689 530 1690 526 1692 533 1693 534 1694 535 1695 536 1696 537 1697 538 1698 539 1699 540 1700 543 1701 534 1703 807 1704 808 1705 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "rivet/round.rivet", 300, "round.rivet", 317, "screen.rivet", 640, "main.rivet", 803}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1072,6 +1072,98 @@ local asset_Mill = {
 	saw = { name = "saw", class = "Sound", id = "rbxassetid://9114769979", props = { Volume = 0.7, RollOffMaxDistance = 100 } },
 }
 
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Cutter = rivet_per_player(function()
+	return {swung = -100, log = nil, carrying = nil}
+end, { "swung", "log", "carrying" })
+
+rivet_per_player_start()
+
 local function height_of(size: number)
 	return 6 + size * 5
 end
@@ -1289,11 +1381,28 @@ end
 	end
 end
 
+@native local function count_down(seconds: number, shown)
+	local left: number = seconds
+
+	while left > 0 do
+		shown(left)
+		task.wait(1)
+		left -= 1
+	end
+
+	shown(0)
+end
+
+@native local function wait_for_players(count: number)
+	while #Players:GetPlayers() < count do
+		task.wait(1)
+	end
+end
+
 local round: {any} = {stage = Stage_Chopping, seconds = 120}
 rivet_syncs[1] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
 local board: {any} = {}
 rivet_syncs[2] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
-local cutters: {any} = {}
 local mill = nil
 
 @native local function row_of(player)
@@ -1309,10 +1418,9 @@ end
 Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:67", function(player)
 	table.insert(board, {name = player.Name, score = 0, logs = 0})
 	rivet_synced(2)
-	cutters[player] = {swung = -100, log = nil, carrying = nil}
 end, true))
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:72", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:71", @native function(player)
 	do
 		local _5 = board
 		local _6 = 0
@@ -1333,7 +1441,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:72", @native fu
 
 	rivet_synced(2)
 	local it___
-	local it__: {any}? = cutters[player]
+	local it__: {any}? = Cutter.of[player]
 
 	if it__ ~= nil then
 		it___ = it__.carrying
@@ -1344,12 +1452,10 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:72", @native fu
 	if it___ ~= nil then
 		rivet_life_end(it___)
 	end
-
-	cutters[player] = nil
 end, true))
 
-input_Net.chop.Pressed:Connect(rivet_thread("`on` at round.rivet:78", function(player)
-	local cutter: {any} = cutters[player]
+input_Net.chop.Pressed:Connect(rivet_thread("`on` at round.rivet:76", function(player)
+	local cutter: {any} = Cutter.of[player]
 
 	if cutter == nil then
 		return
@@ -1369,7 +1475,7 @@ input_Net.chop.Pressed:Connect(rivet_thread("`on` at round.rivet:78", function(p
 	rivet_asset(asset_Axe.chop, body):Play()
 	rivet_asset(asset_Axe.swish, body):Play()
 
-	rivet_until(task.delay(0.25, rivet_thread("`after` at round.rivet:90", function()
+	rivet_until(task.delay(0.25, rivet_thread("`after` at round.rivet:88", function()
 		local tree = nearest_tree(rivet_child_sure(body, "HumanoidRootPart").Position, 8)
 
 		if tree == nil then
@@ -1398,11 +1504,11 @@ local function lift(cutter: {any}, body, log)
 	rivet_tie(rivet_animate(asset_Heavy, body), carrying)
 	rivet_child_sure(body, "Humanoid").WalkSpeed = 9
 
-	rivet_tie(log.Destroying:Connect(rivet_thread("`on` at round.rivet:113", function()
+	rivet_tie(log.Destroying:Connect(rivet_thread("`on` at round.rivet:111", function()
 		rivet_life_end(carrying)
 	end, true)), carrying)
 
-	carrying:Connect(rivet_thread("`on` at round.rivet:117", function()
+	carrying:Connect(rivet_thread("`on` at round.rivet:115", function()
 		weld:Destroy()
 		hold:Stop()
 		cutter.log = nil
@@ -1460,8 +1566,8 @@ local function put_down(player, cutter: {any}, body, log)
 	remote_tell:FireClient(player, if got == 1 then "Sawn: 1 point" else `Sawn: {got} points`)
 end
 
-input_Net.lift.Pressed:Connect(rivet_thread("`on` at round.rivet:157", function(player)
-	local cutter: {any} = cutters[player]
+input_Net.lift.Pressed:Connect(rivet_thread("`on` at round.rivet:155", function(player)
+	local cutter: {any} = Cutter.of[player]
 
 	if cutter == nil then
 		return
@@ -1492,17 +1598,31 @@ end, true))
 	local top: {any}? = nil
 
 	for _, row: {any} in board do
-		local row_score: number = row.score
+		local _8 = row.score
+		local _10
+		local it_____: {any}? = top
 
-		if row_score > 0 and (top == nil or row_score > (top or error("`top` is nil")).score) then
+		if it_____ ~= nil then
+			_10 = it_____.score
+		else
+			_10 = nil
+		end
+
+		local _9 = _10
+
+		if _9 == nil then
+			_9 = 0
+		end
+
+		if _8 > _9 then
 			top = row
 		end
 	end
 
-	local it_____: {any}? = top
+	local it______: {any}? = top
 
-	if it_____ ~= nil then
-		return it_____.name
+	if it______ ~= nil then
+		return it______.name
 	else
 		return nil
 	end
@@ -1511,7 +1631,7 @@ end
 local function rounds(forest)
 	mill = forest:FindFirstChild("Mill")
 
-	task.spawn(rivet_thread("`spawn` at round.rivet:187", @native function()
+	task.spawn(rivet_thread("`spawn` at round.rivet:185", @native function()
 		while true do
 			for _, row: {any} in board do
 				row.score = 0
@@ -1523,33 +1643,38 @@ local function rounds(forest)
 			grow(forest)
 			round.stage = Stage_Chopping
 			rivet_synced(1)
-			round.seconds = 120
-			rivet_synced(1)
 
-			while round.seconds > 0 do
-				task.wait(1)
-				round.seconds -= 1
+			local function _11(left: number)
+				round.seconds = left
 				rivet_synced(1)
 			end
 
-			for _, cutter: {any} in table.clone(cutters) do
-				local it______ = cutter.carrying
+			count_down(120, _11)
 
-				if it______ ~= nil then
-					rivet_life_end(it______)
+			for _, player in Players:GetPlayers() do
+				local it________
+				local it_______: {any}? = Cutter.of[player]
+
+				if it_______ ~= nil then
+					it________ = it_______.carrying
+				else
+					it________ = nil
+				end
+
+				if it________ ~= nil then
+					rivet_life_end(it________)
 				end
 			end
 
 			round.stage = {"Resting", best()}
 			rivet_synced(1)
-			round.seconds = 8
-			rivet_synced(1)
 
-			while round.seconds > 0 do
-				task.wait(1)
-				round.seconds -= 1
+			local function _12(left: number)
+				round.seconds = left
 				rivet_synced(1)
 			end
+
+			count_down(8, _12)
 		end
 	end))
 end

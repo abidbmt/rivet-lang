@@ -1,7 +1,8 @@
 use rules.{MAX_PICK, ore_name, toughness, pick_price, bag_size, bag_count, power, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OPEN, ore_color, short}
 use quarry.{Rock, Gate, Cart, shut_by}
-use miner.{Miner, buy_pick, note}
+use miner.{Miner, buy_pick}
+use rivet.note.{note}
 use digging.{strike, pay, sell, news}
 
 client fn rock_text(rock: Rock) -> string {
@@ -26,6 +27,11 @@ client fn pick_text() -> string {
 client fn pick_ready() -> bool {
     let pick = Miner.mine.pick
     pick < MAX_PICK and Miner.mine.coins >= pick_price(pick)
+}
+
+client input struct Pick {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
 }
 
 client {
@@ -162,11 +168,7 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Pick.swing.Pressed {
         let target = mouse.Target ?? return
 
         if let rock = target as? Rock {

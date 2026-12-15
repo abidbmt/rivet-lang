@@ -1,6 +1,7 @@
 use rules.{Hue, LANTERN_COST, LIGHT_GIFT, check_wish, why, may_light, light_why, drift}
 use look.{LIGHT, hue_color}
-use keeper.{Keeper, tell}
+use keeper.{Keeper}
+use rivet.note.{tell}
 use meadow.{DOCK}
 
 let LIFE = 70        -- seconds a lantern flies
@@ -17,8 +18,12 @@ struct Lantern {
 }
 
 var sky: [Lantern] = []
-var last_release: [Player: number] = [:]
-var regions: [Player: string] = [:]
+
+-- Each player while they are here: where they are from, and when they last let a lantern go.
+player struct Wisher {
+    region: string = ""
+    last_release: number = -100
+}
 
 -- The wish as everyone may see it, or what went wrong on Roblox's side.
 fn shown_wish(player: Player, wish: string) -> Result[string, string] {
@@ -30,22 +35,18 @@ fn region_of(player: Player) -> Result[string, string] {
     Ok(try await LocalizationService.GetCountryRegionForPlayerAsync(player))
 }
 
-on Players.PlayerAdded |player| {
+on Wisher.added |player, wisher| {
     match await region_of(player) {
-        Ok(region) => regions[player] = region
+        Ok(region) => wisher.region = region
         Err(problem) => print("No region for {player.Name}: {problem}")
     }
-}
-
-on Players.PlayerRemoving |player| {
-    regions.remove(player)
-    last_release.remove(player)
 }
 
 @limit(per_second: 2)
 pub server remote fn release(player: Player, text: string) {
     let keeper = Keeper.of(player) ?? return
-    let since = os.clock() - (last_release[player] ?? -100)
+    let wisher = Wisher.of(player) ?? return
+    let since = os.clock() - wisher.last_release
 
     let wish = match check_wish(text, keeper.sparks, since) {
         Ok(wish) => wish
@@ -55,7 +56,7 @@ pub server remote fn release(player: Player, text: string) {
         }
     }
 
-    last_release[player] = os.clock()
+    wisher.last_release = os.clock()
     keeper.sparks -= LANTERN_COST
 
     match await shown_wish(player, wish) {
@@ -71,7 +72,7 @@ pub server remote fn release(player: Player, text: string) {
         }
         Err(problem) => {
             print("TextService could not read a wish: {problem}")
-            last_release.remove(player)
+            wisher.last_release = -100
             keeper.sparks += LANTERN_COST
             tell(player, "The wind took that wish before it could be read. Your sparks are back")
         }
@@ -79,7 +80,7 @@ pub server remote fn release(player: Player, text: string) {
 }
 
 fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
-    let region = regions[owner] ?? ""
+    let region = Wisher.of(owner)?.region ?? ""
     let signed = if region == "" { owner.DisplayName } else { "{owner.DisplayName}, {region}" }
 
     let part = Part(

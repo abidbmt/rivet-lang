@@ -71,6 +71,15 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
                 .cloned(),
         );
     }
+    // A player's own state, saved or not, is the server's to change: a
+    // property that reads it follows it, as one that reads a `var` does.
+    for (s, def) in p.structs.iter().enumerate() {
+        if (def.saved || def.per_player)
+            && let Some(ty) = p.types.find(&Ty::Struct(s as StructId, Vec::new()))
+        {
+            mk.extend(type_keys(p, ty));
+        }
+    }
     let mk = &mk;
 
     // What each function changes and reads, through what it calls. A
@@ -363,6 +372,42 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             list[j].1 = f;
         }
     }
+    // What a client's own code changes: what the server changes reaches it
+    // only as a mirrored struct, a synced name or a tag's attributes, each
+    // set whole, so a row on a client that reads a struct the server also
+    // changes in place is still kept.
+    let mut client_roots: Vec<&Block> = Vec::new();
+    for s in &p.body.stmts {
+        if let TStmt::Client { body, .. } = s {
+            client_roots.push(body);
+        }
+    }
+    for (i, f) in p.fns.iter().enumerate() {
+        if f.side == Side::Client
+            || (f.side == Side::Both && p.client_fns.get(i).copied().unwrap_or(false))
+        {
+            client_roots.push(&f.body);
+        }
+    }
+    let mut on_client: HashSet<TExprId> = HashSet::new();
+    let mut client_written: BTreeSet<ShowKey> = BTreeSet::new();
+    for b in &client_roots {
+        p.each_expr_in_block(b, &mut |e| {
+            on_client.insert(e);
+        });
+        client_written.extend(writes_block(p, mk, b).keys);
+    }
+    for (_, keys) in &held {
+        client_written.extend(keys.iter().cloned());
+    }
+    client_written.extend(p.synced.iter().map(|&(l, _)| ShowKey::Local(l)));
+    client_written.extend(
+        written
+            .iter()
+            .filter(|k| matches!(k, ShowKey::Tagged(_) | ShowKey::Attr(..)))
+            .cloned(),
+    );
+
     // A `for x in list` whose rows read nothing that changes, besides `x`
     // and what follows by itself, keeps each row while its item stays.
     let mut keyed: HashSet<TExprId> = HashSet::new();
@@ -400,7 +445,12 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         let mut t = Touch::default();
         Made_ { p, mk, item: *v }.block(row, &mut t);
         let t = resolve(&outside_keys(t, &top), &fn_reads);
-        if !t.other && !t.keys.iter().any(|k| changes(&written, k)) {
+        let changed = if on_client.contains(e) {
+            &client_written
+        } else {
+            &written
+        };
+        if !t.other && !t.keys.iter().any(|k| changes(changed, k)) {
             keyed.insert(*e);
         }
     }
@@ -1075,7 +1125,9 @@ fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
         TExprKind::Push(l, _)
         | TExprKind::Clear(l)
         | TExprKind::Retain(l, _)
-        | TExprKind::ListRemove(l, _) => Some((ShowKey::List(p.expr(*l).ty), *l)),
+        | TExprKind::Sort(l, _)
+        | TExprKind::ListRemove(l, _)
+        | TExprKind::Pop(l) => Some((ShowKey::List(p.expr(*l).ty), *l)),
         TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
             Some((ShowKey::Map(p.expr(*m).ty), *m))
         }
@@ -1094,6 +1146,15 @@ fn change_keys(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<(Vec<S
 /// at each call of the function, where the value given is written.
 fn is_fn_param(p: &Program, l: LocalId) -> bool {
     p.fns.iter().any(|f| f.params.contains(&l))
+}
+
+/// What `Ready.reset()` changes: every field of every player's.
+fn reset_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
+    p.structs[s as usize]
+        .fields
+        .iter()
+        .map(|(f, _, _)| ShowKey::Field(s, f.clone()))
+        .collect()
 }
 
 fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
@@ -1127,6 +1188,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         TExprKind::TagRemove(s, _) => {
             t.keys.insert(ShowKey::Tagged(*s));
         }
+        TExprKind::PlayerReset(s) => t.keys.extend(reset_keys(p, *s)),
         _ => {}
     }
     for c in p.children(e) {
@@ -1408,6 +1470,11 @@ impl Mark<'_> {
                 TStmt::Assign { place, span, .. } => {
                     let (k, t) = place_keys(p, self.mk, place);
                     (k, t, *span)
+                }
+                TStmt::Expr { expr, span }
+                    if let TExprKind::PlayerReset(sid) = p.expr(*expr).kind =>
+                {
+                    (reset_keys(p, sid), None, *span)
                 }
                 TStmt::Expr { expr, span } => match change_keys(p, self.mk, *expr) {
                     Some((k, t)) => (k, Some(t), *span),

@@ -1,6 +1,7 @@
 use rules.{REACH, title, names_of}
 use look.{PANEL, LIGHT, GOLD, RED, GREEN, DIM, EMBER}
-use keeper.{Keeper, note}
+use keeper.{Keeper}
+use rivet.note.{note}
 use round.{Stage, round, headline, ready, pass}
 
 client fn me() -> string {
@@ -57,6 +58,11 @@ client fn under_banner() -> string {
 
 client fn play_text() -> string {
     if waiting() { "Not ready" } else { "Play" }
+}
+
+client input struct Hands {
+    @keys(.E, .ButtonX, touch: "Pass")
+    pass: bool
 }
 
 client {
@@ -193,8 +199,8 @@ client {
         }
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if not typing and input.KeyCode == .E and holding() {
+    on Hands.pass.Pressed {
+        if holding() {
             pass()
         }
     }

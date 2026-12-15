@@ -1,0 +1,128 @@
+-- Each warning that points to a better form, once, beside code that is
+-- written in that form and gives none.
+var coins = 125
+coins = coins + 5
+coins += 5
+var name = "Ana"
+name = name + "!"
+let list = [1, 2]
+list[1] = list[1] + 1
+let greeting = "hi " + name
+let joined = name + name
+let kind_text = "{name} has {coins} coins"
+let crates = math.floor(coins / 40)
+let shares = coins // 40
+let scale = math.floor(coins / 2.5)
+let flag = coins > 3
+let maybe: bool? = nil
+
+if flag == true {
+    print("yes")
+}
+
+if maybe == true {
+    print("maybe")
+}
+
+enum Pick {
+    One
+    Two
+    Three
+}
+
+fn pick_text(pick: Pick) -> string {
+    if pick == .One {
+        "one"
+    } else if pick == .Two or pick == .Three {
+        "two or three"
+    } else if pick == .Three {
+        "three"
+    } else {
+        "none"
+    }
+}
+
+fn first_word(pick: Pick) -> string {
+    if pick == .One {
+        "one"
+    } else if coins == 3 {
+        "three"
+    } else if pick == .Two {
+        "two"
+    } else {
+        "none"
+    }
+}
+
+struct Row {
+    score: int
+}
+
+fn top_row(rows: [Row]) -> Row? {
+    var top: Row? = nil
+
+    for row in rows {
+        if top == nil or row.score > top!.score {
+            top = row
+        }
+
+        if row.score > (top?.score ?? 0) {
+            top = row
+        }
+    }
+
+    if top != nil {
+        print(top!.score)
+    }
+
+    if let t = top {
+        print(t.score)
+    }
+
+    top
+}
+
+let scores: [Player: int] = [:]
+
+fn local_scores() -> int {
+    let mine: [Player: int] = [:]
+    mine.len()
+}
+
+task.spawn(|| print("now"))
+task.delay(1, || print("later"))
+
+spawn {
+    let lamp = await workspace.WaitForChild("Lamp", 5)
+    print(lamp?.Name ?? "none")
+}
+
+on Players.PlayerAdded |player| {
+    Folder(Name: "leaderstats", Parent: player) {
+        IntValue(Name: "Coins", Value: 0)
+    }
+}
+
+let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
+ding.SoundId = "rbxassetid://9120972445"
+
+client {
+    on UserInputService.InputBegan |input| {
+        print(input.KeyCode == .E)
+    }
+
+    let mouse = Players.LocalPlayer!.GetMouse() ?? return
+
+    on mouse.Button1Down {
+        print(mouse.Hit.Position.X)
+    }
+
+    on UserInputService.InputChanged |input| {
+        print(input.Delta.X)
+    }
+}
+
+print(crates + shares + scale + list[1])
+print(greeting + joined + kind_text + pick_text(.One) + first_word(.Two))
+print(scores.len() + local_scores())
+print(top_row([Row(score: 3)])?.score ?? 0)

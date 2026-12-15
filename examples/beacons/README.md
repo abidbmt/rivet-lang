@@ -23,18 +23,18 @@ players and to beacons. The end of a match shows the winner, the best player and
 250 coins can be bought with Robux, and each purchase is given exactly once. Coins, weapons and
 their levels, abilities, wins, losses, takedowns and falls are saved.
 
-About 2,450 lines of Rivet, in eleven files:
+About 2,630 lines of Rivet, in eleven files:
 
 | File | What it holds |
 |---|---|
 | [rules.rivet](rules.rivet) | Sides, weapons, abilities, damage, blasts, pellets, shells, cover, prices, picking sides, winning, and the 17 tests |
 | [look.rivet](look.rivet) | Colors and sizes |
-| [fighter.rivet](fighter.rivet) | The saved `Fighter`, the shop's remotes, and the coin pack bought with Robux |
-| [arena.rivet](arena.rivet) | The field, the tag structs `Beacon`, `Relay` and `Turret`, the bases, Roblox's teams, and the lobby |
-| [combat.rivet](combat.rivet) | Hurting players, takedowns, the kill feed, shields, and each player's part in the match |
+| [fighter.rivet](fighter.rivet) | The saved `Fighter`, whose wins and kills are on the leaderboard, the shop's remotes, and the coin pack bought with Robux |
+| [arena.rivet](arena.rivet) | Each player's part in a match, the player struct `Soldier`; the field, the tag structs `Beacon`, `Relay` and `Turret`, the bases, Roblox's teams, and the lobby |
+| [combat.rivet](combat.rivet) | Hurting players, takedowns, each side's count of them, the kill feed and shields |
 | [shots.rivet](shots.rivet) | Every shot in flight on the server, what it hits, and each client's copy of them |
 | [weapons.rivet](weapons.rivet) | Firing, the four abilities, and the turret |
-| [round.rivet](round.rivet) | The lobby's picks and ready, the match, the board and the results |
+| [round.rivet](round.rivet) | The lobby's picks and ready, the match, the board and the results, the last three `synced var`s |
 | [screen.rivet](screen.rivet) | Each player's screen: the clock and beacons, health, what you hold, the feed, the lobby, the board, the results |
 | [shop.rivet](shop.rivet) | The shop |
 | [main.rivet](main.rivet) | The start |
@@ -80,7 +80,7 @@ byte for byte, so its speed is unchanged.
 
 ## Checked on real Roblox
 
-2026-12-14, through `tests/roblox/run.py beacons`, in three parts, all passed:
+2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Rivet's framework (plan step 13):
 
 - **A whole match** (80 checks). Two test players load. The shop refuses the Scatter at 0 coins,
   sells it, the Mortar and two levels, a Turret and a Shield. A weapon not owned can't be held, and

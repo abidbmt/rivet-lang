@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 900 368 909 17 910 18 911 17 913 21 914 22 915 23 916 22 917 24 918 22 919 25 920 22 921 26 922 22 923 27 924 22 925 21 927 31 928 32 929 33 930 32 931 34 932 32 933 35 934 32 935 36 936 32 937 37 938 32 939 31 941 68 942 69 943 70 944 69 945 71 946 69 947 72 948 69 949 73 950 69 951 68 953 77 954 78 955 79 956 78 957 80 958 78 959 81 960 78 961 82 962 78 963 77 965 97 966 98 967 97 969 171 970 172 971 173 972 174 973 175 975 177 976 178 977 179 978 178 979 180 980 178 981 181 982 178 983 182 984 178 985 183 986 178 987 177 989 375 990 376 992 378 993 379 995 380 996 381 998 383 999 384 1000 385 1006 378 1008 610 1009 611 1015 612 1017 613 1018 615 1019 616 1020 617 1021 618 1023 620 1024 621 1037 615 1039 624 1040 625 1041 626 1043 627 1047 610 1051 743 1053 745 1054 746 1058 745 1062 750 1063 751 1076 752 1077 751 1079 755 1080 756 1081 757 1082 758 1083 759 1084 760 1087 763 1090 764 1091 765 1092 766 1093 767 1094 768 1096 770 1097 771 1101 775 1106 798 1107 799 1108 801 1109 799 1111 808 1112 809 1113 810 1114 811 1116 812 1126 813 1136 814 1137 815 1144 809 1145 815 1147 819 1148 820 1150 822 1152 823 1157 824 1158 825 1159 826 1160 827 1161 828 1162 829 1163 830 1164 822 1165 820 1167 834 1169 835 1170 836 1176 838 1181 839 1184 840 1189 841 1190 842 1191 843 1192 844 1193 845 1194 846 1195 847 1196 848 1197 839 1200 851 1203 852 1208 853 1209 854 1210 855 1211 856 1212 857 1213 858 1214 859 1215 851 1218 862 1220 863 1225 864 1226 865 1228 866 1237 867 1238 868 1239 869 1241 870 1242 871 1249 862 1251 874 1252 875 1255 878 1256 879 1257 880 1258 881 1260 882 1261 883 1263 884 1268 878 1269 888 1270 889 1271 890 1272 891 1274 892 1275 893 1277 894 1282 888 1284 898 1286 899 1287 900 1288 901 1289 902 1290 903 1291 904 1292 905 1293 898 1296 908 1298 909 1304 910 1309 911 1310 912 1311 913 1312 914 1313 915 1314 916 1316 917 1317 918 1324 908 1327 838 1333 0", {"rules.rivet", 0, "look.rivet", 161, "beach.rivet", 185, "comber.rivet", 364, "treasure.rivet", 431, "detector.rivet", 652, "screen.rivet", 792, "main.rivet", 921}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 990 383 999 17 1000 18 1001 17 1003 21 1004 22 1005 23 1006 22 1007 24 1008 22 1009 25 1010 22 1011 26 1012 22 1013 27 1014 22 1015 21 1017 31 1018 32 1019 33 1020 32 1021 34 1022 32 1023 35 1024 32 1025 36 1026 32 1027 37 1028 32 1029 31 1031 68 1032 69 1033 70 1034 69 1035 71 1036 69 1037 72 1038 69 1039 73 1040 69 1041 68 1043 77 1044 78 1045 79 1046 78 1047 80 1048 78 1049 81 1050 78 1051 82 1052 78 1053 77 1055 97 1056 98 1057 97 1059 171 1060 172 1061 173 1062 174 1063 175 1065 177 1066 178 1067 179 1068 178 1069 180 1070 178 1071 181 1072 178 1073 182 1074 178 1075 183 1076 178 1077 177 1079 365 1080 366 1082 368 1083 369 1085 370 1086 371 1088 373 1089 374 1090 375 1096 368 1098 610 1099 611 1105 612 1107 613 1108 615 1109 616 1110 617 1111 618 1113 620 1114 621 1127 615 1129 624 1130 625 1131 626 1133 627 1137 610 1141 741 1143 743 1144 744 1148 743 1152 748 1153 749 1159 750 1160 749 1162 753 1163 754 1164 755 1165 756 1166 757 1167 758 1170 761 1173 762 1174 763 1175 764 1176 765 1177 766 1178 767 1180 769 1181 770 1185 774 1190 798 1191 799 1192 801 1193 799 1195 808 1196 809 1197 810 1198 811 1200 812 1210 813 1220 814 1221 815 1228 809 1229 815 1231 819 1232 820 1234 822 1236 823 1241 824 1242 825 1243 826 1244 827 1245 828 1246 829 1247 830 1248 822 1249 820 1251 834 1253 835 1254 836 1260 838 1265 839 1268 840 1273 841 1274 842 1275 843 1276 844 1277 845 1278 846 1279 847 1280 848 1281 839 1284 851 1287 852 1292 853 1293 854 1294 855 1295 856 1296 857 1297 858 1298 859 1299 851 1302 862 1304 863 1309 864 1310 865 1312 866 1321 867 1322 868 1323 869 1325 870 1326 871 1333 862 1335 874 1336 875 1339 878 1340 879 1341 880 1342 881 1344 882 1345 883 1347 884 1352 878 1353 888 1354 889 1355 890 1356 891 1358 892 1359 893 1361 894 1366 888 1368 898 1370 899 1371 900 1372 901 1373 902 1374 903 1375 904 1376 905 1377 898 1380 908 1382 909 1388 910 1393 911 1394 912 1395 913 1396 914 1397 915 1398 916 1400 917 1401 918 1408 908 1411 838 1417 0", {"rules.rivet", 0, "look.rivet", 161, "beach.rivet", 185, "rivet/note.rivet", 364, "comber.rivet", 378, "treasure.rivet", 434, "detector.rivet", 652, "screen.rivet", 791, "main.rivet", 921}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -493,7 +493,7 @@ end
 local rivet_kids_Chest__Base = {"BasePart", "Glow", "PointLight"}
 local rivet_kids_Chest = {"Model", "Base", rivet_kids_Chest__Base, "Lid", "BasePart", "Prize", "BasePart"}
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
-local rivet_kids_Detector__Handle = {"BasePart", "Lamp", "PointLight", "Beep", "Sound"}
+local rivet_kids_Detector__Handle = {"BasePart", "Lamp", "PointLight"}
 local rivet_kids_Detector = {"Tool", "Handle", rivet_kids_Detector__Handle}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
@@ -641,6 +641,96 @@ do
 		return a1
 	end
 end
+
+local function rivet_template(item: any): Instance
+	local t = item.template
+
+	if t == nil then
+		t = Instance.new(item.class)
+		t.Name = item.name
+
+		if item.class == "Animation" then
+			t.AnimationId = item.id
+		else
+			t.SoundId = item.id
+
+			for k, v in item.props do
+				t[k] = v
+			end
+		end
+
+		item.template = t
+	end
+
+	return t
+end
+
+local function rivet_animator(x: Instance, ...): Animator
+	if x:IsA("Animator") then
+		return x
+	end
+
+	local holder = x
+
+	if x:IsA("Model") then
+		holder = x:FindFirstChildOfClass("Humanoid") or x:FindFirstChildOfClass("AnimationController")
+
+		if holder == nil then
+			error(`{x:GetFullName()} has no Humanoid or AnimationController to play an animation`, 3)
+		end
+	end
+
+	local a = holder:FindFirstChildOfClass("Animator")
+
+	if a == nil then
+		if game:GetService("RunService"):IsClient() then
+			error(`{holder:GetFullName()} has no Animator yet: the server makes it`, 3)
+		end
+
+		a = Instance.new("Animator")
+		a.Parent = holder
+	end
+
+	return a
+end
+
+local rivet_held = setmetatable({}, { __mode = "k" })
+
+local function rivet_asset(item: any, x: Instance, ...): any
+	local held = rivet_held[x]
+
+	if held == nil then
+		held = {}
+		rivet_held[x] = held
+
+		x.Destroying:Connect(function()
+			rivet_held[x] = nil
+		end)
+	end
+
+	local v = held[item]
+
+	if v == nil then
+		if item.class == "Animation" then
+			v = rivet_animator(x):LoadAnimation(rivet_template(item))
+
+			for k, value in item.props do
+				v[k] = value
+			end
+		else
+			v = rivet_template(item):Clone()
+			v.Parent = x
+		end
+
+		held[item] = v
+	end
+
+	return v
+end
+
+local asset_Detecting = {
+	beep = { name = "beep", class = "Sound", id = "rbxasset://sounds/electronicpingshort.wav", props = { Volume = 0.35 } },
+}
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -995,7 +1085,7 @@ local function tell(text: string)
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at comber.rivet:19", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -1006,7 +1096,7 @@ end
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 @native local function unearthed(chest, find: number)
-	local whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, "treasure.rivet:180")
+	local whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, "treasure.rivet:177")
 
 	if whole == nil then
 		return
@@ -1039,7 +1129,7 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 	for step = 1, 12 do
 		rivet_child_sure(whole, "Lid").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)
 		local whole_Prize = rivet_child_sure(whole, "Prize")
-		whole_Prize.CFrame = whole_Prize.CFrame * CFrame.new(0, 0.12, 0)
+		whole_Prize.CFrame *= CFrame.new(0, 0.12, 0)
 		task.wait(0.03)
 	end
 end
@@ -1060,14 +1150,7 @@ remote_beep.OnClientEvent:Connect(rivet_thread("remote `beep`", function(...)
 end, true))
 
 local function held()
-	local character
-	local it___ = Players.LocalPlayer
-
-	if it___ ~= nil then
-		character = rivet_as_kids(it___.Character, rivet_kids_Character, false)
-	else
-		character = nil
-	end
+	local character = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
 	if character == nil then
 		return nil
@@ -1077,7 +1160,7 @@ local function held()
 end
 
 do
-	task.spawn(rivet_thread("`spawn` at detector.rivet:104", @native function()
+	task.spawn(rivet_thread("`spawn` at detector.rivet:102", @native function()
 		while true do
 			if rate == 0 then
 				task.wait(0.1)
@@ -1090,10 +1173,11 @@ do
 				local lamp = rivet_child_sure(rivet_child_sure(detector, "Handle"), "Lamp")
 				lamp.Color = FAR:Lerp(NEAR, rate / 8)
 				lamp.Brightness = 5
-				rivet_child_sure(rivet_child_sure(detector, "Handle"), "Beep").PlaybackSpeed = 0.9 + rate * 0.05
-				rivet_child_sure(rivet_child_sure(detector, "Handle"), "Beep"):Play()
+				local beep_ = rivet_asset(asset_Detecting.beep, rivet_child_sure(detector, "Handle"))
+				beep_.PlaybackSpeed = 0.9 + rate * 0.05
+				beep_:Play()
 
-				task.delay(0.07, rivet_thread("`after` at detector.rivet:118", function()
+				task.delay(0.07, rivet_thread("`after` at detector.rivet:117", function()
 					lamp.Brightness = 0
 				end, true))
 			end
@@ -1167,7 +1251,7 @@ end
 do
 	local function _8()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:44")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:45")
 
 		if gui == nil then
 			return
@@ -1248,7 +1332,7 @@ do
 
 			shop.Parent = screengui
 
-			shop.Activated:Connect(rivet_thread("`on` at screen.rivet:82", function()
+			shop.Activated:Connect(rivet_thread("`on` at screen.rivet:83", function()
 				remote_upgrade:FireServer()
 			end, true))
 

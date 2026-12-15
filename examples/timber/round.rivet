@@ -1,6 +1,7 @@
 use rules.{REACH, MILL_REACH, SWING, BITE, ROUND, REST, WALK, LADEN, points, ready}
 use forest.{Tree, Log, MILL_AT, grow, plant, nearest_tree, nearest_log, strike}
 use assets.{Axe, Load, Heavy, Wood, Mill, Forest}
+use rivet.round.{count_down}
 
 -- What a woodcutter does, on a computer, a gamepad or a phone.
 pub input struct Net {
@@ -45,13 +46,12 @@ client remote fn tell(text: string) {
 }
 
 -- Each woodcutter's axe and load, on the server alone.
-struct Cutter {
+player struct Cutter {
     swung: number = -100
     log: Log? = nil
     carrying: Lifetime? = nil
 }
 
-var cutters: [Player: Cutter] = [:]
 var mill: Instance? = nil
 
 fn row_of(player: Player) -> Row? {
@@ -66,17 +66,15 @@ fn row_of(player: Player) -> Row? {
 
 on Players.PlayerAdded |player| {
     board.push(Row(name: player.Name))
-    cutters[player] = Cutter()
 }
 
 on Players.PlayerRemoving |player| {
     board.retain(|row| row.name != player.Name)
-    cutters[player]?.carrying?.end()
-    cutters.remove(player)
+    Cutter.of(player)?.carrying?.end()
 }
 
 on Net.chop.Pressed |player| {
-    let cutter = cutters[player] ?? return
+    let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
 
     if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
@@ -155,7 +153,7 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
 }
 
 on Net.lift.Pressed |player| {
-    let cutter = cutters[player] ?? return
+    let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
 
     if let log = cutter.log {
@@ -171,7 +169,7 @@ fn best() -> string? {
     var top: Row? = nil
 
     for row in board {
-        if row.score > 0 and (top == nil or row.score > top!.score) {
+        if row.score > (top?.score ?? 0) {
             top = row
         }
     }
@@ -193,24 +191,14 @@ pub fn rounds(forest: Folder) {
 
             grow(forest)
             round.stage = .Chopping
-            round.seconds = ROUND
+            await count_down(ROUND, |left| { round.seconds = left })
 
-            while round.seconds > 0 {
-                await task.wait(1)
-                round.seconds -= 1
-            }
-
-            for (_, cutter) in cutters {
-                cutter.carrying?.end()
+            for player in Players.GetPlayers() {
+                Cutter.of(player)?.carrying?.end()
             }
 
             round.stage = .Resting(winner: best())
-            round.seconds = REST
-
-            while round.seconds > 0 {
-                await task.wait(1)
-                round.seconds -= 1
-            }
+            await count_down(REST, |left| { round.seconds = left })
         }
     }
 }

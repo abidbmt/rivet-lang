@@ -3005,3 +3005,408 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            rivet dev my-game
   why:     the owner tries `rivet dev` and the editor on Windows, and a build made by hand goes stale with the next merge. The job builds on Windows itself, so rivet.exe is checked where it runs: it builds a place, leaves examples/beacons as `rivet fmt` found it, makes a new game and runs its test with the Luau it ships, and `rivet setup` from the zip must put both on the user's Path. Luau is Luau's own Windows release at tools/luau-version, found beside rivet when $RIVET_LUAU isn't set, so `rivet dev` runs tests with nothing else installed. A pull request builds all of it and keeps it with the run; only main publishes. The extension's version rises with each run, so VS Code takes the newer one over the old. Studio's Script Sync is still turned on in Studio, once per place: Roblox has no command for it.
   undo:    easy: delete .github/workflows/windows.yml, compiler/src/setup.rs and the release
+
+2026-12-15  `player struct`: what a player has while they are here, made as they join and gone as they leave
+  before:  -- examples/beacons/weapons.rivet; 21 maps keyed by Player in the twenty games, with 22 PlayerRemoving handlers
+           let ready: [Player: Ready] = [:]
+
+           on Players.PlayerRemoving |player| {
+               ready.remove(player)
+           }
+
+           fn ready_of(player: Player) -> Ready {
+               if let r = ready[player] {
+                   return r
+               }
+
+               let r = Ready()
+               ready[player] = r
+               r
+           }
+
+           ready.clear()   -- a new match
+  after:   pub player struct Soldier {
+               side: Side? = nil
+               fire: number = 0
+           }
+
+           let soldier = Soldier.of(player) ?? return
+           Soldier.reset()   -- a new match
+  why:     plan step 13. What every game wrote again around players was a map from Player to a struct, a get-or-make function, a PlayerRemoving handler to forget it, and a `clear()` per round. A saved struct already had `X.of(player)` and `on X.loaded`, so the same words make it a player's without a save: `X.of`, `on X.added`, and `X.reset()` for a new round. It is the server's alone and can't be sent, made or copied, so the compiler knows every `X` lives exactly as long as its player. Its Luau is the map and the handlers a careful hand writes (runtime.rs PER_PLAYER). After: 3 maps keyed by Player and 9 PlayerRemoving handlers are left, each doing more than forgetting (a plot to destroy, a line's parts, an arena's own players).
+  undo:    medium: check.rs `per_player`; typed.rs PlayerOf, PlayerAdded, PlayerReset; luau.rs `per_player`; runtime.rs PER_PLAYER
+
+2026-12-15  `@leaderboard`: a saved or player field on Roblox's leaderboard
+  before:  -- examples/beacons/fighter.rivet; the games built `leaderstats` by hand 21 times
+           on Fighter.loaded |player, fighter| {
+               Folder(Name: "leaderstats", Parent: player) {
+                   IntValue(Name: "Wins", Value: fighter.wins)
+                   IntValue(Name: "Kills", Value: fighter.kills)
+               }
+           }
+  after:   pub saved struct Fighter {
+               @leaderboard
+               wins: int = 0
+
+               @leaderboard
+               kills: int = 0
+           }
+  why:     plan step 13. A leaderboard column is a field shown, so the compiler writes the folder once, on `loaded` or `added`, with a value that follows the field as screens follow it (follow.rs now follows saved and player fields on the server too). The name comes from the field, `best_wave` as "Best wave", or `@leaderboard("Fish")`. A method of `self` alone is a column worked out from fields (game 17's collection worth). Only int, number, string and bool fit Roblox's value objects, so anything else is an error that names them.
+  undo:    easy: board.rs; check.rs `leaderboard_attr`
+
+2026-12-15  `list.sort(|a, b| a before b)`: a list put in order, stable
+  before:  -- examples/gavel/auction.rivet; workshop and keep wrote the same
+           for i in 2..rows.len() {
+               var j = i
+
+               while j > 1 and rows[j - 1].worth < rows[j].worth {
+                   let held = rows[j]
+                   rows[j] = rows[j - 1]
+                   rows[j - 1] = held
+                   j -= 1
+               }
+           }
+  after:   rows.sort(|a, b| a.worth > b.worth)
+  why:     three games sorted a board by hand, each an insertion sort. Luau's `table.sort` is a quicksort that falls back to a heapsort, so ties don't keep their order, and an order that says yes both ways stops with "invalid order function for sorting" (VM/src/ltablib.cpp, Luau 0.750): a board of ties would jump between sends. Rivet's sort keeps ties in their order: insertion runs of 16, then merges (runtime.rs SORT). A function that says yes both ways can't break it.
+  undo:    easy: typed.rs Sort; runtime.rs SORT
+
+2026-12-15  Rivet's own framework: `use rivet.note` and `use rivet.round`, written in Rivet, built into the compiler
+  before:  -- 17 games: the same 13 lines, a note on the screen for 4 seconds
+           pub client var note = ""
+           client var notes = 0
+
+           pub client remote fn tell(text: string) {
+               note = text
+               notes += 1
+               let this_note = notes
+
+               after(4) {
+                   if notes == this_note {
+                       note = ""
+                   }
+               }
+           }
+  after:   use rivet.note.{tell, note}
+           use rivet.round.{count_down, wait_for_players}
+
+           await wait_for_players(1)
+           await count_down(20, |left| { round.seconds = left })
+  why:     plan step 13. What every game wrote and that is plain Rivet goes in framework/, read as a game's own file is, and only what a game uses is in its Luau. What the compiler can check or make faster went into the language instead (player structs, `@leaderboard`, `synced var` for what games sent to every client and again to each joiner). Rounds and teams stay in the games: each game's stages differ (keep has waves and rests, beacons a lobby with sides, cinder a hot cinder passed on), and only beacons uses Roblox's teams, so a framework for them would be one game's code with a new name. A game's own file or folder named `rivet` is an error, so the name is the framework's alone.
+  undo:    easy: framework/, framework.rs, project.rs's two `framework::add`s
+
+2026-12-15  What was left of pain 24: a wait as the game starts is an error outside main.rivet, and a value used before its file runs is said once
+  before:  -- alpha.rivet: every file after it starts a second later, and nothing says so
+           print("init alpha")
+           await task.wait(1)
+
+           -- a circle of values: three errors for one cause
+           bravo.rivet:1:12: error: `ALPHA` is set when alpha.rivet runs, which is after this file
+           bravo.rivet:4:5: error: no name `ALPHA` here
+           bravo.rivet:7:20: error: no name `ALPHA` here
+  after:   slow.rivet:4:1: error: this waits as the game starts, and every file that runs after slow.rivet waits with it
+             4 | await task.wait(1)
+              help: wait inside `spawn { }`, which runs on its own, or in main.rivet, which runs last
+
+           bravo.rivet:1:12: error: `ALPHA` is set when alpha.rivet runs, which is after this file
+  why:     research/frameworks.md left four things for step 13. Quill, Chief and ServiceBag stop on a yield in init, Leaf throws and Loren warns; Rivet held every later file without a word. No game waits at a file's start, so it is an error with the way out, and main.rivet, which runs last, holds nobody. One file that fails still stops the files after it, as 20 of the 30 frameworks do: a file that runs after it may use what it never set, and the stop names the Rivet line. Nothing new runs after every file: main.rivet's own lines are that place, and a file already runs after what it uses.
+  undo:    easy: check.rs `top_level_waits` and the `use_near` line in `use_names`
+
+2026-12-15  Step 13 done: the twenty games rewritten on the framework, every one shorter, their tests the same
+  before:  15,944 lines of Rivet in the twenty games
+  after:   15,415 lines: coin-field 85 → 71, wave-defense 436 → 426, arena 491 → 471, lobby 311 → 290, garden 346 → 334,
+           workshop 543 → 516, keep 1,006 → 913, beacons 2,761 → 2,634, lanterns 719 → 704, harbor 963 → 951,
+           quarry 756 → 741, starfall 695 → 679, hedge 640 → 626, orchard 847 → 834, regatta 938 → 922, cove 928 → 910,
+           gavel 1,057 → 1,035, cinder 994 → 962, fireflies 625 → 605, timber 803 → 791
+  why:     plan step 13's bar. Lobby, workshop, keep and beacons moved their hand-sent round and board to `synced var`s: their 0.25 s loops that compared a view by hand, and the `PlayerAdded` that sent it to each joiner, are gone. Every game's tests pass unchanged; the Roblox checks that named a remote now name its synced one (`show_board` is `synced_board`). Games 13 to 20's Rivet tests that play players pass off Roblox and on Roblox.
+  undo:    hard: each game's own diff
+
+2026-12-15  docs/style.md: for each job a game does, the one form to write, and the Luau habit it replaces
+  before:  fn give(ability: Ability, handle: Color3) {          -- arena: Rivet written as Luau is
+               let tool = Tool(Name: label(ability), CanBeDropped: false)
+               Part(Name: "Handle", Color: handle, Parent: tool)
+               tool.Parent = StarterPack
+           }
+
+           let mouse = player.GetMouse() ?? return
+
+           on mouse.Button1Down { ... }
+  after:   fn give(ability: Ability, handle: Color3) {
+               Tool(Name: label(ability), CanBeDropped: false, Parent: StarterPack) {
+                   Part(Name: "Handle", Color: handle)
+               }
+           }
+
+           client input struct Casting {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+               cast: bool
+           }
+
+           on Casting.cast.Pressed { ... }
+  why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
+  undo:    easy: docs/style.md
+
+2026-12-15  `rivet dev` syncs with Studio through Rivet's own plugin, which connects by itself; Script Sync is gone
+  before:  rivet dev my-game
+           -- writes my-game/build/studio/server and build/studio/client
+           -- then in Studio, in every place: sync ServerScriptService.Rivet with build/studio/server,
+           -- and StarterPlayer.StarterPlayerScripts.Rivet with build/studio/client, by hand
+           -- scripts and folders only: a package's text and models came only with a new `rivet place`
+  after:   rivet setup         -- also puts Rivet.rbxm in Studio's plugins folder (rivet dev does too)
+           rivet dev my-game   -- makes build/place.rbxl the first time
+           -- syncing with Studio on 127.0.0.1:34890: open build/place.rbxl in Studio, and Rivet's plugin syncs it by itself
+
+           -- in Studio's output, with nothing pressed:
+           [Rivet] syncing my-game with rivet dev in C:\Users\me\my-game
+           [Rivet] build 2: 1 script changed (0 ms)
+  why:     pain 33, and the owner on 2026-12-15: Script Sync is "too limited and a hassle to setup and connect to". Every way in was weighed (research/sync.md): Studio's MCP server is a door for AI assistants into every place the owner can open, Open Cloud's Instances API changes the saved place, not the open one, scripts only, and a WebSocket needs "Allow HTTP Requests" in each place by two tools' account. A plugin on HTTP needs nothing per place, as Roblox's own MCP plugin and Argon show; of the 16 sync tools, only rojohub knows by itself which server is this place's, by its PlaceId, which needs a published place and `rojohub add --place` for each project; the rest need a press, a typed port or a picker. Rivet's knows from the place file itself, so `build/place.rbxl`, never published, syncs too: `rivet place` and `rivet dev` mark the Rivet folder with the game's name (`RivetGame`), and the plugin syncs a place only with the `rivet dev` of that game, on ports 34890 to 34894. A place holding another game, or none, gets one line and a Sync button. Each build is the model `rivet place` writes, read by Roblox's own `DeserializeInstancesAsync`, so packages' text and models arrive too; scripts keep their instances, so an open script stays open, and a build is one undo step. The build is the truth: a script changed in Studio is put back and named, in Studio and in `rivet dev`. `rivet dev` sends each build before its tests and looks at files ten times a second: a save reached a waiting plugin in 92 to 223 ms across Kits, Hello and Beacons, and on a real server the plugin's code put Beacons' 110 KB build in, all new, in 7 ms (`python3 tests/roblox/sync.py`, 28 checks). Not tried in Studio itself, which threads can't open. Left: a game's own models as files, which Rivet has no form for yet; Studio's changes back to files; Server Authority's settings, which no plugin can set (the plugin says when a place lacks them).
+  undo:    medium: sync.rs and sync/plugin.luau; dev.rs `send`; project.rs `mark`, and `studio/` back in `build`
+
+2026-12-15  The part after the first version: what every language ships, steps 15 to 21
+  before:  plan.md ends at step 14; `rivet setup`, `rivet new` and `rivet update` were each built only after the owner asked
+  after:   plan.md steps 15 to 21, from research/product: 33 product items and 16 language features, each ranked on what
+           ten toolchains or eight languages ship, what Roblox code and our own games do by hand, and what DevForum asks for
+  why:     the owner, 2026-12-15: "We need to address these items that are missing from our language the just like we did
+           with the pain points". Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
+           steps whatever their rank. The steps are grouped by the files they touch, so threads run side by side. Our own
+           code, before (examples/quarry/rules.rivet), one of 77 functions that take an enum and match on it:
+
+               pub fn worth(ore: Ore) -> int {
+                   match ore {
+                       Stone => 1
+                       Copper => 3
+                       Iron => 7
+                       Silver => 15
+                       Gold => 32
+                       Crystal => 80
+                   }
+               }
+
+           and one of 19 find loops (examples/fireflies/round.rivet):
+
+               fn row_of(player: Player) -> Row? {
+                   for row in board {
+                       if row.name == player.Name {
+                           return row
+                       }
+                   }
+
+                   nil
+               }
+
+           How each is written instead is step 20's choice, one entry each.
+  undo:    easy: plan.md's section "The part after"
+
+2026-12-15  Game 21 is Apiary: bees gather nectar, fill the hive together, and split each jar of honey
+  before:  no game had parts that talk to each other but through calls written into each other
+  after:   examples/apiary: about 660 lines in eleven files; a meadow of flowers, a hive, quests, a purse,
+           each in its own file, which share nothing but the five events in events.rivet
+  why:     Track 1 picks the highest-ranked open pain: 59, events between parts of a game (rank 28; 41, 42, 48 and 49 were answered by games 19 and 20). A bee's sip wilts a flower, counts for its quest and fills its pouch; its trip to the hive fills the hive, which makes honey, which pays every bee that brought to it, blooms the meadow and counts for the jar quest. Each of those is heard in another file, and a quest hears an event only while it lasts, so a game needs every way an event is fired, heard, heard for a while and waited for. Tests fire the events themselves, so each file is tested without the others' setup. Played off Roblox and on a real server (`rivet test examples/apiary --roblox`, 7 of 7).
+  undo:    easy: examples/apiary
+
+2026-12-15  `event fn`: a game's own event, fired by calling it, heard with `on`, waited for with `await`
+  before:  -- sleitnick/signal (GoodSignal), or a Signal struct written by hand, in a module every part requires
+           local Signal = require(ReplicatedStorage.Packages.Signal)
+           local Events = {}
+           Events.brought = Signal.new()
+           return Events
+
+           -- in the hive's module
+           Events.brought:Connect(function(player, nectar)
+               hive.nectar += nectar
+           end)
+
+           -- in a quest, which must be let go of by hand
+           local connection = Events.brought:Connect(function(who, nectar) ... end)
+           table.insert(cleanup, connection)
+
+           Events.brought:Fire(player, 12)          -- newest handler runs first; no types on either side
+           local who, nectar = Events.brought:Wait()
+  after:   pub event fn brought(player: Player, nectar: int)
+
+           on brought |player, nectar| {
+               hive.nectar += nectar
+           }
+
+           on brought until life |who, nectar| {
+               count(nectar)
+           }
+
+           brought(player, 12)
+           let (who, nectar) = await brought
+           -- Luau: local brought = rivet_event(); brought:Connect("`on` at hive.rivet:15", function(player, nectar) ... end)
+           -- rivet_fire(brought, player, 12)
+  why:     pain 59. Read beside each other in the collection: sleitnick/signal 2.0.3 (GoodSignal), LuauSignal, LimeSignal, LastTalon's signal, Javelin, object-event, Beacon, ping, eventemitter, emitter and BetterSignal-ts, SignalsTooling and signal-plus (which re-export one), with Wire and AcidSignal counted (no license). They differ on the three things games trip on: order (GoodSignal, LimeSignal and LuauSignal call the newest handler first, LuauSignal despite its documentation saying oldest), a stop in a handler (GoodSignal's reused thread loses it to the next handler's; Javelin and AcidSignal pcall and warn; the BindableEvent wrappers and object-event start a thread per handler, which costs most of their time), and a handler that waits (only the thread-per-handler ones let the fire go on). Rivet calls them oldest first, in place, each in its own xpcall, so a stop ends that handler alone and is reported with its Rivet lines and the `on` it began at, as every other handler's is; the compiler knows which handlers can wait (waits.rs) and only those get a thread. The list is copied when it changes, not when it fires, so a handler that starts during a call hears the next one and one that ends is skipped. The values are typed both ways: a fire with a wrong value, or an `on` that names one too many, is an error, which no Luau library can give. `event fn` is a function with no body, so `brought(player, 12)` reads as the call it is, `use events.{brought}` imports it as any function, and the effects of every handler count as the call's effects, so the optimizer keeps no read across a fire. Speed (bench/targets/events, Luau 0.750, middle of nine): a fire to three handlers 0.147 µs interpreted, against 0.117 by hand, LuauSignal 0.250 and GoodSignal 0.336; connecting, firing once and ending 0.88 µs against 0.31 by hand and LuauSignal's 0.43, of which 0.45 is the `Lifetime` itself (an `on ... until life` without one runs 0.43). A struct with a list of functions (language.md, "Structs") still works for events on a value; an event of a struct's own is left for a game that needs one.
+  undo:    medium: typed.rs Function `event`, TExprKind::EventWait; check.rs `event_signature`; luau.rs events in write_side and On; runtime.rs EVENTS; effects.rs Entry `event`
+2026-12-15  `rivet update` installs the newest build from the release "latest"
+  before:  -- download rivet-windows.zip from GitHub, unzip it, run rivet.exe setup in it
+  after:   rivet update         -- the same, in one command; "already the newest build" when it is
+           rivet --version      -- rivet, built from main at d39aef020f15
+  why:     the owner asked for one command. The repository is private, so the release needs a GitHub login: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com, which Git for Windows' Credential Manager holds once the owner has cloned or pushed. The login goes to curl on its standard input, never its command line, and curl does not send it on to the host GitHub redirects the file to. The download is installed by the new rivet's own `setup`, not the old one's, so a later setup step (the Studio plugin) comes with the update that brings it. CI writes the commit into each build, so an update to the build already installed does nothing. Checked against a stand-in for GitHub in `cargo test`, and for real on Windows in the windows workflow, from the release as it is.
+  undo:    easy: delete compiler/src/update.rs and its lines in main.rs and the workflow
+
+
+2026-12-15  Rivet warns where code takes the Luau way to a job Rivet has a form for, and names the form
+  before:  on UserInputService.InputBegan |input, typing| {        -- 10 games: controls for a keyboard and mouse alone
+               if typing {
+                   return
+               }
+
+               if input.UserInputType == .MouseButton1 {
+                   build(.Turret, mouse.Hit.Position)
+               } else if input.KeyCode == .R {
+                   build(.Wall, mouse.Hit.Position)
+               }
+           }
+
+           if row.caught > 0 and (top == nil or row.caught > top!.caught) {
+  after:   client input struct Placing {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+               turret: bool
+
+               @keys(.R, .ButtonL2, touch: "Wall")
+               wall: bool
+           }
+
+           on Placing.turret.Pressed {
+               build(.Turret, mouse.Hit.Position)
+           }
+
+           on Placing.wall.Pressed {
+               build(.Wall, mouse.Hit.Position)
+           }
+
+           if row.caught > (top?.caught ?? 0) {
+  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
+  undo:    easy: compiler/src/lints/older.rs
+
+2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
+  before:  -- a timing written by hand in a script, read off Studio's output, and lost:
+           local started = os.clock()
+
+           for i = 1, 1000 do
+               carve(i)
+           end
+
+           print((os.clock() - started) / 1000)
+  after:   bench("carving a maze") {
+               var seed = 1
+
+               measure {
+                   expect(carve(seed).len() == SIZE * SIZE)
+                   seed += 1
+               }
+           }
+
+           $ rivet bench examples/hedge
+           carving a maze
+                 interpreted   49.6 µs a run   ±0.4%   20,223 runs
+                 native        29.6 µs a run   ±0.4%   33,919 runs
+  why:     item P18 of research/product. Of the ten toolchains read, Rust, Go and Deno write a bench beside the tests and
+           run it with one command (research/product/ranking.md); Go's `for b.Loop() { ... }` and Rust's `b.iter(|| ...)`
+           both keep setup out of the timing, which is what a game's bench needs most: making 1,000 enemies is not the
+           step being timed. `measure { ... }` is that loop as a block, the shape `spawn`, `defer` and `client` already
+           have, so it takes no new syntax; a bench without one times its whole block, the common short case. It is
+           checked as `while rivet_measuring() { ... }`, so the optimizer and every pass see an ordinary loop: the timed
+           lines are optimized exactly as the game's are, and hard limit 1 holds. `rivet test` runs each bench once, as
+           Rust's `cargo test` does, so a bench that stops working fails in CI. Each bench is timed interpreted and
+           native, since a Roblox server runs `@native` functions natively and a client doesn't; the clock is read once
+           a batch, not once a run, so a 300 ns body still times true. The value the timed lines give must be used (a
+           call whose value nothing keeps is a warning), so no bench times work the optimizer could drop.
+           Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
+  undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
+
+2026-12-15  docs/: the documentation, every sample checked by cargo test
+  before:  language.md, every form as short code, and each game's page; nothing that teaches,
+           nothing that says what an error means, and samples that nobody runs
+  after:   docs/start.md            install, `rivet setup`, `rivet new`, `rivet dev`, updating
+           docs/tour/               15 chapters, a first script to a whole game, each sample built on the last
+           docs/guides/             13 jobs: players, remotes, synced, saving, screens, input, assets, tags,
+                                    lifetimes, entities, testing, packages, shipping
+           docs/reference/          every command and rivet.toml
+           docs/from-luau.md        each Luau habit beside its Rivet
+           docs/errors.md           each error, warning and stop, the code that gives it and the fix
+
+           ```rivet                       -- appends to the page's program, which must build at -O0 and -O1
+           ```rivet,new / ,fails / ,warns -- starts again / must give exactly the errors or warnings below
+           ```text  $ rivet test my-game  -- run, and must print exactly this
+  why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
+  undo:    easy: docs/ but style.md, compiler/tests/docs.rs
+
+2026-12-15  Type aliases: `type PlayerId = int`, the same type under a second name
+  before:  let arrowsShotByPlayers: [Player: [Arrow]] = [:]      -- ports/vesteria-damage
+           let magicBallsByPlayer: [Player: [Arrow]] = [:]
+
+           type PlayerId = int
+           planned-form.rivet:1:1: error: `type` is planned, not built yet
+  after:   type Shots = [Player: [Arrow]]
+
+           let arrowsShotByPlayers: Shots = [:]
+           let magicBallsByPlayer: Shots = [:]
+
+           type Pair[T] = (T, T)
+           let span: Pair[number] = (0.5, 2)
+  why:     plan step 20, rank 1 (L6): all eight languages read have them, and 84% of the collected Roblox projects write Luau's `type X = ...`, 14.5 a thousand lines. An alias is the type itself, not a new one, as in Luau, TypeScript, Go's `type A = B`, Rust and Gleam: a `PlayerId` fits where an `int` goes and back. A new type that doesn't mix (Rust's newtype, Go's `type A B`) would be a second form for what a struct of one field already does. It takes type parameters, as a struct does, since Luau's and every other language's do. It is declared at a file's top level and named in any order; `pub type` shares it; one that names itself, at any distance, is an error at its name. `type X = Model { ... }` stays the form for an Instance with children. Messages name the type itself, `int`, as Luau's do. Hover in the editor shows `type PlayerId = int`.
+  undo:    easy: check.rs `alias_type`, `alias_use`, `Binding::Alias`
+
+2026-12-15  `print` and `{}` show any value, as Rivet writes it
+  before:  print(spot)
+           error: `print` takes a number, a string or a bool, and this is [int]
+
+           print("{spot.X}, {spot.Y}, {spot.Z}")
+  after:   print(board)
+           [Row(name: "Ana", points: 3, goal: Walking), Row(name: "Bo", points: 9, goal: Hitting(wall: Wall(health: 40), next_swing: 2.5))]
+
+           print(["Cy": 4, "Ana": 9])
+           ["Ana": 9, "Cy": 4]
+
+           print("marks: {Set([3, 1])}")
+           marks: Set([1, 3])
+  why:     plan step 20, rank 2 (L3): seven of eight languages print any value (Rust's `{:?}`, Go's `%v`, Gleam's `inspect`, Swift's and Kotlin's `print`), and Luau prints a table as `table: 0x...`. The text is Rivet's own way of writing the value, as Swift and Gleam do, so what a test or the output shows can be pasted back as code: a struct by its fields named, a case as its `match` arm names it, a string inside in quotes with Rivet's escapes. A map's keys and a set's values come in order (by number, else by text), as Go's `fmt` does since 1.12, so the same value prints the same at every optimization level and in every `.out`. Each type shown gets one function, `rivet_show_Row`, made by the checker from the program's own parts (check/show.rs), so a case kept in a struct's fields or an enum that is its case's number is read as anywhere else, and the optimizer and writer need nothing new. An Instance shows its name and a Roblox value as Roblox writes it, as `print` always did. `{}` in a string still refuses a value that may be `nil`, with the same help: a string usually goes on a screen, and `nil` there is a slip; `print(x)` of an optional shows `nil`. A generic function's `T` is shown where it is called, since Luau has one function for every `T`. A struct that holds itself in a loop prints until Luau's stack runs out, as Rust's `{:?}` and Kotlin's `toString` do; none of our code makes one.
+  undo:    easy: check/show.rs, `builtin` and the `{}` arm in check.rs, runtime.rs `QUOTE`
+
+2026-12-15  Lists: `find`, `contains`, `filter`, `map` and `pop`
+  before:  fn row_of(player: Player) -> Row? {        -- examples/fireflies/round.rivet
+               for row in board {
+                   if row.name == player.Name {
+                       return row
+                   }
+               }
+
+               nil
+           }
+
+           fn names(list: [Player]) -> [string] {     -- examples/cinder/round.rivet
+               let out: [string] = []
+
+               for p in list {
+                   out.push(p.DisplayName)
+               }
+
+               out
+           }
+  after:   fn row_of(player: Player) -> Row? {
+               board.find(|row| row.name == player.Name)
+           }
+
+           fn names(list: [Player]) -> [string] {
+               list.map(|p| p.DisplayName)
+           }
+
+           let has_bo = names.contains("Bo")
+           let busy = board.filter(|row| row.caught > 0)
+           let newest = scores.pop() ?? 0
+  why:     plan step 20, rank 3 (L2): 19 loops in our games find an item by hand, and 54% of Roblox projects call `table.find` (1.28 a thousand lines). Rust, Gleam, TypeScript, Swift and Kotlin all name these five; Go's `slices` has `Index`, `Contains` and `IndexFunc`. Each is a method, as `retain` and `sort` are: `filter` makes a new list where `retain` changes the one it is called on, and both stay, since a game does both. A function written in place runs in place: `find` is the loop a game writes by hand, `for _, row in board do if row.name == name then found = row break end end`, with no function made or called (luau.rs `list_fn`), so it is as fast as the loop it replaces; another function value is called once an item. `map` makes its list at its length, `table.create(#list)`. `contains` is Luau's own `table.find(list, x) ~= nil`, which compares as `==` does. `pop` is `table.remove(list)`, `nil` on an empty list as `list[1]` never is. Left out: `any`, `all`, `index_of`, `first`, `last`, `sum`: none of the 19 loops needs one, and each can come when a game does.
+  undo:    easy: typed.rs `ListFn`, `Contains`, `Pop`, and their arms in each pass
+
+2026-12-15  `assert(ok)` and `assert(ok, "why")`
+  before:  if players <= 0 {
+               error("a pot is shared by someone")
+           }
+
+           assert(players > 0)
+           error: no name `assert` here
+  after:   assert(players > 0, "a pot is shared by someone")
+           assert(coins >= 0)
+
+           main.rivet:12: `coins >= 0` is false
+  why:     plan step 20, rank 5 (L12): 55% of Roblox projects call Luau's `assert` (4.85 a thousand lines), and six of eight languages have one. It gives no value, unlike Luau's, which gives back what it checked: what may be `nil` is taken out with `!` or `?? error(...)`, which say so where it is read. With no message it stops with the check as written, as Rust's `assert!` does, so the stop names the line and what was false. It is written `if not (ok) then error(...) end`, not Luau's `assert`, whose stop names no line and whose message is made even when the check holds. In a test, `expect` stays the form: it reports and shows both sides of a comparison, where `assert` stops.
+  undo:    easy: check.rs `assert`

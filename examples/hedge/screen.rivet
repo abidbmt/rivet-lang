@@ -1,6 +1,7 @@
 use rules.{CARRY, title}
 use look.{PANEL, LIGHT, GOLD, FIREFLY}
-use keeper.{Keeper, note}
+use keeper.{Keeper}
+use rivet.note.{note}
 
 client {
     let player = Players.LocalPlayer!

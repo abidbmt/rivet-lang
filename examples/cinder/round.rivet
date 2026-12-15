@@ -1,5 +1,6 @@
 use rules.{Near, Pass, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to, pass_text}
-use keeper.{Keeper, tell, show}
+use keeper.{Keeper}
+use rivet.note.{tell}
 use courtyard.{BRAZIER}
 
 pub enum Stage {
@@ -209,7 +210,6 @@ fn win(player: Player) {
     if let keeper = Keeper.of(player) {
         keeper.coins += WON
         keeper.wins += 1
-        show(player)
     }
 
     tell.all(headline())
@@ -263,7 +263,6 @@ fn flare() {
         if let keeper = Keeper.of(p) {
             keeper.coins += SURVIVED
             keeper.flares += 1
-            show(p)
         }
     }
 

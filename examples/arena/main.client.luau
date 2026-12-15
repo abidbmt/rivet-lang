@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 411 31 412 32 413 33 414 32 415 34 416 32 417 35 418 32 419 31 421 39 422 40 423 41 424 40 425 42 426 40 427 43 428 40 429 44 430 40 431 39 433 440 434 441 435 442 436 443 437 444 438 447 439 448 440 449 441 450 442 451 443 452 444 453 445 454 446 457 448 459 449 460 452 459 456 463 457 464 460 463 462 467 463 468 465 469 473 468 475 472 477 473 483 474 489 475 493 476 494 477 495 478 501 480 502 481 508 482 518 483 524 484 533 487 534 488 535 489 542 0", {"main.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 768 1 769 2 771 4 772 5 774 6 775 7 777 9 778 10 779 11 785 4 787 47 788 48 789 49 790 48 791 50 792 48 793 51 794 48 795 47 797 55 798 56 799 57 800 56 801 58 802 56 803 59 804 56 805 60 806 56 807 55 809 435 810 436 812 443 813 444 817 443 821 447 822 448 824 449 832 448 834 452 836 453 837 454 843 456 844 457 848 460 853 461 855 462 856 463 857 464 858 465 860 466 865 461 868 469 870 470 871 471 872 472 873 473 874 474 875 475 877 476 886 469 890 460 891 480 897 482 898 483 904 484 914 485 920 486 933 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -153,6 +153,222 @@ local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- note
+	rivet_set(), -- now
+	false,
+	rivet_set(), -- the entries of every [Ability: number]
+}
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -263,9 +479,9 @@ end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
+local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_cast = rivet_remotes:WaitForChild("cast")
 local remote_cooled = rivet_remotes:WaitForChild("cooled")
-local remote_told = rivet_remotes:WaitForChild("told")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -408,6 +624,166 @@ do
 	end
 end
 
+local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end
+
+local input_Casting, input_Casting_actions = rivet_input("Casting", {
+	{ "cast", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Cast" },
+}, nil)
+
+local note: string = ""
+local notes: number = 0
+
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
+
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
+		end
+	end, true))
+end
+
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+
 local function label(ability: number)
 	if ability == 0 then
 		return "Sword"
@@ -430,36 +806,19 @@ local function ability_named(name: string)
 	end
 end
 
-local bar = Instance.new("TextLabel")
-bar.Size = UDim2.new(0, 480, 0, 32)
-bar.Position = UDim2.new(0.5, -240, 1, -140)
-bar.BackgroundTransparency = 0.4
-bar.TextScaled = true
-local feed = Instance.new("TextLabel")
-feed.Size = UDim2.new(0, 360, 0, 28)
-feed.Position = UDim2.new(0.5, -180, 0, 12)
-feed.BackgroundTransparency = 1
-feed.TextScaled = true
-feed.TextColor3 = Color3.fromRGB(255, 255, 255)
-feed.TextStrokeTransparency = 0
-feed.Text = "Pick a tool with 1, 2 or 3, then click to use it"
 local ready_at: {any} = {}
+local now: number = 0
 
 local function cooled(ability: number, seconds: number)
 	ready_at[ability] = os.clock() + seconds
+	rivet_show(rivet_shows[4])
 end
 
 remote_cooled.OnClientEvent:Connect(rivet_thread("remote `cooled`", function(...)
 	cooled(rivet_unpack.cooled(...))
 end, true))
 
-local function told(text: string)
-	feed.Text = text
-end
-
-remote_told.OnClientEvent:Connect(rivet_thread("remote `told`", told, true))
-
-local function waiting(ability: number, now: number)
+local function waiting(ability: number)
 	local left: number = (ready_at[ability] or 0) - now
 
 	if left <= 0 then
@@ -474,32 +833,69 @@ end
 
 do
 	local function _3()
-		local player = Players.LocalPlayer
-
-		if player == nil then
-			return
-		end
-
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:474")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:440")
 
 		if gui == nil then
 			return
 		end
 
-		local screen = Instance.new("ScreenGui")
-		screen.Name = "Arena"
-		screen.ResetOnSpawn = false
-		screen.Parent = gui
-		bar.Parent = screen
-		feed.Parent = screen
-		local mouse = player:GetMouse()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:442", @native function()
+			now = os.clock()
+			rivet_show(rivet_shows[2])
+		end, true))
+
+		local screengui = Instance.new("ScreenGui")
+		screengui.Name = "Arena"
+		screengui.ResetOnSpawn = false
+
+		do
+			do
+				local _4 = Instance.new("TextLabel")
+				_4.Size = UDim2.new(0, 480, 0, 32)
+				_4.Position = UDim2.new(0.5, -240, 1, -140)
+				_4.BackgroundTransparency = 0.4
+				_4.TextScaled = true
+
+				local function _5()
+					_4.Text = `{waiting(0)}    {waiting(1)}    {waiting(2)}`
+				end
+
+				rivet_follow(_4, _5, rivet_shows[2], rivet_shows[4])
+				_4.Parent = screengui
+			end
+
+			do
+				local _6 = Instance.new("TextLabel")
+				_6.Size = UDim2.new(0, 360, 0, 28)
+				_6.Position = UDim2.new(0.5, -180, 0, 12)
+				_6.BackgroundTransparency = 1
+				_6.TextScaled = true
+				_6.TextColor3 = Color3.fromRGB(255, 255, 255)
+				_6.TextStrokeTransparency = 0
+
+				local function _7()
+					if note == "" then
+						_6.Text = "Pick a tool with 1, 2 or 3, then click to use it"
+					else
+						_6.Text = note
+					end
+				end
+
+				rivet_follow(_6, _7, rivet_shows[1])
+				_6.Parent = screengui
+			end
+		end
+
+		screengui.Parent = gui
+		local mouse = me:GetMouse()
 
 		if mouse == nil then
 			return
 		end
 
-		mouse.Button1Down:Connect(rivet_thread("`on` at main.rivet:480", function()
-			local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
+		input_Casting_actions.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:468", function()
+			local character = rivet_as_kids(me.Character, rivet_kids_Character, false)
 
 			if character == nil then
 				return
@@ -521,18 +917,13 @@ do
 				return
 			end
 
-			local _4 = buffer.create(13)
-			buffer.writeu8(_4, 0, ability)
-			local _5 = mouse.Hit.Position
-			buffer.writef32(_4, 1, _5.X)
-			buffer.writef32(_4, 5, _5.Y)
-			buffer.writef32(_4, 9, _5.Z)
-			remote_cast:FireServer(_4)
-		end, true))
-
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:487", @native function()
-			local now: number = os.clock()
-			bar.Text = `{waiting(0, now)}    {waiting(1, now)}    {waiting(2, now)}`
+			local _8 = buffer.create(13)
+			buffer.writeu8(_8, 0, ability)
+			local _9 = mouse.Hit.Position
+			buffer.writef32(_8, 1, _9.X)
+			buffer.writef32(_8, 5, _9.Y)
+			buffer.writef32(_8, 9, _9.Z)
+			remote_cast:FireServer(_8)
 		end, true))
 	end
 

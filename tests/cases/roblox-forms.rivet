@@ -1,6 +1,6 @@
 let base = Part(Name: "Base", Anchored: true, Parent: workspace)
 let up = Vector3(0, 1, 0)
-base.Position = base.Position + up * 2
+base.Position += up * 2
 base.Material = Enum.Material.Slate
 print(base.Position.Y + up.Dot(Vector3.zero))
 

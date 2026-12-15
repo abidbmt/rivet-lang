@@ -1,0 +1,9 @@
+fn first[T](items: [T]) -> T {
+    print(items[1])
+    let text = "{items[1]}"
+    items[1]
+}
+
+let maybe: int? = nil
+print("{maybe}")
+print("{nil}")

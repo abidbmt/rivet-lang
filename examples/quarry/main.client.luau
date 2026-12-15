@@ -3,11 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 939 418 948 18 949 19 950 18 952 22 953 23 954 24 955 23 956 25 957 23 958 26 959 23 960 27 961 23 962 28 963 23 964 29 965 23 966 22 968 46 969 47 970 48 971 47 972 49 973 47 974 50 975 47 976 51 977 47 978 52 979 47 980 53 981 47 982 46 984 58 985 59 986 60 987 59 988 61 989 59 990 62 991 59 992 63 993 59 994 64 995 59 996 58 998 69 999 70 1002 69 1004 74 1005 75 1006 74 1008 127 1009 128 1011 130 1012 131 1015 134 1016 131 1018 142 1019 143 1020 142 1022 205 1023 206 1024 207 1025 208 1026 214 1028 217 1029 218 1030 219 1031 218 1032 220 1033 218 1034 221 1035 218 1036 222 1037 218 1038 223 1039 218 1040 224 1041 218 1042 217 1044 229 1045 230 1046 229 1048 286 1049 287 1055 288 1056 287 1058 425 1059 426 1061 428 1062 429 1064 430 1065 431 1067 433 1068 434 1069 435 1075 428 1076 565 1078 567 1079 568 1082 570 1083 571 1088 567 1090 580 1091 581 1094 582 1095 581 1096 583 1099 584 1100 583 1101 586 1104 581 1107 590 1108 591 1113 594 1114 595 1115 596 1116 595 1118 599 1119 600 1120 601 1121 600 1123 604 1125 605 1126 606 1132 608 1137 609 1140 610 1145 611 1146 612 1147 613 1148 614 1149 615 1150 616 1151 617 1152 618 1153 609 1156 621 1159 622 1164 623 1165 624 1166 625 1167 626 1168 627 1169 628 1170 629 1171 621 1174 632 1176 633 1177 634 1178 635 1179 636 1180 637 1181 638 1182 639 1183 640 1184 632 1187 643 1189 644 1194 645 1195 646 1197 647 1206 648 1207 649 1208 650 1210 651 1211 652 1218 643 1220 655 1221 656 1224 659 1226 660 1232 661 1237 662 1238 663 1239 664 1240 665 1241 666 1242 667 1244 668 1245 669 1252 659 1254 672 1257 673 1263 674 1268 675 1269 676 1270 677 1271 678 1272 679 1273 680 1274 681 1275 672 1279 608 1281 687 1282 688 1283 689 1284 690 1285 691 1287 693 1288 694 1291 695 1297 696 1306 697 1307 698 1308 699 1309 700 1310 701 1311 694 1315 688 1318 706 1319 707 1320 708 1321 709 1322 710 1324 712 1325 713 1328 714 1334 715 1343 716 1344 717 1345 718 1346 719 1347 720 1348 713 1352 707 1355 725 1356 726 1357 727 1358 728 1359 729 1361 731 1362 732 1380 726 1383 736 1389 738 1390 739 1391 740 1394 743 1400 745 1403 746 1405 747 1408 748 1410 749 1413 750 1415 748 1416 746 1423 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "miner.rivet", 414, "digging.rivet", 466, "screen.rivet", 573, "main.rivet", 753}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1079 433 1088 18 1089 19 1090 18 1092 22 1093 23 1094 24 1095 23 1096 25 1097 23 1098 26 1099 23 1100 27 1101 23 1102 28 1103 23 1104 29 1105 23 1106 22 1108 46 1109 47 1110 48 1111 47 1112 49 1113 47 1114 50 1115 47 1116 51 1117 47 1118 52 1119 47 1120 53 1121 47 1122 46 1124 58 1125 59 1126 60 1127 59 1128 61 1129 59 1130 62 1131 59 1132 63 1133 59 1134 64 1135 59 1136 58 1138 69 1139 70 1142 69 1144 74 1145 75 1146 74 1148 127 1149 128 1151 130 1152 131 1155 134 1156 131 1158 142 1159 143 1160 142 1162 205 1163 206 1164 207 1165 208 1166 214 1168 217 1169 218 1170 219 1171 218 1172 220 1173 218 1174 221 1175 218 1176 222 1177 218 1178 223 1179 218 1180 224 1181 218 1182 217 1184 229 1185 230 1186 229 1188 286 1189 287 1195 288 1196 287 1198 415 1199 416 1201 418 1202 419 1204 420 1205 421 1207 423 1208 424 1209 425 1215 418 1216 563 1218 565 1219 566 1222 568 1223 569 1228 565 1230 579 1231 580 1234 581 1235 580 1236 582 1239 583 1240 582 1241 585 1244 580 1247 589 1248 590 1253 593 1254 594 1255 595 1256 594 1258 598 1259 599 1260 600 1261 599 1263 608 1265 609 1266 610 1272 612 1277 613 1280 614 1285 615 1286 616 1287 617 1288 618 1289 619 1290 620 1291 621 1292 622 1293 613 1296 625 1299 626 1304 627 1305 628 1306 629 1307 630 1308 631 1309 632 1310 633 1311 625 1314 636 1316 637 1317 638 1318 639 1319 640 1320 641 1321 642 1322 643 1323 644 1324 636 1327 647 1329 648 1334 649 1335 650 1337 651 1346 652 1347 653 1348 654 1350 655 1351 656 1358 647 1360 659 1361 660 1364 663 1366 664 1372 665 1377 666 1378 667 1379 668 1380 669 1381 670 1382 671 1384 672 1385 673 1392 663 1394 676 1397 677 1403 678 1408 679 1409 680 1410 681 1411 682 1412 683 1413 684 1414 685 1415 676 1419 612 1421 691 1422 692 1423 693 1424 694 1425 695 1427 697 1428 698 1431 699 1437 700 1446 701 1447 702 1448 703 1449 704 1450 705 1451 698 1455 692 1458 710 1459 711 1460 712 1461 713 1462 714 1464 716 1465 717 1468 718 1474 719 1483 720 1484 721 1485 722 1486 723 1487 724 1488 717 1492 711 1495 729 1496 730 1497 731 1498 732 1499 733 1501 735 1502 736 1520 730 1523 740 1529 742 1530 743 1536 745 1539 746 1541 747 1544 748 1546 749 1549 750 1551 748 1552 746 1559 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "rivet/note.rivet", 414, "miner.rivet", 428, "digging.rivet", 463, "screen.rivet", 571, "main.rivet", 753}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -681,6 +680,147 @@ local remote_pay = rivet_remotes:WaitForChild("pay")
 local remote_sell = rivet_remotes:WaitForChild("sell")
 local remote_opened = rivet_remotes:WaitForChild("opened")
 
+local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end
+
+local input_Pick, input_Pick_actions = rivet_input("Pick", {
+	{ "swing", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Swing" },
+}, nil)
+
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
@@ -1064,7 +1204,7 @@ local function tell(text: string)
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at miner.rivet:19", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -1079,7 +1219,7 @@ local function opened(who: string, label: string)
 	news = `{who} opened the {label}`
 	rivet_show(rivet_shows[2])
 
-	task.delay(6, rivet_thread("`after` at digging.rivet:104", function()
+	task.delay(6, rivet_thread("`after` at digging.rivet:105", function()
 		news = ""
 		rivet_show(rivet_shows[2])
 	end, true))
@@ -1123,7 +1263,7 @@ end
 do
 	local function _2()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:33")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:39")
 
 		if gui == nil then
 			return
@@ -1217,7 +1357,7 @@ do
 
 			pick_button.Parent = screengui
 
-			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:82", function()
+			pick_button.Activated:Connect(rivet_thread("`on` at screen.rivet:88", function()
 				remote_buy_pick:FireServer()
 			end, true))
 
@@ -1278,7 +1418,7 @@ do
 
 		screengui.Parent = gui
 
-		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:114", function(rock_)
+		rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:120", function(rock_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 150, 0, 30)
 			billboardgui.StudsOffset = Vector3.new(0, 4, 0)
@@ -1315,7 +1455,7 @@ do
 			billboardgui.Parent = rock_
 		end, true))
 
-		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:133", function(gate_)
+		rivet_tag_signal("Gate", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:139", function(gate_)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 260, 0, 36)
 			billboardgui_.StudsOffset = Vector3.new(0, 8, 0)
@@ -1352,7 +1492,7 @@ do
 			billboardgui_.Parent = gate_
 		end, true))
 
-		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:152", function(cart_)
+		rivet_tag_signal("Cart", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:158", function(cart_)
 			local billboardgui__ = Instance.new("BillboardGui")
 			billboardgui__.Size = UDim2.new(0, 220, 0, 32)
 			billboardgui__.StudsOffset = Vector3.new(0, 4, 0)
@@ -1386,11 +1526,7 @@ do
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at screen.rivet:165", function(input, typing: boolean)
-			if typing or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
-				return
-			end
-
+		input_Pick_actions.swing.Pressed:Connect(rivet_thread("`on` at screen.rivet:171", function()
 			local target = mouse.Target
 
 			if target == nil then

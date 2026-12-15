@@ -1,5 +1,5 @@
 //! `rivet setup` and `rivet new`: Rivet put on the PATH with the VS Code
-//! extension beside it, and a game folder to start from.
+//! extension and the Studio plugin beside it, and a game folder to start from.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,10 +20,10 @@ pub fn new_game(dir: &Path) -> Result<String, String> {
     std::fs::write(&main, STARTER).map_err(|e| format!("{}: {e}", main.display()))?;
     let place = dir.join("build").join("place.rbxl");
     Ok(format!(
-        "made {}\nnext: rivet place {d}, open {} in Studio, then rivet dev {d}\n",
+        "made {}\nnext: rivet dev {}, which makes {}: open it in Studio\n",
         main.display(),
+        dir.display(),
         place.display(),
-        d = dir.display(),
     ))
 }
 
@@ -44,9 +44,10 @@ fn exe(name: &str) -> String {
 }
 
 /// `rivet setup`: copies this rivet, and the luau beside it, into
-/// `install_dir`, puts that folder on the user's PATH, and installs the VS
-/// Code extension beside it when VS Code's `code` command is there. Each step
-/// says what it did; one that can't be done says what to do by hand.
+/// `install_dir`, puts that folder on the user's PATH, installs the VS Code
+/// extension beside it when VS Code's `code` command is there, and puts
+/// Rivet's plugin in Studio's plugins folder. Each step says what it did; one
+/// that can't be done says what to do by hand.
 pub fn setup() -> Result<String, String> {
     let me = std::env::current_exe().map_err(|e| format!("where is rivet: {e}"))?;
     let from = me.parent().ok_or("rivet is in no folder")?.to_path_buf();
@@ -90,6 +91,20 @@ pub fn setup() -> Result<String, String> {
             "no {EXTENSION} beside rivet, so the VS Code extension was left as it is\n"
         ));
     }
+    out.push_str(&match crate::sync::install_plugin()? {
+        crate::sync::Installed::Written(file) => format!(
+            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it\n",
+            file.display()
+        ),
+        crate::sync::Installed::Same(file) => {
+            format!("Rivet's Studio plugin is already in {}\n", file.display())
+        }
+        crate::sync::Installed::NoStudio => {
+            "Roblox Studio isn't installed for this user, so Rivet's Studio plugin waits: \
+             `rivet dev` puts it in once Studio is there\n"
+                .to_string()
+        }
+    });
     out.push_str("\nOpen a new terminal, then: rivet new my-game\n");
     Ok(out)
 }

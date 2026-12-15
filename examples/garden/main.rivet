@@ -1,3 +1,5 @@
+use rivet.note.{tell, note}
+
 let HALF = 18               -- a plot is 36 studs on a side
 let NEAR = 2.5              -- a click this close to a plant picks it
 let GAP = 3                 -- the least room between two plants
@@ -63,7 +65,10 @@ saved struct Garden {
     seeds: [Seed: int] = [.Carrot: 5]
     chosen: Seed = .Carrot
     plants: [Plant] = []
+
+    @leaderboard
     harvested: int = 0
+
     color: Color3 = Color3.fromRGB(110, 75, 45)
 }
 
@@ -97,7 +102,10 @@ struct Plot {
     shown: [Plant: Part]
 }
 
-let plots: [Player: Plot] = [:]
+player struct Gardener {
+    plot: Plot? = nil
+}
+
 let free: [int] = [1, 2, 3, 4, 5, 6]
 
 fn ripeness(plant: Plant) -> number {
@@ -129,23 +137,15 @@ fn show_plant(plot: Plot, plant: Plant) {
     draw(plot, plant)
 }
 
--- The line at the bottom of each player's screen.
-fn tell(player: Player, garden: Garden) {
-    let carrots = garden.seeds[.Carrot] ?? 0
-    let pumpkins = garden.seeds[.Pumpkin] ?? 0
-    let sunflowers = garden.seeds[.Sunflower] ?? 0
-    say(player, "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}")
-}
-
 -- A click on the ground: harvest a ripe plant there, or plant a seed.
 @limit(per_second: 8)
 server remote fn tap(player: Player, at: Vector3) {
     let garden = Garden.of(player) ?? return
-    let plot = plots[player] ?? return
+    let plot = Gardener.of(player)?.plot ?? return
     let offset = at - plot.center
 
     if math.abs(offset.X) > HALF - 1 or math.abs(offset.Z) > HALF - 1 or math.abs(offset.Y) > 6 {
-        say(player, "Click on your own plot")
+        tell(player, "Click on your own plot")
         return
     }
 
@@ -160,7 +160,7 @@ server remote fn tap(player: Player, at: Vector3) {
         }
 
         if gap < GAP {
-            say(player, "Too close to another plant")
+            tell(player, "Too close to another plant")
             return
         }
     }
@@ -169,7 +169,7 @@ server remote fn tap(player: Player, at: Vector3) {
     let have = garden.seeds[seed] ?? 0
 
     if have == 0 {
-        say(player, "No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins")
+        tell(player, "No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins")
         return
     }
 
@@ -177,14 +177,13 @@ server remote fn tap(player: Player, at: Vector3) {
     let plant = Plant(seed: seed, spot: spot, planted: os.time())
     garden.plants.push(plant)
     show_plant(plot, plant)
-    tell(player, garden)
 }
 
 fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
     let left = grow_time(plant.seed) - (os.time() - plant.planted)
 
     if left > 0 {
-        say(player, "This {seed_name(plant.seed)} is ripe in {left} s")
+        tell(player, "This {seed_name(plant.seed)} is ripe in {left} s")
         return
     }
 
@@ -199,17 +198,11 @@ fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
     if math.random(1, 3) == 1 {
         garden.seeds[plant.seed] = (garden.seeds[plant.seed] ?? 0) + 1
     }
-
-    let stats = player.FindFirstChild("leaderstats") ?? return
-    let counter = stats.FindFirstChild("Harvested") as? IntValue ?? return
-    counter.Value = garden.harvested
-    tell(player, garden)
 }
 
 server remote fn pick(player: Player, seed: Seed) {
     let garden = Garden.of(player) ?? return
     garden.chosen = seed
-    tell(player, garden)
 }
 
 @limit(per_second: 4)
@@ -218,19 +211,18 @@ server remote fn buy(player: Player) {
     let cost = price(garden.chosen)
 
     if garden.coins < cost {
-        say(player, "A {seed_name(garden.chosen)} seed costs {cost} coins, and you have {garden.coins}")
+        tell(player, "A {seed_name(garden.chosen)} seed costs {cost} coins, and you have {garden.coins}")
         return
     }
 
     garden.coins -= cost
     garden.seeds[garden.chosen] = (garden.seeds[garden.chosen] ?? 0) + 1
-    tell(player, garden)
 }
 
 @limit(per_second: 2)
 server remote fn paint(player: Player) {
     let garden = Garden.of(player) ?? return
-    let plot = plots[player] ?? return
+    let plot = Gardener.of(player)?.plot ?? return
     garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
     plot.ground.Color = garden.color
 }
@@ -242,7 +234,7 @@ spawn {
 
         for player in Players.GetPlayers() {
             let garden = Garden.of(player) ?? continue
-            let plot = plots[player] ?? continue
+            let plot = Gardener.of(player)?.plot ?? continue
 
             for plant in garden.plants {
                 draw(plot, plant)
@@ -251,30 +243,12 @@ spawn {
     }
 }
 
-client let message = TextLabel(
-    Size: UDim2(0, 640, 0, 36),
-    Position: UDim2(0.5, -320, 1, -96),
-    BackgroundTransparency: 0.4,
-    TextScaled: true,
-    Text: "Loading your garden",
-)
-
-client let help = TextLabel(
-    Size: UDim2(0, 640, 0, 24),
-    Position: UDim2(0.5, -320, 1, -56),
-    BackgroundTransparency: 0.6,
-    TextScaled: true,
-    Text: "Click your plot to plant or harvest. 1, 2, 3 pick a seed. B buys one. C paints your plot.",
-)
-
-client remote fn say(text: string) {
-    message.Text = text
-}
-
 -- A player's plot is made once their garden loads, and goes when they leave.
 on Garden.loaded |player, garden| {
+    let gardener = Gardener.of(player) ?? return
+
     if free.len() == 0 {
-        say(player, "Every plot is taken: your garden waits for you")
+        tell(player, "Every plot is taken: your garden waits for you")
         return
     }
 
@@ -293,54 +267,96 @@ on Garden.loaded |player, garden| {
     )
 
     let plot = Plot(slot: slot, center: center, ground: ground, shown: [:])
-    plots[player] = plot
+    gardener.plot = plot
+    let here = Lifetime(within: player)
+
+    on here.ended {
+        ground.Destroy()
+        free.push(slot)
+    }
 
     for plant in garden.plants {
         show_plant(plot, plant)
     }
 
-    let stats = Folder(Name: "leaderstats", Parent: player)
-    IntValue(Name: "Harvested", Value: garden.harvested, Parent: stats)
-
     if let character = player.Character {
         character.PivotTo(CFrame(center + Vector3(0, 4, HALF + 3)))
     }
-
-    tell(player, garden)
 }
 
-on Players.PlayerRemoving |player| {
-    let plot = plots[player] ?? return
-    plot.ground.Destroy()
-    plots.remove(player)
-    free.push(plot.slot)
+-- The line at the bottom of each player's screen.
+client fn line_of(garden: Garden) -> string {
+    let carrots = garden.seeds[.Carrot] ?? 0
+    let pumpkins = garden.seeds[.Pumpkin] ?? 0
+    let sunflowers = garden.seeds[.Sunflower] ?? 0
+    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}"
+}
+
+client input struct Gardening {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Plant")
+    tap: bool
+
+    @keys(.One, .DPadLeft, touch: "Carrot")
+    carrot: bool
+
+    @keys(.Two, .DPadUp, touch: "Pumpkin")
+    pumpkin: bool
+
+    @keys(.Three, .DPadRight, touch: "Sunflower")
+    sunflower: bool
+
+    @keys(.B, .ButtonY, touch: "Buy")
+    buy: bool
+
+    @keys(.C, .ButtonX, touch: "Paint")
+    paint: bool
 }
 
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
-    let screen = ScreenGui(Name: "Garden", ResetOnSpawn: false, Parent: gui)
-    message.Parent = screen
-    help.Parent = screen
-    let mouse = player.GetMouse() ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    ScreenGui(Name: "Garden", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 640, 0, 36),
+            Position: UDim2(0.5, -320, 1, -96),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: if note == "" { line_of(Garden.mine) } else { note },
+        )
 
-        if input.UserInputType == .MouseButton1 {
-            tap(mouse.Hit.Position)
-        } else if input.KeyCode == .One {
-            pick(.Carrot)
-        } else if input.KeyCode == .Two {
-            pick(.Pumpkin)
-        } else if input.KeyCode == .Three {
-            pick(.Sunflower)
-        } else if input.KeyCode == .B {
-            buy()
-        } else if input.KeyCode == .C {
-            paint()
-        }
+        TextLabel(
+            Size: UDim2(0, 640, 0, 24),
+            Position: UDim2(0.5, -320, 1, -56),
+            BackgroundTransparency: 0.6,
+            TextScaled: true,
+            Text: "Click your plot to plant or harvest. 1, 2, 3 pick a seed. B buys one. C paints your plot.",
+        )
+    }
+
+    let mouse = me.GetMouse() ?? return
+
+    on Gardening.tap.Pressed {
+        tap(mouse.Hit.Position)
+    }
+
+    on Gardening.carrot.Pressed {
+        pick(.Carrot)
+    }
+
+    on Gardening.pumpkin.Pressed {
+        pick(.Pumpkin)
+    }
+
+    on Gardening.sunflower.Pressed {
+        pick(.Sunflower)
+    }
+
+    on Gardening.buy.Pressed {
+        buy()
+    }
+
+    on Gardening.paint.Pressed {
+        paint()
     }
 }

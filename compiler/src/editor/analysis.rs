@@ -146,12 +146,14 @@ pub enum Meaning {
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
+    "event", "player",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
-    "spawn", "after", "defer", "test", "client", "Ok", "Err", "time", "require", "Lifetime",
+    "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
+    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "client", "Ok", "Err", "time",
+    "require", "Lifetime",
 ];
 
 impl Analysis {
@@ -464,6 +466,18 @@ impl Analysis {
                     _ => None,
                 }
             }
+            Recv::Struct(s) if p.structs[s as usize].per_player => {
+                let n = &p.structs[s as usize].name;
+                match name {
+                    "of" => Some((Kind::Method, format!("{n}.of(player) -> {n}?"))),
+                    "added" => Some((Kind::Event, format!("{n}.added"))),
+                    "reset" => Some((
+                        Kind::Method,
+                        format!("{n}.reset(): each player's {n} as they joined"),
+                    )),
+                    _ => None,
+                }
+            }
             Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
                 let n = &p.structs[s as usize].name;
                 match name {
@@ -578,12 +592,14 @@ impl Analysis {
                 };
                 (kind, if local.mutable { 0 } else { READONLY })
             }
+            Sym::Fn(f) if p.fns[f as usize].event => (Kind::Event, 0),
             Sym::Fn(_) => (Kind::Function, 0),
             Sym::Struct(_) => (Kind::Struct, 0),
             Sym::Enum(_) => (Kind::Enum, 0),
             Sym::Field(..) => (Kind::Property, 0),
             Sym::Case(..) => (Kind::EnumMember, 0),
             Sym::TypeParam(_) => (Kind::TypeParameter, 0),
+            Sym::Alias(_) => (Kind::Type, 0),
         }
     }
 
@@ -879,6 +895,7 @@ impl Analysis {
                 Sym::Fn(f) => {
                     let f = &p.fns[f as usize];
                     let words = match (f.side, f.remote) {
+                        _ if f.event => "event ",
                         (_, crate::typed::Remote::Server) => "server remote ",
                         (_, crate::typed::Remote::Client) => "client remote ",
                         (crate::typed::Side::Server, _) => "server ",
@@ -956,6 +973,10 @@ impl Analysis {
                     format!("{}.{}", d.name, self.case_text(&d.cases[i as usize]))
                 }
                 Sym::TypeParam(t) => format!("type parameter {}", ty(t)),
+                Sym::Alias(a) => {
+                    let (name, t) = &p.aliases[a as usize];
+                    format!("type {name} = {}", ty(*t))
+                }
             },
         }
     }
@@ -1026,9 +1047,12 @@ impl Analysis {
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
                 Ty::List(_) => {
-                    names = ["len", "push", "clear", "retain", "remove", "join", "copy"]
-                        .map(String::from)
-                        .to_vec()
+                    names = [
+                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
+                        "find", "contains", "filter", "map",
+                    ]
+                    .map(String::from)
+                    .to_vec()
                 }
                 Ty::Map(..) => {
                     names = ["len", "remove", "clear", "copy"]
@@ -1104,6 +1128,8 @@ impl Analysis {
                         .to_vec()
                 } else if d.saved {
                     ["of", "loaded", "mine"].map(String::from).to_vec()
+                } else if d.per_player {
+                    ["of", "added", "reset"].map(String::from).to_vec()
                 } else {
                     self.struct_fns(s, false, &mut out);
                     Vec::new()
@@ -1240,9 +1266,15 @@ fn list_method(name: &str) -> Option<&'static str> {
         "push" => "list.push(value)",
         "clear" => "list.clear()",
         "retain" => "list.retain(|value| keep)",
+        "sort" => "list.sort(|a, b| a before b), keeping the order of values neither is before",
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
         "copy" => "list.copy() -> list, a new list of the same items",
+        "pop" => "list.pop() -> value?, the last one taken out, or nil",
+        "find" => "list.find(|value| wanted) -> value?, the first one, or nil",
+        "contains" => "list.contains(value) -> bool",
+        "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
+        "map" => "list.map(|value| made) -> list, a new list of what each made",
         _ => return None,
     })
 }

@@ -7,25 +7,9 @@ let AIM = 7             -- how near the click a monster must be
 let NOVA_WAIT = 6       -- seconds between novas
 
 -- When each player may cast again.
-struct Ready {
+player struct Ready {
     bolt: number = 0
     nova: number = 0
-}
-
-let ready: [Player: Ready] = [:]
-
-on Players.PlayerRemoving |player| {
-    ready.remove(player)
-}
-
-fn ready_of(player: Player) -> Ready {
-    if let r = ready[player] {
-        return r
-    }
-
-    let r = Ready()
-    ready[player] = r
-    r
 }
 
 -- Where a player's body is, while it lives.
@@ -69,7 +53,7 @@ client remote fn nova_cooled(seconds: number) {
 pub server remote fn bolt(player: Player, at: Vector3) {
     let hero = Hero.of(player) ?? return
     let root = root_of(player) ?? return
-    let r = ready_of(player)
+    let r = Ready.of(player) ?? return
     let now = os.clock()
 
     if now < r.bolt {
@@ -105,7 +89,7 @@ pub server remote fn bolt(player: Player, at: Vector3) {
 pub server remote fn nova(player: Player) {
     let hero = Hero.of(player) ?? return
     let root = root_of(player) ?? return
-    let r = ready_of(player)
+    let r = Ready.of(player) ?? return
     let now = os.clock()
 
     if now < r.nova {

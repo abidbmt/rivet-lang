@@ -22,6 +22,8 @@ use crate::syntax::tree::{
 use crate::typed::*;
 use crate::types::Ty;
 
+mod older;
+
 /// Every lint, each with its own name, which the editor shows beside the
 /// warning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -58,6 +60,35 @@ pub enum Lint {
     Dropped,
     /// `Color3.new(255, 0, 0)`: a part past 1.
     ColorRange,
+    // Code a form of Rivet says better: each names the form, as
+    // docs/style.md does.
+    /// `x = x + v`, which `x += v` says.
+    Compound,
+    /// `"a" + b`, which `"a{b}"` says.
+    Joined,
+    /// `x == true`, `x != false`: a bool compared with one.
+    BoolCompare,
+    /// An `if` chain comparing one value with a written one in each branch,
+    /// which `match` says.
+    IfChain,
+    /// `x!` where a test just said `x` is there, which `if let` says.
+    TestThenForce,
+    /// `math.floor(a / b)` of two ints, which `a // b` says.
+    WholeDivision,
+    /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
+    TaskCall,
+    /// `WaitForChild`, which `await x as? T` says.
+    WaitForChild,
+    /// A file's map keyed by `Player`, which a `player struct` says.
+    PlayerMap,
+    /// A `leaderstats` folder made by hand, which `@leaderboard` says.
+    Leaderstats,
+    /// A `SoundId` or `AnimationId` written where it plays, which an
+    /// `asset struct` says.
+    AssetId,
+    /// Controls read from `InputBegan` or a mouse's buttons, which an
+    /// `input struct` says.
+    InputByHand,
 }
 
 impl Lint {
@@ -78,6 +109,18 @@ impl Lint {
             Lint::Backward => "backward",
             Lint::Dropped => "dropped",
             Lint::ColorRange => "color_range",
+            Lint::Compound => "compound",
+            Lint::Joined => "joined_string",
+            Lint::BoolCompare => "bool_compare",
+            Lint::IfChain => "if_chain",
+            Lint::TestThenForce => "test_then_force",
+            Lint::WholeDivision => "whole_division",
+            Lint::TaskCall => "task_call",
+            Lint::WaitForChild => "wait_for_child",
+            Lint::PlayerMap => "player_map",
+            Lint::Leaderstats => "leaderstats",
+            Lint::AssetId => "asset_id",
+            Lint::InputByHand => "input_by_hand",
         }
     }
 
@@ -102,6 +145,8 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         uses: HashMap::new(),
         sets: HashSet::new(),
         matches: HashMap::new(),
+        else_ifs: HashSet::new(),
+        joined: HashSet::new(),
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -116,10 +161,14 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     out
 }
 
-/// Whether a span is code of the game's own files, not a package's, and
-/// written in the source rather than made by the checker.
+/// Whether a span is code of the game's own files, not a package's or Rivet's
+/// framework's, and written in the source rather than made by the checker.
 fn l_in_game(file: &SourceFile, span: Span) -> bool {
-    span.end > span.start && file.parts[file.part_at(span.start)].root.is_empty()
+    if span.end <= span.start {
+        return false;
+    }
+    let part = &file.parts[file.part_at(span.start)];
+    part.root.is_empty() && !crate::framework::owns(&part.name)
 }
 
 struct Linter<'a> {
@@ -134,6 +183,11 @@ struct Linter<'a> {
     sets: HashSet<(u32, u32)>,
     /// Each `match` of the tree, by its span.
     matches: HashMap<(u32, u32), ExprId>,
+    /// The `if`s that are another's `else if`, which their chain's first
+    /// `if` looks at.
+    else_ifs: HashSet<ExprId>,
+    /// The strings joined with `+` already said, by span.
+    joined: HashSet<(u32, u32)>,
 }
 
 impl<'a> Linter<'a> {
@@ -159,6 +213,7 @@ impl<'a> Linter<'a> {
     fn tree_lints(&mut self) {
         let top = self.tree.top.clone();
         self.stmts(&top);
+        self.player_maps();
     }
 
     /// A block's lines: what never runs after a leave, and swaps that lose a
@@ -271,6 +326,7 @@ impl<'a> Linter<'a> {
                     let t = self.tree.expr(*target).span;
                     self.sets.insert((t.start, t.end));
                 }
+                self.compound(span, *op, *target, *value);
                 if *op == tree::AssignOp::Set
                     && self.tree.sexp_expr(*target) == self.tree.sexp_expr(*value)
                     && self.is_place(*target)
@@ -447,6 +503,13 @@ impl<'a> Linter<'a> {
             }
             ExprKind::If { cond, then, els } => {
                 self.if_chain(e);
+                if !self.else_ifs.contains(&e) {
+                    self.if_to_match(e);
+                }
+                if let Some(Else::If(next)) = els {
+                    self.else_ifs.insert(*next);
+                }
+                self.tested_then_forced(e);
                 self.cond(cond);
                 self.block(then);
                 match els {
@@ -482,6 +545,9 @@ impl<'a> Linter<'a> {
                 }
             }
             ExprKind::Binary(_, a, b) => {
+                let mut said = std::mem::take(&mut self.joined);
+                self.joined(e, &mut said);
+                self.joined = said;
                 self.expr(*a);
                 self.expr(*b);
             }
@@ -1197,15 +1263,27 @@ impl<'a> Linter<'a> {
                 if let TStmt::Expr { expr, .. } = s {
                     self.dropped(*expr);
                 }
+                self.older_in_stmt(s);
                 for e in stmt_exprs(s) {
                     self.matches_in(e);
+                    self.older_walk(e);
                 }
             }
             if let Some(t) = b.tail {
                 self.matches_in(t);
+                self.older_walk(t);
             }
         }
         let _ = p;
+    }
+
+    /// The older forms in an expression, but not in the blocks inside it,
+    /// which `blocks` gives on their own.
+    fn older_walk(&mut self, e: TExprId) {
+        self.older_in_expr(e);
+        for c in self.p.children(e) {
+            self.older_walk(c);
+        }
     }
 
     /// The `match`es in an expression, but not in the blocks inside it,

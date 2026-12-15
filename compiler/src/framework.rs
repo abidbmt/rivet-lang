@@ -1,0 +1,61 @@
+//! Rivet's own framework: what the games each wrote again, written once in
+//! Rivet. Its files are the repository's `framework/` folder, built into the
+//! compiler. A game reads one as it reads its own files, `use rivet.note.
+//! {tell}`, and only the ones a game uses are part of it.
+
+use std::collections::HashMap;
+
+/// Each file, by its path in a game.
+pub const FILES: &[(&str, &str)] = &[
+    (
+        "rivet/note.rivet",
+        include_str!("../../framework/note.rivet"),
+    ),
+    (
+        "rivet/round.rivet",
+        include_str!("../../framework/round.rivet"),
+    ),
+];
+
+/// The framework's name, which a game's file or folder can't take.
+pub const NAME: &str = "rivet";
+
+/// Whether a path in a game is the framework's.
+pub fn owns(path: &str) -> bool {
+    path == "rivet.rivet" || path.starts_with("rivet/")
+}
+
+/// The file a `use rivet.x` reads.
+pub fn file(path: &[String]) -> String {
+    match path {
+        [_] => format!("{NAME}.rivet"),
+        _ => format!("{NAME}/{}.rivet", path[1..].join("/")),
+    }
+}
+
+/// What a `use` of a file the framework doesn't have hears.
+pub fn missing(file: &str) -> String {
+    let have: Vec<String> = FILES
+        .iter()
+        .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
+        .collect();
+    format!(
+        "Rivet's framework has no `{}`: it has {}",
+        crate::source::module_of(file),
+        have.join(" and ")
+    )
+}
+
+/// Adds the framework's files to a game's texts. A game's own file named
+/// as one of them is an error.
+pub fn add(all: &[String], texts: &mut HashMap<String, String>) -> Result<(), String> {
+    if let Some(mine) = all.iter().find(|f| owns(f)) {
+        return Err(format!(
+            "{mine}: `{NAME}` is the name of Rivet's own framework: name the file or folder another way"
+        ));
+    }
+    for (name, text) in FILES {
+        texts.insert(name.to_string(), text.to_string());
+    }
+    Ok(())
+}
