@@ -34,6 +34,7 @@ pub mod luau;
 pub mod modules;
 pub mod names;
 pub mod next;
+pub mod opening;
 pub mod optimize;
 pub mod packages;
 pub mod place;

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 828 10 830 14 831 15 832 16 838 18 842 27 843 28 845 30 849 31 856 32 859 33 863 37 865 30 869 40 870 30 872 45 873 46 874 47 876 49 877 50 883 51 885 53 886 54 887 55 891 59 896 60 897 59 899 64 900 65 901 66 902 67 903 68 904 69 905 72 907 74 908 75 910 77 911 78 915 108 917 110 918 111 919 112 920 113 921 114 922 115 923 116 924 117 926 120 927 121 928 122 931 125 932 122 934 165 935 166 936 167 937 168 938 169 939 170 941 173 943 174 944 175 945 176 946 177 947 178 948 179 949 180 950 173 952 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 841 10 843 14 844 15 845 16 851 18 855 27 856 28 858 30 862 31 869 32 872 33 876 37 878 30 882 40 883 30 885 45 886 46 887 47 889 49 890 50 896 51 898 53 899 54 900 55 904 59 909 60 910 59 912 64 913 65 914 66 915 67 916 68 917 69 918 72 920 74 921 75 923 77 924 78 928 108 930 110 931 111 932 112 933 113 934 114 935 115 936 116 937 117 939 120 940 121 941 122 944 125 945 122 947 165 948 166 949 167 950 168 951 169 952 170 954 173 956 174 957 175 958 176 959 177 960 178 961 179 962 180 963 173 965 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

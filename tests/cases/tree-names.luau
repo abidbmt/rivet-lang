@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 349 7 350 8 352 10 353 11 360 12 373 13 377 17 378 18 380 19 381 20 382 21 383 22 384 19 385 25 386 26 387 27 388 28 389 29 391 30 392 31 400 25 401 34 406 35 407 18 408 38 411 41 412 42 414 43 418 44 420 45 423 44 424 43 425 49 426 42 427 52 428 53 429 52 431 56 434 57 437 56 438 60 439 71 440 72 441 73 442 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 362 7 363 8 365 10 366 11 373 12 386 13 390 17 391 18 393 19 394 20 395 21 396 22 397 19 398 25 399 26 400 27 401 28 402 29 404 30 405 31 413 25 414 34 419 35 420 18 421 38 424 41 425 42 427 43 431 44 433 45 436 44 437 43 438 49 439 42 440 52 441 53 442 52 444 56 447 57 450 56 451 60 452 71 453 72 454 73 455 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

@@ -353,6 +353,42 @@ let basket_cost = total_cost(basket...)
 let hello = say_to("Ana", "hello", "there")
 ```
 
+A function's first lines that stop on its values, `if test { error("...") }`, are worked out at each call that writes those values out: a call they would surely stop is a compile error, with the function's own message. So `every(0)` is one, from `every`'s own first lines.
+
+A function can be given lines after its call: its last parameter is a `block`, or a `block(Player, Lifetime)` that is given those values. The call writes them after it, `twice() |n| { ... }`, as an `on` does. The function runs them with `await turn(n)`: they can wait, a stop in them ends that run alone, and they give nothing. A function value `|x| ...` can't wait, so a function whose lines given can, takes a `block`. A call that waits is `await twice() |n| { ... }`.
+
+A function that starts something that outlasts its call says what it lasts until, `until life` after its values. Inside, `life` is a `Lifetime` the call gives: the call's own `until`, `patrol(stops) until arena |stop| { ... }`; or without one, the Instance a method is called on; or, at the top level, one that never ends. Inside another function, a call without `until` is an error, since each run would start one more. `life` is the caller's, so ending it inside is an error: `Lifetime(within: life)` makes one that can end sooner.
+
+```rivet
+fn twice(turn: block(int)) {
+    await turn(1)
+    await turn(2)
+}
+
+fn patrol(stops: [string], seconds: number, at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(seconds)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+patrol(["gate", "tower"], 2) until arena |stop| {
+    print("at the {stop}")
+}
+
+spawn {
+    await twice() |n| {
+        print("turn {n}")
+    }
+}
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
@@ -930,7 +966,7 @@ on workspace.ChildAdded |child| {
 
 `on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
 
-`every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts.
+`every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts. It is Rivet's framework's, written in Rivet as a function given a block that lasts `until` (Functions), and every game reads it without `use`.
 
 ```rivet
 on coin.entered |player| {
@@ -1080,7 +1116,7 @@ $ rivet profile examples/wave-defense wave-defense.json
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must an `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets). After an Instance made, `until` destroys it when the owner ends: `let glow = Highlight(Parent: body) until round`, or on a line of its own. It goes before the Instance's children, `Model(Parent: workspace) until round { ... }`, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` what has ended is destroyed at once. Anything else before `until` is an error.
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must a call of a function that lasts `until` its caller says, such as `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets), `patrol(stops) until arena` (Functions). After an Instance made, `until` destroys it when the owner ends: `let glow = Highlight(Parent: body) until round`, or on a line of its own. It goes before the Instance's children, `Model(Parent: workspace) until round { ... }`, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` what has ended is destroyed at once. Anything else before `until` is an error.
 
 ```rivet
 fn match_of(seconds: int) {
@@ -2065,7 +2101,7 @@ this game needs Rivet 0.2.14 or newer, and this is Rivet 0.2.9: run `rivet updat
 
 ### Built in Studio
 
-A map, a model or anything else built in Studio that the game keeps is a file in `place/`, at the path where it sits. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to it in Studio is written back to its file, and Rivet's Keep button in Studio starts keeping the instance selected. The file is Roblox's own XML, one property a line, so a change reads in a diff.
+A map, a model or anything else built in Studio that the game keeps is a file in `place/`, at the path where it sits. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to it in Studio is written back to its file, and Rivet's Keep button in Studio starts keeping the instance selected. The file is Roblox's own XML, one property a line, so a change reads in a diff. A world too big for that, over 2 MB as XML, is Roblox's binary `.rbxm` instead, which `rivet convert` writes for it; Rivet reads and writes both the same way.
 
 ```text
 place/Workspace/Map.rbxmx          -- workspace.Map
@@ -2161,7 +2197,7 @@ shop.init()
 print(shop.VERSION)
 ```
 
-A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
 
 ```text
 my-game/
@@ -2169,7 +2205,7 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped. An Instance built by hand, made with no parent, its children put in it, then it put in its parent, is one tree: `Frame(..., Parent: gui) { UICorner(CornerRadius: UDim(0, 8)) }`, each child's properties given as it is made, and a name the code reads after made in the block.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo or saved as a place file (`.rbxl` or `.rbxlx`), into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. From a place file, the rest of the place is kept in `place/` beside its Luau, each child of a service a file, so the game builds into the place it came from; a script that holds parts of the world becomes a folder of them, and a module that Luau it keeps requires stays Luau too. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped. An Instance built by hand, made with no parent, its children put in it, then it put in its parent, is one tree: `Frame(..., Parent: gui) { UICorner(CornerRadius: UDim(0, 8)) }`, each child's properties given as it is made, and a name the code reads after made in the block.
 
 ```text
 $ rivet convert simple-game simple-game-rivet
@@ -2255,7 +2291,7 @@ a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 
 ### Rivet's framework
 
-What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau.
+What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`.
 
 | `use` | What it gives |
 |---|---|
@@ -2751,7 +2787,7 @@ let worth = coins.value_of(.Gold)
 
 ### Game forms
 
-Passed blocks:
+A step every frame, the prelude's as `every` is:
 
 ```rivet
 every_frame |dt| {

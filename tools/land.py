@@ -34,9 +34,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 LABEL = "land"
@@ -50,7 +52,18 @@ CONFLICT_STEP = "Check out the branch, merged with main"
 # was pushed are not waited for.
 NO_CHECKS_AFTER = 15 * 60
 # The lander stops taking new pull requests after this long, and starts itself again.
-RUN_FOR = 150 * 60
+RUN_FOR = 35 * 60
+# A lander whose job GitHub shows running this long is dead: land.yml stops
+# it at 50 minutes.
+STALE = 55 * 60
+# Or whose steps have all ended this long ago: its runner was lost.
+ENDED_AGO = 2 * 60
+# On a pull request while the lander works on it; a run that finds it there
+# when it starts knows the last lander died on it.
+LANDING, DIED = "landing", "land-died"
+# A check is stopped when the runner has less than this left, memory or disk,
+# so that it fails with a reason instead of taking the runner down with it.
+LEAST_LEFT = 1 << 30
 
 LANDED, SENT_BACK, WAIT = "landed", "sent back", "waiting"
 
@@ -126,12 +139,24 @@ def comment(n, text):
     api("POST", f"repos/{REPO}/issues/{n}/comments", {"body": text})
 
 
-def unlabel(n):
+def label(n, name):
+    api("POST", f"repos/{REPO}/issues/{n}/labels", {"labels": [name]})
+
+
+def unlabel(n, name=LABEL):
     try:
-        api("DELETE", f"repos/{REPO}/issues/{n}/labels/{LABEL}")
+        api("DELETE", f"repos/{REPO}/issues/{n}/labels/{name}")
     except ApiError as e:
         if e.status != 404:
             raise
+
+
+def labels_of(n):
+    return {l["name"] for l in api("GET", f"repos/{REPO}/issues/{n}")["labels"]}
+
+
+def stamp(text):
+    return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
 
 
 def queued():
@@ -178,16 +203,57 @@ def push(branch, here):
         "push", "-q", f"https://github.com/{REPO}.git", f"HEAD:refs/heads/{branch}")
 
 
+class Starved(Exception):
+    """A check that left the runner too little memory or disk, and was stopped."""
+
+
+def left():
+    """The memory and disk the runner has left, in bytes."""
+    memory = None
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    memory = int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return memory, shutil.disk_usage(ROOT).free
+
+
 def run_logged(args, log):
-    """Runs a step of the checks, its output to the log as it goes; True if it passed."""
+    """Runs a step of the checks, its output to the log as it goes; True if it passed.
+    Stopped, with Starved, if it leaves the runner too little memory or disk."""
     say(f"$ {' '.join(args)}")
     with open(log, "a", encoding="utf-8") as f:
         p = subprocess.Popen(args, cwd=ROOT, env=CLEAN_ENV, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, errors="replace")
+                             stderr=subprocess.STDOUT, text=True, errors="replace",
+                             start_new_session=True)
+        starved = []
+
+        def watch():
+            while p.poll() is None:
+                memory, disk = left()
+                if (memory is not None and memory < LEAST_LEFT) or disk < LEAST_LEFT:
+                    starved.append(f"{memory / 2**30:.1f} GB of memory and {disk / 2**30:.1f} GB of disk left"
+                                   if memory is not None else f"{disk / 2**30:.1f} GB of disk left")
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    return
+                time.sleep(1)
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
         for line in p.stdout:
             sys.stdout.write(line)
             f.write(line)
-        return p.wait() == 0
+        passed = p.wait() == 0
+        watcher.join(timeout=5)
+        if starved:
+            f.write(f"\nStopped by the lander: {starved[0]}\n")
+            raise Starved(starved[0])
+        return passed
 
 
 def listed_after(text, heading):
@@ -266,6 +332,7 @@ def send_back(n, why, log=None, dry=False):
     text += f"\n\nFix it, push, and put it back in the queue: `python3 tools/land.py {n}`"
     comment(n, text)
     unlabel(n)
+    unlabel(n, DIED)
     return SENT_BACK
 
 
@@ -284,7 +351,7 @@ def attempt(n, tools, here=False, dry=False):
     say(f"\n== #{n} {pr['title']} ({branch} at {head[:10]})")
 
     commit = api("GET", f"repos/{REPO}/commits/{head}")
-    pushed = calendar.timegm(time.strptime(commit["commit"]["committer"]["date"], "%Y-%m-%dT%H:%M:%SZ"))
+    pushed = stamp(commit["commit"]["committer"]["date"])
     checks = checks_of(head, pushed)
     if checks == WAIT:
         say(f"#{n}: its checks are still running")
@@ -298,6 +365,22 @@ def attempt(n, tools, here=False, dry=False):
             sys.exit("Commit or stash your changes first.")
         if rev("HEAD") != head:
             sys.exit(f"Push your branch first: HEAD is not {branch}'s head on GitHub, {head[:10]}.")
+    marked = not (here or dry)
+    if marked:
+        label(n, LANDING)
+    try:
+        return merged(n, pr, branch, head, tools, here, dry)
+    except Starved as e:
+        return send_back(n, f"merged with main, its checks nearly used up the runner ({e}), so the lander "
+                            "stopped them before they took the runner down. Run `sh tools/check.sh` yourself "
+                            "and watch what it takes", dry=dry)
+    finally:
+        if marked:
+            unlabel(n, LANDING)
+
+
+def merged(n, pr, branch, head, tools, here, dry):
+    """Main merged in, every check, and the merge: LANDED, SENT_BACK or WAIT."""
     for tries in range(3):
         log = os.path.join(tempfile.mkdtemp(prefix="land-"), "log")
         if not here:
@@ -387,6 +470,7 @@ def attempt(n, tools, here=False, dry=False):
                      f"(`git show {done['sha'][:10]} -- <file>`):\n\n" + "\n".join(f"- `{p}`" for p in neither))
         comment(n, note)
         unlabel(n)
+        unlabel(n, DIED)
         say(f"#{n}: landed as {done['sha'][:10]}")
         return LANDED
     say(f"#{n}: main moved three times while its checks ran; it stays in the queue")
@@ -403,9 +487,22 @@ def run(only=None, here=False, dry=False):
     if not git("config", "user.email", check=False).stdout.strip():
         git("config", "user.name", "github-actions[bot]")
         git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    start, landed, errors = time.time(), [], {}
+    start, landed, errors, settled = time.time(), [], {}, set()
+    if not (here or dry or only):
+        for n in queued():
+            marks = labels_of(n)
+            if LANDING not in marks:
+                continue
+            unlabel(n, LANDING)
+            if DIED in marks:
+                send_back(n, "the lander's runner stopped twice while landing it. GitHub gave no reason; "
+                             "a test that needs more memory or disk than a runner has (16 GB, 14 GB) is the "
+                             "likeliest, so run `sh tools/check.sh` yourself and watch what it takes")
+            else:
+                say(f"#{n}: the last lander's runner stopped while landing it; trying once more")
+                label(n, DIED)
     while True:
-        todo = [only] if only else queued()
+        todo = [only] if only else [n for n in queued() if n not in settled]
         if not todo:
             say("The queue is empty.")
             break
@@ -426,6 +523,7 @@ def run(only=None, here=False, dry=False):
             if result == LANDED:
                 landed.append(n)
             if result != WAIT:
+                settled.add(n)
                 moved = True
                 break
         if only or not moved:
@@ -442,6 +540,41 @@ def run(only=None, here=False, dry=False):
             except ApiError as e:
                 say(f"Couldn't start {workflow} on main: {e}")
     say(f"Landed: {', '.join(f'#{n}' for n in landed) or 'none'}")
+    return 0
+
+
+def dead_landers():
+    """Lander runs GitHub shows running whose runner is gone."""
+    me = os.environ.get("GITHUB_RUN_ID", "")
+    now, dead = time.time(), []
+    for run in pages(f"repos/{REPO}/actions/workflows/land.yml/runs?status=in_progress"):
+        if str(run["id"]) == me:
+            continue
+        for job in pages(f"repos/{REPO}/actions/runs/{run['id']}/jobs"):
+            if job["name"] != "land" or job["status"] != "in_progress" or not job.get("started_at"):
+                continue
+            steps = job.get("steps") or []
+            ended = [stamp(s["completed_at"]) for s in steps if s.get("completed_at")]
+            all_ended = steps and len(ended) == len(steps)
+            if (all_ended and now - max(ended) > ENDED_AGO) or now - stamp(job["started_at"]) > STALE:
+                dead.append(run["id"])
+    return dead
+
+
+def lock():
+    """For land.yml: the lock a lander takes, past any dead one, and the queue's length."""
+    dead = dead_landers()
+    for run_id in dead:
+        print(f"Run {run_id} is dead: its runner is gone, but GitHub shows it running.", file=sys.stderr)
+        for how in ("cancel", "force-cancel"):
+            try:
+                api("POST", f"repos/{REPO}/actions/runs/{run_id}/{how}")
+            except ApiError as e:
+                print(f"  {how}: {e}", file=sys.stderr)
+    line = queued()
+    print(f"The queue: {', '.join(f'#{n}' for n in line) or 'empty'}", file=sys.stderr)
+    print(f"name=land-{max(dead)}" if dead else "name=land")
+    print(f"count={len(line)}")
     return 0
 
 
@@ -467,6 +600,8 @@ def main():
     numbers = [int(a) for a in args if a.isdigit()]
     if "--only" in args:
         numbers = [int(args[args.index("--only") + 1])]
+    if "--lock" in args:
+        return lock()
     if "--queue" in args:
         for n in queued():
             pr = api("GET", f"repos/{REPO}/pulls/{n}")

@@ -12,7 +12,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 172 1 173 2 175 4 176 5 179 8 180 9 181 10 183 12 184 13 187 16 188 13 190 19 191 20 192 21 195 24 204 21 206 50 207 51 208 52 209 53 210 54 212 56 213 57 215 59 216 60 223 61 227 65 228 61 230 68 231 69 234 68 236 72 237 73 240 74 244 78 245 79 247 81 248 82 249 83 252 86 254 88 255 89 258 92 259 93 261 95 262 96 265 99 268 102 269 103 271 105 272 106 275 109 278 0", {"tidy.rivet", 0, "main.rivet", 47}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 185 1 186 2 188 4 189 5 192 8 193 9 194 10 196 12 197 13 200 16 201 13 203 19 204 20 205 21 208 24 217 21 219 50 220 51 221 52 222 53 223 54 225 56 226 57 228 59 229 60 236 61 240 65 241 61 243 68 244 69 247 68 249 72 250 73 253 74 257 78 258 79 260 81 261 82 262 83 265 86 267 88 268 89 271 92 272 93 274 95 275 96 278 99 281 102 282 103 284 105 285 106 288 109 291 0", {"tidy.rivet", 0, "main.rivet", 47}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -54,13 +54,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -72,13 +73,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
