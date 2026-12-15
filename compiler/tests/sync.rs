@@ -321,3 +321,123 @@ fn dev_sends_each_build_to_studio() {
     drop(child);
     let _ = std::fs::remove_dir_all(&top);
 }
+
+/// `rivet` started with its output read a line at a time.
+fn start(args: &[&str], dir: &Path, envs: &[(&str, &Path)]) -> (Running, Output) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rivet"));
+    cmd.args(args)
+        .arg(dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    let mut child = Running(cmd.spawn().unwrap());
+    let (send, lines) = std::sync::mpsc::channel::<String>();
+    let stdout = child.0.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    (
+        child,
+        Output {
+            lines,
+            seen: String::new(),
+        },
+    )
+}
+
+/// `rivet play` with no Studio that has the place: it opens Studio on the
+/// place, here a stand-in program that writes down how it was started, and
+/// the first place to ask gets the playtest. Studio's output comes back with
+/// Rivet's lines; a second `rivet play` asks the first for another
+/// playtest, and prints the output too.
+#[cfg(unix)]
+#[test]
+fn play_opens_studio_and_names_rivet_lines_in_its_output() {
+    let top = std::env::temp_dir().join(format!("rivet-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tmp = top.join("lanterns");
+    copy(&root().join("examples/lanterns"), &tmp);
+    let plugins = top.join("Plugins");
+    let opened = top.join("opened.txt");
+    let studio = top.join("studio.sh");
+    std::fs::write(
+        &studio,
+        format!("#!/bin/sh\necho \"$@\" > '{}'\n", opened.display()),
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&studio, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let envs = [
+        ("RIVET_PLUGINS_DIR", plugins.as_path()),
+        ("RIVET_STUDIO", studio.as_path()),
+    ];
+    let (_first, mut out) = start(&["play"], &tmp, &envs);
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    out.wait_for("opened Studio on");
+    let place = tmp.join("build/place.rbxl").canonicalize().unwrap();
+    let until = Instant::now() + Duration::from_secs(10);
+    while !opened.is_file() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap().trim(),
+        format!("--task EditFile --localPlaceFile {}", place.display())
+    );
+    out.wait_for("watching");
+
+    // The plugin of the place Studio opened asks: the build, and the playtest.
+    let (_, first) = ask(port, "GET", "/sync?after=0&good=0&place=lanterns", "");
+    let first = json(&first);
+    assert_eq!(first.at("play").num(), Some(1.0));
+    assert!(first.get("model").is_some());
+    // Taken once: another place asking gets the build alone.
+    let (_, other) = ask(port, "GET", "/sync?after=0&good=0&place=Other", "");
+    assert!(json(&other).get("play").is_none());
+
+    // The playtest's server stops on a line of the game's Luau.
+    let map = rivet::linemap::LineMap::from_json(
+        &std::fs::read_to_string(tmp.join("build/luau/main.luau.map")).unwrap(),
+    )
+    .unwrap();
+    let luau = map.lines.iter().position(|&l| l > 0).unwrap() as u32 + 1;
+    let rivet_line = map.place(map.rivet_line(luau).unwrap());
+    assert!(rivet_line.contains(".rivet:"), "{rivet_line}");
+    let sent = format!(
+        r#"{{"side":"server","lines":[{{"text":"hello","kind":"MessageOutput"}},{{"text":"ServerScriptService.Rivet.main:{luau}: attempt to index nil","kind":"MessageError"}}]}}"#
+    );
+    assert_eq!(ask(port, "POST", "/output", &sent).0, 200);
+    assert_eq!(out.wait_for("[server] hello"), "[server] hello");
+    assert_eq!(
+        out.wait_for("attempt to index nil"),
+        format!("[server] error: {rivet_line}: attempt to index nil")
+    );
+
+    // A second `rivet play` asks the first, and follows the output.
+    let (_second, mut out2) = start(&["play"], &tmp, &envs);
+    out2.wait_for("asked the rivet dev on 127.0.0.1");
+    let (_, again) = ask(port, "GET", "/sync?after=1&good=1&place=lanterns", "");
+    assert_eq!(json(&again).at("play").num(), Some(2.0));
+    let sent = r#"{"side":"client","lines":[{"text":"a lantern lit","kind":"MessageWarning"}]}"#;
+    assert_eq!(ask(port, "POST", "/output", sent).0, 200);
+    assert_eq!(
+        out2.wait_for("a lantern lit"),
+        "[client] warning: a lantern lit"
+    );
+    out.wait_for("[client] warning: a lantern lit");
+    let _ = std::fs::remove_dir_all(&top);
+}

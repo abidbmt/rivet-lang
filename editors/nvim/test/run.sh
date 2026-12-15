@@ -14,7 +14,10 @@ bin=${RIVET_BIN:-$repo/compiler/target/debug/rivet}
 game=$(mktemp -d)
 trap 'rm -rf "$game"' EXIT
 cp "$repo"/compiler/tests/editor/game/*.rivet "$game"/
-RIVET_GAME=$game "$nvim" --headless --clean \
+# Studio, for :RivetPlay: a program that writes down how it was started.
+printf '#!/bin/sh\necho "$@" > "%s/.studio-opened"\n' "$game" > "$game/.studio.sh"
+chmod +x "$game/.studio.sh"
+RIVET_STUDIO=$game/.studio.sh RIVET_PLUGINS_DIR=$game/.plugins RIVET_GAME=$game "$nvim" --headless --clean \
   --cmd "set runtimepath^=$here" \
   --cmd "let g:rivet_path = '$bin'" \
   -c "luafile $here/test/check.lua"

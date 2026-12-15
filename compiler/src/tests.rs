@@ -28,6 +28,9 @@ pub struct Reach {
     /// This module is the game itself with its tests on Roblox, for a Luau
     /// execution task (`runtime::PLAY`), not the tests off Roblox.
     pub on_roblox: bool,
+    /// The tests off Roblox, with a line before each statement where
+    /// `rivet debug` can stop (`crate::debug`).
+    pub debug: bool,
 }
 
 /// Luau's own libraries, which its runtime has off Roblox too. A Vector3 is

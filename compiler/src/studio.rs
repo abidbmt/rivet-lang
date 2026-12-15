@@ -147,7 +147,11 @@ pub fn play_through(port: u16) -> ! {
     }
     let mut quiet_since = Instant::now();
     loop {
-        match get(port, &format!("/output?after={next}"), Duration::from_secs(15)) {
+        match get(
+            port,
+            &format!("/output?after={next}"),
+            Duration::from_secs(15),
+        ) {
             Ok(body) => {
                 let j = crate::json::parse(&body).unwrap_or(crate::json::Json::Null);
                 for l in j.at("lines").arr() {

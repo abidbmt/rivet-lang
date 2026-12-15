@@ -21,6 +21,8 @@ To use another `rivet`, set `rivet.path`. Without the setting, the extension use
 - **Outline**: what each file declares, in the Outline view and the breadcrumbs, even while it doesn't parse.
 - **Hover** shows what a name is, with its type.
 - **Format** is `rivet fmt`, and runs on save.
+- **Breakpoints on Rivet lines**: click beside a line of a `.rivet` file and press F5. `rivet debug` runs the game's tests, off Roblox as `rivet test` does, and stops there: the call stack in Rivet's functions, each name with its value as Rivet writes it (`Kind(value: 3)`, `.Hitting(target: "x")`, `["a": 1]`), and Step Over, Into and Out go by Rivet lines. `"test": "its name"` in a launch configuration runs one test.
+- **Play in Studio**: ▶ at the top of a `.rivet` file runs `rivet play` in a terminal: Studio opens on the game's place (or the Studio that has it open plays), and a playtest starts once the place has the build. Studio's output shows in the terminal, each line of the game's Luau named by its Rivet line, `main.rivet:12`, a link to it. ▶ again, while it runs, plays again.
 
 ## Build and test
 

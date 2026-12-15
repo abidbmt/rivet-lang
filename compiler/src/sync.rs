@@ -15,6 +15,14 @@
 //!                                 that build, or 204 when none came
 //! POST /synced                    what the plugin did with build G, which
 //!                                 `rivet dev` prints
+//! POST /play                      `rivet play` or the editor asks for a
+//!                                 playtest: the next `/sync` answer carries
+//!                                 `play`, which one place takes
+//! POST /output                    `{"side":…,"lines":[{"text":…,"kind":…}]}`:
+//!                                 Studio's output in a playtest, which
+//!                                 `rivet dev` prints with Rivet's lines
+//! GET  /output?after=N            waits up to 15 s for the lines `rivet dev`
+//!                                 printed after its Nth: `{"next":…,"lines":[…]}`
 //! ```
 //!
 //! A build is JSON: its `version` (every build, good or not), `good` (the last
@@ -176,6 +184,11 @@ struct State {
     authority: bool,
     /// The places that have asked, by name, so each is said once.
     places: Vec<String>,
+    /// Playtests asked for, counted from 1; and the last one a place took.
+    play: usize,
+    played: usize,
+    /// Every line `rivet dev` printed for Studio, for `GET /output`.
+    said: Vec<String>,
 }
 
 struct Shared {
@@ -185,6 +198,19 @@ struct Shared {
     dir: String,
     /// Says a line from the plugin in `rivet dev`'s output.
     say: Box<dyn Fn(String) + Send + Sync>,
+    /// The game's build folder, whose line maps name Rivet's lines in
+    /// Studio's output.
+    build: PathBuf,
+}
+
+impl Shared {
+    /// A line in `rivet dev`'s output, kept for `GET /output`.
+    fn tell(&self, line: String) {
+        (self.say)(line.clone());
+        let mut state = self.state.lock().unwrap();
+        state.said.push(line);
+        self.changed.notify_all();
+    }
 }
 
 /// The server `rivet dev` runs for the plugin.
@@ -207,6 +233,7 @@ impl Server {
             game: game.to_string(),
             dir: shown(dir),
             say: Box::new(say),
+            build: dir.join("build"),
         });
         for port in PORTS {
             let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) else {
@@ -242,6 +269,19 @@ impl Server {
         state.authority = authority;
         self.shared.changed.notify_all();
         Ok(())
+    }
+
+    /// Asks the place for a playtest, which it starts once it has the
+    /// newest build.
+    pub fn play(&self) {
+        let mut state = self.shared.state.lock().unwrap();
+        state.play += 1;
+        self.shared.changed.notify_all();
+    }
+
+    /// Whether a place has asked for builds.
+    pub fn connected(&self) -> bool {
+        !self.shared.state.lock().unwrap().places.is_empty()
     }
 
     /// A build that didn't: the plugin shows its errors, and the place
@@ -411,17 +451,81 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             let mut state = shared.state.lock().unwrap();
             if !state.places.contains(&place) {
                 state.places.push(place.clone());
-                (shared.say)(format!("Studio connected: {place}"));
+                drop(state);
+                shared.tell(format!("Studio connected: {place}"));
+                state = shared.state.lock().unwrap();
             }
             let deadline = std::time::Instant::now() + WAIT;
-            while state.version <= after {
+            // A playtest asked for goes to the first place that asks after
+            // it, once.
+            let wants_play = |s: &State| s.play > s.played && s.good > 0;
+            while state.version <= after && !wants_play(&state) {
                 let left = deadline.saturating_duration_since(std::time::Instant::now());
                 if left.is_zero() {
                     return (204, String::new());
                 }
                 state = shared.changed.wait_timeout(state, left).unwrap().0;
             }
-            (200, build_json(shared, &state, good))
+            let play = wants_play(&state);
+            if play {
+                state.played = state.play;
+            }
+            let mut body = build_json(shared, &state, good);
+            if play {
+                let mut j = crate::json::parse(&body).unwrap_or(Json::Null);
+                j.set("play", Json::from(state.play));
+                body = j.write();
+            }
+            (200, body)
+        }
+        ("POST", "/play") => {
+            let mut state = shared.state.lock().unwrap();
+            state.play += 1;
+            shared.changed.notify_all();
+            (200, obj![("play", state.play)].write())
+        }
+        ("POST", "/output") => {
+            let Ok(sent) = crate::json::parse(&String::from_utf8_lossy(&request.body)) else {
+                return (400, "{}".into());
+            };
+            let side = sent.get_str("side").unwrap_or("studio");
+            let maps = [
+                read_map(&shared.build.join("luau/main.luau.map")),
+                read_map(&shared.build.join("luau/client.luau.map")),
+            ];
+            for line in sent.at("lines").arr() {
+                let text = line.get_str("text").unwrap_or("");
+                let kind = line.get_str("kind").unwrap_or("");
+                for l in output_lines(side, kind, text, maps[0].as_ref(), maps[1].as_ref()) {
+                    shared.tell(l);
+                }
+            }
+            (200, "{}".into())
+        }
+        ("GET", "/output") => {
+            let after = request
+                .query("after")
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(0);
+            let mut state = shared.state.lock().unwrap();
+            let deadline = std::time::Instant::now() + WAIT;
+            while state.said.len() <= after {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                state = shared.changed.wait_timeout(state, left).unwrap().0;
+            }
+            let lines: Vec<Json> = state
+                .said
+                .iter()
+                .skip(after)
+                .map(|l| Json::from(l.as_str()))
+                .collect();
+            (
+                200,
+                obj![("next", state.said.len()), ("lines", lines)].write(),
+            )
         }
         ("POST", "/synced") => {
             let Ok(said) = crate::json::parse(&String::from_utf8_lossy(&request.body)) else {
@@ -431,12 +535,12 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             let version = said.at("version").num().unwrap_or(0.0);
             let what = said.get_str("said").unwrap_or("synced");
             let ms = said.at("ms").num().unwrap_or(0.0);
-            (shared.say)(format!(
+            shared.tell(format!(
                 "Studio has build {version} in {place}: {what} ({ms} ms)"
             ));
             for name in said.at("edited").arr() {
                 if let Some(name) = name.str() {
-                    (shared.say)(format!(
+                    shared.tell(format!(
                         "  {name} was changed in Studio; the build put Rivet's back. Change the .rivet file instead"
                     ));
                 }
@@ -445,6 +549,39 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
         }
         _ => (404, "{}".into()),
     }
+}
+
+fn read_map(path: &Path) -> Option<crate::linemap::LineMap> {
+    crate::linemap::LineMap::from_json(&std::fs::read_to_string(path).ok()?).ok()
+}
+
+/// One message of Studio's output as `rivet dev` prints it: each line after
+/// the side it came from, a warning or error marked, and every line of
+/// Rivet's Luau named by its Rivet line, `main.rivet:12`, which an editor's
+/// terminal links to the file.
+pub fn output_lines(
+    side: &str,
+    kind: &str,
+    text: &str,
+    server: Option<&crate::linemap::LineMap>,
+    client: Option<&crate::linemap::LineMap>,
+) -> Vec<String> {
+    let text = crate::publish::translate(text, server, client);
+    let mark = match kind {
+        "MessageError" => "error: ",
+        "MessageWarning" => "warning: ",
+        _ => "",
+    };
+    text.lines()
+        .enumerate()
+        .map(|(i, line)| {
+            if i == 0 {
+                format!("[{side}] {mark}{line}")
+            } else {
+                format!("[{side}]   {line}")
+            }
+        })
+        .collect()
 }
 
 /// A build as JSON, with its model when the plugin's good build isn't it.

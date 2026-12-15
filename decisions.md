@@ -3606,3 +3606,46 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            reads right; Rust's would colour every comment as code. A game's own repository needs the same line; that is
            `rivet new`'s to write (step 16).
   undo:    easy: editors/nvim, setup.rs `install_neovim`, .gitattributes
+
+2026-12-15  `rivet play`: Studio opened on the game, a playtest started, its output in Rivet's lines
+  before:  rivet dev
+           -- then open build/place.rbxl in Studio, press Play, read the output in Studio:
+           ServerScriptService.Rivet.main:212: attempt to perform arithmetic on a nil value
+  after:   rivet play          -- or ▶ on a .rivet file in VS Code, :RivetPlay in Neovim
+           -- Studio opens on the place, the playtest starts, and the terminal shows:
+           [server] error: round.rivet:31: attempt to perform arithmetic on a nil value
+  why:     plan step 18, items P19 and P16. Studio opens a local place from its own command line (`--task EditFile
+           --localPlaceFile`, create.roblox.com/docs/studio/command-line-interface, 2026-12-15), which has no way to start
+           a playtest; a plugin does, with `StudioTestService:ExecutePlayModeAsync` (plugin security in Studio
+           0.750.0.7502041's API dump). So Rivet's own plugin starts it, once it has the newest build, which also makes
+           a Studio already open on the place play without opening a second one: `rivet play` waits 4.5 s for a place to
+           ask, more than the plugin's 2 s between looks, before opening Studio. The playtest's server and client run the
+           plugin too and send their output to `rivet dev`, which names Rivet's lines as `rivet errors` does; an editor's
+           terminal links `main.rivet:12` to the line, so no output panel of Rivet's own is needed. One `rivet dev` per
+           game: `rivet play` beside a running one asks it. Checked off Studio with a stand-in that writes down how it was
+           started, from `rivet`, VS Code and Neovim; Studio itself is the owner's to check.
+  undo:    easy: studio.rs, `/play` and `/output` in sync.rs, `play` and `forward` in sync/plugin.luau
+
+2026-12-15  Breakpoints on Rivet lines: `rivet debug` stops a game's tests there
+  before:  -- a test fails; to see why, print by hand and run it again:
+           print("full", full, "past", past)
+           -- Studio's breakpoints stop in the Luau Rivet writes, in its names:
+           ServerScriptService.Rivet.main:212
+  after:   -- a breakpoint beside line 47 of rules.rivet, F5:
+           orb_damage           rules.rivet:47
+           test("an orb hits")  rules.rivet:72
+
+           level = 1
+           flown = 160
+           full = 13
+  why:     plan step 18, item P15. Studio's breakpoints can't be set by a plugin: `MetaBreakpointManager:AddBreakpoint`
+           is RobloxScriptSecurity in Studio 0.750.0.7502041's API dump (version-1c723b482cbb4ba4, read 2026-12-15), so a
+           breakpoint on a Rivet line can't become one in Studio's Luau. The tests are where a game's rules are run on
+           purpose, and they run on Luau's own command line, which Rivet controls. Luau there has no debugger and can't
+           wait for the editor, so a stop is a run: the test runs to the place to stop, prints its frames and what each
+           name holds, and runs to its end; the next step runs it again to the place after. A test runs the same each
+           time on its own clock, and a run is milliseconds. The editor speaks the Debug Adapter Protocol, so VS Code
+           (`debuggers` in the extension) and Neovim (nvim-dap, if installed) use the same `rivet debug`. Names show as
+           Rivet writes values, from their Rivet types. Tests that reach Roblox run on the stand-in server, which this
+           doesn't step yet; Studio's own breakpoints still stop in Rivet's Luau, whose lines `rivet play` names.
+  undo:    easy: debug.rs, `stop_here` in luau.rs, `debug_tests` in lib.rs, the extension's `debuggers`

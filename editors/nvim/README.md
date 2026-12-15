@@ -11,6 +11,10 @@ Rivet's own language server, `rivet lsp`, in Neovim 0.11 or newer: errors as you
 | `ftplugin/rivet.lua` | Four spaces, `--` comments. |
 | `syntax/rivet.vim` | Colours before the server answers, written by the compiler from its lexer's words (`compiler/src/editor/grammar.rs`). |
 
+`:RivetPlay` runs `rivet play` for the current file's game in a terminal below: Studio opens on the game's place and a playtest starts; Studio's output shows there, in Rivet's lines, where `gF` goes to the line.
+
+With [nvim-dap](https://github.com/mfussenegger/nvim-dap), breakpoints on Rivet lines work: the plugin makes `rivet debug` the debugger for `.rivet` files, so `:DapToggleBreakpoint` on a line and `:DapContinue` run the current file's game's tests and stop there, with each name's value. The tests run off Roblox, as `rivet test` runs them.
+
 Quick fixes are Neovim's own code actions (`gra` in 0.11), hover is `K`, the outline `gO`, signature help `<C-s>` in insert mode.
 
-`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints and colours; CI runs it on the newest Neovim and on 0.11.
+`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints, colours, `:RivetPlay` with a stand-in Studio and that nvim-dap gets `rivet debug`; CI runs it on the newest Neovim and on 0.11.

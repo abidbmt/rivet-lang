@@ -18,6 +18,11 @@ usage:
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Rivet's Studio plugin puts each build in the open place
                                     by itself. Makes build/place.rbxl when there is none
+  rivet play [<project>] [-O0|-O1]  `rivet dev`, then a playtest in Studio: in the Studio
+                                    that has the game's place open, or in one it opens on
+                                    build/place.rbxl. Studio's output follows, each line of
+                                    the game's Luau named by its Rivet line. With a
+                                    `rivet dev` of the game running, asks it instead
   rivet build <project> [-O0|-O1]   write the project's build folder
   rivet place <project> [-O0|-O1] [--template <place>] [--archive]
                                     build, then make build/place.rbxl and build/rivet.rbxm;
@@ -68,6 +73,8 @@ usage:
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
+  rivet debug                       Rivet's debugger, for an editor, on stdin and stdout: a
+                                    program's tests stop at breakpoints on Rivet lines
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
                                     compiler/grammar/rivet.y, one a line
@@ -124,14 +131,17 @@ fn command() -> ExitCode {
             Ok(())
         }
         ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
-        ["dev"] => dev(Path::new("."), level),
-        ["dev", dir] => dev(Path::new(dir), level),
+        ["dev"] => dev(Path::new("."), level, false),
+        ["dev", dir] => dev(Path::new(dir), level, false),
+        ["play"] => dev(Path::new("."), level, true),
+        ["play", dir] => dev(Path::new(dir), level, true),
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
             .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
+        ["debug"] => rivet::debug::serve(luau_binary()),
         ["check", path] => return check(Path::new(path)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
@@ -196,7 +206,7 @@ fn shown(path: &Path) -> String {
 }
 
 /// `rivet dev`, once the folder holds a game.
-fn dev(dir: &Path, level: Level) -> Result<(), String> {
+fn dev(dir: &Path, level: Level, play: bool) -> Result<(), String> {
     if !dir.join("main.rivet").is_file() {
         let here = if dir == Path::new(".") {
             "this folder".to_string()
@@ -207,7 +217,10 @@ fn dev(dir: &Path, level: Level) -> Result<(), String> {
             "no game in {here}: a game is a folder with main.rivet. `rivet new <folder>` makes one"
         ));
     }
-    rivet::dev::run(dir, level, &luau_binary())
+    if play && let Some(port) = rivet::studio::running_dev(&rivet::dev::game_name(dir), dir) {
+        rivet::studio::play_through(port);
+    }
+    rivet::dev::run_with(dir, level, &luau_binary(), play)
 }
 
 /// What `rivet add` and a build say as they fetch packages.
