@@ -894,8 +894,8 @@ def enqueue(n):
         sys.exit(f"#{n} is {pr['state']}.")
     api("POST", f"repos/{REPO}/issues/{n}/labels", {"labels": [LABEL]})
     api("POST", f"repos/{REPO}/actions/workflows/land.yml/dispatches", {"ref": "main"})
-    say(f"#{n} is in the queue. The lander waits for its checks, merges main in, writes the\n"
-        "compiler's files again, runs tools/check.sh, and merges it, or comments on it why not.\n"
+    say(f"#{n} is in the queue. The lander merges it into main with up to nine others, writes the\n"
+        "compiler's files again, runs tools/check.sh once on them, and lands each, or comments why not.\n"
         f"https://github.com/{REPO}/pull/{n}\n"
         f"https://github.com/{REPO}/actions/workflows/land.yml")
     return 0
