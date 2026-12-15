@@ -330,7 +330,7 @@ do
 		end
 		return table.concat(out, "\n")
 	end
-RIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
+RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -571,8 +571,14 @@ const LAST: &str = r#"				local rows, row, now = {}, rivet_ring, os.clock()
 /// THREADS, with the last calls heard when `row` is a row's length (a
 /// server with server remotes), and `defer`'s part when the module writes
 /// one.
-pub fn threads(defer: bool, row: usize) -> String {
+pub fn threads(defer: bool, row: usize, events: bool) -> String {
     let mut names = String::new();
+    // `rivet_fire` reports a stop in an `on` block with the same lines.
+    let mut trace = "";
+    if events {
+        names.push_str(", rivet_trace");
+        trace = "\trivet_trace = trace\n";
+    }
     let (mut heard, mut sent, mut last) = ("", "", "");
     if row > 0 {
         names.push_str(", rivet_ring, rivet_stamp, rivet_said");
@@ -589,6 +595,7 @@ pub fn threads(defer: bool, row: usize) -> String {
             &format!("local rivet_thread{names}\n"),
             1,
         )
+        .replacen("RIVET_TRACE", trace, 1)
         .replacen("RIVET_HEARD", &format!("{heard}{}", unwind.0), 1)
         .replacen("RIVET_SENT", sent, 1)
         .replacen("\t\t\t\t-- RIVET_UNWIND\n", unwind.1, 1)
@@ -1235,6 +1242,69 @@ end"#;
 /// players once the code running now is done, so many changes send once.
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
+/// A game's own events, `event fn`: each a list of the handlers listening,
+/// oldest first, made new at each change. A call runs each in turn, over the
+/// list as it was when the call began, skipping one that stopped listening
+/// since, so a handler that begins listening meanwhile waits for the next. A handler that can't wait
+/// runs inside the call, and one that can on a thread of its own, so the
+/// call never waits; a stop in either ends that handler alone. `await e`
+/// waits for the next call and gives its values.
+pub const EVENTS: &str = r#"local rivet_events = {}
+rivet_events.__index = rivet_events
+local rivet_hearing = {}
+rivet_hearing.__index = rivet_hearing
+local function rivet_event(): any
+	return setmetatable({ list = {} }, rivet_events)
+end
+local function rivet_fire(event: any, ...: any)
+	local list = event.list
+	for i = 1, #list do
+		local node = list[i]
+		local f = node.f
+		if f then
+			local ok, message = xpcall(f, rivet_trace, ...)
+			if not ok then
+				task.spawn(rivet_thread(node.started, error), message, 0)
+			end
+		end
+	end
+end
+local function rivet_event_on(event: any, started: string, f: any): any
+	local list = table.clone(event.list)
+	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
+	table.insert(list, node)
+	event.list = list
+	return node
+end
+-- Ends a handler: a call going over the list now skips it.
+function rivet_hearing.Disconnect(node: any)
+	if not node.f then
+		return
+	end
+	node.f = false
+	local event = node.event
+	local list = table.clone(event.list)
+	table.remove(list, table.find(list, node))
+	event.list = list
+end
+rivet_events.Connect = rivet_event_on
+function rivet_events.ConnectThread(event: any, f: any): any
+	return rivet_event_on(event, "", function(...)
+		task.spawn(f, ...)
+	end)
+end
+local function rivet_wait_event(event: any): ...any
+	local thread = coroutine.running()
+	local node
+	node = rivet_event_on(event, "`await`", function(...)
+		node:Disconnect()
+		if coroutine.status(thread) == "suspended" then
+			task.spawn(thread, ...)
+		end
+	end)
+	return coroutine.yield()
+end"#;
+
 pub const SAME: &str = r#"local function rivet_same(a: any, b: any): boolean
 	if a == b then
 		return true

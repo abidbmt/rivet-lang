@@ -153,6 +153,8 @@ pub struct Analysis {
 /// A block of code an event runs: a handler, a timer, a remote.
 struct Entry<'a> {
     body: &'a Block,
+    /// The game's own event it hears, whose calls run it.
+    event: Option<FnId>,
     /// It runs only between steps, or inside a call that yields.
     between_steps: bool,
 }
@@ -166,16 +168,22 @@ impl Analysis {
                 match s {
                     TStmt::On { signal, body, .. } => entries.push(Entry {
                         body,
+                        event: match p.expr(*signal).kind {
+                            TExprKind::Fn(f) if p.fns[f as usize].event => Some(f),
+                            _ => None,
+                        },
                         between_steps: between_steps(p, *signal),
                     }),
                     TStmt::After { body, .. } => entries.push(Entry {
                         body,
+                        event: None,
                         between_steps: true,
                     }),
                     // After its first wait, a `spawn` block goes on whenever
                     // what it waits for comes.
                     TStmt::Spawn { body, .. } => entries.push(Entry {
                         body,
+                        event: None,
                         between_steps: false,
                     }),
                     _ => {}
@@ -209,6 +217,10 @@ impl Analysis {
                 }
                 let t = entry_total[i].clone();
                 changed |= a.any_handler.add(&t);
+                // A call of the event runs every handler that hears it.
+                if let Some(f) = e.event {
+                    changed |= a.fns[f as usize].add(&t);
+                }
             }
             for &f in &remotes {
                 let t = a.fns[f as usize].clone();
@@ -363,6 +375,9 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
         TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) => true,
+        // A handler of the game's own event runs inside its call, which
+        // counts it (`Analysis::new`), and after a wait as any handler does.
+        TExprKind::Fn(f) if p.fns[*f as usize].event => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;
@@ -564,6 +579,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.roblox = true;
             d.yields = true;
         }
+        // Waits for the game's own event, so any handler may run meanwhile.
+        TExprKind::EventWait(..) => d.yields = true,
         // Sets a property, or makes Instances.
         TExprKind::Follow(..) | TExprKind::RowField(..) | TExprKind::Remake { .. } => {
             d.roblox = true;

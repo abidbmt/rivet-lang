@@ -7,8 +7,12 @@ use treasure.{dig, nearest, bury}
 pub type Detector = Tool {
     Handle: BasePart {
         Lamp: PointLight
-        Beep: Sound
     }
+}
+
+asset struct Detecting {
+    @id("rbxasset://sounds/electronicpingshort.wav", volume: 0.35)
+    beep: Sound
 }
 
 fn make_detector(player: Player, pack: Backpack) {
@@ -25,7 +29,6 @@ fn make_detector(player: Player, pack: Backpack) {
             CanCollide: false,
         ) {
             PointLight(Name: "Lamp", Color: FAR, Range: 6, Brightness: 0)
-            Sound(Name: "Beep", SoundId: "rbxasset://sounds/electronicpingshort.wav", Volume: 0.35)
         }
 
         let coil = Part(
@@ -91,7 +94,7 @@ client remote fn beep(now: int) {
 
 -- The detector in this player's hands, when they hold it.
 client fn held() -> Detector? {
-    let character = Players.LocalPlayer?.Character ?? return nil
+    let character = Players.LocalPlayer!.Character ?? return nil
     character.FindFirstChild("Detector") as? Detector
 }
 
@@ -107,8 +110,9 @@ client {
                 let lamp = detector.Handle.Lamp
                 lamp.Color = FAR.Lerp(NEAR, rate / 8)
                 lamp.Brightness = 5
-                detector.Handle.Beep.PlaybackSpeed = 0.9 + rate * 0.05
-                detector.Handle.Beep.Play()
+                let beep = Detecting.of(detector.Handle).beep
+                beep.PlaybackSpeed = 0.9 + rate * 0.05
+                beep.Play()
 
                 after(0.07) {
                     lamp.Brightness = 0

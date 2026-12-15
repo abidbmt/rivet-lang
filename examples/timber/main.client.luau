@@ -1308,10 +1308,10 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 @native local function mine()
 	local me: string
-	local it________ = Players.LocalPlayer
+	local it_________ = Players.LocalPlayer
 
-	if it________ ~= nil then
-		me = it________.Name
+	if it_________ ~= nil then
+		me = it_________.Name
 	else
 		me = nil
 	end
@@ -1460,10 +1460,10 @@ do
 
 					local function _13()
 						local _15
-						local it_________: {any}? = mine()
+						local it__________: {any}? = mine()
 
-						if it_________ ~= nil then
-							_15 = it_________.score
+						if it__________ ~= nil then
+							_15 = it__________.score
 						else
 							_15 = nil
 						end
@@ -1476,10 +1476,10 @@ do
 
 						local _16 = _14
 						local _18
-						local it__________: {any}? = mine()
+						local it___________: {any}? = mine()
 
-						if it__________ ~= nil then
-							_18 = it__________.logs
+						if it___________ ~= nil then
+							_18 = it___________.logs
 						else
 							_18 = nil
 						end

@@ -1,0 +1,58 @@
+use rules.{REACH, HIVE_REACH, take}
+use look.{PETALS}
+use world.{HIVE_AT, nearest_flower, plant}
+use board.{row_of}
+use hive.{hive}
+use events.{gathered, brought}
+
+-- What a bee does, on a computer, a gamepad or a phone: take nectar from a flower, or empty
+-- the pouch into the hive.
+pub input struct Bee {
+    @keys(.E, .ButtonX, touch: "Gather")
+    gather: bool
+}
+
+on Bee.gather.Pressed |player| {
+    let row = row_of(player) ?? return
+    let body = player.Character ?? return
+    let at = body.HumanoidRootPart.Position
+    let gap = at - HIVE_AT
+
+    if row.pouch > 0 and Vector3(gap.X, 0, gap.Z).Magnitude <= HIVE_REACH {
+        let nectar = row.pouch
+        row.pouch = 0
+        brought(player, nectar)
+        return
+    }
+
+    let flower = nearest_flower(at, REACH) ?? return
+    let sip = take(row.pouch, flower.nectar)
+
+    if sip == 0 {
+        return
+    }
+
+    flower.nectar -= sip
+    row.pouch += sip
+    gathered(player, flower, sip)
+}
+
+test("a bee sips from the nearest flower, and empties its pouch at the hive") {
+    let ana = await join("Ana", at: Vector3(300, 3, 0))
+    let row = row_of(ana)!
+    let small = plant(Vector3(303, 0, 0), 2, PETALS[1], workspace)
+    let big = plant(Vector3(305, 0, 0), 5, PETALS[2], workspace)
+    press(ana, .E)
+    expect(small.nectar == 0)
+    expect(small.Transparency > 0)
+    expect(row.pouch == 2)
+    press(ana, "Gather")
+    expect(big.nectar == 1)
+    expect(row.pouch == 6)
+    press(ana, .E)
+    expect(big.nectar == 1)
+    ana.Character!.HumanoidRootPart.Position = HIVE_AT + Vector3(7, 3, 0)
+    press(ana, .ButtonX)
+    expect(row.pouch == 0)
+    expect(hive.nectar == 6)
+}

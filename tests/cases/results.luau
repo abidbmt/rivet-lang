@@ -87,7 +87,7 @@ local function first_ok()
 		return "none"
 	end
 
-	return w .. "!"
+	return `{w}!`
 end
 
 print(first_ok())
