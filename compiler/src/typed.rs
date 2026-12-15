@@ -80,6 +80,9 @@ pub enum Builtin {
     /// `number.parse(text)`: the number the text writes, if it is one and
     /// neither an infinity nor NaN; else nil.
     ParseNumber,
+    /// The test of a `bench`'s `measure` loop: true while the runner wants
+    /// another run (`runtime::BENCH`).
+    Measuring,
 }
 
 impl Builtin {
@@ -98,6 +101,7 @@ impl Builtin {
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
             Builtin::ParseInt => "rivet_int_parse",
             Builtin::ParseNumber => "rivet_number_parse",
+            Builtin::Measuring => "rivet_measuring",
         }
     }
 }
@@ -927,6 +931,9 @@ pub struct Program {
     /// each action its key is bound to, the struct, the action and the part
     /// of its state (`Keys::parts`). `Play::Input` holds the index.
     pub input_plays: Vec<Vec<(StructId, u32, &'static str)>>,
+    /// The `bench`es: functions with a `test` name, which `rivet bench`
+    /// times and `rivet test` runs once.
+    pub benches: Vec<FnId>,
 }
 
 impl Program {

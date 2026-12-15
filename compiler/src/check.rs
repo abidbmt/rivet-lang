@@ -76,6 +76,7 @@ pub fn check_names(
         below: Vec::new(),
         turned_away: Vec::new(),
         in_test: false,
+        in_bench: None,
         pinned: HashMap::new(),
         through: HashSet::new(),
         as_is: None,
@@ -324,6 +325,9 @@ struct Checker<'a> {
     turned_away: Vec<Span>,
     /// Checking a `test`'s block, where `expect` may be called.
     in_test: bool,
+    /// Checking a `bench`'s block: the depth of its own scope, where its
+    /// `measure` goes, and whether it has one yet.
+    in_bench: Option<(usize, bool)>,
     /// Tree expressions already checked, read as this instead: the value
     /// before `?.`, as the local it is held in.
     pinned: HashMap<ExprId, TExprId>,
@@ -1603,6 +1607,7 @@ impl<'a> Checker<'a> {
                     "defer",
                     "client",
                     "test",
+                    "bench",
                 ]),
         );
         // What a slip already told says nothing more: a name a mistaken
@@ -6107,10 +6112,29 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Call(f, args) = &c.kind
             && let ExprKind::Name(name) = &self.tree.expr(*f).kind
-            && name == "test"
+            && (name == "test" || name == "bench")
             && self.lookup(name).is_none()
         {
-            self.test(args, params, until, block, span, out);
+            let bench = name == "bench";
+            self.test(args, params, until, block, bench, span, out);
+            return;
+        }
+        if let ExprKind::Name(name) = &c.kind
+            && name == "measure"
+            && self.lookup(name).is_none()
+            && self.in_bench.is_some()
+        {
+            self.measure(params, until, block, span, out);
+            return;
+        }
+        if let ExprKind::Name(name) = &c.kind
+            && name == "measure"
+            && self.lookup(name).is_none()
+        {
+            self.diags.push(
+                Diagnostic::new(span, "a `measure` block goes in a `bench`")
+                    .help("`bench(\"a step of 1,000 enemies\") { ... measure { step() } }`"),
+            );
             return;
         }
         if self.makes_instance(callee) {
@@ -6214,28 +6238,35 @@ impl<'a> Checker<'a> {
     }
 
     /// `test("name") { ... }`: a function `rivet test` runs off Roblox, and
-    /// the game never does.
+    /// the game never does. `bench("name") { ... }` is one too, which `rivet
+    /// bench` times: its `measure` block, or with none its whole block, runs
+    /// as often as the runner asks.
+    #[allow(clippy::too_many_arguments)]
     fn test(
         &mut self,
         args: &[Arg],
         params: Option<&[tree::Param]>,
         until: Option<&tree::Until>,
         block: &tree::Block,
+        bench: bool,
         span: Span,
         out: &mut Block,
     ) {
+        let word = if bench { "bench" } else { "test" };
         if !self.at_top() || self.owner.is_some() {
-            self.error(span, "a `test` goes at the top level of a file");
+            self.error(span, format!("a `{word}` goes at the top level of a file"));
             return;
         }
         if params.is_some() {
-            self.error(span, "a `test` is given no values");
+            self.error(span, format!("a `{word}` is given no values"));
         }
         if let Some(u) = until {
-            self.error(
-                u.word.span,
-                "a `test` runs once, off Roblox: it takes no `until`",
-            );
+            let msg = if bench {
+                "a `bench` runs until it is timed, off Roblox: it takes no `until`"
+            } else {
+                "a `test` runs once, off Roblox: it takes no `until`"
+            };
+            self.error(u.word.span, msg);
         }
         let name = match args {
             [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
@@ -6245,26 +6276,47 @@ impl<'a> Checker<'a> {
             _ => None,
         };
         let Some(name) = name else {
+            let help = if bench {
+                "`bench(\"a step of 1,000 enemies\") { ... }`"
+            } else {
+                "`test(\"a kill gives one point\") { ... }`"
+            };
             self.diags.push(
-                Diagnostic::new(span, "a `test` takes its name, written out".to_string())
-                    .help("`test(\"a kill gives one point\") { ... }`"),
+                Diagnostic::new(span, format!("a `{word}` takes its name, written out")).help(help),
             );
             return;
         };
         if name.trim().is_empty() {
-            self.error(span, "a `test` needs a name that says what it checks");
+            let what = if bench {
+                "what it times"
+            } else {
+                "what it checks"
+            };
+            self.error(span, format!("a `{word}` needs a name that says {what}"));
             return;
         }
-        if self.p.fns.iter().any(|f| f.test.as_deref() == Some(&name)) {
+        if let Some(other) = self
+            .p
+            .fns
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.test.as_deref() == Some(&name))
+            .map(|(i, _)| i as FnId)
+        {
+            let kind = if self.p.benches.contains(&other) {
+                "bench"
+            } else {
+                "test"
+            };
             self.error(
                 span,
-                format!("the game already has a test named \"{name}\""),
+                format!("the game already has a {kind} named \"{name}\""),
             );
             return;
         }
         let fid = self.p.fns.len() as FnId;
         self.p.fns.push(Function {
-            name: "test".to_string(),
+            name: word.to_string(),
             generics: Vec::new(),
             params: Vec::new(),
             defaults: Vec::new(),
@@ -6280,11 +6332,75 @@ impl<'a> Checker<'a> {
             event: false,
             test: Some(name),
         });
+        if bench {
+            self.p.benches.push(fid);
+            // The bench's own scope is the one `handler` opens.
+            self.in_bench = Some((self.scopes.len() + 1, false));
+        }
         self.in_test = true;
-        let body = self.handler(&[], block, false);
+        let mut body = self.handler(&[], block, false);
         self.in_test = false;
+        if let Some((_, measured)) = self.in_bench.take()
+            && !measured
+        {
+            // With no `measure`, the whole block is what is timed.
+            let cond = self.p.add(
+                TExprKind::Builtin(Builtin::Measuring, Vec::new()),
+                BOOL,
+                span,
+            );
+            body = Block {
+                stmts: vec![TStmt::While { cond, body, span }],
+                tail: None,
+            };
+        }
         self.p.fns[fid as usize].body = body;
         out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// `measure { ... }` in a `bench`: the lines timed, run as often as the
+    /// runner asks; the bench's lines before it run once, to set up, and
+    /// those after once, when the timing is done.
+    fn measure(
+        &mut self,
+        params: Option<&[tree::Param]>,
+        until: Option<&tree::Until>,
+        block: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let (depth, measured) = self.in_bench.unwrap();
+        if params.is_some() {
+            self.error(span, "`measure` gives its block no values");
+        }
+        if let Some(u) = until {
+            self.error(
+                u.word.span,
+                "a `measure` block runs as often as the bench asks: it takes no `until`",
+            );
+        }
+        if self.scopes.len() != depth || self.owner.is_some() {
+            self.diags.push(
+                Diagnostic::new(span, "a `measure` block goes among the bench's own lines")
+                    .help("put the `if` or loop inside the `measure` block"),
+            );
+            return;
+        }
+        if measured {
+            self.diags.push(
+                Diagnostic::new(span, "a bench has one `measure` block")
+                    .help("put both in one `measure`, or write a second `bench`"),
+            );
+            return;
+        }
+        self.in_bench = Some((depth, true));
+        let body = self.block(block, Want::Nothing);
+        let cond = self.p.add(
+            TExprKind::Builtin(Builtin::Measuring, Vec::new()),
+            BOOL,
+            span,
+        );
+        out.stmts.push(TStmt::While { cond, body, span });
     }
 
     // ---- Screens: Instances with their children ----
@@ -10271,14 +10387,20 @@ impl<'a> Checker<'a> {
             ),
             Builtin::Error => matches!(self.p.types.get(ty), Ty::String | Ty::Error),
             Builtin::Expect => matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
-            Builtin::ExpectCmp(_) | Builtin::ParseInt | Builtin::ParseNumber => unreachable!(),
+            Builtin::ExpectCmp(_)
+            | Builtin::ParseInt
+            | Builtin::ParseNumber
+            | Builtin::Measuring => unreachable!(),
         };
         if !ok {
             let wants = match b {
                 Builtin::Print | Builtin::Warn => "a number, a string or a bool",
                 Builtin::Error => "a string",
                 Builtin::Expect => "a bool, what the test expects to be true",
-                Builtin::ExpectCmp(_) | Builtin::ParseInt | Builtin::ParseNumber => {
+                Builtin::ExpectCmp(_)
+                | Builtin::ParseInt
+                | Builtin::ParseNumber
+                | Builtin::Measuring => {
                     unreachable!()
                 }
             };
