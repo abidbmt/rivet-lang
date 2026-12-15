@@ -111,17 +111,31 @@ enum Gem {
         }
     }
 
-    fn all() -> [Gem] {
-        [.Ruby, .Pearl, .Opal]
+    fn dearest() -> Gem {
+        .Ruby
     }
 }
 
 let found = Gem.Pearl
 print(found.worth())
-print(Gem.all().map(|gem| gem.worth()))
+print(Gem.dearest())
 ```
 
-A method without `self`, such as `all`, is called on the enum's name. In Luau, a table of worths keyed by string sits beside the enum, and a typo in a key gives `nil`. An enum can be a trait's too, `enum Gem: Priced`, as a struct is.
+A function without `self`, such as `dearest`, is called on the enum's name. In Luau, a table of worths keyed by string sits beside the enum, and a typo in a key gives `nil`. An enum can be a trait's too, `enum Gem: Priced`, as a struct is.
+
+## Every case
+
+`Gem.cases` is every case of an enum whose cases hold nothing, in the order they are written:
+
+```rivet
+for gem in Gem.cases {
+    print("{gem} is worth {gem.worth()}")
+}
+
+print(Gem.cases.len())
+```
+
+A case added to the enum later is in it too. In Luau, a list of every name sits beside the enum, and a name left out of it is skipped with no word. Rivet warns at a list of every case written out, and `rivet fix` writes `Gem.cases` for it.
 
 ## Comparing cases
 
@@ -202,7 +216,11 @@ $ rivet run tour/main.rivet
 hitting a wall at 40, again at 3
 false
 20
-[50, 20, 35]
+Ruby
+Ruby is worth 50
+Pearl is worth 20
+Opal is worth 35
+3
 aim
 Locked
 level 3

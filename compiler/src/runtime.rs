@@ -4230,12 +4230,12 @@ local function rivet_play_body(name, at)
 	body.Parent = workspace
 	return body
 end
-local function rivet_person(name, id)
+local function rivet_person(name, id, locale)
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
 	local p = {
 		Name = name, DisplayName = name, UserId = id, Parent = nil, Character = nil, Team = nil,
-		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
+		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root, LocaleId = locale or "en-us",
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
 		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
 		Presence = Enum.PlayerPresence.Loading, rivet_presence = rivet_signal(),
@@ -4296,13 +4296,13 @@ function rivet_play.real(v)
 	end
 	return v
 end
-function rivet_play.join(name, at, loading)
+function rivet_play.join(name, at, loading, locale)
 	local id = rivet_ids[name]
 	if id == nil then
 		id = 4000000000 + math.random(1, 999999999)
 		rivet_ids[name] = id
 	end
-	local p = rivet_person(name, id)
+	local p = rivet_person(name, id, locale)
 	table.insert(rivet_used, p)
 	if at ~= nil then
 		p.Character = rivet_play_body(name, at)
