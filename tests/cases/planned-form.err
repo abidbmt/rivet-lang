@@ -1,4 +1,4 @@
-planned-form.rivet:1:13: error[planned]: `as` is planned, not built yet
+planned-form.rivet:1:13: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
   1 | let whole = 3.0 as int
     |             ^^^^^^^^^^
    help: language.md lists what is built and what is planned

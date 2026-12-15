@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 827 1 828 2 830 4 831 5 833 6 834 7 836 9 837 10 838 11 844 4 846 438 848 439 849 440 855 442 860 443 862 444 863 445 864 446 865 447 866 443 868 448 877 443 881 442 887 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 842 1 843 2 845 4 846 5 848 6 849 7 851 9 852 10 853 11 859 4 861 438 863 439 864 440 870 442 875 443 877 444 878 445 879 446 880 447 881 443 884 448 893 443 897 442 903 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -148,10 +159,14 @@ do
 	end
 end
 
-local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local rivet_rich
 
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -863,6 +878,7 @@ do
 				_2.Position = UDim2.new(0.5, -240, 1, -96)
 				_2.BackgroundTransparency = 0.4
 				_2.TextScaled = true
+				_2.AutoLocalize = false
 				_2.RichText = true
 
 				local function _3()

@@ -118,6 +118,8 @@
 @rbxts/pebble 0.1.2
 @rbxts/peek 1.0.3
 @rbxts/phantom 0.7.0
+@rbxts/player-hooks 1.0.1-beta.0
+@rbxts/players-tracker 1.1.6
 @rbxts/porcupine 1.0.0
 @rbxts/pretty-matter-hooks 0.12.3
 @rbxts/priority-map 1.1.0

@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 282 13 283 14 297 13 299 17 300 18 301 19 308 22 309 23 310 24 314 25 321 24 326 31 327 32 330 33 331 34 337 35 339 37 340 38 347 41 353 42 354 43 357 44 359 46 360 47 363 50 366 51 368 53 371 56 374 57 376 59 377 60 381 61 388 60 391 65 397 66 398 67 402 69 403 70 408 71 415 74 421 75 424 0", {"children-wait.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 343 13 344 14 358 13 360 17 361 18 362 19 369 22 370 23 371 24 375 25 382 24 387 31 388 32 391 33 392 34 398 35 400 37 401 38 408 41 414 42 415 43 418 44 420 46 421 47 424 50 427 51 429 53 432 56 435 57 437 59 438 60 442 61 449 60 452 65 458 66 459 67 463 69 464 70 469 71 476 74 482 75 485 0", {"children-wait.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -145,6 +156,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
@@ -334,7 +395,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print("whole: " .. rivet_child_sure(chest, "Lid").Name .. " " .. rivet_child_sure(rivet_child_sure(chest, "Base"), "Hinge").Name)
+	rivet_logs:Output("whole: {chest.Lid.Name} {chest.Base.Hinge.Name}", { ["chest.Lid.Name"] = rivet_child_sure(chest, "Lid").Name, ["chest.Base.Hinge.Name"] = rivet_child_sure(rivet_child_sure(chest, "Base"), "Hinge").Name })
 
 	task.delay(0.3, rivet_thread("`after` at children-wait.rivet:37", function()
 		do
@@ -350,7 +411,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print("glow: " .. glow.Name)
+	rivet_logs:Output("glow: {glow.Name}", { ["glow.Name"] = glow.Name })
 	local gone = Instance.new("Model")
 	gone.Name = "Gone"
 	gone.Parent = workspace
@@ -363,7 +424,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 	local never = rivet_wait_kids(gone, nil, rivet_kids_Chest, "children-wait.rivet:50")
 
 	if never ~= nil then
-		print("gone: " .. never.Name)
+		rivet_logs:Output("gone: {never.Name}", { ["never.Name"] = never.Name })
 	else
 		print("gone: nil")
 	end
@@ -394,7 +455,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print("slow: " .. late.Name)
+	rivet_logs:Output("slow: {late.Name}", { ["late.Name"] = late.Name })
 	local body = Instance.new("Model")
 	body.Name = "Body"
 	body.Parent = workspace
@@ -418,7 +479,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print(`character: {rivet_child_sure(character, "Humanoid").Health} {rivet_child(character, "Head", "BasePart") == nil}`)
+	rivet_logs:Output("character: {character.Humanoid.Health} {character.Head == nil}", { ["character.Humanoid.Health"] = rivet_child_sure(character, "Humanoid").Health, ["character.Head == nil"] = tostring(rivet_child(character, "Head", "BasePart") == nil) })
 end))
 
 return nil

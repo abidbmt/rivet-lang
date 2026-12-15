@@ -525,6 +525,19 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
                 first: path[0].span,
             });
         }
+        // A game's lines show through `rivet.text`'s `Language`.
+        if let crate::syntax::tree::StmtKind::Decl {
+            decl: crate::syntax::tree::DeclKind::Text { name, .. },
+            ..
+        } = &tree.stmt(id).kind
+        {
+            out.push(Use {
+                file: crate::framework::file(&["rivet".to_string(), "text".to_string()]),
+                path: vec![crate::framework::NAME.to_string(), "text".to_string()],
+                span: name.span,
+                first: name.span,
+            });
+        }
     }
     Ok(out)
 }
@@ -600,7 +613,11 @@ pub fn load_using(
         texts.insert(name.clone(), text);
     }
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
-    let names = Aliases { scopes: &scopes };
+    let no_lines = std::collections::HashMap::new();
+    let names = Aliases {
+        scopes: &scopes,
+        lines: &no_lines,
+    };
     let mut file = in_order(&all, texts, uses, &names).map_err(|e| match e {
         LoadError::At { file, text, diag } => LoadError::At {
             file: files.real.get(&file).cloned().unwrap_or(file),
@@ -644,6 +661,7 @@ pub fn load_using(
         file.products = made.ids.into_iter().collect();
     }
     file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
+    file.saves = crate::saves::read(dir).map_err(LoadError::Io)?;
     Ok(file)
 }
 
@@ -657,7 +675,11 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
         return Err(LoadError::Io("no main.rivet".into()));
     }
     let none = std::collections::HashMap::new();
-    let names = Aliases { scopes: &none };
+    let no_lines = std::collections::HashMap::new();
+    let names = Aliases {
+        scopes: &none,
+        lines: &no_lines,
+    };
     let mut texts = files.into_iter().collect();
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
     in_order(&all, texts, &mut |t| uses_of(t), &names)
@@ -674,6 +696,11 @@ fn in_order(
 ) -> Result<SourceFile, LoadError> {
     let mut order: Vec<String> = Vec::new();
     let mut open: Vec<String> = Vec::new();
+    let lines = lines_files(&texts);
+    let names = &Aliases {
+        scopes: names.scopes,
+        lines: &lines,
+    };
     for name in all.iter().filter(|n| *n != "main.rivet") {
         visit(name, &texts, &mut order, &mut open, uses, names)?;
     }
@@ -696,6 +723,38 @@ struct Aliases<'a> {
         String,
         std::collections::HashMap<String, crate::packages::Named>,
     >,
+    /// The files that hold blocks of each of the game's lines, `text Say in
+    /// Spanish`: a file that uses one runs after them all.
+    lines: &'a std::collections::HashMap<String, Vec<String>>,
+}
+
+/// Each name of a game's lines with the files that hold a block of them,
+/// read from the lines that start `text Say in` or `pub text Say in`.
+fn lines_files(
+    texts: &std::collections::HashMap<String, String>,
+) -> std::collections::HashMap<String, Vec<String>> {
+    let mut out: std::collections::HashMap<String, Vec<String>> = Default::default();
+    let mut files: Vec<&String> = texts.keys().collect();
+    files.sort();
+    for file in files {
+        for line in texts[file].lines() {
+            let rest = line.strip_prefix("pub ").unwrap_or(line);
+            let Some(rest) = rest.strip_prefix("text ") else {
+                continue;
+            };
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() && rest[name.len()..].starts_with(" in ") {
+                let at = out.entry(name).or_default();
+                if !at.contains(file) {
+                    at.push(file.clone());
+                }
+            }
+        }
+    }
+    out
 }
 
 impl Aliases<'_> {
@@ -904,6 +963,14 @@ fn visit(
             )));
         }
         visit(&used.file, texts, order, open, uses, names)?;
+        // A file that uses a game's lines runs after each language's block.
+        for files in names.lines.values() {
+            if files.contains(&used.file) {
+                for other in files.iter().filter(|f| *f != name) {
+                    visit(other, texts, order, open, uses, names)?;
+                }
+            }
+        }
     }
     open.pop();
     order.push(name.to_string());
@@ -922,6 +989,8 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    // Where its saves are, so a later build that loses one says so.
+    crate::saves::write(&dir, &sides.saves)?;
     let warnings = crate::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
 

@@ -6,6 +6,7 @@ SpawnLocation(
 )
 
 server remote fn share(player: Player, players: int) {
+    warn("{player.Name} shares with {players} players")
     print(10 // players)
 }
 

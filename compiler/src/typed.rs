@@ -6,7 +6,7 @@
 //! functions are numbered; names matter only for messages and for the Luau
 //! writer's choice of names.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::source::Span;
 use crate::types::{Ty, TypeId, Types};
@@ -242,6 +242,11 @@ pub struct StructDef {
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
+    /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
+    /// name, which stays the name of its data store or its tag, so the
+    /// saves and the Instances tagged before the rename are still its own;
+    /// and where the `@was` is written.
+    pub kept_as: Option<(String, crate::source::Span)>,
     /// For an `entity struct`, the side its things live on: `Ty::Entity`
     /// is a handle, and the fields are columns of one table.
     pub entity: Option<Side>,
@@ -460,6 +465,12 @@ impl Keys {
 }
 
 impl StructDef {
+    /// The name Roblox keeps it by: a saved struct's data store, or a tag
+    /// struct's tag. Its own name, or the old name `@was` gives.
+    pub fn kept_name(&self) -> &str {
+        self.kept_as.as_ref().map_or(&self.name, |(n, _)| n)
+    }
+
     /// An entity struct's fields that sort its things into groups, when it
     /// is kept in groups (`Program::grouped`): its `bool` fields, and its
     /// optional fields, by whether they hold a value, the first three in the
@@ -1145,6 +1156,9 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The enums of a game's lines, each written once per language in a
+    /// `text` block (`crate::text`).
+    pub texts: Vec<EnumId>,
     /// The state machines some place of which an `until` ends with: a
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
@@ -1208,6 +1222,11 @@ pub struct Program {
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
     pub exports: Vec<Export>,
+    /// Each string with values that a `print` or `warn` shows as written,
+    /// by its `Interp`, with each value's text as written between its
+    /// braces: on Roblox the line is structured, the template and the
+    /// values apart, with these as the keys (`runtime::LOGS`).
+    pub logged: HashMap<TExprId, Vec<String>>,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside
@@ -1361,6 +1380,53 @@ impl Program {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Puts each distinct type's base in its place everywhere: `Coins` is
+    /// an int once the checker is done, so nothing after it knows them.
+    pub fn erase_distinct(&mut self) {
+        if self.types.distinct_names.is_empty() {
+            return;
+        }
+        let t = &mut self.types;
+        for l in self.locals.iter_mut() {
+            l.ty = t.erase(l.ty);
+        }
+        for e in self.exprs.iter_mut() {
+            e.ty = t.erase(e.ty);
+        }
+        for f in self.fns.iter_mut() {
+            f.ret = t.erase(f.ret);
+            for g in f.generics.iter_mut() {
+                *g = t.erase(*g);
+            }
+        }
+        for (_, ty) in self.aliases.iter_mut() {
+            *ty = t.erase(*ty);
+        }
+        for s in self.structs.iter_mut() {
+            for (_, ty, _) in s.fields.iter_mut() {
+                *ty = t.erase(*ty);
+            }
+            for p in s.params.iter_mut() {
+                *p = t.erase(*p);
+            }
+        }
+        for e in self.enums.iter_mut() {
+            for c in e.cases.iter_mut() {
+                for (_, ty) in c.fields.iter_mut() {
+                    *ty = t.erase(*ty);
+                }
+            }
+            for p in e.params.iter_mut() {
+                *p = t.erase(*p);
+            }
+        }
+        for k in self.shows.iter_mut() {
+            if let ShowKey::List(ty) | ShowKey::Map(ty) = k {
+                *ty = t.erase(*ty);
+            }
         }
     }
 

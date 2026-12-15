@@ -37,6 +37,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
 | [`rich`](#rich-rich-texts-tags-and-a-rich-where-a-string-goes) | rich text's tags, and a `Rich` where a string goes |
+| [`kinds`](#kinds-a-type-of-its-own-type-coins-int-mixed-with-another-kind) | a type of its own, `type Coins: int`, mixed with another kind |
 | [`test`](#test-tests-and-benches) | tests and benches |
 | [`plugin`](#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin) | a Studio plugin's names used in a game, or a game's in a plugin |
 | [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
@@ -816,6 +817,30 @@ main.rivet:2:5: error[save]: `coins` needs a default: a new player starts with i
 
 A new player starts with each field's default, so every field has one.
 
+### a saved struct renamed
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 0
+}
+
+@was(Garden)
+saved struct Yard {
+    coins: int = 0
+}
+```
+
+```text
+main.rivet:5:1: error[save]: `Garden` is the data store of `Garden`, so `Yard` and `Garden` would share each player's save
+  5 | @was(Garden)
+    | ^^^^^^^^^^^^
+   help: a saved struct's old name is one no other saved struct keeps its saves under
+```
+
+`@was(Garden)` before a saved struct keeps the saves of a struct renamed from `Garden`, in the data store `Garden`. Another saved struct keeps its saves there already, so the two would share each player's save. An old name is one no other saved struct keeps its saves under.
+
+The game's saves.lock names each data store an earlier build kept saves in, and a store no saved struct keeps now is an error too: `` `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build ``. If `Yard` is `Garden` renamed, write `@was(Garden)` above it, and every player keeps their save. To let the saves go, take `Garden` out of saves.lock ([saving](guides/saving.md#changing-a-saves-shape)).
+
 ## `player`: player structs
 
 ### a player's field needs a default
@@ -1103,6 +1128,52 @@ main.rivet:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'
 
 A `Rich` is read as Rivet compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
 
+## `text`: a game's lines in each language
+
+```rivet,fails
+use rivet.text.{count}
+
+pub text Say in English {
+    Eggs(n: int) => "Your basket holds {count(n, "egg")}"
+    Empty => "Your basket is empty"
+}
+
+text Say in Spanish {
+    Eggs(n) => "Tu cesta lleva {count(n, "huevo", "huevos")}"
+}
+```
+
+```text
+main.rivet:8:13: error[text]: the Spanish lines `Say` have no line for `Empty`
+  8 | text Say in Spanish {
+    |             ^^^^^^^
+   help: every language writes every line its declaration has
+```
+
+A game's lines are written once in each language, and Rivet checks every language as it compiles: each has every line its first block declares, and each line shows every value, by name, in any order. `count` takes both words in a language whose plural isn't the word with `s` added, and in one with more forms, such as Polish's `One`, `Few` and `Many`, a line writes each with `match plural(n)`. A line is shown in its reader's language, so the server can't show one by itself: it sends it to a player, `tell(player, line)`, keeps it in a synced var a client shows, or names the language, `line.text(.Spanish)` ([text for players](guides/text.md#translations)).
+
+## `kinds`: a type of its own, `type Coins: int`, mixed with another kind
+
+```rivet,fails
+type Coins: int
+type Tickets: int
+
+fn swing(coins: Coins, won: Tickets) -> Coins {
+    coins - 3 + won
+}
+
+print(swing(10, 4))
+```
+
+```text
+main.rivet:5:5: error[kinds]: `+` on Coins and Tickets: one would pass for the other
+  5 |     coins - 3 + won
+    |     ^^^^^^^^^^^^^^^
+   help: Coins and Tickets are two kinds; say how one becomes the other: `(x * RATE) as Coins`
+```
+
+`Coins` and `Tickets` are both ints in Luau, and that is how a game ends up adding tickets to coins, a user's id where a place's goes, or degrees where Roblox wants radians: nothing in a bare number says what it counts. A type of its own says it, and Rivet keeps each kind apart: two of a kind add, take away and compare, one is scaled by a plain number, `coins * 2`, and two of a kind divide into a plain number, `coins / price`. A number written out takes the kind it meets, `coins - 3`; a number in a name doesn't, so `coins + count` with `count` an int is an error too, and so is `coins * coins`. Where one kind really becomes another, `as` says so, with the rule written beside it: `(tickets * 2) as Coins`. An int becomes one the same way, `count as Coins`, and a number is rounded first, `math.round(x) as Coins` ([language.md](../language.md), Types).
+
 ## `test`: tests and benches
 
 ```rivet,fails
@@ -1193,7 +1264,7 @@ let whole = 3.0 as int
 ```
 
 ```text
-main.rivet:1:13: error[planned]: `as` is planned, not built yet
+main.rivet:1:13: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
   1 | let whole = 3.0 as int
     |             ^^^^^^^^^^
    help: language.md lists what is built and what is planned
@@ -1225,6 +1296,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
+| `type PlayerId = int` | another name for an int, which any int passes for | a type of its own: `type PlayerId: int` |
 
 ```rivet,warns
 fn struck(target: Model, power: int) {

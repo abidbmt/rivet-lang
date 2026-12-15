@@ -49,7 +49,12 @@ pub fn data(
         None => None,
     };
     let universe = crate::cloud::universe_of(place)?;
-    let script = task_script(&program.structs[saved].name, user, set.as_ref(), studio);
+    let script = task_script(
+        program.structs[saved].kept_name(),
+        user,
+        set.as_ref(),
+        studio,
+    );
     let said = crate::cloud::luau_task(universe, place, &script)?;
     let answer = said
         .rsplit_once("--rivet-data--")
@@ -64,9 +69,14 @@ pub fn data(
     Ok(shown)
 }
 
-/// The saved struct of that name, or an error naming the game's.
+/// The saved struct of that name, or of that old name (`@was`), or an error
+/// naming the game's.
 fn saved_struct(p: &Program, name: &str) -> Result<usize, String> {
-    if let Some(i) = p.structs.iter().position(|s| s.saved && s.name == name) {
+    if let Some(i) = p
+        .structs
+        .iter()
+        .position(|s| s.saved && (s.name == name || s.kept_name() == name))
+    {
         return Ok(i);
     }
     let names: Vec<String> = p

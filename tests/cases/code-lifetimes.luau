@@ -33,7 +33,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 422 2 423 3 424 4 426 6 427 7 430 10 431 11 432 12 435 15 436 16 437 17 443 21 444 22 447 25 448 26 451 29 452 30 453 31 454 32 456 34 457 35 460 38 461 39 465 43 468 44 470 46 471 47 474 50 475 51 476 52 477 53 480 0", {"code-lifetimes.rivet", 0}, debug.info(1, "l") - 36
+	local map, files, shift = "1 0 483 2 484 3 485 4 487 6 488 7 491 10 492 11 493 12 496 15 497 16 498 17 504 21 505 22 508 25 509 26 512 29 513 30 514 31 515 32 517 34 518 35 521 38 522 39 526 43 529 44 531 46 532 47 535 50 536 51 537 52 538 53 541 0", {"code-lifetimes.rivet", 0}, debug.info(1, "l") - 36
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -142,6 +142,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -160,7 +163,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -202,6 +213,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_started = 0
@@ -424,37 +485,37 @@ local function round(number: number)
 	local turn = rivet_life(life)
 
 	rivet_tie(task.delay(2, rivet_thread("`after` at code-lifetimes.rivet:6", function()
-		print(`round {number}: too slow`)
+		rivet_logs:Output("round {number}: too slow", { number = number })
 	end, true)), turn)
 
 	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at code-lifetimes.rivet:10", @native function()
 		local _1 = rivet_defer(function()
-			print(`round {number}: the thread cleans up`)
+			rivet_logs:Output("round {number}: the thread cleans up", { number = number })
 		end)
 
 		while true do
 			task.wait(0.5)
-			print(`round {number}: tick`)
+			rivet_logs:Output("round {number}: tick", { number = number })
 		end
 
 		rivet_done(_1)
 	end)), life))
 
 	turn:Connect(rivet_thread("`on` at code-lifetimes.rivet:21", function()
-		print(`round {number}: the turn is over`)
+		rivet_logs:Output("round {number}: the turn is over", { number = number })
 	end, true))
 
 	life:Connect(rivet_thread("`on` at code-lifetimes.rivet:25", function()
-		print(`round {number}: over`)
+		rivet_logs:Output("round {number}: over", { number = number })
 	end, true))
 
 	task.wait(1.2)
 	rivet_life_end(life)
 	rivet_life_end(life)
-	print(`round {number}: ended twice, once`)
+	rivet_logs:Output("round {number}: ended twice, once", { number = number })
 
 	life:Connect(rivet_thread("`on` at code-lifetimes.rivet:34", function()
-		print(`round {number}: ended already, so at once`)
+		rivet_logs:Output("round {number}: ended already, so at once", { number = number })
 	end, true))
 
 	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at code-lifetimes.rivet:38", function()

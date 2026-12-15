@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 609 6 637 8 640 7 643 11 644 13 647 12 663 16 664 17 667 16 675 20 676 22 679 21 699 31 700 32 703 0", {"limit.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 670 6 698 8 701 7 704 11 705 13 708 12 724 16 725 17 728 16 736 20 737 22 740 21 760 31 761 32 764 0", {"limit.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -162,6 +162,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -180,7 +183,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -237,6 +248,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -634,7 +695,7 @@ local function cast(player, rivet_b)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
-	print(`{player.Name} casts at {at_X}`)
+	rivet_logs:Output("{player.Name} casts at {at.X}", { ["player.Name"] = player.Name, ["at.X"] = at_X })
 end
 
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", cast, true, nil, 1))
@@ -697,7 +758,7 @@ end, true, nil, 4))
 rivet_said[4] = {"rename", false, "s", "s", "s"}
 
 input_Hands.wave.Pressed:Connect(rivet_thread("`on` at limit.rivet:31", function(player)
-	print(player.Name .. " waves")
+	rivet_logs:Output("{player.Name} waves", { ["player.Name"] = player.Name })
 end, true, nil, 5))
 
 return nil

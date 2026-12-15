@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 404 16 405 17 421 20 422 21 426 22 427 21 429 23 430 21 432 24 433 21 435 27 438 30 439 31 440 32 441 37 444 39 446 40 449 42 450 43 452 44 455 47 456 48 461 54 462 57 464 59 465 60 468 63 469 64 484 65 485 66 499 67 500 68 501 0", {"goes.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 465 16 466 17 482 20 483 21 487 22 488 21 490 23 491 21 493 24 494 21 496 27 499 30 500 31 501 32 502 37 505 39 507 40 510 42 511 43 513 44 516 47 517 48 522 54 523 57 525 59 526 60 529 63 530 64 545 65 546 66 560 67 561 68 562 0", {"goes.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -145,6 +156,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local function rivet_go(m: any, from: number, to: number, place: string, ...)
@@ -432,7 +493,7 @@ local function show(house: {any})
 		text = `locked with key {key}`
 	end
 
-	print(house.name .. ": " .. text)
+	rivet_logs:Output("{house.name}: {text}", { ["house.name"] = house.name, text = text })
 end
 
 local hall: {any} = {name = "Hall", door = "Shut", door_1 = false}

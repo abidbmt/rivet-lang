@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1753 11 1761 16 1763 19 1764 20 1766 22 1767 23 1770 26 1771 23 1773 30 1774 31 1775 32 1776 34 1780 35 1793 36 1805 38 1807 39 1819 41 1821 42 1842 34 1843 47 1845 57 1846 59 1850 60 1852 61 1873 63 1875 64 1899 59 1901 69 1927 70 1931 69 1934 73 1960 74 1964 73 1967 77 1968 78 1972 77 1980 81 1981 82 1985 81 1997 85 1998 86 2002 85 2010 89 2011 90 2017 91 2019 92 2024 89 2032 143 2033 144 2036 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1766 11 1774 16 1776 19 1777 20 1779 22 1780 23 1783 26 1784 23 1786 30 1787 31 1788 32 1789 34 1793 35 1806 36 1818 38 1820 39 1832 41 1834 42 1855 34 1856 47 1858 57 1859 59 1863 60 1865 61 1886 63 1888 64 1912 59 1914 69 1940 70 1944 69 1947 73 1973 74 1977 73 1980 77 1981 78 1985 77 1993 81 1994 82 1998 81 2010 85 2011 86 2015 85 2023 89 2024 90 2030 91 2032 92 2037 89 2045 143 2046 144 2049 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -168,6 +168,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -186,7 +189,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -1191,6 +1202,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -1307,7 +1320,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = open(saved.name)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 

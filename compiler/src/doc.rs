@@ -181,12 +181,12 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
     (
         "print",
         "print(value)",
-        "Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: \"Ana\", points: 3)`.",
+        "Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: \"Ana\", points: 3)`. On Roblox a string with values keeps them apart, so `rivet logs` groups its lines and shows the values.",
     ),
     (
         "warn",
         "warn(value)",
-        "Writes any value to the output as a warning, in yellow in Studio.",
+        "Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `rivet logs` shows the values.",
     ),
     (
         "error",

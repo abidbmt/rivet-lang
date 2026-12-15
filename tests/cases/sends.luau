@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 808 23 944 24 947 26 948 27 952 28 955 29 957 30 962 23 965 35 1150 37 1152 39 1153 40 1157 36 1159 0", {"sends.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 869 23 1005 24 1008 26 1009 27 1013 28 1016 29 1018 30 1023 23 1026 35 1211 37 1213 39 1214 40 1218 36 1220 0", {"sends.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -162,6 +162,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -180,7 +183,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -237,6 +248,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local Fitting_Lantern = table.freeze({"Lantern"})
@@ -942,17 +1003,17 @@ end
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 	local design_fittings: {any} = design.fittings
-	print(`launch {#design_fittings}`)
+	rivet_logs:Output("launch {design.fittings.len()}", { ["design.fittings.len()"] = #design_fittings })
 
 	for _, f: {any} in design_fittings do
 		local _1 = f[1]
 
 		if _1 == "Sail" then
 			local height = f[2]
-			print(`sail {height}`)
+			rivet_logs:Output("sail {height}", { height = height })
 		elseif _1 == "Flag" then
 			local color, label = f[2], f[3]
-			print(`flag {color.R} {label or "none"}`)
+			rivet_logs:Output("flag {color.R} {label ?? \"none\"}", { ["color.R"] = color.R, ["label ?? \"none\""] = label or "none" })
 		else
 			print("lantern")
 		end
@@ -1147,7 +1208,7 @@ local function mark(player, rivet_b, rivet_x)
 
 	local rivet_r = rivet_ring
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4], rivet_r[5] = rivet_r[1], player, rivet_stamp + 2, rivet_b, rivet_x
-	print(`marks {#marks}`)
+	rivet_logs:Output("marks {marks.len()}", { ["marks.len()"] = #marks })
 
 	if first == Fitting_Lantern then
 		print("lantern first")

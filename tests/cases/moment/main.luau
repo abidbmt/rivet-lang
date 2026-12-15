@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1262 43 1268 0 1354 47 1358 0 1360 2 1361 3 1362 2 1364 12 1365 13 1366 14 1367 15 1370 16 1373 19 1376 16 1378 24 1379 25 1380 26 1383 25 1385 30 1386 31 1387 30 1389 40 1391 41 1394 57 1395 59 1401 61 1402 62 1405 65 1407 66 1410 58 1426 69 1427 70 1431 0", {"rivet/time.rivet", 0, "main.rivet", 32}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1275 43 1281 0 1367 47 1371 0 1373 2 1374 3 1375 2 1377 12 1378 13 1379 14 1380 15 1383 16 1386 19 1389 16 1391 24 1392 25 1393 26 1396 25 1398 30 1399 31 1400 30 1402 40 1404 41 1407 57 1408 59 1414 61 1415 62 1418 65 1420 66 1423 58 1439 69 1440 70 1444 0", {"rivet/time.rivet", 0, "main.rivet", 32}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -162,6 +162,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -180,7 +183,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -700,6 +711,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -816,7 +829,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = open(saved.name)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 
