@@ -2850,3 +2850,11 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            python3 bench/targets/run.py screens --roblox 9
   why:     so the screens are timed as the other targets are: nine runs off Roblox in turns, and on Roblox Rivet and the target seven times each in one task, reported run by run. A job's `harness.luau` times every form alike, each form a module that hands it the functions its `--!form` line names; a stand-in that is the one line `--!use path` is that file. The shop is timed last, since the research stand-in never frees a destroyed Instance and the heap it leaves slowed what came after.
   undo:    easy: delete bench/targets/screens; run.py `with_harness`, `stand_in_text`
+
+2026-12-15  rivet.exe and the VS Code extension are built on every merge, onto the release "latest"
+  before:  rivet/tools/rivet.exe and rivet-vscode-win32-x64.vsix built by hand by a thread, once (PR 40, PR 54)
+  after:   .github/workflows/windows.yml
+           -- on Windows, from every merge to main: rivet.exe, then the extension carrying it, version 0.1.<run>
+           -- both put on https://github.com/abidbmt/rivet-lang/releases/tag/latest
+  why:     the owner tries `rivet dev` and the editor on Windows, and a build made by hand goes stale with the next merge. The job builds on Windows itself, so rivet.exe is checked where it runs: it builds a place from examples/hello and leaves examples/beacons as `rivet fmt` found it. A pull request builds both and keeps them with the run; only main publishes. The extension's version rises with each run, so VS Code takes the newer one over the old.
+  undo:    easy: delete .github/workflows/windows.yml and the release
