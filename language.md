@@ -1583,7 +1583,7 @@ shop.init()
 print(shop.VERSION)
 ```
 
-A game's own Luau goes in its `place/` folder, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
 
 ```text
 my-game/
