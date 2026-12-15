@@ -1800,7 +1800,7 @@ local function hire(player, rivet_b)
 	local workshop_gears: number = workshop.gears
 
 	if workshop_gears < cost_ then
-		remote_tell:FireClient(player, `{Helper_name(helper)}: {short(cost_)} gears, and you have {short(workshop_gears)}`)
+		remote_tell:FireClient(player, Helper_name(helper) .. ": " .. short(cost_) .. " gears, and you have " .. short(workshop_gears))
 		return
 	end
 
@@ -1825,7 +1825,7 @@ local function sharpen(player)
 	local workshop_gears_: number = workshop.gears
 
 	if workshop_gears_ < cost_ then
-		remote_tell:FireClient(player, `Sharpening: {short(cost_)} gears, and you have {short(workshop_gears_)}`)
+		remote_tell:FireClient(player, "Sharpening: " .. short(cost_) .. " gears, and you have " .. short(workshop_gears_))
 		return
 	end
 
@@ -1926,7 +1926,7 @@ do
 			local _7 = Instance.new("TextLabel")
 
 			local function _8()
-				_7.Text = `{short(total)} gears made here`
+				_7.Text = short(total) .. " gears made here"
 			end
 
 			rivet_follow(_7, _8, rivet_shows[4])
@@ -1996,7 +1996,7 @@ Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:252", function(player, 
 			workshop.made += earned
 			rivet_show(rivet_shows[8])
 			rivet_dirty(Workshop, workshop)
-			remote_tell:FireClient(player, `While you were away, your helpers made {short(earned)} gears`)
+			remote_tell:FireClient(player, "While you were away, your helpers made " .. short(earned) .. " gears")
 		end
 	end
 

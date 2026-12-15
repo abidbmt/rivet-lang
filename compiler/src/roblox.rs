@@ -83,6 +83,10 @@ pub struct Class {
     pub creatable: bool,
     pub service: bool,
     pub members: HashMap<String, Member>,
+    /// A method listed more than once has a form for each count of values:
+    /// `members` holds the first, and this every form, in order
+    /// (`WaitForChild(name)` and `WaitForChild(name, timeOut)`).
+    pub forms: HashMap<String, Vec<Sig>>,
 }
 
 #[derive(Debug, Clone)]
@@ -279,6 +283,18 @@ impl Api {
     }
 
     /// A class's member, looked for in the class and then up its superclasses.
+    /// Each form of a class's method, by the class that declares it: one,
+    /// or one for each count of values.
+    pub fn method_forms(&self, class: usize, name: &str) -> Vec<&Sig> {
+        match self.member(class, name) {
+            Some((at, Member::Method(sig))) => match self.classes[at].forms.get(name) {
+                Some(forms) => forms.iter().collect(),
+                None => vec![sig],
+            },
+            _ => Vec::new(),
+        }
+    }
+
     pub fn member(&self, class: usize, name: &str) -> Option<(usize, &Member)> {
         let mut c = Some(class);
         while let Some(i) = c {
@@ -366,6 +382,7 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                         creatable: flags.contains(&"creatable"),
                         service: flags.contains(&"service"),
                         members: HashMap::new(),
+                        forms: HashMap::new(),
                     });
                     at = In::Class;
                 }
@@ -461,6 +478,16 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                     }
                     _ => return Err(fail(format!("unknown member `{word}`"))),
                 };
+                if let (Member::Method(sig), Some(Member::Method(first))) =
+                    (&member, class.members.get(&name))
+                {
+                    let forms = class
+                        .forms
+                        .entry(name)
+                        .or_insert_with(|| vec![first.clone()]);
+                    forms.push(sig.clone());
+                    continue;
+                }
                 class.members.insert(name, member);
             }
             In::Enum => {
@@ -552,7 +579,19 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
 /// `Name(a: T, b: U = default, ...: V) -> R`.
 fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
     let open = text.find('(').ok_or("no `(`")?;
-    let name = text[..open].to_string();
+    // `find[V](haystack: [V], ...)`: a generic function, as Luau types
+    // `table.find`; its type parameters' names stand for `ApiType::Param`.
+    let (name, generics) = match text[..open].split_once('[') {
+        Some((name, gs)) => (
+            name.to_string(),
+            gs.strip_suffix(']')
+                .ok_or("no `]`")?
+                .split(", ")
+                .map(str::to_string)
+                .collect::<Vec<_>>(),
+        ),
+        None => (text[..open].to_string(), Vec::new()),
+    };
     let close = matching(text, open).ok_or("no `)`")?;
     let ret = text[close + 1..].strip_prefix(" -> ").ok_or("no `->`")?;
     let mut params = Vec::new();
@@ -575,16 +614,39 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
             });
         }
     }
-    Ok((
-        name,
-        Sig {
-            params,
-            rest,
-            ret: ty_of(ret)?,
-            yields: false,
-            generics: Vec::new(),
-        },
-    ))
+    let mut sig = Sig {
+        params,
+        rest,
+        ret: ty_of(ret)?,
+        yields: false,
+        generics: Vec::new(),
+    };
+    if !generics.is_empty() {
+        for p in &mut sig.params {
+            p.ty = as_params(&p.ty, &generics);
+        }
+        sig.rest = sig.rest.map(|t| as_params(&t, &generics));
+        sig.ret = as_params(&sig.ret, &generics);
+        sig.generics = generics;
+    }
+    Ok((name, sig))
+}
+
+/// `ty` with each name in `generics` a type parameter.
+fn as_params(ty: &ApiType, generics: &[String]) -> ApiType {
+    let each = |t: &ApiType| Box::new(as_params(t, generics));
+    match ty {
+        ApiType::Named(n) if generics.contains(n) => ApiType::Param(n.clone()),
+        ApiType::Optional(t) => ApiType::Optional(each(t)),
+        ApiType::List(t) => ApiType::List(each(t)),
+        ApiType::Map(k, v) => ApiType::Map(each(k), each(v)),
+        ApiType::Tuple(ts) => ApiType::Tuple(ts.iter().map(|t| as_params(t, generics)).collect()),
+        ApiType::Fn(ps, r) => {
+            ApiType::Fn(ps.iter().map(|t| as_params(t, generics)).collect(), each(r))
+        }
+        ApiType::Event(ts) => ApiType::Event(ts.iter().map(|t| as_params(t, generics)).collect()),
+        other => other.clone(),
+    }
 }
 
 /// The index of the bracket closing the one at `open`.

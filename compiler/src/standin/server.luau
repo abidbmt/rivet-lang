@@ -1139,7 +1139,11 @@ end
 local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
 
 -- Events this server fires as Roblox does, and those nothing fires in a test
--- on either, since only a real client's input fires them.
+-- on either, since only a real client's input fires them. A sound's `Ended`
+-- is one: a Luau execution task runs no frames, so no `Sound` there moves or
+-- ends, not even played from past its length (checked on Roblox 0.751,
+-- 2026-12-15); an `AudioPlayer`'s does end there.
+local ends = { Sound = true }
 local driven = {
 	Destroying = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true,
 	DescendantRemoving = true, AncestryChanged = true, Changed = true, AttributeChanged = true,
@@ -1458,7 +1462,7 @@ instance_meta.__index = function(i, key)
 		end
 		return m
 	elseif kind == "e" then
-		if not driven[key] then
+		if not driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)

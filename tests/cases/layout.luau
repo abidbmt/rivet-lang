@@ -35,7 +35,7 @@ grub.goal, grub.goal_1, grub.goal_2 = slug.goal, slug.goal_1, slug.goal_2
 print(describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}))
 local mite: {any} = {name = "Mite", goal = grub.goal, goal_1 = grub.goal_1, goal_2 = grub.goal_2, health = 20}
 slug.goal, slug.goal_1, slug.goal_2 = "Waiting", false, false
-print(`{describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2})}, {describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2})}`)
+print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}) .. ", " .. describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}))
 local later: {any} = {"Stunned", 7}
 mite.goal, mite.goal_1, mite.goal_2 = later[1], later[2], later[3]
 print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}))
@@ -70,12 +70,12 @@ local _4 = _3[1]
 
 if _4 == "Hitting" and _3[3] > 5 then
 	local target = _3[2]
-	said = `late at {target}`
+	said = "late at " .. target
 elseif _4 == "Hitting" and calm(grub) then
 	said = "never"
 elseif _4 == "Hitting" then
 	local target = _3[2]
-	said = `hitting {target}, now {describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2})}`
+	said = "hitting " .. target .. ", now " .. describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2})
 else
 	said = "other"
 end
@@ -171,10 +171,10 @@ do
 		elseif _10 == "Waiting" then
 		elseif _10 == "Hitting" and enemies_goal_2[e] < 1 then
 			local target = enemies_goal_1[e]
-			print(`{enemies_name[e]} hits {target} first`)
+			print(enemies_name[e] .. " hits " .. target .. " first")
 		elseif _10 == "Hitting" then
 			local target = enemies_goal_1[e]
-			print(`{enemies_name[e]} hits {target}`)
+			print(enemies_name[e] .. " hits " .. target)
 		else
 			local ends = enemies_goal_1[e]
 

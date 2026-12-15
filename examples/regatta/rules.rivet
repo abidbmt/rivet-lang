@@ -145,17 +145,6 @@ pub fn wind_name(wind: int) -> string {
     }
 }
 
--- The list without its last item.
-pub fn without_last[T](list: [T]) -> [T] {
-    var kept: [T] = []
-
-    for i in 1..list.len() - 1 {
-        kept.push(list[i])
-    }
-
-    kept
-}
-
 fn boat(hull: Hull, fittings: [Fitting]) -> Design {
     Design(name: nil, hull: hull, fittings: fittings)
 }
@@ -188,10 +177,4 @@ test("sails win in a gale, oars in a calm") {
     expect(speed(sailer, 3) > speed(rower, 3))
     expect(speed(sailer, 0) < speed(rower, 0))
     expect(speed(boat(.Raft, []), 0) == 2)
-}
-
-test("the last fitting comes off") {
-    let left = without_last([1, 2, 3])
-    expect(left.len() == 2 and left[1] == 1 and left[2] == 2)
-    expect(without_last([1]).len() == 0)
 }

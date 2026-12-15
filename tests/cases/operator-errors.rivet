@@ -1,0 +1,49 @@
+value struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+
+    fn *(self, times: int) -> Money {
+        Money(coins: self.coins * times)
+    }
+
+    fn -(self, a: Money, b: Money) -> Money {
+        a
+    }
+
+    fn /(other: Money) -> Money {
+        other
+    }
+
+    fn %(self, other: Money) {
+        print(other)
+    }
+
+    fn +(self, other: Money) -> Money {
+        other
+    }
+
+    fn <(self, other: Money) -> bool {
+        self.coins < other.coins
+    }
+}
+
+struct Crate {
+    weight: int
+}
+
+fn +(a: Money, b: Money) -> Money {
+    a
+}
+
+trait Summed {
+    fn +(self, other: Self) -> Self
+}
+
+let wage = Money(coins: 5)
+let doubled = 2 * wage
+let mixed = wage + 3
+let heavy = Crate(weight: 2) + Crate(weight: 3)
+let back = -wage

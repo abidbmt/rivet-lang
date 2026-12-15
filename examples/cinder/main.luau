@@ -2006,7 +2006,7 @@ local function Pass_text(self: {any})
 
 	if _18 == "To" then
 		local name = self[2]
-		return `To {name}`
+		return "To " .. name
 	elseif _18 == "Nobody" then
 		return "Nobody else is in the ring"
 	elseif _18 == "TooFar" then
@@ -2014,7 +2014,7 @@ local function Pass_text(self: {any})
 		return `Nobody within {12} studs: {name} is {studs} away`
 	else
 		local name = self[2]
-		return `Only {name} is in reach, and {name} just handed it to you`
+		return "Only " .. name .. " is in reach, and " .. name .. " just handed it to you"
 	end
 end
 
@@ -2105,13 +2105,13 @@ end
 	local text: string = names_[1]
 
 	for i = 2, names_len - 1 do
-		text = `{text}, {names_[i]}`
+		text = text .. ", " .. names_[i]
 	end
 
-	return `{text} and {names_[names_len]}`
+	return text .. " and " .. names_[names_len]
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _25 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -2126,7 +2126,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _27 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _27 * 0 ~= 0 then rivet_whole("math.ceil") end
@@ -2140,22 +2140,22 @@ end
 local round: {any} = {stage = Stage_Waiting, ends = workspace:GetServerTimeNow(), holder = nil, flaring = false, playing = {}, out = {}, ready = {}}
 rivet_syncs[1] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
 
-local function headline()
+@native local function headline()
 	local _28 = round.stage
 	local _29 = _28[1]
 
 	if _29 == "Waiting" then
 		return "Press Play to join the next round"
 	elseif _29 == "Starting" then
-		return `The next round starts in {clock_to(round.ends, 0)}`
+		return "The next round starts in " .. clock_to(round.ends, 0)
 	elseif _29 == "Burning" then
-		return if round.flaring then "The cinder flares!" else `{round.holder or "Nobody"} holds the cinder`
+		return if round.flaring then "The cinder flares!" else (round.holder or "Nobody") .. " holds the cinder"
 	elseif _29 == "Flared" then
 		local singed = _28[2]
-		return `{singed} is singed!`
+		return singed .. " is singed!"
 	else
 		local by = _28[2]
-		return `{by} is the last one standing!`
+		return by .. " is the last one standing!"
 	end
 end
 
@@ -2394,7 +2394,7 @@ local function pass(player)
 		gave = player
 		round.holder = name
 		rivet_synced(1)
-		remote_tell:FireClient(next, `{player.DisplayName} passed you the cinder!`)
+		remote_tell:FireClient(next, player.DisplayName .. " passed you the cinder!")
 	else
 		remote_tell:FireClient(player, Pass_text(to))
 	end

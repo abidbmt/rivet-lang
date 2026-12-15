@@ -240,7 +240,7 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function
 		print(text)
 	else
 		local why = _5[2]
-		print(`filter failed: {why}`)
+		print("filter failed: " .. why)
 	end
 
 	local name: string = name_of(User.fromId(-5))

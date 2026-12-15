@@ -1840,7 +1840,7 @@ local function show_plant(plot: {any}, plant: {any})
 	local part = Instance.new("Part")
 
 	local function _6()
-		part.Name = `{rivet_show_Seed(plant.seed)}`
+		part.Name = rivet_show_Seed(plant.seed)
 	end
 
 	rivet_follow(part, _6, rivet_shows[2])
@@ -2152,7 +2152,7 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:239", @native function(pl
 
 	local center: vector = slot_center(slot)
 	local ground = Instance.new("Part")
-	ground.Name = `{player.Name}'s garden`
+	ground.Name = player.Name .. "'s garden"
 	ground.Size = Vector3.new(36, 1, 36)
 	ground.CFrame = CFrame.new(center)
 

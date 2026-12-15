@@ -2552,6 +2552,73 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
 
+/// A property that follows the clock is a row of its line's columns, which
+/// one function of that line works out every frame: `list[1]` holds each
+/// row's Instance, `list[2]` the value it set last, `list[3]` its handle,
+/// whose `[1]` is its place, and the rest the names the property reads from
+/// around it. A row that goes takes the last one's place, so the columns keep
+/// no holes; while the frame's loops run, it goes after them, so no loop
+/// loses its place. It gives back the row's handle.
+pub const TICK: &str = r##"local rivet_ticking = false
+local rivet_tick_gone: { () -> () } = {}
+local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+	local insts = list[1]
+	local n = #insts + 1
+	local handle: { number? } = { n }
+	insts[n] = instance
+	list[2][n] = last
+	list[3][n] = handle
+	for k = 1, select("#", ...) do
+		list[k + 3][n] = (select(k, ...))
+	end
+	local function stop()
+		if rivet_ticking then
+			table.insert(rivet_tick_gone, stop)
+			return
+		end
+		local at = handle[1]
+		if at ~= nil then
+			handle[1] = nil
+			local m = #insts
+			for _, column in list do
+				column[at] = column[m]
+				column[m] = nil
+			end
+			if at ~= m then
+				list[3][at][1] = at
+			end
+		end
+	end
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+	rivet_until({ Disconnect = stop }, instance)
+	return handle
+end
+local rivet_tick_runs: { () -> () } = {}
+local function rivet_tick_end()
+	rivet_ticking = false
+	if #rivet_tick_gone > 0 then
+		local gone = rivet_tick_gone
+		rivet_tick_gone = {}
+		for _, stop in gone do
+			stop()
+		end
+	end
+end
+-- A frame that stopped on an error ends its rows first.
+@native local function rivet_tick_all(set: RivetSet)
+	rivet_tick_end()
+	rivet_ticking = true
+	for i = 1, #rivet_tick_runs do
+		rivet_tick_runs[i]()
+	end
+	rivet_tick_end()
+	if #set.list > 0 then
+		rivet_show(set)
+	end
+end"##;
+
 /// Rows kept by their item: `for x in list` among an Instance's children, when
 /// each row depends only on `x`. When the list changes, a row whose item is
 /// the same as the one it was made for stays, with its Instances and what
@@ -3939,7 +4006,8 @@ end"#;
 /// time it is used, so a program that never plays one makes none, and off
 /// Roblox no Instance is needed. `rivet_asset(item, x)` is `Axe.of(x).chop`:
 /// on the first read for that Instance, an `AnimationTrack` loaded on its
-/// `Animator`, or a `Sound` put inside it; after that, the same one. What
+/// `Animator`, or a `Sound` put inside it, whose copies `rivet_voices` keeps
+/// (`VOICES`); after that, the same one. What
 /// it holds for an Instance goes when the Instance is destroyed. A server
 /// makes an `Animator` a rig lacks, as Roblox's docs ask, so every client
 /// sees what it plays; a client waits for the server's. The `...` keeps Luau
@@ -3983,6 +4051,7 @@ local function rivet_animator(x: Instance, ...): Animator
 	return a
 end
 local rivet_held = setmetatable({}, { __mode = "k" })
+local rivet_voices = setmetatable({}, { __mode = "k" })
 local function rivet_asset(item: any, x: Instance, ...): any
 	local held = rivet_held[x]
 	if held == nil then
@@ -4002,10 +4071,46 @@ local function rivet_asset(item: any, x: Instance, ...): any
 		else
 			v = rivet_template(item):Clone()
 			v.Parent = x
+			rivet_voices[v] = {}
 		end
 		held[item] = v
 	end
 	return v
+end"#;
+
+/// An asset struct's sound played again while it plays:
+/// `rivet_sound_play(s)` is `s.Play()` on any `Sound`. One `Sound` is one
+/// voice, and Roblox's `Play` starts it over, so a sound the asset struct
+/// holds that is still playing plays a copy of itself beside it, as it is
+/// now (a speed the game set stays), which goes when it ends. A looped
+/// sound starts over, as Roblox's does, since two loops would never end.
+/// `rivet_sound_stop(s)` stops the sound and ends its copies. A play after
+/// the last has ended copies nothing, and costs what Roblox's `Play` does.
+pub const VOICES: &str = r#"local function rivet_sound_play(s: Sound)
+	local copies = rivet_voices[s]
+	if copies == nil or not s.IsPlaying or s.Looped then
+		s:Play()
+		return
+	end
+	local copy = s:Clone()
+	copy.TimePosition = 0
+	copy.Parent = s.Parent
+	copies[copy] = true
+	copy.Ended:Once(function()
+		copies[copy] = nil
+		copy:Destroy()
+	end)
+	copy:Play()
+end
+local function rivet_sound_stop(s: Sound)
+	s:Stop()
+	local copies = rivet_voices[s]
+	if copies ~= nil then
+		for copy in copies do
+			copy:Destroy()
+		end
+		table.clear(copies)
+	end
 end"#;
 
 /// `Heavy.animate(body)`: each character keeps a list of the asset structs

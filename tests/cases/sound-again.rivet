@@ -1,0 +1,83 @@
+asset struct Axe {
+    @id("rbxasset://sounds/swordslash.wav", volume: 0.5, range: 60)
+    swish: Sound
+
+    @id(9116971178, looped: true)
+    birds: Sound
+}
+
+fn rig(name: string) -> Model {
+    Model(Name: name, Parent: workspace) {
+        Humanoid()
+    }
+}
+
+fn swing(body: Model) {
+    Axe.of(body).swish.Play()
+}
+
+fn sounds(body: Model, name: string) -> [Sound] {
+    var found: [Sound] = []
+
+    for child in body.GetChildren() {
+        if let sound = child as? Sound {
+            if sound.Name == name {
+                found.push(sound)
+            }
+        }
+    }
+
+    found
+}
+
+fn playing(body: Model, name: string) -> int {
+    sounds(body, name).filter(|s| s.IsPlaying).len()
+}
+
+test("a swish played while the last plays is heard twice") {
+    let ana = rig("Ana")
+    swing(ana)
+    await task.wait(0.3)
+    swing(ana)
+    expect(playing(ana, "swish") == 2)
+    expect(Axe.of(ana).swish.IsPlaying)
+
+    for s in sounds(ana, "swish") {
+        expect(s.Volume == 0.5)
+        expect(s.RollOffMaxDistance == 60)
+    }
+}
+
+test("a copy keeps the speed the game set") {
+    let ana = rig("Ana")
+    let swish = Axe.of(ana).swish
+    swish.PlaybackSpeed = 1.5
+    swish.Play()
+    swish.Play()
+    expect(playing(ana, "swish") == 2)
+
+    for s in sounds(ana, "swish") {
+        expect(s.PlaybackSpeed == 1.5)
+    }
+}
+
+test("stopping a sound ends its copies") {
+    let ana = rig("Ana")
+    swing(ana)
+    swing(ana)
+    swing(ana)
+    expect(playing(ana, "swish") == 3)
+    Axe.of(ana).swish.Stop()
+    expect(sounds(ana, "swish").len() == 1)
+    expect(playing(ana, "swish") == 0)
+    swing(ana)
+    expect(sounds(ana, "swish").len() == 1)
+}
+
+test("a looped sound played again starts over") {
+    let ana = rig("Ana")
+    Axe.of(ana).birds.Play()
+    Axe.of(ana).birds.Play()
+    expect(sounds(ana, "birds").len() == 1)
+    expect(playing(ana, "birds") == 1)
+}

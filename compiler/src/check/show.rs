@@ -128,7 +128,11 @@ impl Checker<'_> {
             name: name.to_string(),
             ty,
             mutable,
-            span,
+            // No width, so no tool takes it for a name the source declares.
+            span: Span {
+                start: span.start,
+                end: span.start,
+            },
             side: Side::Both,
             made: Made::No,
         });

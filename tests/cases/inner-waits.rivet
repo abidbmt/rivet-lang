@@ -1,0 +1,29 @@
+fn total(gaps: [number]) -> number {
+    var waited = 0.0
+
+    fn pause(seconds: number) {
+        await task.wait(seconds)
+        waited += seconds
+    }
+
+    for gap in gaps {
+        await pause(gap)
+    }
+
+    waited
+}
+
+client {
+    fn greet(name: string) {
+        await task.wait(0.1)
+        print("hello {name}")
+    }
+
+    on Players.PlayerAdded |player| {
+        await greet(player.Name)
+    }
+}
+
+print("started")
+print(await total([0.25, 0.5]))
+print("done")

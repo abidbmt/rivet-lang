@@ -315,12 +315,12 @@ local crouches: {any} = {}
 
 input_Moves.swing.Pressed:Connect(rivet_thread("`on` at input-hears.rivet:19", function(player)
 	swings += 1
-	print(`{player.Name} swings`)
+	print(player.Name .. " swings")
 end, true))
 
 input_Moves.block.Released:Connect(rivet_thread("`on` at input-hears.rivet:24", function(player)
 	lowered += 1
-	print(`{player.Name} lowers the shield`)
+	print(player.Name .. " lowers the shield")
 end, true))
 
 input_Moves.crouch.Pressed:Connect(rivet_thread("`on` at input-hears.rivet:29", function()
