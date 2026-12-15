@@ -1,0 +1,284 @@
+-- The map, made from a seed the same way on the server and on every client, so only the seed is sent.
+
+use numbers.{SIZE, Dice, on_map}
+use rules.{Res}
+
+pub let GRASS = 0
+pub let WATER = 1
+pub let TREE = 2
+pub let GOLD = 3
+pub let STONE = 4
+pub let BERRY = 5
+
+pub let SIDES_MOST = 8
+
+-- Where each of the eight sides may start, round a ring of 44 cells about the middle.
+fn slot(place: int) -> (int, int) {
+    match place {
+        1 => (108, 64)
+        2 => (95, 95)
+        3 => (64, 108)
+        4 => (33, 95)
+        5 => (20, 64)
+        6 => (33, 33)
+        7 => (64, 20)
+        _ => (95, 33)
+    }
+}
+
+-- The slots `sides` sides take, spread round the ring.
+pub fn start_of(side: int, sides: int) -> (int, int) {
+    slot(1 + (side - 1) * SIDES_MOST // math.max(sides, 1))
+}
+
+pub fn res_of(land: int) -> Res? {
+    match land {
+        2 => .Wood
+        3 => .Gold
+        4 => .Stone
+        5 => .Food
+        _ => nil
+    }
+}
+
+fn amount_of(land: int) -> int {
+    match land {
+        2 => 100
+        3 => 800
+        4 => 350
+        5 => 125
+        _ => 0
+    }
+}
+
+pub struct Ground {
+    seed: int
+    sides: int
+    land: buffer
+    left: buffer
+
+    -- Which building stands on a cell, by its number, or 0.
+    built: buffer
+
+    -- Whether a unit may stand on a cell: grass, with nothing built that stands in the way.
+    walk: buffer
+
+    fn land_at(self, cell: int) -> int {
+        buffer.readu8(self.land, cell)
+    }
+
+    fn left_at(self, cell: int) -> int {
+        buffer.readu16(self.left, cell * 2)
+    }
+
+    fn building_at(self, cell: int) -> int {
+        buffer.readu16(self.built, cell * 2)
+    }
+
+    fn open(self, cx: int, cz: int) -> bool {
+        on_map(cx, cz) and buffer.readu8(self.walk, cz * SIZE + cx) == 1
+    }
+
+    -- Whether a building may go on a cell: grass, with nothing built.
+    fn free(self, cx: int, cz: int) -> bool {
+        if not on_map(cx, cz) {
+            return false
+        }
+
+        let cell = cz * SIZE + cx
+        self.land_at(cell) == GRASS and self.building_at(cell) == 0
+    }
+
+    fn set(self, cx: int, cz: int, land: int) {
+        if not on_map(cx, cz) {
+            return
+        }
+
+        let cell = cz * SIZE + cx
+        buffer.writeu8(self.land, cell, land)
+        buffer.writeu16(self.left, cell * 2, amount_of(land))
+        buffer.writeu8(self.walk, cell, if land == GRASS and self.building_at(cell) == 0 { 1 } else { 0 })
+    }
+
+    -- Takes up to `most` from a resource cell; gives what it took. A cell taken bare turns to grass.
+    fn take(self, cell: int, most: int) -> int {
+        let has = self.left_at(cell)
+        let took = math.min(has, most)
+        buffer.writeu16(self.left, cell * 2, has - took)
+
+        if has - took == 0 {
+            self.bare(cell)
+        }
+
+        took
+    }
+
+    fn bare(self, cell: int) {
+        buffer.writeu8(self.land, cell, GRASS)
+        buffer.writeu16(self.left, cell * 2, 0)
+        buffer.writeu8(self.walk, cell, if self.building_at(cell) == 0 { 1 } else { 0 })
+    }
+
+    -- Puts a building's number on its cells, or 0 to clear them; one that `blocks` stands in the way.
+    fn mark(self, cx: int, cz: int, size: int, building: int, blocks: bool) {
+        for z in cz..cz + size - 1 {
+            for x in cx..cx + size - 1 {
+                if not on_map(x, z) {
+                    continue
+                }
+
+                let cell = z * SIZE + x
+                buffer.writeu16(self.built, cell * 2, building)
+                let open = self.land_at(cell) == GRASS and (building == 0 or not blocks)
+                buffer.writeu8(self.walk, cell, if open { 1 } else { 0 })
+            }
+        }
+    }
+
+    -- Whether a building of `size` fits with its corner at a cell.
+    fn fits(self, cx: int, cz: int, size: int) -> bool {
+        for z in cz..cz + size - 1 {
+            for x in cx..cx + size - 1 {
+                if not self.free(x, z) {
+                    return false
+                }
+            }
+        }
+
+        true
+    }
+
+    fn circle(self, cx: int, cz: int, radius: int, land: int) {
+        for z in cz - radius..cz + radius {
+            for x in cx - radius..cx + radius {
+                if (x - cx) * (x - cx) + (z - cz) * (z - cz) <= radius * radius {
+                    self.set(x, z, land)
+                }
+            }
+        }
+    }
+
+    -- How far a cell is from the nearest start, squared, in cells.
+    fn from_starts(self, cx: int, cz: int) -> int {
+        var nearest = SIZE * SIZE * 4
+
+        for side in 1..self.sides {
+            let (sx, sz) = start_of(side, self.sides)
+            nearest = math.min(nearest, (cx - sx) * (cx - sx) + (cz - sz) * (cz - sz))
+        }
+
+        nearest
+    }
+
+    -- Blobs of `land` scattered by the dice, none nearer a start than `room` cells.
+    fn scatter(self, dice: Dice, count: int, land: int, low: int, high: int, room: int) {
+        var made = 0
+        var tries = 0
+
+        while made < count and tries < count * 20 {
+            tries += 1
+            let cx = dice.roll(8, SIZE - 9)
+            let cz = dice.roll(8, SIZE - 9)
+            let radius = dice.roll(low, high)
+
+            if self.from_starts(cx, cz) < (room + radius) * (room + radius) {
+                continue
+            }
+
+            self.circle(cx, cz, radius, land)
+            made += 1
+        }
+    }
+
+    fn row(self, cx: int, cz: int, count: int, land: int) {
+        for i in 0..count - 1 {
+            self.set(cx + i, cz, land)
+        }
+    }
+
+    fn make(seed: int, sides: int) -> Ground {
+        let ground = Ground(
+            seed: seed,
+            sides: sides,
+            land: buffer.create(SIZE * SIZE),
+            left: buffer.create(SIZE * SIZE * 2),
+            built: buffer.create(SIZE * SIZE * 2),
+            walk: buffer.create(SIZE * SIZE),
+        )
+
+        buffer.fill(ground.walk, 0, 1)
+        let dice = Dice.seeded(seed)
+
+        for z in 0..SIZE - 1 {
+            for x in 0..SIZE - 1 {
+                if x < 2 or z < 2 or x >= SIZE - 2 or z >= SIZE - 2 {
+                    ground.set(x, z, TREE)
+                }
+            }
+        }
+
+        ground.scatter(dice, 3, WATER, 4, 7, 16)
+        ground.scatter(dice, 26, TREE, 2, 5, 12)
+        ground.scatter(dice, 4, GOLD, 1, 1, 18)
+        ground.scatter(dice, 3, STONE, 1, 1, 18)
+
+        -- Every side's start is the same: clear ground, a wood to the east, gold, stone and berries.
+        for side in 1..sides {
+            let (sx, sz) = start_of(side, sides)
+            ground.circle(sx, sz, 10, GRASS)
+
+            for z in sz - 3..sz + 3 {
+                ground.row(sx + 7, z, 3, TREE)
+            }
+
+            ground.row(sx - 7, sz - 7, 3, GOLD)
+            ground.row(sx - 7, sz - 6, 2, GOLD)
+            ground.row(sx + 5, sz + 7, 2, STONE)
+            ground.row(sx + 5, sz + 8, 2, STONE)
+
+            for z in sz + 2..sz + 6 {
+                ground.set(sx - 8, z, BERRY)
+            }
+        }
+
+        ground
+    }
+}
+
+test("the same seed makes the same map") {
+    let a = Ground.make(42, 4)
+    let b = Ground.make(42, 4)
+    var same = true
+
+    for cell in 0..SIZE * SIZE - 1 {
+        if a.land_at(cell) != b.land_at(cell) {
+            same = false
+        }
+    }
+
+    expect(same)
+}
+
+test("every start has room, wood, gold, stone and berries") {
+    let ground = Ground.make(7, 8)
+
+    for side in 1..8 {
+        let (sx, sz) = start_of(side, 8)
+        expect(ground.fits(sx - 2, sz - 2, 4))
+        expect(ground.land_at(sz * SIZE + sx + 7) == TREE)
+        expect(ground.land_at((sz - 7) * SIZE + sx - 7) == GOLD)
+        expect(ground.land_at((sz + 7) * SIZE + sx + 5) == STONE)
+        expect(ground.land_at((sz + 4) * SIZE + sx - 8) == BERRY)
+    }
+}
+
+test("a resource taken bare turns to grass") {
+    let ground = Ground.make(1, 2)
+    let (sx, sz) = start_of(1, 2)
+    let cell = sz * SIZE + sx + 7
+    expect(ground.left_at(cell) == 100)
+    expect(ground.take(cell, 60) == 60)
+    expect(ground.take(cell, 60) == 40)
+    expect(ground.land_at(cell) == GRASS)
+    expect(ground.open(sx + 7, sz))
+}

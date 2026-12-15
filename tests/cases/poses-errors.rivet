@@ -1,0 +1,52 @@
+input struct Body {
+    @track(.RightHand)
+    right: CFrame
+
+    @reach(4)
+    left: CFrame
+
+    @track(.Floor)
+    @reach(4)
+    floor: CFrame
+
+    @track(.Head)
+    @reach(3)
+    @keys(.E, .ButtonA, touch: nil)
+    head: CFrame
+
+    @track(.RightHand)
+    @reach(4)
+    other: CFrame
+
+    @track(.LeftHand)
+    @reach(0)
+    near: CFrame
+
+    @track(.LeftHand)
+    @keys(.E, .ButtonA, touch: nil)
+    grab: bool
+
+    @keys(.F, .ButtonB, vr: .Q, touch: nil)
+    shove: bool
+
+    @keys(.G, .ButtonY, vr: .ButtonA, vr: .ButtonB, touch: nil)
+    wave: bool
+}
+
+on Body.right.Pressed {
+}
+
+input struct Arms {
+    @track(.RightHand)
+    @reach(4)
+    right: CFrame
+
+    @track(.RightHand)
+    @reach(4)
+    other: CFrame
+}
+
+client {
+    let right = Arms.right
+    print(right.Name)
+}

@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="VRService" referent="RBX0">
+    <Properties>
+      <string name="Name">VRService</string>
+      <bool name="AvatarGestures">true</bool>
+    </Properties>
+  </Item>
+</roblox>

@@ -435,6 +435,26 @@ local function inverse(c)
 	local z = -dot3(r[7], c[1], r[8], c[2], r[9], c[3])
 	return from_mat(x, y, z, r)
 end
+-- A CFrame's inverse whatever its rotation, by the 3x3 matrix's cofactors:
+-- exact where `inverse`, the transpose, is exact only for a pure rotation.
+local function exact_inverse(c)
+	local a, b, d = c[4], c[5], c[6]
+	local e, f, g = c[7], c[8], c[9]
+	local h, k, l = c[10], c[11], c[12]
+	local det = a * (f * l - g * k) - b * (e * l - g * h) + d * (e * k - f * h)
+	if det == 0 then
+		return inverse(c)
+	end
+	local r = {
+		(f * l - g * k) / det, (d * k - b * l) / det, (b * g - d * f) / det,
+		(g * h - e * l) / det, (a * l - d * h) / det, (d * e - a * g) / det,
+		(e * k - f * h) / det, (b * h - a * k) / det, (a * f - b * e) / det,
+	}
+	local x = -(r[1] * c[1] + r[2] * c[2] + r[3] * c[3])
+	local y = -(r[4] * c[1] + r[5] * c[2] + r[6] * c[3])
+	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
+	return from_mat(x, y, z, r)
+end
 local function look_at(at: vector, target: vector, up: vector?)
 	local look = vector.normalize(target - at)
 	local right = vector.normalize(vector.cross(look, up or vector.create(0, 1, 0)))
@@ -1835,8 +1855,11 @@ function methods.PivotTo(i, to)
 		set(i, r, "CFrame", to)
 		return
 	end
+	-- Each part keeps its place relative to the pivot, as on Roblox: the
+	-- pivot's own inverse, not its transpose, so the float rounding of one
+	-- move doesn't grow with every move after it.
 	local from = methods.GetPivot(i)
-	local move = to * inverse(from)
+	local move = to * exact_inverse(from)
 	each_below(i, function(d)
 		local dr = rec[d]
 		if is_a(dr.class, "BasePart") then

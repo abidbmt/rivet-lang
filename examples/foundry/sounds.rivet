@@ -1,0 +1,26 @@
+-- Every sound in the foundry, from Roblox's own library (ProSoundEffects), which every game may use.
+
+pub asset struct Gun {
+    @id(9117399569, volume: 0.9, range: 160)
+    pistol: Sound
+
+    @id(9118173739, volume: 1, range: 220)
+    rifle: Sound
+
+    @id(9113104176, volume: 0.7, range: 40)
+    magazine: Sound
+}
+
+pub asset struct Steel {
+    @id(9120972444, volume: 0.6, range: 50)
+    swish: Sound
+
+    @id(9116653976, volume: 0.9, range: 90)
+    hit: Sound
+
+    @id(9119072660, volume: 1, range: 90)
+    clang: Sound
+
+    @id(9116673678, volume: 1, range: 140)
+    wreck: Sound
+}

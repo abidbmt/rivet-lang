@@ -1,0 +1,290 @@
+-- Workers: gathering, carrying home, building and farming.
+
+use numbers.{FINE, SIZE, cell_x, cell_z, mid_x, mid_z, facing}
+use rules.{Res, Build, WORK_DONE}
+use map.{res_of, GRASS}
+use state.{Match, Unit, Building, Task, STILL, WORK}
+use paths.{building_goal}
+use units.{go, stop}
+use halls.{finish, raze}
+
+-- Whether a unit stands next to a cell.
+fn beside_cell(unit: Unit, cell: int) -> bool {
+    let low_x = cell_x(cell) * FINE
+    let low_z = cell_z(cell) * FINE
+    let dx = math.max(math.max(low_x - unit.x, 0), unit.x - low_x - FINE)
+    let dz = math.max(math.max(low_z - unit.z, 0), unit.z - low_z - FINE)
+    math.max(dx, dz) <= unit.kind.radius() + FINE // 4
+}
+
+fn beside_building(unit: Unit, building: Building) -> bool {
+    building.edge_from(unit.x, unit.z) <= unit.kind.radius() + FINE // 4
+}
+
+-- The nearest cell of a resource within `cells` of a point, nearest the point first.
+pub fn nearest_res(m: Match, res: Res, x: int, z: int, cells: int) -> int? {
+    let cx = x // FINE
+    let cz = z // FINE
+    var best = -1
+    var best_far = 0
+
+    for nz in math.max(cz - cells, 0)..math.min(cz + cells, SIZE - 1) {
+        for nx in math.max(cx - cells, 0)..math.min(cx + cells, SIZE - 1) {
+            let cell = nz * SIZE + nx
+
+            if res_of(m.ground.land_at(cell)) != res {
+                continue
+            }
+
+            -- A cell walled in on every side can't be reached.
+            if not (m.ground.open(nx - 1, nz) or m.ground.open(nx + 1, nz) or m.ground.open(nx, nz - 1) or m.ground.open(nx, nz + 1)) {
+                continue
+            }
+
+            let far = (nx - cx) * (nx - cx) + (nz - cz) * (nz - cz)
+
+            if best < 0 or far < best_far {
+                best = cell
+                best_far = far
+            }
+        }
+    }
+
+    if best < 0 { nil } else { best }
+}
+
+-- The nearest finished building of the unit's side that takes what it carries.
+fn drop_off(m: Match, unit: Unit) -> Building? {
+    var best: Building? = nil
+    var best_far = 0
+
+    for building in m.buildings {
+        if building.side != unit.side or not building.done or not building.kind.takes(unit.carry_res) {
+            continue
+        }
+
+        let far = building.edge_from(unit.x, unit.z)
+
+        if best == nil or far < best_far {
+            best = building
+            best_far = far
+        }
+    }
+
+    best
+}
+
+-- Walks what the unit carries to the nearest building that takes it: whether it is handed in.
+fn deliver(m: Match, unit: Unit) -> bool {
+    let found = drop_off(m, unit)
+
+    if found == nil {
+        stop(unit)
+        return false
+    }
+
+    let home = found!
+
+    if not beside_building(unit, home) {
+        go(m, unit, home.mid_x(), home.mid_z(), building_goal(home.number))
+        return false
+    }
+
+    let side = m.sides[unit.side]
+    side.stock.add(unit.carry_res, unit.carry)
+    side.score.gathered += unit.carry
+    unit.carry = 0
+    unit.act = STILL
+    true
+}
+
+-- Sends a worker to the nearest cell of a resource near a point, or stops it.
+pub fn gather_near(m: Match, unit: Unit, res: Res, x: int, z: int) {
+    if let cell = nearest_res(m, res, x, z, 10) {
+        unit.task = .Gather(cell)
+        unit.field = cell
+    } else if unit.carry > 0 {
+        unit.task = .Carry(cell: -1)
+    } else {
+        stop(unit)
+    }
+}
+
+pub fn gather(m: Match, unit: Unit, cell: int) {
+    let found = res_of(m.ground.land_at(cell))
+
+    if found == nil {
+        gather_near(m, unit, unit.carry_res, mid_x(cell), mid_z(cell))
+        return
+    }
+
+    let res = found!
+
+    if unit.carry > 0 and unit.carry_res != res {
+        unit.carry = 0
+    }
+
+    if unit.carry >= m.sides[unit.side].learned.carry() {
+        unit.task = .Carry(cell)
+        return
+    }
+
+    if not beside_cell(unit, cell) {
+        go(m, unit, mid_x(cell), mid_z(cell), cell)
+        return
+    }
+
+    unit.face = facing(mid_x(cell) - unit.x, mid_z(cell) - unit.z)
+    unit.act = WORK
+    unit.work += m.sides[unit.side].learned.work()
+
+    if unit.work < WORK_DONE {
+        return
+    }
+
+    unit.work -= WORK_DONE
+    unit.carry_res = res
+    unit.carry += m.ground.take(cell, 1)
+
+    if m.ground.land_at(cell) == GRASS {
+        m.cleared.push(cell)
+    }
+}
+
+pub fn carry(m: Match, unit: Unit, cell: int) {
+    if not deliver(m, unit) {
+        return
+    }
+
+    if cell < 0 {
+        stop(unit)
+    } else {
+        unit.task = .Gather(cell)
+        unit.field = cell
+    }
+}
+
+pub fn build(m: Match, unit: Unit, number: int) {
+    let found = m.building(number)
+
+    if found == nil {
+        stop(unit)
+        return
+    }
+
+    let building = found!
+
+    if building.done {
+        after_built(m, unit, building)
+        return
+    }
+
+    if not beside_building(unit, building) {
+        go(m, unit, building.mid_x(), building.mid_z(), building_goal(number))
+        return
+    }
+
+    unit.face = facing(building.mid_x() - unit.x, building.mid_z() - unit.z)
+    unit.act = WORK
+    let steps = building.kind.build_steps()
+    let health = building.kind.health()
+    building.built += 1
+    building.hp = math.min(health, building.hp + health * building.built // steps - health * (building.built - 1) // steps)
+
+    if building.built >= steps {
+        finish(m, building)
+        after_built(m, unit, building)
+    }
+}
+
+-- What a worker does once it has built something: work the farm, or gather beside the camp.
+fn after_built(m: Match, unit: Unit, building: Building) {
+    match building.kind {
+        Farm => {
+            unit.task = .Farm(building.number)
+            unit.field = building_goal(building.number)
+        }
+        LumberCamp => gather_near(m, unit, .Wood, building.mid_x(), building.mid_z())
+        Mill => gather_near(m, unit, .Food, building.mid_x(), building.mid_z())
+        MiningCamp => {
+            let x = building.mid_x()
+            let z = building.mid_z()
+            let gold = nearest_res(m, .Gold, x, z, 10)
+            let stone = nearest_res(m, .Stone, x, z, 10)
+
+            if gold != nil {
+                gather_near(m, unit, .Gold, x, z)
+            } else if stone != nil {
+                gather_near(m, unit, .Stone, x, z)
+            } else {
+                stop(unit)
+            }
+        }
+        _ => stop(unit)
+    }
+}
+
+pub fn farm(m: Match, unit: Unit, number: int) {
+    let found = m.building(number)
+
+    if found == nil {
+        if unit.carry > 0 {
+            unit.task = .Carry(cell: -1)
+        } else {
+            stop(unit)
+        }
+
+        return
+    }
+
+    let building = found!
+
+    if not building.done {
+        unit.task = .Build(number)
+        return
+    }
+
+    if unit.carry > 0 and unit.carry_res != .Food {
+        unit.carry = 0
+    }
+
+    if unit.carry >= m.sides[unit.side].learned.carry() {
+        unit.task = .Haul(number)
+        return
+    }
+
+    if not beside_building(unit, building) {
+        go(m, unit, building.mid_x(), building.mid_z(), building_goal(number))
+        return
+    }
+
+    unit.act = WORK
+    unit.work += m.sides[unit.side].learned.work() * 4 // 5
+
+    if unit.work < WORK_DONE {
+        return
+    }
+
+    unit.work -= WORK_DONE
+    unit.carry_res = .Food
+    unit.carry += 1
+    building.food -= 1
+
+    if building.food <= 0 {
+        raze(m, building, building.side)
+        unit.task = .Haul(number)
+    }
+}
+
+pub fn haul(m: Match, unit: Unit, number: int) {
+    if not deliver(m, unit) {
+        return
+    }
+
+    if m.building(number) != nil {
+        unit.task = .Farm(number)
+        unit.field = building_goal(number)
+    } else {
+        stop(unit)
+    }
+}

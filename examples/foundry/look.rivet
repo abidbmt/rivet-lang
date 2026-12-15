@@ -1,0 +1,150 @@
+use rules.{Kind, Foe, HEAD_HIGH}
+
+pub let SOOT = Color3.fromRGB(38, 34, 32)
+pub let IRON = Color3.fromRGB(78, 76, 80)
+pub let RUST = Color3.fromRGB(132, 72, 44)
+pub let STEEL = Color3.fromRGB(176, 182, 190)
+pub let BRASS = Color3.fromRGB(196, 150, 64)
+pub let EMBER = Color3.fromRGB(255, 120, 40)
+pub let WOOD = Color3.fromRGB(110, 74, 44)
+pub let LEATHER = Color3.fromRGB(70, 44, 30)
+pub let SKIN = Color3.fromRGB(226, 186, 150)
+pub let GHOST = Color3.fromRGB(150, 210, 255)
+pub let PANEL = Color3.fromRGB(18, 20, 24)
+pub let LIGHT = Color3.fromRGB(236, 232, 224)
+pub let HURT = Color3.fromRGB(230, 70, 60)
+pub let GOOD = Color3.fromRGB(120, 220, 120)
+
+-- A piece of something held: no collisions, no touches and no rays, so it never stops a hand or a shot.
+fn piece(model: Model, name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material) -> Part {
+    Part(
+        Name: name,
+        Size: size,
+        CFrame: at,
+        Color: color,
+        Material: material,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        Parent: model,
+    )
+}
+
+fn ball(model: Model, name: string, size: number, at: Vector3, color: Color3, material: Enum.Material) -> Part {
+    let part = piece(model, name, Vector3(size, size, size), CFrame(at), color, material)
+    part.Shape = .Ball
+    part
+}
+
+-- What a kind looks like, built at its grip, pointing along -Z, as the hand holds it.
+pub fn item_model(kind: Kind) -> Model {
+    let model = Model(Name: kind.name())
+    let grip = piece(model, "Grip", Vector3(0.3, 0.3, 0.3), CFrame(0, 0, 0), LEATHER, .Fabric)
+    grip.Transparency = 1
+    model.PrimaryPart = grip
+
+    match kind {
+        Sword => {
+            piece(model, "Handle", Vector3(0.28, 0.28, 0.9), CFrame(0, 0, 0.05), LEATHER, .Fabric)
+            piece(model, "Guard", Vector3(1.2, 0.2, 0.25), CFrame(0, 0, -0.45), BRASS, .Metal)
+            piece(model, "Blade", Vector3(0.12, 0.45, 3.4), CFrame(0, 0, -2.15), STEEL, .Metal)
+            ball(model, "Pommel", 0.35, Vector3(0, 0, 0.6), BRASS, .Metal)
+        }
+        Axe => {
+            piece(model, "Handle", Vector3(0.25, 0.25, 3.3), CFrame(0, 0, -1.1), WOOD, .Wood)
+            piece(model, "Head", Vector3(0.2, 1.3, 0.9), CFrame(0, 0.45, -2.6), STEEL, .Metal)
+            piece(model, "Back", Vector3(0.3, 0.4, 0.5), CFrame(0, -0.25, -2.6), IRON, .Metal)
+        }
+        Mace => {
+            piece(model, "Handle", Vector3(0.26, 0.26, 2.6), CFrame(0, 0, -0.8), WOOD, .Wood)
+            ball(model, "Head", 1.15, Vector3(0, 0, -2.7), IRON, .Metal)
+            piece(model, "Spikes", Vector3(1.5, 0.3, 0.3), CFrame(0, 0, -2.7), STEEL, .Metal)
+            piece(model, "Spikes2", Vector3(0.3, 1.5, 0.3), CFrame(0, 0, -2.7), STEEL, .Metal)
+        }
+        Pistol => {
+            piece(model, "Handle", Vector3(0.28, 0.75, 0.38), CFrame(0, -0.2, 0.05) * CFrame.Angles(math.rad(-12), 0, 0), IRON, .Metal)
+            piece(model, "Slide", Vector3(0.3, 0.32, 1.3), CFrame(0, 0.3, -0.35), STEEL, .Metal)
+            piece(model, "Sight", Vector3(0.08, 0.1, 0.08), CFrame(0, 0.5, -0.9), EMBER, .Neon)
+        }
+        Rifle => {
+            piece(model, "Stock", Vector3(0.3, 0.6, 1.1), CFrame(0, -0.05, 0.75), WOOD, .Wood)
+            piece(model, "Handle", Vector3(0.26, 0.6, 0.3), CFrame(0, -0.3, 0.05), IRON, .Metal)
+            piece(model, "Body", Vector3(0.32, 0.45, 2), CFrame(0, 0.15, -0.8), IRON, .Metal)
+            piece(model, "Barrel", Vector3(0.14, 0.14, 1.4), CFrame(0, 0.2, -2.3), STEEL, .Metal)
+            piece(model, "Foregrip", Vector3(0.26, 0.5, 0.4), CFrame(0, -0.25, -1.7), WOOD, .Wood)
+            piece(model, "Sight", Vector3(0.08, 0.12, 0.08), CFrame(0, 0.46, -2.8), EMBER, .Neon)
+        }
+        PistolMag | RifleMag => {
+            let tall = if kind == .RifleMag { 0.9 } else { 0.65 }
+            piece(model, "Body", Vector3(0.24, tall, 0.32), CFrame(0, 0, 0), IRON, .Metal)
+            piece(model, "Rounds", Vector3(0.16, 0.08, 0.24), CFrame(0, tall / 2, 0), BRASS, .Metal)
+        }
+        Scrap => {
+            piece(model, "Plate", Vector3(1.2, 0.8, 1.6), CFrame(0, 0, 0), RUST, .CorrodedMetal)
+        }
+    }
+
+    model
+}
+
+-- An automaton of each kind, built with its feet at the origin, facing -Z. Its parts stop shots
+-- and blows, and its root, an invisible part at its feet, is where it is.
+pub fn foe_model(foe: Foe) -> Model {
+    let model = Model(Name: "{foe}")
+
+    let color = match foe {
+        Brawler => RUST
+        Bearer => IRON
+        Gunner => BRASS
+    }
+
+    let root = Part(
+        Name: "Root",
+        Size: Vector3(1, 1, 1),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: model,
+    )
+
+    model.PrimaryPart = root
+
+    let solid = |name: string, size: Vector3, at: CFrame, c: Color3, material: Enum.Material| {
+        Part(
+            Name: name,
+            Size: size,
+            CFrame: at,
+            Color: c,
+            Material: material,
+            Anchored: true,
+            CanCollide: false,
+            CanTouch: false,
+            Parent: model,
+        )
+    }
+
+    solid("LeftLeg", Vector3(0.7, 1.4, 0.7), CFrame(-0.6, 0.7, 0), IRON, .Metal)
+    solid("RightLeg", Vector3(0.7, 1.4, 0.7), CFrame(0.6, 0.7, 0), IRON, .Metal)
+    solid("Body", Vector3(2.4, 2.8, 1.4), CFrame(0, 2.8, 0), color, .CorrodedMetal)
+    solid("Head", Vector3(1.3, 1.2, 1.2), CFrame(0, HEAD_HIGH, 0), color, .Metal)
+    solid("Eye", Vector3(0.8, 0.25, 0.1), CFrame(0, HEAD_HIGH + 0.1, -0.6), EMBER, .Neon)
+    solid("Arm", Vector3(0.6, 0.6, 2.4), CFrame(1.6, 3.2, -0.9), IRON, .Metal)
+
+    match foe {
+        Brawler => {
+            solid("Fist", Vector3(0.9, 0.9, 0.9), CFrame(1.6, 3.2, -2.2), STEEL, .Metal)
+        }
+        Bearer => {
+            solid("Shield", Vector3(2.6, 3.2, 0.3), CFrame(-0.2, 2.8, -1.2), STEEL, .DiamondPlate)
+        }
+        Gunner => {
+            solid("Gun", Vector3(0.4, 0.4, 1.4), CFrame(1.6, 3.4, -2.6), PANEL, .Metal)
+            solid("Muzzle", Vector3(0.3, 0.3, 0.1), CFrame(1.6, 3.4, -3.35), EMBER, .Neon)
+        }
+    }
+
+    model
+}
