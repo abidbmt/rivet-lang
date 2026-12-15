@@ -68,7 +68,7 @@ main.rivet: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, H
 In Luau, `Monsters.hearts` is `nil`, and the heart's colour stops the script when it is first drawn.
 
 ## slip: A function another file uses, made private
-hero.rivet: `pub fn powers()` → `fn powers()`
+hero.rivet: `pub fn level(` → `fn level(`
 
 In Luau, a local function left out of the module's table reads `nil` in the screen's script, and the shop stops when it opens.
 

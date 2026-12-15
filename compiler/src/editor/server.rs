@@ -534,7 +534,16 @@ impl Server {
                 "contents",
                 obj![
                     ("kind", "markdown"),
-                    ("value", format!("```rivet\n{}\n```", a.describe(&meaning))),
+                    ("value", {
+                        let code = format!("```rivet\n{}\n```", a.describe(&meaning));
+                        match &meaning {
+                            Meaning::Own(sym) => match a.doc(*sym) {
+                                Some(doc) => format!("{code}\n\n{doc}"),
+                                None => code,
+                            },
+                            Meaning::Roblox(..) => code,
+                        }
+                    }),
                 ]
             ),
             ("range", range_in(a, span)),
@@ -1176,12 +1185,17 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         message.push_str(h);
     }
     let Some(lint) = d.lint else {
-        return obj![
+        // An error, with its code (`rivet explain <code>`) where it has one.
+        let mut e = obj![
             ("range", span_range(text, span)),
             ("severity", 1u32),
             ("source", "rivet"),
             ("message", message),
         ];
+        if let (Some(code), Json::Obj(fields)) = (d.code(), &mut e) {
+            fields.push(("code".to_string(), Json::from(code)));
+        }
+        return e;
     };
     // A warning, named by its lint; code that does nothing is shown faded
     // (the tag Unnecessary), as editors show unused code.

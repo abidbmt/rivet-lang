@@ -1,19 +1,19 @@
-coverage: 91 of 152 lines ran
-  rules.rivet:15-17       match self {
-  rules.rivet:29-33       match self {
-  rules.rivet:47-51       match self {
-  rules.rivet:58-60       Scatter => 60
-  rules.rivet:72-76       match self {
-  rules.rivet:81-85       match self {
-  rules.rivet:91-95       match self {
-  rules.rivet:102-104     Shield => 80
-  rules.rivet:129         [.Blaster, .Scatter, .Lance, .Mortar]
-  rules.rivet:133         [.Dash, .Shield, .Mend, .Turret]
+coverage: 92 of 149 lines ran
+  rules.rivet:31-35       match self {
+  rules.rivet:42-44       Scatter => 60
+  rules.rivet:49          [.Blaster, .Scatter, .Lance, .Mortar]
+  rules.rivet:60-64       match self {
+  rules.rivet:70-74       match self {
+  rules.rivet:81-83       Shield => 80
+  rules.rivet:88          [.Dash, .Shield, .Mend, .Turret]
   look.rivet:27-31        match weapon {
   arena.rivet:63          if side == .Red { -BASE_X } else { BASE_X }
   arena.rivet:67          Vector3(base_x(side) * 0.88, 4, 0)
   combat.rivet:147-148    red_kills = 0
   rivet/round.rivet:2-10  var left = seconds
   shots.rivet:71          if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
-  shots.rivet:75          if shot.turret { "Turret" } else { shot.weapon.name() }
+  shots.rivet:75          if shot.turret { "Turret" } else { "{shot.weapon}" }
   round.rivet:147-159     var best = ""
+  rivet/time.rivet:4-12   if places > 0 {
+  rivet/time.rivet:22-23  let scale = 10 ^ places
+  rivet/time.rivet:28     clock(Moment.now() - start, places: places)

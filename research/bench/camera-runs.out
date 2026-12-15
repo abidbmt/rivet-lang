@@ -1,0 +1,720 @@
+server | nothing | a fixed loop | 82.96 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 10.64 us
+time | nothing | setup, once | 9 us
+server | nothing | a fixed loop | 57.54 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 10.14 us
+time | nothing | setup, once | 11 us
+server | nothing | a fixed loop | 48.84 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 8.04 us
+time | nothing | setup, once | 5 us
+server | nothing | a fixed loop | 62.66 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 13.34 us
+time | nothing | setup, once | 7 us
+server | nothing | a fixed loop | 56.34 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 9.95 us
+time | nothing | setup, once | 12 us
+server | nothing | a fixed loop | 85.64 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 10.90 us
+time | nothing | setup, once | 11 us
+server | nothing | a fixed loop | 47.57 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 9.58 us
+time | nothing | setup, once | 14 us
+server | nothing | a fixed loop | 58.88 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 10.17 us
+time | nothing | setup, once | 8 us
+server | nothing | a fixed loop | 61.12 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 7.91 us
+time | nothing | setup, once | 4 us
+server | nothing | a fixed loop | 61.27 us
+probe | nothing | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | nothing | a character | 19 parts and scripts, Animate: true
+probe | nothing | a character's joints | 15 AnimationConstraint
+probe | nothing | the camera | Custom, 52.1 studs from the head, the head 4.90 studs right of the middle, mouse Default
+probe | nothing | the camera after | Custom, 32.1 studs from the head, the head 22.72 studs right of the middle, mouse Default
+time | nothing | a frame | 9.54 us
+time | nothing | setup, once | 6 us
+server | Roblox's camera | a fixed loop | 71.67 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 57.41 us
+time | Roblox's camera | setup, once | 1910 us
+server | Roblox's camera | a fixed loop | 59.80 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 58.95 us
+time | Roblox's camera | setup, once | 1577 us
+server | Roblox's camera | a fixed loop | 63.26 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 45.13 us
+time | Roblox's camera | setup, once | 1345 us
+server | Roblox's camera | a fixed loop | 50.90 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 47.16 us
+time | Roblox's camera | setup, once | 1385 us
+server | Roblox's camera | a fixed loop | 65.40 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 53.78 us
+time | Roblox's camera | setup, once | 1415 us
+server | Roblox's camera | a fixed loop | 83.24 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 43.43 us
+time | Roblox's camera | setup, once | 1722 us
+server | Roblox's camera | a fixed loop | 60.24 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 35.63 us
+time | Roblox's camera | setup, once | 1242 us
+server | Roblox's camera | a fixed loop | 54.62 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 39.45 us
+time | Roblox's camera | setup, once | 1215 us
+server | Roblox's camera | a fixed loop | 55.78 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 45.67 us
+time | Roblox's camera | setup, once | 1484 us
+server | Roblox's camera | a fixed loop | 59.37 us
+probe | Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | Roblox's camera | a frame | 42.29 us
+time | Roblox's camera | setup, once | 1811 us
+server | Roblox's camera, shift lock | a fixed loop | 68.08 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 57.20 us
+time | Roblox's camera, shift lock | setup, once | 2210 us
+server | Roblox's camera, shift lock | a fixed loop | 75.96 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 52.28 us
+time | Roblox's camera, shift lock | setup, once | 2451 us
+server | Roblox's camera, shift lock | a fixed loop | 64.15 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 48.82 us
+time | Roblox's camera, shift lock | setup, once | 1809 us
+server | Roblox's camera, shift lock | a fixed loop | 67.98 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 48.12 us
+time | Roblox's camera, shift lock | setup, once | 2263 us
+server | Roblox's camera, shift lock | a fixed loop | 46.13 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 45.00 us
+time | Roblox's camera, shift lock | setup, once | 1696 us
+server | Roblox's camera, shift lock | a fixed loop | 65.15 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 47.93 us
+time | Roblox's camera, shift lock | setup, once | 1662 us
+server | Roblox's camera, shift lock | a fixed loop | 65.23 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 50.34 us
+time | Roblox's camera, shift lock | setup, once | 1828 us
+server | Roblox's camera, shift lock | a fixed loop | 53.46 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 41.89 us
+time | Roblox's camera, shift lock | setup, once | 1566 us
+server | Roblox's camera, shift lock | a fixed loop | 56.25 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 42.43 us
+time | Roblox's camera, shift lock | setup, once | 1676 us
+server | Roblox's camera, shift lock | a fixed loop | 71.39 us
+probe | Roblox's camera, shift lock | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, shift lock | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, shift lock | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, shift lock | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, shift lock | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | Roblox's camera, shift lock | a frame | 42.58 us
+time | Roblox's camera, shift lock | setup, once | 1812 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 52.00 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 38.94 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1054 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 59.56 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 59.43 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1519 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 50.83 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 39.42 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1082 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 57.02 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 54.57 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1243 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 58.62 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 58.73 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1355 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 60.23 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 49.55 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1255 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 56.98 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 56.70 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1261 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 52.30 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 48.24 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1379 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 51.70 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 40.14 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1115 us
+server | by hand, shift lock on Roblox's camera | a fixed loop | 59.84 us
+probe | by hand, shift lock on Roblox's camera | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | by hand, shift lock on Roblox's camera | a character | 19 parts and scripts, Animate: true
+probe | by hand, shift lock on Roblox's camera | a character's joints | 15 AnimationConstraint
+probe | by hand, shift lock on Roblox's camera | the camera | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+probe | by hand, shift lock on Roblox's camera | the camera after | Custom, 12.5 studs from the head, the head 1.75 studs left of the middle, mouse LockCenter
+time | by hand, shift lock on Roblox's camera | a frame | 57.93 us
+time | by hand, shift lock on Roblox's camera | setup, once | 1497 us
+server | ShiftUnlocked | a fixed loop | 65.95 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 46.30 us
+time | ShiftUnlocked | setup, once | 1124 us
+server | ShiftUnlocked | a fixed loop | 62.57 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 65.64 us
+time | ShiftUnlocked | setup, once | 1965 us
+server | ShiftUnlocked | a fixed loop | 73.77 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 69.72 us
+time | ShiftUnlocked | setup, once | 1698 us
+server | ShiftUnlocked | a fixed loop | 80.87 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 78.08 us
+time | ShiftUnlocked | setup, once | 2259 us
+server | ShiftUnlocked | a fixed loop | 59.28 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 69.86 us
+time | ShiftUnlocked | setup, once | 1742 us
+server | ShiftUnlocked | a fixed loop | 79.26 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 68.30 us
+time | ShiftUnlocked | setup, once | 1575 us
+server | ShiftUnlocked | a fixed loop | 55.60 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 62.28 us
+time | ShiftUnlocked | setup, once | 1753 us
+server | ShiftUnlocked | a fixed loop | 62.15 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 70.25 us
+time | ShiftUnlocked | setup, once | 1602 us
+server | ShiftUnlocked | a fixed loop | 57.31 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 61.64 us
+time | ShiftUnlocked | setup, once | 1550 us
+server | ShiftUnlocked | a fixed loop | 63.60 us
+probe | ShiftUnlocked | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | ShiftUnlocked | a character | 19 parts and scripts, Animate: true
+probe | ShiftUnlocked | a character's joints | 15 AnimationConstraint
+probe | ShiftUnlocked | the camera | Scriptable, 2.9 studs from the head, the head 1.93 studs right of the middle, mouse LockCenter
+probe | ShiftUnlocked | the camera after | Scriptable, 13.8 studs from the head, the head 1.71 studs right of the middle, mouse LockCenter
+time | ShiftUnlocked | a frame | 62.91 us
+time | ShiftUnlocked | setup, once | 1862 us
+server | cmove | a fixed loop | 83.99 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 26.90 us
+time | cmove | setup, once | 1518 us
+server | cmove | a fixed loop | 58.28 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 23.72 us
+time | cmove | setup, once | 2153 us
+server | cmove | a fixed loop | 83.08 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 25.94 us
+time | cmove | setup, once | 1769 us
+server | cmove | a fixed loop | 77.57 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 24.15 us
+time | cmove | setup, once | 1908 us
+server | cmove | a fixed loop | 56.08 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 22.79 us
+time | cmove | setup, once | 1566 us
+server | cmove | a fixed loop | 77.85 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.02 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 21.32 us
+time | cmove | setup, once | 1448 us
+server | cmove | a fixed loop | 48.32 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 24.81 us
+time | cmove | setup, once | 1870 us
+server | cmove | a fixed loop | 72.00 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 22.10 us
+time | cmove | setup, once | 1481 us
+server | cmove | a fixed loop | 59.27 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.04 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 24.28 us
+time | cmove | setup, once | 1582 us
+server | cmove | a fixed loop | 54.54 us
+probe | cmove | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | cmove | a character | 19 parts and scripts, Animate: true
+probe | cmove | a character's joints | 15 AnimationConstraint
+probe | cmove | the camera | Scriptable, 17.7 studs from the head, the head 0.02 studs left of the middle, mouse Default
+probe | cmove | the camera after | Scriptable, 16.8 studs from the head, the head 4.07 studs right of the middle, mouse Default
+time | cmove | a frame | 23.20 us
+time | cmove | setup, once | 1465 us
+server | Roblox's camera, first person | a fixed loop | 64.76 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 31.13 us
+time | Roblox's camera, first person | setup, once | 1309 us
+server | Roblox's camera, first person | a fixed loop | 68.14 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 41.12 us
+time | Roblox's camera, first person | setup, once | 1718 us
+server | Roblox's camera, first person | a fixed loop | 67.44 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 33.87 us
+time | Roblox's camera, first person | setup, once | 1713 us
+server | Roblox's camera, first person | a fixed loop | 52.68 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 34.09 us
+time | Roblox's camera, first person | setup, once | 1891 us
+server | Roblox's camera, first person | a fixed loop | 56.76 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 24.47 us
+time | Roblox's camera, first person | setup, once | 1029 us
+server | Roblox's camera, first person | a fixed loop | 58.16 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 29.60 us
+time | Roblox's camera, first person | setup, once | 1325 us
+server | Roblox's camera, first person | a fixed loop | 58.84 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 32.80 us
+time | Roblox's camera, first person | setup, once | 1162 us
+server | Roblox's camera, first person | a fixed loop | 50.04 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 25.63 us
+time | Roblox's camera, first person | setup, once | 1020 us
+server | Roblox's camera, first person | a fixed loop | 65.08 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 30.14 us
+time | Roblox's camera, first person | setup, once | 1258 us
+server | Roblox's camera, first person | a fixed loop | 76.56 us
+probe | Roblox's camera, first person | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Roblox's camera, first person | a character | 19 parts and scripts, Animate: true
+probe | Roblox's camera, first person | a character's joints | 15 AnimationConstraint
+probe | Roblox's camera, first person | the camera | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+probe | Roblox's camera, first person | the camera after | Custom, 0.5 studs from the head, the head 0.00 studs left of the middle, mouse LockCenter
+time | Roblox's camera, first person | a frame | 32.16 us
+time | Roblox's camera, first person | setup, once | 1215 us
+server | camera-shaker | a fixed loop | 62.30 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.4 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.00 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 57.83 us
+time | camera-shaker | setup, once | 1528 us
+server | camera-shaker | a fixed loop | 80.50 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.00 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.05 studs right of the middle, mouse Default
+time | camera-shaker | a frame | 61.55 us
+time | camera-shaker | setup, once | 1899 us
+server | camera-shaker | a fixed loop | 63.76 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.01 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.04 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 52.29 us
+time | camera-shaker | setup, once | 1509 us
+server | camera-shaker | a fixed loop | 59.01 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.01 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.01 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 52.77 us
+time | camera-shaker | setup, once | 1867 us
+server | camera-shaker | a fixed loop | 81.67 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.4 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.02 studs right of the middle, mouse Default
+time | camera-shaker | a frame | 51.94 us
+time | camera-shaker | setup, once | 1845 us
+server | camera-shaker | a fixed loop | 61.27 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.01 studs right of the middle, mouse Default
+time | camera-shaker | a frame | 49.07 us
+time | camera-shaker | setup, once | 1595 us
+server | camera-shaker | a fixed loop | 47.11 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.02 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 46.69 us
+time | camera-shaker | setup, once | 1853 us
+server | camera-shaker | a fixed loop | 60.30 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.03 studs left of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.01 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 51.87 us
+time | camera-shaker | setup, once | 1393 us
+server | camera-shaker | a fixed loop | 49.92 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.01 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+time | camera-shaker | a frame | 38.63 us
+time | camera-shaker | setup, once | 1036 us
+server | camera-shaker | a fixed loop | 50.89 us
+probe | camera-shaker | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | camera-shaker | a character | 19 parts and scripts, Animate: true
+probe | camera-shaker | a character's joints | 15 AnimationConstraint
+probe | camera-shaker | the camera | Custom, 12.5 studs from the head, the head 0.00 studs right of the middle, mouse Default
+probe | camera-shaker | the camera after | Custom, 12.4 studs from the head, the head 0.04 studs left of the middle, mouse Default
+time | camera-shaker | a frame | 36.30 us
+time | camera-shaker | setup, once | 1057 us
+server | Nevermore camera stack | a fixed loop | 68.05 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 90.32 us
+time | Nevermore camera stack | setup, once | 10505 us
+server | Nevermore camera stack | a fixed loop | 96.52 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 93.28 us
+time | Nevermore camera stack | setup, once | 9885 us
+server | Nevermore camera stack | a fixed loop | 55.13 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 79.55 us
+time | Nevermore camera stack | setup, once | 8178 us
+server | Nevermore camera stack | a fixed loop | 60.17 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 58.71 us
+time | Nevermore camera stack | setup, once | 6589 us
+server | Nevermore camera stack | a fixed loop | 72.51 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 81.52 us
+time | Nevermore camera stack | setup, once | 8538 us
+server | Nevermore camera stack | a fixed loop | 61.27 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 68.24 us
+time | Nevermore camera stack | setup, once | 7744 us
+server | Nevermore camera stack | a fixed loop | 63.98 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 76.03 us
+time | Nevermore camera stack | setup, once | 7971 us
+server | Nevermore camera stack | a fixed loop | 60.21 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 77.24 us
+time | Nevermore camera stack | setup, once | 7878 us
+server | Nevermore camera stack | a fixed loop | 61.87 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 72.08 us
+time | Nevermore camera stack | setup, once | 7508 us
+server | Nevermore camera stack | a fixed loop | 66.85 us
+probe | Nevermore camera stack | the place's StarterPlayer | CameraMode Classic, EnableMouseLockOption true, zoom 0.5 to 128
+probe | Nevermore camera stack | a character | 19 parts and scripts, Animate: true
+probe | Nevermore camera stack | a character's joints | 15 AnimationConstraint
+probe | Nevermore camera stack | the camera | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+probe | Nevermore camera stack | the camera after | Custom, 12.6 studs from the head, the head 1.75 studs left of the middle, mouse Default
+time | Nevermore camera stack | a frame | 72.24 us
+time | Nevermore camera stack | setup, once | 7976 us

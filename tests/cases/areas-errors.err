@@ -1,10 +1,10 @@
-areas-errors.rivet:4:8: error: Model has no `entered`
+areas-errors.rivet:4:8: error[no-member]: Model has no `entered`
   4 | on box.entered |player| {
     |        ^^^^^^^
    help: a part holds players: `entered` and `players` are a `BasePart`'s
-areas-errors.rivet:8:31: error: this event gives 2 values
+areas-errors.rivet:8:31: error[event]: this event gives 2 values
   8 | on pad.entered |player, stay, more| {
     |                               ^^^^
-areas-errors.rivet:12:5: error: `players` can be read but not set
+areas-errors.rivet:12:5: error[read-only]: `players` can be read but not set
   12 | pad.players = []
      |     ^^^^^^^

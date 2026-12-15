@@ -1,4 +1,4 @@
-moment-screen-errors.rivet:6:9: error: this block reads the clock, so it would be made again every frame
+moment-screen-errors.rivet:6:9: error[screen]: this block reads the clock, so it would be made again every frame
   6 |         if Moment.now() > started + 5 {
     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: read the clock in a property, which is set again every frame: `Visible: Moment.now() < ends`

@@ -47,6 +47,33 @@ if [ ! -d "$REPOS/wally/jecs@0.11.0" ]; then
   curl -sf "https://api.wally.run/v1/package-contents/ukendio/jecs/0.11.0" -H "Wally-Version: 0.3.2" -o "$REPOS/wally/jecs@0.11.0.zip"
   python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$REPOS/wally/jecs@0.11.0.zip" "$REPOS/wally/jecs@0.11.0"
 fi
+# @quentystudios/t 3.0.0, Quenty's copy of t, which Nevermore's player-mock (camera) requires as
+# ^3.0.0: ISC, the newest.
+if [ ! -d "$REPOS/npm/quentystudios-t" ]; then
+  mkdir -p "$REPOS/npm/quentystudios-t"
+  curl -sf "https://registry.npmjs.org/@quentystudios/t/-/t-3.0.0.tgz" -o "$REPOS/npm/quentystudios-t.tgz"
+  tar xzf "$REPOS/npm/quentystudios-t.tgz" -C "$REPOS/npm/quentystudios-t"
+fi
+# smartraycast 2.1.1, which ShiftUnlocked (camera) requires beside it: yiannis123git/smartraycast
+# on Wally, MIT, the newest matching its ^2.1.0; it has no repository in the collection.
+if [ ! -d "$REPOS/wally/smartraycast" ]; then
+  mkdir -p "$REPOS/wally/smartraycast"
+  curl -sf "https://api.wally.run/v1/package-contents/yiannis123git/smartraycast/2.1.1" -H "Wally-Version: 0.3.2" -o "$REPOS/wally/smartraycast.zip"
+  python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$REPOS/wally/smartraycast.zip" "$REPOS/wally/smartraycast"
+fi
+# Cellar 0.1.0, which Echo (moves) requires beside it: fadeluc-123/cellar on Wally, Apache-2.0,
+# the one version there; it has no repository in the collection.
+if [ ! -d "$REPOS/wally/cellar" ]; then
+  mkdir -p "$REPOS/wally/cellar"
+  curl -sf "https://api.wally.run/v1/package-contents/fadeluc-123/cellar/0.1.0" -H "Wally-Version: 0.3.2" -o "$REPOS/wally/cellar.zip"
+  python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$REPOS/wally/cellar.zip" "$REPOS/wally/cellar"
+fi
+# @rbxts/spr 2.1.1 (ISC), Fractality's spr for roblox-ts, which the census lists (moves).
+if [ ! -d "$REPOS/npm/spr" ]; then
+  mkdir -p "$REPOS/npm/spr"
+  curl -sf "https://registry.npmjs.org/@rbxts/spr/-/spr-2.1.1.tgz" -o "$REPOS/npm/spr.tgz"
+  tar xzf "$REPOS/npm/spr.tgz" -C "$REPOS/npm/spr"
+fi
 # iter 0.1.4, the version R-unic's array (tables) pins in its wally.lock, from the clone's commit
 # "Release 0.1.4" (96e9623, MIT); the clone is four commits past it.
 if [ ! -d "$REPOS/chriscerie_iter@0.1.4" ]; then

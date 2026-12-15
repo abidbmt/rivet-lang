@@ -1,11 +1,11 @@
-walk-errors.rivet:13:10: error: `for` walks a struct through its `next`, and `Plain` has no `fn next(self) -> T?`
+walk-errors.rivet:13:10: error[flow]: `for` walks a struct through its `next`, and `Plain` has no `fn next(self) -> T?`
   13 | for n in Plain() {
      |          ^^^^^^^
     help: give it one that gives each value, then nil when there are no more
-walk-errors.rivet:17:10: error: `for` walks a struct through its `next`, and `Wrong` has no `fn next(self) -> T?`
+walk-errors.rivet:17:10: error[flow]: `for` walks a struct through its `next`, and `Wrong` has no `fn next(self) -> T?`
   17 | for n in Wrong() {
      |          ^^^^^^^
     help: give it one that gives each value, then nil when there are no more
-walk-errors.rivet:21:10: error: `for` goes over a range, `1..10`, a list, a map, a set or a struct with `fn next(self) -> T?`, and this is int
+walk-errors.rivet:21:10: error[flow]: `for` goes over a range, `1..10`, a list, a map, a set or a struct with `fn next(self) -> T?`, and this is int
   21 | for n in 5 {
      |          ^
