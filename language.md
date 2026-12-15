@@ -1470,7 +1470,7 @@ client {
 
 ### Assets
 
-An `asset struct` names a game's animations and sounds once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error.
+An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound or an image the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns. An `Image` field is the image's id, a `string`: `Bell.coin`.
 
 `Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
 
@@ -1497,6 +1497,14 @@ asset struct Heavy {
 
     @id(616158929)
     idle: Animation
+}
+
+asset struct Bell {
+    @file("sounds/chime.wav", volume: 0.8)
+    chime: Sound
+
+    @file("images/coin.png")
+    coin: Image
 }
 
 fn swing(body: Character) {
@@ -1554,6 +1562,23 @@ rivet = "0.2.14"
 
 ```
 this game needs Rivet 0.2.14 or newer, and this is Rivet 0.2.9: run `rivet update`
+```
+
+### Built in Studio
+
+A map, a model or anything else built in Studio that the game keeps is a file in `place/`, at the path where it sits. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to it in Studio is written back to its file, and Rivet's Keep button in Studio starts keeping the instance selected. The file is Roblox's own XML, one property a line, so a change reads in a diff.
+
+```text
+place/Workspace/Map.rbxmx          -- workspace.Map
+place/ReplicatedStorage/Tree.rbxmx -- the Tree a game clones
+```
+
+```xml
+<Item class="Part" referent="RBX2">
+  <Properties>
+    <string name="Name">Floor</string>
+    <bool name="Anchored">true</bool>
+    <CoordinateFrame name="CFrame"><X>12</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
 ```
 
 ### Packages

@@ -6,12 +6,15 @@
 It runs `rivet dev` on a copy of tests/cases/kits, given a client and a
 package holding two models and a text file, and takes four builds from it as
 the plugin does: the first; one where main changed; one where a model and the
-text changed and no script did; one with no client. Then one build of
+text changed and no script did; one with no client; one where the Map the
+game keeps in place/ changed on disk. Then one build of
 Beacons, the biggest game. tests/roblox/sync.luau runs the plugin's own code
 (compiler/src/sync/plugin.luau) on a server of the test place, puts each build
 into that server's place as the plugin puts it into Studio's, and checks what
-each kept, changed, replaced and took out, and how long it took. Nothing is
-saved. Exits 1 if a check failed.
+each kept, changed, replaced and took out, and how long it took. The task
+moves the kept Map's Floor, as a person would in Studio, and prints what the
+plugin would send of it; a second `rivet dev` writes that to the Map's file.
+Nothing is saved on Roblox. Exits 1 if a check failed.
 """
 import json
 import os
@@ -30,6 +33,21 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
 SIGNAL = os.path.join("packages", "_Index", "sleitnick_signal@2.0.3")
 CLIENT = '\nclient {\n    print("a client")\n}\n'
+
+
+def kept_map(x):
+    """The Map a game keeps in place/Workspace/Map.rbxmx: a Model holding
+    one Part, Floor, at `x`."""
+    return (
+        '<roblox version="4"><Item class="Model" referent="A"><Properties>'
+        '<string name="Name">Map</string></Properties>'
+        '<Item class="Part" referent="B"><Properties><string name="Name">Floor</string>'
+        '<bool name="Anchored">true</bool>'
+        f'<CoordinateFrame name="CFrame"><X>{x}</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02>'
+        "<R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>"
+        '<Vector3 name="size"><X>16</X><Y>1</Y><Z>16</Z></Vector3>'
+        "</Properties></Item></Item></roblox>"
+    )
 
 
 def part(name, size):
@@ -129,6 +147,10 @@ def main():
     original = open(main_rivet, encoding="utf-8").read()
     write(main_rivet, original + CLIENT)
 
+    map_file = os.path.join(game, "place", "Workspace", "Map.rbxmx")
+    os.makedirs(os.path.dirname(map_file))
+    write(map_file, kept_map(0))
+
     sent = []
     dev = Dev(game, plugins)
 
@@ -159,6 +181,8 @@ def main():
         version = after_save(version, models)
         # no client
         version = after_save(version, lambda: write(main_rivet, 'print("two")\n\n' + original))
+        # the kept Map's file changed on disk: its Floor moved to x = 8
+        version = after_save(version, lambda: write(map_file, kept_map(8)))
     finally:
         dev.stop()
 
@@ -198,8 +222,35 @@ def main():
     )
     print(run.stdout, end="")
     print(run.stderr, end="", file=sys.stderr)
+    failed = run.returncode != 0 or "FAIL" in run.stdout or '"passed"' not in run.stdout
+
+    # What Roblox serialized of the Map after its Floor moved, as the plugin
+    # sends it: `rivet dev` writes it to the Map's file, one line changed.
+    kept = re.search(r"KEPT:([A-Za-z0-9+/=]+)", run.stdout)
+    if kept:
+        before = open(map_file, encoding="utf-8").read()
+        dev = Dev(game, plugins)
+        try:
+            body = json.dumps({"key": "Workspace/Map", "model": kept.group(1), "keep": False}).encode()
+            req = urllib.request.Request(f"http://127.0.0.1:{dev.port}/kept", data=body, method="POST")
+            # The first build must be in before the Map is a kept path.
+            dev.sync(0, 0)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                answer = json.loads(resp.read())
+            dev.wait(r"Studio changed Workspace\.Map: wrote")
+        finally:
+            dev.stop()
+        after = open(map_file, encoding="utf-8").read()
+        print(after)
+        moved = "<X>12</X><Y>0.5</Y><Z>0</Z>" in after
+        print(("ok" if moved else "FAIL") + " Roblox's serialized Map is written to its file, the Floor at x = 12")
+        print(("ok" if answer.get("hash") else "FAIL") + f" rivet dev answers the hash it sends next: {answer}")
+        failed = failed or not moved or not answer.get("hash")
+    else:
+        print("FAIL the task printed no KEPT line")
+        failed = True
     shutil.rmtree(work, ignore_errors=True)
-    if run.returncode != 0 or "FAIL" in run.stdout or '"passed"' not in run.stdout:
+    if failed:
         print("the plugin's check failed")
         return 1
     return 0

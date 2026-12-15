@@ -3164,6 +3164,9 @@ impl Writer<'_> {
         let mut wanted = HashSet::new();
         for &e in used {
             match self.p.expr(e).kind {
+                // An image is its id, written where it is read.
+                TExprKind::AssetTemplate(..)
+                    if matches!(self.p.types.get(self.p.expr(e).ty), Ty::String) => {}
                 TExprKind::AssetTemplate(sid, _)
                 | TExprKind::AssetOf(sid, ..)
                 | TExprKind::Animate(sid, ..)
@@ -3190,7 +3193,7 @@ impl Writer<'_> {
             let name = self.p.structs[d.sid as usize].name.clone();
             self.line(&format!("local asset_{name} = {{"));
             self.indent += 1;
-            for item in &d.items {
+            for item in d.items.iter().filter(|item| !item.image) {
                 let props: Vec<String> = item
                     .props
                     .iter()
@@ -9028,6 +9031,22 @@ impl Writer<'_> {
                     def.name, def.fields[*i as usize].0
                 ))
             }
+            TExprKind::AssetTemplate(sid, i)
+                if matches!(self.p.types.get(self.p.expr(e).ty), Ty::String) =>
+            {
+                let name = &self.p.structs[*sid as usize].fields[*i as usize].0;
+                let id = self
+                    .p
+                    .assets
+                    .iter()
+                    .find(|d| d.sid == *sid)
+                    .and_then(|d| d.items.iter().find(|item| item.name == *name))
+                    .map(|item| item.id.clone())
+                    .unwrap_or_default();
+                let mut text = String::new();
+                string(&mut text, &id);
+                Val::atom(text)
+            }
             TExprKind::AssetTemplate(sid, i) => {
                 let def = &self.p.structs[*sid as usize];
                 Val::atom(format!(
@@ -9457,6 +9476,11 @@ fn interp_text(out: &mut String, s: &str) {
             c => out.push(c),
         }
     }
+}
+
+/// A string as Luau writes it, in double quotes.
+pub fn write_string(out: &mut String, s: &str) {
+    string(out, s)
 }
 
 fn string(out: &mut String, s: &str) {
