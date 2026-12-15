@@ -1,53 +1,6 @@
 {
   "games": [
     {
-      "game": "frontier",
-      "title": "Frontier: a strategy game",
-      "about": "A real-time strategy game for up to eight sides: gather food, wood, gold and stone, build a town, train an army, and break every other side's buildings, against players or the computer. The server runs the match in whole numbers ten times a second, 1,600 units at most, and tells each player only what their side sees.",
-      "beside": [
-        {
-          "title": "What each player is told of the units",
-          "file": "wire.rivet",
-          "line": 103,
-          "note": "Each player hears of the units their side sees: whole the first time, then only what changed, then that one is gone. Rivet packs the three lists for the remote, each field in the bytes its bounds need. By hand, the packing is written out field by field, and the reading on the client must match it byte for byte:",
-          "rivet": "pub fn unit_news(m: Match, number: int, sent: [int: int]) -> UnitNews {\n    let news = UnitNews()\n    let watching = number < 1\n\n    for unit in m.units {\n        if unit.hp <= 0 {\n            continue\n        }\n\n        if not watching and not m.allied(number, unit.side) and not m.sees(number, cell_of(unit.x, unit.z)) {\n            continue\n        }\n\n        let key = unit_key(unit)\n        let was = sent[unit.id]\n\n        if was == key {\n            continue\n        }\n\n        sent[unit.id] = key\n        let move = unit_move(unit)\n\n        if was == nil {\n            news.fresh.push(UnitView(kind: unit.kind, side: math.clamp(unit.side, 0, 8), move: move))\n        } else {\n            news.moved.push(move)\n        }\n    }\n\n    for (id, _) in sent {\n        if let unit = m.unit(id) {\n            if watching or m.allied(number, unit.side) or m.sees(number, cell_of(unit.x, unit.z)) {\n                continue\n            }\n        }\n\n        news.gone.push(id)\n        sent.remove(id)\n    }\n\n    news\n}\n",
-          "server": "@native function rivet_top.unit_news(m: {any}, number: number, sent: {any})\n\tlocal news: {any} = {fresh = {}, moved = {}, gone = {}}\n\tlocal watching: boolean = number < 1\n\tlocal news_fresh: {any} = news.fresh\n\tlocal news_moved: {any} = news.moved\n\n\tfor _, unit in m.units do\n\t\tif Unit_hp[rivet_slot(Unit, unit)] <= 0 then\n\t\t\tcontinue\n\t\tend\n\n\t\tif not watching and not rivet_top.Match_allied(m, number, Unit_side[rivet_slot(Unit, unit)]) and not rivet_top.Match_sees(m, number, rivet_top.cell_of(Unit_x[rivet_slot(Unit, unit)], Unit_z[rivet_slot(Unit, unit)])) then\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal key: number = rivet_top.unit_key(unit)\n\t\tlocal was: number? = sent[Unit_id[rivet_slot(Unit, unit)]]\n\n\t\tif was == key then\n\t\t\tcontinue\n\t\tend\n\n\t\tsent[Unit_id[rivet_slot(Unit, unit)]] = key\n\t\tlocal move: {any} = rivet_top.unit_move(unit)\n\n\t\tif was == nil then\n\t\t\ttable.insert(news_fresh, {kind = Unit_kind[rivet_slot(Unit, unit)], side = math.clamp(Unit_side[rivet_slot(Unit, unit)], 0, 8), move = move})\n\t\telse\n\t\t\ttable.insert(news_moved, move)\n\t\tend\n\tend\n\n\tlocal news_gone: {any} = news.gone\n\n\tfor id: number, _ in table.clone(sent) do\n\t\tlocal unit = rivet_top.Match_unit(m, id)\n\n\t\tif unit ~= nil then\n\t\t\tif watching or rivet_top.Match_allied(m, number, Unit_side[rivet_slot(Unit, unit)]) or rivet_top.Match_sees(m, number, rivet_top.cell_of(Unit_x[rivet_slot(Unit, unit)], Unit_z[rivet_slot(Unit, unit)])) then\n\t\t\t\tcontinue\n\t\t\tend\n\t\tend\n\n\t\ttable.insert(news_gone, id)\n\t\tsent[id] = nil\n\tend\n\n\treturn news\nend\n\n",
-          "client": null,
-          "by_hand": "local function unitNews(match, number, sent)\n\tlocal watching = number < 1\n\tlocal fresh, moved, gone = {}, {}, {}\n\n\tfor _, unit in match.units do\n\t\tif unit.hp <= 0 then\n\t\t\tcontinue\n\t\tend\n\n\t\tif not watching and not allied(match, number, unit.side) and not sees(match, number, cellOf(unit.x, unit.z)) then\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal key = unitKey(unit)\n\t\tlocal was = sent[unit.id]\n\n\t\tif was == key then\n\t\t\tcontinue\n\t\tend\n\n\t\tsent[unit.id] = key\n\n\t\tif was == nil then\n\t\t\ttable.insert(fresh, unit)\n\t\telse\n\t\t\ttable.insert(moved, unit)\n\t\tend\n\tend\n\n\tfor id in sent do\n\t\tlocal unit = match.byId[id]\n\n\t\tif unit and unit.hp > 0 and (watching or allied(match, number, unit.side) or sees(match, number, cellOf(unit.x, unit.z))) then\n\t\t\tcontinue\n\t\tend\n\n\t\ttable.insert(gone, id)\n\t\tsent[id] = nil\n\tend\n\n\tlocal out = buffer.create(6 + #gone * 2 + #fresh * 10 + #moved * 8)\n\tlocal at = 0\n\tbuffer.writeu16(out, at, #gone)\n\tbuffer.writeu16(out, at + 2, #fresh)\n\tbuffer.writeu16(out, at + 4, #moved)\n\tat += 6\n\n\tfor _, id in gone do\n\t\tbuffer.writeu16(out, at, id % 65536)\n\t\tat += 2\n\tend\n\n\tlocal function write(unit)\n\t\tbuffer.writeu16(out, at, unit.id % 65536)\n\t\tbuffer.writeu16(out, at + 2, math.clamp(unit.x // 16, 0, 2047))\n\t\tbuffer.writeu16(out, at + 4, math.clamp(unit.z // 16, 0, 2047))\n\t\tbuffer.writeu8(out, at + 6, unit.face % 16 * 8 + unit.act % 8)\n\t\tbuffer.writeu8(out, at + 7, healthOf(unit))\n\t\tat += 8\n\tend\n\n\tfor _, unit in fresh do\n\t\tbuffer.writeu8(out, at, kindIndex[unit.kind])\n\t\tbuffer.writeu8(out, at + 1, unit.side)\n\t\tat += 2\n\t\twrite(unit)\n\tend\n\n\tfor _, unit in moved do\n\t\twrite(unit)\n\tend\n\n\treturn out\nend\n"
-        },
-        {
-          "title": "The number that says two matches are the same",
-          "file": "step.rivet",
-          "line": 103,
-          "note": "The match is in ints, and Rivet's ints are exact at every optimization level, so a match played again from its seed and its commands gives the same number off Roblox, on a real server, interpreted and native. A test holds it to that. In Luau the same function is easy to write; what is hard is knowing that nothing in the simulation used a float, `math.random` or a map's order of keys.",
-          "rivet": "pub fn check_number(m: Match) -> int {\n    var sum = m.tick\n\n    fn mix(value: int) {\n        sum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n    }\n\n    for unit in m.units {\n        mix(unit.id)\n        mix(unit.x)\n        mix(unit.z)\n        mix(unit.hp)\n        mix(unit.carry)\n    }\n\n    for building in m.buildings {\n        mix(building.number)\n        mix(building.hp)\n        mix(building.built)\n        mix(building.queue.len())\n    }\n\n    for side in m.sides {\n        mix(side.stock.food)\n        mix(side.stock.wood)\n        mix(side.stock.gold)\n        mix(side.stock.stone)\n        mix(side.pop)\n        mix(side.score.kills)\n    }\n\n    sum\n}\n",
-          "server": "@native function rivet_top.check_number(m: {any})\n\tlocal sum: number = m.tick\n\n\tlocal function mix(value: number)\n\t\tsum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n\tend\n\n\tfor _, unit in m.units do\n\t\tmix(Unit_id[rivet_slot(Unit, unit)])\n\t\tmix(Unit_x[rivet_slot(Unit, unit)])\n\t\tmix(Unit_z[rivet_slot(Unit, unit)])\n\t\tmix(Unit_hp[rivet_slot(Unit, unit)])\n\t\tmix(Unit_carry[rivet_slot(Unit, unit)])\n\tend\n\n\tfor _, building: {any} in m.buildings do\n\t\tmix(building.number)\n\t\tmix(building.hp)\n\t\tmix(building.built)\n\t\tmix(#building.queue)\n\tend\n\n\tfor _, side: {any} in m.sides do\n\t\tmix(side.stock.food)\n\t\tmix(side.stock.wood)\n\t\tmix(side.stock.gold)\n\t\tmix(side.stock.stone)\n\t\tmix(side.pop)\n\t\tmix(side.score.kills)\n\tend\n\n\treturn sum\nend\n\n",
-          "client": null,
-          "by_hand": "local function checkNumber(match)\n\tlocal sum = match.tick\n\n\tlocal function mix(value)\n\t\tsum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n\tend\n\n\tfor _, unit in match.units do\n\t\tmix(unit.id)\n\t\tmix(unit.x)\n\t\tmix(unit.z)\n\t\tmix(unit.hp)\n\t\tmix(unit.carry)\n\tend\n\n\tfor _, building in match.buildings do\n\t\tmix(building.number)\n\t\tmix(building.hp)\n\t\tmix(building.built)\n\t\tmix(#building.queue)\n\tend\n\n\tfor _, side in match.sides do\n\t\tmix(side.stock.food)\n\t\tmix(side.stock.wood)\n\t\tmix(side.stock.gold)\n\t\tmix(side.stock.stone)\n\t\tmix(side.pop)\n\t\tmix(side.score.kills)\n\tend\n\n\treturn sum\nend\n"
-        }
-      ],
-      "slips": [
-        {
-          "title": "A task no unit carries out",
-          "file": "units.rivet",
-          "line": 374,
-          "before": "Haul(number) => haul(m, unit, number)",
-          "after": "",
-          "note": "In Luau, a worker told to haul food from a mill does nothing, and stands there until someone sees it. Rivet says the `match` misses `Haul`.",
-          "error": "units.rivet:345:5: error[match]: this `match` misses `Haul`\n  345 |     match unit.task {\n      |     ^^^^^^^^^^^^^^^^^\n     help: add `Haul => ...`, or `_ => ...` for the rest\n"
-        },
-        {
-          "title": "The unit kept instead of what was sent",
-          "file": "wire.rivet",
-          "line": 123,
-          "before": "sent[unit.id] = key",
-          "after": "sent[unit.id] = unit",
-          "note": "In Luau this runs, and every unit compares unequal to the number it was sent as, so each player is sent every unit they see, every step: the bytes grow tenfold and nothing breaks to say so. Rivet says the map holds ints.",
-          "error": "wire.rivet:123:25: error[wrong-type]: expected int, and this is Unit\n  123 |         sent[unit.id] = unit\n      |                         ^^^^\n"
-        }
-      ]
-    },
-    {
       "game": "fray",
       "title": "Large game: Fray",
       "about": "Melee and action, the kind of Chivalry 2 and Mount & Blade. Two sides of 40 fight across a field of ruins: players join a side and bots fill the rest. Pick a sword, a greataxe, a spear or daggers; swing light blows in a combo, wind up a heavy blow that breaks a block, parry just before a blow lands, feint and dodge. Each fall costs your side one of its 200 reinforcements.",
@@ -111,6 +64,53 @@
           "after": "if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {",
           "note": "In Luau, both are numbers: the wall check looks the wrong way, and blades glance off walls they never reach while passing through the ones they do.",
           "error": "combat.rivet:278:65: error[wrong-type]: expected Degrees, and this is number\n  278 |         if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {\n      |                                                                 ^^^^^^\n     help: Degrees is a kind of its own: if this is one, say so, `f.face as Degrees`\n"
+        }
+      ]
+    },
+    {
+      "game": "frontier",
+      "title": "Frontier: a strategy game",
+      "about": "A real-time strategy game for up to eight sides: gather food, wood, gold and stone, build a town, train an army, and break every other side's buildings, against players or the computer. The server runs the match in whole numbers ten times a second, 1,600 units at most, and tells each player only what their side sees.",
+      "beside": [
+        {
+          "title": "What each player is told of the units",
+          "file": "wire.rivet",
+          "line": 103,
+          "note": "Each player hears of the units their side sees: whole the first time, then only what changed, then that one is gone. Rivet packs the three lists for the remote, each field in the bytes its bounds need. By hand, the packing is written out field by field, and the reading on the client must match it byte for byte:",
+          "rivet": "pub fn unit_news(m: Match, number: int, sent: [int: int]) -> UnitNews {\n    let news = UnitNews()\n    let watching = number < 1\n\n    for unit in m.units {\n        if unit.hp <= 0 {\n            continue\n        }\n\n        if not watching and not m.allied(number, unit.side) and not m.sees(number, cell_of(unit.x, unit.z)) {\n            continue\n        }\n\n        let key = unit_key(unit)\n        let was = sent[unit.id]\n\n        if was == key {\n            continue\n        }\n\n        sent[unit.id] = key\n        let move = unit_move(unit)\n\n        if was == nil {\n            news.fresh.push(UnitView(kind: unit.kind, side: math.clamp(unit.side, 0, 8), move: move))\n        } else {\n            news.moved.push(move)\n        }\n    }\n\n    for (id, _) in sent {\n        if let unit = m.unit(id) {\n            if watching or m.allied(number, unit.side) or m.sees(number, cell_of(unit.x, unit.z)) {\n                continue\n            }\n        }\n\n        news.gone.push(id)\n        sent.remove(id)\n    }\n\n    news\n}\n",
+          "server": "@native function rivet_top.unit_news(m: {any}, number: number, sent: {any})\n\tlocal news: {any} = {fresh = {}, moved = {}, gone = {}}\n\tlocal watching: boolean = number < 1\n\tlocal news_fresh: {any} = news.fresh\n\tlocal news_moved: {any} = news.moved\n\n\tfor _, unit in m.units do\n\t\tif Unit_hp[rivet_slot(Unit, unit)] <= 0 then\n\t\t\tcontinue\n\t\tend\n\n\t\tif not watching and not rivet_top.Match_allied(m, number, Unit_side[rivet_slot(Unit, unit)]) and not rivet_top.Match_sees(m, number, rivet_top.cell_of(Unit_x[rivet_slot(Unit, unit)], Unit_z[rivet_slot(Unit, unit)])) then\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal key: number = rivet_top.unit_key(unit)\n\t\tlocal was: number? = sent[Unit_id[rivet_slot(Unit, unit)]]\n\n\t\tif was == key then\n\t\t\tcontinue\n\t\tend\n\n\t\tsent[Unit_id[rivet_slot(Unit, unit)]] = key\n\t\tlocal move: {any} = rivet_top.unit_move(unit)\n\n\t\tif was == nil then\n\t\t\ttable.insert(news_fresh, {kind = Unit_kind[rivet_slot(Unit, unit)], side = math.clamp(Unit_side[rivet_slot(Unit, unit)], 0, 8), move = move})\n\t\telse\n\t\t\ttable.insert(news_moved, move)\n\t\tend\n\tend\n\n\tlocal news_gone: {any} = news.gone\n\n\tfor id: number, _ in table.clone(sent) do\n\t\tlocal unit = rivet_top.Match_unit(m, id)\n\n\t\tif unit ~= nil then\n\t\t\tif watching or rivet_top.Match_allied(m, number, Unit_side[rivet_slot(Unit, unit)]) or rivet_top.Match_sees(m, number, rivet_top.cell_of(Unit_x[rivet_slot(Unit, unit)], Unit_z[rivet_slot(Unit, unit)])) then\n\t\t\t\tcontinue\n\t\t\tend\n\t\tend\n\n\t\ttable.insert(news_gone, id)\n\t\tsent[id] = nil\n\tend\n\n\treturn news\nend\n\n",
+          "client": null,
+          "by_hand": "local function unitNews(match, number, sent)\n\tlocal watching = number < 1\n\tlocal fresh, moved, gone = {}, {}, {}\n\n\tfor _, unit in match.units do\n\t\tif unit.hp <= 0 then\n\t\t\tcontinue\n\t\tend\n\n\t\tif not watching and not allied(match, number, unit.side) and not sees(match, number, cellOf(unit.x, unit.z)) then\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal key = unitKey(unit)\n\t\tlocal was = sent[unit.id]\n\n\t\tif was == key then\n\t\t\tcontinue\n\t\tend\n\n\t\tsent[unit.id] = key\n\n\t\tif was == nil then\n\t\t\ttable.insert(fresh, unit)\n\t\telse\n\t\t\ttable.insert(moved, unit)\n\t\tend\n\tend\n\n\tfor id in sent do\n\t\tlocal unit = match.byId[id]\n\n\t\tif unit and unit.hp > 0 and (watching or allied(match, number, unit.side) or sees(match, number, cellOf(unit.x, unit.z))) then\n\t\t\tcontinue\n\t\tend\n\n\t\ttable.insert(gone, id)\n\t\tsent[id] = nil\n\tend\n\n\tlocal out = buffer.create(6 + #gone * 2 + #fresh * 10 + #moved * 8)\n\tlocal at = 0\n\tbuffer.writeu16(out, at, #gone)\n\tbuffer.writeu16(out, at + 2, #fresh)\n\tbuffer.writeu16(out, at + 4, #moved)\n\tat += 6\n\n\tfor _, id in gone do\n\t\tbuffer.writeu16(out, at, id % 65536)\n\t\tat += 2\n\tend\n\n\tlocal function write(unit)\n\t\tbuffer.writeu16(out, at, unit.id % 65536)\n\t\tbuffer.writeu16(out, at + 2, math.clamp(unit.x // 16, 0, 2047))\n\t\tbuffer.writeu16(out, at + 4, math.clamp(unit.z // 16, 0, 2047))\n\t\tbuffer.writeu8(out, at + 6, unit.face % 16 * 8 + unit.act % 8)\n\t\tbuffer.writeu8(out, at + 7, healthOf(unit))\n\t\tat += 8\n\tend\n\n\tfor _, unit in fresh do\n\t\tbuffer.writeu8(out, at, kindIndex[unit.kind])\n\t\tbuffer.writeu8(out, at + 1, unit.side)\n\t\tat += 2\n\t\twrite(unit)\n\tend\n\n\tfor _, unit in moved do\n\t\twrite(unit)\n\tend\n\n\treturn out\nend\n"
+        },
+        {
+          "title": "The number that says two matches are the same",
+          "file": "step.rivet",
+          "line": 103,
+          "note": "The match is in ints, and Rivet's ints are exact at every optimization level, so a match played again from its seed and its commands gives the same number off Roblox, on a real server, interpreted and native. A test holds it to that. In Luau the same function is easy to write; what is hard is knowing that nothing in the simulation used a float, `math.random` or a map's order of keys.",
+          "rivet": "pub fn check_number(m: Match) -> int {\n    var sum = m.tick\n\n    fn mix(value: int) {\n        sum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n    }\n\n    for unit in m.units {\n        mix(unit.id)\n        mix(unit.x)\n        mix(unit.z)\n        mix(unit.hp)\n        mix(unit.carry)\n    }\n\n    for building in m.buildings {\n        mix(building.number)\n        mix(building.hp)\n        mix(building.built)\n        mix(building.queue.len())\n    }\n\n    for side in m.sides {\n        mix(side.stock.food)\n        mix(side.stock.wood)\n        mix(side.stock.gold)\n        mix(side.stock.stone)\n        mix(side.pop)\n        mix(side.score.kills)\n    }\n\n    sum\n}\n",
+          "server": "@native function rivet_top.check_number(m: {any})\n\tlocal sum: number = m.tick\n\n\tlocal function mix(value: number)\n\t\tsum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n\tend\n\n\tfor _, unit in m.units do\n\t\tmix(Unit_id[rivet_slot(Unit, unit)])\n\t\tmix(Unit_x[rivet_slot(Unit, unit)])\n\t\tmix(Unit_z[rivet_slot(Unit, unit)])\n\t\tmix(Unit_hp[rivet_slot(Unit, unit)])\n\t\tmix(Unit_carry[rivet_slot(Unit, unit)])\n\tend\n\n\tfor _, building: {any} in m.buildings do\n\t\tmix(building.number)\n\t\tmix(building.hp)\n\t\tmix(building.built)\n\t\tmix(#building.queue)\n\tend\n\n\tfor _, side: {any} in m.sides do\n\t\tmix(side.stock.food)\n\t\tmix(side.stock.wood)\n\t\tmix(side.stock.gold)\n\t\tmix(side.stock.stone)\n\t\tmix(side.pop)\n\t\tmix(side.score.kills)\n\tend\n\n\treturn sum\nend\n\n",
+          "client": null,
+          "by_hand": "local function checkNumber(match)\n\tlocal sum = match.tick\n\n\tlocal function mix(value)\n\t\tsum = (sum * 31 + value % 1000003 + 1000003) % 2147483647\n\tend\n\n\tfor _, unit in match.units do\n\t\tmix(unit.id)\n\t\tmix(unit.x)\n\t\tmix(unit.z)\n\t\tmix(unit.hp)\n\t\tmix(unit.carry)\n\tend\n\n\tfor _, building in match.buildings do\n\t\tmix(building.number)\n\t\tmix(building.hp)\n\t\tmix(building.built)\n\t\tmix(#building.queue)\n\tend\n\n\tfor _, side in match.sides do\n\t\tmix(side.stock.food)\n\t\tmix(side.stock.wood)\n\t\tmix(side.stock.gold)\n\t\tmix(side.stock.stone)\n\t\tmix(side.pop)\n\t\tmix(side.score.kills)\n\tend\n\n\treturn sum\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A task no unit carries out",
+          "file": "units.rivet",
+          "line": 374,
+          "before": "Haul(number) => haul(m, unit, number)",
+          "after": "",
+          "note": "In Luau, a worker told to haul food from a mill does nothing, and stands there until someone sees it. Rivet says the `match` misses `Haul`.",
+          "error": "units.rivet:345:5: error[match]: this `match` misses `Haul`\n  345 |     match unit.task {\n      |     ^^^^^^^^^^^^^^^^^\n     help: add `Haul => ...`, or `_ => ...` for the rest\n"
+        },
+        {
+          "title": "The unit kept instead of what was sent",
+          "file": "wire.rivet",
+          "line": 123,
+          "before": "sent[unit.id] = key",
+          "after": "sent[unit.id] = unit",
+          "note": "In Luau this runs, and every unit compares unequal to the number it was sent as, so each player is sent every unit they see, every step: the bytes grow tenfold and nothing breaks to say so. Rivet says the map holds ints.",
+          "error": "wire.rivet:123:25: error[wrong-type]: expected int, and this is Unit\n  123 |         sent[unit.id] = unit\n      |                         ^^^^\n"
         }
       ]
     },
