@@ -207,12 +207,23 @@ def chest(name, rgb, at):
     return model(name, lid, [])
 
 
+def perches(rgb):
+    """The West's rooftops a Sniper zombie stands on: two at the room's front corners, each
+    with its spot on top."""
+    found = []
+    for side in (-1, 1):
+        perch = part("SniperPerch", (side * (WIDTH / 2 - 5), 6, -LENGTH / 2 + 8), (8, 12, 8), tuple(max(0, c - 30) for c in rgb))
+        perch.add(attachment("SniperSpot", (0, 9, 0), tagged=["SniperSpot"]))
+        found.append(perch)
+    return found
+
+
 def rooms_of(index):
     rgb = FLOORS[index - 1]
     folder = Item("Folder", str(index))
     folder.add(start_section(rgb))
     for n in range(1, 4):
-        folder.add(room(f"Enemy{n}", "enemy", rgb))
+        folder.add(room(f"Enemy{n}", "enemy", rgb, extra=perches(rgb) if index == 5 else ()))
     folder.add(room("Treasure", "treasure", rgb, spawns=0, extra=[
         chest("ChestEpic", (162, 155, 254), (-8, 2, 0)),
         chest("ChestLegendary", (253, 150, 68), (8, 2, 0)),
@@ -280,7 +291,21 @@ def zombie(name, rgb):
         '<token name="DisplayDistanceType">2</token>',
     ])
     zname = value("StringValue", "ZombieName", NAMES.get(name, f"{name} Zombie"))
-    return model(name, root, body + joints + [humanoid, zname])
+    extra = [shield()] if name == "Shielder" else []
+    return model(name, root, body + joints + [humanoid, zname] + extra)
+
+
+def shield():
+    """The Shielder's shield: a slab with a health of its own, held in front of the left
+    arm, where the original's ShieldGrip meets the elbow."""
+    hitbox = part("Hitbox", (-1.5, 3, -1), (2.6, 4, 0.4), (110, 110, 120), anchored=False, collide=False)
+    hitbox.add(attachment("ShieldGrip", (0, 0, 0.5)))
+    humanoid = Item("Humanoid", "Humanoid", [
+        '<float name="MaxHealth">100</float>',
+        '<float name="Health">100</float>',
+        '<token name="DisplayDistanceType">2</token>',
+    ])
+    return model("Shield", hitbox, [humanoid])
 
 
 # Each gun's models, by the highest number any campaign drops (campaigns.rivet), and how

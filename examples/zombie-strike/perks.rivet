@@ -1,0 +1,386 @@
+-- A gun's perks: each one's numbers, which guns roll it, and how a gun's
+-- stats change with it. What a perk does as the gun fires is the mission's
+-- (mission/perked.rivet).
+
+use items.{Gun, GunStats, GunType, PerkRoll, Rarity}
+
+let UPGRADES = [1, 1.15, 1.3, 1.45]
+let NO_UPGRADES: [number] = [1, 1, 1, 1]
+let LOW_PERK_CHANCE = 0.75
+let LEGENDARY_CHANCES = [0.43, 0.32, 0.19, 0.06]
+let DUAL_DAMAGE = 1 - 0.45
+let BURST_SHOTS = 4
+let BURST_RATE = 55
+let BURST_SLOWER = 0.6
+let COWBOY_FIRE_RATE = 1 - 0.35
+let COWBOY_MAGAZINE = 1 - 0.4
+let COWBOY_RELOAD = 1.2
+let RATTATA_DAMAGE = 1 - 0.15
+let LMG_MAGAZINE = 1.6
+let LMG_RELOAD = 3
+
+-- Every perk, in the original's order: a save names each by its place here.
+pub enum Perk {
+    Bullseye
+    Fmj
+    Gunpowder
+    Jack
+    Loaded
+    Lucky
+    MiniMags
+    NoLuckNeeded
+    Quickload
+    Rapid
+    Berserk
+    BossSlayer
+    Cqc
+    Finisher
+    SuperSlayer
+    Eater
+    Hustle
+    Rampage
+    Tank
+    Readied
+    Stress
+    Vampire
+    ColdRounds
+    DualWield
+    ExplosiveRounds
+    Medic
+    Overkilled
+    Zap
+    Croupled
+    DoubleShot
+    Burst
+    Veteran
+    DoubleBarrel
+    Cowboy
+    IncendiaryRounds
+    ShowOfSkill
+    Resplosion
+    Rattata
+    ZombieGoBoom
+    Buckd
+    PopPop
+    Stoic
+    Lmg
+
+    fn title(self) -> string {
+        match self {
+            Bullseye => "Bullseye"
+            Fmj => "FMJ Rounds"
+            Gunpowder => "Gunpowder"
+            Jack => "Jack"
+            Loaded => "Loaded"
+            Lucky => "Lucky"
+            MiniMags => "Mini Mags"
+            NoLuckNeeded => "No Luck Needed"
+            Quickload => "Quickload"
+            Rapid => "Rapid"
+            Berserk => "Berserk!!!"
+            BossSlayer => "Boss Slayer"
+            Cqc => "CQC"
+            Finisher => "Finisher"
+            SuperSlayer => "Super Slayer"
+            Eater => "Eater"
+            Hustle => "Hustle"
+            Rampage => "R-R-Rampage!"
+            Tank => "The Tank"
+            Readied => "Readied"
+            Stress => "Stress"
+            Vampire => "Vampire"
+            ColdRounds => "Cold Rounds"
+            DualWield => "Dual Wield"
+            ExplosiveRounds => "Explosive Rounds"
+            Medic => "Medic"
+            Overkilled => "Overkilled"
+            Zap => "Zap!"
+            Croupled => "Croupled"
+            DoubleShot => "Double Shot"
+            Burst => "Burst"
+            Veteran => "Veteran"
+            DoubleBarrel => "Double Barrel"
+            Cowboy => "Cowboy"
+            IncendiaryRounds => "Incindeary Rounds"
+            ShowOfSkill => "Show of Skill"
+            Resplosion => "Resplosion"
+            Rattata => "Ratatatatatat!!"
+            ZombieGoBoom => "Zombie-go-Boom"
+            Buckd => "Buck'd"
+            PopPop => "Pop Pop!"
+            Stoic => "Stoic"
+            Lmg => "LMG"
+        }
+    }
+
+    -- A legendary perk rolls only on a legendary gun.
+    fn legendary(self) -> bool {
+        match self {
+            Bullseye | Fmj | Gunpowder | Jack | Loaded | Lucky | MiniMags | NoLuckNeeded | Quickload | Rapid => false
+            Berserk | BossSlayer | Cqc | Finisher | SuperSlayer | Eater | Hustle | Rampage | Tank => false
+            Readied | Stress | Vampire => false
+            _ => true
+        }
+    }
+
+    -- Whether a gun of this kind can roll it.
+    fn fits(self, kind: GunType) -> bool {
+        match self {
+            Fmj | Jack | Loaded | MiniMags | Quickload | Readied | Stress | Resplosion => kind != .Crystal
+            Buckd | DoubleBarrel | PopPop => kind == .Shotgun
+            Burst | Lmg | Rattata | Stoic | Veteran => kind == .Rifle
+            Cowboy | Croupled | DoubleShot | ShowOfSkill => kind == .Pistol
+            _ => true
+        }
+    }
+
+    -- How much stronger the gun is for it, as its power shows.
+    fn power(self) -> number {
+        match self {
+            Bullseye | Fmj | Gunpowder | Jack | Loaded | Lucky | NoLuckNeeded | Quickload | Rapid => 1
+            MiniMags | BossSlayer | Cqc | Finisher | SuperSlayer | Eater | Hustle | Tank | Readied => 1.11
+            Berserk | Stress | ColdRounds | Medic => 1.15
+            Rampage | Vampire => 1.18
+            ExplosiveRounds | ZombieGoBoom => 1.2
+            Zap | IncendiaryRounds => 1.25
+            Overkilled => 1.275
+            _ => 1.2
+        }
+    }
+
+    -- The numbers it rolls, each between two ends, and how upgrades grow them.
+    fn ranges(self) -> [PerkRange] {
+        match self {
+            Bullseye => [stat_range(.CritDamage, 0.1, 0.13)]
+            Fmj => [stat_range(.Damage, 0.15, 0.22), stat_range(.Magazine, -0.3, -0.3)]
+            Gunpowder => [stat_range(.Damage, 0.1, 0.13)]
+            Jack => [
+                stat_range(.Damage, 0.05, 0.065),
+                stat_range(.FireRate, 0.05, 0.065),
+                stat_range(.Magazine, 0.05, 0.065),
+                stat_range(.ReloadTime, -0.05, -0.065),
+            ]
+            Loaded => [stat_range(.Magazine, 0.1, 0.13)]
+            Lucky => [stat_range(.CritChance, 0.1, 0.13)]
+            MiniMags => [
+                PerkRange(stat: .ReloadTime, low: -0.25, high: -0.31, upgrades: [1, 0.94, 0.88, 0.82]),
+                PerkRange(stat: .Magazine, low: -0.25, high: -0.25, upgrades: NO_UPGRADES),
+            ]
+            NoLuckNeeded => [
+                PerkRange(stat: .CritChance, low: -0.3, high: -0.3, upgrades: [1, 0.9, 0.85, 0.8]),
+                PerkRange(stat: .CritDamage, low: -0.3, high: -0.3, upgrades: [1, 0.9, 0.85, 0.8]),
+                PerkRange(stat: .Damage, low: 0.18, high: 0.18, upgrades: NO_UPGRADES),
+            ]
+            Quickload => [stat_range(.ReloadTime, -0.1, -0.13)]
+            Rapid => [stat_range(.FireRate, 0.1, 0.13)]
+            Berserk => [range(0.3, 0.4)]
+            BossSlayer | SuperSlayer => [range(0.1, 0.15)]
+            Cqc => [range(0.12, 0.18)]
+            Finisher => [range(0.25, 0.3)]
+            Eater => [range(0.02, 0.04)]
+            Hustle => [range(0.03, 0.04)]
+            Rampage => [range(0.22, 0.26)]
+            Tank => [PerkRange(low: 1 - 0.3, high: 1 - 0.38, upgrades: NO_UPGRADES), range(2, 2)]
+            Readied => [range(0.2, 0.25)]
+            Stress => [range(0.3, 0.35)]
+            Vampire => [range(0.04, 0.08)]
+            ColdRounds => [range(0.2, 0.2)]
+            DualWield => [
+                PerkRange(low: 1, high: 1, upgrades: [1, 1.07, 1.14, 1.2]),
+                PerkRange(low: 1, high: 1, upgrades: [1, 1.07, 1.14, 1.2]),
+            ]
+            ExplosiveRounds => [range(0.1, 0.15)]
+            Medic => [range(0.02, 0.03)]
+            Overkilled => [range(2, 2)]
+            Zap => [range(0.2, 0.25)]
+            IncendiaryRounds => [range(0.15, 0.2)]
+            ZombieGoBoom => [range(0.06, 0.1)]
+            Croupled => [range(0.2, 0.24)]
+            DoubleShot => [grown(0.08, 0.12, [1, 1.1, 1.15, 1.2])]
+            Burst => [grown(0.04, 0.14, [1, 1.05, 1.1, 1.15])]
+            Veteran => [grown(0.3, 0.35, [1, 1.05, 1.1, 1.15])]
+            DoubleBarrel => [grown(-0.05, -0.08, [1, 1.1, 1.15, 1.2])]
+            Cowboy => [grown(0.6, 0.64, [1, 1.04, 1.08, 1.12])]
+            ShowOfSkill => [grown(0.08, 0.09, [1, 1.04, 1.08, 1.12])]
+            Resplosion => [grown(0.24, 0.28, [1, 1.04, 1.08, 1.12])]
+            Rattata => [grown(0.8, 1.1, [1, 1.05, 1.1, 1.15])]
+            Buckd => [grown(0.08, 0.12, [1, 1.05, 1.1, 1.15])]
+            PopPop => [grown(0.05, 0.08, [1, 1.1, 1.15, 1.2])]
+            Stoic => [grown(0.7, 0.8, [1, 1.04, 1.08, 1.12])]
+            Lmg => [grown(0.1, 0.14, [1, 1.05, 1.1, 1.15])]
+        }
+    }
+}
+
+-- The stats a perk can change as the gun is made.
+pub enum GunStat {
+    Damage
+    FireRate
+    Magazine
+    ReloadTime
+    CritChance
+    CritDamage
+}
+
+-- One number a perk rolls: between `low` and `high` in hundredths, from the
+-- gun's seed, then grown by its upgrades. One with a `stat` adds that share
+-- of the stat to the gun.
+pub struct PerkRange {
+    stat: GunStat? = nil
+    low: number
+    high: number
+    upgrades: [number]? = nil
+}
+
+fn range(low: number, high: number) -> PerkRange {
+    PerkRange(low: low, high: high)
+}
+
+fn grown(low: number, high: number, upgrades: [number]) -> PerkRange {
+    PerkRange(low: low, high: high, upgrades: upgrades)
+}
+
+fn stat_range(stat: GunStat, low: number, high: number) -> PerkRange {
+    PerkRange(stat: stat, low: low, high: high)
+}
+
+-- The `index`th number of a perk on a gun with this seed and upgrades. Each
+-- number has a seed of its own, the gun's plus its place.
+pub fn perk_value(perk: Perk, seed: int, upgrades: int, index: int) -> number {
+    let at = perk.ranges()[index]
+    let rolled = Random.new(seed + index - 1).NextInteger(at.low * 100, at.high * 100) / 100
+    rolled * (at.upgrades ?? UPGRADES)[upgrades + 1]
+}
+
+-- A gun's perks' boosts, added to its stats before its attachment, each perk in turn.
+pub fn boost(stats: GunStats, gun: Gun) {
+    for roll in gun.perks {
+        let first = if roll.perk.ranges().len() > 0 { perk_value(roll.perk, gun.seed, roll.upgrades, 1) } else { 0 }
+
+        match roll.perk {
+            -- (1 + its number) grown by its upgrades, where others grow the number alone.
+            ExplosiveRounds => stats.damage *= growth(roll.perk, roll.upgrades) + first
+            DualWield => {
+                stats.damage *= DUAL_DAMAGE
+                stats.fire_rate *= 1 + first
+                stats.magazine = math.floor(0.5 + stats.magazine * (1 + perk_value(roll.perk, gun.seed, roll.upgrades, 2)))
+            }
+            Burst => {
+                stats.damage *= 1 + first
+                stats.fire_rate *= 1 - BURST_SLOWER
+                stats.burst = BURST_SHOTS
+                stats.burst_rate = BURST_RATE
+            }
+            DoubleBarrel => {
+                stats.reload_time *= 1 + first
+                stats.shot_size *= 2
+                stats.ammo_cost *= 2
+            }
+            Cowboy => {
+                stats.damage *= 1 + first
+                stats.fire_rate *= COWBOY_FIRE_RATE
+                stats.magazine = math.floor(stats.magazine * COWBOY_MAGAZINE + 0.5)
+                stats.reload_time *= COWBOY_RELOAD
+            }
+            Rattata => stats.damage *= RATTATA_DAMAGE
+            Lmg => {
+                stats.damage *= 1 + first
+                stats.magazine = math.floor(stats.magazine * LMG_MAGAZINE + 0.5)
+                stats.reload_time *= LMG_RELOAD
+            }
+            _ => boost_stats(stats, gun, roll)
+        }
+    }
+}
+
+-- What upgrades multiply a perk's first number by.
+fn growth(perk: Perk, upgrades: int) -> number {
+    (perk.ranges()[1].upgrades ?? UPGRADES)[upgrades + 1]
+}
+
+fn boost_stats(stats: GunStats, gun: Gun, roll: PerkRoll) {
+    for (index, at) in roll.perk.ranges().enumerate() {
+        let stat = at.stat ?? continue
+        let value = perk_value(roll.perk, gun.seed, roll.upgrades, index)
+
+        match stat {
+            Damage => {
+                stats.damage += stats.damage * value
+
+                if roll.perk == .Gunpowder {
+                    stats.damage = math.floor(stats.damage + 0.5)
+                }
+            }
+            FireRate => stats.fire_rate += stats.fire_rate * value
+            Magazine => stats.magazine = math.floor(stats.magazine + stats.magazine * value + 0.5)
+            ReloadTime => stats.reload_time += stats.reload_time * value
+            CritChance => stats.crit_chance += stats.crit_chance * value
+            CritDamage => stats.crit_damage += stats.crit_damage * value
+        }
+    }
+}
+
+-- How many legendary perks a legendary gun with `count` perks rolls: one to
+-- four, fewer more often.
+fn legendary_count(rng: Random, count: int) -> int {
+    let roll = rng.NextNumber()
+    var chances = LEGENDARY_CHANCES.copy()
+
+    if count != chances.len() {
+        var spare = 0.0
+
+        while chances.len() > count {
+            spare += chances.pop() ?? 0
+        }
+
+        chances = chances.map(|chance| chance + spare / count)
+    }
+
+    var below = 0.0
+
+    for step in 1..chances.len() {
+        let index = chances.len() - step + 1
+
+        if roll <= chances[index] + below {
+            return index
+        }
+
+        below += chances[index]
+    }
+
+    1
+}
+
+-- The perks a new gun of this rarity rolls: one to four, none upgraded.
+pub fn roll_perks(kind: GunType, rarity: Rarity, rng: Random) -> [PerkRoll] {
+    let (least, most) = match rarity {
+        Common => (1, 1)
+        Uncommon => (1, 2)
+        Rare => (2, 3)
+        Epic | Legendary => (3, 4)
+    }
+
+    let normal = Perk.cases.filter(|perk| not perk.legendary() and perk.fits(kind))
+    let legendary = Perk.cases.filter(|perk| perk.legendary() and perk.fits(kind))
+    let count = if rng.NextNumber() <= LOW_PERK_CHANCE { least } else { most }
+    var legendary_left = legendary_count(rng, count)
+    var rolls: [PerkRoll] = []
+
+    for _ in 1..count {
+        var from = normal
+
+        if rarity == .Legendary and legendary_left > 0 {
+            legendary_left -= 1
+            from = legendary
+        }
+
+        -- The pick leaves its list, the last perk taking its place.
+        let at = rng.NextInteger(1, from.len())
+        let picked = from[at]
+        from[at] = from[from.len()]
+        from.pop()
+        rolls.push(PerkRoll(perk: picked, upgrades: 0))
+    }
+
+    rolls
+}

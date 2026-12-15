@@ -6019,13 +6019,51 @@
             <string name="Value">enemy</string>
           </Properties>
         </Item>
+        <Item class="Part" referent="RBX681">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>-25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX682">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Part" referent="RBX683">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX684">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
       </Item>
-      <Item class="Model" referent="RBX681">
+      <Item class="Model" referent="RBX685">
         <Properties>
           <string name="Name">Enemy2</string>
-          <Ref name="PrimaryPart">RBX682</Ref>
+          <Ref name="PrimaryPart">RBX686</Ref>
         </Properties>
-        <Item class="Part" referent="RBX682">
+        <Item class="Part" referent="RBX686">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6036,316 +6074,102 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX683">
+          <Item class="Attachment" referent="RBX687">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX684">
+          <Item class="Attachment" referent="RBX688">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX685">
+          <Item class="Attachment" referent="RBX689">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX686">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX687">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX688">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX689">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
           <Item class="Attachment" referent="RBX690">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX691">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX692">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX693">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX694">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX695">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX696">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX697">
             <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-        </Item>
-        <Item class="Part" referent="RBX698">
-          <Properties>
-            <string name="Name">WallLeft</string>
-            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4291003940</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX699">
-          <Properties>
-            <string name="Name">WallRight</string>
-            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4291003940</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX700">
-          <Properties>
-            <string name="Name">Gate</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX701">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX702">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX703">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX704">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="StringValue" referent="RBX705">
-          <Properties>
-            <string name="Name">ObbyType</string>
-            <string name="Value">enemy</string>
-          </Properties>
-        </Item>
-      </Item>
-      <Item class="Model" referent="RBX706">
-        <Properties>
-          <string name="Name">Enemy3</string>
-          <Ref name="PrimaryPart">RBX707</Ref>
-        </Properties>
-        <Item class="Part" referent="RBX707">
-          <Properties>
-            <string name="Name">Floor</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4294951520</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-          <Item class="Attachment" referent="RBX708">
-            <Properties>
-              <string name="Name">Back</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX709">
-            <Properties>
-              <string name="Name">Front</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX710">
-            <Properties>
-              <string name="Name">RespawnPoint</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX711">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX712">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX713">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX714">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX715">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX716">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX717">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX718">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX719">
+          <Item class="Attachment" referent="RBX698">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX720">
+          <Item class="Attachment" referent="RBX699">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX721">
+          <Item class="Attachment" referent="RBX700">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX722">
+          <Item class="Attachment" referent="RBX701">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6353,7 +6177,7 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX723">
+        <Item class="Part" referent="RBX702">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6365,7 +6189,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX724">
+        <Item class="Part" referent="RBX703">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6377,7 +6201,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX725">
+        <Item class="Part" referent="RBX704">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6389,7 +6213,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX726">
+        <Item class="Part" referent="RBX705">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6402,7 +6226,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX727">
+        <Item class="Part" referent="RBX706">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6415,7 +6239,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX728">
+        <Item class="Part" referent="RBX707">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6428,7 +6252,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX729">
+        <Item class="Part" referent="RBX708">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6441,19 +6265,57 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX730">
+        <Item class="StringValue" referent="RBX709">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">enemy</string>
           </Properties>
         </Item>
+        <Item class="Part" referent="RBX710">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>-25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX711">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Part" referent="RBX712">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX713">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
       </Item>
-      <Item class="Model" referent="RBX731">
+      <Item class="Model" referent="RBX714">
         <Properties>
-          <string name="Name">Treasure</string>
-          <Ref name="PrimaryPart">RBX732</Ref>
+          <string name="Name">Enemy3</string>
+          <Ref name="PrimaryPart">RBX715</Ref>
         </Properties>
-        <Item class="Part" referent="RBX732">
+        <Item class="Part" referent="RBX715">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6464,26 +6326,110 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX733">
+          <Item class="Attachment" referent="RBX716">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX734">
+          <Item class="Attachment" referent="RBX717">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX735">
+          <Item class="Attachment" referent="RBX718">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
+          <Item class="Attachment" referent="RBX719">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX720">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX721">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX722">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX723">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX724">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX725">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX726">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX727">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX728">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX729">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX730">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
         </Item>
-        <Item class="Part" referent="RBX736">
+        <Item class="Part" referent="RBX731">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6495,7 +6441,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX737">
+        <Item class="Part" referent="RBX732">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6507,7 +6453,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX738">
+        <Item class="Part" referent="RBX733">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6519,7 +6465,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX739">
+        <Item class="Part" referent="RBX734">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6532,7 +6478,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX740">
+        <Item class="Part" referent="RBX735">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6545,7 +6491,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX741">
+        <Item class="Part" referent="RBX736">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6558,7 +6504,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX742">
+        <Item class="Part" referent="RBX737">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6571,18 +6517,186 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX743">
+        <Item class="StringValue" referent="RBX738">
+          <Properties>
+            <string name="Name">ObbyType</string>
+            <string name="Value">enemy</string>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX739">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>-25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX740">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Part" referent="RBX741">
+          <Properties>
+            <string name="Name">SniperPerch</string>
+            <CoordinateFrame name="CFrame"><X>25.0</X><Y>6</Y><Z>-32.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>8</X><Y>12</Y><Z>8</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4292977730</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX742">
+            <Properties>
+              <string name="Name">SniperSpot</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>9</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">U25pcGVyU3BvdA==</BinaryString>
+            </Properties>
+          </Item>
+        </Item>
+      </Item>
+      <Item class="Model" referent="RBX743">
+        <Properties>
+          <string name="Name">Treasure</string>
+          <Ref name="PrimaryPart">RBX744</Ref>
+        </Properties>
+        <Item class="Part" referent="RBX744">
+          <Properties>
+            <string name="Name">Floor</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4294951520</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX745">
+            <Properties>
+              <string name="Name">Back</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX746">
+            <Properties>
+              <string name="Name">Front</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX747">
+            <Properties>
+              <string name="Name">RespawnPoint</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Part" referent="RBX748">
+          <Properties>
+            <string name="Name">WallLeft</string>
+            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4291003940</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX749">
+          <Properties>
+            <string name="Name">WallRight</string>
+            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4291003940</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX750">
+          <Properties>
+            <string name="Name">Gate</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX751">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX752">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX753">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX754">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="StringValue" referent="RBX755">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">treasure</string>
           </Properties>
         </Item>
-        <Item class="Model" referent="RBX744">
+        <Item class="Model" referent="RBX756">
           <Properties>
             <string name="Name">ChestEpic</string>
-            <Ref name="PrimaryPart">RBX745</Ref>
+            <Ref name="PrimaryPart">RBX757</Ref>
           </Properties>
-          <Item class="Part" referent="RBX745">
+          <Item class="Part" referent="RBX757">
             <Properties>
               <string name="Name">Lid</string>
               <CoordinateFrame name="CFrame"><X>-8</X><Y>2</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6595,12 +6709,12 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Model" referent="RBX746">
+        <Item class="Model" referent="RBX758">
           <Properties>
             <string name="Name">ChestLegendary</string>
-            <Ref name="PrimaryPart">RBX747</Ref>
+            <Ref name="PrimaryPart">RBX759</Ref>
           </Properties>
-          <Item class="Part" referent="RBX747">
+          <Item class="Part" referent="RBX759">
             <Properties>
               <string name="Name">Lid</string>
               <CoordinateFrame name="CFrame"><X>8</X><Y>2</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6614,12 +6728,12 @@
           </Item>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX748">
+      <Item class="Model" referent="RBX760">
         <Properties>
           <string name="Name">Wave</string>
-          <Ref name="PrimaryPart">RBX749</Ref>
+          <Ref name="PrimaryPart">RBX761</Ref>
         </Properties>
-        <Item class="Part" referent="RBX749">
+        <Item class="Part" referent="RBX761">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6630,102 +6744,102 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX750">
+          <Item class="Attachment" referent="RBX762">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX751">
+          <Item class="Attachment" referent="RBX763">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX752">
+          <Item class="Attachment" referent="RBX764">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX753">
+          <Item class="Attachment" referent="RBX765">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX754">
+          <Item class="Attachment" referent="RBX766">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX755">
+          <Item class="Attachment" referent="RBX767">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX756">
+          <Item class="Attachment" referent="RBX768">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX757">
+          <Item class="Attachment" referent="RBX769">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX758">
+          <Item class="Attachment" referent="RBX770">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX759">
+          <Item class="Attachment" referent="RBX771">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX760">
+          <Item class="Attachment" referent="RBX772">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX761">
+          <Item class="Attachment" referent="RBX773">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX762">
+          <Item class="Attachment" referent="RBX774">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX763">
+          <Item class="Attachment" referent="RBX775">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX764">
+          <Item class="Attachment" referent="RBX776">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6733,7 +6847,7 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX765">
+        <Item class="Part" referent="RBX777">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6745,7 +6859,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX766">
+        <Item class="Part" referent="RBX778">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6757,7 +6871,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX767">
+        <Item class="Part" referent="RBX779">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6769,7 +6883,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX768">
+        <Item class="Part" referent="RBX780">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6782,7 +6896,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX769">
+        <Item class="Part" referent="RBX781">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6795,7 +6909,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX770">
+        <Item class="Part" referent="RBX782">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6808,7 +6922,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX771">
+        <Item class="Part" referent="RBX783">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6821,13 +6935,13 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX772">
+        <Item class="StringValue" referent="RBX784">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">wave</string>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX773">
+        <Item class="Part" referent="RBX785">
           <Properties>
             <string name="Name">ArenaBlocker</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6839,7 +6953,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX774">
+        <Item class="Part" referent="RBX786">
           <Properties>
             <string name="Name">Inside</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6852,12 +6966,12 @@
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX775">
+      <Item class="Model" referent="RBX787">
         <Properties>
           <string name="Name">BossBefore</string>
-          <Ref name="PrimaryPart">RBX776</Ref>
+          <Ref name="PrimaryPart">RBX788</Ref>
         </Properties>
-        <Item class="Part" referent="RBX776">
+        <Item class="Part" referent="RBX788">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6868,26 +6982,26 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX777">
+          <Item class="Attachment" referent="RBX789">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX778">
+          <Item class="Attachment" referent="RBX790">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX779">
+          <Item class="Attachment" referent="RBX791">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>9.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX780">
+        <Item class="Part" referent="RBX792">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6899,7 +7013,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX781">
+        <Item class="Part" referent="RBX793">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6911,7 +7025,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX782">
+        <Item class="Part" referent="RBX794">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6923,7 +7037,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX783">
+        <Item class="Part" referent="RBX795">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-7.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6936,7 +7050,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX784">
+        <Item class="Part" referent="RBX796">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>12.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6949,7 +7063,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX785">
+        <Item class="Part" referent="RBX797">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-7.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6962,7 +7076,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX786">
+        <Item class="Part" referent="RBX798">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>12.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6975,19 +7089,19 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX787">
+        <Item class="StringValue" referent="RBX799">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">bossBefore</string>
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX788">
+      <Item class="Model" referent="RBX800">
         <Properties>
           <string name="Name">Boss</string>
-          <Ref name="PrimaryPart">RBX789</Ref>
+          <Ref name="PrimaryPart">RBX801</Ref>
         </Properties>
-        <Item class="Part" referent="RBX789">
+        <Item class="Part" referent="RBX801">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -6998,94 +7112,94 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX790">
+          <Item class="Attachment" referent="RBX802">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX791">
+          <Item class="Attachment" referent="RBX803">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX792">
+          <Item class="Attachment" referent="RBX804">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>64.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX793">
+          <Item class="Attachment" referent="RBX805">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX794">
+          <Item class="Attachment" referent="RBX806">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX795">
+          <Item class="Attachment" referent="RBX807">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX796">
+          <Item class="Attachment" referent="RBX808">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX797">
+          <Item class="Attachment" referent="RBX809">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX798">
+          <Item class="Attachment" referent="RBX810">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX799">
+          <Item class="Attachment" referent="RBX811">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX800">
+          <Item class="Attachment" referent="RBX812">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX801">
+          <Item class="Attachment" referent="RBX813">
             <Properties>
               <string name="Name">BossSpawn</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>6</Y><Z>-50</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX802">
+          <Item class="Attachment" referent="RBX814">
             <Properties>
               <string name="Name">RingSpawn</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.6</Y><Z>-50</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX803">
+        <Item class="Part" referent="RBX815">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7097,7 +7211,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX804">
+        <Item class="Part" referent="RBX816">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7109,7 +7223,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX805">
+        <Item class="Part" referent="RBX817">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7121,7 +7235,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX806">
+        <Item class="Part" referent="RBX818">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-35.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7134,7 +7248,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX807">
+        <Item class="Part" referent="RBX819">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7147,7 +7261,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX808">
+        <Item class="Part" referent="RBX820">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-35.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7160,7 +7274,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX809">
+        <Item class="Part" referent="RBX821">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7173,13 +7287,13 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX810">
+        <Item class="StringValue" referent="RBX822">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">boss</string>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX811">
+        <Item class="Part" referent="RBX823">
           <Properties>
             <string name="Name">ZombieSummon</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>3</Y><Z>-20</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7193,16 +7307,16 @@
         </Item>
       </Item>
     </Item>
-    <Item class="Folder" referent="RBX812">
+    <Item class="Folder" referent="RBX824">
       <Properties>
         <string name="Name">6</string>
       </Properties>
-      <Item class="Model" referent="RBX813">
+      <Item class="Model" referent="RBX825">
         <Properties>
           <string name="Name">StartSection</string>
-          <Ref name="PrimaryPart">RBX814</Ref>
+          <Ref name="PrimaryPart">RBX826</Ref>
         </Properties>
-        <Item class="Part" referent="RBX814">
+        <Item class="Part" referent="RBX826">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7213,14 +7327,14 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX815">
+          <Item class="Attachment" referent="RBX827">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-20</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
         </Item>
-        <Item class="SpawnLocation" referent="RBX816">
+        <Item class="SpawnLocation" referent="RBX828">
           <Properties>
             <string name="Name">SpawnLocation</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>1</Y><Z>8</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7231,7 +7345,7 @@
             <int name="Duration">0</int>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX817">
+        <Item class="Part" referent="RBX829">
           <Properties>
             <string name="Name">WallBack</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>20.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7244,12 +7358,12 @@
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX818">
+      <Item class="Model" referent="RBX830">
         <Properties>
           <string name="Name">Enemy1</string>
-          <Ref name="PrimaryPart">RBX819</Ref>
+          <Ref name="PrimaryPart">RBX831</Ref>
         </Properties>
-        <Item class="Part" referent="RBX819">
+        <Item class="Part" referent="RBX831">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7260,530 +7374,316 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX820">
+          <Item class="Attachment" referent="RBX832">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX821">
-            <Properties>
-              <string name="Name">Front</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX822">
-            <Properties>
-              <string name="Name">RespawnPoint</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX823">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX824">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX825">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX826">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX827">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX828">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX829">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX830">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX831">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX832">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX833">
             <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+              <string name="Name">Front</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX834">
             <Properties>
+              <string name="Name">RespawnPoint</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX835">
+            <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-        </Item>
-        <Item class="Part" referent="RBX835">
-          <Properties>
-            <string name="Name">WallLeft</string>
-            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX836">
-          <Properties>
-            <string name="Name">WallRight</string>
-            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX837">
-          <Properties>
-            <string name="Name">Gate</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX838">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX839">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX840">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX841">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="StringValue" referent="RBX842">
-          <Properties>
-            <string name="Name">ObbyType</string>
-            <string name="Value">enemy</string>
-          </Properties>
-        </Item>
-      </Item>
-      <Item class="Model" referent="RBX843">
-        <Properties>
-          <string name="Name">Enemy2</string>
-          <Ref name="PrimaryPart">RBX844</Ref>
-        </Properties>
-        <Item class="Part" referent="RBX844">
-          <Properties>
-            <string name="Name">Floor</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4288371126</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
+          <Item class="Attachment" referent="RBX836">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX837">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX838">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX839">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX840">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX841">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX842">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX843">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX844">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
           <Item class="Attachment" referent="RBX845">
             <Properties>
-              <string name="Name">Back</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX846">
             <Properties>
-              <string name="Name">Front</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX847">
-            <Properties>
-              <string name="Name">RespawnPoint</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX848">
-            <Properties>
               <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX849">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX850">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX851">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX852">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX853">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX854">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX855">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX856">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
+        </Item>
+        <Item class="Part" referent="RBX847">
+          <Properties>
+            <string name="Name">WallLeft</string>
+            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX848">
+          <Properties>
+            <string name="Name">WallRight</string>
+            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX849">
+          <Properties>
+            <string name="Name">Gate</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX850">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX851">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX852">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX853">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="StringValue" referent="RBX854">
+          <Properties>
+            <string name="Name">ObbyType</string>
+            <string name="Value">enemy</string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Model" referent="RBX855">
+        <Properties>
+          <string name="Name">Enemy2</string>
+          <Ref name="PrimaryPart">RBX856</Ref>
+        </Properties>
+        <Item class="Part" referent="RBX856">
+          <Properties>
+            <string name="Name">Floor</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4288371126</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
           <Item class="Attachment" referent="RBX857">
             <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+              <string name="Name">Back</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
           <Item class="Attachment" referent="RBX858">
             <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX859">
-            <Properties>
-              <string name="Name">ZombieSpawn</string>
-              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
-            </Properties>
-          </Item>
-        </Item>
-        <Item class="Part" referent="RBX860">
-          <Properties>
-            <string name="Name">WallLeft</string>
-            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX861">
-          <Properties>
-            <string name="Name">WallRight</string>
-            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX862">
-          <Properties>
-            <string name="Name">Gate</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX863">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX864">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX865">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX866">
-          <Properties>
-            <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-            <BinaryString name="Tags">RGVjb3I=</BinaryString>
-          </Properties>
-        </Item>
-        <Item class="StringValue" referent="RBX867">
-          <Properties>
-            <string name="Name">ObbyType</string>
-            <string name="Value">enemy</string>
-          </Properties>
-        </Item>
-      </Item>
-      <Item class="Model" referent="RBX868">
-        <Properties>
-          <string name="Name">Enemy3</string>
-          <Ref name="PrimaryPart">RBX869</Ref>
-        </Properties>
-        <Item class="Part" referent="RBX869">
-          <Properties>
-            <string name="Name">Floor</string>
-            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4288371126</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-          <Item class="Attachment" referent="RBX870">
-            <Properties>
-              <string name="Name">Back</string>
-              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            </Properties>
-          </Item>
-          <Item class="Attachment" referent="RBX871">
-            <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX872">
+          <Item class="Attachment" referent="RBX859">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX873">
+          <Item class="Attachment" referent="RBX860">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX874">
+          <Item class="Attachment" referent="RBX861">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX875">
+          <Item class="Attachment" referent="RBX862">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX876">
+          <Item class="Attachment" referent="RBX863">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX877">
+          <Item class="Attachment" referent="RBX864">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX878">
+          <Item class="Attachment" referent="RBX865">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX879">
+          <Item class="Attachment" referent="RBX866">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX880">
+          <Item class="Attachment" referent="RBX867">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX881">
+          <Item class="Attachment" referent="RBX868">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX882">
+          <Item class="Attachment" referent="RBX869">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX883">
+          <Item class="Attachment" referent="RBX870">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX884">
+          <Item class="Attachment" referent="RBX871">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7791,7 +7691,7 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX885">
+        <Item class="Part" referent="RBX872">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7803,7 +7703,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX886">
+        <Item class="Part" referent="RBX873">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7815,7 +7715,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX887">
+        <Item class="Part" referent="RBX874">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7827,7 +7727,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX888">
+        <Item class="Part" referent="RBX875">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7840,7 +7740,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX889">
+        <Item class="Part" referent="RBX876">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7853,7 +7753,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX890">
+        <Item class="Part" referent="RBX877">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7866,7 +7766,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX891">
+        <Item class="Part" referent="RBX878">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7879,19 +7779,19 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX892">
+        <Item class="StringValue" referent="RBX879">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">enemy</string>
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX893">
+      <Item class="Model" referent="RBX880">
         <Properties>
-          <string name="Name">Treasure</string>
-          <Ref name="PrimaryPart">RBX894</Ref>
+          <string name="Name">Enemy3</string>
+          <Ref name="PrimaryPart">RBX881</Ref>
         </Properties>
-        <Item class="Part" referent="RBX894">
+        <Item class="Part" referent="RBX881">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -7902,29 +7802,125 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX895">
+          <Item class="Attachment" referent="RBX882">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX896">
+          <Item class="Attachment" referent="RBX883">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX897">
+          <Item class="Attachment" referent="RBX884">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
+          <Item class="Attachment" referent="RBX885">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX886">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX887">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX888">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX889">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX890">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX891">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX892">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX893">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX894">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX895">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX896">
+            <Properties>
+              <string name="Name">ZombieSpawn</string>
+              <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+              <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
+            </Properties>
+          </Item>
         </Item>
-        <Item class="Part" referent="RBX898">
+        <Item class="Part" referent="RBX897">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX898">
+          <Properties>
+            <string name="Name">WallRight</string>
+            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
             <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
             <bool name="Anchored">true</bool>
@@ -7935,18 +7931,6 @@
         </Item>
         <Item class="Part" referent="RBX899">
           <Properties>
-            <string name="Name">WallRight</string>
-            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
-            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
-            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
-            <bool name="Anchored">true</bool>
-            <bool name="CanCollide">true</bool>
-            <bool name="CanQuery">true</bool>
-            <float name="Transparency">0</float>
-          </Properties>
-        </Item>
-        <Item class="Part" referent="RBX900">
-          <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
@@ -7957,10 +7941,23 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX901">
+        <Item class="Part" referent="RBX900">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX901">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
             <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
             <bool name="Anchored">true</bool>
@@ -7973,7 +7970,7 @@
         <Item class="Part" referent="RBX902">
           <Properties>
             <string name="Name">Crate</string>
-            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
             <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
             <bool name="Anchored">true</bool>
@@ -7986,6 +7983,123 @@
         <Item class="Part" referent="RBX903">
           <Properties>
             <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="StringValue" referent="RBX904">
+          <Properties>
+            <string name="Name">ObbyType</string>
+            <string name="Value">enemy</string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Model" referent="RBX905">
+        <Properties>
+          <string name="Name">Treasure</string>
+          <Ref name="PrimaryPart">RBX906</Ref>
+        </Properties>
+        <Item class="Part" referent="RBX906">
+          <Properties>
+            <string name="Name">Floor</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>1</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4288371126</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+          <Item class="Attachment" referent="RBX907">
+            <Properties>
+              <string name="Name">Back</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX908">
+            <Properties>
+              <string name="Name">Front</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+          <Item class="Attachment" referent="RBX909">
+            <Properties>
+              <string name="Name">RespawnPoint</string>
+              <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Part" referent="RBX910">
+          <Properties>
+            <string name="Name">WallLeft</string>
+            <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX911">
+          <Properties>
+            <string name="Name">WallRight</string>
+            <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>1</X><Y>20</Y><Z>80</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284423546</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX912">
+          <Properties>
+            <string name="Name">Gate</string>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>60</X><Y>20</Y><Z>1</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4284103720</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX913">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX914">
+          <Properties>
+            <string name="Name">Crate</string>
+            <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+            <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
+            <bool name="Anchored">true</bool>
+            <bool name="CanCollide">true</bool>
+            <bool name="CanQuery">true</bool>
+            <float name="Transparency">0</float>
+            <BinaryString name="Tags">RGVjb3I=</BinaryString>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX915">
+          <Properties>
+            <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             <Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
             <Color3uint8 name="Color3uint8">4286077490</Color3uint8>
@@ -7996,7 +8110,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX904">
+        <Item class="Part" referent="RBX916">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8009,18 +8123,18 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX905">
+        <Item class="StringValue" referent="RBX917">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">treasure</string>
           </Properties>
         </Item>
-        <Item class="Model" referent="RBX906">
+        <Item class="Model" referent="RBX918">
           <Properties>
             <string name="Name">ChestEpic</string>
-            <Ref name="PrimaryPart">RBX907</Ref>
+            <Ref name="PrimaryPart">RBX919</Ref>
           </Properties>
-          <Item class="Part" referent="RBX907">
+          <Item class="Part" referent="RBX919">
             <Properties>
               <string name="Name">Lid</string>
               <CoordinateFrame name="CFrame"><X>-8</X><Y>2</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8033,12 +8147,12 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Model" referent="RBX908">
+        <Item class="Model" referent="RBX920">
           <Properties>
             <string name="Name">ChestLegendary</string>
-            <Ref name="PrimaryPart">RBX909</Ref>
+            <Ref name="PrimaryPart">RBX921</Ref>
           </Properties>
-          <Item class="Part" referent="RBX909">
+          <Item class="Part" referent="RBX921">
             <Properties>
               <string name="Name">Lid</string>
               <CoordinateFrame name="CFrame"><X>8</X><Y>2</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8052,12 +8166,12 @@
           </Item>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX910">
+      <Item class="Model" referent="RBX922">
         <Properties>
           <string name="Name">Wave</string>
-          <Ref name="PrimaryPart">RBX911</Ref>
+          <Ref name="PrimaryPart">RBX923</Ref>
         </Properties>
-        <Item class="Part" referent="RBX911">
+        <Item class="Part" referent="RBX923">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8068,102 +8182,102 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX912">
+          <Item class="Attachment" referent="RBX924">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX913">
+          <Item class="Attachment" referent="RBX925">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX914">
+          <Item class="Attachment" referent="RBX926">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>34.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX915">
+          <Item class="Attachment" referent="RBX927">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX916">
+          <Item class="Attachment" referent="RBX928">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX917">
+          <Item class="Attachment" referent="RBX929">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX918">
+          <Item class="Attachment" referent="RBX930">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-28.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX919">
+          <Item class="Attachment" referent="RBX931">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX920">
+          <Item class="Attachment" referent="RBX932">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX921">
+          <Item class="Attachment" referent="RBX933">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX922">
+          <Item class="Attachment" referent="RBX934">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-11.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX923">
+          <Item class="Attachment" referent="RBX935">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX924">
+          <Item class="Attachment" referent="RBX936">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX925">
+          <Item class="Attachment" referent="RBX937">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX926">
+          <Item class="Attachment" referent="RBX938">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>5.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8171,7 +8285,7 @@
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX927">
+        <Item class="Part" referent="RBX939">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8183,7 +8297,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX928">
+        <Item class="Part" referent="RBX940">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8195,7 +8309,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX929">
+        <Item class="Part" referent="RBX941">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8207,7 +8321,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX930">
+        <Item class="Part" referent="RBX942">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8220,7 +8334,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX931">
+        <Item class="Part" referent="RBX943">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8233,7 +8347,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX932">
+        <Item class="Part" referent="RBX944">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-20.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8246,7 +8360,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX933">
+        <Item class="Part" referent="RBX945">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>0.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8259,13 +8373,13 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX934">
+        <Item class="StringValue" referent="RBX946">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">wave</string>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX935">
+        <Item class="Part" referent="RBX947">
           <Properties>
             <string name="Name">ArenaBlocker</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>40.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8277,7 +8391,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX936">
+        <Item class="Part" referent="RBX948">
           <Properties>
             <string name="Name">Inside</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8290,12 +8404,12 @@
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX937">
+      <Item class="Model" referent="RBX949">
         <Properties>
           <string name="Name">BossBefore</string>
-          <Ref name="PrimaryPart">RBX938</Ref>
+          <Ref name="PrimaryPart">RBX950</Ref>
         </Properties>
-        <Item class="Part" referent="RBX938">
+        <Item class="Part" referent="RBX950">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8306,26 +8420,26 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX939">
+          <Item class="Attachment" referent="RBX951">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX940">
+          <Item class="Attachment" referent="RBX952">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX941">
+          <Item class="Attachment" referent="RBX953">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>9.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX942">
+        <Item class="Part" referent="RBX954">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8337,7 +8451,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX943">
+        <Item class="Part" referent="RBX955">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8349,7 +8463,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX944">
+        <Item class="Part" referent="RBX956">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8361,7 +8475,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX945">
+        <Item class="Part" referent="RBX957">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-7.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8374,7 +8488,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX946">
+        <Item class="Part" referent="RBX958">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>12.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8387,7 +8501,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX947">
+        <Item class="Part" referent="RBX959">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-7.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8400,7 +8514,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX948">
+        <Item class="Part" referent="RBX960">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>12.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8413,19 +8527,19 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX949">
+        <Item class="StringValue" referent="RBX961">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">bossBefore</string>
           </Properties>
         </Item>
       </Item>
-      <Item class="Model" referent="RBX950">
+      <Item class="Model" referent="RBX962">
         <Properties>
           <string name="Name">Boss</string>
-          <Ref name="PrimaryPart">RBX951</Ref>
+          <Ref name="PrimaryPart">RBX963</Ref>
         </Properties>
-        <Item class="Part" referent="RBX951">
+        <Item class="Part" referent="RBX963">
           <Properties>
             <string name="Name">Floor</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8436,94 +8550,94 @@
             <bool name="CanQuery">true</bool>
             <float name="Transparency">0</float>
           </Properties>
-          <Item class="Attachment" referent="RBX952">
+          <Item class="Attachment" referent="RBX964">
             <Properties>
               <string name="Name">Back</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX953">
+          <Item class="Attachment" referent="RBX965">
             <Properties>
               <string name="Name">Front</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>-70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX954">
+          <Item class="Attachment" referent="RBX966">
             <Properties>
               <string name="Name">RespawnPoint</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>3.5</Y><Z>64.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX955">
+          <Item class="Attachment" referent="RBX967">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX956">
+          <Item class="Attachment" referent="RBX968">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX957">
+          <Item class="Attachment" referent="RBX969">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX958">
+          <Item class="Attachment" referent="RBX970">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-58.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX959">
+          <Item class="Attachment" referent="RBX971">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-22.0</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX960">
+          <Item class="Attachment" referent="RBX972">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>-7.33</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX961">
+          <Item class="Attachment" referent="RBX973">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>7.33</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX962">
+          <Item class="Attachment" referent="RBX974">
             <Properties>
               <string name="Name">ZombieSpawn</string>
               <CoordinateFrame name="CFrame"><X>22.0</X><Y>3.5</Y><Z>-21.33</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
               <BinaryString name="Tags">Wm9tYmllU3Bhd24=</BinaryString>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX963">
+          <Item class="Attachment" referent="RBX975">
             <Properties>
               <string name="Name">BossSpawn</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>6</Y><Z>-50</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
-          <Item class="Attachment" referent="RBX964">
+          <Item class="Attachment" referent="RBX976">
             <Properties>
               <string name="Name">RingSpawn</string>
               <CoordinateFrame name="CFrame"><X>0</X><Y>0.6</Y><Z>-50</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
             </Properties>
           </Item>
         </Item>
-        <Item class="Part" referent="RBX965">
+        <Item class="Part" referent="RBX977">
           <Properties>
             <string name="Name">WallLeft</string>
             <CoordinateFrame name="CFrame"><X>-30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8535,7 +8649,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX966">
+        <Item class="Part" referent="RBX978">
           <Properties>
             <string name="Name">WallRight</string>
             <CoordinateFrame name="CFrame"><X>30.5</X><Y>10.0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8547,7 +8661,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX967">
+        <Item class="Part" referent="RBX979">
           <Properties>
             <string name="Name">Gate</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>10.0</Y><Z>-70.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8559,7 +8673,7 @@
             <float name="Transparency">0</float>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX968">
+        <Item class="Part" referent="RBX980">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-26.0</X><Y>2</Y><Z>-35.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8572,7 +8686,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX969">
+        <Item class="Part" referent="RBX981">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>-13.0</X><Y>2</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8585,7 +8699,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX970">
+        <Item class="Part" referent="RBX982">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>0.0</X><Y>2</Y><Z>-35.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8598,7 +8712,7 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX971">
+        <Item class="Part" referent="RBX983">
           <Properties>
             <string name="Name">Crate</string>
             <CoordinateFrame name="CFrame"><X>13.0</X><Y>2</Y><Z>-15.0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
@@ -8611,13 +8725,13 @@
             <BinaryString name="Tags">RGVjb3I=</BinaryString>
           </Properties>
         </Item>
-        <Item class="StringValue" referent="RBX972">
+        <Item class="StringValue" referent="RBX984">
           <Properties>
             <string name="Name">ObbyType</string>
             <string name="Value">boss</string>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX973">
+        <Item class="Part" referent="RBX985">
           <Properties>
             <string name="Name">ZombieSummon</string>
             <CoordinateFrame name="CFrame"><X>0</X><Y>3</Y><Z>-20</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>

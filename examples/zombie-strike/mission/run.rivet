@@ -1,11 +1,11 @@
 use campaigns.{ZombieKind}
 use here.{DUNGEON, ROOMS}
-use rooms.{Room, RoomKind, zombie_spawns}
+use rooms.{Room, RoomKind, tagged_spots}
 use zombies.{Walker, spawn_zombie, hunt, zombie_died, kill_all}
 use lives.{respawn_at}
 use powerups.{quicken, maybe_drop}
 use waves.{start_wave, wave_zombies}
-use kinds.{random_kind, zombie_level, SPECIALS}
+use kinds.{random_kind, zombie_level, specials}
 use boss.{start_boss, boss_died}
 use rewards.{give_xp, end_mission}
 
@@ -69,7 +69,8 @@ on zombie_died |walker| {
 -- A room's zombies stand up when its gate opens; when half are dead the rest come running, and
 -- when all are, the next gate opens.
 fn fill(room: Room) {
-    let spots = zombie_spawns(room.model)
+    let spots = tagged_spots(room.model, "ZombieSpawn")
+    let perches = tagged_spots(room.model, "SniperSpot")
     let walkers: [Walker] = []
     var left = room.zombies
 
@@ -79,8 +80,15 @@ fn fill(room: Room) {
         }
 
         let spot = spots.remove(math.random(spots.len()))
-        let kind = random_kind()
-        walkers.push(spawn_zombie(kind, zombie_level(), spot.WorldPosition, SPECIALS.contains(kind)))
+        var kind = random_kind()
+
+        -- A Sniper stands on a rooftop of the room, while one is free.
+        while kind == .Sniper and perches.len() == 0 {
+            kind = random_kind()
+        }
+
+        let at = if kind == .Sniper { perches.remove(math.random(perches.len())).WorldPosition } else { spot.WorldPosition }
+        walkers.push(spawn_zombie(kind, zombie_level(), at, specials().contains(kind)))
     }
 
     for walker in walkers {

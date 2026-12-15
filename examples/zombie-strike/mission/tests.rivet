@@ -1,11 +1,16 @@
 use here.{DUNGEON, ROOMS, START_PAD}
+use dungeon.{Dungeon}
+use specials.{ShieldModel, focused, cast_dark_magic}
 use rooms.{point}
 use run.{stage, Stage}
-use zombies.{spawn_zombie}
+use zombies.{Walker, walkers, spawn_zombie, stat_of, die, hurt_zombie}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
-use items.{GunType, Rarity}
+use items.{Gun, GunType, PerkRoll, Rarity}
+use perks.{Perk, roll_perks, perk_value}
+use perked.{Perked, hit, killed, after_perks, teammate_shot, reloaded_with}
+use powerups.{Pace}
 
 test("the tutorial's rooms: four of zombies, the room before the boss, then the boss's") {
     let kinds = ROOMS.map(|room| "{room.kind}")
@@ -97,4 +102,395 @@ test("a first mission's end gives an epic rifle and the difficulty's gold") {
     expect(profile.guns[2].rarity == .Epic)
     expect(profile.gold == DUNGEON.level().style.gold())
     expect(profile.missions_played == 1)
+}
+
+test("each rarity rolls its count of perks, never one twice, legendary ones only on a legendary") {
+    let counts = [Rarity.Common: (1, 1), .Uncommon: (1, 2), .Rare: (2, 3), .Epic: (3, 4), .Legendary: (3, 4)]
+
+    for seed in 1..200 {
+        let kind = GunType.cases[seed % GunType.cases.len() + 1]
+        let rarity = Rarity.cases[seed % Rarity.cases.len() + 1]
+        let rolls = roll_perks(kind, rarity, Random.new(seed))
+        let (least, most) = counts[rarity]!
+        expect(rolls.len() >= least and rolls.len() <= most)
+        expect(Set(rolls.map(|roll| roll.perk)).len() == rolls.len())
+        let legendary = rolls.filter(|roll| roll.perk.legendary()).len()
+
+        for roll in rolls {
+            expect(roll.perk.fits(kind))
+        }
+
+        if rarity == .Legendary {
+            expect(legendary >= 1)
+        } else {
+            expect(legendary == 0)
+        }
+    }
+}
+
+test("a perk's number lies between its ends, and grows with its upgrades") {
+    for perk in Perk.cases {
+        for (index, range) in perk.ranges().enumerate() {
+            let low = math.min(range.low, range.high)
+            let high = math.max(range.low, range.high)
+            let value = perk_value(perk, 77, 0, index)
+            expect(value >= low - 0.000001 and value <= high + 0.000001)
+            let grown = range.upgrades ?? [1, 1.15, 1.3, 1.45]
+            expect(math.abs(perk_value(perk, 77, 3, index) - value * grown[4]) < 0.000001)
+        }
+    }
+}
+
+-- A zombie standing still, after the player already, away from them.
+fn zombie_near(player: Player) -> Walker {
+    zombie_at(player, Vector3(0, 0, -40))
+}
+
+fn zombie_at(player: Player, away: Vector3) -> Walker {
+    let walker = spawn_zombie(.Common, 1, player.Character!.HumanoidRootPart.Position + away, false)
+    walker.body.HumanoidRootPart.Anchored = true
+    walker.mind = .Hunt(focus: player)
+    walker
+}
+
+fn gun_with(perk: Perk) -> Gun {
+    kind_with(.Rifle, perk)
+}
+
+fn kind_with(kind: GunType, perk: Perk) -> Gun {
+    Gun(kind: kind, level: 30, rarity: .Legendary, model: 1, uuid: "perked", seed: 9, perks: [PerkRoll(perk: perk, upgrades: 0)])
+}
+
+fn near(a: number, b: number) -> bool {
+    math.abs(a - b) < 0.0001
+}
+
+test("Gunpowder adds a tenth or more to a gun's damage, a whole number") {
+    let plain = Gun(kind: .Rifle, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9)
+    let damage = gun_with(.Gunpowder).stats().damage
+    let more = perk_value(.Gunpowder, 9, 0, 1)
+    expect(more >= 0.1 and more <= 0.13)
+    expect(damage == math.floor(plain.stats().damage * (1 + more) + 0.5))
+}
+
+test("Vampire heals by what a shot deals, and Finisher deals more to a zombie nearly dead") {
+    let ana = await join("Ana")
+    let humanoid = ana.Character!.Humanoid
+    let walker = zombie_near(ana)
+    humanoid.Health = 10
+    expect(hit(ana, gun_with(.Vampire), walker, 100, 0).damage == 100)
+    expect(humanoid.Health >= 14 and humanoid.Health <= 18)
+    expect(hit(ana, gun_with(.Finisher), walker, 100, 0).damage == 100)
+    walker.body.Humanoid.Health = walker.body.Humanoid.MaxHealth * 0.2
+    let finished = hit(ana, gun_with(.Finisher), walker, 100, 0).damage
+    expect(finished >= 125 and finished <= 130)
+}
+
+test("after a kill, Tank takes less for two seconds and Hustle runs faster for a second and a half") {
+    let ana = await join("Ana")
+    let walker = zombie_near(ana)
+    let tank = gun_with(.Tank)
+    let hustle = gun_with(.Hustle)
+    expect(after_perks(ana, tank, 100) == 100)
+    killed(ana, tank, walker)
+    killed(ana, hustle, walker)
+    let less = after_perks(ana, tank, 100)
+    expect(less >= 62 and less <= 70)
+    expect(Pace.of(ana)!.speed > 1.02)
+    await task.wait(1.6)
+    expect(Pace.of(ana)!.speed == 1)
+    await task.wait(0.5)
+    expect(after_perks(ana, tank, 100) == 100)
+}
+
+test("the legendary perks that change a gun's numbers change them as the original's do") {
+    let pistol = Gun(kind: .Pistol, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let cowboy = kind_with(.Pistol, .Cowboy).stats()
+    let more = perk_value(.Cowboy, 9, 0, 1)
+    expect(near(cowboy.damage, pistol.damage * (1 + more)))
+    expect(near(cowboy.fire_rate, pistol.fire_rate * 0.65))
+    expect(cowboy.magazine == math.floor(pistol.magazine * 0.6 + 0.5))
+    expect(near(cowboy.reload_time, pistol.reload_time * 1.2))
+
+    let shotgun = Gun(kind: .Shotgun, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let double = kind_with(.Shotgun, .DoubleBarrel).stats()
+    expect(double.shot_size == shotgun.shot_size * 2 and double.ammo_cost == 2)
+
+    let rifle = Gun(kind: .Rifle, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let burst = gun_with(.Burst).stats()
+    expect(burst.burst == 4 and near(burst.fire_rate, rifle.fire_rate * 0.4))
+    let lmg = gun_with(.Lmg).stats()
+    expect(lmg.magazine == math.floor(rifle.magazine * 1.6 + 0.5) and near(lmg.reload_time, rifle.reload_time * 3))
+    let dual = gun_with(.DualWield).stats()
+    expect(near(dual.damage, rifle.damage * 0.55) and near(dual.fire_rate, rifle.fire_rate * 2))
+    let explosive = gun_with(.ExplosiveRounds).stats()
+    expect(near(explosive.damage, rifle.damage * (1 + perk_value(.ExplosiveRounds, 9, 0, 1))))
+}
+
+test("Croupled crits the shot after a natural crit, and Show of Skill grows with each crit until a reload") {
+    let ana = await join("Ana")
+    let walker = zombie_near(ana)
+    let croupled = kind_with(.Pistol, .Croupled)
+    expect(hit(ana, croupled, walker, 100, 0).crit == false)
+    expect(hit(ana, croupled, walker, 100, 1).crit)
+    let follow = hit(ana, croupled, walker, 100, 0)
+    expect(follow.crit and near(follow.damage, 100 * (1 + perk_value(.Croupled, 9, 0, 1))))
+    expect(hit(ana, croupled, walker, 100, 0).crit == false)
+
+    let skill = kind_with(.Pistol, .ShowOfSkill)
+    let more = perk_value(.ShowOfSkill, 9, 0, 1)
+    hit(ana, skill, walker, 100, 1)
+    hit(ana, skill, walker, 100, 1)
+    expect(Perked.of(ana)!.skill == 2)
+    expect(near(hit(ana, skill, walker, 100, 0).damage, 100 * (1 + more) ^ 2))
+    reloaded_with(ana, skill, 10, 5)
+    expect(hit(ana, skill, walker, 100, 0).damage == 100)
+}
+
+test("Overkilled adds a kill's leftover damage to shots for two seconds, but never to a boss's") {
+    let ana = await join("Ana")
+    let first = zombie_near(ana)
+    let second = zombie_near(ana)
+    let overkilled = gun_with(.Overkilled)
+    first.body.Humanoid.Health = 3
+    expect(hit(ana, overkilled, first, 10, 0).damage == 17)
+    expect(hit(ana, overkilled, second, 10, 0).damage == 17)
+    await task.wait(2.1)
+    expect(hit(ana, overkilled, second, 10, 0).damage == 10)
+}
+
+test("Veteran takes less the fuller the magazine, and Stoic less while reloading") {
+    let ana = await join("Ana")
+    let arms = Arms.of(ana)!
+    let veteran = gun_with(.Veteran)
+    arms.ammo = arms.magazine
+    expect(near(after_perks(ana, veteran, 100), 100 * (1 - perk_value(.Veteran, 9, 0, 1))))
+    arms.ammo = 0
+    expect(after_perks(ana, veteran, 100) == 100)
+    let stoic = gun_with(.Stoic)
+    expect(after_perks(ana, stoic, 100) == 100)
+    arms.reloading = true
+    expect(near(after_perks(ana, stoic, 100), 100 * (1 - perk_value(.Stoic, 9, 0, 1))))
+}
+
+test("Zombie-go-Boom and Resplosion hurt the zombies around, and Incendiary Rounds burns twice") {
+    let ana = await join("Ana")
+    let dead = zombie_at(ana, Vector3(0, 0, -40))
+    let near_dead = zombie_at(ana, Vector3(5, 0, -40))
+    let far = zombie_at(ana, Vector3(0, 0, -80))
+    let full = near_dead.body.Humanoid.MaxHealth
+    killed(ana, gun_with(.ZombieGoBoom), dead)
+    expect(near(near_dead.body.Humanoid.Health, full - dead.body.Humanoid.MaxHealth * perk_value(.ZombieGoBoom, 9, 0, 1)))
+    expect(far.body.Humanoid.Health == far.body.Humanoid.MaxHealth)
+
+    let close = zombie_at(ana, Vector3(0, 0, -10))
+    reloaded_with(ana, gun_with(.Resplosion), 2, 5)
+    expect(near(close.body.Humanoid.Health, full - 10 * perk_value(.Resplosion, 9, 0, 1)))
+
+    hit(ana, gun_with(.IncendiaryRounds), far, 100, 0)
+    await task.wait(2.5)
+    expect(near(far.body.Humanoid.Health, full - 2 * 100 * perk_value(.IncendiaryRounds, 9, 0, 1)))
+}
+
+test("Medic heals a teammate it shoots, and the shooter") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    ana.Character!.Humanoid.Health = 10
+    bo.Character!.Humanoid.Health = 10
+    teammate_shot(ana, gun_with(.Medic), 100, bo.Character!.Humanoid)
+    let heal = 100 * perk_value(.Medic, 9, 0, 1)
+    expect(near(bo.Character!.Humanoid.Health, 10 + heal) and near(ana.Character!.Humanoid.Health, 10 + heal))
+}
+
+test("a Shielder's shield takes the shots until it breaks, and then it runs faster") {
+    DUNGEON = Dungeon(campaign: 1, difficulty: 3)
+    let ana = await join("Ana")
+    let body = ana.Character!
+    let walker = spawn_zombie(.Shielder, 1, body.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    walker.body.HumanoidRootPart.Anchored = true
+    walker.mind = .Hunt(focus: ana)
+    let shield = walker.body.FindFirstChild("Shield") as? ShieldModel ?? error("no shield")
+    shield.Hitbox.Anchored = true
+    let health = walker.body.Humanoid.Health
+    shoot(ana, body.HumanoidRootPart.Position, [shield.Hitbox])
+    expect(shield.Humanoid.Health < shield.Humanoid.MaxHealth)
+    expect(walker.body.Humanoid.Health == health)
+    shield.Humanoid.Health = 0
+    await task.wait()
+    expect(walker.enraged and walker.body.Humanoid.WalkSpeed == stat_of(walker, .EnragedSpeed)!)
+    expect(shield.Parent == workspace)
+}
+
+test("a Splitter breaks into babies that give no XP, and a baby comes back whole, never to split again") {
+    DUNGEON = Dungeon(campaign: 1, difficulty: 3)
+    let splitter = spawn_zombie(.Splitter, 1, START_PAD.Position + Vector3(0, 3, -30), true)
+    splitter.body.HumanoidRootPart.Anchored = true
+    die(splitter)
+    let babies = walkers.filter(|walker| walker.kind == .SplitterBaby)
+
+    for baby in babies {
+        for thing in baby.body.GetDescendants() {
+            if let part = thing as? BasePart {
+                part.Anchored = true
+            }
+        }
+    }
+
+    expect(babies.len() == stat_of(splitter, .BabiesSpawned)!)
+    expect(babies.find(|baby| baby.gives_xp) == nil)
+    await task.wait(stat_of(babies[1], .RespawnTime)! + 0.1)
+    let back = walkers.filter(|walker| walker.kind == .Splitter)
+    expect(back.len() == babies.len() and walkers.filter(|walker| walker.kind == .SplitterBaby).len() == 0)
+    back[1].body.HumanoidRootPart.Anchored = true
+    die(back[1])
+    expect(walkers.filter(|walker| walker.kind == .SplitterBaby).len() == 0)
+}
+
+-- Every part of a body held still, so a test reads where it is without physics.
+fn hold_still(body: Model) {
+    for thing in body.GetDescendants() {
+        if let part = thing as? BasePart {
+            part.Anchored = true
+        }
+    }
+}
+
+test("a Gravity zombie pulls a player it sees, one zombie to a player") {
+    DUNGEON = Dungeon(campaign: 2, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let at = ana.Character!.HumanoidRootPart.Position
+    let first = spawn_zombie(.Gravity, 1, at + Vector3(0, 0, -30), true)
+    let second = spawn_zombie(.Gravity, 1, at + Vector3(0, 0, 30), true)
+    hold_still(first.body)
+    hold_still(second.body)
+    await task.wait()
+    let hooks = [first, second].filter(|walker| walker.body.FindFirstChild("GravityHook") != nil)
+    expect(hooks.len() == 1)
+    let hook = hooks[1].body.FindFirstChild("GravityHook") as? AlignPosition ?? error("no hook")
+    expect(hook.Attachment0?.Parent == ana.Character!.HumanoidRootPart)
+}
+
+test("a Taser zombie stops and stuns the nearest player, longer with more players") {
+    DUNGEON = Dungeon(campaign: 2, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let taser = spawn_zombie(.Taser, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -10), true)
+    hold_still(taser.body)
+    await task.wait()
+    expect(Pace.of(ana)!.stuns == 1 and ana.Character!.Humanoid.WalkSpeed == 0)
+    expect(taser.body.Humanoid.WalkSpeed == 0)
+    await task.wait(stat_of(taser, .StunDuration)! + 0.1)
+    expect(Pace.of(ana)!.stuns == 0 and ana.Character!.Humanoid.WalkSpeed == 16)
+}
+
+test("a Flamecaster never moves, and burns each player it sees once a second") {
+    DUNGEON = Dungeon(campaign: 3, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caster = spawn_zombie(.Flamecaster, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -30), true)
+    hold_still(caster.body)
+    hurt_zombie(caster, 1, ana)
+    expect(caster.mind == .Rooted)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(1.1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("a Meteor zombie hunting a player stops to drop a meteor on them") {
+    DUNGEON = Dungeon(campaign: 3, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caller = spawn_zombie(.Meteor, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -60), true)
+    hold_still(caller.body)
+    caller.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(stat_of(caller, .MeteorCooldown)! + 0.1)
+    expect(caller.body.Humanoid.WalkSpeed == 0)
+    await task.wait(0.75 + 1.1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("a Blizzard zombie slows the players inside its ring, until it dies") {
+    DUNGEON = Dungeon(campaign: 4, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let blizzard = spawn_zombie(.Blizzard, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -10), true)
+    hold_still(blizzard.body)
+    await task.wait()
+    expect(near(Pace.of(ana)!.speed, 1 - 0.24))
+    die(blizzard)
+    expect(Pace.of(ana)!.speed == 1)
+}
+
+test("a Mega Snowball zombie hunting a player throws a snowball that hurts and freezes them") {
+    DUNGEON = Dungeon(campaign: 4, difficulty: 5)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let thrower = spawn_zombie(.MegaSnowball, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    hold_still(thrower.body)
+    thrower.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(stat_of(thrower, .Cooldown)! + 2.2 + 1.6)
+    expect(ana.Character!.Humanoid.Health < health)
+    expect(Pace.of(ana)!.stuns == 1)
+}
+
+test("a Lasso zombie throws its rope at the one it hunts, and drags them in") {
+    DUNGEON = Dungeon(campaign: 5, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let roper = spawn_zombie(.Lasso, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -15), true)
+    hold_still(roper.body)
+    roper.mind = .Hunt(focus: ana)
+    focused(roper, ana)
+    await task.wait(2)
+    expect(roper.body.Humanoid.WalkSpeed == 0)
+    expect(ana.Character!.HumanoidRootPart.FindFirstChildOfClass("AlignPosition") != nil)
+}
+
+test("a Sniper zombie locks on to a player it sees and shoots every six seconds") {
+    DUNGEON = Dungeon(campaign: 5, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let sniper = spawn_zombie(.Sniper, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 6, -15), true)
+    hold_still(sniper.body)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(5.5)
+    expect(ana.Character!.Humanoid.Health == health)
+    await task.wait(1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("a Dark Magic zombie casts a fan of bolts at the one it hunts") {
+    DUNGEON = Dungeon(campaign: 6, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caster = spawn_zombie(.DarkMagic, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    hold_still(caster.body)
+    caster.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+
+    spawn {
+        await cast_dark_magic(caster)
+    }
+
+    await task.wait(0.5)
+    expect(caster.body.Humanoid.WalkSpeed == 0)
+    await task.wait(1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("an Enchanter shields the zombies near it, until it dies") {
+    DUNGEON = Dungeon(campaign: 6, difficulty: 3)
+    let at = START_PAD.Position + Vector3(0, 3, -30)
+    let enchanter = spawn_zombie(.Enchanter, 1, at, true)
+    let near = spawn_zombie(.Common, 1, at + Vector3(10, 0, 0), false)
+    hold_still(enchanter.body)
+    hold_still(near.body)
+    await task.wait(0.1)
+    let buff = stat_of(enchanter, .Buff)!
+    expect(near.defenses.len() == 1 and near.defenses[1] == buff)
+    die(enchanter)
+    expect(near.defenses.len() == 0)
 }

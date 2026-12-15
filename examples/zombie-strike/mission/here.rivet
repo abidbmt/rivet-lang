@@ -4,7 +4,7 @@ use rooms.{Room, build}
 
 -- STAND-IN: the hub tells a mission's server which campaign and difficulty to play. Until the
 -- hub is written, every mission is the one the original plays in Studio.
-pub let DUNGEON = Dungeon(campaign: 1, difficulty: 1)
+pub var DUNGEON = Dungeon(campaign: 1, difficulty: 1)
 
 let TREASURE_CHANCE = 0.33
 let TREASURE_LEGENDARY = 0.1

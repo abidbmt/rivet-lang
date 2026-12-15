@@ -2,6 +2,7 @@ use campaigns.{ZombieKind, Stat}
 use dungeon.{Mode}
 use here.{DUNGEON, START_PAD}
 use rivet.hits.{ray}
+use specials.{ready, fallen, focused, cast_dark_magic}
 
 -- A zombie's body, as the campaign's folder of zombies holds it.
 pub type ZombieBody = Model {
@@ -20,6 +21,7 @@ pub tag struct Zombie: Model {
 
 -- What a zombie is doing: wandering until it sees someone, then after them until it dies.
 pub enum Mind {
+    Rooted -> Dead                                   -- one that never moves, as a Flamecaster
     Wander -> Hunt | Dead
     Hunt(focus: Player) -> Hunt | Wander | Dead
     Dead
@@ -33,7 +35,11 @@ pub struct Walker {
     attacker: Player? = nil
     ready: number = 0          -- when it may attack again, by os.clock()
     defenses: [number] = []    -- each takes its share off every hit
+    speeds: [number] = []      -- each adds its share to its speed while it hunts
     gives_xp: bool = true      -- a boss's goons give none
+    enraged: bool = false      -- a Shielder whose shield broke
+    whole: bool = true         -- a Splitter that came back from a baby splits no more
+    lassoed_at: number = -math.huge
     alive: Lifetime
 }
 
@@ -46,6 +52,8 @@ let ATTACK_COOLDOWN = 3
 let ATTACK_RANGE = 5
 let BOMBER_RANGE = 15
 let BOMBER_BLAST = 30
+let DARK_MAGIC_RANGE = 40
+let DARK_MAGIC_COOLDOWN = 2.5
 let LIFETIME = 4
 let HEALTH_PER_PLAYER = 0.35
 
@@ -54,10 +62,25 @@ let HEALTH_PER_PLAYER = 0.35
 let SWING_TIME = 0.4
 
 pub let zombies_folder = Folder(Name: "Zombies", Parent: workspace)
+
+-- Where every zombie stands, for files that run before this one.
+pub fn all_zombies() -> Folder {
+    zombies_folder
+}
+
 pub let walkers: [Walker] = []
+
+-- Every zombie alive now, for files that run before this one.
+pub fn living() -> [Walker] {
+    walkers.copy()
+}
 
 fn stat(kind: ZombieKind, which: Stat) -> number? {
     DUNGEON.info().stat(kind, which, DUNGEON.difficulty)
+}
+
+pub fn stat_of(walker: Walker, which: Stat) -> number? {
+    stat(walker.kind, which)
 }
 
 fn model_name(kind: ZombieKind) -> string {
@@ -81,7 +104,46 @@ fn health_of(kind: ZombieKind) -> number {
 }
 
 pub fn speed_of(walker: Walker) -> number {
-    math.max(0, stat(walker.kind, .Speed) ?? 16)
+    var share: number = 1
+
+    for more in walker.speeds {
+        share += more
+    }
+
+    let speed = if walker.enraged { stat(walker.kind, .EnragedSpeed) } else { stat(walker.kind, .Speed) }
+    math.max(0, (speed ?? 16) * share)
+}
+
+-- A zombie runs faster or slower by a share of its speed for a while: -1 stops it.
+pub fn change_speed(walker: Walker, by: number, seconds: number) {
+    walker.speeds.push(by)
+    hunt_speed(walker)
+
+    after(seconds) {
+        for (at, more) in walker.speeds.enumerate() {
+            if more == by {
+                walker.speeds.remove(at)
+                break
+            }
+        }
+
+        hunt_speed(walker)
+    }
+}
+
+-- A zombie walks at its speed again: its own while hunting, slowly while wandering.
+pub fn restore_speed(walker: Walker) {
+    walker.body.Humanoid.WalkSpeed = match walker.mind {
+        Hunt(_) => speed_of(walker)
+        _ => WANDER_SPEED
+    }
+}
+
+fn hunt_speed(walker: Walker) {
+    match walker.mind {
+        Hunt(_) => walker.body.Humanoid.WalkSpeed = speed_of(walker)
+        _ => {}
+    }
 }
 
 let left_start: Set[Player] = Set([])
@@ -198,7 +260,18 @@ pub fn hunt(walker: Walker, forced: Player?) {
     let focus = picked!
 
     let humanoid = walker.body.Humanoid
+
+    let before = match walker.mind {
+        Hunt(was) => was
+        _ => nil
+    }
+
     walker.mind = .Hunt(focus)
+
+    if before != focus {
+        focused(walker, focus)
+    }
+
     humanoid.WalkSpeed = speed_of(walker)
 
     if let life = focus.life {
@@ -222,7 +295,7 @@ pub fn hunt(walker: Walker, forced: Player?) {
 
         every(ATTACK_CHECK) until walker.mind {
             if os.clock() >= walker.ready and in_reach(walker, focus) {
-                walker.ready = os.clock() + ATTACK_COOLDOWN
+                walker.ready = os.clock() + if walker.kind == .DarkMagic { DARK_MAGIC_COOLDOWN } else { ATTACK_COOLDOWN }
                 await attack(walker)
             }
         }
@@ -237,18 +310,27 @@ fn chase(walker: Walker, focus: Player) {
 fn reach_of(kind: ZombieKind) -> number {
     match kind {
         Bomber => BOMBER_RANGE
+        DarkMagic => DARK_MAGIC_RANGE
         _ => ATTACK_RANGE
     }
 }
 
 fn in_reach(walker: Walker, focus: Player) -> bool {
     let root = focus.Character?.HumanoidRootPart ?? return false
-    (walker.body.HumanoidRootPart.Position - root.Position).Magnitude <= reach_of(walker.kind)
+    let at = walker.body.HumanoidRootPart.Position
+
+    -- A Dark Magic zombie casts from afar, at someone it can see.
+    if walker.kind == .DarkMagic {
+        return sees(at, focus, DARK_MAGIC_RANGE)
+    }
+
+    (at - root.Position).Magnitude <= reach_of(walker.kind)
 }
 
 fn attack(walker: Walker) {
     match walker.kind {
         Bomber => await explode(walker)
+        DarkMagic => await cast_dark_magic(walker)
         _ => await swing(walker)
     }
 }
@@ -301,7 +383,7 @@ fn explode(walker: Walker) {
 }
 
 -- Whether a ray from a zombie toward a player meets them within reach.
-fn sees(from: Vector3, player: Player, reach: number) -> bool {
+pub fn sees(from: Vector3, player: Player, reach: number) -> bool {
     let body = player.Character ?? return false
 
     if body.Humanoid.Health <= 0 {
@@ -370,7 +452,8 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
         }
     }
 
-    let walker = Walker(kind: kind, body: body, level: level, alive: Lifetime(within: body))
+    let rooted = stat(kind, .Speed) == 0
+    let walker = Walker(kind: kind, body: body, level: level, mind: if rooted { .Rooted } else { .Wander }, alive: Lifetime(within: body))
     walkers.push(walker)
 
     -- Its health reaching nothing is its death at once, on the server's
@@ -381,8 +464,12 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
         }
     }
 
-    jump_now_and_then(walker)
-    wander(walker)
+    if not rooted {
+        jump_now_and_then(walker)
+        wander(walker)
+    }
+
+    ready(walker)
     walker
 }
 
@@ -431,6 +518,13 @@ pub fn walker_of(body: Instance) -> Walker? {
     walkers.find(|walker| walker.body == body)
 }
 
+-- A zombie taken out of the world without dying: no kill, no XP.
+pub fn remove(walker: Walker) {
+    walker.alive.end()
+    walkers.retain(|w| w != walker)
+    walker.body.Destroy()
+}
+
 pub fn die(walker: Walker) {
     if walker.mind == .Dead {
         return
@@ -442,6 +536,7 @@ pub fn die(walker: Walker) {
     walkers.retain(|w| w != walker)
     zombie_killed.all(walker.body)
     zombie_died(walker)
+    fallen(walker)
     let body = walker.body
 
     after(LIFETIME) {
