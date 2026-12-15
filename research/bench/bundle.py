@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts libraries and a benchmark into one Luau file, so the same file runs off Roblox and on Roblox.
 
-    python3 research/bench/bundle.py [--roblox] [--instances] [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] out.luau bench.luau Name=path ...
+    python3 research/bench/bundle.py [--roblox] [--instances] [--record] [--keep=FILE] [--only=NAMES] [--small] [--keep-mount=Name] [--game=Name,...] out.luau bench.luau Name=path ...
 
 Each Name=path is mounted under one folder, `Packages`, the way Rojo lays a folder out: a file
 `x.luau` is a ModuleScript named x, a folder with `init.luau` is a ModuleScript with the rest as
@@ -38,6 +38,10 @@ running it. `--values` makes a .txt file a StringValue holding its text, as Rojo
 does, for a library that reads one; a bundle's folder also keeps attributes set on it.
 `--instances` makes the tree real Instances on Roblox, Folders and ModuleScripts that the bundle
 runs itself, for a library that parents its own Instances to its script or asks `type` of one.
+`--game=Name,...` sends the `game:GetService(...)` calls of those mounts' modules to the global
+`__bench_game`: a bench's stand-in of Roblox's services for libraries that need one (frames.luau,
+for libraries that step on the physics step a Luau execution task never fires), while `game`
+itself, and every other module, stays Roblox's own. Only those calls change in their code.
 """
 import json
 import os
@@ -240,6 +244,9 @@ def fs_key(node):
     return None
 
 
+GAME = set()  # --game: mounts whose modules see `__bench_game` as `game`
+
+
 def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     root = Node("Packages", "folder")
     for name, path in mounts:
@@ -404,9 +411,13 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
             continue
         rel = os.path.relpath(n.path, os.path.dirname(n.path))
         out.append(f"fns[{n.index}] = function(script, require, ...) -- {rel}")
+        here = os.path.normpath(n.path)
+        source = n.source
+        if any(name in GAME and (here == os.path.normpath(path) or here.startswith(os.path.normpath(path) + os.sep)) for name, path in mounts):
+            source = re.sub(r"\bgame:(GetService|FindService)\(", r"__bench_game:\1(", source)
         # Rivet's Luau names its Rivet lines by counting its own lines, so it is never shrunk.
         rivet = "-- Written by Rivet from " in n.source[:400]
-        out.append(n.source if rivet else shrink(n.source))
+        out.append(source if rivet else shrink(source))
         out.append("end")
     if INSTANCES:
         out.append("-- --instances: on Roblox the tree is real Instances, the ModuleScripts empty, run by the bundle.")
@@ -463,6 +474,8 @@ def main():
         elif flag == "--roblox":
             global ROBLOX
             ROBLOX = True
+        elif flag == "--game":
+            GAME.update(value.split(","))
         else:
             sys.exit(f"bundle.py: no option {flag}")
     out, bench, *specs = args

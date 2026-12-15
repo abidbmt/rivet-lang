@@ -1,0 +1,4 @@
+ok    a cast past two a second is dropped, and heard again once a second has passed
+ok    a press past the limit is dropped with its release, so the reel stays out
+ok    each player has a limit of their own, and an action without one shares only the struct's
+3 tests: 3 passed, 0 failed

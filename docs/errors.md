@@ -893,6 +893,29 @@ main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`
 
 Each client sends the server what the game hears of an action, and no more: here each press, with no state. A test that reads the state, or hears `Released`, would check what no client sends, so it is an error. Test what the game does with a press: count the swings.
 
+### a limit on a stick
+
+```rivet,fails
+input struct Controls {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    @limit(per_second: 4)
+    lean: Vector2
+}
+
+on Controls.lean.StateChanged |player, lean| {
+    print("{player.Name} leans {lean.X}")
+}
+```
+
+```text
+main.rivet:3:5: error[input]: `lean` sends each change of its state, and a change dropped would leave the server's state wrong until the next
+  3 |     @limit(per_second: 4)
+    |     ^^^^^^^^^^^^^^^^^^^^^
+   help: a client sends a stick or trigger at most 20 times a second already: `@limit` a button or an `Aim`
+```
+
+A button's or an `Aim`'s press can be dropped, and its release then changes nothing. A stick's or trigger's change carries its state, so a change dropped would leave the server's state wrong until the next one, and a client sends them at most 20 times a second already. Limit the buttons the game hears.
+
 ## `asset`: asset structs: animations and sounds
 
 ```rivet,fails

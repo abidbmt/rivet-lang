@@ -1178,6 +1178,7 @@ A control that aims, such as a click that throws at the point under the mouse, i
 ```rivet
 input struct Throwing {
     @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 4)
     throw: Aim
 }
 
@@ -1206,13 +1207,15 @@ client {
 }
 ```
 
-A press the client decides on first, such as which tool is out, or one that needs a remote's `@limit`, is an `Aim` in a `client input struct` whose handler sends `aim.at` to a remote:
+The server hears the press itself, so there is no remote to write: `@limit` goes on the action, and a stop in its handler names the player and the press, with where they aimed. Only a press the client decides on first, such as one that does nothing while the client's own shop is open, is an `Aim` in a `client input struct` whose handler sends `aim.at` to a remote:
 
 ```rivet
 client input struct Building {
     @keys(.MouseLeftButton, .ButtonR2)
     tower: Aim
 }
+
+client var shop_open = false
 
 @limit(per_second: 4)
 server remote fn build_tower(player: Player, at: Vector3) {
@@ -1221,7 +1224,9 @@ server remote fn build_tower(player: Player, at: Vector3) {
 
 client {
     on Building.tower.Pressed |aim| {
-        build_tower(aim.at)
+        if not shop_open {
+            build_tower(aim.at)
+        }
     }
 }
 ```

@@ -3607,13 +3607,15 @@ impl Writer<'_> {
             for n in latest {
                 self.line(&format!("local {n}_latest = rivet_latest({n}, {n}_sure)"));
             }
-            let limited: Vec<(String, f64)> = remotes
+            let mut limited: Vec<(String, f64)> = remotes
                 .iter()
                 .filter_map(|&f| {
                     let n = self.remote_names[f as usize].clone().unwrap();
                     self.p.fns[f as usize].limit.map(|l| (n, l))
                 })
                 .collect();
+            // And each action with a `@limit` that the server hears.
+            limited.extend(self.input_limits());
             if !limited.is_empty() {
                 self.lines(crate::runtime::LIMIT);
             }
@@ -3652,6 +3654,24 @@ impl Writer<'_> {
                 self.lines(crate::runtime::ASK);
             }
         }
+    }
+
+    /// The RemoteEvent of each action of an `input struct` that the server
+    /// hears with a `@limit`, and its presses a second.
+    fn input_limits(&self) -> Vec<(String, f64)> {
+        let mut out = Vec::new();
+        for d in &self.p.inputs {
+            let def = &self.p.structs[d.sid as usize];
+            if def.input != Some(Side::Server) {
+                continue;
+            }
+            for a in &d.actions {
+                if let (Some(l), true) = (a.limit, a.hears != Hears::Nothing) {
+                    out.push((format!("remote_input_{}_{}", def.name, a.name), l));
+                }
+            }
+        }
+        out
     }
 
     /// The RemoteEvent of each action of an `input struct` that the server
@@ -3764,25 +3784,61 @@ impl Writer<'_> {
                     .iter()
                     .any(|a| a.kind == ActionKind::Aim && a.hears != Hears::Nothing)
             });
-            self.lines(&crate::runtime::input_heard(aim));
+            // Where a stop names the last calls heard, each press and
+            // release goes among them, by its event's number.
+            let ring = self.heard_row > 0;
+            self.lines(&crate::runtime::input_heard(aim, ring));
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
                 self.line(&format!("local input_{name} = rivet_heard({{"));
                 self.indent += 1;
-                for a in &d.actions {
-                    let remote = match a.hears {
-                        Hears::Nothing => "nil".to_string(),
-                        _ => format!("remote_input_{name}_{}", a.name),
-                    };
-                    self.line(&format!(
-                        "{{ \"{}\", \"{}\", {}, {remote} }},",
-                        a.name,
-                        a.kind.name(),
-                        a.hears.luau()
-                    ));
+                for (i, a) in d.actions.iter().enumerate() {
+                    let mut entry = vec![
+                        format!("\"{}\"", a.name),
+                        format!("\"{}\"", a.kind.name()),
+                        a.hears.luau().to_string(),
+                    ];
+                    if a.hears != Hears::Nothing {
+                        entry.push(format!("remote_input_{name}_{}", a.name));
+                        let limit = match a.limit {
+                            Some(_) => format!("remote_input_{name}_{}_limit", a.name),
+                            None => "nil".into(),
+                        };
+                        entry.push(limit);
+                        if ring && a.kind.button() {
+                            for which in [0, 1] {
+                                let n = self.heard_input_number(d.sid, i as u32, which);
+                                entry.push(n.map_or("nil".into(), |n| n.to_string()));
+                            }
+                        }
+                        // A `nil` at the end is left out.
+                        while entry.last().is_some_and(|e| e == "nil") {
+                            entry.pop();
+                        }
+                    } else {
+                        entry.push("nil".into());
+                    }
+                    self.line(&format!("{{ {} }},", entry.join(", ")));
                 }
                 self.indent -= 1;
                 self.line("})");
+            }
+            if ring {
+                for (sid, i, which) in self.heard_inputs() {
+                    let n = self.heard_input_number(sid, i, which).unwrap();
+                    let def = &self.p.structs[sid as usize];
+                    let a = self.action_def(sid, i);
+                    let event = ["Pressed", "Released", "StateChanged"][which as usize];
+                    let how = match (which, a.kind) {
+                        (0, ActionKind::Aim) => ", \"a\"",
+                        (2, _) => ", \"v\"",
+                        _ => "",
+                    };
+                    self.line(&format!(
+                        "rivet_said[{n}] = {{\"{}.{}.{event}\", false{how}}}",
+                        def.name, a.name
+                    ));
+                }
             }
             return;
         }
@@ -4521,13 +4577,51 @@ impl Writer<'_> {
         self.heard_remotes().iter().position(|&g| g == f).unwrap() + 1
     }
 
+    /// After the remotes, each event of an input struct the server hears
+    /// that a client's press, release or change fires (`InputSignal`'s
+    /// numbers): a stop names a call of each, and a press or release goes
+    /// among the last calls heard.
+    fn heard_inputs(&self) -> Vec<(StructId, u32, u8)> {
+        if self.side != Side::Server {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for d in &self.p.inputs {
+            if self.p.structs[d.sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            for (i, a) in d.actions.iter().enumerate() {
+                for &which in a.heard_events() {
+                    out.push((d.sid, i as u32, which));
+                }
+            }
+        }
+        out
+    }
+
+    /// An input struct's event's number among the calls heard, after the
+    /// remotes', when the server hears it.
+    fn heard_input_number(&self, sid: StructId, i: u32, which: u8) -> Option<usize> {
+        let at = self
+            .heard_inputs()
+            .iter()
+            .position(|&x| x == (sid, i, which))?;
+        Some(self.heard_remotes().len() + at + 1)
+    }
+
     /// The length of a row of the last calls heard: the next row, the
-    /// player, the time and remote, then the most values a call comes with.
+    /// player, the time and remote, then the most values a call comes with:
+    /// a press of an `Aim` comes with where it aimed, any other press or
+    /// release with none.
     fn heard_row(&self) -> usize {
         let remotes = self.heard_remotes();
-        if remotes.is_empty() {
+        let inputs = self.heard_inputs();
+        if remotes.is_empty() && inputs.is_empty() {
             return 0;
         }
+        let aims = inputs
+            .iter()
+            .any(|&(sid, i, which)| which == 0 && self.action_def(sid, i).kind == ActionKind::Aim);
         3 + remotes
             .iter()
             .map(|&f| {
@@ -4539,8 +4633,15 @@ impl Writer<'_> {
                     1
                 }
             })
+            .chain(aims.then_some(1))
             .max()
             .unwrap_or(0)
+    }
+
+    /// Action `i` of input struct `sid`.
+    fn action_def(&self, sid: StructId, i: u32) -> &ActionDef {
+        let d = self.p.inputs.iter().find(|d| d.sid == sid).unwrap();
+        &d.actions[i as usize]
     }
 
     /// Whether a thread's block can wait: one that can't is timed, and a
@@ -6452,13 +6553,27 @@ impl Writer<'_> {
                         params.join(", ")
                     )
                 };
-                // One that runs inside the call is tied to a `Lifetime` by
+                // A handler of a press the server hears names the press
+                // when it stops: its number among the calls heard. One that
+                // runs inside the call is tied to a `Lifetime` by
                 // `rivet_event_on` itself.
+                let heard = match self.p.expr(*signal).kind {
+                    TExprKind::InputSignal(sid, i, which) if self.heard_row > 0 => {
+                        self.heard_input_number(sid, i, which)
+                    }
+                    _ => None,
+                };
                 let (close, owner) = match owner {
                     Some((life, "rivet_tie")) if inside => (format!("end, {})", life.text), None),
                     owner if inside => ("end)".to_string(), owner),
                     owner if event => ("end))".to_string(), owner),
-                    owner => (self.thread_close(body), owner),
+                    owner => match heard {
+                        Some(n) => {
+                            let timed = if self.can_wait(body) { "nil" } else { "true" };
+                            (format!("end, {timed}, nil, {n}))"), owner)
+                        }
+                        None => (self.thread_close(body), owner),
+                    },
                 };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);

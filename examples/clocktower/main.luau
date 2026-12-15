@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2322 695 2331 0 2417 334 2425 0 2522 15 2525 17 2526 18 2537 17 2539 22 2540 23 2542 25 2543 26 2549 28 2565 29 2569 33 2570 29 2572 36 2573 37 2594 71 2595 72 2597 81 2598 82 2599 83 2602 86 2605 87 2606 86 2607 88 2608 86 2609 89 2610 86 2611 90 2612 86 2613 83 2615 95 2616 96 2617 97 2618 96 2620 102 2621 103 2622 104 2623 103 2625 109 2626 110 2627 111 2630 114 2631 116 2632 114 2634 124 2635 125 2636 124 2638 129 2639 130 2640 129 2642 172 2643 173 2644 174 2646 176 2647 177 2648 178 2649 179 2652 182 2655 186 2656 187 2657 188 2661 202 2664 204 2665 205 2669 206 2670 205 2671 207 2672 205 2673 204 2675 212 2676 213 2682 214 2685 217 2686 218 2690 221 2691 222 2692 223 2695 225 2696 226 2697 227 2698 228 2702 231 2703 232 2707 236 2708 237 2709 238 2712 240 2713 241 2718 245 2719 246 2720 247 2721 248 2722 249 2723 250 2724 251 2725 252 2730 338 2731 339 2737 340 2743 341 2749 343 2750 344 2753 347 2755 349 2756 350 2759 353 2761 354 2763 355 2765 356 2766 357 2769 361 2770 362 2776 363 2782 365 2783 366 2786 369 2788 370 2789 371 2790 372 2792 374 2793 375 2797 421 2798 422 2799 423 2800 424 2801 425 2802 426 2803 427 2804 428 2805 429 2806 430 2807 431 2808 432 2809 440 2811 447 2813 451 2814 452 2820 453 2821 454 2823 456 2827 457 2829 458 2830 459 2831 460 2832 461 2833 462 2834 463 2835 457 2838 466 2840 467 2841 468 2842 469 2843 470 2844 471 2845 472 2846 473 2847 466 2850 476 2852 477 2853 478 2854 479 2855 480 2856 481 2857 482 2858 483 2859 476 2862 486 2866 487 2868 488 2869 489 2870 490 2871 491 2872 492 2873 493 2874 494 2875 487 2878 497 2879 498 2880 499 2881 500 2882 501 2883 502 2884 503 2885 504 2886 497 2888 507 2890 508 2891 509 2892 510 2893 511 2894 512 2895 513 2896 507 2899 516 2900 517 2901 518 2902 519 2903 520 2904 521 2905 522 2906 516 2907 525 2908 526 2911 486 2914 456 2915 530 2919 532 2920 533 2921 534 2923 535 2924 536 2925 537 2926 538 2927 539 2928 540 2929 541 2930 534 2934 546 2935 534 2937 550 2938 551 2945 552 2948 555 2949 556 2950 555 2952 565 2953 566 2954 567 2955 568 2958 569 2961 572 2964 569 2966 577 2967 578 2968 579 2971 578 2973 583 2974 584 2975 583 2977 695 2978 704 2981 705 2982 704 2983 707 2984 704 2985 695 2997 696 3009 702 3022 712 3023 713 3029 714 3033 716 3034 717 3037 718 3039 720 3043 725 3044 727 3050 729 3053 730 3054 731 3058 735 3061 736 3063 737 3066 726 3077 941 3078 942 3079 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2344 695 2353 0 2439 334 2447 0 2544 15 2547 17 2548 18 2559 17 2561 22 2562 23 2564 25 2565 26 2571 28 2587 29 2591 33 2592 29 2594 36 2595 37 2616 71 2617 72 2619 81 2620 82 2621 83 2624 86 2627 87 2628 86 2629 88 2630 86 2631 89 2632 86 2633 90 2634 86 2635 83 2637 95 2638 96 2639 97 2640 96 2642 102 2643 103 2644 104 2645 103 2647 109 2648 110 2649 111 2652 114 2653 116 2654 114 2656 124 2657 125 2658 124 2660 129 2661 130 2662 129 2664 172 2665 173 2666 174 2668 176 2669 177 2670 178 2671 179 2674 182 2677 186 2678 187 2679 188 2683 202 2686 204 2687 205 2691 206 2692 205 2693 207 2694 205 2695 204 2697 212 2698 213 2704 214 2707 217 2708 218 2712 221 2713 222 2714 223 2717 225 2718 226 2719 227 2720 228 2724 231 2725 232 2729 236 2730 237 2731 238 2734 240 2735 241 2740 245 2741 246 2742 247 2743 248 2744 249 2745 250 2746 251 2747 252 2752 338 2753 339 2759 340 2765 341 2771 343 2772 344 2775 347 2777 349 2778 350 2781 353 2783 354 2785 355 2787 356 2788 357 2791 361 2792 362 2798 363 2804 365 2805 366 2808 369 2810 370 2811 371 2812 372 2814 374 2815 375 2819 421 2820 422 2821 423 2822 424 2823 425 2824 426 2825 427 2826 428 2827 429 2828 430 2829 431 2830 432 2831 440 2833 447 2835 451 2836 452 2842 453 2843 454 2845 456 2849 457 2851 458 2852 459 2853 460 2854 461 2855 462 2856 463 2857 457 2860 466 2862 467 2863 468 2864 469 2865 470 2866 471 2867 472 2868 473 2869 466 2872 476 2874 477 2875 478 2876 479 2877 480 2878 481 2879 482 2880 483 2881 476 2884 486 2888 487 2890 488 2891 489 2892 490 2893 491 2894 492 2895 493 2896 494 2897 487 2900 497 2901 498 2902 499 2903 500 2904 501 2905 502 2906 503 2907 504 2908 497 2910 507 2912 508 2913 509 2914 510 2915 511 2916 512 2917 513 2918 507 2921 516 2922 517 2923 518 2924 519 2925 520 2926 521 2927 522 2928 516 2929 525 2930 526 2933 486 2936 456 2937 530 2941 532 2942 533 2943 534 2945 535 2946 536 2947 537 2948 538 2949 539 2950 540 2951 541 2952 534 2956 546 2957 534 2959 550 2960 551 2967 552 2970 555 2971 556 2972 555 2974 565 2975 566 2976 567 2977 568 2980 569 2983 572 2986 569 2988 577 2989 578 2990 579 2993 578 2995 583 2996 584 2997 583 2999 695 3000 704 3003 705 3004 704 3005 707 3006 704 3007 695 3019 696 3031 702 3044 712 3045 713 3051 714 3055 716 3056 717 3059 718 3061 720 3065 725 3066 727 3072 729 3075 730 3076 731 3080 735 3083 736 3085 737 3088 726 3099 941 3100 942 3101 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -84,7 +84,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -113,8 +115,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
@@ -1280,7 +1286,9 @@ local function rivet_heard(actions: { any })
 
 	local calls = {}
 
-	local function allowed(player): boolean
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -1291,11 +1299,18 @@ local function rivet_heard(actions: { any })
 		end
 
 		c[2] += 1
-		return c[2] <= 60
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
 	end
 
 	for _, a in actions do
-		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
 		if remote == nil then
 			continue
@@ -1307,7 +1322,8 @@ local function rivet_heard(actions: { any })
 
 		if hears == "presses" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				end
 			end)
@@ -1315,7 +1331,8 @@ local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "releases" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end)
@@ -1345,7 +1362,7 @@ local function rivet_heard(actions: { any })
 				heard.states[player] = state
 			end
 
-			if state[n] == v then
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
 				return
 			end
 
@@ -1353,8 +1370,10 @@ local function rivet_heard(actions: { any })
 
 			if kind == "Bool" then
 				if v then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				else
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end
@@ -1372,9 +1391,12 @@ local function rivet_heard(actions: { any })
 end
 
 local input_Tower = rivet_heard({
-	{ "ring", "Bool", "presses", remote_input_Tower_ring },
-	{ "wind", "Bool", "presses", remote_input_Tower_wind },
+	{ "ring", "Bool", "presses", remote_input_Tower_ring, nil, 2 },
+	{ "wind", "Bool", "presses", remote_input_Tower_wind, nil, 3 },
 })
+
+rivet_said[2] = {"Tower.ring.Pressed", false}
+rivet_said[3] = {"Tower.wind.Pressed", false}
 
 local function rivet_template(item: any): Instance
 	local t = item.template
@@ -2764,7 +2786,7 @@ input_Tower.ring.Pressed:Connect(rivet_thread("`on` at climbers.rivet:22", funct
 	rivet_synced(1)
 	rivet_fire(rang, player, took)
 	to_base(player)
-end, true))
+end, true, nil, 2))
 
 input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:45", function(player)
 	local climber: {any} = Climber.of[player]
@@ -2792,7 +2814,7 @@ input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:45", funct
 	rivet_until(task.delay(3, rivet_thread("`after` at climbers.rivet:58", function()
 		humanoid.JumpHeight = 7.2
 	end, true)), body)
-end, true))
+end, true, nil, 3))
 
 local STONE: Color3 = Color3.fromRGB(150, 140, 128)
 local DARK_STONE: Color3 = Color3.fromRGB(98, 92, 86)

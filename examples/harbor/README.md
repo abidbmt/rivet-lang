@@ -63,8 +63,8 @@ rules.rivet:118: an int // by 0
 ```
 
 It also uses: 21 (the angler is saved), 40 (the screen and the stall's board follow), 11 and 16
-(`cast`, `sell` and `buy_rod` check every value, with `@limit`), 28, 31 and 35 (the rules' tests run
-off Roblox).
+(`sell` and `buy_rod` check every value, with `@limit`; the cast is a press of an `Aim` the server
+hears, with a `@limit` of its own), 28, 31 and 35 (the rules' tests run off Roblox).
 
 Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py harbor`: the harbor is built at dusk,
 the board lists seven fish with one wanted, two test players load with nothing, casts onto the beach
@@ -72,6 +72,7 @@ or too far are turned away, a cast puts a float on the sea, clicking too soon lo
 float dips within seconds and a click then lands a fish that is counted in the bucket, the journal,
 the record and the leaderboard, a fish not reeled in gets away, selling away from the stall is turned
 away, at the stall the bucket sells with a tenth to the chest, a rod costs 60 and is bought with 100
-coins, a full bucket casts no more, a stop in the `cast` remote names its Rivet lines and the remote,
-the client's screen follows the angler, the market moves, and leaving saves: 34 checks, all passed.
+coins, a full bucket casts no more, a stop in the cast's handler names its Rivet lines, Ava and her
+press with where she aimed (2026-12-15, since the cast is an `Aim` the server hears), the client's
+screen follows the angler, the market moves, and leaving saves: 35 checks, all passed.
 `tests/roblox/run.py threads` checks the stops of a `spawn`, an `after` and a remote on real Roblox.

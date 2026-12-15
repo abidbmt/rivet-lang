@@ -1,0 +1,256 @@
+== on Roblox: the checks, one version a task, 2 tasks each; the costs, 3 versions a task, 5 tasks each
+probe | by hand: the root in the box | pad: standing on it, came | never
+probe | by hand: the root in the box | pad: 30 studs away, left | never
+probe | by hand: the root in the box | pad: comings, goings | 0, 0
+probe | by hand: the root in the box | walk: came at x, left at x (the area is -6 to 6) | -6.00, 6.25
+probe | by hand: the root in the box | walk: comings, goings | 1, 1
+probe | by hand: the root in the box | walk, through an area rays pass (CanQuery off): came | yes
+probe | by hand: the root in the box | dash: through 2 studs in one frame, came | no
+probe | by hand: the root in the box | turned: outside the area, inside its box, came | no
+probe | by hand: the root in the box | turned: inside, came | yes
+probe | by hand: the root in the box | lift: on it, came; left while still on it | no; no
+probe | by hand: the root in the box | gone: in it, came; destroyed, left | yes; 0 frames
+probe | by hand: the root in the box | dead: in it, came; Health 0, left | yes; never
+probe | Nevermore PartTouchingCalculator | pad: standing on it, came | never
+probe | Nevermore PartTouchingCalculator | pad: 30 studs away, left | never
+probe | Nevermore PartTouchingCalculator | pad: comings, goings | 0, 0
+probe | Nevermore PartTouchingCalculator | walk: came at x, left at x (the area is -6 to 6) | -7.50, 7.75
+probe | Nevermore PartTouchingCalculator | walk: comings, goings | 1, 1
+probe | Nevermore PartTouchingCalculator | walk, through an area rays pass (CanQuery off): came | yes
+probe | Nevermore PartTouchingCalculator | dash: through 2 studs in one frame, came | no
+probe | Nevermore PartTouchingCalculator | turned: outside the area, inside its box, came | yes
+probe | Nevermore PartTouchingCalculator | turned: inside, came | yes
+probe | Nevermore PartTouchingCalculator | lift: on it, came; left while still on it | no; no
+probe | Nevermore PartTouchingCalculator | gone: in it, came; destroyed, left | yes; 0 frames
+probe | Nevermore PartTouchingCalculator | dead: in it, came; Health 0, left | yes; never
+probe | RotatedRegion3 | pad: standing on it, came | 0 frames
+probe | RotatedRegion3 | pad: 30 studs away, left | 0 frames
+probe | RotatedRegion3 | pad: comings, goings | 1, 1
+probe | RotatedRegion3 | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | RotatedRegion3 | walk: comings, goings | 1, 1
+probe | RotatedRegion3 | walk, through an area rays pass (CanQuery off): came | yes
+probe | RotatedRegion3 | dash: through 2 studs in one frame, came | no
+probe | RotatedRegion3 | turned: outside the area, inside its box, came | no
+probe | RotatedRegion3 | turned: inside, came | yes
+probe | RotatedRegion3 | lift: on it, came; left while still on it | yes; no
+probe | RotatedRegion3 | gone: in it, came; destroyed, left | yes; 0 frames
+probe | RotatedRegion3 | dead: in it, came; Health 0, left | yes; never
+probe | fast-rotated-region3 | pad: standing on it, came | 0 frames
+probe | fast-rotated-region3 | pad: 30 studs away, left | 0 frames
+probe | fast-rotated-region3 | pad: comings, goings | 1, 1
+probe | fast-rotated-region3 | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | fast-rotated-region3 | walk: comings, goings | 1, 1
+probe | fast-rotated-region3 | walk, through an area rays pass (CanQuery off): came | yes
+probe | fast-rotated-region3 | dash: through 2 studs in one frame, came | no
+probe | fast-rotated-region3 | turned: outside the area, inside its box, came | no
+probe | fast-rotated-region3 | turned: inside, came | yes
+probe | fast-rotated-region3 | lift: on it, came; left while still on it | yes; no
+probe | fast-rotated-region3 | gone: in it, came; destroyed, left | yes; 0 frames
+probe | fast-rotated-region3 | dead: in it, came; Health 0, left | yes; never
+probe | by hand: GetPartBoundsInBox | pad: standing on it, came | 0 frames
+probe | by hand: GetPartBoundsInBox | pad: 30 studs away, left | 0 frames
+probe | by hand: GetPartBoundsInBox | pad: comings, goings | 1, 1
+probe | by hand: GetPartBoundsInBox | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | by hand: GetPartBoundsInBox | walk: comings, goings | 1, 1
+probe | by hand: GetPartBoundsInBox | walk, through an area rays pass (CanQuery off): came | yes
+probe | by hand: GetPartBoundsInBox | dash: through 2 studs in one frame, came | no
+probe | by hand: GetPartBoundsInBox | turned: outside the area, inside its box, came | no
+probe | by hand: GetPartBoundsInBox | turned: inside, came | yes
+probe | by hand: GetPartBoundsInBox | lift: on it, came; left while still on it | yes; no
+probe | by hand: GetPartBoundsInBox | gone: in it, came; destroyed, left | yes; 0 frames
+probe | by hand: GetPartBoundsInBox | dead: in it, came; Health 0, left | yes; never
+probe | Rivet | pad: standing on it, came | 0 frames
+probe | Rivet | pad: 30 studs away, left | 0 frames
+probe | Rivet | pad: comings, goings | 1, 1
+probe | Rivet | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | Rivet | walk: comings, goings | 1, 1
+probe | Rivet | walk, through an area rays pass (CanQuery off): came | yes
+probe | Rivet | dash: through 2 studs in one frame, came | no
+probe | Rivet | turned: outside the area, inside its box, came | no
+probe | Rivet | turned: inside, came | yes
+probe | Rivet | lift: on it, came; left while still on it | yes; no
+probe | Rivet | gone: in it, came; destroyed, left | yes; 0 frames
+probe | Rivet | dead: in it, came; Health 0, left | yes; 0 frames
+probe | ZonePlus | pad: standing on it, came | never
+probe | ZonePlus | pad: 30 studs away, left | never
+probe | ZonePlus | pad: comings, goings | 0, 0
+probe | ZonePlus | walk: came at x, left at x (the area is -6 to 6) | -6.25, 6.75
+probe | ZonePlus | walk: comings, goings | 1, 1
+probe | ZonePlus | walk, through an area rays pass (CanQuery off): came | no
+probe | ZonePlus | dash: through 2 studs in one frame, came | no
+probe | ZonePlus | turned: outside the area, inside its box, came | no
+probe | ZonePlus | turned: inside, came | yes
+probe | ZonePlus | lift: on it, came; left while still on it | no; no
+probe | ZonePlus | gone: in it, came; destroyed, left | yes; 0 frames
+probe | ZonePlus | dead: in it, came; Health 0, left | yes; never
+probe | ZonePlus | walk: came at x, left at x (the area is -6 to 6) | -5.50, 7.75
+probe | QuickZone | pad: standing on it, came | never
+probe | QuickZone | pad: 30 studs away, left | never
+probe | QuickZone | pad: comings, goings | 0, 0
+probe | QuickZone | walk: came at x, left at x (the area is -6 to 6) | -6.00, 6.50
+probe | QuickZone | walk: comings, goings | 1, 1
+probe | QuickZone | walk, through an area rays pass (CanQuery off): came | yes
+probe | QuickZone | dash: through 2 studs in one frame, came | no
+probe | QuickZone | turned: outside the area, inside its box, came | no
+probe | QuickZone | turned: inside, came | yes
+probe | QuickZone | lift: on it, came; left while still on it | no; no
+probe | QuickZone | gone: in it, came; destroyed, left | yes; 0 frames
+probe | QuickZone | dead: in it, came; Health 0, left | yes; never
+probe | QuickZone | walk: came at x, left at x (the area is -6 to 6) | -5.75, 6.25
+probe | SimplerZone | pad: standing on it, came | 0 frames
+probe | SimplerZone | pad: 30 studs away, left | 0 frames
+probe | SimplerZone | pad: comings, goings | 1, 1
+probe | SimplerZone | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | SimplerZone | walk: comings, goings | 1, 1
+probe | SimplerZone | walk, through an area rays pass (CanQuery off): came | yes
+probe | SimplerZone | dash: through 2 studs in one frame, came | no
+probe | SimplerZone | turned: outside the area, inside its box, came | no
+probe | SimplerZone | turned: inside, came | yes
+probe | SimplerZone | lift: on it, came; left while still on it | yes; at frame 11, 0.1 studs up
+probe | SimplerZone | gone: in it, came; destroyed, left | yes; 0 frames
+probe | SimplerZone | dead: in it, came; Health 0, left | yes; never
+probe | region | pad: standing on it, came | never
+probe | region | pad: 30 studs away, left | never
+probe | region | pad: comings, goings | 0, 0
+probe | region | walk: came at x, left at x (the area is -6 to 6) | -4.75, 7.50
+probe | region | walk: comings, goings | 1, 1
+probe | region | walk, through an area rays pass (CanQuery off): came | yes
+probe | region | dash: through 2 studs in one frame, came | no
+probe | region | turned: outside the area, inside its box, came | no
+probe | region | turned: inside, came | yes
+probe | region | lift: on it, came; left while still on it | no; no
+probe | region | gone: in it, came; destroyed, left | yes; never
+probe | region | dead: in it, came; Health 0, left | yes; never
+probe | region | walk: came at x, left at x (the area is -6 to 6) | -5.00, 7.00
+probe | volume3 | pad: standing on it, came | 0 frames
+probe | volume3 | pad: 30 studs away, left | 0 frames
+probe | volume3 | pad: comings, goings | 1, 1
+probe | volume3 | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | volume3 | walk: comings, goings | 1, 1
+probe | volume3 | walk, through an area rays pass (CanQuery off): came | yes
+probe | volume3 | dash: through 2 studs in one frame, came | no
+probe | volume3 | turned: outside the area, inside its box, came | no
+probe | volume3 | turned: inside, came | yes
+probe | volume3 | lift: on it, came; left while still on it | yes; at frame 11, 0.1 studs up
+probe | volume3 | gone: in it, came; destroyed, left | yes; 0 frames
+probe | volume3 | dead: in it, came; Health 0, left | yes; never
+probe | playerzone | pad: standing on it, came | never
+probe | playerzone | pad: 30 studs away, left | never
+probe | playerzone | pad: comings, goings | 0, 0
+probe | playerzone | walk: came at x, left at x (the area is -6 to 6) | -5.50, 5.75
+probe | playerzone | walk: comings, goings | 1, 1
+probe | playerzone | walk, through an area rays pass (CanQuery off): came | yes
+probe | playerzone | dash: through 2 studs in one frame, came | no
+probe | playerzone | turned: outside the area, inside its box, came | no
+probe | playerzone | turned: inside, came | yes
+probe | playerzone | lift: on it, came; left while still on it | no; no
+probe | playerzone | gone: in it, came; destroyed, left | yes; never
+probe | playerzone | dead: in it, came; Health 0, left | yes; never
+time | by hand: the root in the box | a frame, one area and 24 bodies: middle | 14.98 us
+time | by hand: the root in the box | a frame, one area and 24 bodies: mean | 15.10 us
+probe | by hand: the root in the box | one area: comings | 4
+time | by hand: the root in the box | 100 pads watched: setting up | 156.46 us
+time | by hand: the root in the box | a frame, 100 pads and 24 bodies: middle | 673.50 us
+time | by hand: the root in the box | a frame, 100 pads and 24 bodies: mean | 685.83 us
+time | by hand: the root in the box | a frame after the 100 are stopped: mean | 0.52 us
+probe | by hand: the root in the box | 100 pads: comings | 0
+server | by hand: the root in the box | runs on the faster servers | 5 of 5
+time | Nevermore PartTouchingCalculator | a frame, one area and 24 bodies: middle | 136.27 us
+time | Nevermore PartTouchingCalculator | a frame, one area and 24 bodies: mean | 143.84 us
+probe | Nevermore PartTouchingCalculator | one area: comings | 4
+time | Nevermore PartTouchingCalculator | 100 pads watched: setting up | 129.65 us
+time | Nevermore PartTouchingCalculator | a frame, 100 pads and 24 bodies: middle | 3204.00 us
+time | Nevermore PartTouchingCalculator | a frame, 100 pads and 24 bodies: mean | 3265.14 us
+time | Nevermore PartTouchingCalculator | a frame after the 100 are stopped: mean | -0.67 us
+probe | Nevermore PartTouchingCalculator | 100 pads: comings | 0
+server | Nevermore PartTouchingCalculator | runs on the faster servers | 5 of 5
+time | RotatedRegion3 | a frame, one area and 24 bodies: middle | 29.48 us
+time | RotatedRegion3 | a frame, one area and 24 bodies: mean | 67.18 us
+probe | RotatedRegion3 | one area: comings | 4
+time | RotatedRegion3 | 100 pads watched: setting up | 165.54 us
+time | RotatedRegion3 | a frame, 100 pads and 24 bodies: middle | 892.64 us
+time | RotatedRegion3 | a frame, 100 pads and 24 bodies: mean | 895.21 us
+time | RotatedRegion3 | a frame after the 100 are stopped: mean | 2.41 us
+probe | RotatedRegion3 | 100 pads: comings | 267
+server | RotatedRegion3 | runs on the faster servers | 5 of 5
+time | fast-rotated-region3 | a frame, one area and 24 bodies: middle | 25.17 us
+time | fast-rotated-region3 | a frame, one area and 24 bodies: mean | 50.97 us
+probe | fast-rotated-region3 | one area: comings | 4
+time | fast-rotated-region3 | 100 pads watched: setting up | 101.77 us
+time | fast-rotated-region3 | a frame, 100 pads and 24 bodies: middle | 750.00 us
+time | fast-rotated-region3 | a frame, 100 pads and 24 bodies: mean | 759.27 us
+time | fast-rotated-region3 | a frame after the 100 are stopped: mean | 0.41 us
+probe | fast-rotated-region3 | 100 pads: comings | 267
+server | fast-rotated-region3 | runs on the faster servers | 5 of 5
+time | by hand: GetPartBoundsInBox | a frame, one area and 24 bodies: middle | 11.31 us
+time | by hand: GetPartBoundsInBox | a frame, one area and 24 bodies: mean | 12.28 us
+probe | by hand: GetPartBoundsInBox | one area: comings | 4
+time | by hand: GetPartBoundsInBox | 100 pads watched: setting up | 179.17 us
+time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: middle | 478.54 us
+time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 483.18 us
+time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 0.88 us
+probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
+server | by hand: GetPartBoundsInBox | runs on the faster servers | 5 of 5
+time | Rivet | a frame, one area and 24 bodies: middle | 52.42 us
+time | Rivet | a frame, one area and 24 bodies: mean | 54.49 us
+probe | Rivet | one area: comings | 4
+time | Rivet | 100 pads watched: setting up | 366.96 us
+time | Rivet | a frame, 100 pads and 24 bodies: middle | 606.92 us
+time | Rivet | a frame, 100 pads and 24 bodies: mean | 632.57 us
+time | Rivet | a frame after the 100 are stopped: mean | 0.71 us
+probe | Rivet | 100 pads: comings | 287
+server | Rivet | runs on the faster servers | 5 of 5
+time | ZonePlus | a frame, one area and 24 bodies: middle | 1.67 us
+time | ZonePlus | a frame, one area and 24 bodies: mean | 34.02 us
+probe | ZonePlus | one area: comings | 3
+time | ZonePlus | 100 pads watched: setting up | 23651.78 us
+time | ZonePlus | a frame, 100 pads and 24 bodies: middle | 3.08 us
+time | ZonePlus | a frame, 100 pads and 24 bodies: mean | 93.82 us
+time | ZonePlus | a frame after the 100 are stopped: mean | 1.31 us
+probe | ZonePlus | 100 pads: comings | 0
+server | ZonePlus | runs on the faster servers | 5 of 5
+time | QuickZone | a frame, one area and 24 bodies: middle | 20.02 us
+time | QuickZone | a frame, one area and 24 bodies: mean | 20.18 us
+probe | QuickZone | one area: comings | 4
+time | QuickZone | 100 pads watched: setting up | 5739.39 us
+time | QuickZone | a frame, 100 pads and 24 bodies: middle | 37.03 us
+time | QuickZone | a frame, 100 pads and 24 bodies: mean | 36.92 us
+time | QuickZone | a frame after the 100 are stopped: mean | 0.15 us
+probe | QuickZone | 100 pads: comings | 0
+server | QuickZone | runs on the faster servers | 5 of 5
+time | SimplerZone | a frame, one area and 24 bodies: middle | 314.08 us
+time | SimplerZone | a frame, one area and 24 bodies: mean | 330.26 us
+probe | SimplerZone | one area: comings | 4
+time | SimplerZone | 100 pads watched: setting up | 75519.76 us
+time | SimplerZone | a frame, 100 pads and 24 bodies: middle | 5182.78 us
+time | SimplerZone | a frame, 100 pads and 24 bodies: mean | 5181.31 us
+time | SimplerZone | a frame after the 100 are stopped: mean | 1340.13 us
+probe | SimplerZone | 100 pads: comings | 319
+server | SimplerZone | runs on the faster servers | 5 of 5
+time | region | a frame, one area and 24 bodies: middle | -0.38 us
+time | region | a frame, one area and 24 bodies: mean | 301.52 us
+probe | region | one area: comings | 3
+time | region | 100 pads watched: setting up | 175186.02 us
+time | region | a frame, 100 pads and 24 bodies: middle | 2801.31 us
+time | region | a frame, 100 pads and 24 bodies: mean | 2666.40 us
+time | region | a frame after the 100 are stopped: mean | 2547.70 us
+probe | region | 100 pads: comings | 0
+server | region | runs on the faster servers | 5 of 5
+time | volume3 | a frame, one area and 24 bodies: middle | 4270.93 us
+time | volume3 | a frame, one area and 24 bodies: mean | 4466.70 us
+probe | volume3 | one area: comings | 4
+time | volume3 | 100 pads watched: setting up | 6796.73 us
+time | volume3 | a frame, 100 pads and 24 bodies: middle | 405259.15 us
+time | volume3 | a frame, 100 pads and 24 bodies: mean | 407653.00 us
+time | volume3 | a frame after the 100 are stopped: mean | -81.01 us
+probe | volume3 | 100 pads: comings | 287
+server | volume3 | runs on the faster servers | 5 of 5
+time | playerzone | a frame, one area and 24 bodies: middle | -8.13 us
+time | playerzone | a frame, one area and 24 bodies: mean | -1.49 us
+probe | playerzone | one area: comings | 4
+time | playerzone | 100 pads watched: setting up | 563.98 us
+time | playerzone | a frame, 100 pads and 24 bodies: middle | 467.90 us
+time | playerzone | a frame, 100 pads and 24 bodies: mean | 500.11 us
+time | playerzone | a frame after the 100 are stopped: mean | 20.44 us
+probe | playerzone | 100 pads: comings | 0
+server | playerzone | runs on the faster servers | 5 of 5

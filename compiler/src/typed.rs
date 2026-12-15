@@ -309,6 +309,25 @@ pub struct ActionDef {
     /// What the game's server hears of it, and so what each client sends:
     /// worked out from the whole game but its tests.
     pub hears: Hears,
+    /// `@limit(per_second: n)`: how many presses a second each player's
+    /// client may send of it; one past that is dropped, with its release.
+    pub limit: Option<f64>,
+}
+
+impl ActionDef {
+    /// The events what its client sends fires on the server, as
+    /// `InputSignal` numbers them: 0 `Pressed`, 1 `Released`, 2
+    /// `StateChanged`. A stop names a call of each, and a press or release
+    /// goes among the last calls the server heard.
+    pub fn heard_events(&self) -> &'static [u8] {
+        match self.hears {
+            Hears::Nothing => &[],
+            Hears::Presses => &[0],
+            Hears::Releases => &[1],
+            Hears::Changes if self.kind.button() => &[0, 1, 2],
+            Hears::Changes => &[2],
+        }
+    }
 }
 
 /// What a server hears of an action of an `input struct`, from what the

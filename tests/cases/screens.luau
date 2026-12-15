@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1711 11 1719 16 1721 19 1722 20 1724 22 1725 23 1728 26 1729 23 1731 30 1732 31 1733 32 1734 34 1738 35 1751 36 1763 38 1765 39 1777 41 1779 42 1800 34 1801 47 1803 57 1804 59 1808 60 1810 61 1831 63 1833 64 1857 59 1859 69 1885 70 1889 69 1892 73 1918 74 1922 73 1925 77 1926 78 1930 77 1938 81 1939 82 1943 81 1955 85 1956 86 1960 85 1968 89 1969 90 1975 91 1977 92 1982 89 1990 143 1991 144 1994 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1717 11 1725 16 1727 19 1728 20 1730 22 1731 23 1734 26 1735 23 1737 30 1738 31 1739 32 1740 34 1744 35 1757 36 1769 38 1771 39 1783 41 1785 42 1806 34 1807 47 1809 57 1810 59 1814 60 1816 61 1837 63 1839 64 1863 59 1865 69 1891 70 1895 69 1898 73 1924 74 1928 73 1931 77 1932 78 1936 77 1944 81 1945 82 1949 81 1961 85 1962 86 1966 85 1974 89 1975 90 1981 91 1983 92 1988 89 1996 143 1997 144 2000 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -86,7 +86,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -115,8 +117,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)

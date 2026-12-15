@@ -1,15 +1,19 @@
 -- Game 10, Harbor, played by two test players on real Roblox: the harbor is
 -- built, floats are cast and reeled, a fish gets away, the bucket is sold at
 -- the stall with a tenth to the chest, a rod is bought, the market moves, a
--- stop inside a remote names its Rivet lines, and the client's screen follows.
+-- stop inside a press's handler names its Rivet lines, the player and the
+-- press, and the client's screen follows.
 -- tests/roblox/run.py builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Angler")
--- The warnings, where a stop's lines after its first go on Roblox.
-local warnings = {}
+-- The warnings, where a stop's lines after its first go on Roblox, and the
+-- errors, where its first line goes.
+local warnings, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
 	if kind == Enum.MessageType.MessageWarning then
 		table.insert(warnings, message)
+	elseif kind == Enum.MessageType.MessageError then
+		table.insert(errors, message)
 	end
 end)
 
@@ -149,27 +153,31 @@ check("with no coins, the first rod and an empty bucket", a.coins == 0 and a.rod
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows coins and fish", stats ~= nil and stats:FindFirstChild("Coins") ~= nil and stats:FindFirstChild("Fish") ~= nil)
 
--- Casting.
-A.fire("cast", ava, Vector3.new(0, 0.5, 20))
+-- Casting: a press of `Fishing.cast`, sent as a client sends it, with where
+-- the player aimed.
+local function cast(p, at, part)
+	A.fire_raw("input Fishing.cast", p, at, part)
+end
+cast(ava, Vector3.new(0, 0.5, 20))
 check("a cast onto the beach is turned away", A.last("tell", ava) == "Click the sea to cast" and workspace:FindFirstChild("Float") == nil)
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(110, 0.5, -165))
+cast(ava, Vector3.new(110, 0.5, -165))
 check("so is one too far away", A.last("tell", ava) == "That is too far to cast: walk out along the pier")
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(12, 0.5, -90))
+cast(ava, Vector3.new(12, 0.5, -90))
 local float = workspace:FindFirstChild("Float")
 check("a cast into the sea puts a float on the water", float ~= nil and math.abs(float.Position.X - 12) < 0.01 and math.abs(float.Position.Y - 0.7) < 0.01)
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(12, 0.5, -90))
+cast(ava, Vector3.new(12, 0.5, -90))
 check("clicking before it dips loses the fish", A.last("tell", ava) == "Too soon: wait for the float to dip" and float.Parent == nil and #a.bucket == 0)
 
 -- A bite, reeled in time.
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(-8, 0.5, -95))
+cast(ava, Vector3.new(-8, 0.5, -95))
 float = workspace:FindFirstChild("Float")
 local bit = wait_for(function() return float.Color.R > 0.9 and float.Color.G < 0.4 end, 8)
 check("within a few seconds the float dips, red", bit and float.Position.Y < 0.5)
-A.fire("cast", ava, Vector3.new(0, 0, 0))
+cast(ava, Vector3.new(0, 0, 0))
 check("clicking then lands a fish into the bucket", #a.bucket == 1 and a.landed == 1 and float.Parent == nil)
 local first = a.bucket[1]
 check("it weighs what its kind weighs, and is counted in the journal and as the record", first.weight > 0 and a.caught[first.fish] == 1 and a.record ~= nil and a.record.fish == first.fish)
@@ -178,7 +186,7 @@ check("the leaderboard counts it", stats.Fish.Value == 1)
 
 -- A bite let go.
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(-8, 0.5, -95))
+cast(ava, Vector3.new(-8, 0.5, -95))
 check("a fish not reeled in gets away", wait_for(function() return A.last("tell", ava) == "It got away. Click as soon as the float dips" end, 10) and workspace:FindFirstChild("Float") == nil and #a.bucket == 1)
 
 -- Selling.
@@ -212,27 +220,34 @@ end
 a.bucket = full
 ava_root.CFrame = CFrame.new(0, 6, -70)
 task.wait(0.3)
-A.fire("cast", ava, Vector3.new(12, 0.5, -90))
+cast(ava, Vector3.new(12, 0.5, -90))
 check("a full bucket casts no more", A.last("tell", ava) == "Your bucket is full: sell at the market stall" and workspace:FindFirstChild("Float") == nil)
 
--- A stop inside a remote names its Rivet lines and the remote: Ava's body
--- breaks for one cast.
+-- A stop inside a press's handler names its Rivet lines, the player and the
+-- press: Ava's body breaks for one cast.
 local body = ava.Character
 ava.Character = { FindFirstChild = function() error("the body is gone") end }
-local ok, message = pcall(A.fire, "cast", ava, Vector3.new(12, 0.5, -90))
+cast(ava, Vector3.new(12, 0.5, -90), harbor:FindFirstChild("Sea"))
 ava.Character = body
 task.wait()
 -- The error is the stop's first line, which the Error Report counts by; all
 -- of it is the warning just before.
-local whole = ""
+local stopped, whole = nil, ""
+for _, e in errors do
+	if string.find(e, "the body is gone", 1, true) then
+		stopped = string.match(e, "^(.-)\n    Stack Begin") or e
+	end
+end
 for _, w in warnings do
-	if not ok and string.sub(w, 1, #message + 1) == message .. "\n" then
+	if stopped ~= nil and string.sub(w, 1, #stopped + 1) == stopped .. "\n" then
 		whole = w
 	end
 end
 print(whole)
-check("a stop in a remote is its first line alone", not ok and string.find(message, "the body is gone", 1, true) ~= nil and string.find(message, "\n", 1, true) == nil)
-check("and all of it, before, names its Rivet lines and the remote", string.find(whole, "at fishing%.rivet:%d+") ~= nil and string.find(whole, "in the remote `cast`, sent by Ava (9911): cast(Vector3(", 1, true) ~= nil)
+local press = "Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)"
+check("a stop in a press's handler is its first line alone", stopped ~= nil and string.find(stopped, "\n", 1, true) == nil)
+check("and all of it, before, names its Rivet lines, the player and the press", string.find(whole, "\n  at fishing%.rivet:%d+\n") ~= nil and string.find(whole, "\n  in the `on` at fishing%.rivet:%d+, sent by ") ~= nil and string.find(whole, `sent by {press}\n`, 1, true) ~= nil)
+check("and the press among the last calls the server heard", string.find(whole, "\n  the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(whole, `\n    {press}, 0.0 s before`, 1, true) ~= nil)
 
 -- The client's screen.
 client_part(function() end)
