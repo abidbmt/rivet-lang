@@ -1000,6 +1000,7 @@ impl<'a> Checker<'a> {
                 ty,
                 value,
                 children: None,
+                until: None,
                 mutable: false,
             } = decl
             else {
@@ -6409,11 +6410,10 @@ impl<'a> Checker<'a> {
                     let at = self.tree.expr(*call).span;
                     let expr = self.asset_call(sid, &method, &args, Some(u), at);
                     out.stmts.push(TStmt::Expr { expr, span });
+                } else if self.makes_instance(*call) || self.clones(*call) {
+                    self.made_until(*call, u, span, out);
                 } else {
-                    self.diags.push(
-                        Diagnostic::new(u.word.span, "`until` after a call goes with an asset struct's `animate`".to_string())
-                            .help("a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`"),
-                    );
+                    self.not_made(u);
                     let expr = self.expr(*call, None);
                     out.stmts.push(TStmt::Expr { expr, span });
                 }
@@ -6757,10 +6757,25 @@ impl<'a> Checker<'a> {
                 ty,
                 value,
                 children,
+                until,
                 mutable,
             } => {
                 let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
+                let until = match until {
+                    Some(u) if self.takes_apart(pat_id) => {
+                        self.error(
+                            u.word.span,
+                            "`until` after a value goes with an Instance made there, named whole: `let glow = Highlight(...) until round`",
+                        );
+                        None
+                    }
+                    Some(u) if !self.makes_instance(*value) && !self.clones(*value) => {
+                        self.not_made(u);
+                        None
+                    }
+                    u => u.as_ref(),
+                };
                 if self.takes_apart(pat_id) && children.is_none() {
                     let from = out.stmts.len();
                     self.let_parts(pat_id, *ty, *value, client, span, out);
@@ -6799,7 +6814,17 @@ impl<'a> Checker<'a> {
                             "an Instance made here has the type of its class: leave out the type",
                         );
                     }
-                    self.with_children(*value, block, Some((&name, name_span)), client, span, out);
+                    let made = self.with_children(
+                        *value,
+                        block,
+                        Some((&name, name_span)),
+                        client,
+                        span,
+                        out,
+                    );
+                    if let (Some(u), Some(local)) = (until, made) {
+                        self.lasts(local, u, client, span, out);
+                    }
                     return;
                 }
                 let before = out.stmts.len();
@@ -6826,6 +6851,19 @@ impl<'a> Checker<'a> {
                             span,
                         );
                         self.set_parent(l, value, owner, span, out);
+                    }
+                }
+                if let Some(u) = until {
+                    let made = out.stmts[before..].iter().find_map(|s| match s {
+                        TStmt::Let { local, value, .. } => Some((*local, *value)),
+                        _ => None,
+                    });
+                    match made {
+                        Some((local, value)) if self.made_here(value) || self.cloned(value) => {
+                            self.lasts(local, u, client, span, out)
+                        }
+                        Some(_) => self.not_made(u),
+                        None => {}
                     }
                 }
             }
@@ -8491,13 +8529,10 @@ impl<'a> Checker<'a> {
                     "an Instance's block holds its children, and is given no values",
                 );
             }
-            if let Some(u) = until {
-                self.error(
-                    u.word.span,
-                    "an Instance's children go with it: they take no `until`",
-                );
+            let made = self.with_children(callee, block, None, false, span, out);
+            if let (Some(u), Some(local)) = (until, made) {
+                self.lasts(local, u, false, span, out);
             }
-            self.with_children(callee, block, None, false, span, out);
             return;
         }
         let at = self.tree.expr(callee).span;
@@ -9191,6 +9226,140 @@ impl<'a> Checker<'a> {
             out.stmts.extend(rest.stmts);
         }
         Some(local)
+    }
+
+    /// `let glow = Highlight(...) until round`: the Instance `local` holds
+    /// is tied to the owner, which destroys it when it ends: in a table whose
+    /// `Disconnect` destroys it (`rivet_made` in luau.rs), held by a `Lifetime`
+    /// through `rivet_tie` and by an Instance through `rivet_until`, as a
+    /// handler is. One tied to what has ended already is destroyed at once.
+    fn lasts(
+        &mut self,
+        local: LocalId,
+        u: &tree::Until,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let owner = self.until(u);
+        let ty = self.p.locals[local as usize].ty;
+        if ty == ERROR || self.p.expr(owner).ty == ERROR {
+            return;
+        }
+        let tie = if self.p.expr(owner).ty == LIFETIME {
+            "rivet_tie"
+        } else {
+            "rivet_until"
+        };
+        let item = self.p.add(TExprKind::Local(local), ty, span);
+        let inner = self.p.types.strip_optional(ty);
+        let expr = if inner == ty {
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![item]),
+                ANY,
+                span,
+            );
+            self.p
+                .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span)
+        } else {
+            // A copy, `part.Clone()`, which may be nil: tied when it is there.
+            let there = self.p.locals.len() as LocalId;
+            self.p.locals.push(Local {
+                name: self.p.locals[local as usize].name.clone(),
+                ty: inner,
+                mutable: false,
+                span,
+                side: Side::Both,
+                made: Made::Read,
+            });
+            let read = self.p.add(TExprKind::Local(there), inner, span);
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![read]),
+                ANY,
+                span,
+            );
+            let then = self
+                .p
+                .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span);
+            self.opt_wrap(item, there, then, span)
+        };
+        if client && self.at_top() {
+            let body = Block {
+                stmts: vec![TStmt::Expr { expr, span }],
+                tail: None,
+            };
+            out.stmts.push(TStmt::Client { body, span });
+        } else {
+            out.stmts.push(TStmt::Expr { expr, span });
+        }
+    }
+
+    /// `Highlight(Parent: body) until round` on a line of its own: the
+    /// Instance, held by a local of its own, then tied.
+    fn made_until(&mut self, call: ExprId, u: &tree::Until, span: Span, out: &mut Block) {
+        let v = self.expr(call, None);
+        if !self.made_here(v) && !self.cloned(v) {
+            self.not_made(u);
+            out.stmts.push(TStmt::Expr { expr: v, span });
+            return;
+        }
+        let ty = self.p.expr(v).ty;
+        let name = match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::Class(c) => api().classes[*c as usize].name.to_lowercase(),
+            _ => "instance".into(),
+        };
+        let local = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name,
+            ty,
+            mutable: false,
+            span,
+            side: if self.at_top() {
+                Side::Server
+            } else {
+                Side::Both
+            },
+            made: Made::Read,
+        });
+        out.stmts.push(TStmt::Let {
+            local,
+            value: v,
+            span,
+        });
+        if let Some(owner) = self.owner {
+            let l = self.p.add(TExprKind::Local(local), ty, span);
+            self.set_parent(l, v, owner, span, out);
+        }
+        self.lasts(local, u, false, span, out);
+    }
+
+    /// `part.Clone()`, written: a copy of an Instance, made there.
+    fn clones(&self, value: ExprId) -> bool {
+        matches!(&self.tree.expr(value).kind, ExprKind::Call(f, args)
+            if args.is_empty()
+                && matches!(&self.tree.expr(*f).kind, ExprKind::Field(_, m) if m.text == "Clone"))
+    }
+
+    /// A copy of an Instance, `part.Clone()`, as checked: its class,
+    /// optional.
+    fn cloned(&self, v: TExprId) -> bool {
+        let x = self.p.expr(v);
+        matches!(&x.kind, TExprKind::Method(_, m, _) if m == "Clone")
+            && matches!(
+                self.p.types.get(self.p.types.strip_optional(x.ty)),
+                Ty::Class(_)
+            )
+    }
+
+    /// `until` after a value that is no Instance made there.
+    fn not_made(&mut self, u: &tree::Until) {
+        self.diags.push(
+            Diagnostic::new(
+                u.word.span,
+                "`until` after a value goes with an Instance made there, which it destroys when the owner ends, or an asset struct's `animate`",
+            )
+            .help("`let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`"),
+        );
     }
 
     /// `until owner`: an Instance, whose destruction ends the handler, timer

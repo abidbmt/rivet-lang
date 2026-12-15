@@ -1276,7 +1276,14 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
+    // `let glow = Highlight(...) until round`: an Instance tied, to a
+    // `Lifetime` or to another Instance, in a table that destroys it.
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
     let until = uses_until(program, &body)
+        || used_static("rivet_until")
         || !followed.is_empty()
         || used.iter().any(|&e| {
             matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)
@@ -10633,6 +10640,14 @@ impl Writer<'_> {
             }
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
+            }
+            // `let glow = Highlight(...) until round`: what `rivet_tie` or
+            // `rivet_until` holds, as it holds a connection, so neither asks
+            // what it holds. A table and a function a part, and no name at
+            // the top of the module.
+            TExprKind::Static(path, args) if path == "rivet_made" => {
+                let item = self.value(args[0]).at(P_ATOM);
+                Val::atom(format!("{{ Disconnect = function() {item}:Destroy() end }}"))
             }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);

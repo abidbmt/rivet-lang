@@ -958,7 +958,7 @@ fn go(guard: Guard, to: string) {
 
 ## Cleaning up
 
-What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
+What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed, and destroys an Instance made with it, `PointLight(Parent: part) until lit`, rather than an `on lit.ended` block that destroys it by hand. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
 
 ```rivet
 fn run_match(seconds: int) {
@@ -980,14 +980,10 @@ fn run_match(seconds: int) {
 }
 
 fn glow_while(part: BasePart, lit: Lifetime) {
-    let light = PointLight(Parent: part)
+    let light = PointLight(Parent: part) until lit
 
     on RunService.Heartbeat until lit {
         light.Brightness = 1 + math.sin(os.clock() * 4)
-    }
-
-    on lit.ended {
-        light.Destroy()
     }
 }
 ```

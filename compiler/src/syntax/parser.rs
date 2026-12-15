@@ -171,6 +171,14 @@ impl Parser {
         )
     }
 
+    /// `Frame(...) { ... } until round`: `until` goes before the block, as
+    /// it does in `after(5) until arena { ... }`.
+    fn until_after_block(&self) -> Diagnostic {
+        Diagnostic::new(self.span(), "`until` goes before the block, not after it").help(
+            "write `Frame(...) until round { ... }`, as `after(5) until arena { ... }` is written",
+        )
+    }
+
     fn expect(&mut self, t: &Tok, what: &str) -> R<Span> {
         if self.at(t) {
             Ok(self.bump().span)
@@ -356,16 +364,26 @@ impl Parser {
                 };
                 self.expect(&Tok::Eq, "`=`")?;
                 // `let panel = Frame(...) { ... }`: an Instance with its
-                // children, the one block a `let` may be passed.
+                // children, the one block a `let` may be passed; `until
+                // round` before it says what the Instance lasts until.
                 if starts_postfix(self.peek()) {
                     let left = self.postfix()?;
-                    if self.at(&Tok::LBrace) {
-                        let children = Some(self.block()?);
+                    let until = self.until()?;
+                    if until.is_some() || self.at(&Tok::LBrace) {
+                        let children = if self.at(&Tok::LBrace) {
+                            Some(self.block()?)
+                        } else {
+                            None
+                        };
+                        if children.is_some() && until.is_none() && self.at(&Tok::Until) {
+                            return Err(self.until_after_block());
+                        }
                         return Ok(DeclKind::Let {
                             pat,
                             ty,
                             value: left,
                             children,
+                            until,
                             mutable: false,
                         });
                     }
@@ -375,6 +393,7 @@ impl Parser {
                         ty,
                         value,
                         children: None,
+                        until: None,
                         mutable: false,
                     });
                 }
@@ -384,6 +403,7 @@ impl Parser {
                     ty,
                     value,
                     children: None,
+                    until: None,
                     mutable: false,
                 })
             }
@@ -403,6 +423,7 @@ impl Parser {
                     ty,
                     value,
                     children: None,
+                    until: None,
                     mutable: true,
                 })
             }
@@ -912,6 +933,9 @@ impl Parser {
                         return Ok(self.tree.add_stmt(StmtKind::Lasts(left, u.clone()), span));
                     }
                     let (params, block) = self.passed()?;
+                    if until.is_none() && self.at(&Tok::Until) {
+                        return Err(self.until_after_block());
+                    }
                     StmtKind::Passed {
                         callee: left,
                         until,

@@ -82,6 +82,7 @@ python3 research/scripts/lives.py /tmp/rc/repos research/pains/kinds.tsv > resea
 ROBLOX=1 sh research/bench/lives.sh > research/bench/lives.out   # what belongs to one life: 15 ways and Rivet on a death, a reload and a leave, off Roblox and a task each on Roblox beside "nothing" on the same server, with probes
 python3 research/scripts/trades.py /tmp/rc/repos research/pains/kinds.tsv > research/out/trades.tsv   # how the collection trades between two saves, keeps a player still during a trade, and calls a library's trade
 sh research/bench/trades.sh > research/bench/trades.out   # a trade of a sword for coins in 27 ways and Rivet, stopped after every write and loaded by a new server, off Roblox only
+cargo run --manifest-path compiler/Cargo.toml -- place research/bench/made-until && python3 tools/roblox-run.py research/bench/made-until   # a part made `until life` against one destroyed by hand in `on life.ended`, on Roblox (made-until/roblox.out)
 python3 research/scripts/live_cloud_log.py > research/bench/live-cloud-log.out   # what a Luau execution task's own log keeps of each kind of line
 ROBLOX=1 sh research/bench/live-commands.sh > research/bench/live-commands.out   # one admin command in 7 consoles and by hand, a stranger's line and a wrong number, off Roblox and a task each on it
 sh research/bench/live-draw.sh > research/bench/live-draw.out   # 100 debug lines a frame in 8 libraries and two ways by hand, a task each on Roblox

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1922 69 1934 0 2020 111 2024 0 2027 134 2037 22 2038 29 2039 30 2040 29 2041 31 2042 29 2043 32 2044 29 2045 22 2048 37 2049 38 2050 37 2051 39 2052 37 2053 40 2054 37 2055 22 2058 45 2059 46 2060 45 2061 47 2062 45 2063 48 2064 45 2065 22 2068 53 2069 54 2070 53 2071 55 2072 53 2073 56 2074 53 2075 22 2077 69 2087 75 2100 82 2102 83 2103 84 2104 85 2105 86 2106 87 2107 88 2108 89 2109 82 2111 92 2113 93 2114 94 2115 95 2116 96 2117 92 2119 99 2120 100 2121 101 2122 100 2124 115 2126 117 2127 118 2128 117 2130 123 2131 124 2137 125 2138 126 2139 127 2140 128 2141 129 2144 132 2145 133 2147 134 2152 135 2153 136 2154 137 2155 138 2156 139 2157 142 2158 143 2161 147 2162 148 2168 149 2181 150 2182 152 2185 153 2186 154 2189 157 2196 159 2197 160 2199 162 2200 163 2201 164 2204 167 2205 168 2206 169 2210 173 2211 174 2214 176 2215 177 2216 178 2219 181 2221 182 2222 183 2224 184 2227 187 2228 188 2231 190 2232 191 2233 192 2236 195 2255 196 2262 197 2263 198 2264 199 2266 200 2270 203 2271 204 2278 208 2279 209 2285 210 2289 213 2290 214 2296 215 2298 217 2301 218 2302 219 2305 222 2307 223 2313 226 2314 227 2320 228 2333 229 2336 230 2339 234 2340 235 2341 236 2347 237 2360 239 2361 240 2366 246 2367 247 2373 249 2374 250 2375 251 2378 254 2380 255 2397 256 2398 258 2399 259 2400 260 2401 261 2403 262 2408 263 2409 264 2410 265 2411 268 2412 269 2413 270 2415 272 2416 273 2417 274 2420 277 2421 278 2424 281 2427 282 2431 310 2432 311 2435 314 2436 315 2439 318 2440 319 2443 322 2444 323 2447 326 2448 327 2451 330 2452 331 2455 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1922 69 1934 0 2020 111 2024 0 2027 134 2037 22 2038 29 2039 30 2040 29 2041 31 2042 29 2043 32 2044 29 2045 22 2048 37 2049 38 2050 37 2051 39 2052 37 2053 40 2054 37 2055 22 2058 45 2059 46 2060 45 2061 47 2062 45 2063 48 2064 45 2065 22 2068 53 2069 54 2070 53 2071 55 2072 53 2073 56 2074 53 2075 22 2077 69 2087 75 2100 82 2102 83 2103 84 2104 85 2105 86 2106 87 2107 88 2108 89 2109 82 2111 92 2113 93 2114 94 2115 95 2116 96 2117 92 2119 99 2120 100 2121 101 2122 100 2124 115 2126 117 2127 118 2128 117 2130 123 2131 124 2137 125 2138 126 2139 127 2140 128 2141 129 2144 132 2145 133 2147 134 2152 135 2153 136 2154 137 2155 138 2156 139 2157 142 2158 143 2161 147 2162 148 2168 149 2181 150 2182 152 2185 153 2186 154 2189 157 2196 159 2197 160 2199 162 2200 163 2201 164 2204 167 2205 168 2206 169 2210 173 2211 174 2214 176 2215 177 2216 178 2219 181 2221 182 2222 183 2224 184 2227 187 2228 188 2231 190 2232 191 2233 192 2236 195 2255 196 2262 197 2263 198 2264 199 2266 200 2270 203 2271 204 2278 208 2279 209 2285 210 2289 213 2290 214 2296 215 2298 217 2301 218 2302 219 2305 222 2307 223 2313 226 2314 227 2320 228 2333 229 2336 230 2339 234 2340 235 2341 236 2347 237 2360 239 2361 240 2366 246 2367 247 2373 249 2374 250 2375 251 2378 254 2380 255 2397 256 2398 257 2399 259 2400 260 2401 261 2402 262 2404 263 2409 264 2410 265 2411 266 2412 259 2413 269 2414 270 2416 272 2417 273 2420 276 2421 277 2424 280 2427 281 2431 309 2432 310 2435 313 2436 314 2439 317 2440 318 2443 321 2444 322 2447 325 2448 326 2451 329 2452 330 2455 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -2395,6 +2395,7 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(pl
 	end
 
 	local center: vector = slot_center(slot)
+	local here = rivet_life(player)
 	local ground = Instance.new("Part")
 	ground.Name = player.Name .. "'s garden"
 	ground.Size = Vector3.new(36, 1, 36)
@@ -2408,12 +2409,11 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(pl
 	ground.Material = Enum.Material.Ground
 	ground.Anchored = true
 	ground.Parent = workspace
+	rivet_tie({ Disconnect = function() ground:Destroy() end }, here)
 	local plot: {any} = {slot = slot, center = center, ground = ground, shown = {}}
 	gardener.plot = plot
-	local here = rivet_life(player)
 
 	here:Connect(rivet_thread("`on` at main.rivet:258", function()
-		ground:Destroy()
 		table.insert(free, slot)
 	end, true))
 
@@ -2428,27 +2428,27 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(pl
 	end
 end, true))
 
-input_Gardening.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:296", function(player, aim: {any})
+input_Gardening.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:295", function(player, aim: {any})
 	tap(player, aim.at)
 end, true, nil, 1))
 
-input_Gardening.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:300", function(player)
+input_Gardening.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:299", function(player)
 	pick(player, 0)
 end, true, nil, 2))
 
-input_Gardening.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:304", function(player)
+input_Gardening.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:303", function(player)
 	pick(player, 1)
 end, true, nil, 3))
 
-input_Gardening.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:308", function(player)
+input_Gardening.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:307", function(player)
 	pick(player, 2)
 end, true, nil, 4))
 
-input_Gardening.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:312", function(player)
+input_Gardening.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:311", function(player)
 	buy(player)
 end, true, nil, 5))
 
-input_Gardening.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:316", function(player)
+input_Gardening.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:315", function(player)
 	paint(player)
 end, true, nil, 6))
 

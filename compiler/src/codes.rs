@@ -361,7 +361,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is an asset struct*",
             "* isn't one of a character's moves*",
             "a `*` can't play an animation",
-            "`until` after a call goes with an asset struct*",
             "* doesn't say which sound it is",
             "`priority:` *",
             "* has no asset `*`",
@@ -413,7 +412,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "lifetime",
         &[
             "`Lifetime` takes *",
-            "an Instance's children go with it: they take no `until`",
             "`until` *",
             "a `defer` *",
             "`defer` *",

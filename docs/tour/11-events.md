@@ -167,7 +167,7 @@ main.rivet:2:8: error[event]: this event never ends, and these lines can run mor
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
 ```
 
-This is the work Maid, Janitor and Trove do in Luau, as part of the language. [Lifetimes and cleanup](../guides/lifetimes.md) has the rest: a `Lifetime` that code ends, `on life.ended`, and `defer`.
+This is the work Maid, Janitor and Trove do in Luau, as part of the language. [Lifetimes and cleanup](../guides/lifetimes.md) has the rest: a `Lifetime` that code ends, `on life.ended`, an Instance made `until` one, and `defer`.
 
 ## When something stops
 
