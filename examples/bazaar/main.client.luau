@@ -1315,7 +1315,7 @@ end
 remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show_offer, true))
 
 local function digger_text(digger: {any})
-	return `{digger.name} digs {Gem_name(digger.gem, 2)}`
+	return digger.name .. " digs " .. Gem_name(digger.gem, 2)
 end
 
 local function own_text()
