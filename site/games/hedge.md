@@ -12,7 +12,7 @@ rivet: rules.rivet "pub fn grid_of"
 -- and Packages mapped into ReplicatedStorage by the Rojo project.
 local AStar = require(ReplicatedStorage.Packages.astar)
 
-local function gridOf(open: { boolean }): AStar.Grid
+local function gridOf(open: { [string]: boolean }): AStar.Grid
 	local grid = AStar.Grid({ width = SIZE, height = SIZE, blockProbability = 0 })
 
 	for y = 1, SIZE do
@@ -23,7 +23,7 @@ local function gridOf(open: { boolean }): AStar.Grid
 				continue
 			end
 
-			node.walkable = open[index(x, y)]
+			node.walkable = open[`{x},{y}`] == true
 		end
 	end
 
@@ -42,6 +42,6 @@ rules.rivet: `let node = grid.getNode(x, y) ?? continue` → `let node = grid.ge
 In Luau, the package's `getNode` gives `Node | nil`, and only luau-lsp in strict mode says so, in the editor.
 
 ## slip: The wrong type for a package's field
-rules.rivet: `node.walkable = open[index(x, y)]` → `node.walkable = 1`
+rules.rivet: `node.walkable = open.has(Cell(x: x, y: y))` → `node.walkable = 1`
 
 In Luau, `1` is truthy, and the gardener walks through hedges.
