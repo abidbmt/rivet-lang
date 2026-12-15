@@ -5,7 +5,7 @@ Enemies walk a path toward the base, in five waves. Players spend coins on turre
 ## beside: The client asks to build, the server checks
 rivet: main.rivet "server remote fn build"
 
-The client calls `build(.Turret, mouse.Hit.Position)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.
+The client calls `build(.Turret, aim.at)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.
 
 ```luau
 local buildRemote = Instance.new("RemoteEvent")
@@ -113,11 +113,11 @@ main.rivet: `        Wall => "wall"` → ``
 In Luau, a wall's name is `nil`, and the part is named "Part" without a word.
 
 ## slip: The wrong kind of value sent to the server
-main.rivet: `build(.Turret, mouse.Hit.Position)` → `build(.Turret, mouse.Hit)`
+main.rivet: `build(.Turret, aim.at)` → `build(.Turret, aim.part)`
 
-In Luau, the server gets a CFrame where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.
+In Luau, the server gets a part, or nothing at the sky, where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.
 
 ## slip: Server code called from the client
-main.rivet: `build(.Wall, mouse.Hit.Position)` → `pay(player, 1000)`
+main.rivet: `build(.Wall, aim.at)` → `pay(player, 1000)`
 
 In Luau, a client can't reach the server's functions, and the line stops with "attempt to call a nil value" when a player presses R.
