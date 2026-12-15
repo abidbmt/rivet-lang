@@ -1225,6 +1225,69 @@ client {
 }
 ```
 
+### Areas and hits
+
+A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character does. `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
+
+```rivet
+tag struct Lava: Part {
+    burn: number = 40
+}
+
+on Lava.added |lava| {
+    on lava.entered |player, stay| {
+        let body = player.Character ?? return
+
+        on RunService.Heartbeat until stay |dt| {
+            body.Humanoid.TakeDamage(lava.burn * dt)
+        }
+    }
+}
+
+let crown = Part(
+    Size: Vector3(14, 6, 14),
+    Anchored: true,
+    CanCollide: false,
+    CanQuery: false,
+    Parent: workspace,
+)
+
+fn holder() -> Player? {
+    let inside = crown.players
+
+    if inside.len() == 1 {
+        inside[1]
+    } else {
+        nil
+    }
+}
+```
+
+`rivet.hits` (Rivet's framework) has the rest: `ray(from, to, except: [body])` gives the first part a ray meets, as a `Hit` with the `part`, the point it met, `at`, the face's `normal`, and the `player` whose body it is, or `nil`, skipping each Instance in `except` and all inside it; `player_of(part)` is the player whose character holds a part, however deep; `players_near(at, reach, except: [player])` is every living player whose root is within `reach` studs of `at`, nearest first. `workspace.Raycast` and the shapecasts give a `RaycastResult?`, and a `RaycastParams`' fields are set as an Instance's are.
+
+```rivet
+use rivet.hits.{ray, players_near}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let from = body.HumanoidRootPart.Position
+    let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
+    print("met {hit.part.Name} at {hit.at}")
+
+    if let other = hit.player {
+        print("{player.Name} hit {other.Name}")
+    }
+}
+
+fn shove(player: Player) {
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    for other in players_near(root.Position + root.CFrame.LookVector * 3, 3.5, except: [player]) {
+        print("{player.Name} shoves {other.Name}")
+    }
+}
+```
+
 ### Entities
 
 An `entity struct` is for things a game makes by the thousand and throws away: motes, bullets, enemies. Each field is one column, so a hundred thousand of them are a few tables, and a thing keeps its place while it lives: the collector has nothing new to sweep each frame. `Spark.add(...)` gives a handle, a whole number never reused, with the fields given and the defaults; `Spark.remove(x)` takes one out, and does nothing for one already out. `Spark.has(x)` asks whether it is still there, and `Spark.len()` counts them. `for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited. Reading or setting a field of one removed stops, naming the line. A loop over them can't wait. They live on the server, or on each client with `client entity struct`, and can't be saved or sent: send what they hold.
@@ -1601,6 +1664,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` waits one second at a time, giving `shown` what is left, 0 last; `wait_for_players(count)` waits until that many players are here |
+| `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
 ```rivet

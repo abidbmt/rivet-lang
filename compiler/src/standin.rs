@@ -106,7 +106,7 @@ const ALWAYS: &[&str] = &[
 ];
 
 /// Enums the stand-in's own defaults use.
-const ENUMS: &[&str] = &["Material", "PartType", "SurfaceType"];
+const ENUMS: &[&str] = &["Material", "PartType", "SurfaceType", "RaycastFilterType"];
 
 /// The task file for the `i`th test: its first line brings in the stand-in
 /// and starts the task in it, so every line after keeps its number. Luau's

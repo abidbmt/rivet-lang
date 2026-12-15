@@ -1,0 +1,164 @@
+use rules.{ROUND, REST, GOAL, TOP, START, Summit, summit_of, summit_text, start_of}
+use look.{CROWN_EMPTY, CROWN_HELD, CROWN_FOUGHT}
+use champion.{Champion, reward}
+use hill.{put}
+use rivet.note.{tell}
+use rivet.round.{wait_for_players}
+
+-- Each player's points this round, for every screen.
+pub struct Row {
+    name: string
+    points: int = 0
+}
+
+pub enum Round {
+    Waiting
+    Playing(ends: Moment)
+    Over(winner: string?, next: Moment)
+}
+
+pub synced var round = Round.Waiting
+pub synced var board: [Row] = []
+pub synced var summit = Summit.Empty
+
+pub fn row_of(player: Player) -> Row? {
+    board.find(|row| row.name == player.Name)
+}
+
+on Players.PlayerAdded |player| {
+    board.push(Row(name: player.Name))
+}
+
+on Players.PlayerRemoving |player| {
+    board.retain(|row| row.name != player.Name)
+}
+
+-- Who stands in the crown now; one alone scores a point.
+pub fn score(crown: Part) {
+    let names = crown.players.map(|player| player.Name)
+    summit = summit_of(names)
+
+    crown.Color = colour_of(summit)
+
+    if names.len() == 1 {
+        let row = board.find(|row| row.name == names[1]) ?? return
+        row.points += 1
+    }
+}
+
+fn colour_of(summit: Summit) -> Color3 {
+    match summit {
+        Empty => CROWN_EMPTY
+        Held(_) => CROWN_HELD
+        Contested(_) => CROWN_FOUGHT
+    }
+}
+
+-- Whoever has the most points, if anyone has one; the first of them on a tie.
+pub fn leader() -> Row? {
+    var top: Row? = nil
+
+    for row in board {
+        if row.points > (top?.points ?? 0) {
+            top = row
+        }
+    }
+
+    top
+}
+
+fn begin_round() {
+    round = .Playing(ends: Moment.now() + ROUND)
+    summit = .Empty
+
+    for row in board {
+        row.points = 0
+    }
+
+    let players = Players.GetPlayers()
+
+    for i in 1..players.len() {
+        put(players[i], start_of(i))
+    }
+}
+
+fn end_round() {
+    let top = leader()
+    round = .Over(winner: top?.name, next: Moment.now() + REST)
+
+    for player in Players.GetPlayers() {
+        let row = row_of(player) ?? continue
+        let won = row.name == top?.name
+        reward(player, row.points, won)
+
+        if won {
+            tell(player, "You hold the hill! {row.points} points")
+        } else if let name = top?.name {
+            tell(player, "{name} holds the hill")
+        }
+    }
+}
+
+-- Rounds forever: until time is up or someone reaches the goal, a point a second to whoever
+-- stands alone in the crown.
+pub fn rounds(crown: Part) {
+    spawn {
+        loop {
+            await wait_for_players(1)
+            begin_round()
+            let ends = Moment.now() + ROUND
+
+            while Moment.now() < ends and (leader()?.points ?? 0) < GOAL {
+                await task.wait(1)
+                score(crown)
+            }
+
+            end_round()
+            await task.wait(REST)
+        }
+    }
+}
+
+test("the most points lead, and nobody leads on none") {
+    board = [Row(name: "Ana", points: 4), Row(name: "Bo", points: 9), Row(name: "Cy", points: 9)]
+    expect(leader()!.name == "Bo")
+    board = [Row(name: "Ana")]
+    expect(leader() == nil)
+}
+
+test("alone in the crown, a player scores a point a second; two fight and nobody scores") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START)
+    await task.wait(1.5)
+    put(ana, Vector3(0, TOP + 3, 0))
+    await task.wait(3)
+    expect(summit_text(summit) == "Ana holds the summit")
+    expect(row_of(ana)!.points >= 2 and row_of(ana)!.points <= 3)
+    put(bo, Vector3(3, TOP + 3, 3))
+    await task.wait(2)
+    let points = row_of(ana)!.points
+    expect(summit_text(summit) == "2 fight for the summit")
+    await task.wait(2)
+    expect(row_of(ana)!.points == points)
+    expect(row_of(bo)!.points == 0)
+}
+
+test("the first to the goal wins the round, and the win is kept for next visit") {
+    let cy = await join("Cy", at: START)
+    await task.wait(1.5)
+    row_of(cy)!.points = GOAL - 2
+    put(cy, Vector3(0, TOP + 3, 0))
+    await task.wait(2.5)
+
+    match round {
+        Over(winner, _) => expect(winner == "Cy")
+        _ => expect(false)
+    }
+
+    expect(tell.last(cy) == "You hold the hill! {GOAL} points")
+    expect(Champion.of(cy)!.wins == 1)
+    expect(Champion.of(cy)!.best == GOAL)
+    await leave(cy)
+    let back = await join("Cy", at: START)
+    expect(Champion.of(back)!.wins == 1)
+}

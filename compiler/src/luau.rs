@@ -613,6 +613,16 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
+        "rivet_entered",
+        "rivet_inside",
+        "rivet_zones",
+        "rivet_zone_players",
+        "rivet_zone_beat",
+        "rivet_zone_step",
+        "rivet_zone_drop",
+        "rivet_body",
+        "rivet_overlaps",
+        "rivet_holds",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -1107,11 +1117,19 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    if used
-        .iter()
-        .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
+    let zones = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
+    });
+    if zones
+        || used
+            .iter()
+            .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
     {
         w.lines(&crate::runtime::life(defer && threads, until));
+    }
+    if zones {
+        w.lines(crate::runtime::ZONES);
     }
     let mine_sent = side == Side::Server
         && !testing

@@ -565,7 +565,7 @@ fn run_match(seconds: int) {
 }
 ```
 
-A handler that runs once ends its own `Lifetime`, with no flag to test.
+A coin that pays once destroys itself, which ends its handler, with no flag to test.
 
 ```rivet
 fn coin_at(spot: Vector3) {
@@ -578,13 +578,9 @@ fn coin_at(spot: Vector3) {
         Parent: workspace,
     )
 
-    let untaken = Lifetime(within: coin)
-
-    on coin.Touched until untaken |hit| {
-        let character = hit.Parent as? Model ?? return
-        Players.GetPlayerFromCharacter(character) ?? return
-        untaken.end()
+    on coin.entered |player| {
         coin.Destroy()
+        print("{player.Name} took a coin")
     }
 }
 ```
@@ -599,6 +595,65 @@ on coin.Touched |hit| {
 
     taken = true
     coin.Destroy()
+}
+```
+
+## Areas and hits
+
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+
+```rivet
+use rivet.hits.{ray, players_near}
+
+tag struct Lava: Part {
+    burn: number = 40
+}
+
+on Lava.added |lava| {
+    on lava.entered |player, stay| {
+        let body = player.Character ?? return
+
+        on RunService.Heartbeat until stay |dt| {
+            body.Humanoid.TakeDamage(lava.burn * dt)
+        }
+    }
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let from = body.HumanoidRootPart.Position
+    let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
+
+    if let other = hit.player {
+        print("{player.Name} hit {other.Name}")
+    }
+}
+
+fn shove(player: Player) {
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    for other in players_near(root.Position + root.CFrame.LookVector * 3, 3.5, except: [player]) {
+        print("{player.Name} shoved {other.Name}")
+    }
+}
+```
+
+```rivet,avoid
+on lava.Touched |hit| {
+    let character = hit.Parent as? Model ?? return
+    let player = Players.GetPlayerFromCharacter(character) ?? return
+    let body = player.Character ?? return
+    body.Humanoid.TakeDamage(10)
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let params = RaycastParams.new()
+    params.FilterDescendantsInstances = [body]
+    let from = body.HumanoidRootPart.Position
+    let found = workspace.Raycast(from, body.HumanoidRootPart.CFrame.LookVector * 90, params) ?? return
+    let model = found.Instance.FindFirstAncestorOfClass("Model") as? Model ?? return
+    let other = Players.GetPlayerFromCharacter(model) ?? return
 }
 ```
 
@@ -711,9 +766,8 @@ tag struct Pad: BasePart {
 }
 
 on Pad.added |pad| {
-    on pad.Touched until pad |hit| {
-        let character = hit.Parent as? Model ?? return
-        let root = character.PrimaryPart ?? return
+    on pad.entered |player| {
+        let root = player.Character?.HumanoidRootPart ?? return
         root.AssemblyLinearVelocity += pad.CFrame.LookVector * pad.boost
         pad.uses += 1
     }

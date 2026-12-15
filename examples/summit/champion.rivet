@@ -1,0 +1,25 @@
+use rules.{WIN_COINS, POINT_COINS}
+
+-- What a player keeps between visits: rounds won, the most points in one round, and coins.
+pub saved struct Champion {
+    @leaderboard
+    wins: int = 0
+
+    @leaderboard("Best")
+    best: int = 0
+
+    @leaderboard
+    coins: int = 0
+}
+
+-- A round's points go to each player's coins and best; the winner's win, too.
+pub fn reward(player: Player, points: int, won: bool) {
+    let champion = Champion.of(player) ?? return
+    champion.coins += points * POINT_COINS
+    champion.best = math.max(champion.best, points)
+
+    if won {
+        champion.wins += 1
+        champion.coins += WIN_COINS
+    }
+}

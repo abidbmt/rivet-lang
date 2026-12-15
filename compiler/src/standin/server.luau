@@ -1710,6 +1710,124 @@ class_methods.AnimationTrack = {
 	end,
 	AdjustWeight = function() end,
 }
+-- A ray: the nearest part it meets, as Roblox's `WorldRoot:Raycast` finds
+-- it. A part counts when it collides or can be queried (Roblox lets
+-- `CanQuery` be false only where `CanCollide` is: a part that collides is met
+-- either way, checked on 0.751), passes the filter (`ExcludeInstances` first,
+-- then `IncludeInstances`, then `FilterDescendantsInstances`) and, with
+-- `RespectCanCollide`, collides; the ray starts outside it. A Block is its box and a Ball its sphere; a ray that meets the
+-- box of any other shape is a gap. Terrain is never met.
+local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
+local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
+	local near, far, normal = -math.huge, math.huge, vector.zero
+	for axis = 1, 3 do
+		local oa = if axis == 1 then o.x elseif axis == 2 then o.y else o.z
+		local da = if axis == 1 then d.x elseif axis == 2 then d.y else d.z
+		local h = if axis == 1 then half.x elseif axis == 2 then half.y else half.z
+		if math.abs(da) < 1e-12 then
+			if oa < -h or oa > h then
+				return nil, vector.zero
+			end
+		else
+			local t1, t2 = (-h - oa) / da, (h - oa) / da
+			local n = -math.sign(da)
+			if t1 > t2 then
+				t1, t2 = t2, t1
+			end
+			if t1 > near then
+				near = t1
+				normal = vector.create(if axis == 1 then n else 0, if axis == 2 then n else 0, if axis == 3 then n else 0)
+			end
+			far = math.min(far, t2)
+			if near > far then
+				return nil, vector.zero
+			end
+		end
+	end
+	if near < 0 or near > 1 then
+		return nil, vector.zero
+	end
+	return near, normal
+end
+local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
+	local a = vector.dot(d, d)
+	local b = 2 * vector.dot(o, d)
+	local c = vector.dot(o, o) - r * r
+	local q = b * b - 4 * a * c
+	if c <= 0 or q < 0 then
+		return nil, vector.zero
+	end
+	local t = (-b - math.sqrt(q)) / (2 * a)
+	if t < 0 or t > 1 then
+		return nil, vector.zero
+	end
+	return t, vector.normalize(o + d * t)
+end
+class_methods.WorldRoot = {
+	Raycast = function(world, origin: vector, direction: vector, params)
+		local filter = if params then params.FilterDescendantsInstances else {}
+		local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
+		local respect = params ~= nil and params.RespectCanCollide == true
+		local function within(i, list)
+			for _, f in list do
+				if i == f or methods.IsDescendantOf(i, f) then
+					return true
+				end
+			end
+			return false
+		end
+		local function skipped(i)
+			local exclude = if params then rawget(params, "ExcludeInstances") else nil
+			local only = if params then rawget(params, "IncludeInstances") else nil
+			if exclude ~= nil and within(i, exclude) then
+				return true
+			elseif only ~= nil and not within(i, only) then
+				return true
+			end
+			return within(i, filter) ~= include
+		end
+		local best, best_t, best_n = nil, math.huge, vector.zero
+		each_below(world, function(i)
+			local r = rec[i]
+			if not is_a(r.class, "BasePart") or r.class.name == "Terrain" then
+				return
+			end
+			local collides = get(i, r, "CanCollide")
+			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+				return
+			end
+			local at = where_part(i, r, "CFrame")
+			local back = inverse(at)
+			local o, d = apply(back, origin), turn(back, direction)
+			local size: vector = get(i, r, "Size")
+			local shape = if r.class.name == "Part" then get(i, r, "Shape") else nil
+			local t, n
+			if shape == Enum.PartType.Ball then
+				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
+			else
+				t, n = ray_box(o, d, size / 2)
+				if t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
+					gap(`can't cast a ray at a part of shape {shape.Name}`)
+				elseif t ~= nil and r.class.name ~= "Part" then
+					gap(`can't cast a ray at a {r.class.name}`)
+				end
+			end
+			if t ~= nil and t < best_t then
+				best, best_t, best_n = i, t, turn(at, n)
+			end
+		end)
+		if best == nil then
+			return nil
+		end
+		return RaycastResult.new(
+			best,
+			origin + direction * best_t,
+			best_n,
+			vector.magnitude(direction) * best_t,
+			get(best, rec[best], "Material")
+		)
+	end,
+}
 local function nothing() end
 -- What only a client sees or hears does nothing on a server.
 methods.Emit = nothing
@@ -2137,11 +2255,21 @@ S.PhysicalProperties = PhysicalProperties
 S.Rect = Rect
 S.DateTime = DateTime
 S.Random = Random
+-- What a ray skips: none of it, unless a game says.
+S.RaycastParams = record_type("RaycastParams", {}, function()
+	return {
+		FilterDescendantsInstances = {},
+		FilterType = Enum.RaycastFilterType.Exclude,
+		IgnoreWater = false,
+		RespectCanCollide = false,
+		CollisionGroup = "Default",
+	}
+end)
 S.require = function()
 	gap("can't run a package's `require`")
 end
 for _, name in {
-	"Ray", "RaycastParams", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
+	"Ray", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
 	"Axes", "Faces", "Font", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
 	"FloatCurveKey", "RotationCurveKey", "ValueCurveKey", "settings", "UserSettings", "stats", "wait",
 	"delay", "spawn", "elapsedTime", "version", "plugin",

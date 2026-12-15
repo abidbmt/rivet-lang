@@ -24,9 +24,7 @@ fn progress(steps: int) -> number {
 
 var steps = 0
 
-on pad.Touched |hit| {
-    let character = hit.Parent as? Model ?? return
-    Players.GetPlayerFromCharacter(character) ?? return
+on pad.entered {
     steps += 1
     pad.Color = Color3.fromRGB(80, 160, 255).Lerp(Color3.fromRGB(255, 200, 40), progress(steps))
 }

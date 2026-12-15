@@ -501,6 +501,25 @@ main.rivet:3:5: error: `swing` has no gamepad button, so a player with a gamepad
 
 Every action of an `input struct` names a keyboard or mouse key, a gamepad button, and its touch button or `touch: nil`, so no player is left without a way to play.
 
+### a Model has no `entered`
+
+```rivet,fails
+let hut = Model(Parent: workspace)
+
+on hut.entered |player| {
+    print("{player.Name} came in")
+}
+```
+
+```text
+main.rivet:3:8: error: Model has no `entered`
+  3 | on hut.entered |player| {
+    |        ^^^^^^^
+   help: a part holds players: `entered` and `players` are a `BasePart`'s
+```
+
+A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.
+
 ## Planned forms
 
 ### `x` is planned, not built yet
