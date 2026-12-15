@@ -33,6 +33,11 @@ pub const BUILT_IN_KINDS: &[(&str, TypeId, bool)] = &[
     ("Degrees", NUMBER, true),
 ];
 
+/// The base of a kind built into Rivet, by its name: `int` for `PlaceId`.
+pub fn built_in_base(name: &str) -> Option<TypeId> {
+    BUILT_IN_KINDS.iter().find(|k| k.0 == name).map(|k| k.1)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Ty {
     /// The type of an expression that already has an error, so one mistake

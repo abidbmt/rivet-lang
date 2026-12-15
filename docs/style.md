@@ -108,12 +108,30 @@ fn exchange(coins: int) -> int {
 }
 ```
 
+An id Roblox hands out keeps its kind from where it is written: `let VIP: GamePassId = 931408`, not an int that a name says is a pass. Then a pass's id given where Roblox wants a product's is an error, not a purchase prompt that never opens.
+
+```rivet
+let VIP: GamePassId = 931408
+
+fn offer(player: Player) {
+    MarketplaceService.PromptGamePassPurchase(player, VIP)
+}
+```
+
+```rivet,avoid
+let VIP_PASS_ID = 931408
+
+fn offer(player: Player) {
+    MarketplaceService.PromptGamePassPurchase(player, VIP_PASS_ID as GamePassId)
+}
+```
+
 An angle is Rivet's `Degrees` or `Radians`, the kinds Roblox's own angles are: tune it in degrees, and where Roblox wants radians turn it with `math.rad`, never with a helper of the game's or a bare number that a comment says is degrees.
 
 ```rivet
 let SWING: Degrees = 75
 
-fn open(door: Part, shut: CFrame) {
+fn swing_open(door: Part, shut: CFrame) {
     door.CFrame = shut * CFrame.Angles(0, math.rad(SWING), 0)
 }
 ```
@@ -125,7 +143,7 @@ fn radians(turn: number) -> number {
     turn * math.pi / 180
 }
 
-fn open(door: Part, shut: CFrame) {
+fn swing_open(door: Part, shut: CFrame) {
     door.CFrame = shut * CFrame.Angles(0, radians(SWING), 0)
 }
 ```
