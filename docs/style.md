@@ -1535,6 +1535,23 @@ ding.Play()
 
 A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
 
+An image is named the same way, an `Image` field, and shown by name.
+
+```rivet
+asset struct Look {
+    @id(86471768414552)
+    coin: Image
+}
+
+client fn coin_icon(hud: ScreenGui) -> ImageLabel {
+    ImageLabel(Image: Look.coin, Parent: hud)
+}
+```
+
+```rivet,avoid
+let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+```
+
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
 A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
