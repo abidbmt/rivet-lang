@@ -3524,7 +3524,12 @@ impl Writer<'_> {
             if heard.is_empty() {
                 return;
             }
-            self.lines(crate::runtime::INPUT_HEARD);
+            let aim = heard.iter().any(|d| {
+                d.actions
+                    .iter()
+                    .any(|a| a.kind == ActionKind::Aim && a.hears != Hears::Nothing)
+            });
+            self.lines(&crate::runtime::input_heard(aim));
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
                 self.line(&format!("local input_{name} = rivet_heard({{"));
@@ -3547,6 +3552,10 @@ impl Writer<'_> {
             return;
         }
         self.lines(crate::runtime::INPUT_CLIENT);
+        let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
+        if defs.iter().any(aims) {
+            self.lines(crate::runtime::INPUT_AIM);
+        }
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
@@ -3578,12 +3587,43 @@ impl Writer<'_> {
                 } else {
                     String::new()
                 };
+                // An `Aim` is a `Bool` to Roblox; its button and what it
+                // sends are `rivet_aims`'.
+                if a.kind == ActionKind::Aim {
+                    self.line(&format!(
+                        "{{ \"{}\", \"Bool\", {{ {} }}, nil }},",
+                        a.name,
+                        keys.join(", ")
+                    ));
+                    continue;
+                }
                 self.line(&format!(
                     "{{ \"{}\", \"{}\", {{ {} }}, {touch}{sends} }},",
                     a.name,
                     a.kind.name(),
                     keys.join(", ")
                 ));
+            }
+            self.indent -= 1;
+            self.line("})");
+            if !aims(d) {
+                continue;
+            }
+            self.line(&format!(
+                "local input_{name}_aims = rivet_aims(input_{name}, input_{name}_actions, {{"
+            ));
+            self.indent += 1;
+            for a in d.actions.iter().filter(|a| a.kind == ActionKind::Aim) {
+                let touch = match &a.touch {
+                    Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
+                    None => "nil".into(),
+                };
+                let sends = if server && a.hears != Hears::Nothing {
+                    format!(", {}, remote_input_{name}_{}", a.hears.luau(), a.name)
+                } else {
+                    String::new()
+                };
+                self.line(&format!("{{ \"{}\", {touch}{sends} }},", a.name));
             }
             self.indent -= 1;
             self.line("})");
@@ -3596,6 +3636,17 @@ impl Writer<'_> {
             );
             self.line(&line);
         }
+    }
+
+    /// Whether an input struct's action is an `Aim`.
+    fn aims(&self, sid: StructId, i: u32) -> bool {
+        let name = &self.p.structs[sid as usize].fields[i as usize].0;
+        self.p.inputs.iter().any(|d| {
+            d.sid == sid
+                && d.actions
+                    .iter()
+                    .any(|a| a.name == *name && a.kind == ActionKind::Aim)
+        })
     }
 
     /// A synced name's sender, `rivet_syncs[i]`: what it holds now, how it
@@ -9806,6 +9857,13 @@ impl Writer<'_> {
                     "input_{}.of({}).{}",
                     def.name, v.text, def.fields[*i as usize].0
                 ))
+            }
+            // On a client, an `Aim`'s press is Rivet's, with where it aims.
+            TExprKind::InputSignal(sid, i, 0)
+                if self.side == Side::Client && self.aims(*sid, *i) =>
+            {
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!("input_{}_aims.{}", def.name, def.fields[*i as usize].0))
             }
             TExprKind::InputSignal(sid, i, which) => {
                 let def = &self.p.structs[*sid as usize];

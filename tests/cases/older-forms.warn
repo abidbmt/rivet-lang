@@ -70,3 +70,7 @@ older-forms.rivet:116:8: warning: controls read from `Button1Down` by hand, for 
   116 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+older-forms.rivet:117:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
+  117 |         print(mouse.Hit.Position.X)
+      |               ^^^^^^^^^
+     help: make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device

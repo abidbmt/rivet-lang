@@ -387,10 +387,10 @@ on RunService.Heartbeat |dt| {
 -- Each player's screen: a line of text, and clicks that ask the server to build.
 client input struct Placing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
-    turret: bool
+    turret: Aim
 
     @keys(.R, .ButtonL2, touch: "Wall")
-    wall: bool
+    wall: Aim
 }
 
 client {
@@ -407,13 +407,11 @@ client {
         )
     }
 
-    let mouse = me.GetMouse() ?? return
-
-    on Placing.turret.Pressed {
-        build(.Turret, mouse.Hit.Position)
+    on Placing.turret.Pressed |aim| {
+        build(.Turret, aim.at)
     }
 
-    on Placing.wall.Pressed {
-        build(.Wall, mouse.Hit.Position)
+    on Placing.wall.Pressed |aim| {
+        build(.Wall, aim.at)
     }
 }

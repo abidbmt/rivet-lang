@@ -53,6 +53,7 @@ Humanoid.MoveTo(location: Vector3, part?: Instance)
 | `Vector3.new(1, 2, 3)`, `Enum.Material.Neon` | `Vector3(1, 2, 3)`, `.Neon` where the type is known |
 | `x:Connect(function(a) ... end)` | `on x |a| { ... }` |
 | `RemoteEvent` and `OnServerEvent` | `server remote fn name(player: Player, ...) { ... }`, called as `name(...)` from a client; for a key or button, an `input struct` |
+| `mouse.Hit.Position`, `mouse.Target` | an `Aim` in an `input struct`: `on X.throw.Pressed \|player, aim\|` gives `aim.at` and `aim.part`, on a mouse, a gamepad and touch |
 | `task.wait(1)` inside code | `await task.wait(1)`: every call that can wait is marked `await` |
 | a table of fields | `struct Name { field: type = default }` |
 | strings as enums | `enum Name { A, B(value: int) }` and `match` |
@@ -142,7 +143,7 @@ ok    paying takes the price, or says what is missing
 - Mark every call that can wait with `await`, and nothing else. `rivet check` says which.
 - Make an Instance with its properties in one call, children in a block after it, `Parent` last: `Model(Name: "Shop", Parent: workspace) { Part(Name: "Counter") }`. Never set `.Parent` afterwards.
 - State every client sees is a `synced var` on the server, not a remote you send by hand. A moment (a sound, a message) is a `client remote fn` the server calls.
-- Input is an `input struct`, never `UserInputService`. Animations and sounds are an `asset struct`.
+- Input is an `input struct`, never `UserInputService`; aiming is an `Aim` in it, never a mouse's `Hit`. Animations and sounds are an `asset struct`.
 - A handler or timer that should stop with a round takes `until`: `on part.Touched |hit| until round { ... }`.
 - Time spans on one side use `os.clock()`; a time the server and clients share (a round's end) is a `Moment`, `Moment.now() + 120`, shown with `clock_to` from `rivet.time`; `os.time()` is for a date a save keeps.
 - On a client, the local player is `Players.LocalPlayer!`.
