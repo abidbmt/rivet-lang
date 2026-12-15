@@ -1,4 +1,4 @@
-coverage: 93 of 151 lines ran
+coverage: 88 of 146 lines ran
   rules.rivet:31-35       match self {
   rules.rivet:42-44       Scatter => 60
   rules.rivet:49          [.Blaster, .Scatter, .Lance, .Mortar]

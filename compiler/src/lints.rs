@@ -611,6 +611,11 @@ impl<'a> Linter<'a> {
                     self.fn_decl(&m.f);
                 }
             }
+            DeclKind::Text { made, .. } => {
+                if let Some(m) = made {
+                    self.fn_decl(&m.f);
+                }
+            }
             DeclKind::TypeAlias {
                 name,
                 generics,
