@@ -403,7 +403,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         };
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
-            let plan = match rivet::plan_tests(&file, level, false) {
+            let mut plan = match rivet::plan_tests(&file, level, false) {
                 Ok(Some(p)) => p,
                 Ok(None) => break,
                 Err(d) => {
@@ -417,6 +417,9 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             };
             ran += 1;
+            if path.ends_with("main.rivet") {
+                plan.keep(path.parent().unwrap()).unwrap();
+            }
             // The tests on Roblox run here on the stand-in server, and their
             // task's Luau must compile for a real one.
             if let Some((module, _)) = &plan.roblox {
