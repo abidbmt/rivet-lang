@@ -60,6 +60,8 @@ jobs:
           git diff --exit-code examples/beacons
           $rivet new "$RUNNER_TEMP/my-game"
           $rivet test "$RUNNER_TEMP/my-game"
+          $rivet test examples/beacons
+          $rivet test examples/cinder
           $rivet place "$RUNNER_TEMP/my-game"
 
       - name: Node 22
