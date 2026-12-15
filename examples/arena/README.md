@@ -25,10 +25,13 @@ The pains it removes (plan.md):
 11. **A client can send a remote anything.** A click's point must be a Vector3 with no NaN or
    infinity, and its part a part, or the press is dropped before the handler runs. The ability is
    the tool the server sees in the player's hand, never one the client names.
-12. **Remote names are strings.** `Casting.cast.Pressed`, `cooled(player, ...)` and
-   `tell.all(...)`, from Rivet's framework, on the server: a typo is a compile error.
-14. **Calling the wrong side fails at run time.** `bar` and `ready_at` live on the client;
-   each player's `Fighter` and the `dummies` on the server.
+12. **Remote names are strings.** `Casting.cast.Pressed` and `tell.all(...)`, from Rivet's
+   framework, on the server: a typo is a compile error.
+14. **Calling the wrong side fails at run time.** The screen lives on the client; each player's
+   `Fighter` and the `dummies` on the server.
+40. **Keeping the screen in step with the game's state by hand.** The screen's cooldown bar reads
+   `Fighter.mine.ready`: the server sends each player's own `Fighter` to their client when it
+   changes, with no remote written for it.
 18. **Leaks.** A `player struct Fighter` is made as each player joins and gone once they leave: no
    map keyed by players to empty by hand.
 15. **Shared code is duplicated.** `Ability`, `label` and `ability_named` are written once and used
@@ -41,3 +44,5 @@ The pains it removes (plan.md):
 Checked on real Roblox, 2026-12-14: 30 seconds in the test place built the arena, its 24 walls and
 four dummies with no error; a copy that hurt every dummy saw them go and come back six seconds
 later. The tools, aiming and the screen need a player, so they are untested until the owner plays.
+Again on 2026-12-15, with the cooldowns sent as `Fighter.mine`: 30 seconds with no error, and its
+test passed on a real server (`rivet test examples/arena --roblox`).

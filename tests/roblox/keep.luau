@@ -56,6 +56,10 @@ local function client_part(expose_client)
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
 				return { root = storage, WaitForChild = function() return folder end }
+			elseif name == "RunService" then
+				-- A client's frame before it is drawn, which moves the clock
+				-- its screens follow: here, the server's frame.
+				return { PreRender = real:GetService("RunService").Heartbeat }
 			end
 			return real:GetService(name)
 		end,
@@ -170,8 +174,11 @@ for _, d in workspace:GetChildren() do
 		near += 1
 	end
 end
+local nova_at = workspace:GetServerTimeNow()
 A.fire_raw("input Spells.nova", p)
-check("a nova hits the monsters around you", near == 0 or h.kills > 6 or A.last("nova_cooled", p) == 6)
+local charging = wait_for(function() return math.abs((A.merged("Ready", p).nova_ready or 0) - (nova_at + 6)) < 0.1 end, 1)
+check("a nova hits the monsters around you", near == 0 or h.kills > 6 or charging)
+check("the client hears when it charges again", charging)
 check("the heart falls on wave 2", wait_for(function() return round().stage == 5 end, 30))
 check("the best wave is saved", h.best_wave == 2 and stats["Best wave"].Value == 2)
 local board = A.last("synced_board", false)
@@ -210,7 +217,7 @@ check("a row whose line stays the same is kept", find("^1%.  Wren") == wren and 
 check("a changed line gets a new row, and the old goes", find("^2%.  Ash    3 kills") ~= nil and ash.Parent == nil)
 heard.synced_board({})
 check("an empty board hides it", find("^1%.  Wren") == nil and not wren.Parent)
-heard.nova_cooled(1)
+heard.Ready({ nova_ready = workspace:GetServerTimeNow() + 1 })
 check("the nova button shows it charging", find("^Q: nova, charging$") ~= nil)
 task.wait(1.2)
 check("and ready again", find("^Q: nova$") ~= nil)

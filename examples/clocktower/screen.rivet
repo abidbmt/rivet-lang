@@ -2,7 +2,7 @@ use rules.{GIFT_COINS}
 use look.{PANEL, LIGHT, DIM, GOLD}
 use board.{Row, board}
 use round.{Round, round}
-use climbers.{Tower, wind_ready}
+use climbers.{Tower, Climber}
 use keeper.{Keeper, open_gift}
 use rivet.note.{note}
 use rivet.time.{clock, clock_to, clock_since}
@@ -31,8 +31,10 @@ client fn climb_text(row: Row) -> string {
 }
 
 client fn wind_text() -> string {
-    if Moment.now() < wind_ready {
-        "Wind again in {clock_to(wind_ready)}"
+    let ready = Climber.mine.wind_ready
+
+    if Moment.now() < ready {
+        "Wind again in {clock_to(ready)}"
     } else {
         "Wind up: jump higher for three seconds"
     }

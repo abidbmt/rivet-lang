@@ -24,7 +24,8 @@ pub tag struct Turret: BasePart {
     hp: int = 80
 }
 
--- A player's part in a match, from their pick in the lobby to its end.
+-- A player's part in a match, from their pick in the lobby to its end. Their screen shows their
+-- pick, ready, side and what charges.
 pub player struct Soldier {
     pick: Side? = nil       -- in the lobby: the side they'd like, and whether they're ready
     ready: bool = false
@@ -33,9 +34,9 @@ pub player struct Soldier {
     deaths: int = 0
     hurt: int = 0           -- damage to enemies
     broke: int = 0          -- damage to beacons, relays and turrets
-    shield: number = 0      -- when their shield goes down, and when they may fire and use their ability
-    fire: number = 0
-    ability: number = 0
+    shield: number = 0      -- when their shield goes down
+    fire_ready: Moment = Moment.now()       -- when they may fire and use their ability again
+    ability_ready: Moment = Moment.now()
 }
 
 pub let red_team = Team(

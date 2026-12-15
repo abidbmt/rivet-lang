@@ -80,9 +80,9 @@ byte for byte, so its speed is unchanged.
 
 ## Checked on real Roblox
 
-2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Rivet's framework (plan step 13):
+2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Rivet's framework (plan step 13), and again once each player's pick, ready, side and charges reached their client as `Soldier.mine` instead of five remotes:
 
-- **A whole match** (80 checks). Two test players load. The shop refuses the Scatter at 0 coins,
+- **A whole match** (81 checks). Two test players load. The shop refuses the Scatter at 0 coins,
   sells it, the Mortar and two levels, a Turret and a Shield. A weapon not owned can't be held, and
   nobody fires in the lobby. Both pick Red and get ready: the countdown drops to 3, Ava joins Red, and
   Bo joins Blue, since Red was ahead. Both join Roblox's teams and go to their bases. A Scatter shot
