@@ -1,0 +1,18 @@
+[Gold: -3, Iron: 2]
+Miner(name: "Ana", weights: ["iron": 2.5])
+["k1": 1, "k2": 10]
+2
+6
+[15, 15, 60, 13, 1, 60]
+[0.25, 8, 3]
+[16, 17, 63, 17, 6, 66]
+[116, 17, 63, 17, 6, 66]
+2
+[[1, 20], [8, 4]]
+12
+1
+in-place.rivet:107: no place 3 in a list of 2
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_past_end
+in-place.rivet:107

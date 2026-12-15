@@ -369,6 +369,22 @@ if let door = found {
 }
 ```
 
+### a map's entry may be missing
+
+```rivet,fails
+let bonus: [string: int] = [:]
+bonus["Ana"] *= 2
+```
+
+```text
+main.rivet:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
+  2 | bonus["Ana"] *= 2
+    | ^^^^^^^^^^^^^^^^^
+   help: say what a missing one is: `bonus["Ana"] = (bonus["Ana"] ?? 1) * 2`
+```
+
+`+=` and `-=` on a map of numbers start a missing entry at 0, so a count kept per key is `counts[k] += 1`. Any other change has no number to start from: say what a missing entry is with `??`, as the `help` shows, or `!` where a missing one is a mistake.
+
 ## `match`: a `match` that misses a case
 
 ```rivet,fails
@@ -648,7 +664,7 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
    help: an Instance can't be saved: save what makes it, such as its position
 ```
 
-A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
+A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, sets, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
 
 ### a saved field needs a default
 

@@ -143,6 +143,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a list cannot hold nil*",
             "a set cannot hold nil*",
             "a map cannot hold nil*",
+            "a map's entry may be missing*",
             "a `nil` in a tuple needs its type*",
         ],
     ),
@@ -651,6 +652,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "wrong-type",
         &[
             "a value struct holds *",
+            "`*` starts a missing entry at 0*",
             "* compares two moments, and these are *",
             "expected *, and this is *",
             "this is *, and the value is *",

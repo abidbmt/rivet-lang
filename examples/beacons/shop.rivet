@@ -83,7 +83,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
 }
 
 client fn ability_row(ability: Ability, order: int) -> Frame {
-    let owned = Fighter.mine.powers[ability] == true
+    let owned = Fighter.mine.powers.has(ability)
 
     Frame(
         Size: UDim2(1, 0, 0, 58),

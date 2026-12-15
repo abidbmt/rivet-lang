@@ -3436,7 +3436,7 @@ impl<'a> Checker<'a> {
     /// The first type inside `ty` that a data store can't keep, with a line
     /// on what to do. A struct is kept field by field.
     fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
-        let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these";
+        let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => None,
             Ty::Data(d, _) => {
@@ -3459,12 +3459,7 @@ impl<'a> Checker<'a> {
             }
             Ty::Optional(t) | Ty::List(t) => self.unsavable(*t, seen),
             Ty::Map(k, v) => {
-                let key_ok = match self.p.types.get(*k) {
-                    Ty::Int | Ty::String | Ty::Error => true,
-                    Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
-                    _ => false,
-                };
-                if !key_ok {
+                if !self.saved_key(*k) {
                     return Some((
                         ty,
                         "a saved map's keys are ints, strings or an enum's cases".to_string(),
@@ -3472,6 +3467,14 @@ impl<'a> Checker<'a> {
                 }
                 self.unsavable(*v, seen)
             }
+            // Kept as the map it is in Luau, so it holds what a saved map's
+            // keys are.
+            Ty::Set(t) => (!self.saved_key(*t)).then(|| {
+                (
+                    ty,
+                    "a saved set holds ints, strings or an enum's cases".to_string(),
+                )
+            }),
             Ty::Struct(s, _) => {
                 if self.p.structs[*s as usize].saved {
                     return Some((
@@ -3505,6 +3508,16 @@ impl<'a> Checker<'a> {
                 "an entity lives only while the server runs: save what it holds".to_string(),
             )),
             _ => Some((ty, kept.to_string())),
+        }
+    }
+
+    /// Whether a data store keeps `ty` as a map's key: by its digits, as
+    /// the string itself, or by its case's name.
+    fn saved_key(&self, ty: TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Int | Ty::String | Ty::Error => true,
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
+            _ => false,
         }
     }
 
@@ -7391,14 +7404,44 @@ impl<'a> Checker<'a> {
             let current = match &place {
                 Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, tspan),
                 Place::Field(o, f) => self.p.add(TExprKind::Field(*o, f.clone()), ty, tspan),
-                Place::Index(..) => {
-                    self.planned(tspan, "changing a map's entry with `+=`");
-                    return;
+                // A count or a sum kept per key: a missing entry is 0.
+                Place::Index(o, k) => {
+                    if ty == ERROR {
+                        return;
+                    }
+                    let (what, v) = (self.text_of(target), self.text_of(value));
+                    let sign = op.symbol();
+                    let bare = &sign[..sign.len() - 1];
+                    let wrong = if !matches!(op, AssignOp::Add | AssignOp::Sub) {
+                        Some((
+                            "a map's entry may be missing, so only `+=` and `-=` change it, from 0"
+                                .to_string(),
+                            "1",
+                        ))
+                    } else if ty != INT && ty != NUMBER {
+                        Some((
+                            format!(
+                                "`{sign}` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds {}",
+                                self.name_of(ty)
+                            ),
+                            "...",
+                        ))
+                    } else {
+                        None
+                    };
+                    if let Some((msg, start)) = wrong {
+                        let help = format!(
+                            "say what a missing one is: `{what} = ({what} ?? {start}) {bare} {v}`"
+                        );
+                        self.diags.push(Diagnostic::new(span, msg).help(help));
+                        return;
+                    }
+                    let maybe = self.p.types.optional(ty);
+                    let read = self.p.add(TExprKind::Index(*o, *k), maybe, tspan);
+                    let zero = self.p.add(TExprKind::Number(0.0), ty, tspan);
+                    self.p.add(TExprKind::Coalesce(read, zero), ty, tspan)
                 }
-                Place::ListIndex(..) => {
-                    self.planned(tspan, "changing a list's value with `+=`");
-                    return;
-                }
+                Place::ListIndex(o, k) => self.p.add(TExprKind::ListIndex(*o, *k), ty, tspan),
             };
             let rhs = self.expr(value, Some(ty));
             let e = self.arith(bop, current, rhs, span);

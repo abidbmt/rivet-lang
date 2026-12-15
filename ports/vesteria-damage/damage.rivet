@@ -974,7 +974,7 @@ fn playerRequest_damageEntity(player: Player, serverHitbox: Hitbox, damagePositi
             }
 
             let hits = arrowMultiHitCache[arrowGuid]!
-            hits[targetManifest] = (hits[targetManifest] ?? 0) + 1
+            hits[targetManifest] += 1
 
             let loss = damageLossPerMultiHit ^ (hits[targetManifest]! - 1)
             damageData.damage *= loss

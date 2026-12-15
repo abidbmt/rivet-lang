@@ -65,7 +65,7 @@ A field marked `@leaderboard` is shown on Roblox's leaderboard as well: [Players
 
 ## What a field can hold
 
-Ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:
+Ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:
 
 ```rivet,fails
 saved struct Garden {
@@ -87,6 +87,7 @@ Games change, and old saves must still load.
 
 - **A new field** loads as its default for a save that doesn't have it.
 - **A value that no longer fits** its field, after the type changed, loads as the default.
+- **A map to `bool` that became a set** loads as a set of the keys that were `true`, and **a list that became a set** as a set of its items. A set is saved as the map it is in Luau, each value a key to `true`.
 - **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
 - **A renamed field** loads from its old name with `@was(old)`:
 

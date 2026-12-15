@@ -18,3 +18,7 @@ enumerate.rivet:120:10: warning: `i` reads `parts[i]` and is used on its own: `p
   120 | for i in 1..parts.len() {
       |          ^^^^^^^^^^^^^^
      help: write `for (i, item) in parts.enumerate()`, with `item` for each `parts[i]`
+enumerate.rivet:129:5: warning: this sets `parts[i]` from itself: `parts[i] *= ...` says it
+  129 |     parts[i] = parts[i] * 2
+      |     ^^^^^^^^^^^^^^^^^^^^^^^
+     help: write `parts[i] *= 2`

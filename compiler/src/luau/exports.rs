@@ -349,7 +349,7 @@ fn walk(
 
 /// A field's name as a key of a table type: `name`, or `["name"]`.
 fn key(name: &str) -> String {
-    if super::is_keyword(name) {
+    if !super::is_luau_name(name) {
         format!("[\"{name}\"]")
     } else {
         name.to_string()

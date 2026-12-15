@@ -39,7 +39,13 @@ names.push("Cy")
 print(names.join(", "))
 ```
 
-A list named with `let` can still change its items: the name always holds the same list.
+A list named with `let` can still change its items: the name always holds the same list. A place changes in place with `+=`, as a name does:
+
+```rivet
+let laps = [0, 0, 0]
+laps[2] += 1
+print(laps)
+```
 
 The methods:
 
@@ -117,6 +123,18 @@ for (item, price) in prices {
 }
 ```
 
+A count kept per key is `+=`: a missing entry starts at 0, so there is nothing to test first. `-=` does the same. Any other change reads the entry with `??` first, `bonus[k] = (bonus[k] ?? 1) * 2`, since there is no number to start from.
+
+```rivet
+let caught: [string: int] = [:]
+
+for fish in ["cod", "eel", "cod"] {
+    caught[fish] += 1
+}
+
+print(caught)
+```
+
 `for` goes over a map's entries in no set order, over the map as it was when the loop began, so the loop can set and remove keys. `len()` counts the keys, `copy()` and `clear()` work as for lists. A key written twice in one map is a compile error, since one value would be lost.
 
 ## Sets
@@ -165,6 +183,7 @@ $ rivet run tour/main.rivet
 2
 4
 Ana, Bo, Cy
+[0, 1, 0]
 Ana, then Bo
 best 75
 17
@@ -174,6 +193,7 @@ best 75
 20
 turret costs 20
 mine costs 12
+["cod": 2, "eel": 1]
 true
 2
 2 to 9

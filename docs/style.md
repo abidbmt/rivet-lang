@@ -359,7 +359,7 @@ fn tracer(shot: Shot) -> number {
 
 ## Lists, maps and sets
 
-A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
 
 ```rivet
 struct Score {
@@ -405,6 +405,28 @@ print(stones[Square(row: 3, column: 4)] ?? "empty")
 let stones: [string: string] = [:]
 stones["{3},{4}"] = "black"
 ```
+
+Count per key with `+=`: a missing entry starts at 0. A place of a list changes in place the same way, never read and set again by hand.
+
+```rivet
+enum Ore {
+    Iron
+    Gold
+}
+
+let bag: [Ore: int] = [:]
+bag[.Iron] += 1
+let laps_each = [0, 0, 0]
+laps_each[2] += 1
+print("{bag[.Iron] ?? 0} iron, {laps_each[2]} laps")
+```
+
+```rivet,avoid
+bag[.Iron] = (bag[.Iron] ?? 0) + 1
+laps_each[2] = laps_each[2] + 1
+```
+
+An entry that must be there, where a missing one is a mistake, says so with `!`: `in_degree[child] = in_degree[child]! + 1` stops, naming the line, where `+=` would start it at 0.
 
 Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
 
@@ -512,8 +534,6 @@ table.insert(in_line, "Cy")
 let served = table.remove(in_line) ?? "nobody"
 print(table.concat(in_line, ", "))
 ```
-
-A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
 Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, `for item in list`. When the place matters too, as a row's number on a board or the nearest one found, walk both with `for (i, item) in list.enumerate()`, never `for i in 1..list.len()` and `list[i]`; the warning names the walk. Keep `list[i]` for a place the loop writes, `list[i] = ...`, or a neighbour it reads, `list[i + 1]`. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
@@ -900,6 +920,7 @@ saved struct Racer {
     wins: int = 0
 
     coins: int = 0
+    tracks: Set[string] = Set(["harbor"])
 }
 
 fn finish(player: Player) {
@@ -911,6 +932,7 @@ fn finish(player: Player) {
 
 on Racer.added |player, racer| {
     racer.coins += 5
+    racer.tracks.add("summit")
 }
 
 @product("500 coins", robux: 40)
