@@ -21,11 +21,17 @@ on pad.entered |player| {
 }
 
 on Players.PlayerAdded |player| {
-    print("{player.Name} joined")
+    print("{player.Name} is joining")
+}
+
+on Players.entered |player| {
+    print("{player.Name} can play")
 }
 ```
 
 `Touched` is Roblox's: it fires for every part that bumps the pad, many times a step. `entered` is Rivet's: it runs once when a player's body comes into the pad, and not again until they step off. It runs the same off Roblox, so a test can play it.
+
+`PlayerAdded` is Roblox's too: it fires as a player starts joining, while their device may still be loading, or showing a pre-roll ad. `Players.entered` runs once they can play, so that is where play starts. `Players.playing` is who can play now.
 
 A handler can leave out values it doesn't use, or all of them. An event a method gives works the same:
 
@@ -40,7 +46,7 @@ on pad.GetPropertyChangedSignal("Color") {
 `after(n)` runs its block once, `n` seconds later. The code after it goes on at once.
 
 ```rivet
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     after(5) {
         print("{player.Name} has been here 5 seconds")
     }

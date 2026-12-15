@@ -117,7 +117,7 @@ on Shop.speed.Pressed |player| {
     }
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     tell(player, "Welcome, {player.Name}!")
 }
 

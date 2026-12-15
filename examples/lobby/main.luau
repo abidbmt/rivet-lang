@@ -40,7 +40,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 1863 110 1870 0 1872 15 1873 16 1874 17 1876 19 1877 20 1878 21 1879 22 1882 25 1885 28 1886 29 1887 30 1891 34 1892 35 1893 34 1895 44 1896 45 1897 46 1898 47 1901 48 1904 51 1907 48 1909 56 1910 57 1911 58 1914 57 1916 62 1917 63 1918 62 1920 72 1921 73 1923 82 1925 83 1926 84 1927 85 1928 86 1929 87 1930 88 1931 89 1932 82 1934 92 1936 93 1937 94 1938 95 1939 96 1940 92 1942 107 1945 110 1955 111 1968 117 1969 118 1975 119 1979 122 1980 123 1986 124 1989 128 1990 129 1996 130 1997 129 1999 133 2000 134 2006 135 2009 139 2010 142 2014 143 2016 144 2018 145 2025 142 2029 152 2030 153 2031 154 2032 155 2033 156 2034 157 2035 158 2036 159 2037 162 2039 164 2040 165 2041 166 2043 168 2044 169 2045 170 2049 174 2050 170 2052 179 2053 180 2055 182 2056 183 2059 186 2061 188 2062 189 2063 190 2064 191 2065 192 2069 196 2072 197 2076 200 2078 202 2079 203 2097 208 2098 209 2099 210 2100 211 2101 212 2102 213 2103 214 2104 215 2105 216 2106 219 2107 220 2109 222 2110 223 2111 224 2112 225 2115 228 2116 229 2122 230 2123 231 2124 232 2127 235 2128 236 2129 237 2131 239 2132 240 2134 241 2136 242 2153 244 2156 245 2160 249 2161 250 2162 251 2163 252 2165 254 2170 256 2173 257 2174 258 2176 260 2178 262 2179 263 2182 266 2184 256 2186 269 2187 270 2193 275 2194 276 2200 278 2201 279 2204 282 2205 283 2206 284 2207 283 2209 288 2210 289 2211 290 2213 291 2214 292 2215 293 2218 295 2219 296 2222 299 2223 300 2228 347 2229 348 2230 349 2231 350 2235 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 32, "main.rivet", 64}, debug.info(1, "l") - 43
+	local map, files, shift = "1 0 1924 111 1931 0 1933 15 1934 16 1935 17 1937 19 1938 20 1939 21 1940 22 1943 25 1946 29 1947 30 1948 31 1952 35 1953 36 1954 35 1956 45 1957 46 1958 47 1959 48 1962 49 1965 52 1968 49 1970 57 1971 58 1972 59 1975 58 1977 63 1978 64 1979 63 1981 73 1982 74 1984 83 1986 84 1987 85 1988 86 1989 87 1990 88 1991 89 1992 90 1993 83 1995 93 1997 94 1998 95 1999 96 2000 97 2001 93 2003 108 2006 111 2016 112 2029 118 2030 119 2036 120 2040 123 2041 124 2047 125 2050 129 2051 130 2057 131 2058 130 2060 134 2061 135 2067 136 2070 140 2071 143 2075 144 2077 145 2079 146 2086 143 2090 153 2091 154 2092 155 2093 156 2094 157 2095 158 2096 159 2097 160 2098 163 2100 165 2101 166 2102 167 2104 169 2105 170 2106 171 2110 175 2111 171 2113 180 2114 181 2116 183 2117 184 2120 187 2122 189 2123 190 2124 191 2125 192 2126 193 2130 197 2133 198 2137 201 2139 203 2140 204 2158 209 2159 210 2160 211 2161 212 2162 213 2163 214 2164 215 2165 216 2166 217 2167 220 2168 221 2170 223 2171 224 2172 225 2173 226 2176 229 2177 230 2183 231 2184 232 2185 233 2188 236 2189 237 2190 238 2192 240 2193 241 2195 242 2197 243 2214 245 2217 246 2221 250 2222 251 2223 252 2224 253 2226 255 2231 257 2234 258 2235 259 2237 261 2239 263 2240 264 2243 267 2245 257 2247 270 2248 271 2254 276 2255 277 2261 279 2262 280 2265 283 2266 284 2267 285 2268 284 2270 289 2271 290 2272 291 2274 292 2275 293 2276 294 2279 296 2280 297 2283 300 2284 301 2289 348 2290 349 2291 350 2292 351 2296 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 33, "main.rivet", 65}, debug.info(1, "l") - 43
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -479,7 +479,7 @@ local rivet_zone_beat = nil
 local function rivet_body(player: any): (CFrame?, vector, number)
 	local body = player.Character
 
-	if body == nil then
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
 		return nil, vector.zero, 0
 	end
 
@@ -673,6 +673,67 @@ local function rivet_entered(part: BasePart): any
 			}
 		end,
 	}
+end
+
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1883,7 +1944,7 @@ local tile_at, standing
 end
 
 @native local function wait_for_players(count: number)
-	while #Players:GetPlayers() < count do
+	while #rivet_playing() < count do
 		task.wait(1)
 	end
 end
@@ -2215,11 +2276,11 @@ end
 		stage = {"Break", ends}
 		rivet_synced(1)
 
-		while workspace:GetServerTimeNow() < ends and #Players:GetPlayers() >= 1 do
+		while workspace:GetServerTimeNow() < ends and #rivet_playing() >= 1 do
 			task.wait(1)
 		end
 
-		if #Players:GetPlayers() >= 1 then
+		if #rivet_playing() >= 1 then
 			return
 		end
 	end
@@ -2228,7 +2289,7 @@ end
 task.spawn(rivet_thread("`spawn` at main.rivet:283", @native function()
 	while true do
 		wait_in_lobby()
-		play(Players:GetPlayers())
+		play(rivet_playing())
 	end
 end))
 

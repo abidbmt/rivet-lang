@@ -38,3 +38,19 @@ fn watch() {
         print("{player.Name} {ready.bolts}")
     }
 }
+
+fn greet() {
+    on Players.entered |player| {
+        print("hello {player.Name}")
+    }
+}
+
+fn clear() {
+    Players.playing = []
+}
+
+test("join takes a name first") {
+    let ana = await join(loading: 5)
+    let bo = await join("Bo", loading: "soon")
+    print("{ana.Name} {bo.Name}")
+}

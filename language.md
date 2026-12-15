@@ -802,8 +802,8 @@ coin.Position += up * 2
 coin.Color = Color3.fromRGB(255, 200, 40)
 let spot = Vector3(math.random(-48, 48), 3, math.random(-48, 48))
 
-for player in Players.GetPlayers() {
-    print(player.Name)
+for child in workspace.GetChildren() {
+    print(child.Name)
 }
 
 let found = workspace.FindFirstChild("Coin")
@@ -918,10 +918,10 @@ on hits.Event |who, at| {
     print("{player.Name} at {spot.X}")
 }
 
-hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
+hits.Fire(Players.playing[1], Vector3(1, 2, 3))
 
 every(60) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         print("{player.Name} is still here")
     }
 }
@@ -1359,6 +1359,22 @@ let spot = workspace.GetAttribute("Spot") as? Vector3
 
 ### Players
 
+A player can play once they have loaded: `on Players.entered` runs then, once a join, on a thread of its own, first for everyone who can play already when the `on` starts. `stay` is a `Lifetime` that ends when they leave. `Players.playing` is who can play now, in the order they came in. Roblox's `PlayerAdded` fires as a player starts joining, before that: their device may still be loading, or showing a pre-roll ad, which some mobile players in free games watch before they come in, with their character standing in the world already. `Players.GetPlayers()` counts them too. So play starts on `entered`, and a round counts `Players.playing`; what a player needs before they can play, a tool or a board's row, may come on `PlayerAdded`. On Roblox, it is `Player.Presence` turning `Connected`.
+
+```rivet
+on Players.PlayerAdded |player| {
+    print("{player.Name} is joining")
+}
+
+on Players.entered |player, stay| {
+    print("{player.Name} can play, one of {Players.playing.len()}")
+
+    on stay.ended {
+        print("{player.Name} left")
+    }
+}
+```
+
 A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's: a client can't read it, and it can't be made with `Ready()`, copied, sent or given types.
 
 ```rivet
@@ -1463,7 +1479,7 @@ client {
 
 ### Areas and hits
 
-A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character does. `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
+A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character of a player who can play does (see Players). `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
 
 ```rivet
 tag struct Lava: Part {
@@ -1958,14 +1974,14 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped.
 
 ```text
 $ rivet convert simple-game simple-game-rivet
 wrote coin_manager.rivet, 95 lines
 wrote game_logic.rivet, 76 lines
 wrote shop_manager.rivet, 51 lines
-kept place/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.luau as Luau: client_coin_animator.rivet:53: expected BasePart, and this is BasePart?
+wrote client_coin_animator.rivet, 65 lines
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
 note src/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.lua:13: `currentTrackIndex` is first set inside a function: Rivet's `var current_track_index` starts at `0`, where Luau's field starts as `nil`
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
@@ -2049,8 +2065,8 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 | `use` | What it gives |
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
-| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players are here |
-| `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players whose root is within `reach`, nearest first (see "Areas and hits") |
+| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing`) |
+| `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
 ```rivet
@@ -2196,7 +2212,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; a press of an `Aim` says where, `press(ana, .F, at: Vector3(0, 0, 20))` at a point and `at: crate` at a part, from its position; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded`, `.added` and `on Players.entered` handlers run. `join("Bo", loading: 8)` is a player still loading for 8 seconds, or watching a pre-roll ad: `PlayerAdded` runs at once, and `entered` once the 8 seconds are up. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; a press of an `Aim` says where, `press(ana, .F, at: Vector3(0, 0, 20))` at a point and `at: crate` at a part, from its position; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -2377,7 +2393,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 ```rivet
 fn struck(target: Model, _power: int) {

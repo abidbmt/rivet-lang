@@ -989,7 +989,8 @@ pub fn life(defer: bool, end_written: bool) -> String {
 /// root's bottom less its Humanoid's `HipHeight`, or 2 studs of legs where
 /// that is 0, as an R6 rig's is) to 1.5 studs over the root, where the head
 /// is: so standing on a part counts. Only a character whose Humanoid is alive
-/// counts. Each frame, after physics (`Heartbeat`), every part an `on` hears
+/// counts, of a player who can play: not one still loading, or watching a
+/// pre-roll ad, whose character may stand in the world already. Each frame, after physics (`Heartbeat`), every part an `on` hears
 /// is tested against each body by the separating axes of two boxes, once a
 /// body's sphere reaches the part's; nothing is asked of Roblox's physics,
 /// so a part that is anchored, moved by code, or neither touched nor
@@ -1004,7 +1005,7 @@ local rivet_zones = {}
 local rivet_zone_beat = nil
 local function rivet_body(player: any): (CFrame?, vector, number)
 	local body = player.Character
-	if body == nil then
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
 		return nil, vector.zero, 0
 	end
 	local root = body:FindFirstChild("HumanoidRootPart")
@@ -1157,6 +1158,123 @@ local function rivet_entered(part: BasePart): any
 			return {
 				Disconnect = function()
 					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end"#;
+
+/// `Players.entered` and `Players.playing`: a player can play once their
+/// `Presence` is `Connected`, when their device has loaded and nothing, such
+/// as a pre-roll ad, is shown in front of the game; `PlayerAdded` fires as
+/// they start joining, before that. Each player is watched from `PlayerAdded`
+/// (and those here already when the module starts) until their `Presence`
+/// says so, then joins `rivet_in_list`, in the order they came in, and runs
+/// every `on Players.entered` on a thread of its own, with a `Lifetime` for
+/// their stay. A player who leaves is out of the list before any
+/// `PlayerRemoving` handler of the game's runs, and each stay ends. An `on`
+/// that starts runs first for everyone who can play already.
+pub fn playing(entered: bool) -> String {
+    let (top, come, gone, on) = if entered {
+        (PLAYING_HEARD, PLAYING_COME, PLAYING_GONE, PLAYING_ON)
+    } else {
+        ("", "", "", "")
+    };
+    format!(
+        r#"local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {{}}
+local rivet_in_waits = {{}}
+{top}local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+	table.insert(rivet_in_list, player)
+{come}end
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+	local watch: any
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+	rivet_in_waits[player] = watch
+end
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+	local i = table.find(rivet_in_list, player)
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+{gone}end)
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+local function rivet_playing(): {{ Player }}
+	return table.clone(rivet_in_list)
+end{on}"#
+    )
+}
+
+/// What `on Players.entered` adds to `playing`: each `on` and the stays it
+/// gave.
+const PLAYING_HEARD: &str = r#"local rivet_in_heard = {}
+local function rivet_in_run(h: any, player: Player)
+	if h.live and h.stays[player] == nil then
+		local stay = rivet_life()
+		h.stays[player] = stay
+		task.spawn(h.f, player, stay)
+	end
+end
+"#;
+const PLAYING_COME: &str = r#"	for _, h in table.clone(rivet_in_heard) do
+		rivet_in_run(h, player)
+	end
+"#;
+const PLAYING_GONE: &str = r#"	for _, h in table.clone(rivet_in_heard) do
+		local stay = h.stays[player]
+		if stay ~= nil then
+			h.stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+"#;
+const PLAYING_ON: &str = r#"
+local function rivet_game_entered(): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, stays = {}, live = true }
+			table.insert(rivet_in_heard, h)
+			for _, player in table.clone(rivet_in_list) do
+				rivet_in_run(h, player)
+			end
+			return {
+				Disconnect = function()
+					if not h.live then
+						return
+					end
+					h.live = false
+					local i = table.find(rivet_in_heard, h)
+					if i ~= nil then
+						table.remove(rivet_in_heard, i)
+					end
+					for player, stay in h.stays do
+						h.stays[player] = nil
+						rivet_life_end(stay)
+					end
 				end,
 			}
 		end,
@@ -3666,6 +3784,7 @@ local function rivet_person(name, id)
 		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
 		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
+		Presence = Enum.PlayerPresence.Loading, rivet_presence = rivet_signal(),
 	}
 	local pack = rivet_real_instance.new("Backpack")
 	pack.Parent = root
@@ -3675,6 +3794,12 @@ local function rivet_person(name, id)
 		p[m] = function(_, ...)
 			return root[m](root, ...)
 		end
+	end
+	function p.GetPropertyChangedSignal(_, name)
+		if name == "Presence" then
+			return p.rivet_presence
+		end
+		return root:GetPropertyChangedSignal(name)
 	end
 	function p.IsA(_, class)
 		return class == "Player" or class == "Instance"
@@ -3701,7 +3826,7 @@ function rivet_play.real(v)
 	end
 	return v
 end
-function rivet_play.join(name, at)
+function rivet_play.join(name, at, loading)
 	local id = rivet_ids[name]
 	if id == nil then
 		id = 4000000000 + math.random(1, 999999999)
@@ -3739,6 +3864,19 @@ function rivet_play.join(name, at)
 	rivet_stand.PlayerAdded.fire(p)
 	if p.Character ~= nil then
 		p.CharacterAdded.fire(p.Character)
+	end
+	-- As on Roblox, the player can play only after `PlayerAdded`: at once,
+	-- or once they have loaded (or their pre-roll ad ended).
+	local function connected()
+		if p.Parent ~= nil then
+			p.Presence = Enum.PlayerPresence.Connected
+			p.rivet_presence.fire()
+		end
+	end
+	if loading ~= nil and loading > 0 then
+		task.delay(loading, connected)
+	else
+		connected()
 	end
 	local started = os.clock()
 	for _, kind in rivet_play.kinds do

@@ -516,6 +516,34 @@ impl<'a> Linter<'a> {
                     );
                 }
             }
+            TExprKind::Method(o, name, args)
+                if name == "GetPlayers"
+                    && args.is_empty()
+                    && matches!(&p.expr(*o).kind, TExprKind::Service(s) if s == "Players") =>
+            {
+                self.warn_fix(
+                    Lint::LoadingPlayers,
+                    x.span,
+                    "`Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet".into(),
+                    "write `Players.playing`, who can play now; `on Players.entered` runs as each one can",
+                    Fix::Replace {
+                        title: "Write `Players.playing`".to_string(),
+                        span: x.span,
+                        text: "Players.playing".to_string(),
+                    },
+                );
+            }
+            TExprKind::Method(o, name, _)
+                if (name == "GetTagged" || name == "GetInstanceAddedSignal")
+                    && matches!(&p.expr(*o).kind, TExprKind::Service(s) if s == "CollectionService") =>
+            {
+                self.warn(
+                    Lint::TagByHand,
+                    x.span,
+                    format!("`{name}` finds tagged things by a tag nothing checks"),
+                    "name the tag in a `tag struct X: Class { }`: `on X.added` runs for each, those there already too, and `for x in X` goes over them",
+                );
+            }
             TExprKind::Field(o, name)
                 if (name == "Hit" || name == "Target")
                     && matches!(p.types.get(p.expr(*o).ty), Ty::Class(c)

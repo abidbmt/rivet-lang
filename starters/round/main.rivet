@@ -55,7 +55,7 @@ fn drop_coin(field: Folder) {
 fn finish_round() {
     var most = 0
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         most = math.max(most, Score.of(player)?.coins ?? 0)
     }
 
@@ -66,7 +66,7 @@ fn finish_round() {
 
     let winners: [string] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if (Score.of(player)?.coins ?? 0) < most {
             continue
         }

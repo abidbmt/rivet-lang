@@ -489,7 +489,7 @@ fn go_to_definition_and_references_cross_files() {
     assert!(files.iter().any(|f| f != "rules.rivet"), "{files:?}");
 
     // A Roblox name has nowhere to go.
-    let (line, col) = e.find("round.rivet", "Players.GetPlayers", 0);
+    let (line, col) = e.find("round.rivet", "Players.playing", 0);
     assert!(
         e.request(
             "textDocument/definition",
@@ -661,12 +661,18 @@ fn completion_knows_what_can_go_here() {
 
     // A Roblox Instance: its properties, methods and events.
     e.change("round.rivet", &text);
-    let (line, col) = e.find("round.rivet", "Players.GetPlayers", 0);
+    let (line, col) = e.find("round.rivet", "Players.playing", 0);
     let got = labels(&e.request(
         "textDocument/completion",
         &e.at("round.rivet", line, col + 8),
     ));
-    for f in ["GetPlayers", "PlayerAdded", "LocalPlayer"] {
+    for f in [
+        "GetPlayers",
+        "PlayerAdded",
+        "LocalPlayer",
+        "playing",
+        "entered",
+    ] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
 

@@ -28,7 +28,7 @@ fn move_market() {
 -- The chest is shared among everyone who cast a line since the last share.
 fn share_chest() {
     let now = os.clock()
-    let anglers = Players.GetPlayers()
+    let anglers = Players.playing
     let fishing = count(anglers, |p| now - (Caster.of(p)?.last_cast ?? -1000) < SPLIT_EVERY)
     let parts = share(chest, fishing)
     chest = parts.left

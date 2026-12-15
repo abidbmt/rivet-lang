@@ -38,12 +38,12 @@ pub fn player_of(part: Instance) -> Player? {
     nil
 }
 
--- Every player whose character is alive with its root within `reach` studs of `at`, nearest first,
--- but those in `except`.
+-- Every player who can play whose character is alive with its root within `reach` studs of `at`,
+-- nearest first, but those in `except`.
 pub fn players_near(at: Vector3, reach: number, except: [Player] = []) -> [Player] {
     var near: [Player] = []
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let body = player.Character ?? continue
 
         if body.Humanoid.Health > 0 and (body.HumanoidRootPart.Position - at).Magnitude <= reach and not except.contains(player) {

@@ -3,7 +3,6 @@
 --!optimize 2
 -- Written by Rivet from luau-edge.rivet at -O1. Edit the Rivet file, not this one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Players = game:GetService("Players")
 
 local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
@@ -12,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 157 3 158 4 168 5 178 7 179 8 189 9 199 10 200 11 201 12 202 13 205 16 208 19 209 20 219 21 222 0", {"luau-edge.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 217 3 218 4 228 5 238 7 239 8 249 9 259 10 260 11 261 12 262 13 265 16 268 19 269 20 279 21 282 0", {"luau-edge.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -154,6 +153,67 @@ do
 	end
 end
 
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
+end
+
 local network = ReplicatedStorage:FindFirstChild("network") or error("`ReplicatedStorage.FindFirstChild(\"network\")` is nil")
 local hits = network:FindFirstChild("hit")
 
@@ -202,10 +262,10 @@ hits.Event:Connect(rivet_thread("`on` at luau-edge.rivet:7", function(who, targe
 	log:Fire()
 end, true))
 
-local _1 = Players:GetPlayers()
+local _1 = rivet_playing()
 hits:Fire(_1[1] or rivet_past_end(_1, 1), workspace:FindFirstChild("Goblin"), Vector3.new(1, 2, 3), "slash")
 
-for _, player in Players:GetPlayers() do
+for _, player in rivet_playing() do
 	local body = player.Character
 
 	if body ~= nil and not body:IsA("Model") then
