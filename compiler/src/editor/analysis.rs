@@ -146,7 +146,7 @@ pub enum Meaning {
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "player",
+    "event", "player",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
@@ -592,6 +592,7 @@ impl Analysis {
                 };
                 (kind, if local.mutable { 0 } else { READONLY })
             }
+            Sym::Fn(f) if p.fns[f as usize].event => (Kind::Event, 0),
             Sym::Fn(_) => (Kind::Function, 0),
             Sym::Struct(_) => (Kind::Struct, 0),
             Sym::Enum(_) => (Kind::Enum, 0),
@@ -893,6 +894,7 @@ impl Analysis {
                 Sym::Fn(f) => {
                     let f = &p.fns[f as usize];
                     let words = match (f.side, f.remote) {
+                        _ if f.event => "event ",
                         (_, crate::typed::Remote::Server) => "server remote ",
                         (_, crate::typed::Remote::Client) => "client remote ",
                         (crate::typed::Side::Server, _) => "server ",

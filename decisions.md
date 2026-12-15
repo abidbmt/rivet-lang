@@ -3195,6 +3195,54 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            How each is written instead is step 20's choice, one entry each.
   undo:    easy: plan.md's section "The part after"
 
+2026-12-15  Game 21 is Apiary: bees gather nectar, fill the hive together, and split each jar of honey
+  before:  no game had parts that talk to each other but through calls written into each other
+  after:   examples/apiary: about 660 lines in eleven files; a meadow of flowers, a hive, quests, a purse,
+           each in its own file, which share nothing but the five events in events.rivet
+  why:     Track 1 picks the highest-ranked open pain: 59, events between parts of a game (rank 28; 41, 42, 48 and 49 were answered by games 19 and 20). A bee's sip wilts a flower, counts for its quest and fills its pouch; its trip to the hive fills the hive, which makes honey, which pays every bee that brought to it, blooms the meadow and counts for the jar quest. Each of those is heard in another file, and a quest hears an event only while it lasts, so a game needs every way an event is fired, heard, heard for a while and waited for. Tests fire the events themselves, so each file is tested without the others' setup. Played off Roblox and on a real server (`rivet test examples/apiary --roblox`, 7 of 7).
+  undo:    easy: examples/apiary
+
+2026-12-15  `event fn`: a game's own event, fired by calling it, heard with `on`, waited for with `await`
+  before:  -- sleitnick/signal (GoodSignal), or a Signal struct written by hand, in a module every part requires
+           local Signal = require(ReplicatedStorage.Packages.Signal)
+           local Events = {}
+           Events.brought = Signal.new()
+           return Events
+
+           -- in the hive's module
+           Events.brought:Connect(function(player, nectar)
+               hive.nectar += nectar
+           end)
+
+           -- in a quest, which must be let go of by hand
+           local connection = Events.brought:Connect(function(who, nectar) ... end)
+           table.insert(cleanup, connection)
+
+           Events.brought:Fire(player, 12)          -- newest handler runs first; no types on either side
+           local who, nectar = Events.brought:Wait()
+  after:   pub event fn brought(player: Player, nectar: int)
+
+           on brought |player, nectar| {
+               hive.nectar += nectar
+           }
+
+           on brought until life |who, nectar| {
+               count(nectar)
+           }
+
+           brought(player, 12)
+           let (who, nectar) = await brought
+           -- Luau: local brought = rivet_event(); brought:Connect("`on` at hive.rivet:15", function(player, nectar) ... end)
+           -- rivet_fire(brought, player, 12)
+  why:     pain 59. Read beside each other in the collection: sleitnick/signal 2.0.3 (GoodSignal), LuauSignal, LimeSignal, LastTalon's signal, Javelin, object-event, Beacon, ping, eventemitter, emitter and BetterSignal-ts, SignalsTooling and signal-plus (which re-export one), with Wire and AcidSignal counted (no license). They differ on the three things games trip on: order (GoodSignal, LimeSignal and LuauSignal call the newest handler first, LuauSignal despite its documentation saying oldest), a stop in a handler (GoodSignal's reused thread loses it to the next handler's; Javelin and AcidSignal pcall and warn; the BindableEvent wrappers and object-event start a thread per handler, which costs most of their time), and a handler that waits (only the thread-per-handler ones let the fire go on). Rivet calls them oldest first, in place, each in its own xpcall, so a stop ends that handler alone and is reported with its Rivet lines and the `on` it began at, as every other handler's is; the compiler knows which handlers can wait (waits.rs) and only those get a thread. The list is copied when it changes, not when it fires, so a handler that starts during a call hears the next one and one that ends is skipped. The values are typed both ways: a fire with a wrong value, or an `on` that names one too many, is an error, which no Luau library can give. `event fn` is a function with no body, so `brought(player, 12)` reads as the call it is, `use events.{brought}` imports it as any function, and the effects of every handler count as the call's effects, so the optimizer keeps no read across a fire. Speed (bench/targets/events, Luau 0.750, middle of nine): a fire to three handlers 0.147 µs interpreted, against 0.117 by hand, LuauSignal 0.250 and GoodSignal 0.336; connecting, firing once and ending 0.88 µs against 0.31 by hand and LuauSignal's 0.43, of which 0.45 is the `Lifetime` itself (an `on ... until life` without one runs 0.43). A struct with a list of functions (language.md, "Structs") still works for events on a value; an event of a struct's own is left for a game that needs one.
+  undo:    medium: typed.rs Function `event`, TExprKind::EventWait; check.rs `event_signature`; luau.rs events in write_side and On; runtime.rs EVENTS; effects.rs Entry `event`
+2026-12-15  `rivet update` installs the newest build from the release "latest"
+  before:  -- download rivet-windows.zip from GitHub, unzip it, run rivet.exe setup in it
+  after:   rivet update         -- the same, in one command; "already the newest build" when it is
+           rivet --version      -- rivet, built from main at d39aef020f15
+  why:     the owner asked for one command. The repository is private, so the release needs a GitHub login: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com, which Git for Windows' Credential Manager holds once the owner has cloned or pushed. The login goes to curl on its standard input, never its command line, and curl does not send it on to the host GitHub redirects the file to. The download is installed by the new rivet's own `setup`, not the old one's, so a later setup step (the Studio plugin) comes with the update that brings it. CI writes the commit into each build, so an update to the build already installed does nothing. Checked against a stand-in for GitHub in `cargo test`, and for real on Windows in the windows workflow, from the release as it is.
+  undo:    easy: delete compiler/src/update.rs and its lines in main.rs and the workflow
+
 2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
   before:  -- a timing written by hand in a script, read off Studio's output, and lost:
            local started = os.clock()

@@ -103,6 +103,17 @@ pub fn get_following(url: &str, to: &Path) -> Result<Answer, String> {
     send_opts("GET", url, &[], &Body::None, Some(to), true)
 }
 
+/// `get_following` with headers of its own, such as a GitHub login for a
+/// private release's file (`update`). curl sends them on only to the same
+/// host, so a login never reaches where the file is stored.
+pub fn get_following_with(
+    url: &str,
+    headers: &[(&str, &str)],
+    to: &Path,
+) -> Result<Answer, String> {
+    send_opts("GET", url, headers, &Body::None, Some(to), true)
+}
+
 fn send_opts(
     method: &str,
     url: &str,
