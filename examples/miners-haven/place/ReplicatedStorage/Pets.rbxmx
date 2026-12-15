@@ -1,0 +1,648 @@
+<roblox version="4">
+  <Item class="SelectionPartLasso" referent="RBX0">
+    <Properties>
+      <string name="Name">Pets</string>
+      <Color3 name="Color3"><R>0.050980397</R><G>0.41176474</G><B>0.6745098</B></Color3>
+      <Ref name="Humanoid">null</Ref>
+      <Ref name="Part">null</Ref>
+      <string name="Tags"></string>
+      <float name="Transparency">0</float>
+      <bool name="Visible">true</bool>
+    </Properties>
+    <Item class="Model" referent="RBX1">
+      <Properties>
+        <string name="Name">Doge</string>
+        <CoordinateFrame name="ModelInPrimary"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Ref name="PrimaryPart">null</Ref>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="Part" referent="RBX2">
+        <Properties>
+          <string name="Name">Torso</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>7.29161</X><Y>2.55</Y><Z>-94.03328</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">true</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>1</X><Y>1.5</Y><Z>3.75</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX3">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=257307222</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+            <Vector3 name="Scale"><X>1.1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+        <Item class="Motor6D" referent="RBX4">
+          <Properties>
+            <string name="Name">Tail</string>
+            <CoordinateFrame name="C0"><X>-0.051786363</X><Y>-0.069999695</Y><Z>1.7202069</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>-0.00000004371139</R11><R12>-1</R12><R20>0</R20><R21>1</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>0.14378285</X><Y>-0.1728363</Y><Z>0.23402405</Z><R00>0.9656756</R00><R01>-0.25255153</R01><R02>-0.060732063</R02><R10>0.060533863</R10><R11>0.44617963</R11><R12>-0.8928938</R12><R20>0.2525991</R20><R21>0.85856915</R21><R22>0.44615266</R22></CoordinateFrame>
+            <float name="DesiredAngle">0</float>
+            <bool name="IsAutoJoint">false</bool>
+            <float name="MaxVelocity">0.15</float>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX5</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+        <Item class="Weld" referent="RBX6">
+          <Properties>
+            <string name="Name">Neck</string>
+            <CoordinateFrame name="C0"><X>-0.0000005289912</X><Y>-49.979298</Y><Z>-0.00000423193</Z><R00>1</R00><R01>0.0000000000000000000025038715</R01><R02>-0.0000000000000000000011669423</R02><R10>-0.0000000000000000000025038715</R10><R11>1</R11><R12>0.0000000000000000000009257381</R12><R20>0.0000000000000000000011669423</R20><R21>-0.0000000000000000000009257381</R21><R22>1</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>-0.0000005289912</X><Y>-50.829296</Y><Z>1.3749957</Z><R00>1</R00><R01>0.0000000000000000000025038715</R01><R02>-0.0000000000000000000011669423</R02><R10>-0.0000000000000000000025038715</R10><R11>1</R11><R12>0.0000000000000000000009257381</R12><R20>0.0000000000000000000011669423</R20><R21>-0.0000000000000000000009257381</R21><R22>1</R22></CoordinateFrame>
+            <bool name="IsAutoJoint">false</bool>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX7</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+        <Item class="Motor6D" referent="RBX8">
+          <Properties>
+            <string name="Name">Left Hip</string>
+            <CoordinateFrame name="C0"><X>-0.227</X><Y>-1.0120087</Y><Z>1.2039998</Z><R00>-0.00000004371139</R00><R01>0</R01><R02>-1</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>0.125</X><Y>0.375</Y><Z>-0.19999993</Z><R00>-0.00000004371139</R00><R01>-0.00000000000000000000000000000000000000000116</R01><R02>-1</R02><R10>0</R10><R11>1</R11><R12>-0.000000000000000000000000000042213246</R12><R20>1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <float name="DesiredAngle">-0.08738731</float>
+            <bool name="IsAutoJoint">false</bool>
+            <float name="MaxVelocity">0.15</float>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX9</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+        <Item class="Motor6D" referent="RBX10">
+          <Properties>
+            <string name="Name">Left Shoulder</string>
+            <CoordinateFrame name="C0"><X>-0.26500002</X><Y>-0.72500384</Y><Z>-0.655</Z><R00>-0.00000004371139</R00><R01>0</R01><R02>-1</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>0.125</X><Y>0.7750015</Y><Z>0.024999976</Z><R00>-0.00000004371139</R00><R01>-0.000000000000000000000000000000000000000001058</R01><R02>-1</R02><R10>0</R10><R11>1</R11><R12>-0.000000000000000000000000000042001803</R12><R20>1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <float name="DesiredAngle">0.08738731</float>
+            <bool name="IsAutoJoint">false</bool>
+            <float name="MaxVelocity">0.15</float>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX11</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+        <Item class="Motor6D" referent="RBX12">
+          <Properties>
+            <string name="Name">Right Hip</string>
+            <CoordinateFrame name="C0"><X>0.48300004</X><Y>-1.0120087</Y><Z>1.2039998</Z><R00>-0.00000004371139</R00><R01>0</R01><R02>1</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>-1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>0.125</X><Y>0.375</Y><Z>-0.19999993</Z><R00>-0.00000004371139</R00><R01>-0.00000000000000000000000000000000000000000116</R01><R02>1</R02><R10>0</R10><R11>1</R11><R12>-0.000000000000000000000000000042213246</R12><R20>-1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <float name="DesiredAngle">-0.08738731</float>
+            <bool name="IsAutoJoint">false</bool>
+            <float name="MaxVelocity">0.15</float>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX13</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+        <Item class="Motor6D" referent="RBX14">
+          <Properties>
+            <string name="Name">Right Shoulder</string>
+            <CoordinateFrame name="C0"><X>0.52500093</X><Y>-0.72500384</Y><Z>-0.655</Z><R00>-0.00000004371139</R00><R01>0</R01><R02>1</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>-1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <CoordinateFrame name="C1"><X>0.12500003</X><Y>0.7750015</Y><Z>0.024999976</Z><R00>-0.00000004371139</R00><R01>-0.000000000000000000000000000000000000000001058</R01><R02>1</R02><R10>0</R10><R11>1</R11><R12>-0.000000000000000000000000000042001803</R12><R20>-1</R20><R21>0</R21><R22>-0.00000004371139</R22></CoordinateFrame>
+            <float name="DesiredAngle">0.08738731</float>
+            <bool name="IsAutoJoint">false</bool>
+            <float name="MaxVelocity">0.15</float>
+            <Ref name="Part0">RBX2</Ref>
+            <Ref name="Part1">RBX15</Ref>
+            <string name="Tags"></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX7">
+        <Properties>
+          <string name="Name">Head</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>6.01934</X><Y>3.3999984</Y><Z>-94.55477</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">true</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0.98</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>1</X><Y>0.2</Y><Z>1</Z></Vector3>
+        </Properties>
+        <Item class="Sound" referent="RBX16">
+          <Properties>
+            <string name="Name">Bark</string>
+            <float name="EmitterSize">10</float>
+            <bool name="Looped">false</bool>
+            <bool name="PlayOnRemove">false</bool>
+            <float name="PlaybackSpeed">1</float>
+            <bool name="Playing">false</bool>
+            <token name="RollOffMode">0</token>
+            <Ref name="SoundGroup">null</Ref>
+            <string name="SoundId">http://www.roblox.com/asset/?id=144016898</string>
+            <string name="Tags"></string>
+            <double name="TimePosition">0</double>
+            <float name="Volume">1</float>
+            <float name="xmlRead_MaxDistance_3">10000</float>
+          </Properties>
+        </Item>
+        <Item class="Sound" referent="RBX17">
+          <Properties>
+            <string name="Name">Wow</string>
+            <float name="EmitterSize">10</float>
+            <bool name="Looped">false</bool>
+            <bool name="PlayOnRemove">false</bool>
+            <float name="PlaybackSpeed">1</float>
+            <bool name="Playing">false</bool>
+            <token name="RollOffMode">0</token>
+            <Ref name="SoundGroup">null</Ref>
+            <string name="SoundId">http://www.roblox.com/asset/?id=257361046</string>
+            <string name="Tags"></string>
+            <double name="TimePosition">0</double>
+            <float name="Volume">1</float>
+            <float name="xmlRead_MaxDistance_3">10000</float>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX11">
+        <Properties>
+          <string name="Name">Left Arm</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>6.5145</X><Y>1.0499946</Y><Z>-93.93032</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">false</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>0.5</X><Y>1.9000001</Y><Z>0.5</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX18">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=257307555</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>0.025</X><Y>0.2</Y><Z>0.75</Z></Vector3>
+            <Vector3 name="Scale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX9">
+        <Properties>
+          <string name="Name">Left Leg</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>8.457211</X><Y>1.1629913</Y><Z>-93.17509</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">false</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>0.5</X><Y>1.9000001</Y><Z>0.5</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX19">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=257316977</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>-0.075</X><Y>-0.1</Y><Z>0</Z></Vector3>
+            <Vector3 name="Scale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX15">
+        <Properties>
+          <string name="Name">Right Arm</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>6.8141217</X><Y>1.0499946</Y><Z>-94.6613</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">false</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>0.5</X><Y>1.9000001</Y><Z>0.5</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX20">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=255485626</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>-0.05</X><Y>-0.05</Y><Z>0</Z></Vector3>
+            <Vector3 name="Scale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX13">
+        <Properties>
+          <string name="Name">Right Leg</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>8.72649</X><Y>1.1629913</Y><Z>-93.83204</Z><R00>0.37926728</R00><R01>0.0000000000000000000008592674</R01><R02>0.9252871</R02><R10>0.000000000000000000001510376</R10><R11>1</R11><R12>-0.0000000000000000000015477395</R12><R20>-0.9252871</R20><R21>0.0000000000000000000019845384</R21><R22>0.37926728</R22></CoordinateFrame>
+          <bool name="CanCollide">false</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>0.5</X><Y>1.9000001</Y><Z>0.5</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX21">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=257317035</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>0.075</X><Y>-0.1</Y><Z>0</Z></Vector3>
+            <Vector3 name="Scale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Part" referent="RBX5">
+        <Properties>
+          <string name="Name">Tail</string>
+          <bool name="Anchored">false</bool>
+          <float name="BackParamA">-0.5</float>
+          <float name="BackParamB">0.5</float>
+          <token name="BackSurface">0</token>
+          <token name="BackSurfaceInput">0</token>
+          <float name="BottomParamA">-0.5</float>
+          <float name="BottomParamB">0.5</float>
+          <token name="BottomSurface">0</token>
+          <token name="BottomSurfaceInput">0</token>
+          <CoordinateFrame name="CFrame"><X>8.711582</X><Y>2.7300029</Y><Z>-93.192635</Z><R00>0.13256647</R00><R01>0.43580282</R01><R02>0.8902255</R02><R10>0.060732074</R10><R11>0.8928938</R11><R12>-0.4461527</R12><R20>-0.98931175</R20><R21>0.11321014</R21><R22>0.0919005</R22></CoordinateFrame>
+          <bool name="CanCollide">true</bool>
+          <bool name="CastShadow">true</bool>
+          <int name="CollisionGroupId">0</int>
+          <Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>false</CustomPhysics></PhysicalProperties>
+          <float name="FrontParamA">-0.5</float>
+          <float name="FrontParamB">0.5</float>
+          <token name="FrontSurface">0</token>
+          <token name="FrontSurfaceInput">0</token>
+          <float name="LeftParamA">-0.5</float>
+          <float name="LeftParamB">0.5</float>
+          <token name="LeftSurface">0</token>
+          <token name="LeftSurfaceInput">0</token>
+          <bool name="Locked">false</bool>
+          <bool name="Massless">false</bool>
+          <token name="Material">256</token>
+          <float name="Reflectance">0</float>
+          <float name="RightParamA">-0.5</float>
+          <float name="RightParamB">0.5</float>
+          <token name="RightSurface">0</token>
+          <token name="RightSurfaceInput">0</token>
+          <int name="RootPriority">0</int>
+          <Vector3 name="RotVelocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <string name="Tags"></string>
+          <float name="TopParamA">-0.5</float>
+          <float name="TopParamB">0.5</float>
+          <token name="TopSurface">0</token>
+          <token name="TopSurfaceInput">0</token>
+          <float name="Transparency">0</float>
+          <Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+          <token name="formFactorRaw">3</token>
+          <token name="shape">1</token>
+          <Vector3 name="size"><X>0.75</X><Y>1</Y><Z>0.75</Z></Vector3>
+        </Properties>
+        <Item class="SpecialMesh" referent="RBX22">
+          <Properties>
+            <string name="Name">Mesh</string>
+            <token name="LODX">2</token>
+            <token name="LODY">2</token>
+            <string name="MeshId">http://www.roblox.com/asset/?id=255485601</string>
+            <token name="MeshType">5</token>
+            <Vector3 name="Offset"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+            <Vector3 name="Scale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <string name="Tags"></string>
+            <string name="TextureId">http://www.roblox.com/asset/?id=255486143</string>
+            <Vector3 name="VertexColor"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="Humanoid" referent="RBX23">
+        <Properties>
+          <string name="Name">Humanoid</string>
+          <bool name="AutoJumpEnabled">true</bool>
+          <bool name="AutoRotate">true</bool>
+          <bool name="AutomaticScalingEnabled">true</bool>
+          <bool name="BreakJointsOnDeath">true</bool>
+          <token name="CollisionType">0</token>
+          <token name="DisplayDistanceType">0</token>
+          <float name="HealthDisplayDistance">100</float>
+          <token name="HealthDisplayType">0</token>
+          <float name="Health_XML">200</float>
+          <float name="HipHeight">0</float>
+          <Vector3 name="InternalBodyScale"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+          <float name="InternalHeadScale">1</float>
+          <float name="JumpHeight">7.2</float>
+          <float name="JumpPower">50</float>
+          <float name="MaxHealth">200</float>
+          <float name="MaxSlopeAngle">89</float>
+          <float name="NameDisplayDistance">100</float>
+          <token name="NameOcclusion">2</token>
+          <token name="RigType">0</token>
+          <string name="Tags"></string>
+          <bool name="UseJumpPower">true</bool>
+          <float name="WalkSpeed">18</float>
+        </Properties>
+      </Item>
+      <Item class="Hat" referent="RBX24">
+        <Properties>
+          <string name="Name">NoHat</string>
+          <CoordinateFrame name="AttachmentPoint"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+          <string name="Tags"></string>
+        </Properties>
+      </Item>
+      <Item class="ObjectValue" referent="RBX25">
+        <Properties>
+          <string name="Name">Creator</string>
+          <string name="Tags"></string>
+          <Ref name="Value">null</Ref>
+        </Properties>
+      </Item>
+      <Item class="ObjectValue" referent="RBX26">
+        <Properties>
+          <string name="Name">Tool</string>
+          <string name="Tags"></string>
+          <Ref name="Value">null</Ref>
+        </Properties>
+      </Item>
+      <Item class="StringValue" referent="RBX27">
+        <Properties>
+          <string name="Name">Mode</string>
+          <string name="Tags"></string>
+          <string name="Value">Follow</string>
+        </Properties>
+      </Item>
+      <Item class="NumberValue" referent="RBX28">
+        <Properties>
+          <string name="Name">MaxDistance</string>
+          <string name="Tags"></string>
+          <double name="Value">50</double>
+        </Properties>
+      </Item>
+      <Item class="ObjectValue" referent="RBX29">
+        <Properties>
+          <string name="Name">Follow</string>
+          <string name="Tags"></string>
+          <Ref name="Value">null</Ref>
+        </Properties>
+      </Item>
+      <Item class="Vector3Value" referent="RBX30">
+        <Properties>
+          <string name="Name">Offset</string>
+          <string name="Tags"></string>
+          <Vector3 name="Value"><X>-3</X><Y>0</Y><Z>-0.5</Z></Vector3>
+        </Properties>
+      </Item>
+      <Item class="ObjectValue" referent="RBX31">
+        <Properties>
+          <string name="Name">Target</string>
+          <string name="Tags"></string>
+          <Ref name="Value">null</Ref>
+        </Properties>
+      </Item>
+      <Item class="Vector3Value" referent="RBX32">
+        <Properties>
+          <string name="Name">TargetPos</string>
+          <string name="Tags"></string>
+          <Vector3 name="Value"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+        </Properties>
+      </Item>
+      <Item class="NumberValue" referent="RBX33">
+        <Properties>
+          <string name="Name">Damage</string>
+          <string name="Tags"></string>
+          <double name="Value">0</double>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

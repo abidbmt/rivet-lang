@@ -1,0 +1,20 @@
+<roblox version="4">
+  <Item class="Sky" referent="RBX0">
+    <Properties>
+      <string name="Name">MarsSky</string>
+      <bool name="CelestialBodiesShown">true</bool>
+      <float name="MoonAngularSize">11</float>
+      <string name="MoonTextureId">rbxasset://sky/moon.jpg</string>
+      <string name="SkyboxBk">http://www.roblox.com/asset/?id=133581018</string>
+      <string name="SkyboxDn">http://www.roblox.com/asset/?id=133581028</string>
+      <string name="SkyboxFt">http://www.roblox.com/asset/?id=133581018</string>
+      <string name="SkyboxLf">http://www.roblox.com/asset/?id=133581018</string>
+      <string name="SkyboxRt">http://www.roblox.com/asset/?id=133581018</string>
+      <string name="SkyboxUp">http://www.roblox.com/asset/?id=133581024</string>
+      <int name="StarCount">3000</int>
+      <float name="SunAngularSize">21</float>
+      <string name="SunTextureId">rbxasset://sky/sun.jpg</string>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>

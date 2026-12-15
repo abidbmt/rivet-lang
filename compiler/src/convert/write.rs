@@ -250,6 +250,11 @@ pub fn pascal(name: &str) -> String {
     out
 }
 
+thread_local! {
+    /// The tables `ty_text` is inside of, so one that holds itself ends.
+    static OPEN_TABLES: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 impl<'a> Game<'a> {
     pub fn new(units: &'a [Unit], t: &'a Types, kept: HashSet<usize>) -> Game<'a> {
         let mut g = Game {
@@ -970,43 +975,23 @@ impl<'a> Game<'a> {
             }
             Ty::Table(tb) => {
                 let r = self.t.table_root(*tb);
-                match self.roles.get(&r) {
-                    Some(Role::Struct(n) | Role::Class(n)) => n.clone(),
-                    Some(Role::List) => {
-                        let items = self.t.tables[r].items.unwrap();
-                        format!("[{}]", self.ty_text(&self.t.final_ty(items).strip()))
+                // A table that holds itself, `t.items = {t}` or a tree's
+                // children, is written once; inside itself it is `any`.
+                let inside = OPEN_TABLES.with(|o| {
+                    let mut o = o.borrow_mut();
+                    if o.contains(&r) {
+                        true
+                    } else {
+                        o.push(r);
+                        false
                     }
-                    Some(Role::Map) => {
-                        let tab = &self.t.tables[r];
-                        let k = tab
-                            .keys
-                            .map(|k| self.t.final_ty(k).strip())
-                            .unwrap_or(Ty::Str);
-                        let k = if tab.items.is_some() && tab.keys.is_none() {
-                            Ty::Int
-                        } else {
-                            k
-                        };
-                        let mut v = tab
-                            .vals
-                            .map(|v| self.t.final_ty(v).strip())
-                            .unwrap_or(Ty::Never);
-                        for (_, f) in &tab.fields {
-                            v = join_simple(&v, &self.t.final_ty(*f).strip());
-                        }
-                        if let Some(i) = tab.items {
-                            v = join_simple(&v, &self.t.final_ty(i).strip());
-                        }
-                        let ks = self.ty_text(&k);
-                        let ks = if ks == "number" {
-                            "int".to_string()
-                        } else {
-                            ks
-                        };
-                        format!("[{}: {}]", ks, self.ty_text(&v))
-                    }
-                    _ => "[string: any]".into(),
+                });
+                if inside {
+                    return "any".into();
                 }
+                let text = self.table_text(r);
+                OPEN_TABLES.with(|o| o.borrow_mut().retain(|x| *x != r));
+                text
             }
             Ty::Func(f) => {
                 let f = &self.t.funcs[self.t.func_root(*f)];
@@ -1021,6 +1006,47 @@ impl<'a> Game<'a> {
                     None => format!("fn({})", ps.join(", ")),
                 }
             }
+        }
+    }
+
+    /// A table's type by the role it plays: its struct, a list or a map.
+    fn table_text(&self, r: usize) -> String {
+        match self.roles.get(&r) {
+            Some(Role::Struct(n) | Role::Class(n)) => n.clone(),
+            Some(Role::List) => {
+                let items = self.t.tables[r].items.unwrap();
+                format!("[{}]", self.ty_text(&self.t.final_ty(items).strip()))
+            }
+            Some(Role::Map) => {
+                let tab = &self.t.tables[r];
+                let k = tab
+                    .keys
+                    .map(|k| self.t.final_ty(k).strip())
+                    .unwrap_or(Ty::Str);
+                let k = if tab.items.is_some() && tab.keys.is_none() {
+                    Ty::Int
+                } else {
+                    k
+                };
+                let mut v = tab
+                    .vals
+                    .map(|v| self.t.final_ty(v).strip())
+                    .unwrap_or(Ty::Never);
+                for (_, f) in &tab.fields {
+                    v = join_simple(&v, &self.t.final_ty(*f).strip());
+                }
+                if let Some(i) = tab.items {
+                    v = join_simple(&v, &self.t.final_ty(i).strip());
+                }
+                let ks = self.ty_text(&k);
+                let ks = if ks == "number" {
+                    "int".to_string()
+                } else {
+                    ks
+                };
+                format!("[{}: {}]", ks, self.ty_text(&v))
+            }
+            _ => "[string: any]".into(),
         }
     }
 

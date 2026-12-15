@@ -392,7 +392,9 @@ impl Lexer<'_> {
                 }
                 out.push(v as u8);
             }
-            _ => return err(self.line, format!("`\\{}` is not an escape", c as char)),
+            // Luau 0.750 keeps the character of an escape it doesn't
+            // know, as Lua 5.1 did: `"\%"` is `"%"`.
+            _ => out.push(c),
         }
         Ok(())
     }

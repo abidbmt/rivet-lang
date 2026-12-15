@@ -76,11 +76,13 @@ usage:
                                     moves each to what fits, --latest to the latest, raising
                                     its requirement in rivet.toml
   rivet convert <luau game> <folder> [--keep <path>]...
-                                    write a Luau game, laid out as Rojo lays it, again in
-                                    Rivet, in a new folder; a file that can't be written in
-                                    Rivet stays Luau under <folder>/place/, used from the
-                                    Rivet by its path, as --keep keeps one by its path in
-                                    the place (ServerScriptService/Modules/Shop)
+                                    write a Luau game, laid out as Rojo lays it or a place
+                                    file (.rbxl), again in Rivet, in a new folder; a file
+                                    that can't be written in Rivet stays Luau under
+                                    <folder>/place/, used from the Rivet by its path, as
+                                    --keep keeps one by its path in the place
+                                    (ServerScriptService/Modules/Shop); a place file's
+                                    world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]
                                     run the program's tests off Roblox, each on its own,
@@ -432,6 +434,13 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     }
     for (name, text, _) in &out.kept {
         write(name, text)?;
+    }
+    for (name, bytes) in &out.world {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     print!("{}", rivet::convert::report(&out));
     Ok(())
