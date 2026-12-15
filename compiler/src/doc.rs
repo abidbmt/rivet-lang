@@ -538,7 +538,7 @@ fn builtin(name: &str) -> Option<String> {
             list_method,
             &[
                 "len", "push", "pop", "find", "contains", "filter", "map", "clear", "retain",
-                "sort", "remove", "join", "copy",
+                "sort", "remove", "join", "copy", "[a..b]",
             ],
         ),
         "map" => (map_method, &["len", "remove", "clear", "copy"]),
