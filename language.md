@@ -18,6 +18,10 @@ let total = 1 +
 
 let ok = total > 2
     and not false     -- a comment runs to the end of the line
+
+let loud = ["Ana", "Bo", "Cy"]
+    .filter(|name| name != "Bo")
+    .map(|name| string.upper(name))
 ```
 
 ### Values and names
@@ -1794,14 +1798,6 @@ main.rivet:465:8: warning: controls read from `Button1Down` by hand, for a keybo
 
 ## Planned
 
-### Lines
-
-```rivet
-let names = players
-    .filter(|p| p.Team == red)
-    .map(|p| p.Name)
-```
-
 ### Values
 
 ```rivet
@@ -1814,12 +1810,6 @@ let steps = 1..10
 
 ```rivet
 let whole = 3.0 as int
-```
-
-### Optional values
-
-```rivet
-let next = queue.pop() ?? break
 ```
 
 ### Functions
