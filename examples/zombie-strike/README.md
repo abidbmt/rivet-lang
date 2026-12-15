@@ -8,6 +8,22 @@ The port is under way. Files ported so far, each from the original's:
 |---|---|---|
 | [items.rivet](items.rivet) | `Core/Loot`, `Core/GunScaling`, `Core/ArmorScaling`, `Core/LootStyles`, `Core/LinearThenLogarithmic`, `Core/AttachmentsConstants`, `Core/QualityDictionary` | every gun type's numbers at five levels and five rarities, armor's health ([numbers.rivet](numbers.rivet)) |
 | [campaigns.rivet](campaigns.rivet) | `Core/Campaigns` | written from the original's own tables by `original/campaigns.luau` |
+| [profile.rivet](profile.rivet), [dungeon.rivet](dungeon.rivet) | `Core/Data`, `Core/XP`, `Core/InventorySpace`, `DungeonState` | the XP curve and a level's health |
+| [mission/rooms.rivet](mission/rooms.rivet), [mission/here.rivet](mission/here.rivet) | `Gamemodes/Standard` (the dungeon it builds) | each room's back meets the front of the one before; an enemy room spawns half its spots on the tutorial |
+| [mission/run.rivet](mission/run.rivet) | `RoomHandler`, `Gamemodes/Standard` | the wait for players, the countdown, each gate, the boss's timer |
+| [mission/zombies.rivet](mission/zombies.rivet), [mission/kinds.rivet](mission/kinds.rivet) | `Zombies/Zombie`, `Common`, `Fast`, `Strong`, `Bomber` | wandering, aggro, attacks, a zombie's health for more players |
+| [mission/guns.rivet](mission/guns.rivet) | the Ruddev gun server and client, `Core/DamageCalculations` | a shot's damage near, far and to the head; a shot hurts a zombie and costs a bullet |
+| [mission/boss.rivet](mission/boss.rivet) | `Bosses/Boss`, `Boss1` (the Giga Zombie) | its boulders, slams and summons, from the original's tables |
+| [mission/waves.rivet](mission/waves.rivet) | `Gamemodes/WaveDefense` (the wave room of a mission) | |
+| [mission/powerups.rivet](mission/powerups.rivet), [mission/lives.rivet](mission/lives.rivet) | `Libraries/Buffs`, `TankBuff`, `RespawnHandler` | |
+| [mission/rewards.rivet](mission/rewards.rivet) | `Libraries/GenerateLoot`, `GenerateTreasureLoot`, `ExperienceUtil` | a legendary's chance with its pity timer; the rarities' chances; the first mission's epic rifle and gold |
+| [mission/camera.rivet](mission/camera.rivet), [mission/screen.rivet](mission/screen.rivet) | the over-the-shoulder camera, the HUD, nametags, the death and results screens | |
+
+The mission plays the Retro City's tutorial whole: rooms of zombies, the treasure room, the boss. Still to come: the other five campaigns' special zombies and bosses, perks, the Arena, Boss and Wave Defense modes, and the hub.
+
+## The world
+
+The original's rooms, zombie rigs and gun models were built in Studio and aren't open. `world.py` makes a stand-in for each, STAND-IN, by the names and attachments the original's scripts find them by: `mission/place/ServerStorage/Rooms.rbxmx` (each campaign's rooms, with their `Start`, `End` and spawn points), `Zombies.rbxmx` (a rig for each kind of zombie) and `mission/place/ReplicatedStorage/Items.rbxmx` (each gun model, its `Handle` with `Muzzle` and `Grip`). The mission's tests run in that world, as the built place holds it.
 
 ## Running the original
 
