@@ -6,6 +6,7 @@ A game is a folder. Everything Rivet needs is in it, and everything Rivet writes
 my-game/
   main.rivet          the game starts here, and runs last
   rules.rivet         any other .rivet files, in folders too: shared/look.rivet
+  place/              the game's own Luau, laid out as the place: place/ServerScriptService/Shop.luau
   rivet.toml          the packages the game uses, and settings for its place
   rivet.lock          written by rivet: the exact packages it builds with
   packages/           written by rivet: the packages' files
@@ -15,6 +16,10 @@ my-game/
 ## .rivet files
 
 Every `.rivet` file in the folder is part of the game, and each is a module with names of its own ([files](../tour/13-files.md)). A file runs after the files it `use`s, depth first, alphabetically where nothing says, and `main.rivet` last. The `build` folder is never read.
+
+## place/
+
+Luau the game keeps as Luau, in the place where it sits, with Rojo's names: `Shop.luau` is a ModuleScript, `Shop.server.luau` a Script, `Shop.client.luau` a LocalScript, and a folder is a Folder, or the place's own folder of that name. `rivet place` puts each one in, in place of any script of the same name there, and the Rivet uses a module by its path: `use "@game/ServerScriptService/Shop" as shop { fn open(player: Player) }`. `rivet convert` puts there what it can't write as Rivet yet.
 
 ## rivet.toml
 

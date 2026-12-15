@@ -5,7 +5,8 @@
 //! - `x.rivet/` is what `rivet convert` writes from it: its Rivet files, the
 //!   files kept as Luau under `place/`, and `convert.txt`, what the command
 //!   says. `RIVET_ACCEPT=1` writes it again; then read the diff.
-//! - The Rivet must build, at every level of Rivet's, and give no warning.
+//! - The Rivet must build, at every level of Rivet's. Its warnings, which
+//!   name a form to rewrite it in by hand, are in `convert.txt`.
 //! - `x.port`, when there is one, names a port in `ports/` that plays the
 //!   same game: the converted server runs on that port's `stand-in.luau`,
 //!   at every level, and must print the port's `expected.out`, which is
@@ -150,14 +151,6 @@ fn every_game_converts_builds_and_plays() {
                 continue;
             }
         };
-        // The Rivet gives no warning, as every game of ours.
-        match rivet::warnings(&file) {
-            Ok(w) if w.is_empty() => {}
-            Ok(w) | Err(w) => failures.push(format!(
-                "{name}.rivet is not clean:\n{}",
-                rivet::diag::render_all(&w, &file)
-            )),
-        }
         let port = std::fs::read_to_string(root.join(format!("{name}.port")))
             .ok()
             .map(|p| repo().join(p.trim()));

@@ -32,6 +32,9 @@ pub struct Converted {
     /// The files of the game that aren't converted: tests, packages, and
     /// what the place leaves out.
     pub left: Vec<String>,
+    /// Rivet's warnings on the Rivet written, each naming a form of
+    /// Rivet's the code could be rewritten in, by hand: `file:line: why`.
+    pub warnings: Vec<String>,
 }
 
 /// The game in `dir`, written in Rivet. `keep` names files to keep as Luau
@@ -146,9 +149,9 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             std::fs::write(scratch.join(name), text).map_err(|e| e.to_string())?;
         }
         let source = crate::project::load(scratch)?;
-        let errors = match crate::warnings(&source) {
-            Ok(_) => Vec::new(),
-            Err(d) => d,
+        let (errors, warned) = match crate::warnings(&source) {
+            Ok(w) => (Vec::new(), w),
+            Err(d) => (d, Vec::new()),
         };
         let mut blamed = HashSet::new();
         for d in &errors {
@@ -187,11 +190,23 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                 )
             })
             .collect();
+        let warnings = warned
+            .iter()
+            .map(|d| {
+                let part = &source.parts[source.part_at(d.span.start)];
+                let (line, _) = source.line_col(d.span.start);
+                match &d.help {
+                    Some(h) => format!("{}:{line}: {}: {h}", part.name, d.message),
+                    None => format!("{}:{line}: {}", part.name, d.message),
+                }
+            })
+            .collect();
         return Ok(Converted {
             files: files.into_iter().map(|(_, n, t)| (n, t)).collect(),
             kept: kept_files,
             notes,
             left,
+            warnings,
         });
     }
 }
@@ -215,6 +230,9 @@ pub fn report(c: &Converted) -> String {
     }
     for n in &c.notes {
         out += &format!("note {n}\n");
+    }
+    for w in &c.warnings {
+        out += &format!("by hand {w}\n");
     }
     out
 }
