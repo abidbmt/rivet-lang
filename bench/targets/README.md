@@ -13,12 +13,14 @@ the same work. The target is code by hand; in every job it is faster than every 
 |---|---|---|---|---|
 | Entities | [swarm](swarm/): 50,000 mobs move, burn, die and respawn, 60 steps | 1.63 ms a step (0.354 native) | jecs 2.08 (ecr 0.563 native) | 14.2 (11.8 native) |
 | Networking | [snapshot](snapshot/): 100 entities to a client 200 times; 2,000 casts back, checked | 20.8 µs a snapshot (4.60 native), 1,612 bytes | Satset 45.2 (24.7 native), 1,620 bytes | 7.99 (2.90 native), 7,011 bytes |
-| Screens | [research/screens.md](../../research/screens.md): a shop of 50 rows, one label, one price | on Roblox: 1,573 µs, 2.44, 2.63 | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price | 1,724, 2.56, 74.3 |
+| Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](../../research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 718, 0.338, 0.485 (669, 0.300, 0.454 native) |
 | Number crunching | [towers](towers/): 200 towers find the nearest of 50,000 moving mobs | 8.45 ms a step (3.98 native) | HashGrid 20.1 (10.7 native) | 9.15 (5.80 native) |
 
 Off Roblox, Luau 0.750, the middle of nine runs taken in turns, interpreted (`-O2`) and native
-(`--codegen -O2`), from each job's `off.out`. Screens were timed by the screens
-thread (PR 33), whose code by hand is the target; its numbers are on Roblox.
+(`--codegen -O2`), from each job's `off.out`. Screens were timed first by the screens thread
+(PR 33), whose code by hand is the target; since step 12 they are a job here too, timed from
+[screens/step12.out](screens/step12.out); the libraries' numbers are research/screens.md's, on
+Roblox.
 
 On Roblox, the middle of three Luau execution tasks each:
 
@@ -26,7 +28,7 @@ On Roblox, the middle of three Luau execution tasks each:
 |---|---|---|---|
 | Entities | 1.21 ms a step | jecs 1.56 | 9.95 |
 | Networking | 21.4 µs a snapshot, 1.54 a cast | Satset 43.5, 2.53 | 83.6, 2.07; packed 72.6, 2.98 |
-| Screens | 1,573 µs, 2.44, 2.63 | see research/screens.md | 1,724, 2.56, 74.3 |
+| Screens | 1,573 µs, 2.44, 2.63 (PR 33; 3,190, 6.24, 10.5 on 2026-12-15's slower machines) | see research/screens.md | 1,724, 2.56, 74.3 (3,468, 6.37, 11.0 on 2026-12-15) |
 | Number crunching | 7.30 ms a step | HashGrid 17.0 | 7.56 |
 
 Rivet is behind the target in every kind on Roblox, which is step 12's work (in the state file). The
@@ -48,6 +50,9 @@ Rivet ahead of the target, the same machine and the same Luau for both, taken in
 | towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
 | snapshot, µs a snapshot | Rivet 13.63, target 14.65 | Rivet 2.86, target 3.19 | Rivet 14.67, target 15.59 |
 | snapshot, µs a cast | Rivet 0.251, target 0.258 | Rivet 0.121, target 0.135 | Rivet 1.365, target 1.337 (even) |
+| screens, µs a shop | Rivet 718, target 683 | Rivet 669, target 628 | Rivet 3,468, target 3,190 |
+| screens, µs a label | Rivet 0.338, target 0.318 | Rivet 0.300, target 0.267 | Rivet 6.37, target 6.24 (even) |
+| screens, µs a price | Rivet 0.485, target 0.357 | Rivet 0.454, target 0.291 | Rivet 11.0, target 10.5 |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
@@ -57,7 +62,7 @@ Mob`, which the compiler keeps in groups by `burning` and `frozen` as the target
 once per group with those known; columns carry their type for native code; `math.abs(x) > 500` is
 two compares. The towers' `cell()` gives its sum back untested and the sum, a list's index, is left
 to the index test; `towers[t]` is tested once for `nearest[t]` and `best[t]` too, since the three
-only ever grow together. Screens are still behind (the screens brief); networking is below.
+only ever grow together. Screens are below them; networking is below too.
 
 Networking ([snapshot/step12.out](snapshot/step12.out), nine runs each, off Roblox and on it) is
 ahead off Roblox on both, ahead on Roblox on the snapshot, and even on Roblox on casts. On Roblox each
@@ -78,6 +83,30 @@ connected as it is, with no thread; the server's `cast` reads its own buffer, th
 vector, and the client writes the cast into its buffer where the call is; a snapshot's list goes
 with no count; and the client's `show` keeps the top-level sums in locals through its loop. Before,
 a snapshot was 18.9 µs interpreted against 17.1, and a cast 0.814 against 0.312, 2.6 times.
+
+Screens ([screens/](screens/), 2026-12-15, nine runs each, [step12.out](screens/step12.out)) are
+behind, and can be no more than even: in each of the three jobs the target makes only the Roblox
+calls the job needs, and Rivet must make the same ones. A label: `coins_text.Text = ...`, against
+Rivet's call of the one function that follows `coins`, which sets the same `Text`. A price:
+`labels[i].Text = ...`, against the row's own setter found through the list's rows. A shop: the
+same Instances and properties, against those and the rows' records (each row's item copied, and
+what it made and sets kept). Rivet over the target, the middle of the runs paired run by run:
+
+| Job | interpreted | native | on Roblox | on Roblox, `--!native` |
+|---|---|---|---|---|
+| shop | 1.087 (was 1.254) | 1.064 (was 1.240) | 1.129 (was 1.165) | 1.064 |
+| label | 1.062 (was 1.180) | 1.112 (was 1.309) | 1.007, faster in 4 of 9 (was 1.057) | 1.023 |
+| price | 1.366 (was 1.737) | 1.533 (was 1.923) | 1.123 (was 1.184) | 1.101 |
+
+"Was" is main before the change, run the same day ([before.out](screens/before.out)). An earlier
+run of the change on Roblox, before `rivet_show` was written in place, gave 1.027, 1.040 and 1.118
+(1.024, 1.016 and 1.093 with `--!native`): the shop moves by a tenth from run to run. Off Roblox the stand-in's property set is cheap, so Rivet's
+own calls weigh more than they do on Roblox, where setting a `Text` to a new value is most of a
+change. What changed in the Luau, in decisions.md 2026-12-15: a following property's function sets
+the property itself, and a set with one function calls it at once, in a `rivet_show` small enough
+that Luau writes it in place at -O2; a kept row is made by one function written once, its item
+copied with one `table.clone` when it holds no tables, what it puts in the shop named by its own
+lines instead of read from the shop's children, and a changed field set by the row's own setter.
 
 ## Running
 
