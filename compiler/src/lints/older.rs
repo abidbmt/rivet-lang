@@ -1,0 +1,556 @@
+//! Lints that point to the form Rivet has for a job: code that checks and
+//! does what it says, written the way Luau would, where a form of Rivet says
+//! it shorter, checks more, or works on every device. Each names the form,
+//! as docs/style.md does, and goes when the code is written in it.
+
+use std::collections::HashSet;
+
+use super::{Lint, Linter};
+use crate::source::Span;
+use crate::syntax::tree::{
+    self, AssignOp, BinOp as TBinOp, Block as TBlock, Cond, DeclKind, Else, ExprId, ExprKind,
+    StmtKind, TypeKind,
+};
+use crate::typed::*;
+use crate::types::Ty;
+
+/// The Mouse's buttons, which an `input struct` binds as `.MouseLeftButton`
+/// and `.MouseRightButton`.
+const MOUSE_BUTTONS: [&str; 4] = ["Button1Down", "Button1Up", "Button2Down", "Button2Up"];
+
+impl<'a> Linter<'a> {
+    // ---- On the syntax tree: how the code is written. ----
+
+    /// `x = x + v`, which `x += v` says.
+    pub(super) fn compound(&mut self, span: Span, op: AssignOp, target: ExprId, value: ExprId) {
+        if op != AssignOp::Set {
+            return;
+        }
+        let ExprKind::Binary(bop, a, _) = &self.tree.expr(value).kind else {
+            return;
+        };
+        let with = match bop {
+            TBinOp::Add => "+=",
+            TBinOp::Sub => "-=",
+            TBinOp::Mul => "*=",
+            TBinOp::Div => "/=",
+            TBinOp::FloorDiv => "//=",
+            TBinOp::Mod => "%=",
+            TBinOp::Pow => "^=",
+            _ => return,
+        };
+        // A list's place can't take `+=` yet, so only a name or a field.
+        if !self.name_or_field(target) || self.tree.sexp_expr(*a) != self.tree.sexp_expr(target) {
+            return;
+        }
+        let what = self.text(self.tree.expr(target).span).to_string();
+        self.warn(
+            Lint::Compound,
+            span,
+            format!("this sets `{what}` from itself: `{what} {with} ...` says it"),
+            &format!("write `{what} {with}` and the value after the operator"),
+        );
+    }
+
+    fn name_or_field(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Name(_) | ExprKind::SelfValue => true,
+            ExprKind::Field(o, _) => self.name_or_field(*o),
+            _ => false,
+        }
+    }
+
+    /// `"a" + b`: a string joined with `+`, which `"a{b}"` says. Only the
+    /// outermost `+` of a chain is said.
+    pub(super) fn joined(&mut self, e: ExprId, said: &mut HashSet<(u32, u32)>) {
+        let x = self.tree.expr(e);
+        let ExprKind::Binary(TBinOp::Add, a, b) = &x.kind else {
+            return;
+        };
+        if said
+            .iter()
+            .any(|&(s, end)| s <= x.span.start && x.span.end <= end)
+        {
+            return;
+        }
+        let text = |id: ExprId| {
+            matches!(
+                self.tree.expr(id).kind,
+                ExprKind::String(_) | ExprKind::Interp(_)
+            )
+        };
+        if !text(*a) && !text(*b) && !self.joins_text(*a) {
+            return;
+        }
+        said.insert((x.span.start, x.span.end));
+        self.warn(
+            Lint::Joined,
+            x.span,
+            "a string joined with `+`: one string with `{ }` says it".into(),
+            "write the values inside the string, as `\"{name} has {coins} coins\"`",
+        );
+    }
+
+    /// Whether a `+` chain's left side is itself a `+` with text in it.
+    fn joins_text(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Binary(TBinOp::Add, a, b) => {
+                matches!(
+                    self.tree.expr(*b).kind,
+                    ExprKind::String(_) | ExprKind::Interp(_)
+                ) || matches!(
+                    self.tree.expr(*a).kind,
+                    ExprKind::String(_) | ExprKind::Interp(_)
+                ) || self.joins_text(*a)
+            }
+            _ => false,
+        }
+    }
+
+    /// An `if` chain whose every test compares one value with a written
+    /// one, three tests or more, which a `match` on the value says.
+    pub(super) fn if_to_match(&mut self, e: ExprId) {
+        let mut subject: Option<String> = None;
+        let mut tests = 0;
+        let mut at = e;
+        loop {
+            let ExprKind::If { cond, els, .. } = &self.tree.expr(at).kind else {
+                return;
+            };
+            let Cond::Expr(c) = cond else {
+                return;
+            };
+            let Some(s) = self.compared(*c) else {
+                return;
+            };
+            match &subject {
+                Some(was) if *was != s => return,
+                Some(_) => {}
+                None => subject = Some(s),
+            }
+            tests += 1;
+            match els {
+                Some(Else::If(next)) => at = *next,
+                _ => break,
+            }
+        }
+        if tests < 3 {
+            return;
+        }
+        let ExprKind::If {
+            cond: Cond::Expr(c),
+            ..
+        } = &self.tree.expr(e).kind
+        else {
+            return;
+        };
+        let name = self.subject_text(*c);
+        let at = self.tree.expr(e).span;
+        self.warn(
+            Lint::IfChain,
+            Span {
+                start: at.start,
+                end: at.start + 2,
+            },
+            format!("each branch of this `if` compares `{name}` with a value: a `match` says it"),
+            &format!("write `match {name} {{ ... }}`, an arm for each value, `a | b` for either"),
+        );
+    }
+
+    /// `x == .Q`, or `x == .Q or x == .E`: the compared value as the tree
+    /// writes it, when it calls nothing and the other side is written out.
+    fn compared(&self, c: ExprId) -> Option<String> {
+        match &self.tree.expr(c).kind {
+            ExprKind::Binary(TBinOp::Eq, a, b) => {
+                let written = |id: ExprId| {
+                    matches!(
+                        self.tree.expr(id).kind,
+                        ExprKind::Case(_) | ExprKind::Number(..) | ExprKind::String(_)
+                    )
+                };
+                let x = if written(*b) {
+                    *a
+                } else if written(*a) {
+                    *b
+                } else {
+                    return None;
+                };
+                if written(x) || !self.calls_nothing(x) {
+                    return None;
+                }
+                Some(self.tree.sexp_expr(x))
+            }
+            ExprKind::Binary(TBinOp::Or, a, b) => {
+                let l = self.compared(*a)?;
+                (self.compared(*b)? == l).then_some(l)
+            }
+            _ => None,
+        }
+    }
+
+    fn subject_text(&self, c: ExprId) -> String {
+        match &self.tree.expr(c).kind {
+            ExprKind::Binary(TBinOp::Or, a, _) => self.subject_text(*a),
+            ExprKind::Binary(TBinOp::Eq, a, b) => {
+                let side = if matches!(
+                    self.tree.expr(*b).kind,
+                    ExprKind::Case(_) | ExprKind::Number(..) | ExprKind::String(_)
+                ) {
+                    *a
+                } else {
+                    *b
+                };
+                self.text(self.tree.expr(side).span).to_string()
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// `x!` where a test just said `x` is there: inside `if x != nil`, or
+    /// after `x == nil or` in the same test. `if let`, `?.` and `??` take it
+    /// out once.
+    pub(super) fn tested_then_forced(&mut self, e: ExprId) {
+        let ExprKind::If {
+            cond: Cond::Expr(c),
+            then,
+            ..
+        } = &self.tree.expr(e).kind
+        else {
+            return;
+        };
+        let mut there: Vec<String> = Vec::new();
+        self.tested_there(*c, &mut there);
+        let mut found: Vec<Span> = Vec::new();
+        for p in &there {
+            self.forced_in_block(then, p, &mut found);
+        }
+        self.forced_in_test(*c, &mut found);
+        found.sort_by_key(|s| s.start);
+        found.dedup();
+        for at in found {
+            let what = self.text(at).trim_end_matches('!').to_string();
+            self.warn(
+                Lint::TestThenForce,
+                at,
+                format!("`{what}` was just tested against `nil`, and `!` takes it out again"),
+                &format!(
+                    "take it out once: `if let x = {what} {{ ... }}`, or read through it with `?.` and `??`"
+                ),
+            );
+        }
+    }
+
+    /// What a test says is there when it is true: `x != nil`, alone or
+    /// joined with `and`.
+    fn tested_there(&self, c: ExprId, out: &mut Vec<String>) {
+        match &self.tree.expr(c).kind {
+            ExprKind::Binary(TBinOp::Ne, a, b) => {
+                if matches!(self.tree.expr(*b).kind, ExprKind::Nil) && self.calls_nothing(*a) {
+                    out.push(self.tree.sexp_expr(*a));
+                }
+            }
+            ExprKind::Binary(TBinOp::And, a, b) => {
+                self.tested_there(*a, out);
+                self.tested_there(*b, out);
+            }
+            _ => {}
+        }
+    }
+
+    /// `x == nil or ... x! ...` and `x != nil and ... x! ...`, in one test.
+    fn forced_in_test(&self, c: ExprId, found: &mut Vec<Span>) {
+        let ExprKind::Binary(op @ (TBinOp::Or | TBinOp::And), a, b) = &self.tree.expr(c).kind
+        else {
+            return;
+        };
+        let want = if *op == TBinOp::Or {
+            TBinOp::Eq
+        } else {
+            TBinOp::Ne
+        };
+        if let ExprKind::Binary(t, x, n) = &self.tree.expr(*a).kind
+            && *t == want
+            && matches!(self.tree.expr(*n).kind, ExprKind::Nil)
+            && self.calls_nothing(*x)
+        {
+            let p = self.tree.sexp_expr(*x);
+            self.forced_in_expr(*b, &p, found);
+        }
+        self.forced_in_test(*a, found);
+        self.forced_in_test(*b, found);
+    }
+
+    fn forced_in_block(&self, b: &TBlock, p: &str, found: &mut Vec<Span>) {
+        for &s in &b.stmts {
+            match &self.tree.stmt(s).kind {
+                StmtKind::Expr(e) => self.forced_in_expr(*e, p, found),
+                StmtKind::Assign(_, t, v) => {
+                    // Set again, it may be `nil` after: stop looking.
+                    if self.tree.sexp_expr(*t) == p {
+                        return;
+                    }
+                    self.forced_in_expr(*t, p, found);
+                    self.forced_in_expr(*v, p, found);
+                }
+                StmtKind::Decl {
+                    decl: DeclKind::Let { value, .. },
+                    ..
+                } => self.forced_in_expr(*value, p, found),
+                StmtKind::Decl {
+                    decl: DeclKind::Var { value: Some(v), .. },
+                    ..
+                } => self.forced_in_expr(*v, p, found),
+                _ => {}
+            }
+        }
+    }
+
+    fn forced_in_expr(&self, e: ExprId, p: &str, found: &mut Vec<Span>) {
+        let x = self.tree.expr(e);
+        match &x.kind {
+            ExprKind::Unwrap(a) => {
+                if self.tree.sexp_expr(*a) == p {
+                    found.push(x.span);
+                }
+                self.forced_in_expr(*a, p, found);
+            }
+            ExprKind::Binary(_, a, b) => {
+                self.forced_in_expr(*a, p, found);
+                self.forced_in_expr(*b, p, found);
+            }
+            ExprKind::Prefix(_, a)
+            | ExprKind::Is(a, _)
+            | ExprKind::As(a, _)
+            | ExprKind::AsOpt(a, _)
+            | ExprKind::Field(a, _)
+            | ExprKind::OptField(a, _) => self.forced_in_expr(*a, p, found),
+            ExprKind::Call(callee, args) => {
+                self.forced_in_expr(*callee, p, found);
+                for a in args {
+                    self.forced_in_expr(a.value, p, found);
+                }
+            }
+            ExprKind::Index(o, keys) => {
+                self.forced_in_expr(*o, p, found);
+                for &k in keys {
+                    self.forced_in_expr(k, p, found);
+                }
+            }
+            ExprKind::Interp(pieces) => {
+                for piece in pieces {
+                    if let tree::Piece::Expr(x) = piece {
+                        self.forced_in_expr(*x, p, found);
+                    }
+                }
+            }
+            ExprKind::Tuple(items) | ExprKind::List(items) => {
+                for &i in items {
+                    self.forced_in_expr(i, p, found);
+                }
+            }
+            ExprKind::If { cond, then, els } => {
+                if let Cond::Expr(c) = cond {
+                    self.forced_in_expr(*c, p, found);
+                }
+                self.forced_in_block(then, p, found);
+                match els {
+                    Some(Else::Block(b)) => self.forced_in_block(b, p, found),
+                    Some(Else::If(x)) => self.forced_in_expr(*x, p, found),
+                    None => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A file's `let` or `var` that is a map keyed by `Player`: what a
+    /// `player struct` keeps, made as each player joins and gone as they
+    /// leave.
+    pub(super) fn player_maps(&mut self) {
+        for &s in &self.tree.top.clone() {
+            let StmtKind::Decl { decl, .. } = &self.tree.stmt(s).kind else {
+                continue;
+            };
+            let (ty, at) = match decl {
+                DeclKind::Let {
+                    ty: Some(t), pat, ..
+                } => (*t, self.tree.pat(*pat).span),
+                DeclKind::Var {
+                    ty: Some(t), name, ..
+                } => (*t, name.span),
+                _ => continue,
+            };
+            let TypeKind::Map(key, _) = &self.tree.ty(ty).kind else {
+                continue;
+            };
+            let TypeKind::Path(path, args) = &self.tree.ty(*key).kind else {
+                continue;
+            };
+            if path.len() != 1 || path[0].text != "Player" || !args.is_empty() {
+                continue;
+            }
+            let name = self.text(at).to_string();
+            self.warn(
+                Lint::PlayerMap,
+                at,
+                format!("`{name}` keeps a value for each player, by hand"),
+                "make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it",
+            );
+        }
+    }
+
+    // ---- On the typed program: what the code means. ----
+
+    /// The older forms in a line of the typed program: its own, then each
+    /// expression in it.
+    pub(super) fn older_in_stmt(&mut self, s: &TStmt) {
+        match s {
+            TStmt::On { signal, .. } => self.input_by_hand(*signal),
+            TStmt::Assign {
+                place: Place::Field(_, name),
+                span,
+                ..
+            } if name == "SoundId" || name == "AnimationId" => self.asset_id(*span, name),
+            _ => {}
+        }
+    }
+
+    pub(super) fn older_in_expr(&mut self, e: TExprId) {
+        let p = self.p;
+        let x = p.expr(e);
+        match &x.kind {
+            TExprKind::Static(path, args) => {
+                if path == "math.floor"
+                    && let [arg] = args.as_slice()
+                    && let TExprKind::Binary(BinOp::Div, a, b) = &p.expr(*arg).kind
+                    && self.is_int(*a)
+                    && self.is_int(*b)
+                {
+                    self.warn(
+                        Lint::WholeDivision,
+                        x.span,
+                        "`math.floor` of two ints divided: `//` divides them as ints".into(),
+                        "write `a // b`, which gives an int",
+                    );
+                }
+                let instead = match path.as_str() {
+                    "task.spawn" | "task.defer" => "`spawn { ... }`",
+                    "task.delay" => "`after(seconds) { ... }`",
+                    _ => "",
+                };
+                if !instead.is_empty() {
+                    self.warn(
+                        Lint::TaskCall,
+                        x.span,
+                        format!(
+                            "`{path}` runs a function value, which can't wait, and a stop in it names no Rivet line"
+                        ),
+                        &format!("write {instead}: its block can wait, ends with `until`, and its stops name their lines"),
+                    );
+                }
+            }
+            TExprKind::Method(_, name, _) if name == "WaitForChild" => {
+                self.warn(
+                    Lint::WaitForChild,
+                    x.span,
+                    "`WaitForChild` waits for a child by a name nothing checks".into(),
+                    "name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`",
+                );
+            }
+            // Only an Instance the code makes, not one the checker writes for
+            // a form, such as `@leaderboard`'s folder.
+            TExprKind::NewInstance(class, props)
+                if self.text(x.span).starts_with(class.as_str()) =>
+            {
+                for (name, value) in props {
+                    if name == "SoundId" || name == "AnimationId" {
+                        self.asset_id(x.span, name);
+                    }
+                    if name == "Name"
+                        && class == "Folder"
+                        && matches!(&p.expr(*value).kind, TExprKind::String(s) if s == "leaderstats")
+                    {
+                        self.warn(
+                            Lint::Leaderstats,
+                            x.span,
+                            "a leaderboard made by hand".into(),
+                            "write `@leaderboard` before each saved or player struct field it shows; its column follows the field",
+                        );
+                    }
+                }
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
+                let (other, written) = match (&p.expr(*a).kind, &p.expr(*b).kind) {
+                    (_, TExprKind::Bool(v)) => (*a, *v),
+                    (TExprKind::Bool(v), _) => (*b, *v),
+                    _ => return,
+                };
+                if !matches!(p.types.get(p.expr(other).ty), Ty::Bool) {
+                    return;
+                }
+                let what = self.text(p.expr(other).span).to_string();
+                let plain = (*op == BinOp::Eq) == written;
+                let fix = if plain {
+                    format!("`{what}`")
+                } else {
+                    format!("`not {what}`")
+                };
+                self.warn(
+                    Lint::BoolCompare,
+                    x.span,
+                    format!("a bool compared with `{written}`: {fix} says it"),
+                    &format!("write {fix}"),
+                );
+            }
+            _ => {}
+        }
+    }
+
+    fn is_int(&self, e: TExprId) -> bool {
+        matches!(self.p.types.get(self.p.expr(e).ty), Ty::Int)
+    }
+
+    fn asset_id(&mut self, span: Span, name: &str) {
+        let (kind, a) = if name == "SoundId" {
+            ("Sound", "a")
+        } else {
+            ("Animation", "an")
+        };
+        self.warn(
+            Lint::AssetId,
+            span,
+            format!("{a} {kind}'s id written where it plays"),
+            &format!(
+                "name it once in an `asset struct`, `@id(...) name: {kind}`, and play it by name"
+            ),
+        );
+    }
+
+    /// `on UserInputService.InputBegan` and a Mouse's buttons: controls read
+    /// by hand, for a keyboard and mouse only.
+    fn input_by_hand(&mut self, signal: TExprId) {
+        let p = self.p;
+        let TExprKind::Field(o, name) = &p.expr(signal).kind else {
+            return;
+        };
+        let by_hand = match &p.expr(*o).kind {
+            TExprKind::Service(s) => {
+                s == "UserInputService" && (name == "InputBegan" || name == "InputEnded")
+            }
+            _ => {
+                MOUSE_BUTTONS.contains(&name.as_str())
+                    && matches!(p.types.get(p.expr(*o).ty), Ty::Class(c)
+                        if crate::roblox::api().classes[*c as usize].name.ends_with("Mouse"))
+            }
+        };
+        if !by_hand {
+            return;
+        }
+        self.warn(
+            Lint::InputByHand,
+            p.expr(signal).span,
+            format!("controls read from `{name}` by hand, for a keyboard and mouse alone"),
+            "name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button",
+        );
+    }
+}

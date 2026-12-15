@@ -60,7 +60,7 @@ let share = -(coins + 2) * 3 / 4
 let floor = 7 // 2
 let left = 7 % 2
 let cube = 2 ^ 3
-let full = "Ana" + " " + "Bo"
+let full = greeting + label
 let near = coins <= 50 and score != 0 or not yes
 let each = coins // 3
 let price: int = math.round(coins * 1.5)
@@ -1677,6 +1677,8 @@ coverage: 103 of 163 lines ran
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), and `task.spawn` or `task.delay` (`spawn`, `after`).
+
 ```rivet
 fn struck(target: Model, _power: int) {
     print(target.Name)
@@ -1707,6 +1709,15 @@ main.rivet:487:34: warning: `dt` is never read
 
 $ rivet check examples/arena
 examples/arena: no errors, no warnings
+```
+
+```text
+$ rivet check examples/arena
+main.rivet:465:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  465 |     on mouse.Button1Down {
+      |        ^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+1 warning
 ```
 
 ## Planned

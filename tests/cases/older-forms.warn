@@ -1,0 +1,72 @@
+older-forms.rivet:4:1: warning: this sets `coins` from itself: `coins += ...` says it
+  4 | coins = coins + 5
+    | ^^^^^^^^^^^^^^^^^
+   help: write `coins +=` and the value after the operator
+older-forms.rivet:7:1: warning: this sets `name` from itself: `name += ...` says it
+  7 | name = name + "!"
+    | ^^^^^^^^^^^^^^^^^
+   help: write `name +=` and the value after the operator
+older-forms.rivet:7:8: warning: a string joined with `+`: one string with `{ }` says it
+  7 | name = name + "!"
+    |        ^^^^^^^^^^
+   help: write the values inside the string, as `"{name} has {coins} coins"`
+older-forms.rivet:10:16: warning: a string joined with `+`: one string with `{ }` says it
+  10 | let greeting = "hi " + name
+     |                ^^^^^^^^^^^^
+    help: write the values inside the string, as `"{name} has {coins} coins"`
+older-forms.rivet:13:14: warning: `math.floor` of two ints divided: `//` divides them as ints
+  13 | let crates = math.floor(coins / 40)
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+    help: write `a // b`, which gives an int
+older-forms.rivet:19:4: warning: a bool compared with `true`: `flag` says it
+  19 | if flag == true {
+     |    ^^^^^^^^^^^^
+    help: write `flag`
+older-forms.rivet:34:5: warning: each branch of this `if` compares `pick` with a value: a `match` says it
+  34 |     if pick == .One {
+     |     ^^
+    help: write `match pick { ... }`, an arm for each value, `a | b` for either
+older-forms.rivet:65:38: warning: `top` was just tested against `nil`, and `!` takes it out again
+  65 |         if top == nil or row.score > top!.score {
+     |                                      ^^^^
+    help: take it out once: `if let x = top { ... }`, or read through it with `?.` and `??`
+older-forms.rivet:75:15: warning: `top` was just tested against `nil`, and `!` takes it out again
+  75 |         print(top!.score)
+     |               ^^^^
+    help: take it out once: `if let x = top { ... }`, or read through it with `?.` and `??`
+older-forms.rivet:85:5: warning: `scores` keeps a value for each player, by hand
+  85 | let scores: [Player: int] = [:]
+     |     ^^^^^^
+    help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
+older-forms.rivet:92:1: warning: `task.spawn` runs a function value, which can't wait, and a stop in it names no Rivet line
+  92 | task.spawn(|| print("now"))
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `spawn { ... }`: its block can wait, ends with `until`, and its stops name their lines
+older-forms.rivet:93:1: warning: `task.delay` runs a function value, which can't wait, and a stop in it names no Rivet line
+  93 | task.delay(1, || print("later"))
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `after(seconds) { ... }`: its block can wait, ends with `until`, and its stops name their lines
+older-forms.rivet:96:16: warning: `WaitForChild` waits for a child by a name nothing checks
+  96 |     let lamp = await workspace.WaitForChild("Lamp", 5)
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
+older-forms.rivet:101:5: warning: a leaderboard made by hand
+  101 |     Folder(Name: "leaderstats", Parent: player) {
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+older-forms.rivet:106:12: warning: a Sound's id written where it plays
+  106 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
+      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
+older-forms.rivet:107:1: warning: a Sound's id written where it plays
+  107 | ding.SoundId = "rbxassetid://9120972445"
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
+older-forms.rivet:110:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  110 |     on UserInputService.InputBegan |input| {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+older-forms.rivet:116:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  116 |     on mouse.Button1Down {
+      |        ^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button

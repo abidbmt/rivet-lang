@@ -1,7 +1,7 @@
 struct World {
     max_id: int = HI_COMPONENT_ID
     speed: number = SPEED * 2
-    label: string = NAME + "!"
+    label: string = "{NAME}!"
 }
 
 let HI_COMPONENT_ID = 256

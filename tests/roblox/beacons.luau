@@ -42,6 +42,9 @@ end
 local heard = {}
 local gui = RealInstance.new("Folder")
 gui.Name = "PlayerGui"
+-- Where the client's input actions go, as they would in ReplicatedStorage.
+local storage = RealInstance.new("Folder")
+storage.Name = "ReplicatedStorage"
 local character_added = {}
 local function client_part(expose_client)
 	local remote = function(name)
@@ -69,7 +72,7 @@ local function client_part(expose_client)
 			if name == "Players" then
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
-				return { WaitForChild = function() return folder end }
+				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
 				return { RenderStepped = { Connect = function() end } }
 			end

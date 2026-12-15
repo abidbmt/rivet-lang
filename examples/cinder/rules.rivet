@@ -35,7 +35,7 @@ pub fn pass_to(near: [Near], gave: string?) -> Pass {
             continue
         }
 
-        if best == nil or n.studs < best!.studs {
+        if n.studs < (best?.studs ?? math.huge) {
             best = n
         }
     }

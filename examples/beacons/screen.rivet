@@ -70,18 +70,18 @@ client fn weapon_text() -> string {
 }
 
 client fn owned_text() -> string {
-    var text = ""
+    let owned: [string] = []
     var key = 1
 
     for weapon in weapons() {
         if Fighter.mine.guns[weapon] != nil {
-            text = text + "{key} {weapon_name(weapon)}   "
+            owned.push("{key} {weapon_name(weapon)}")
         }
 
         key += 1
     }
 
-    text
+    owned.join("   ")
 }
 
 client fn pick_color(side: Side?) -> Color3 {
@@ -150,6 +150,32 @@ client fn board_list(side: Side, x: number) -> Frame {
 
 client fn feed_text(line: Line) -> string {
     "{line.fell.by}  [{line.fell.with}]  {line.fell.who}"
+}
+
+client input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys(.Q, .ButtonL1, touch: "Ability")
+    ability: bool
+
+    @keys(.B, .ButtonY, touch: "Shop")
+    shop: bool
+
+    @keys(.Tab, .ButtonSelect, touch: "Board")
+    board: bool
+
+    @keys(.One, .DPadUp, touch: nil)
+    blaster: bool
+
+    @keys(.Two, .DPadRight, touch: nil)
+    scatter: bool
+
+    @keys(.Three, .DPadDown, touch: nil)
+    lance: bool
+
+    @keys(.Four, .DPadLeft, touch: nil)
+    mortar: bool
 }
 
 client {
@@ -517,33 +543,37 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on mouse.Button1Down {
+    on Controls.fire.Pressed {
         if mine != nil and not shop_open {
             fire(mouse.Hit.Position)
         }
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Controls.ability.Pressed {
+        use_ability()
+    }
 
-        let key = input.KeyCode
+    on Controls.shop.Pressed {
+        shop_open = not shop_open
+    }
 
-        if key == .Q or key == .E {
-            use_ability()
-        } else if key == .B {
-            shop_open = not shop_open
-        } else if key == .Tab {
-            board_open = not board_open
-        } else if key == .One {
-            hold(.Blaster)
-        } else if key == .Two {
-            hold(.Scatter)
-        } else if key == .Three {
-            hold(.Lance)
-        } else if key == .Four {
-            hold(.Mortar)
-        }
+    on Controls.board.Pressed {
+        board_open = not board_open
+    }
+
+    on Controls.blaster.Pressed {
+        hold(.Blaster)
+    }
+
+    on Controls.scatter.Pressed {
+        hold(.Scatter)
+    }
+
+    on Controls.lance.Pressed {
+        hold(.Lance)
+    }
+
+    on Controls.mortar.Pressed {
+        hold(.Mortar)
     }
 }

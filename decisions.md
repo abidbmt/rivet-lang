@@ -3143,3 +3143,37 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            on Casting.cast.Pressed { ... }
   why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
   undo:    easy: docs/style.md
+
+2026-12-15  Rivet warns where code takes the Luau way to a job Rivet has a form for, and names the form
+  before:  on UserInputService.InputBegan |input, typing| {        -- 10 games: controls for a keyboard and mouse alone
+               if typing {
+                   return
+               }
+
+               if input.UserInputType == .MouseButton1 {
+                   build(.Turret, mouse.Hit.Position)
+               } else if input.KeyCode == .R {
+                   build(.Wall, mouse.Hit.Position)
+               }
+           }
+
+           if row.caught > 0 and (top == nil or row.caught > top!.caught) {
+  after:   client input struct Placing {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+               turret: bool
+
+               @keys(.R, .ButtonL2, touch: "Wall")
+               wall: bool
+           }
+
+           on Placing.turret.Pressed {
+               build(.Turret, mouse.Hit.Position)
+           }
+
+           on Placing.wall.Pressed {
+               build(.Wall, mouse.Hit.Position)
+           }
+
+           if row.caught > (top?.caught ?? 0) {
+  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
+  undo:    easy: compiler/src/lints/older.rs
