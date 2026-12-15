@@ -3,7 +3,7 @@ use dungeon.{Dungeon}
 use specials.{ShieldModel}
 use rooms.{point}
 use run.{stage, Stage}
-use zombies.{Walker, walkers, spawn_zombie, stat_of, die}
+use zombies.{Walker, walkers, spawn_zombie, stat_of, die, hurt_zombie}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
@@ -344,4 +344,69 @@ test("a Splitter breaks into babies that give no XP, and a baby comes back whole
     back[1].body.HumanoidRootPart.Anchored = true
     die(back[1])
     expect(walkers.filter(|walker| walker.kind == .SplitterBaby).len() == 0)
+}
+
+-- Every part of a body held still, so a test reads where it is without physics.
+fn hold_still(body: Model) {
+    for thing in body.GetDescendants() {
+        if let part = thing as? BasePart {
+            part.Anchored = true
+        }
+    }
+}
+
+test("a Gravity zombie pulls a player it sees, one zombie to a player") {
+    DUNGEON = Dungeon(campaign: 2, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let at = ana.Character!.HumanoidRootPart.Position
+    let first = spawn_zombie(.Gravity, 1, at + Vector3(0, 0, -30), true)
+    let second = spawn_zombie(.Gravity, 1, at + Vector3(0, 0, 30), true)
+    hold_still(first.body)
+    hold_still(second.body)
+    await task.wait()
+    let hooks = [first, second].filter(|walker| walker.body.FindFirstChild("GravityHook") != nil)
+    expect(hooks.len() == 1)
+    let hook = hooks[1].body.FindFirstChild("GravityHook") as? AlignPosition ?? error("no hook")
+    expect(hook.Attachment0?.Parent == ana.Character!.HumanoidRootPart)
+}
+
+test("a Taser zombie stops and stuns the nearest player, longer with more players") {
+    DUNGEON = Dungeon(campaign: 2, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let taser = spawn_zombie(.Taser, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -10), true)
+    hold_still(taser.body)
+    await task.wait()
+    expect(Pace.of(ana)!.stuns == 1 and ana.Character!.Humanoid.WalkSpeed == 0)
+    expect(taser.body.Humanoid.WalkSpeed == 0)
+    await task.wait(stat_of(taser, .StunDuration)! + 0.1)
+    expect(Pace.of(ana)!.stuns == 0 and ana.Character!.Humanoid.WalkSpeed == 16)
+}
+
+test("a Flamecaster never moves, and burns each player it sees once a second") {
+    DUNGEON = Dungeon(campaign: 3, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caster = spawn_zombie(.Flamecaster, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -30), true)
+    hold_still(caster.body)
+    hurt_zombie(caster, 1, ana)
+    expect(caster.mind == .Rooted)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(1.1)
+    expect(ana.Character!.Humanoid.Health < health)
+}
+
+test("a Meteor zombie hunting a player stops to drop a meteor on them") {
+    DUNGEON = Dungeon(campaign: 3, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let caller = spawn_zombie(.Meteor, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -60), true)
+    hold_still(caller.body)
+    caller.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(stat_of(caller, .MeteorCooldown)! + 0.1)
+    expect(caller.body.Humanoid.WalkSpeed == 0)
+    await task.wait(0.75 + 1.1)
+    expect(ana.Character!.Humanoid.Health < health)
 }

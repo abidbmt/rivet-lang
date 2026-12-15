@@ -1,6 +1,6 @@
 use profile.{Profile}
 use items.{linear_then_log}
-use zombies.{walkers, hurt_zombie, damage_number}
+use zombies.{living, hurt_zombie, damage_number}
 
 -- A powerup a zombie drops now and then, which every player has for a while once one picks it
 -- up: Rage doubles their damage, Tank shields them and hurts zombies around them, Bulletstorm
@@ -33,6 +33,7 @@ pub synced var powerup = Powerup.Nothing
 -- Each player's walk speed, as a share of the usual 16: a gate opening and a powerup add to it.
 pub player struct Pace {
     speed: number = 1
+    stuns: int = 0           -- a stunned player can't move
 }
 
 pub fn quicken(player: Player, by: number, seconds: number) {
@@ -49,7 +50,19 @@ pub fn quicken(player: Player, by: number, seconds: number) {
 pub fn set_speed(player: Player) {
     let pace = Pace.of(player) ?? return
     let humanoid = player.Character?.Humanoid ?? return
-    humanoid.WalkSpeed = 16 * pace.speed
+    humanoid.WalkSpeed = if pace.stuns > 0 { 0 } else { 16 * pace.speed }
+}
+
+-- A player can't move for a while.
+pub fn stun(player: Player, seconds: number) {
+    let pace = Pace.of(player) ?? return
+    pace.stuns += 1
+    set_speed(player)
+
+    after(seconds) {
+        pace.stuns -= 1
+        set_speed(player)
+    }
 }
 
 on Players.spawned |player, _, _| {
@@ -154,7 +167,7 @@ fn tank_pulse() {
         let damage = linear_then_log(20, 350, 15, level)
         tank_ring.all(root.Position)
 
-        for walker in walkers.copy() {
+        for walker in living() {
             if walker.kind == .Boss or walker.body.Humanoid.Health <= 0 {
                 continue
             }

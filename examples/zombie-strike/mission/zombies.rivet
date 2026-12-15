@@ -21,6 +21,7 @@ pub tag struct Zombie: Model {
 
 -- What a zombie is doing: wandering until it sees someone, then after them until it dies.
 pub enum Mind {
+    Rooted -> Dead                                   -- one that never moves, as a Flamecaster
     Wander -> Hunt | Dead
     Hunt(focus: Player) -> Hunt | Wander | Dead
     Dead
@@ -65,6 +66,11 @@ pub fn all_zombies() -> Folder {
 }
 
 pub let walkers: [Walker] = []
+
+-- Every zombie alive now, for files that run before this one.
+pub fn living() -> [Walker] {
+    walkers.copy()
+}
 
 fn stat(kind: ZombieKind, which: Stat) -> number? {
     DUNGEON.info().stat(kind, which, DUNGEON.difficulty)
@@ -119,6 +125,14 @@ pub fn change_speed(walker: Walker, by: number, seconds: number) {
         }
 
         hunt_speed(walker)
+    }
+}
+
+-- A zombie walks at its speed again: its own while hunting, slowly while wandering.
+pub fn restore_speed(walker: Walker) {
+    walker.body.Humanoid.WalkSpeed = match walker.mind {
+        Hunt(_) => speed_of(walker)
+        _ => WANDER_SPEED
     }
 }
 
@@ -346,7 +360,7 @@ fn explode(walker: Walker) {
 }
 
 -- Whether a ray from a zombie toward a player meets them within reach.
-fn sees(from: Vector3, player: Player, reach: number) -> bool {
+pub fn sees(from: Vector3, player: Player, reach: number) -> bool {
     let body = player.Character ?? return false
 
     if body.Humanoid.Health <= 0 {
@@ -415,7 +429,8 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
         }
     }
 
-    let walker = Walker(kind: kind, body: body, level: level, alive: Lifetime(within: body))
+    let rooted = stat(kind, .Speed) == 0
+    let walker = Walker(kind: kind, body: body, level: level, mind: if rooted { .Rooted } else { .Wander }, alive: Lifetime(within: body))
     walkers.push(walker)
 
     -- Its health reaching nothing is its death at once, on the server's
@@ -426,8 +441,11 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
         }
     }
 
-    jump_now_and_then(walker)
-    wander(walker)
+    if not rooted {
+        jump_now_and_then(walker)
+        wander(walker)
+    }
+
     ready(walker)
     walker
 }
