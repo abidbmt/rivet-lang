@@ -30,6 +30,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
 | `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |
 | `list[i] = list[i] + x`, `list[i] += x` | `list[i] += x`, which stops past either end |
+| `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 
 A block's last line is its value, so most functions have no `return`.
