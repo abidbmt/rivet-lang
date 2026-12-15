@@ -38,7 +38,7 @@ local function describe(n: number)
 		size = "small"
 	end
 
-	return size .. "!"
+	return `{size}!`
 end
 
 local function ten()

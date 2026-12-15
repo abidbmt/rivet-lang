@@ -60,7 +60,7 @@ let share = -(coins + 2) * 3 / 4
 let floor = 7 // 2
 let left = 7 % 2
 let cube = 2 ^ 3
-let full = "Ana" + " " + "Bo"
+let full = greeting + label
 let near = coins <= 50 and score != 0 or not yes
 let each = coins // 3
 let price: int = math.round(coins * 1.5)
@@ -663,6 +663,34 @@ on hits.Event |who, at| {
 }
 
 hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
+```
+
+A game's own event is `event fn`, with its values and no body, at the top of a file. Calling it runs every `on` block that hears it, oldest first, before the call returns; `await` waits for its next call and gives its values. A stop in one block ends that block alone, and the call goes on to the next. A block that can wait runs on its own thread, so the call never waits. A block that starts during a call hears the next one. An event never ends, so `on` inside a function says `until` what it lasts.
+
+```rivet
+pub event fn scored(player: Player, points: int)
+
+var points_in_all = 0
+
+on scored |player, points| {
+    print("{player.Name} +{points}")
+}
+
+on scored |_, points| {
+    points_in_all += points
+}
+
+on Players.PlayerAdded |player| {
+    scored(player, 3)
+    let (who, points) = await scored
+    print("{who.Name} scored {points} next")
+}
+
+fn watch(player: Player) {
+    on scored until player |who, points| {
+        print("{who.Name} scored {points} while {player.Name} watched")
+    }
+}
 ```
 
 ### Waiting and lifetimes
@@ -1706,9 +1734,74 @@ coverage: 103 of 163 lines ran
   rules.rivet:64-68     match weapon {
 ```
 
+### Benches
+
+`bench("what it times") { ... }` at the top level of a file is a bench: the game never runs it, `rivet bench` times it off Roblox, and `rivet test` runs it once, as a test, so it never stops working unseen. The lines before its `measure` block run once, to set up; the `measure` block runs as often as the timing takes; the lines after it run once. A bench with no `measure` block times all of it. It sees what a test sees, and `expect` works in it; use what the timed lines give, so the timing is of work the game does.
+
+```rivet
+struct Mote {
+    at: Vector3
+    speed: Vector3
+}
+
+let motes: [Mote] = []
+
+fn drift(dt: number) {
+    for m in motes {
+        m.at += m.speed * dt
+    }
+}
+
+fn highest() -> number {
+    var top = 0.0
+
+    for m in motes {
+        top = math.max(top, m.at.Y)
+    }
+
+    top
+}
+
+bench("a step of 1,000 motes") {
+    for i in 1..1000 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    measure {
+        drift(1 / 60)
+    }
+
+    expect(highest() > 0)
+}
+
+bench("ten motes made") {
+    motes.clear()
+
+    for i in 1..10 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    expect(motes.len() == 10)
+}
+```
+
+`rivet bench` runs each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function Rivet marks `@native`. Each way takes a second, or `--seconds`: the timed lines run in batches long enough for the clock, and the time a run is the middle batch's, `±` half the spread of the middle half. A bench that reaches Roblox runs once in `rivet test`, on the stand-in server, and is not timed.
+
+```text
+$ rivet bench examples/hedge
+carving a maze
+      interpreted   49.6 µs a run   ±0.4%   20,223 runs
+      native        29.6 µs a run   ±0.4%   33,919 runs
+the gardener's way across a maze
+      interpreted   51.5 µs a run   ±0.5%   19,391 runs
+      native        38.3 µs a run   ±0.7%   26,111 runs
+```
+
 ### Warnings
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), and `task.spawn` or `task.delay` (`spawn`, `after`).
 
 ```rivet
 fn struck(target: Model, _power: int) {
@@ -1740,6 +1833,15 @@ main.rivet:487:34: warning: `dt` is never read
 
 $ rivet check examples/arena
 examples/arena: no errors, no warnings
+```
+
+```text
+$ rivet check examples/arena
+main.rivet:465:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  465 |     on mouse.Button1Down {
+      |        ^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+1 warning
 ```
 
 ## Planned

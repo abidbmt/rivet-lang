@@ -31,7 +31,7 @@ grub.goal = slug.goal
 print(describe(grub.goal))
 let mite = Enemy(name: "Mite", goal: grub.goal)
 slug.goal = .Waiting
-print(describe(mite.goal) + ", " + describe(slug.goal))
+print("{describe(mite.goal)}, {describe(slug.goal)}")
 let later = Goal.Stunned(ends: 7)
 mite.goal = later
 print(describe(mite.goal))

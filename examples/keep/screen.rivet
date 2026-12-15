@@ -82,6 +82,17 @@ client fn board_row(line: Line) -> TextLabel {
     )
 }
 
+client input struct Spells {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Bolt")
+    bolt: bool
+
+    @keys(.Q, .ButtonL1, touch: "Nova")
+    nova: bool
+
+    @keys(.B, .ButtonY, touch: "Shop")
+    shop: bool
+}
+
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
@@ -221,19 +232,15 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on mouse.Button1Down {
+    on Spells.bolt.Pressed {
         bolt(mouse.Hit.Position)
     }
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Spells.nova.Pressed {
+        nova()
+    }
 
-        if input.KeyCode == .Q {
-            nova()
-        } else if input.KeyCode == .B {
-            shop_open = not shop_open
-        }
+    on Spells.shop.Pressed {
+        shop_open = not shop_open
     }
 }

@@ -7,7 +7,7 @@ Two rules sit under all of it:
 - **When Rivet has a form for a job, use it,** not the Luau way written in Rivet. A form is checked by the compiler, made fast by it, and read the same in every game.
 - **Say what the code means.** A name that never changes is a `let`. A value that may be missing is `T?`, and the code says what happens when it is. A choice between a few things is an enum.
 
-`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way. Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
+`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
 
 ## Names and layout
 
@@ -360,6 +360,30 @@ task.spawn(|| {
         task.wait(60)
     }
 })
+```
+
+Parts of a game tell each other what happened through the game's own events: `event fn`, with its values and no body, in one file the others `use`. Fire it by calling it, hear it with `on`, for a while with `until`, and wait for the next with `await`. Not a signal library, a `BindableEvent`, or a struct holding a list of functions.
+
+```rivet
+pub event fn delivered(player: Player, crates: int)
+
+on delivered |player, crates| {
+    print("{player.Name} delivered {crates}")
+}
+
+on Players.PlayerAdded |player| {
+    delivered(player, 2)
+}
+```
+
+```rivet,avoid
+let delivered = BindableEvent()
+
+on delivered.Event |who, crates| {
+    print("{who} delivered {crates}")
+}
+
+delivered.Fire(player, 2)
 ```
 
 ## Cleaning up
@@ -793,5 +817,21 @@ test("a finish pays ten coins") {
 test("the top catch is the biggest") {
     let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
     expect(top!.who == "Bo")
+}
+```
+
+A bench sits beside the test of what it times, never a script that reads `os.clock()` before and after a loop. Set up before `measure`, and use what the timed lines give in an `expect`, so the time is of work the game keeps.
+
+```rivet
+bench("the top catch of 1,000") {
+    let catches: [Catch] = []
+
+    for i in 1..1000 {
+        catches.push(Catch(who: "Ana", fish: i % 7))
+    }
+
+    measure {
+        expect(top_catch(catches)!.fish == 6)
+    }
 }
 ```

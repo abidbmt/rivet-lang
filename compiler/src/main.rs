@@ -11,6 +11,9 @@ usage:
   rivet setup                       put rivet, and the luau beside it, on your PATH, and
                                     install the VS Code extension beside it and Rivet's
                                     Studio plugin
+  rivet update                      install the newest build from GitHub: rivet, luau, the
+                                    VS Code extension and the Studio plugin, as `rivet setup` does
+  rivet --version                   the commit this rivet was built from
   rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Rivet's Studio plugin puts each build in the open place
@@ -46,6 +49,11 @@ usage:
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
                                     stand-in must give the same outcome
+  rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]
+                                    time the program's benches off Roblox, each on Luau's
+                                    interpreter and with native code, as a Roblox server
+                                    runs @native functions: <n> seconds each way, 1 unless
+                                    given. `rivet test` runs each bench once
   rivet standin <file.luau>         run Luau on Rivet's stand-in server, as a Luau execution
                                     task runs on a real one
   rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
@@ -114,6 +122,11 @@ fn command() -> ExitCode {
             _ => Err(USAGE.to_string()),
         },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
+        ["update"] => rivet::update::update().map(|r| print!("{r}")),
+        ["--version"] | ["version"] => {
+            print!("{}", rivet::update::version());
+            Ok(())
+        }
         ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
         ["dev"] => dev(Path::new("."), level),
         ["dev", dir] => dev(Path::new(dir), level),
@@ -127,6 +140,11 @@ fn command() -> ExitCode {
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
+        ["bench", path] => return bench(Path::new(path), level, 1.0),
+        ["bench", path, "--seconds", n] => match n.parse::<f64>() {
+            Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
+            _ => Err(USAGE.to_string()),
+        },
         ["test", path] => return test(Path::new(path), level, false, false),
         ["test", path, "--coverage"] | ["test", "--coverage", path] => {
             return test(Path::new(path), level, true, false);
@@ -567,6 +585,65 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
         }
         Ok(outcomes.iter().all(|o| o.passed))
+    });
+    match out {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
+    let file = if path.is_dir() {
+        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
+    } else {
+        read(path)
+    };
+    let out = file.and_then(|f| {
+        let plan = rivet::plan_tests(&f, level, false)
+            .map_err(|d| rivet::diag::render_all(&d, &f))?
+            .filter(|p| !p.program.benches.is_empty())
+            .ok_or_else(|| {
+                format!(
+                    "{} has no benches: write one as `bench(\"what it times\") {{ ... }}`",
+                    path.display()
+                )
+            })?;
+        eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        let p = &plan.program;
+        let mut off = Vec::new();
+        let mut timings = Vec::new();
+        for &b in &p.benches {
+            let name = p.fns[b as usize].test.clone().unwrap();
+            match plan.reach.roblox.iter().find(|(g, _)| *g == b) {
+                Some((_, why)) => timings.push(rivet::tests::Timing {
+                    name,
+                    ways: Vec::new(),
+                    detail: format!("not timed: it reaches Roblox, {why}"),
+                    passed: true,
+                }),
+                None => off.push(name),
+            }
+        }
+        if let Some(module) = &plan.off
+            && !off.is_empty()
+        {
+            timings.extend(rivet::tests::bench(module, &luau_binary(), &off, budget)?);
+            // In the order they are written.
+            timings.sort_by_key(|t| {
+                p.benches
+                    .iter()
+                    .position(|&b| p.fns[b as usize].test.as_deref() == Some(&t.name))
+            });
+        }
+        print!("{}", rivet::tests::bench_report(&timings));
+        Ok(timings.iter().all(|t| t.passed))
     });
     match out {
         Ok(true) => ExitCode::SUCCESS,
