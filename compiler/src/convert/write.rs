@@ -1970,6 +1970,9 @@ impl<'g, 'a> Writer<'g, 'a> {
                 if let Some(n) = self.lifetime_local(stmts, i) {
                     return n;
                 }
+                if let Some(n) = self.instance_tree(stmts, i) {
+                    return n;
+                }
                 if let Some(n) = self.instance_new(stmts, i) {
                     return n;
                 }
@@ -2664,7 +2667,9 @@ impl<'g, 'a> Writer<'g, 'a> {
             if mentions(&values[0], name) {
                 break;
             }
-            // Comments between stay before the call.
+            // Comments between stay before the call, with no blank line
+            // where a line set a property.
+            self.last = self.last.max(stmts[j - 1].end_line);
             self.comments_before(stmts[j].line);
             let pt = api.member(k, prop).map(|(_, m)| m.clone());
             let target = match pt {
@@ -2748,6 +2753,280 @@ impl<'g, 'a> Writer<'g, 'a> {
             self.line(")");
         }
         Some(j - i)
+    }
+
+    /// `local x = Instance.new("C")`, its properties set, its children put
+    /// in it, then `x.Parent = p`: a tree built by hand, written as one
+    /// tree, `C(..., Parent: p) { ... }`, its children in its block.
+    fn instance_tree(&mut self, stmts: &[Stmt], i: usize) -> Option<usize> {
+        let tree = self.tree_at(stmts, i, None)?;
+        if !tree.items.iter().any(|it| matches!(it, Item::Child(_))) {
+            return None;
+        }
+        // Rivet gives the parent after the children, as the Luau does,
+        // so it may read anything but the tree's own names.
+        let (_, parent) = tree.put?;
+        let mut names = Vec::new();
+        tree.names(stmts, &mut names);
+        if names.iter().any(|n| mentions(parent, n)) {
+            return None;
+        }
+        let gone: HashSet<u32> = tree.gone.iter().copied().collect();
+        self.write_tree(stmts, &tree, &gone, true);
+        Some(tree.end - i)
+    }
+
+    /// The Instance made at `stmts[i]` and what is put in it after, when
+    /// every line until it is put in its parent builds it. `into` is the
+    /// local of the Instance it goes in, for a child; a child is made with
+    /// that parent, `Instance.new("C", p)`, or with none and put in it last.
+    fn tree_at<'s>(&self, stmts: &'s [Stmt], i: usize, into: Option<usize>) -> Option<Tree<'s>> {
+        let api = roblox::api();
+        let is_into = |e: &Expr| into.is_some_and(|p| self.is_local(e, p));
+        let (names, values) = match &stmts[i].kind {
+            StmtKind::Local { names, values, .. } => (names, values),
+            // `Instance.new("C", p).Prop = v`, a child set once.
+            StmtKind::Assign { targets, values } if targets.len() == 1 && values.len() == 1 => {
+                let ExprKind::Field(made, prop) = &targets[0].kind else {
+                    return None;
+                };
+                let (class, Some(p)) = instance_class(made)? else {
+                    return None;
+                };
+                let k = api.class(&class)?;
+                if !is_into(p) || !matches!(api.member(k, prop), Some((_, Member::Prop { .. }))) {
+                    return None;
+                }
+                return Some(Tree {
+                    class,
+                    var: None,
+                    at: i,
+                    props: vec![(i, prop.as_str(), &values[0])],
+                    items: Vec::new(),
+                    put: None,
+                    gone: vec![p.id],
+                    end: i + 1,
+                });
+            }
+            // `Instance.new("C", p)` alone.
+            StmtKind::Call(e) => {
+                let (class, Some(p)) = instance_class(e)? else {
+                    return None;
+                };
+                api.class(&class)?;
+                if !is_into(p) {
+                    return None;
+                }
+                return Some(Tree {
+                    class,
+                    var: None,
+                    at: i,
+                    props: Vec::new(),
+                    items: Vec::new(),
+                    put: None,
+                    gone: vec![p.id],
+                    end: i + 1,
+                });
+            }
+            _ => return None,
+        };
+        if names.len() != 1 || values.len() != 1 {
+            return None;
+        }
+        let (class, made_in) = instance_class(&values[0])?;
+        let k = api.class(&class)?;
+        let v = *self.g.t.binding_var.get(&names[0].id)?;
+        if self.g.t.vars[v].sets > 0 || self.g.remote_var(v).is_some() {
+            return None;
+        }
+        let mut gone = Vec::new();
+        match (into, made_in) {
+            (None, None) | (Some(_), None) => {}
+            (Some(_), Some(p)) if is_into(p) => gone.push(p.id),
+            _ => return None,
+        }
+        let name = names[0].name.as_str();
+        let mut props = Vec::new();
+        let mut items = Vec::new();
+        let mut put = None;
+        let mut j = i + 1;
+        while let Some(st) = stmts.get(j) {
+            if let StmtKind::Assign { targets, values } = &st.kind
+                && targets.len() == 1
+                && values.len() == 1
+                && let ExprKind::Field(obj, prop) = &targets[0].kind
+                && self.is_local(obj, v)
+            {
+                let value = &values[0];
+                if prop == "Parent" {
+                    // Put in its parent: the tree's last line.
+                    if made_in.is_none() && (into.is_none() || is_into(value)) {
+                        gone.push(obj.id);
+                        if into.is_some() {
+                            gone.push(value.id);
+                        }
+                        put = Some((j, value));
+                        j += 1;
+                    }
+                    break;
+                }
+                if !matches!(api.member(k, prop), Some((_, Member::Prop { .. }))) {
+                    break;
+                }
+                // Set before its first child, it is set as it is made;
+                // after, a line of its block.
+                if items.is_empty() && !mentions(value, name) {
+                    gone.push(obj.id);
+                    props.push((j, prop.as_str(), value));
+                } else {
+                    items.push(Item::Own(j));
+                }
+                j += 1;
+                continue;
+            }
+            let Some(child) = self.tree_at(stmts, j, Some(v)) else {
+                break;
+            };
+            j = child.end;
+            gone.extend(child.gone.iter().copied());
+            items.push(Item::Child(child));
+        }
+        if made_in.is_none() && put.is_none() {
+            return None;
+        }
+        Some(Tree {
+            class,
+            var: Some(v),
+            at: i,
+            props,
+            items,
+            put,
+            gone,
+            end: j,
+        })
+    }
+
+    /// Whether `e` is the local `v`, by name.
+    fn is_local(&self, e: &Expr, v: usize) -> bool {
+        matches!(e.kind, ExprKind::Name(_))
+            && self
+                .g
+                .t
+                .expr_var
+                .get(&e.id)
+                .is_some_and(|&x| root_var(self.g.t, x) == v)
+    }
+
+    /// Writes a tree: the Instance, then its block, whose lines are its
+    /// children and the lines that set its own properties after them.
+    /// `gone` are the reads of its locals that building it by hand took.
+    fn write_tree(&mut self, stmts: &[Stmt], tree: &Tree, gone: &HashSet<u32>, root: bool) {
+        let api = roblox::api();
+        let k = api.class(&tree.class).expect("a tree's class is Roblox's");
+        let mut props: Vec<(String, String)> = Vec::new();
+        for &(at, prop, value) in &tree.props {
+            // Comments between stay before the call, with no blank line
+            // where a line set a property.
+            if at != tree.at {
+                self.last = self.last.max(stmts[at - 1].end_line);
+                self.comments_before(stmts[at].line);
+            }
+            let target = match api.member(k, prop) {
+                Some((_, Member::Prop { ty, .. })) => infer::api_ty(ty),
+                _ => Ty::Dyn,
+            };
+            let text = self.value_into(value, &target);
+            props.push((prop.to_string(), text));
+        }
+        // A comment after the last of them too.
+        if let Some(&(at, _, _)) = tree.props.last()
+            && at != tree.at
+        {
+            self.last = self.last.max(stmts[at].line - 1);
+            self.comments_before(stmts[at].end_line + 1);
+        }
+        // Only the tree's root is given its parent; a child goes in the
+        // Instance whose block it is in.
+        if root && let Some((_, p)) = tree.put {
+            let text = self.value_expr(p);
+            props.push(("Parent".into(), text));
+        }
+        let head = match tree.var {
+            Some(v)
+                if self
+                    .g
+                    .t
+                    .expr_var
+                    .iter()
+                    .any(|(id, x)| root_var(self.g.t, *x) == v && !gone.contains(id)) =>
+            {
+                let ty = self.node_ty(self.g.t.vars[v].node);
+                let typed = match ty.strip() {
+                    Ty::Class(c) if c != k => format!(": {}", self.g.ty_text(&ty)),
+                    _ if ty.is_opt() => format!(": {}", self.g.ty_text(&ty)),
+                    _ => String::new(),
+                };
+                let side = if self.client_unit
+                    && self.indent == 0
+                    && self.g.units[self.unit].kind == UnitKind::Module
+                {
+                    "client "
+                } else {
+                    ""
+                };
+                format!("{side}let {}{typed} = ", self.g.var_name(v))
+            }
+            _ => String::new(),
+        };
+        let tail = if tree.items.is_empty() { "" } else { " {" };
+        let class = &tree.class;
+        if props.is_empty() {
+            self.line(&format!("{head}{class}(){tail}"));
+        } else if props.len() <= 2
+            && props
+                .iter()
+                .map(|(a, b)| a.len() + b.len() + 2)
+                .sum::<usize>()
+                < 60
+        {
+            let ps: Vec<String> = props.iter().map(|(p, v)| format!("{p}: {v}")).collect();
+            self.line(&format!("{head}{class}({}){tail}", ps.join(", ")));
+        } else {
+            self.line(&format!("{head}{class}("));
+            self.indent += 1;
+            for (p, v) in &props {
+                self.line(&format!("{p}: {v},"));
+            }
+            self.indent -= 1;
+            self.line(&format!("){tail}"));
+        }
+        if tree.items.is_empty() {
+            return;
+        }
+        self.indent += 1;
+        for item in &tree.items {
+            let (first, last) = match item {
+                Item::Own(j) => (&stmts[*j], &stmts[*j]),
+                Item::Child(c) => (&stmts[c.at], &stmts[c.end - 1]),
+            };
+            self.comments_before(first.line);
+            self.gap(first.line);
+            match item {
+                Item::Own(j) => {
+                    self.stmt(stmts, *j, false);
+                }
+                Item::Child(c) => self.write_tree(stmts, c, gone, false),
+            }
+            if first.line == last.end_line {
+                self.trailing(first.line);
+            }
+            self.last = self.last.max(last.end_line);
+        }
+        if let Some((j, _)) = tree.put {
+            self.comments_before(stmts[j].line);
+        }
+        self.indent -= 1;
+        self.line("}");
     }
 
     // ---- Functions.
@@ -5490,11 +5769,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                 {
                     self.value_expr(&args[0])
                 } else {
+                    // Roblox prints several values with a space between
+                    // (`print("in:", "Dummy", 3)` on Roblox through Open Cloud,
+                    // 2026-12-15: `in: Dummy 3`).
                     let vs: Vec<String> = args
                         .iter()
                         .map(|a| format!("{{{}}}", self.interp_value(a)))
                         .collect();
-                    format!("\"{}\"", vs.join("\\t"))
+                    format!("\"{}\"", vs.join(" "))
                 };
                 R::new(format!("{g}({text})"), L_POSTFIX)
             }
@@ -5893,6 +6175,49 @@ fn flatten_concat<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
             flatten_concat(b, out);
         }
         _ => out.push(e),
+    }
+}
+
+/// An Instance built by hand in the Luau, read as one tree: made, its
+/// properties set, its children put in it, then it put in its parent.
+struct Tree<'s> {
+    class: String,
+    /// Its local, when it has one.
+    var: Option<usize>,
+    /// The statement that makes it.
+    at: usize,
+    /// Each property set as it is made: the statement, the property and
+    /// its value.
+    props: Vec<(usize, &'s str, &'s Expr)>,
+    /// Its block's lines, in order.
+    items: Vec<Item<'s>>,
+    /// The statement that puts it in its parent, and the parent: the
+    /// root's, and a child's made with no parent.
+    put: Option<(usize, &'s Expr)>,
+    /// The reads of the tree's locals that building it by hand took: a
+    /// property set, a child's parent. None of them is written.
+    gone: Vec<u32>,
+    /// One past its last statement.
+    end: usize,
+}
+
+enum Item<'s> {
+    Child(Tree<'s>),
+    /// `x.Prop = v`, set after a child is put in it.
+    Own(usize),
+}
+
+impl Tree<'_> {
+    /// The Luau names of the tree's locals.
+    fn names(&self, stmts: &[Stmt], out: &mut Vec<String>) {
+        if let StmtKind::Local { names, .. } = &stmts[self.at].kind {
+            out.extend(names.iter().map(|b| b.name.clone()));
+        }
+        for item in &self.items {
+            if let Item::Child(c) = item {
+                c.names(stmts, out);
+            }
+        }
     }
 }
 

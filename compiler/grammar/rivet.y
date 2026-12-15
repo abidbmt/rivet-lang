@@ -137,10 +137,12 @@ decl_fn: fn_decl | mods fn_decl ;
 enum_decl: ENUM NAME generics_opt supers_opt LBRACE cases_opt RBRACE ;
 cases_opt: %empty | cases | cases sep ;
 cases: case | cases sep case ;
-case: NAME
-    | NAME LPAREN case_fields RPAREN
+case: case_head
+    | case_head ARROW goes
     | method
     ;
+case_head: NAME | NAME LPAREN case_fields RPAREN ;
+goes: NAME | goes PIPE NAME ;
 case_fields: case_field | case_fields COMMA case_field ;
 case_field: NAME COLON type | type ;
 

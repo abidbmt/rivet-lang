@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1848 286 1856 0 1858 8 1859 13 1860 8 1863 17 1864 8 1867 21 1871 26 1872 27 1873 26 1875 31 1876 32 1877 33 1878 34 1879 35 1881 37 1882 38 1883 40 1895 43 1898 44 1899 45 1902 48 1903 49 1905 50 1906 51 1907 52 1908 53 1910 55 1911 56 1913 58 1919 62 1920 63 1921 64 1925 68 1926 64 1928 72 1929 73 1931 75 1932 76 1933 77 1935 79 1936 80 1949 83 1950 84 1956 90 1957 84 1959 94 1960 95 1961 94 1963 98 1964 99 1970 98 1972 103 1973 104 1975 106 1976 107 1977 108 1983 109 1987 113 1988 109 1990 118 1991 119 1992 120 1998 122 1999 123 2005 125 2008 126 2009 128 2013 129 2016 130 2018 132 2023 137 2026 140 2027 137 2029 144 2030 145 2031 144 2033 148 2034 149 2035 148 2037 160 2038 161 2039 162 2040 163 2042 165 2043 166 2044 167 2046 169 2047 170 2049 172 2050 173 2051 174 2056 179 2057 174 2059 259 2060 260 2061 261 2062 262 2063 263 2064 264 2065 265 2066 266 2067 267 2069 286 2079 287 2092 293 2093 294 2099 296 2100 297 2101 298 2104 301 2107 303 2108 304 2111 307 2112 304 2114 310 2115 311 2121 313 2124 314 2127 317 2129 318 2132 319 2133 320 2135 322 2138 323 2142 327 2143 328 2147 335 2149 338 2150 339 2151 340 2152 342 2156 343 2158 344 2159 345 2160 346 2161 347 2162 348 2163 349 2164 343 2167 352 2169 353 2170 354 2171 355 2172 356 2173 352 2177 342 2179 360 2180 361 2181 362 2182 363 2183 364 2185 366 2186 367 2191 372 2193 374 2194 375 2197 378 2198 375 2200 381 2201 382 2203 383 2204 384 2205 385 2206 386 2207 387 2208 388 2209 389 2210 382 2213 394 2214 395 2216 397 2218 398 2219 399 2220 400 2221 401 2222 402 2223 403 2224 404 2225 405 2226 397 2228 408 2229 409 2230 410 2231 411 2232 412 2233 413 2234 414 2235 415 2236 416 2237 417 2239 419 2240 420 2249 408 2251 423 2252 424 2256 429 2257 430 2258 431 2259 432 2260 433 2261 434 2262 435 2263 436 2264 437 2265 438 2267 440 2268 441 2277 430 2278 444 2280 446 2281 447 2282 448 2285 451 2286 452 2288 454 2289 455 2290 456 2295 499 2296 500 2297 501 2298 502 2304 504 2308 513 2309 514 2311 516 2315 517 2322 518 2325 519 2329 523 2331 516 2335 526 2336 516 2338 531 2339 532 2341 534 2342 535 2348 537 2349 538 2353 542 2358 543 2359 542 2361 546 2362 547 2368 548 2369 547 2371 562 2372 563 2373 564 2375 566 2376 567 2377 568 2379 569 2384 570 2385 571 2386 572 2387 573 2389 575 2390 576 2398 578 2404 579 2406 580 2407 581 2408 582 2409 583 2410 584 2411 585 2412 586 2413 579 2417 578 2420 566 2422 591 2423 592 2424 593 2426 600 2427 601 2428 602 2431 605 2432 606 2434 608 2435 609 2436 610 2437 611 2440 614 2446 620 2447 621 2460 622 2461 623 2462 622 2464 627 2465 628 2466 629 2468 631 2469 632 2475 633 2481 634 2483 636 2484 637 2485 638 2489 642 2490 638 2492 645 2493 646 2494 647 2500 648 2506 650 2509 651 2510 652 2512 653 2517 719 2518 720 2519 0", {"rules.rivet", 0, "look.rivet", 258, "rivet/note.rivet", 267, "keeper.rivet", 281, "garden.rivet", 329, "rivet/hits.rivet", 488, "gardener.rivet", 549, "screen.rivet", 656, "main.rivet", 714}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1965 286 1973 0 1975 8 1976 13 1977 8 1980 17 1981 8 1984 21 1988 26 1989 27 1990 26 1992 31 1993 32 1994 33 1995 34 1996 35 1998 37 1999 38 2000 40 2012 43 2015 44 2016 45 2019 48 2020 49 2022 50 2023 51 2024 52 2025 53 2027 55 2028 56 2030 58 2036 62 2037 63 2038 64 2042 68 2043 64 2045 72 2046 73 2048 75 2049 76 2050 77 2052 79 2053 80 2066 83 2067 84 2073 90 2074 84 2076 94 2077 95 2078 94 2080 98 2081 99 2087 98 2089 103 2090 104 2092 106 2093 107 2094 108 2100 109 2104 113 2105 109 2107 118 2108 119 2109 120 2115 122 2116 123 2122 125 2125 126 2126 128 2130 129 2133 130 2135 132 2140 137 2143 140 2144 137 2146 144 2147 145 2148 144 2150 148 2151 149 2152 148 2154 160 2155 161 2156 162 2157 163 2159 165 2160 166 2161 167 2163 169 2164 170 2166 172 2167 173 2168 174 2173 179 2174 174 2176 259 2177 260 2178 261 2179 262 2180 263 2181 264 2182 265 2183 266 2184 267 2186 286 2196 287 2209 293 2210 294 2216 296 2217 297 2218 298 2221 301 2224 303 2225 304 2228 307 2229 304 2231 310 2232 311 2238 313 2241 314 2244 317 2246 318 2249 319 2250 320 2252 322 2255 323 2259 327 2260 328 2264 335 2266 338 2267 339 2268 340 2269 342 2273 343 2275 344 2276 345 2277 346 2278 347 2279 348 2280 349 2281 343 2284 352 2286 353 2287 354 2288 355 2289 356 2290 352 2294 342 2296 360 2297 361 2298 362 2299 363 2300 364 2302 366 2303 367 2308 372 2310 374 2311 375 2314 378 2315 375 2317 381 2318 382 2320 383 2321 384 2322 385 2323 386 2324 387 2325 388 2326 389 2327 382 2330 394 2331 395 2333 397 2335 398 2336 399 2337 400 2338 401 2339 402 2340 403 2341 404 2342 405 2343 397 2345 408 2346 409 2347 410 2348 411 2349 412 2350 413 2351 414 2352 415 2353 416 2354 417 2356 419 2357 420 2366 408 2368 423 2369 424 2373 429 2374 430 2375 431 2376 432 2377 433 2378 434 2379 435 2380 436 2381 437 2382 438 2384 440 2385 441 2394 430 2395 444 2397 446 2398 447 2399 448 2402 451 2403 452 2405 454 2406 455 2407 456 2412 498 2414 502 2415 503 2416 504 2422 506 2426 515 2427 516 2429 518 2433 519 2440 520 2443 521 2447 525 2449 518 2453 528 2454 518 2456 533 2457 534 2458 535 2460 537 2461 538 2467 539 2469 541 2470 542 2471 543 2475 547 2480 548 2481 547 2483 562 2484 563 2485 564 2487 566 2488 567 2489 568 2491 569 2496 570 2497 571 2498 572 2499 573 2501 575 2502 576 2510 578 2516 579 2518 580 2519 581 2520 582 2521 583 2522 584 2523 585 2524 586 2525 579 2529 578 2532 566 2534 591 2535 592 2536 593 2538 600 2539 601 2540 602 2543 605 2544 606 2546 608 2547 609 2548 610 2549 611 2552 614 2558 620 2559 621 2572 622 2573 623 2574 622 2576 627 2577 628 2578 629 2580 631 2581 632 2587 633 2593 634 2595 636 2596 637 2597 638 2601 642 2602 638 2604 645 2605 646 2606 647 2612 648 2618 650 2621 651 2622 652 2624 653 2629 719 2630 720 2631 0", {"rules.rivet", 0, "look.rivet", 258, "rivet/note.rivet", 267, "keeper.rivet", 281, "garden.rivet", 329, "rivet/hits.rivet", 488, "gardener.rivet", 549, "screen.rivet", 656, "main.rivet", 714}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -537,19 +537,22 @@ end
 local rivet_zone_players = game:GetService("Players")
 local rivet_zones = {}
 local rivet_zone_beat = nil
+local rivet_zone_time = 0
+local rivet_zone_last = {}
+local rivet_zone_spare = {}
 
-local function rivet_body(player: any): (CFrame?, vector, number)
+local function rivet_body(player: any): (CFrame?, vector, number, BasePart?)
 	local body = player.Character
 
 	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
-		return nil, vector.zero, 0
+		return nil, vector.zero, 0, nil
 	end
 
 	local root = body:FindFirstChild("HumanoidRootPart")
 	local humanoid = body:FindFirstChildOfClass("Humanoid")
 
 	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
-		return nil, vector.zero, 0
+		return nil, vector.zero, 0, nil
 	end
 
 	local size: vector = root.Size
@@ -562,7 +565,7 @@ local function rivet_body(player: any): (CFrame?, vector, number)
 	local down = size.y / 2 + legs + 0.5
 	local up = size.y / 2 + 1.5
 	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
-	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half), root
 end
 
 local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
@@ -597,15 +600,48 @@ local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boo
 	return true
 end
 
-local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
-	local pcf = part.CFrame
-	local phalf: vector = part.Size / 2
-
-	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
-		return false
-	end
-
-	return rivet_overlaps(pcf, phalf, cf, half)
+local function rivet_sweeps(a: CFrame, ha: vector, b: CFrame, hb: vector, d: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local c = b.Position - d / 2 - a.Position
+	local t0, t1, t2 = vector.dot(c, a0), vector.dot(c, a1), vector.dot(c, a2)
+	local u0, u1, u2 = vector.dot(d, a0) / 2, vector.dot(d, a1) / 2, vector.dot(d, a2) / 2
+	local v0, v1, v2 = vector.dot(d, b0) / 2, vector.dot(d, b1) / 2, vector.dot(d, b2) / 2
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 + math.abs(u0) then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 + math.abs(u1) then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 + math.abs(u2) then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 + math.abs(v0) then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 + math.abs(v1) then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 + math.abs(v2) then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 + math.abs(u2 * r10 - u1 * r20) then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 + math.abs(u2 * r11 - u1 * r21) then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 + math.abs(u2 * r12 - u1 * r22) then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 + math.abs(u0 * r20 - u2 * r00) then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 + math.abs(u0 * r21 - u2 * r01) then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 + math.abs(u0 * r22 - u2 * r02) then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 + math.abs(u1 * r00 - u0 * r10) then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 + math.abs(u1 * r01 - u0 * r11) then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 + math.abs(u1 * r02 - u0 * r12) then return false end
+	local n = (math.abs(u0) + math.abs(u1) + math.abs(u2)) * e
+	if math.abs(u1 * t2 - u2 * t1) > x1 * math.abs(u2) + x2 * math.abs(u1) + y0 * math.abs(u1 * r20 - u2 * r10) + y1 * math.abs(u1 * r21 - u2 * r11) + y2 * math.abs(u1 * r22 - u2 * r12) + n then return false end
+	if math.abs(u2 * t0 - u0 * t2) > x0 * math.abs(u2) + x2 * math.abs(u0) + y0 * math.abs(u2 * r00 - u0 * r20) + y1 * math.abs(u2 * r01 - u0 * r21) + y2 * math.abs(u2 * r02 - u0 * r22) + n then return false end
+	if math.abs(u0 * t1 - u1 * t0) > x0 * math.abs(u1) + x1 * math.abs(u0) + y0 * math.abs(u0 * r10 - u1 * r00) + y1 * math.abs(u0 * r11 - u1 * r01) + y2 * math.abs(u0 * r12 - u1 * r02) + n then return false end
+	local w00, w10, w20 = v1 * r02 - v2 * r01, v1 * r12 - v2 * r11, v1 * r22 - v2 * r21
+	local w01, w11, w21 = v2 * r00 - v0 * r02, v2 * r10 - v0 * r12, v2 * r20 - v0 * r22
+	local w02, w12, w22 = v0 * r01 - v1 * r00, v0 * r11 - v1 * r10, v0 * r21 - v1 * r20
+	if math.abs(t0 * w00 + t1 * w10 + t2 * w20) > x0 * math.abs(w00) + x1 * math.abs(w10) + x2 * math.abs(w20) + y1 * math.abs(v2) + y2 * math.abs(v1) + n then return false end
+	if math.abs(t0 * w01 + t1 * w11 + t2 * w21) > x0 * math.abs(w01) + x1 * math.abs(w11) + x2 * math.abs(w21) + y0 * math.abs(v2) + y2 * math.abs(v0) + n then return false end
+	if math.abs(t0 * w02 + t1 * w12 + t2 * w22) > x0 * math.abs(w02) + x1 * math.abs(w12) + x2 * math.abs(w22) + y0 * math.abs(v1) + y1 * math.abs(v0) + n then return false end
+	return true
 end
 
 local function rivet_inside(part: BasePart): { Player }
@@ -615,10 +651,14 @@ local function rivet_inside(part: BasePart): { Player }
 		return out
 	end
 
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+	local pat, preach = pcf.Position, vector.magnitude(phalf)
+
 	for _, player in rivet_zone_players:GetPlayers() do
 		local cf, half, reach = rivet_body(player)
 
-		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+		if cf ~= nil and vector.magnitude(pat - cf.Position) <= reach + preach and rivet_overlaps(pcf, phalf, cf, half) then
 			table.insert(out, player)
 		end
 	end
@@ -626,30 +666,85 @@ local function rivet_inside(part: BasePart): { Player }
 	return out
 end
 
-local function rivet_zone_step()
+local function rivet_zone_step(dt: number)
+	rivet_zone_time += dt
+	local time = rivet_zone_time
+	local last = rivet_zone_last
+	local seen = rivet_zone_spare
 	local bodies = {}
 
 	for _, player in rivet_zone_players:GetPlayers() do
-		local cf, half, reach = rivet_body(player)
+		local cf, half, reach, root = rivet_body(player)
 
 		if cf ~= nil then
-			table.insert(bodies, { player, cf, half, reach })
+			local at = cf.Position
+			local was = last[root]
+			local moved = nil
+
+			if was == nil then
+				was = { at = at, since = time, speed = 0 }
+			elseif at ~= was.at then
+				local d = at - was.at
+				local far = vector.magnitude(d)
+				local speed = 0
+
+				if far > math.min(half.x, half.y, half.z) then
+					speed = vector.magnitude((root :: BasePart).AssemblyLinearVelocity)
+
+					if far <= math.max(speed, was.speed) * (time - was.since) * 1.5 then
+						moved = d
+					end
+				end
+
+				was.at = at
+				was.since = time
+				was.speed = speed
+			end
+
+			seen[root] = was
+			table.insert(bodies, { player, cf, half, reach, moved })
 		end
 	end
 
+	rivet_zone_last = seen
+	rivet_zone_spare = last
+	table.clear(last)
+
 	for part, zone in rivet_zones do
 		local now = {}
+		local crossed = nil
 
 		if part:IsDescendantOf(workspace) then
+			local pcf = part.CFrame
+			local phalf: vector = part.Size / 2
+			local pat, preach = pcf.Position, vector.magnitude(phalf)
+
 			for _, b in bodies do
-				if rivet_holds(part, b[2], b[3], b[4]) then
+				local cf, d = b[2], b[5]
+
+				if vector.magnitude(pat - cf.Position) <= b[4] + preach and rivet_overlaps(pcf, phalf, cf, b[3]) then
 					now[b[1]] = true
+				elseif d ~= nil and vector.magnitude(pat - cf.Position + d / 2) <= b[4] + preach + vector.magnitude(d) / 2 and rivet_sweeps(pcf, phalf, cf, b[3], d) then
+					crossed = crossed or {}
+					crossed[b[1]] = true
 				end
 			end
 		end
 
 		for _, h in table.clone(zone.heard) do
 			if h.live then
+				if crossed ~= nil then
+					for _, b in bodies do
+						local player = b[1]
+
+						if crossed[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+							local stay = rivet_life(part)
+							task.spawn(h.f, player, stay)
+							rivet_life_end(stay)
+						end
+					end
+				end
+
 				for player, stay in h.inside do
 					if not now[player] then
 						h.inside[player] = nil
@@ -699,6 +794,7 @@ local function rivet_zone_drop(part: BasePart, h: any)
 			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
 				rivet_zone_beat:Disconnect()
 				rivet_zone_beat = nil
+				table.clear(rivet_zone_last)
 			end
 		end
 	end
@@ -1034,6 +1130,27 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+
+local function rivet_is_Character(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("Model") then
+		return nil, nil, nil
+	end
+
+	local c1 = x:FindFirstChild("Humanoid")
+
+	if c1 == nil or not c1:IsA("Humanoid") then
+		return nil, nil, nil
+	end
+
+	local c2 = x:FindFirstChild("HumanoidRootPart")
+
+	if c2 == nil or not c2:IsA("BasePart") then
+		return nil, nil, nil
+	end
+
+	return x, c1, c2
+end
+
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
@@ -1853,7 +1970,7 @@ end, {
 }, rivet_dirty)
 
 Keeper.remote = rivet_mirror_remote("Keeper")
-local hedge, fountain, firefly, player_of, distance, hunted, catch_near
+local hedge, fountain, firefly, player_of, hunted, catch_near
 
 @native local function Cell_add(self: {any}, way: {any})
 	return rivet_make_Cell(self.x + way.x, self.y + way.y)
@@ -2292,8 +2409,9 @@ end
 	end, true))
 end
 
+local params: RaycastParams = RaycastParams.new()
+
 local function ray(from: vector, to: vector, except: {any})
-	local params: RaycastParams = RaycastParams.new()
 	params.ExcludeInstances = except
 	local found: RaycastResult = workspace:Raycast(from, to - from, params)
 
@@ -2337,35 +2455,29 @@ end
 
 @native local function players_near(at: vector, reach: number, except: {any})
 	local near: {any} = {}
+	local away: {any} = {}
 
 	for _, player in rivet_playing() do
-		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+		local body, _24, _25 = rivet_is_Character(player.Character, false)
 
 		if body == nil then
 			continue
 		end
 
-		if rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) <= reach and not (table.find(except, player) ~= nil) then
+		local distance: number = vector.magnitude(_25.Position - at)
+
+		if distance <= reach and _24.Health > 0 and not (table.find(except, player) ~= nil) then
 			table.insert(near, player)
+			away[player] = distance
 		end
 	end
 
-	local function _24(a, b)
-		return distance(a, at) < distance(b, at)
+	local function _26(a, b)
+		return (away[a] or error("`away[a]` is nil")) < (away[b] or error("`away[b]` is nil"))
 	end
 
-	rivet_sort(near, _24)
+	rivet_sort(near, _26)
 	return near
-end
-
-function distance(player, at: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if body == nil then
-		return math.huge
-	end
-
-	return vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at)
 end
 
 local function start_gardener(open: {any}, garden)
@@ -2376,11 +2488,11 @@ local function start_gardener(open: {any}, garden)
 	body.Name = "Gardener"
 	body.Size = Vector3.new(3, 7, 3)
 
-	local function _25()
+	local function _27()
 		body.CFrame = CFrame.new(spot_of(at, 3.5))
 	end
 
-	rivet_follow(body, _25, at_shows)
+	rivet_follow(body, _27, at_shows)
 	body.Color = PANEL
 	body.Material = Enum.Material.Fabric
 	body.Anchored = true
@@ -2388,11 +2500,11 @@ local function start_gardener(open: {any}, garden)
 
 	do
 		do
-			local _26 = Instance.new("PointLight")
-			_26.Color = LANTERN
-			_26.Range = 20
-			_26.Brightness = 3
-			_26.Parent = body
+			local _28 = Instance.new("PointLight")
+			_28.Color = LANTERN
+			_28.Range = 20
+			_28.Brightness = 3
+			_28.Parent = body
 		end
 
 		local billboardgui = Instance.new("BillboardGui")
@@ -2402,15 +2514,15 @@ local function start_gardener(open: {any}, garden)
 
 		do
 			do
-				local _27 = Instance.new("TextLabel")
-				_27.Text = "The Gardener"
-				_27.Size = UDim2.new(1, 0, 1, 0)
-				_27.BackgroundTransparency = 1
-				_27.TextColor3 = LANTERN
-				_27.TextStrokeTransparency = 0.3
-				_27.TextScaled = true
-				_27.Font = Enum.Font.BuilderSansBold
-				_27.Parent = billboardgui
+				local _29 = Instance.new("TextLabel")
+				_29.Text = "The Gardener"
+				_29.Size = UDim2.new(1, 0, 1, 0)
+				_29.BackgroundTransparency = 1
+				_29.TextColor3 = LANTERN
+				_29.TextStrokeTransparency = 0.3
+				_29.TextScaled = true
+				_29.Font = Enum.Font.BuilderSansBold
+				_29.Parent = billboardgui
 			end
 		end
 

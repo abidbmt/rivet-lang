@@ -97,45 +97,42 @@ fn hull_size(hull: Hull) -> Vector3 {
 -- A boat made from a design, at the start of its lane, its name over it.
 pub fn build_boat(design: Design, name: string, lane: int) -> Model {
     let size = hull_size(design.hull)
-    let boat = Model(Name: name)
 
-    let hull = Part(
-        Name: "Hull",
-        Size: size,
-        CFrame: spot(lane, 0),
-        Color: PLANK,
-        Material: if design.hull == .Raft { .WoodPlanks } else { .Wood },
-        Anchored: true,
-        CanCollide: false,
-        Parent: boat,
-    ) {
-        BillboardGui(Size: UDim2(0, 200, 0, 30), StudsOffset: Vector3(0, 9, 0), MaxDistance: 200) {
-            TextLabel(
-                Text: name,
-                Size: UDim2(1, 0, 1, 0),
-                BackgroundTransparency: 1,
-                TextColor3: CANVAS,
-                TextStrokeTransparency: 0.3,
-                TextScaled: true,
-                Font: .BuilderSansBold,
-            )
+    let boat = Model(Name: name, Parent: workspace) {
+        let hull = Part(
+            Name: "Hull",
+            Size: size,
+            CFrame: spot(lane, 0),
+            Color: PLANK,
+            Material: if design.hull == .Raft { .WoodPlanks } else { .Wood },
+            Anchored: true,
+            CanCollide: false,
+        ) {
+            BillboardGui(Size: UDim2(0, 200, 0, 30), StudsOffset: Vector3(0, 9, 0), MaxDistance: 200) {
+                TextLabel(
+                    Text: name,
+                    Size: UDim2(1, 0, 1, 0),
+                    BackgroundTransparency: 1,
+                    TextColor3: CANVAS,
+                    TextStrokeTransparency: 0.3,
+                    TextScaled: true,
+                    Font: .BuilderSansBold,
+                )
+            }
+        }
+
+        boat.PrimaryPart = hull
+
+        -- Fittings stand in a row from the bow back.
+        let count = design.fittings.len()
+
+        for (slot, fitting) in design.fittings.enumerate() {
+            let z = size.Z / 2 - size.Z * slot / (count + 1)
+            let at = hull.CFrame * CFrame(0, size.Y / 2, z)
+            fit(boat, fitting, at)
         }
     }
 
-    boat.PrimaryPart = hull
-
-    -- Fittings stand in a row from the bow back.
-    let count = design.fittings.len()
-    var slot = 0
-
-    for fitting in design.fittings {
-        slot += 1
-        let z = size.Z / 2 - size.Z * slot / (count + 1)
-        let at = hull.CFrame * CFrame(0, size.Y / 2, z)
-        fit(boat, fitting, at)
-    }
-
-    boat.Parent = workspace
     boat
 }
 

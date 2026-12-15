@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2344 695 2353 0 2439 334 2447 0 2544 15 2547 17 2548 18 2559 17 2561 22 2562 23 2564 25 2565 26 2571 28 2587 29 2591 33 2592 29 2594 36 2595 37 2616 71 2617 72 2619 81 2620 82 2621 83 2624 86 2627 87 2628 86 2629 88 2630 86 2631 89 2632 86 2633 90 2634 86 2635 83 2637 95 2638 96 2639 97 2640 96 2642 102 2643 103 2644 104 2645 103 2647 109 2648 110 2649 111 2652 114 2653 116 2654 114 2656 124 2657 125 2658 124 2660 129 2661 130 2662 129 2664 172 2665 173 2666 174 2668 176 2669 177 2670 178 2671 179 2674 182 2677 186 2678 187 2679 188 2683 202 2686 204 2687 205 2691 206 2692 205 2693 207 2694 205 2695 204 2697 212 2698 213 2704 214 2707 217 2708 218 2712 221 2713 222 2714 223 2717 225 2718 226 2719 227 2720 228 2724 231 2725 232 2729 236 2730 237 2731 238 2734 240 2735 241 2740 245 2741 246 2742 247 2743 248 2744 249 2745 250 2746 251 2747 252 2752 338 2753 339 2759 340 2765 341 2771 343 2772 344 2775 347 2777 349 2778 350 2781 353 2783 354 2785 355 2787 356 2788 357 2791 361 2792 362 2798 363 2804 365 2805 366 2808 369 2810 370 2811 371 2812 372 2814 374 2815 375 2819 421 2820 422 2821 423 2822 424 2823 425 2824 426 2825 427 2826 428 2827 429 2828 430 2829 431 2830 432 2831 440 2833 447 2835 451 2836 452 2842 453 2843 454 2845 456 2849 457 2851 458 2852 459 2853 460 2854 461 2855 462 2856 463 2857 457 2860 466 2862 467 2863 468 2864 469 2865 470 2866 471 2867 472 2868 473 2869 466 2872 476 2874 477 2875 478 2876 479 2877 480 2878 481 2879 482 2880 483 2881 476 2884 486 2888 487 2890 488 2891 489 2892 490 2893 491 2894 492 2895 493 2896 494 2897 487 2900 497 2901 498 2902 499 2903 500 2904 501 2905 502 2906 503 2907 504 2908 497 2910 507 2912 508 2913 509 2914 510 2915 511 2916 512 2917 513 2918 507 2921 516 2922 517 2923 518 2924 519 2925 520 2926 521 2927 522 2928 516 2929 525 2930 526 2933 486 2936 456 2937 530 2941 532 2942 533 2943 534 2945 535 2946 536 2947 537 2948 538 2949 539 2950 540 2951 541 2952 534 2956 546 2957 534 2959 550 2960 551 2967 552 2970 555 2971 556 2972 555 2974 565 2975 566 2976 567 2977 568 2980 569 2983 572 2986 569 2988 577 2989 578 2990 579 2993 578 2995 583 2996 584 2997 583 2999 695 3000 704 3003 705 3004 704 3005 707 3006 704 3007 695 3019 696 3031 702 3044 712 3045 713 3051 714 3055 716 3056 717 3059 718 3061 720 3065 725 3066 727 3072 729 3075 730 3076 731 3080 735 3083 736 3085 737 3088 726 3099 941 3100 942 3101 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2365 695 2374 0 2460 334 2468 0 2565 15 2568 17 2569 18 2580 17 2582 22 2583 23 2585 25 2586 26 2592 28 2608 29 2612 33 2613 29 2615 36 2616 37 2637 71 2638 72 2640 81 2641 82 2642 83 2645 86 2648 87 2649 86 2650 88 2651 86 2652 89 2653 86 2654 90 2655 86 2656 83 2658 95 2659 96 2660 97 2661 96 2663 102 2664 103 2665 104 2666 103 2668 109 2669 110 2670 111 2673 114 2674 116 2675 114 2677 124 2678 125 2679 124 2681 129 2682 130 2683 129 2685 172 2686 173 2687 174 2689 176 2690 177 2691 178 2692 179 2695 182 2698 186 2699 187 2700 188 2704 202 2707 204 2708 205 2712 206 2713 205 2714 207 2715 205 2716 204 2718 212 2719 213 2725 214 2728 217 2729 218 2733 221 2734 222 2735 223 2738 225 2739 226 2740 227 2741 228 2745 231 2746 232 2750 236 2751 237 2752 238 2755 240 2756 241 2761 245 2762 246 2763 247 2764 248 2765 249 2766 250 2767 251 2768 252 2773 338 2774 339 2780 340 2786 341 2792 343 2793 344 2796 347 2798 349 2799 350 2802 353 2804 354 2806 355 2808 356 2809 357 2812 361 2813 362 2819 363 2825 365 2826 366 2829 369 2831 370 2832 371 2833 372 2835 374 2836 375 2840 421 2841 422 2842 423 2843 424 2844 425 2845 426 2846 427 2847 428 2848 429 2849 430 2850 431 2851 432 2852 440 2854 447 2856 451 2857 452 2863 453 2864 454 2866 456 2869 457 2871 458 2872 459 2873 460 2874 461 2875 462 2876 463 2877 457 2880 466 2882 467 2883 468 2884 469 2885 470 2886 471 2887 472 2888 473 2889 466 2892 476 2894 477 2895 478 2896 479 2897 480 2898 481 2899 482 2900 483 2901 476 2904 486 2907 487 2909 488 2910 489 2911 490 2912 491 2913 492 2914 493 2915 494 2916 487 2919 497 2920 498 2921 499 2922 500 2923 501 2924 502 2925 503 2926 504 2927 497 2929 507 2931 508 2932 509 2933 510 2934 511 2935 512 2936 513 2937 507 2940 516 2941 517 2942 518 2943 519 2944 520 2945 521 2946 522 2947 516 2948 525 2949 526 2950 486 2951 456 2952 530 2956 532 2957 533 2958 534 2960 535 2961 536 2962 537 2963 538 2964 539 2965 540 2966 541 2967 534 2971 546 2972 534 2974 550 2975 551 2982 552 2985 555 2986 556 2987 555 2989 565 2990 566 2991 567 2992 568 2995 569 2998 572 3001 569 3003 577 3004 578 3005 579 3008 578 3010 583 3011 584 3012 583 3014 695 3015 704 3018 705 3019 704 3020 707 3021 704 3022 695 3034 696 3046 702 3059 712 3060 713 3066 714 3070 716 3071 717 3074 718 3076 720 3080 725 3081 727 3087 729 3090 730 3091 731 3095 735 3098 736 3100 737 3103 726 3114 941 3115 942 3116 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -968,6 +968,27 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+
+local function rivet_is_Character(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("Model") then
+		return nil, nil, nil
+	end
+
+	local c1 = x:FindFirstChild("Humanoid")
+
+	if c1 == nil or not c1:IsA("Humanoid") then
+		return nil, nil, nil
+	end
+
+	local c2 = x:FindFirstChild("HumanoidRootPart")
+
+	if c2 == nil or not c2:IsA("BasePart") then
+		return nil, nil, nil
+	end
+
+	return x, c1, c2
+end
+
 local Step_Stone = table.freeze({"Stone"})
 local Round_Waiting = table.freeze({"Waiting"})
 local rivet_remotes = Instance.new("Folder")
@@ -2762,13 +2783,13 @@ input_Tower.ring.Pressed:Connect(rivet_thread("`on` at climbers.rivet:22", funct
 		return
 	end
 
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+	local body, _11, _12 = rivet_is_Character(player.Character, false)
 
 	if body == nil then
 		return
 	end
 
-	if vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - BELL_AT) > 12 then
+	if vector.magnitude(_12.Position - BELL_AT) > 12 then
 		return
 	end
 
@@ -2846,93 +2867,87 @@ local bell = nil
 	tower.Name = "Tower"
 
 	do
-		do
-			local _11 = Instance.new("Part")
-			_11.Name = "Ground"
-			_11.Size = Vector3.new(240, 2, 240)
-			_11.CFrame = CFrame.new(0, -1, 0)
-			_11.Color = GRASS
-			_11.Material = Enum.Material.Grass
-			_11.Anchored = true
-			_11.Parent = tower
-		end
-
-		do
-			local _12 = Instance.new("SpawnLocation")
-			_12.Name = "Base"
-			_12.Size = Vector3.new(10, 1, 10)
-			_12.CFrame = CFrame.new(BASE - Vector3.new(0, 2.5, 0))
-			_12.Color = STONE
-			_12.Material = Enum.Material.Slate
-			_12.Anchored = true
-			_12.Neutral = true
-			_12.Parent = tower
-		end
-
-		do
-			local _13 = Instance.new("Part")
-			_13.Name = "Column"
-			_13.Shape = Enum.PartType.Cylinder
-			_13.Size = Vector3.new(130, 24, 24)
-			_13.CFrame = CFrame.new(0, 65, 0) * CFrame.Angles(0, 0, math.rad(90))
-			_13.Color = DARK_STONE
-			_13.Material = Enum.Material.Brick
-			_13.Anchored = true
-			_13.Parent = tower
-		end
-
-		local model = Instance.new("Model")
-		model.Name = "Top"
-
-		do
-			do
-				local _14 = Instance.new("Part")
-				_14.Name = "Floor"
-				_14.Shape = Enum.PartType.Cylinder
-				_14.Size = Vector3.new(2, 34, 34)
-				_14.CFrame = CFrame.new(0, 128, 0) * CFrame.Angles(0, 0, math.rad(90))
-				_14.Color = STONE
-				_14.Material = Enum.Material.Slate
-				_14.Anchored = true
-				_14.Parent = model
-			end
-
-			local rung = Instance.new("Part")
-			rung.Name = "Bell"
-			rung.Size = Vector3.new(5, 5, 5)
-			rung.CFrame = CFrame.new(BELL_AT)
-			rung.Color = BRASS
-			rung.Material = Enum.Material.Metal
-			rung.Anchored = true
-			rung.CanCollide = false
-			rung.Parent = model
-
-			do
-				local _15 = Instance.new("Part")
-				_15.Name = "Beam"
-				_15.Size = Vector3.new(14, 1, 1)
-				_15.CFrame = CFrame.new(BELL_AT + Vector3.new(0, 3.5, 0))
-				_15.Color = IRON
-				_15.Material = Enum.Material.Metal
-				_15.Anchored = true
-				_15.Parent = model
-			end
-
-			local face = Instance.new("Part")
-			face.Name = "Face"
-			face.Size = Vector3.new(16, 16, 1)
-			face.CFrame = CFrame.new(0, 116, 12.6) * CFrame.Angles(0, math.pi, 0)
-			face.Color = BRASS
-			face.Material = Enum.Material.Metal
-			face.Anchored = true
-			face.Parent = model
-			rivet_tag(face, "ClockFace")
-			bell = rung
-		end
-
-		model.Parent = tower
+		local _13 = Instance.new("Part")
+		_13.Name = "Ground"
+		_13.Size = Vector3.new(240, 2, 240)
+		_13.CFrame = CFrame.new(0, -1, 0)
+		_13.Color = GRASS
+		_13.Material = Enum.Material.Grass
+		_13.Anchored = true
+		_13.Parent = tower
 	end
 
+	do
+		local _14 = Instance.new("SpawnLocation")
+		_14.Name = "Base"
+		_14.Size = Vector3.new(10, 1, 10)
+		_14.CFrame = CFrame.new(BASE - Vector3.new(0, 2.5, 0))
+		_14.Color = STONE
+		_14.Material = Enum.Material.Slate
+		_14.Anchored = true
+		_14.Neutral = true
+		_14.Parent = tower
+	end
+
+	do
+		local _15 = Instance.new("Part")
+		_15.Name = "Column"
+		_15.Shape = Enum.PartType.Cylinder
+		_15.Size = Vector3.new(130, 24, 24)
+		_15.CFrame = CFrame.new(0, 65, 0) * CFrame.Angles(0, 0, math.rad(90))
+		_15.Color = DARK_STONE
+		_15.Material = Enum.Material.Brick
+		_15.Anchored = true
+		_15.Parent = tower
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "Top"
+
+	do
+		local _16 = Instance.new("Part")
+		_16.Name = "Floor"
+		_16.Shape = Enum.PartType.Cylinder
+		_16.Size = Vector3.new(2, 34, 34)
+		_16.CFrame = CFrame.new(0, 128, 0) * CFrame.Angles(0, 0, math.rad(90))
+		_16.Color = STONE
+		_16.Material = Enum.Material.Slate
+		_16.Anchored = true
+		_16.Parent = model
+	end
+
+	local rung = Instance.new("Part")
+	rung.Name = "Bell"
+	rung.Size = Vector3.new(5, 5, 5)
+	rung.CFrame = CFrame.new(BELL_AT)
+	rung.Color = BRASS
+	rung.Material = Enum.Material.Metal
+	rung.Anchored = true
+	rung.CanCollide = false
+	rung.Parent = model
+
+	do
+		local _17 = Instance.new("Part")
+		_17.Name = "Beam"
+		_17.Size = Vector3.new(14, 1, 1)
+		_17.CFrame = CFrame.new(BELL_AT + Vector3.new(0, 3.5, 0))
+		_17.Color = IRON
+		_17.Material = Enum.Material.Metal
+		_17.Anchored = true
+		_17.Parent = model
+	end
+
+	local face = Instance.new("Part")
+	face.Name = "Face"
+	face.Size = Vector3.new(16, 16, 1)
+	face.CFrame = CFrame.new(0, 116, 12.6) * CFrame.Angles(0, math.pi, 0)
+	face.Color = BRASS
+	face.Material = Enum.Material.Metal
+	face.Anchored = true
+	face.Parent = model
+	rivet_tag(face, "ClockFace")
+	bell = rung
+	model.Parent = tower
 	tower.Parent = workspace
 	local stair = Instance.new("Folder")
 	stair.Name = "Stair"
@@ -2941,14 +2956,14 @@ local bell = nil
 	for n = 1, 36 do
 		if step_kind(n) == Step_Stone then
 			do
-				local _16 = Instance.new("Part")
-				_16.Name = `Step {n}`
-				_16.Size = Vector3.new(7, 1, 6)
-				_16.CFrame = step_at(n)
-				_16.Color = STONE
-				_16.Material = Enum.Material.Slate
-				_16.Anchored = true
-				_16.Parent = stair
+				local _18 = Instance.new("Part")
+				_18.Name = `Step {n}`
+				_18.Size = Vector3.new(7, 1, 6)
+				_18.CFrame = step_at(n)
+				_18.Color = STONE
+				_18.Material = Enum.Material.Slate
+				_18.Anchored = true
+				_18.Parent = stair
 			end
 		end
 	end
@@ -2957,13 +2972,13 @@ local bell = nil
 end
 
 rivet_event_on(rang, "`on` at tower.rivet:118", function()
-	local _17 = bell
+	local _19 = bell
 
-	if _17 == nil then
+	if _19 == nil then
 		return
 	end
 
-	local bell = _17
+	local bell = _19
 	rivet_sound_play(rivet_asset(asset_Bells.toll, bell))
 end)
 
@@ -2974,22 +2989,22 @@ end
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
-		local _18 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _18 * 0 ~= 0 then rivet_whole("math.floor") end
-		local ticks: number = _18
+		local _20 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _20 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _20
 		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
-	local _19 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _19 * 0 ~= 0 then rivet_whole("math.floor") end
-	return whole_clock(_19)
+	local _21 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _21 * 0 ~= 0 then rivet_whole("math.floor") end
+	return whole_clock(_21)
 end
 
 @native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
-	local _20 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
-	if _20 * 0 ~= 0 then rivet_whole("math.ceil") end
-	return clock(_20 / scale, places)
+	local _22 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _22 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_22 / scale, places)
 end
 
 local function clock_since(start: number, places: number)
@@ -3010,34 +3025,34 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:8", function(rivet_play
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _21 = Instance.new("Folder")
-		_21.Name = "leaderstats"
-		_21.Parent = rivet_player
-		rivet_board = _21
+		local _23 = Instance.new("Folder")
+		_23.Name = "leaderstats"
+		_23.Parent = rivet_player
+		rivet_board = _23
 	end
 
 	do
-		local _22 = Instance.new("IntValue")
-		_22.Name = "Coins"
-
-		local function _23()
-			_22.Value = rivet_it.coins
-		end
-
-		rivet_follow(_22, _23, rivet_shows[6])
-		_22.Parent = rivet_board
-	end
-
-	do
-		local _24 = Instance.new("StringValue")
-		_24.Name = "Best climb"
+		local _24 = Instance.new("IntValue")
+		_24.Name = "Coins"
 
 		local function _25()
-			_24.Value = Keeper_best_climb(rivet_it)
+			_24.Value = rivet_it.coins
 		end
 
-		rivet_follow(_24, _25, rivet_shows[5])
+		rivet_follow(_24, _25, rivet_shows[6])
 		_24.Parent = rivet_board
+	end
+
+	do
+		local _26 = Instance.new("StringValue")
+		_26.Name = "Best climb"
+
+		local function _27()
+			_26.Value = Keeper_best_climb(rivet_it)
+		end
+
+		rivet_follow(_26, _27, rivet_shows[5])
+		_26.Parent = rivet_board
 	end
 end, true))
 

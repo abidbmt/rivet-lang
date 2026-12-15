@@ -117,6 +117,7 @@ pub fn check_names(
         below_reads: Vec::new(),
         promised: HashSet::new(),
         naming: None,
+        top_vars: HashSet::new(),
     };
     c.declared_names();
     c.declare_top();
@@ -145,6 +146,9 @@ pub fn check_names(
     // Waits are checked on what checked well, so one run shows every mistake.
     let waits = crate::waits::check(&c.p);
     c.diags.extend(waits);
+    // Where a state machine's place goes, proven before it runs.
+    let goes = crate::goes::check(&mut c.p);
+    c.diags.extend(goes);
     c.top_level_waits();
     if c.diags.is_empty() {
         // What each property and block among an Instance's children follows.
@@ -642,6 +646,9 @@ struct Checker<'a> {
     /// The value a `let` or `var` with no type written starts with, and
     /// its words: `var sales`, for a message about an empty list there.
     naming: Option<(Span, String)>,
+    /// The `var`s at the top level of a file: `until` takes one that holds
+    /// a state machine.
+    top_vars: HashSet<LocalId>,
 }
 
 /// How the code at a line leaves when a value there is nil.
@@ -2766,6 +2773,7 @@ impl<'a> Checker<'a> {
                         cases: Vec::new(),
                         params,
                         methods: Vec::new(),
+                        machine: false,
                     });
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
@@ -2856,9 +2864,10 @@ impl<'a> Checker<'a> {
             let module = m;
             self.type_params = self.named_params(&self.p.enums[eid as usize].params.clone());
             let mut cases: Vec<CaseDef> = Vec::new();
+            let mut goes_named: Vec<(u32, &Vec<tree::Name>)> = Vec::new();
             for m in members {
                 match m {
-                    tree::CaseMember::Case { name, fields } => {
+                    tree::CaseMember::Case { name, fields, goes } => {
                         if cases.iter().any(|c| c.name == name.text) {
                             self.error(name.span, format!("`{}` is already a case", name.text));
                         }
@@ -2877,14 +2886,46 @@ impl<'a> Checker<'a> {
                             }
                             fs.push((n, t));
                         }
+                        if let Some(g) = goes {
+                            goes_named.push((ci, g));
+                        }
                         cases.push(CaseDef {
                             name: name.text.clone(),
                             fields: fs,
+                            goes: Vec::new(),
                         });
                     }
                     tree::CaseMember::Method(f) => enum_methods.push((eid, f, module)),
                 }
             }
+            // `Patrol -> Listen | Chase`: each name is a case of this enum,
+            // once.
+            for (ci, names) in &goes_named {
+                let mut to: Vec<u32> = Vec::new();
+                for n in names.iter() {
+                    match cases.iter().position(|c| c.name == n.text) {
+                        Some(c) => {
+                            self.names.uses.push((n.span, Sym::Case(eid, c as u32)));
+                            if to.contains(&(c as u32)) {
+                                let msg = format!("`{}` is named twice after `->`", n.text);
+                                self.error(n.span, msg);
+                            }
+                            to.push(c as u32);
+                        }
+                        None => {
+                            let enum_name = self.p.enums[eid as usize].name.clone();
+                            let all: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
+                            let msg = format!("`{}` is no case of `{enum_name}`", n.text);
+                            self.diags.push(
+                                Diagnostic::new(n.span, msg)
+                                    .help(format!("its cases are {}", all.join(", "))),
+                            );
+                        }
+                    }
+                }
+                cases[*ci as usize].goes = to;
+            }
+            self.p.enums[eid as usize].machine = !goes_named.is_empty();
             self.p.enums[eid as usize].cases = cases;
             self.type_params.clear();
         }
@@ -7000,6 +7041,9 @@ impl<'a> Checker<'a> {
             let leave = self.leave_here();
             self.made_by.insert(local, (value, leave));
         }
+        if top && mutable {
+            self.top_vars.insert(local);
+        }
         if top {
             // A name at the top level lives on the server, unless it is a
             // client's; a `let` of a plain value is copied to both sides.
@@ -7712,7 +7756,146 @@ impl<'a> Checker<'a> {
             }
             e
         };
+        if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
+            && self.p.enums[eid as usize].machine
+            && !matches!(place, Place::Index(..))
+        {
+            let text = self.text_of(target);
+            self.machine_assign(place, value, ty, eid, &text, span, out);
+            return;
+        }
         out.stmts.push(TStmt::Assign { place, value, span });
+    }
+
+    /// A state machine's place set: `guard.watch = .Chase(thief)`. The
+    /// change is checked first, `Builtin::Go`, against the case the place
+    /// holds and the one it is given; then set; then what was tied to the
+    /// case it held ends, `Builtin::Went`. What the place is read through,
+    /// and a value that isn't a case made here, are named once first, so
+    /// each is worked out once.
+    #[allow(clippy::too_many_arguments)]
+    fn machine_assign(
+        &mut self,
+        place: Place,
+        value: TExprId,
+        ty: TypeId,
+        eid: EnumId,
+        text: &str,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let held = |c: &mut Self, e: TExprId, out: &mut Block| -> TExprId {
+            if matches!(
+                c.p.expr(e).kind,
+                TExprKind::Local(_) | TExprKind::Number(_) | TExprKind::Nil
+            ) {
+                return e;
+            }
+            let (ety, espan) = (c.p.expr(e).ty, c.p.expr(e).span);
+            let l = c.p.locals.len() as LocalId;
+            c.p.locals.push(Local {
+                name: "rivet_held".to_string(),
+                ty: ety,
+                mutable: false,
+                span: espan,
+                side: Side::Both,
+                made: Made::Read,
+            });
+            out.stmts.push(TStmt::Let {
+                local: l,
+                value: e,
+                span: espan,
+            });
+            c.p.add(TExprKind::Local(l), ety, espan)
+        };
+        let place = match place {
+            Place::Field(o, f) => Place::Field(held(self, o, out), f),
+            Place::ListIndex(o, k) => {
+                let o = held(self, o, out);
+                Place::ListIndex(o, held(self, k, out))
+            }
+            p => p,
+        };
+        let new = match self.p.expr(value).kind {
+            TExprKind::NewCase(_, ci, _) => {
+                Some(self.p.add(TExprKind::Number(ci as f64 + 1.0), INT, span))
+            }
+            _ => None,
+        };
+        let value = if new.is_some() {
+            value
+        } else {
+            held(self, value, out)
+        };
+        let read = match &place {
+            Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, span),
+            Place::Field(o, f) => self.p.add(TExprKind::Field(*o, f.clone()), ty, span),
+            Place::ListIndex(o, k) => self.p.add(TExprKind::ListIndex(*o, *k), ty, span),
+            Place::Index(..) => unreachable!(),
+        };
+        let old = self.case_number(read, eid, span);
+        let new = new.unwrap_or_else(|| self.case_number(value, eid, span));
+        let enum_no = self.p.add(TExprKind::Number(eid as f64), INT, span);
+        let where_ = self
+            .p
+            .add(TExprKind::String(text.to_string()), STRING, span);
+        let go = self.p.add(
+            TExprKind::Builtin(Builtin::Go, vec![enum_no, old, new, where_]),
+            UNIT,
+            span,
+        );
+        out.stmts.push(TStmt::Expr { expr: go, span });
+        let went = match &place {
+            Place::Field(o, f) => Some(vec![
+                enum_no,
+                *o,
+                self.p.add(TExprKind::String(f.clone()), STRING, span),
+            ]),
+            Place::Local(l) if self.top_vars.contains(l) => Some(vec![
+                enum_no,
+                self.p.add(TExprKind::Nil, NIL, span),
+                self.p.add(TExprKind::Number(*l as f64), INT, span),
+            ]),
+            _ => None,
+        };
+        out.stmts.push(TStmt::Assign { place, value, span });
+        if let Some(args) = went {
+            let w = self
+                .p
+                .add(TExprKind::Builtin(Builtin::Went, args), UNIT, span);
+            out.stmts.push(TStmt::Expr { expr: w, span });
+        }
+    }
+
+    /// The case a value of enum `eid` holds, counted from 1: a `match` with
+    /// an arm for each case.
+    fn case_number(&mut self, value: TExprId, eid: EnumId, span: Span) -> TExprId {
+        let arms = self.p.enums[eid as usize]
+            .cases
+            .iter()
+            .enumerate()
+            .map(|(ci, c)| (ci as u32, c.fields.len()))
+            .collect::<Vec<_>>();
+        let arms = arms
+            .into_iter()
+            .map(|(ci, n)| Arm {
+                pats: vec![Pattern::Case(ci, vec![None; n])],
+                guard: None,
+                body: Block {
+                    stmts: Vec::new(),
+                    tail: Some(self.p.add(TExprKind::Number(ci as f64 + 1.0), INT, span)),
+                },
+                within: None,
+            })
+            .collect();
+        self.p.add(
+            TExprKind::Match {
+                scrutinee: value,
+                arms,
+            },
+            INT,
+            span,
+        )
     }
 
     /// `after(5) { ... }`, `spawn { ... }`, `client { ... }`.
@@ -8409,6 +8592,12 @@ impl<'a> Checker<'a> {
         self.scopes.push(HashMap::new());
         fill(self, &mut body);
         self.scopes.pop();
+        self.remade(owner, span, out, body);
+    }
+
+    /// `body`, checked, as lines among `owner`'s children that
+    /// `crate::follow` may make again.
+    fn remade(&mut self, owner: LocalId, span: Span, out: &mut Block, body: Block) {
         let fty = self.p.types.add(Ty::Fn(Vec::new(), UNIT));
         let body = self.p.add(
             TExprKind::Closure {
@@ -8508,10 +8697,27 @@ impl<'a> Checker<'a> {
         // a top-level `client let`'s on each client.
         let mut rest = Block::default();
         let saved = self.owner.replace(local);
-        self.remake(local, block.span, &mut rest, |c, b| {
-            *b = c.block_stmts(&block.stmts, Want::Nothing, block.span);
-        });
+        self.scopes.push(HashMap::new());
+        let body = self.block_stmts(&block.stmts, Want::Nothing, block.span);
+        let named = self.scopes.pop().unwrap_or_default();
         self.owner = saved;
+        let flat = !named.is_empty();
+        if flat {
+            // A block that names what it makes is never made again: its lines
+            // run here, once, and each name it made is seen after it, as a
+            // `let` written here is (`model.PrimaryPart = root` inside, then
+            // `root` kept after).
+            rest.stmts.extend(body.stmts);
+            for (n, l) in named {
+                if top {
+                    self.p.locals[l as usize].side =
+                        if client { Side::Client } else { Side::Server };
+                }
+                self.scopes.last_mut().unwrap().insert(n, l);
+            }
+        } else {
+            self.remade(local, block.span, &mut rest, body);
+        }
         if let Some(pv) = parent {
             let lv = self.p.add(TExprKind::Local(local), ty, span);
             rest.stmts.push(TStmt::Assign {
@@ -8520,7 +8726,26 @@ impl<'a> Checker<'a> {
                 span,
             });
         }
-        if top && client {
+        if top && client && flat {
+            // Its names are the client's top-level names; the lines between
+            // them run on each client, in order.
+            let mut lines = Block::default();
+            for s in rest.stmts {
+                if let TStmt::Let { local, .. } = &s {
+                    self.p.locals[*local as usize].side = Side::Client;
+                    if !lines.stmts.is_empty() {
+                        let body = std::mem::take(&mut lines);
+                        out.stmts.push(TStmt::Client { body, span });
+                    }
+                    out.stmts.push(s);
+                } else {
+                    lines.stmts.push(s);
+                }
+            }
+            if !lines.stmts.is_empty() {
+                out.stmts.push(TStmt::Client { body: lines, span });
+            }
+        } else if top && client {
             out.stmts.push(TStmt::Client { body: rest, span });
         } else {
             out.stmts.extend(rest.stmts);
@@ -8533,6 +8758,11 @@ impl<'a> Checker<'a> {
     fn until(&mut self, u: &tree::Until) -> TExprId {
         let o = self.expr(u.owner, None);
         let ty = self.p.expr(o).ty;
+        if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
+            && self.p.enums[eid as usize].machine
+        {
+            return self.state_life(o, eid);
+        }
         if !matches!(
             self.p.types.get(ty),
             Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Lifetime | Ty::Error
@@ -8551,6 +8781,40 @@ impl<'a> Checker<'a> {
             self.diags.push(d);
         }
         o
+    }
+
+    /// `until guard.watch`: the `Lifetime` of the case a state machine's
+    /// place holds now. The place is a struct's field, or a `var` at the top
+    /// level of a file.
+    fn state_life(&mut self, o: TExprId, eid: EnumId) -> TExprId {
+        let span = self.p.expr(o).span;
+        let args = match self.p.expr(o).kind.clone() {
+            TExprKind::Field(holder, f)
+                if matches!(self.p.types.get(self.p.expr(holder).ty),
+                    Ty::Struct(sid, _) if !self.p.structs[*sid as usize].value) =>
+            {
+                Some(vec![holder, self.p.add(TExprKind::String(f), STRING, span)])
+            }
+            TExprKind::Local(l) if self.top_vars.contains(&l) => Some(vec![
+                self.p.add(TExprKind::Nil, NIL, span),
+                self.p.add(TExprKind::Number(l as f64), INT, span),
+            ]),
+            _ => None,
+        };
+        let Some(args) = args else {
+            let name = self.p.enums[eid as usize].name.clone();
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`until` ends with the case a struct's field or a top-level `var` holds, and this {name} is neither"),
+                )
+                .help("keep the state in a field, `guard.watch`, or a `var` at the top of the file"),
+            );
+            return o;
+        };
+        self.p.lived.insert(eid);
+        self.p
+            .add(TExprKind::Builtin(Builtin::StateLife, args), LIFETIME, span)
     }
 
     /// The body of a handler, which runs later: its own function, where
@@ -11557,11 +11821,11 @@ impl<'a> Checker<'a> {
                     let (args, ret) = self.sig_args(&path, &forms, args, span);
                     return self.p.add(TExprKind::Static(path, args), ret, span);
                 }
-                if let Some(cl) = api.class(name) {
-                    return self.new_instance(cl, args, span);
-                }
                 if let Some(made) = self.global_call(name, c.span, args, span) {
                     return made;
+                }
+                if let Some(cl) = api.class(name) {
+                    return self.new_instance(cl, args, span);
                 }
             }
             ExprKind::Name(name) => {
@@ -11859,15 +12123,13 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> Option<TExprId> {
         match name {
-            "time" => {
-                let Some(roblox::Global::Function(sig)) = api().globals.get("time") else {
+            // `UserSettings()` is Roblox's global function, not the class made.
+            "time" | "UserSettings" => {
+                let Some(roblox::Global::Function(sig)) = api().globals.get(name) else {
                     return None;
                 };
-                let (args, ret) = self.sig_args("time", &[sig], args, span);
-                Some(
-                    self.p
-                        .add(TExprKind::Static("time".into(), args), ret, span),
-                )
+                let (args, ret) = self.sig_args(name, &[sig], args, span);
+                Some(self.p.add(TExprKind::Static(name.into(), args), ret, span))
             }
             "tick" => {
                 for a in args {
@@ -13217,7 +13479,10 @@ impl<'a> Checker<'a> {
             | Builtin::ParseNumber
             | Builtin::Quote
             | Builtin::Measuring
-            | Builtin::SubList => unreachable!(),
+            | Builtin::SubList
+            | Builtin::Go
+            | Builtin::Went
+            | Builtin::StateLife => unreachable!(),
         };
         if !ok {
             let wants = match b {
@@ -13229,7 +13494,10 @@ impl<'a> Checker<'a> {
                 | Builtin::ParseNumber
                 | Builtin::Quote
                 | Builtin::Measuring
-                | Builtin::SubList => {
+                | Builtin::SubList
+                | Builtin::Go
+                | Builtin::Went
+                | Builtin::StateLife => {
                     unreachable!()
                 }
             };

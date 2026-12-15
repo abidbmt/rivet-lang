@@ -42,44 +42,40 @@ fn record_dir(build: &Path, place: u64, version: u64) -> PathBuf {
         .join(format!("{place}-{version}"))
 }
 
-/// Builds the project into the place as it is on Roblox, and uploads it.
-pub fn publish(
-    dir: &Path,
-    level: Level,
-    place: u64,
-    live: bool,
-    restart: bool,
-) -> Result<Published, String> {
-    if restart && !live {
-        return Err("`--restart` moves players to a published version: add `--live`".into());
-    }
-    let universe = cloud::universe_of(place)?;
-    // The game's products first, so the build carries their ids.
-    crate::products::sync(dir, universe, &mut |line| println!("{line}"))?;
-    let build = dir.join("build");
-    std::fs::create_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
-
-    // The place as it is now, the template the build goes into.
+/// A place as it is on Roblox: its latest version, or the version named.
+pub fn download(place: u64, version: Option<u64>) -> Result<Vec<u8>, String> {
+    let which = version.map_or(String::new(), |v| format!("/version/{v}"));
     let found = cloud::call(
         "GET",
-        &format!("/asset-delivery-api/v1/assetId/{place}"),
+        &format!("/asset-delivery-api/v1/assetId/{place}{which}"),
         &Body::None,
         "legacy-asset:manage",
     )?;
+    let named = match version {
+        Some(v) => format!("version {v} of place {place}"),
+        None => format!("place {place}"),
+    };
     let location = found
         .get_str("location")
-        .ok_or_else(|| format!("Roblox gave no download for place {place}"))?;
-    let template =
-        std::env::temp_dir().join(format!("rivet-publish-{}-{place}", std::process::id()));
-    let got = cloud::send("GET", location, &Body::None, Some(&template))?;
+        .ok_or_else(|| format!("Roblox gave no download for {named}"))?;
+    let file = std::env::temp_dir().join(format!(
+        "rivet-download-{}-{place}{}",
+        std::process::id(),
+        which.replace('/', "-")
+    ));
+    let got = cloud::send("GET", location, &Body::None, Some(&file))?;
+    let bytes = std::fs::read(&file);
+    let _ = std::fs::remove_file(&file);
     if got.status != 200 {
-        return Err(format!("downloading place {place} answered {}", got.status));
+        return Err(format!("downloading {named} answered {}", got.status));
     }
-    let outputs = crate::project::place(dir, level, Some(&template), false);
-    let _ = std::fs::remove_file(&template);
-    let outputs = outputs?;
+    bytes.map_err(|e| e.to_string())
+}
 
-    // Update Asset: saved, or published with `--live`.
+/// Uploads a place file as a new version of the place, through Update
+/// Asset: saved, which a live server never runs, or published with `live`.
+/// Gives the version's number.
+pub fn upload(place: u64, file: &Path, live: bool) -> Result<u64, String> {
     let request = format!("{{\"assetId\":{place},\"assetType\":\"Place\",\"published\":{live}}}");
     let scope = if live {
         "universe:publish"
@@ -91,7 +87,7 @@ pub fn publish(
         &format!("/assets/v1/assets/{place}"),
         &Body::Form(vec![
             ("request", Part::Text(request)),
-            ("fileContent", Part::File(&outputs.place)),
+            ("fileContent", Part::File(file)),
         ]),
         scope,
     )?;
@@ -125,31 +121,40 @@ pub fn publish(
     let response = done
         .get("response")
         .ok_or("the operation ended with no answer")?;
-    let version =
-        cloud::number(response.get("revisionId")).ok_or("the operation gave no version number")?;
+    cloud::number(response.get("revisionId"))
+        .ok_or_else(|| "the operation gave no version number".into())
+}
+
+/// Builds the project into the place as it is on Roblox, and uploads it.
+pub fn publish(
+    dir: &Path,
+    level: Level,
+    place: u64,
+    live: bool,
+    restart: bool,
+) -> Result<Published, String> {
+    if restart && !live {
+        return Err("`--restart` moves players to a published version: add `--live`".into());
+    }
+    let universe = cloud::universe_of(place)?;
+    // The game's products first, so the build carries their ids.
+    crate::products::sync(dir, universe, &mut |line| println!("{line}"))?;
+    let build = dir.join("build");
+    std::fs::create_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
+
+    // The place as it is now, the template the build goes into.
+    let template =
+        std::env::temp_dir().join(format!("rivet-publish-{}-{place}", std::process::id()));
+    std::fs::write(&template, download(place, None)?).map_err(|e| e.to_string())?;
+    let outputs = crate::project::place(dir, level, Some(&template), false);
+    let _ = std::fs::remove_file(&template);
+    let outputs = outputs?;
+
+    let version = upload(place, &outputs.place, live)?;
 
     // Roblox gives back what it keeps of this version: Rivet's scripts
     // must be in it, as built.
-    let found = cloud::call(
-        "GET",
-        &format!("/asset-delivery-api/v1/assetId/{place}/version/{version}"),
-        &Body::None,
-        "legacy-asset:manage",
-    )?;
-    let location = found
-        .get_str("location")
-        .ok_or_else(|| format!("Roblox gave no download for version {version}"))?;
-    let back = std::env::temp_dir().join(format!("rivet-published-{}-{place}", std::process::id()));
-    let got = cloud::send("GET", location, &Body::None, Some(&back))?;
-    let bytes = std::fs::read(&back);
-    let _ = std::fs::remove_file(&back);
-    let bytes = bytes.map_err(|e| e.to_string())?;
-    if got.status != 200 {
-        return Err(format!(
-            "downloading version {version} answered {}",
-            got.status
-        ));
-    }
+    let bytes = download(place, Some(version))?;
     let kept = crate::project::read_place(&bytes)
         .map_err(|e| format!("version {version} as Roblox gives it back: {e}"))?;
     let built =

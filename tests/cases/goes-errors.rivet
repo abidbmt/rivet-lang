@@ -1,0 +1,45 @@
+enum Light {
+    Green -> Amber | Red
+    Amber -> Red
+    Red -> Green | Gren
+    Off -> Green | Green
+}
+
+enum Round {
+    Waiting -> Playing
+    Playing(ends: number) -> Over
+    Over -> Waiting
+    Gone
+}
+
+struct Crossing {
+    light: Light = .Green
+}
+
+let crossing = Crossing()
+
+match crossing.light {
+    Green => crossing.light = .Amber
+    Amber => crossing.light = .Green
+    Red | Off => {}
+}
+
+if crossing.light == .Red {
+    crossing.light = .Amber
+}
+
+var round = Round.Waiting
+round = .Over
+round = .Gone
+
+fn wait_out(lights: [Light]) {
+    var at = lights[1]
+
+    after(1) until at {
+        print("never")
+    }
+}
+
+fn end_round() {
+    round = .Gone
+}

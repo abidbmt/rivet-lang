@@ -199,29 +199,28 @@ fn flash(at: Vector3, color: Color3, size: number) {
 
 -- Training dummies walk to the nearest player and hit them.
 fn spawn_dummy(home: Vector3) {
-    let model = Model(Name: "Dummy")
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let head = Part(
+            Name: "Head",
+            Size: Vector3(1.4, 1.4, 1.4),
+            CFrame: CFrame(home + Vector3(0, 4.7, 0)),
+            Color: Color3.fromRGB(230, 200, 150),
+        )
 
-    let root = Part(
-        Name: "HumanoidRootPart",
-        Size: Vector3(2, 4, 1),
-        CFrame: CFrame(home + Vector3(0, 2, 0)),
-        Color: Color3.fromRGB(170, 120, 70),
-        Anchored: true,
-        Parent: model,
-    )
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Color: Color3.fromRGB(170, 120, 70),
+            Anchored: true,
+        ) {
+            WeldConstraint(Part0: root, Part1: head)
+        }
 
-    let head = Part(
-        Name: "Head",
-        Size: Vector3(1.4, 1.4, 1.4),
-        CFrame: CFrame(home + Vector3(0, 4.7, 0)),
-        Color: Color3.fromRGB(230, 200, 150),
-        Parent: model,
-    )
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false)
+        model.PrimaryPart = root
+    }
 
-    WeldConstraint(Part0: root, Part1: head, Parent: root)
-    let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false, Parent: model)
-    model.PrimaryPart = root
-    model.Parent = workspace
     dummies.push(Dummy(home: home, model: model, humanoid: humanoid, root: root))
 }
 
@@ -341,8 +340,7 @@ fn heal(body: Body) {
     flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)
 }
 
-@limit(per_second: 6)
-server remote fn cast(player: Player, ability: Ability, at: Vector3) {
+fn cast(player: Player, ability: Ability, at: Vector3) {
     let fighter = Fighter.of(player) ?? return
     let body = body_of(player) ?? return
     let now = Moment.now()
@@ -396,11 +394,6 @@ on RunService.Heartbeat |dt| {
 }
 
 -- Each player's screen: the cooldowns, and who defeated whom.
-client input struct Casting {
-    @keys(.MouseLeftButton, .ButtonR2)
-    cast: Aim
-}
-
 client fn waiting(ability: Ability) -> string {
     let ready = Fighter.mine.ready[ability] ?? return "{ability} ready"
     let left = ready - Moment.now()
@@ -430,13 +423,20 @@ client {
             Text: if note == "" { "Pick a tool with 1, 2 or 3, then click to use it" } else { note },
         )
     }
+}
 
-    on Casting.cast.Pressed |aim| {
-        let character = me.Character ?? return
-        let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
-        let ability = ability_named(tool.Name) ?? return
-        cast(ability, aim.at)
-    }
+-- A click uses the tool in hand.
+input struct Casting {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 6)
+    cast: Aim
+}
+
+on Casting.cast.Pressed |player, aim| {
+    let character = player.Character ?? return
+    let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
+    let ability = ability_named(tool.Name) ?? return
+    cast(player, ability, aim.at)
 }
 
 test("a dummy walks to the nearest player it sees, and hits them") {
@@ -445,4 +445,15 @@ test("a dummy walks to the nearest player it sees, and hits them") {
     await task.wait(3)
     expect(ana.Character!.Humanoid.Health < 100)
     expect(bo.Character!.Humanoid.Health == 100)
+}
+
+test("a click with the heal in hand heals, then waits for its cooldown") {
+    let ana = await join("Ana", at: Vector3(24, 3, 20))
+    let humanoid = ana.Character!.Humanoid
+    Tool(Name: "Heal", Parent: ana.Character)
+    humanoid.Health = 40
+    press(ana, .MouseLeftButton, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
+    press(ana, .ButtonR2, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
 }

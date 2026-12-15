@@ -63,6 +63,9 @@ pub enum Lint {
     /// `Moment.now()` read on both sides of a comparison or a `-`, where
     /// Roblox's two reads may differ or not.
     TwoNows,
+    /// A sort's function that is one `>=` or `<=`: it puts a tie both
+    /// ways, so the sort turns tied items around.
+    SortTie,
     // Code a form of Rivet says better: each names the form, as
     // docs/style.md does.
     /// `x = x + v`, which `x += v` says.
@@ -78,6 +81,9 @@ pub enum Lint {
     TestThenForce,
     /// `math.floor(a / b)` of two ints, which `a // b` says.
     WholeDivision,
+    /// `a + (b - a) * t` of numbers, which `math.lerp(a, b, t)` says, exact
+    /// at both ends.
+    LerpByHand,
     /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
     TaskCall,
     /// `spawn { loop { await task.wait(n) ... } }`, which `every(n)` says.
@@ -100,6 +106,9 @@ pub enum Lint {
     /// A `SoundId` or `AnimationId` written where it plays, which an
     /// `asset struct` says.
     AssetId,
+    /// An Instance made with no `Parent`, its parts put in it one by one,
+    /// then put in its own parent: a tree built by hand, which one tree says.
+    TreeByHand,
     /// Controls read from `InputBegan` or a mouse's buttons, which an
     /// `input struct` says.
     InputByHand,
@@ -133,12 +142,14 @@ impl Lint {
             Lint::Dropped => "dropped",
             Lint::ColorRange => "color_range",
             Lint::TwoNows => "two_nows",
+            Lint::SortTie => "sort_tie",
             Lint::Compound => "compound",
             Lint::Joined => "joined_string",
             Lint::BoolCompare => "bool_compare",
             Lint::IfChain => "if_chain",
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
+            Lint::LerpByHand => "lerp_by_hand",
             Lint::TaskCall => "task_call",
             Lint::RepeatByHand => "repeat_by_hand",
             Lint::TableCall => "table_call",
@@ -148,6 +159,7 @@ impl Lint {
             Lint::LoadingPlayers => "loading_players",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
+            Lint::TreeByHand => "tree_by_hand",
             Lint::InputByHand => "input_by_hand",
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
@@ -249,6 +261,14 @@ impl<'a> Linter<'a> {
         if !help.is_empty() {
             d = d.help(help);
         }
+        self.out.push(d);
+    }
+
+    /// A warning whose fix is sure, which `rivet fix` makes too.
+    fn warn_sure(&mut self, lint: Lint, span: Span, message: String, help: &str, fix: Fix) {
+        let d = Diagnostic::warning(lint, span, message)
+            .sure(fix)
+            .help(help);
         self.out.push(d);
     }
 
@@ -354,6 +374,7 @@ impl<'a> Linter<'a> {
         for w in stmts.windows(2) {
             self.half_swap(w[0], w[1]);
         }
+        self.tree_by_hand(stmts);
         for &s in stmts {
             self.stmt(s);
         }
@@ -1534,13 +1555,66 @@ impl<'a> Linter<'a> {
         let _ = p;
     }
 
-    /// The older forms in an expression, but not in the blocks inside it,
-    /// which `blocks` gives on their own.
+    /// The older forms in an expression, and a sort's function that puts
+    /// a tie both ways, but not in the blocks inside it, which `blocks`
+    /// gives on their own.
     fn older_walk(&mut self, e: TExprId) {
         self.older_in_expr(e);
+        self.sort_tie(e);
         for c in self.p.children(e) {
             self.older_walk(c);
         }
+    }
+
+    /// `list.sort(|a, b| a.score >= b.score)`: a function that says yes
+    /// both ways for a tie, so Rivet's merge sort, which keeps in order
+    /// what its function puts neither way, turns tied items around. Luau's
+    /// `table.sort` stops on such a function. Only a function that is one
+    /// `>=` or `<=`, written in place or named; `>` or `<` is what it means.
+    fn sort_tie(&mut self, e: TExprId) {
+        let p = self.p;
+        let TExprKind::Sort(_, f) = &p.expr(e).kind else {
+            return;
+        };
+        let body = match &p.expr(*f).kind {
+            TExprKind::Closure { body, .. } => body,
+            TExprKind::Fn(id) => &p.fns[*id as usize].body,
+            _ => return,
+        };
+        let (true, Some(tail)) = (body.stmts.is_empty(), body.tail) else {
+            return;
+        };
+        let TExprKind::Binary(op @ (BinOp::Ge | BinOp::Le), a, b) = &p.expr(tail).kind else {
+            return;
+        };
+        let strict = if *op == BinOp::Ge { ">" } else { "<" };
+        // The operator itself, between its two sides.
+        let (from, to) = (p.expr(*a).span.end, p.expr(*b).span.start);
+        let Some(at) = self
+            .text(Span {
+                start: from,
+                end: to,
+            })
+            .find(op.symbol())
+        else {
+            return;
+        };
+        let span = Span {
+            start: from + at as u32,
+            end: from + at as u32 + 2,
+        };
+        let op = op.symbol();
+        self.warn_sure(
+            Lint::SortTie,
+            span,
+            format!("a sort's `{op}` puts a tie both ways, so the sort turns tied items around"),
+            &format!("write `{strict}`: items it puts neither way keep the order they had"),
+            Fix::Replace {
+                title: format!("Write `{strict}`"),
+                span,
+                text: strict.to_string(),
+            },
+        );
     }
 
     /// The `match`es in an expression, but not in the blocks inside it,

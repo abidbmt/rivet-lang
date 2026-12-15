@@ -1,0 +1,46 @@
+use rules.{START, SNEAK_SPEED}
+
+-- What a thief does, on a computer, a gamepad or a phone.
+pub input struct Heist {
+    @keys(.E, .ButtonX, touch: "Grab")
+    grab: bool
+
+    @keys(.C, .ButtonB, touch: "Sneak")
+    sneak: bool
+}
+
+-- What a thief keeps between visits: the coins the fence paid, and the gems sold.
+pub saved struct Haul {
+    @leaderboard
+    coins: int = 0
+
+    @leaderboard("Gems")
+    gems: int = 0
+}
+
+-- A thief who holds Sneak walks slowly, and makes no sound.
+on Heist.sneak.Pressed |player| {
+    let body = player.Character ?? return
+    body.Humanoid.WalkSpeed = SNEAK_SPEED
+}
+
+on Heist.sneak.Released |player| {
+    let body = player.Character ?? return
+    body.Humanoid.WalkSpeed = 16
+}
+
+-- Whether a thief sneaks now.
+pub fn sneaking(player: Player) -> bool {
+    Heist.of(player).sneak
+}
+
+-- Puts a thief's body at a point, facing into the gallery.
+pub fn put(player: Player, at: Vector3) {
+    let body = player.Character ?? return
+    body.PivotTo(CFrame(at, at + Vector3(0, 0, -1)))
+}
+
+-- A thief caught is put back outside, on the terrace.
+pub fn send_out(player: Player) {
+    put(player, START)
+}

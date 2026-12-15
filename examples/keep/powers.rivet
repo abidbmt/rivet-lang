@@ -6,6 +6,17 @@ let BOLT_RANGE = 90     -- how far from you a bolt reaches
 let AIM = 7             -- how near the click a monster must be
 let NOVA_WAIT = 6       -- seconds between novas
 
+-- A click casts a bolt; Q or the left bumper, a nova.
+input struct Spells {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 10)
+    bolt: Aim
+
+    @keys(.Q, .ButtonL1, touch: "Nova")
+    @limit(per_second: 2)
+    nova: bool
+}
+
 -- When each player may cast again.
 pub player struct Ready {
     bolt: number = 0
@@ -39,8 +50,8 @@ fn beam(from: Vector3, to: Vector3) {
 }
 
 -- A click: the monster nearest where you clicked takes a bolt.
-@limit(per_second: 10)
-pub server remote fn bolt(player: Player, at: Vector3) {
+on Spells.bolt.Pressed |player, aim| {
+    let at = aim.at
     let hero = Hero.of(player) ?? return
     let root = root_of(player) ?? return
     let r = Ready.of(player) ?? return
@@ -75,8 +86,7 @@ pub server remote fn bolt(player: Player, at: Vector3) {
 }
 
 -- Q: every monster near you takes a blast.
-@limit(per_second: 2)
-pub server remote fn nova(player: Player) {
+on Spells.nova.Pressed |player| {
     let hero = Hero.of(player) ?? return
     let root = root_of(player) ?? return
     let r = Ready.of(player) ?? return

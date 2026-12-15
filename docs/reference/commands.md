@@ -129,9 +129,9 @@ $ rivet explain flow
 
 Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four spaces, the spacing set, and a blank line around each statement that takes more than one line. Comments and the line breaks you chose stay. With `--check`, it lists the files it would change, and fails if there are any. The editor runs it on every save.
 
-### `rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]`
+### `rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]`
 
-Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree. It fails if any test fails. See [Testing](../guides/testing.md).
+Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree; the last line names the Roblox they ran on, and `--verbose` lists the place's switches for changes Roblox rolls out. With `--next`, they run on the Roblox that is coming: every switch the test place leaves at `Default` turned on, and a test that fails there is run again with each switch on alone, to name the one it needs. It fails if any test fails. See [Testing](../guides/testing.md).
 
 ### `rivet story <project|file.rivet> [<name>] [-O0|-O1]`
 
@@ -183,7 +183,7 @@ Turns a Luau game laid out for Rojo (`default.project.json` and its files) into 
 
 ### `rivet fix <path>...`
 
-Rewrites each form Rivet has changed as Rivet writes it now. When a form changes, the old one is an error that names the new one, and carries the fix that writes it: `rivet fix` makes those fixes, in a game's every file; in one file of a game, only there; in any other folder, in every game and file in it. A fix may change another file than its error's: `: Moves` goes where the asset struct is declared. It prints each rewrite by file, line and column, then the errors left, as `rivet check` prints them, and fails if any are left. It makes no other fix: a near name for a typo is a guess, which only the editor offers, for you to pick.
+Rewrites each form Rivet has changed as Rivet writes it now. When a form changes, the old one is an error that names the new one, and carries the fix that writes it: `rivet fix` makes those fixes, in a game's every file; in one file of a game, only there; in any other folder, in every game and file in it. A fix may change another file than its error's: `: Moves` goes where the asset struct is declared. Once the game checks, it makes each warning's fix that is sure too: a sort's `>=` becomes `>`, and a lerp written out `math.lerp(a, b, t)`. It prints each rewrite by file, line and column, then the errors left, as `rivet check` prints them, and fails if any are left. It makes no other fix: a near name for a typo is a guess, which only the editor offers, for you to pick.
 
 ## Live
 

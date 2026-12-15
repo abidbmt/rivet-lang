@@ -1,6 +1,7 @@
-use rules.{Fish, MARKET_EVERY, SPLIT_EVERY, STALL, SELL_REACH, worth, tax, share, drift, pick, total, count}
+use rules.{Fish, MARKET_EVERY, SPLIT_EVERY, STALL, SELL_REACH, worth, tax, share, drift, total, count}
 use angler.{Angler}
 use rivet.note.{tell}
+use rivet.random.{pick}
 
 pub var wants: [Fish: int] = [:]   -- what the market pays, in hundredths of a fish's usual price
 pub var wanted: Fish = .Cod        -- the fish the market wants most, at 180

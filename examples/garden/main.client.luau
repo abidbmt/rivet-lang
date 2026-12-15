@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1227 69 1238 134 1248 1 1249 2 1251 4 1252 5 1254 6 1255 7 1257 9 1258 10 1259 11 1265 4 1267 290 1268 291 1270 292 1271 293 1272 294 1273 293 1275 317 1277 318 1278 319 1284 321 1289 322 1291 323 1292 324 1293 325 1294 326 1296 327 1305 322 1308 330 1310 331 1311 332 1312 333 1313 334 1314 335 1315 330 1319 321 1321 339 1322 340 1325 343 1326 344 1331 347 1332 348 1337 351 1338 352 1343 355 1344 356 1347 359 1348 360 1355 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1098 69 1109 134 1119 1 1120 2 1122 4 1123 5 1125 6 1126 7 1128 9 1129 10 1130 11 1136 4 1138 335 1139 336 1141 337 1142 338 1143 339 1144 338 1146 342 1148 343 1149 344 1155 346 1160 347 1162 348 1163 349 1164 350 1165 351 1167 352 1176 347 1179 355 1181 356 1182 357 1183 358 1184 359 1185 360 1186 355 1190 346 1196 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -478,141 +478,12 @@ end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_tap = rivet_remotes:WaitForChild("tap")
-local remote_pick = rivet_remotes:WaitForChild("pick")
-local remote_buy = rivet_remotes:WaitForChild("buy")
-local remote_paint = rivet_remotes:WaitForChild("paint")
-local rivet_pack, rivet_unpack = {}, {}
-
-do
-	local out, room = buffer.create(256), 256
-
-	@native local function grow(need: number)
-		while room < need do
-			room *= 2
-		end
-
-		local bigger = buffer.create(room)
-		buffer.copy(bigger, 0, out)
-		out = bigger
-	end
-
-	local function taken(at: number): buffer
-		local b = buffer.create(at)
-		buffer.copy(b, 0, out, 0, at)
-		return b
-	end
-
-	-- A count: 7 bits a byte, low first, the high bit on all but the last.
-	@native local function uint(b: buffer, at: number, n: number): number
-		while n >= 128 do
-			buffer.writeu8(b, at, n % 128 + 128)
-			n //= 128
-			at += 1
-		end
-
-		buffer.writeu8(b, at, n)
-		return at + 1
-	end
-
-	-- The bytes a count takes.
-	@native local function uintsize(n: number): number
-		local size = 1
-
-		while n >= 128 do
-			n //= 128
-			size += 1
-		end
-
-		return size
-	end
-
-	-- An int: zigzag, so a small negative int is small too, then as a count.
-	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
-	@native local function int(at: number, n: number): number
-		if n >= 0 then
-			if n < 64 then
-				buffer.writeu8(out, at, n + n)
-				return at + 1
-			elseif n < 4503599627370496 then
-				return uint(out, at, n + n)
-			end
-		elseif n >= -64 then
-			buffer.writeu8(out, at, -n - n - 1)
-			return at + 1
-		elseif n > -4503599627370496 then
-			return uint(out, at, -n - n - 1)
-		end
-
-		buffer.writeu32(out, at, 0x80808080)
-		buffer.writeu32(out, at + 4, 0x80808080)
-		buffer.writef64(out, at + 8, n)
-		return at + 16
-	end
-
-	@native local function str(at: number, s: string): number
-		local n = #s
-
-		if at + n + 8 > room then
-			grow(at + n + 8)
-		end
-
-		at = uint(out, at, n)
-		buffer.writestring(out, at, s, n)
-		return at + n
-	end
-
-	-- A count at `at`, and where the next value starts; nil past the end, or
-	-- when all eight bytes go on.
-	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
-		local n, scale = 0, 1
-
-		for i = at, math.min(at + 7, len - 1) do
-			local c = buffer.readu8(b, i)
-
-			if c < 128 then
-				return n + c * scale, i + 1
-			end
-
-			n += (c - 128) * scale
-			scale *= 128
-		end
-
-		return nil, at
-	end
-
-	@native local function readint(b: buffer, at: number, len: number): (number?, number)
-		if at < len then
-			local c = buffer.readu8(b, at)
-
-			if c < 128 then
-				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
-			end
-		end
-
-		local z, after = readuint(b, at, len)
-
-		if z ~= nil then
-			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
-		end
-
-		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
-			local n = buffer.readf64(b, at + 8)
-
-			if n // 1 == n and n * 0 == 0 then
-				return n, at + 16
-			end
-		end
-
-		return nil, at
-	end
-
-	function rivet_pack.pick(a1)
-		local out, at = buffer.create(1), 0
-		buffer.writeu8(out, at, a1)
-		return out
-	end
-end
+local remote_input_Gardening_tap = rivet_remotes:WaitForChild("input Gardening.tap")
+local remote_input_Gardening_carrot = rivet_remotes:WaitForChild("input Gardening.carrot")
+local remote_input_Gardening_pumpkin = rivet_remotes:WaitForChild("input Gardening.pumpkin")
+local remote_input_Gardening_sunflower = rivet_remotes:WaitForChild("input Gardening.sunflower")
+local remote_input_Gardening_buy = rivet_remotes:WaitForChild("input Gardening.buy")
+local remote_input_Gardening_paint = rivet_remotes:WaitForChild("input Gardening.paint")
 
 local rivet_touch_column: Frame? = nil
 
@@ -950,15 +821,15 @@ end
 
 local input_Gardening, input_Gardening_actions = rivet_input("Gardening", {
 	{ "tap", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, nil },
-	{ "carrot", "Bool", { { KeyCode = Enum.KeyCode.One }, { KeyCode = Enum.KeyCode.DPadLeft } }, "Carrot" },
-	{ "pumpkin", "Bool", { { KeyCode = Enum.KeyCode.Two }, { KeyCode = Enum.KeyCode.DPadUp } }, "Pumpkin" },
-	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower" },
-	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy" },
-	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint" },
+	{ "carrot", "Bool", { { KeyCode = Enum.KeyCode.One }, { KeyCode = Enum.KeyCode.DPadLeft } }, "Carrot", "presses", remote_input_Gardening_carrot },
+	{ "pumpkin", "Bool", { { KeyCode = Enum.KeyCode.Two }, { KeyCode = Enum.KeyCode.DPadUp } }, "Pumpkin", "presses", remote_input_Gardening_pumpkin },
+	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower", "presses", remote_input_Gardening_sunflower },
+	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy", "presses", remote_input_Gardening_buy },
+	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint", "presses", remote_input_Gardening_paint },
 })
 
 local input_Gardening_aims = rivet_aims(input_Gardening, input_Gardening_actions, {
-	{ "tap", nil },
+	{ "tap", nil, "presses", remote_input_Gardening_tap },
 })
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -1275,7 +1146,7 @@ end
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:305")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:330")
 
 		if gui == nil then
 			return
@@ -1317,36 +1188,6 @@ do
 		end
 
 		screengui.Parent = gui
-
-		input_Gardening_aims.tap:Connect(rivet_thread("`on` at main.rivet:325", function(aim: {any})
-			remote_tap:FireServer(aim.at)
-		end, true))
-
-		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:329", function()
-			local _5 = buffer.create(1)
-			buffer.writeu8(_5, 0, 0)
-			remote_pick:FireServer(_5)
-		end, true))
-
-		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:333", function()
-			local _6 = buffer.create(1)
-			buffer.writeu8(_6, 0, 1)
-			remote_pick:FireServer(_6)
-		end, true))
-
-		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:337", function()
-			local _7 = buffer.create(1)
-			buffer.writeu8(_7, 0, 2)
-			remote_pick:FireServer(_7)
-		end, true))
-
-		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:341", function()
-			remote_buy:FireServer()
-		end, true))
-
-		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:345", function()
-			remote_paint:FireServer()
-		end, true))
 	end
 
 	_1()

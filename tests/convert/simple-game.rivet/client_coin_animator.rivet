@@ -17,9 +17,7 @@ pub client fn on_coin_added(coin: BasePart) {
     let target_size = coin.Size -- Remember original size
 
     -- Generate purely visual replica
-
     -- Start near zero
-
     -- Optimization
     let clone = Part(
         Name: "Visual{coin.Name}",

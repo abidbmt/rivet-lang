@@ -1,0 +1,144 @@
+use rules.{START, HALL, DOOR, FENCE}
+use look.{FLOOR, WALL, PANEL_WALL, FRAME, TERRACE, LANTERN}
+
+-- The gallery at night: a hall of four walls with a way in from the terrace, three panels hung
+-- with paintings to hide behind, and the fence's corner of the terrace, where gems are sold.
+-- Gives the fence's corner.
+pub fn build_hall() -> Part {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    workspace.FindFirstChild("SpawnLocation")?.Destroy()
+    Lighting.ClockTime = 0
+    Lighting.Brightness = 0.6
+    Lighting.Ambient = Color3.fromRGB(40, 40, 60)
+    Lighting.OutdoorAmbient = Color3.fromRGB(50, 50, 74)
+
+    let half = HALL / 2
+
+    let hall = Model(Name: "Gallery", Parent: workspace) {
+        Part(
+            Name: "Floor",
+            Size: Vector3(HALL.X, 2, HALL.Z),
+            CFrame: CFrame(0, -1, 0),
+            Color: FLOOR,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Terrace",
+            Size: Vector3(60, 2, 28),
+            CFrame: CFrame(0, -1, half.Z + 14),
+            Color: TERRACE,
+            Material: .Slate,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Name: "Start",
+            Size: Vector3(10, 1, 6),
+            CFrame: CFrame(START + Vector3(0, -2.5, 4)),
+            Color: TERRACE,
+            Material: .Slate,
+            Anchored: true,
+            Neutral: true,
+        )
+
+        wall(Vector3(HALL.X + 4, HALL.Y, 2), Vector3(0, half.Y, -half.Z - 1))
+        wall(Vector3(2, HALL.Y, HALL.Z), Vector3(-half.X - 1, half.Y, 0))
+        wall(Vector3(2, HALL.Y, HALL.Z), Vector3(half.X + 1, half.Y, 0))
+
+        for side in [-1, 1] {
+            let wide = half.X - DOOR / 2 + 2
+            wall(Vector3(wide, HALL.Y, 2), Vector3(side * (DOOR / 2 + wide / 2), half.Y, half.Z + 1))
+        }
+
+        panel(Vector3(1.2, 10, 20), Vector3(-26, 5, 2))
+        panel(Vector3(1.2, 10, 20), Vector3(26, 5, 2))
+        panel(Vector3(16, 10, 1.2), Vector3(0, 5, 14))
+
+        for x in [-45, -15, 15, 45] {
+            for z in [-25, 25] {
+                lamp(Vector3(x, HALL.Y - 1, z))
+            }
+        }
+    }
+
+    Part(
+        Name: "Fence",
+        Size: Vector3(16, 8, 8),
+        CFrame: CFrame(FENCE),
+        Color: LANTERN,
+        Material: .ForceField,
+        Transparency: 0.7,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: hall,
+    ) {
+        BillboardGui(Size: UDim2(0, 220, 0, 40), StudsOffset: Vector3(0, 5, 0), MaxDistance: 120) {
+            TextLabel(
+                Text: "Bring gems here",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LANTERN,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+}
+
+fn wall(size: Vector3, at: Vector3) -> Part {
+    Part(
+        Name: "Wall",
+        Size: size,
+        CFrame: CFrame(at),
+        Color: WALL,
+        Material: .Plaster,
+        Anchored: true,
+    )
+}
+
+-- A panel to hide behind, a painting on each face.
+fn panel(size: Vector3, at: Vector3) -> Part {
+    let across = if size.X > size.Z { Vector3(0, 0, 1) } else { Vector3(1, 0, 0) }
+    let thick = math.min(size.X, size.Z)
+
+    Part(
+        Name: "Panel",
+        Size: size,
+        CFrame: CFrame(at),
+        Color: PANEL_WALL,
+        Material: .Fabric,
+        Anchored: true,
+    ) {
+        for side in [-1, 1] {
+            Part(
+                Name: "Painting",
+                Size: if size.X > size.Z { Vector3(size.X * 0.6, 4, 0.2) } else { Vector3(0.2, 4, size.Z * 0.6) },
+                CFrame: CFrame(at + across * side * (thick / 2 + 0.1) + Vector3(0, 1, 0)),
+                Color: FRAME,
+                Material: .Wood,
+                Anchored: true,
+                CanQuery: false,
+            )
+        }
+    }
+}
+
+-- A dim lamp under the ceiling, enough to see the floor by.
+fn lamp(at: Vector3) -> Part {
+    Part(
+        Name: "Lamp",
+        Size: Vector3(1, 0.4, 1),
+        CFrame: CFrame(at),
+        Color: LANTERN,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+    ) {
+        PointLight(Color: LANTERN, Range: 26, Brightness: 0.6)
+    }
+}

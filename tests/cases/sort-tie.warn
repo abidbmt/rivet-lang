@@ -1,0 +1,8 @@
+sort-tie.rivet:14:13: warning: a sort's `<=` puts a tie both ways, so the sort turns tied items around
+  14 |     a.score <= b.score
+     |             ^^
+    help: write `<`: items it puts neither way keep the order they had
+sort-tie.rivet:30:28: warning: a sort's `>=` puts a tie both ways, so the sort turns tied items around
+  30 | turned.sort(|a, b| a.score >= b.score)
+     |                            ^^
+    help: write `>`: items it puts neither way keep the order they had

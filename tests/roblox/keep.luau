@@ -142,7 +142,7 @@ local cleared = wait_for(function()
 		end
 	end
 	if nearest then
-		A.fire("bolt", p, nearest.Position + Vector3.new(1, 0, 0))
+		A.fire_raw("input Spells.bolt", p, nearest.Position + Vector3.new(1, 0, 0))
 		bolts += 1
 		task.wait(0.35)
 	end
@@ -153,7 +153,7 @@ check("six grunts give 18 coins and 6 kills", h.coins == 18 and h.kills == 6)
 local sent = A.last("Hero", p)
 check("the hero goes to its client", sent ~= nil and sent.coins == 18)
 check("only what changed: coins and kills", sent ~= nil and sent.best_wave == nil and sent.levels == nil)
-A.fire("bolt", p, Vector3.new(500, 0, 500))
+A.fire_raw("input Spells.bolt", p, Vector3.new(500, 0, 500))
 check("a bolt at nothing does nothing", h.coins == 18)
 
 A.fire("buy", p, 0)
@@ -175,7 +175,7 @@ for _, d in workspace:GetChildren() do
 	end
 end
 local nova_at = workspace:GetServerTimeNow()
-A.fire("nova", p)
+A.fire_raw("input Spells.nova", p)
 local charging = wait_for(function() return math.abs((A.merged("Ready", p).nova_ready or 0) - (nova_at + 6)) < 0.1 end, 1)
 check("a nova hits the monsters around you", near == 0 or h.kills > 6 or charging)
 check("the client hears when it charges again", charging)

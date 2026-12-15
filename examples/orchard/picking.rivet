@@ -10,8 +10,7 @@ pub fn near(player: Player, part: BasePart) -> bool {
 }
 
 -- A ripe tree gives its crop to the first player who picks it.
-@limit(per_second: 4)
-pub server remote fn pick(player: Player, tree: Tree) {
+fn pick(player: Player, tree: Tree) {
     let grower = Grower.of(player) ?? return
 
     if not tree.ripe {
@@ -37,8 +36,7 @@ pub server remote fn pick(player: Player, tree: Tree) {
 }
 
 -- The stall bakes what pies the basket makes, then buys the fruit left over.
-@limit(per_second: 2)
-pub server remote fn sell(player: Player, stall: Stall) {
+fn sell(player: Player, stall: Stall) {
     let grower = Grower.of(player) ?? return
 
     if not near(player, stall) {
@@ -57,6 +55,23 @@ pub server remote fn sell(player: Player, stall: Stall) {
     grower.pies += pies
     grower.basket = [:]
     tell(player, if pies > 0 { "Baked {pies} pies and sold the rest: +{coins} coins" } else { "Sold your fruit: +{coins} coins" })
+}
+
+-- One click for the whole orchard: a tree picks, the stall sells.
+input struct Hands {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 4)
+    reach: Aim
+}
+
+on Hands.reach.Pressed |player, aim| {
+    let target = aim.part ?? return
+
+    if let tree = target as? Tree {
+        pick(player, tree)
+    } else if let stall = target as? Stall {
+        sell(player, stall)
+    }
 }
 
 -- On Roblox, with test players standing in the orchard.
@@ -82,14 +97,14 @@ fn the_stall() -> Stall? {
 test("a ripe tree gives its crop to a player beside it, then grows back") {
     let tree = ripe_tree(.Apple)!
     let far = await join("Far", at: tree.Position + Vector3(40, -8, 0))
-    pick(far, tree)
+    press(far, .MouseLeftButton, at: tree)
     expect(tell.last(far) == "Walk up to the tree to pick it")
     let ana = await join("Ana", at: tree.Position + Vector3(0, -8, 5))
-    pick(ana, tree)
+    press(ana, .MouseLeftButton, at: tree)
     expect(tell.last(ana) == "+4 Apples")
     expect(held(Grower.of(ana)!.basket, .Apple) == 4)
     expect(not tree.ripe)
-    pick(ana, tree)
+    press(ana, .ButtonR2, at: tree)
     expect(held(Grower.of(ana)!.basket, .Apple) == 4)
     await task.wait(REGROW + 1)
     expect(tree.ripe)
@@ -99,7 +114,7 @@ test("a full basket takes no more") {
     let tree = ripe_tree(.Pear)!
     let bo = await join("Bo", at: tree.Position + Vector3(0, -8, 5))
     Grower.of(bo)!.basket = [.Apple: BASKET]
-    pick(bo, tree)
+    press(bo, .MouseLeftButton, at: tree)
     expect(tell.last(bo) == "Your basket is full: sell at the stall")
     expect(tree.ripe)
 }
@@ -109,7 +124,7 @@ test("the stall bakes pies and sells the rest, and the coins are there next visi
     let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
     let grower = Grower.of(cy)!
     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]
-    sell(cy, stall)
+    press(cy, .MouseLeftButton, at: stall)
     expect(tell.last(cy) == "Baked 1 pies and sold the rest: +47 coins")
     expect(grower.coins == 47)
     expect(grower.pies == 1)

@@ -1,0 +1,3 @@
+gone-member.rivet:1:28: error[no-member]: PlaceSettings has no `GetAvatarType`
+  1 | let avatar = PlaceSettings.GetAvatarType()
+    |                            ^^^^^^^^^^^^^

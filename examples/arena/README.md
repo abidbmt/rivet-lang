@@ -15,17 +15,18 @@ Press 1, 2 or 3 to take a tool, then click: the sword hits what is in front of y
 flies to where you click, and the heal gives back 35 health. The bar at the bottom shows when each
 is ready again. Two players can fight each other too.
 
-The client asks and the server decides: `cast(.Fireball, at)` on the client is a call to the
-server's `cast`, which checks the cooldown, the caster's health and the aim before anything happens.
+The server hears the click: `on Casting.cast.Pressed |player, aim|` reads the tool in the player's
+hand on the server and calls `cast`, which checks the cooldown before anything happens.
 
 The pains it removes (plan.md):
 
-4. **No real enums.** `Ability` is an enum: `cast` sends it, and a `match` that misses one does
+4. **No real enums.** `Ability` is an enum: `cast` takes it, and a `match` that misses one does
    not compile.
-11. **A client can send a remote anything.** `cast`'s `ability` must be one of the three, and `at`
-   a Vector3 with no NaN or infinity, or the call is dropped before the body runs.
-12. **Remote names are strings.** `cast(ability, at)` on the client and `tell.all(...)`, from
-   Rivet's framework, on the server: a typo is a compile error.
+11. **A client can send a remote anything.** A click's point must be a Vector3 with no NaN or
+   infinity, and its part a part, or the press is dropped before the handler runs. The ability is
+   the tool the server sees in the player's hand, never one the client names.
+12. **Remote names are strings.** `Casting.cast.Pressed` and `tell.all(...)`, from Rivet's
+   framework, on the server: a typo is a compile error.
 14. **Calling the wrong side fails at run time.** The screen lives on the client; each player's
    `Fighter` and the `dummies` on the server.
 40. **Keeping the screen in step with the game's state by hand.** The screen's cooldown bar reads
@@ -35,8 +36,8 @@ The pains it removes (plan.md):
    map keyed by players to empty by hand.
 15. **Shared code is duplicated.** `Ability`, `label` and `ability_named` are written once and used
    on both sides.
-16. **Rate limits written again in every game.** `@limit(per_second: 6)` before `cast` drops a
-   player's calls past six a second, before anything else runs. Cooldowns are still game code.
+16. **Rate limits written again in every game.** `@limit(per_second: 6)` on the click drops a
+   player's presses past six a second, before anything else runs. Cooldowns are still game code.
 36. **Fast code means rewrites (in part).** `dummies` and `fireballs` are kept one list per field
    and their loops read each list once, without a line of it in the game.
 

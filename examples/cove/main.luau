@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1685 382 1695 0 1781 394 1789 0 1792 3 1793 11 1794 12 1795 11 1796 13 1797 11 1798 14 1799 11 1800 15 1801 11 1802 16 1803 11 1804 3 1807 21 1808 22 1809 21 1810 23 1811 21 1812 24 1813 21 1814 25 1815 21 1816 26 1817 21 1818 3 1821 32 1822 33 1823 32 1824 34 1825 32 1826 35 1827 32 1828 36 1829 32 1830 37 1831 32 1832 3 1835 42 1836 3 1838 52 1839 53 1841 55 1842 56 1844 58 1845 59 1849 63 1850 59 1852 67 1853 68 1854 69 1855 68 1856 70 1857 68 1858 71 1859 68 1860 72 1861 68 1862 67 1864 76 1865 77 1866 78 1867 77 1868 79 1869 77 1870 80 1871 77 1872 81 1873 77 1874 76 1876 86 1877 87 1879 89 1880 90 1883 93 1886 90 1888 96 1889 97 1890 96 1892 163 1893 164 1894 165 1895 166 1896 167 1897 168 1898 169 1899 170 1900 171 1901 172 1902 173 1903 174 1905 176 1906 177 1907 178 1908 177 1909 179 1910 177 1911 180 1912 177 1913 181 1914 177 1915 182 1916 177 1917 176 1919 187 1921 190 1922 191 1928 192 1929 193 1930 194 1931 196 1935 197 1937 198 1938 199 1939 200 1940 201 1941 202 1942 203 1943 197 1946 206 1948 207 1949 208 1950 209 1951 210 1952 211 1953 212 1954 206 1957 215 1959 216 1960 217 1961 218 1962 219 1963 220 1964 221 1965 215 1968 224 1970 225 1971 226 1972 227 1973 228 1974 229 1975 230 1976 231 1977 232 1978 224 1981 235 1983 236 1984 237 1985 238 1986 239 1987 240 1988 241 1989 235 1993 196 1995 245 1996 246 1998 248 2000 249 2001 250 2002 251 2003 252 2004 253 2005 254 2006 255 2007 256 2008 248 2011 260 2012 261 2015 264 2016 265 2018 266 2019 267 2020 268 2021 269 2022 270 2023 271 2024 272 2025 273 2026 265 2029 277 2032 280 2033 281 2034 282 2036 284 2038 285 2039 286 2040 287 2041 288 2042 289 2043 290 2044 291 2045 292 2046 284 2048 295 2049 296 2051 297 2052 298 2053 299 2054 300 2055 301 2056 302 2057 303 2058 304 2059 296 2063 310 2064 311 2066 313 2068 314 2069 315 2070 316 2071 317 2072 318 2073 319 2074 320 2075 313 2077 323 2079 324 2080 325 2081 326 2082 327 2083 328 2084 329 2085 330 2086 323 2088 333 2089 334 2091 335 2092 336 2093 337 2094 338 2095 339 2096 340 2097 334 2100 344 2101 345 2102 346 2103 347 2104 348 2105 349 2107 351 2108 352 2112 353 2114 354 2115 355 2116 356 2117 357 2118 358 2119 359 2120 353 2124 352 2127 344 2130 382 2140 383 2152 386 2165 400 2166 401 2172 402 2173 403 2176 404 2179 405 2182 406 2183 408 2186 409 2190 414 2191 416 2197 418 2198 419 2199 420 2202 423 2204 425 2205 426 2206 427 2209 430 2212 431 2214 432 2217 415 2228 454 2230 456 2231 457 2234 460 2235 461 2236 462 2238 464 2239 465 2242 468 2245 471 2246 472 2247 473 2251 477 2252 478 2253 477 2255 482 2256 483 2258 485 2259 486 2262 489 2263 486 2265 493 2266 494 2279 495 2285 496 2287 498 2288 499 2291 502 2292 503 2293 504 2295 506 2296 507 2297 508 2298 509 2302 513 2305 514 2322 515 2323 516 2325 518 2326 519 2329 522 2332 525 2333 526 2334 527 2335 526 2337 530 2338 531 2339 532 2340 533 2341 534 2342 535 2343 536 2344 537 2345 538 2346 541 2347 542 2348 543 2349 544 2350 545 2351 546 2352 547 2353 550 2355 552 2356 553 2360 558 2361 559 2365 560 2366 561 2367 562 2368 563 2369 564 2370 565 2371 566 2373 567 2374 568 2384 560 2386 571 2388 572 2389 573 2390 574 2391 575 2392 576 2393 577 2394 571 2397 580 2399 581 2400 582 2401 583 2402 584 2403 585 2404 586 2405 587 2406 580 2410 559 2411 591 2417 593 2418 594 2419 595 2420 596 2421 597 2422 598 2423 599 2426 602 2427 603 2428 604 2432 677 2433 678 2449 679 2452 682 2458 683 2459 684 2460 685 2461 686 2462 687 2463 688 2465 689 2466 690 2476 683 2477 693 2478 694 2479 695 2480 696 2481 697 2482 698 2483 699 2484 700 2485 701 2486 693 2488 704 2496 682 2498 707 2499 708 2503 713 2504 714 2505 715 2511 716 2517 717 2518 718 2522 723 2523 724 2524 725 2530 726 2536 727 2542 729 2543 735 2548 916 2549 917 2550 0", {"rules.rivet", 0, "look.rivet", 160, "beach.rivet", 184, "rivet/note.rivet", 363, "comber.rivet", 377, "treasure.rivet", 433, "detector.rivet", 659, "screen.rivet", 785, "main.rivet", 912}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1685 394 1695 0 1781 406 1789 0 1792 3 1793 4 1795 6 1796 7 1799 10 1801 12 1802 13 1804 15 1805 16 1809 20 1812 21 1815 24 1816 21 1818 30 1819 38 1820 39 1821 38 1822 40 1823 38 1824 41 1825 38 1826 42 1827 38 1828 43 1829 38 1830 30 1833 48 1834 49 1835 48 1836 50 1837 48 1838 51 1839 48 1840 52 1841 48 1842 53 1843 48 1844 30 1847 59 1848 60 1849 59 1850 61 1851 59 1852 62 1853 59 1854 63 1855 59 1856 64 1857 59 1858 30 1861 69 1862 30 1864 79 1865 80 1866 81 1867 80 1868 82 1869 80 1870 83 1871 80 1872 84 1873 80 1874 79 1876 88 1877 89 1878 90 1879 89 1880 91 1881 89 1882 92 1883 89 1884 93 1885 89 1886 88 1888 98 1889 99 1891 101 1892 102 1895 105 1898 102 1900 108 1901 109 1902 108 1904 175 1905 176 1906 177 1907 178 1908 179 1909 180 1910 181 1911 182 1912 183 1913 184 1914 185 1915 186 1917 188 1918 189 1919 190 1920 189 1921 191 1922 189 1923 192 1924 189 1925 193 1926 189 1927 194 1928 189 1929 188 1931 199 1933 202 1934 203 1940 204 1941 205 1942 206 1943 208 1947 209 1949 210 1950 211 1951 212 1952 213 1953 214 1954 215 1955 209 1958 218 1960 219 1961 220 1962 221 1963 222 1964 223 1965 224 1966 218 1969 227 1971 228 1972 229 1973 230 1974 231 1975 232 1976 233 1977 227 1980 236 1982 237 1983 238 1984 239 1985 240 1986 241 1987 242 1988 243 1989 244 1990 236 1993 247 1995 248 1996 249 1997 250 1998 251 1999 252 2000 253 2001 247 2005 208 2007 257 2008 258 2010 260 2012 261 2013 262 2014 263 2015 264 2016 265 2017 266 2018 267 2019 268 2020 260 2023 272 2024 273 2027 276 2028 277 2030 278 2031 279 2032 280 2033 281 2034 282 2035 283 2036 284 2037 285 2038 277 2041 289 2044 292 2045 293 2046 294 2048 296 2050 297 2051 298 2052 299 2053 300 2054 301 2055 302 2056 303 2057 304 2058 296 2060 307 2061 308 2063 309 2064 310 2065 311 2066 312 2067 313 2068 314 2069 315 2070 316 2071 308 2075 322 2076 323 2078 325 2080 326 2081 327 2082 328 2083 329 2084 330 2085 331 2086 332 2087 325 2089 335 2091 336 2092 337 2093 338 2094 339 2095 340 2096 341 2097 342 2098 335 2100 345 2101 346 2103 347 2104 348 2105 349 2106 350 2107 351 2108 352 2109 346 2112 356 2113 357 2114 358 2115 359 2116 360 2117 361 2119 363 2120 364 2124 365 2126 366 2127 367 2128 368 2129 369 2130 370 2131 371 2132 365 2136 364 2139 356 2142 394 2152 395 2164 398 2177 412 2178 413 2184 414 2185 415 2188 416 2191 417 2194 418 2195 420 2198 421 2202 426 2203 428 2209 430 2210 431 2211 432 2214 435 2216 437 2217 438 2218 439 2221 442 2224 443 2226 444 2229 427 2240 467 2242 469 2243 470 2246 473 2247 474 2248 475 2250 477 2251 478 2254 481 2261 484 2262 485 2263 486 2267 490 2268 491 2269 490 2271 495 2272 496 2274 498 2275 499 2278 502 2279 499 2281 506 2282 507 2295 508 2301 509 2303 511 2304 512 2307 515 2308 516 2309 517 2311 519 2312 520 2313 521 2314 522 2318 526 2321 527 2338 528 2339 529 2341 531 2342 532 2345 535 2348 538 2349 539 2350 540 2351 539 2353 543 2354 544 2355 545 2356 546 2357 547 2358 548 2359 549 2360 550 2361 551 2362 554 2363 555 2364 556 2365 557 2366 558 2367 559 2368 560 2369 563 2371 565 2372 566 2376 571 2377 572 2381 573 2382 574 2383 575 2384 576 2385 577 2386 578 2387 579 2389 580 2390 581 2400 573 2402 584 2404 585 2405 586 2406 587 2407 588 2408 589 2409 590 2410 584 2413 593 2415 594 2416 595 2417 596 2418 597 2419 598 2420 599 2421 600 2422 593 2426 572 2427 604 2433 606 2434 607 2435 608 2436 609 2437 610 2438 611 2439 612 2442 615 2443 616 2444 617 2448 690 2449 691 2465 692 2468 695 2472 696 2473 697 2474 698 2475 699 2476 700 2477 701 2479 702 2480 703 2490 696 2491 706 2492 707 2493 708 2494 709 2495 710 2496 711 2497 712 2498 713 2499 714 2500 706 2502 717 2509 695 2511 720 2512 721 2516 726 2517 727 2518 728 2524 729 2530 730 2531 731 2535 736 2536 737 2537 738 2543 739 2549 740 2555 742 2556 748 2561 929 2562 930 2563 0", {"rivet/random.rivet", 0, "rules.rivet", 25, "look.rivet", 172, "beach.rivet", 196, "rivet/note.rivet", 375, "comber.rivet", 389, "treasure.rivet", 445, "detector.rivet", 672, "screen.rivet", 798, "main.rivet", 925}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1789,6 +1789,32 @@ rivet_mirror_kind(Digger, "Digger", {
 rivet_per_player_start()
 local palm, stand, puff, raise
 
+@native local function pick(items: {any}, chance, roll: number)
+	local all: number = 0
+
+	for _, item in items do
+		all = all + chance(item)
+	end
+
+	local left: number = roll * all
+
+	for _, item in items do
+		left = left - chance(item)
+
+		if left < 0 then
+			return item
+		end
+	end
+
+	local items_len: number = #items
+
+	if items_len == 0 then
+		return nil
+	end
+
+	return items[items_len]
+end
+
 local function Find_name(self: number)
 	if self == 0 then
 		return "Bottle cap"
@@ -1833,20 +1859,6 @@ end
 
 local function Find_all()
 	return {0, 1, 2, 3, 4}
-end
-
-@native local function pick(roll: number)
-	local left: number = roll
-
-	for _, find: number in Find_all() do
-		left = left - Find_weight(find)
-
-		if left <= 0 then
-			return find
-		end
-	end
-
-	return 0
 end
 
 @native local function range(level: number)
@@ -2239,7 +2251,11 @@ end
 		x += 50
 	end
 
-	bury(Vector3.new(x, 0, z), pick(math.random(1, 100)))
+	local function _20(find: number)
+		return Find_weight(find)
+	end
+
+	bury(Vector3.new(x, 0, z), pick(Find_all(), _20, math.random()) or 0)
 end
 
 @native local function bury_all()
@@ -2303,26 +2319,26 @@ end
 
 	if spot ~= nil then
 		do
-			local _20 = 0
+			local _21 = 0
 
-			for _21 = 1, #buried do
-				local b = buried[_21]
+			for _22 = 1, #buried do
+				local b = buried[_22]
 
 				if b ~= spot then
-					_20 += 1
-					buried[_20] = b
+					_21 += 1
+					buried[_21] = b
 				end
 			end
 
-			for _21 = #buried, _20 + 1, -1 do
-				buried[_21] = nil
+			for _22 = #buried, _21 + 1, -1 do
+				buried[_22] = nil
 			end
 		end
 
 		keep(player, spot.find)
 		raise(spot.at, spot.find)
 
-		task.delay(10, rivet_thread("`after` at treasure.rivet:85", function()
+		task.delay(10, rivet_thread("`after` at treasure.rivet:86", function()
 			bury_somewhere()
 		end, true))
 
@@ -2352,7 +2368,7 @@ function puff(at: vector)
 	burst.Parent = dust
 	burst:Emit(24)
 
-	task.delay(1.5, rivet_thread("`after` at treasure.rivet:119", function()
+	task.delay(1.5, rivet_thread("`after` at treasure.rivet:120", function()
 		dust:Destroy()
 	end, true))
 end
@@ -2372,38 +2388,38 @@ function raise(at: vector, find: number)
 
 		do
 			do
-				local _22 = Instance.new("PointLight")
-				_22.Name = "Glow"
-				_22.Color = find_color(find)
-				_22.Range = 10
-				_22.Brightness = 0
-				_22.Parent = part_
+				local _23 = Instance.new("PointLight")
+				_23.Name = "Glow"
+				_23.Color = find_color(find)
+				_23.Range = 10
+				_23.Brightness = 0
+				_23.Parent = part_
 			end
 		end
 
 		part_.Parent = model
 
 		do
-			local _23 = Instance.new("Part")
-			_23.Name = "Lid"
-			_23.Size = Vector3.new(3, 0.6, 2)
-			_23.Color = BRASS
-			_23.Material = Enum.Material.Metal
-			_23.Anchored = true
-			_23.CanCollide = false
-			_23.Parent = model
-		end
-
-		do
 			local _24 = Instance.new("Part")
-			_24.Name = "Prize"
-			_24.Shape = Enum.PartType.Ball
-			_24.Size = Vector3.new(0.9, 0.9, 0.9)
-			_24.Color = find_color(find)
-			_24.Material = Enum.Material.Neon
+			_24.Name = "Lid"
+			_24.Size = Vector3.new(3, 0.6, 2)
+			_24.Color = BRASS
+			_24.Material = Enum.Material.Metal
 			_24.Anchored = true
 			_24.CanCollide = false
 			_24.Parent = model
+		end
+
+		do
+			local _25 = Instance.new("Part")
+			_25.Name = "Prize"
+			_25.Shape = Enum.PartType.Ball
+			_25.Size = Vector3.new(0.9, 0.9, 0.9)
+			_25.Color = find_color(find)
+			_25.Material = Enum.Material.Neon
+			_25.Anchored = true
+			_25.CanCollide = false
+			_25.Parent = model
 		end
 	end
 
@@ -2414,7 +2430,7 @@ function raise(at: vector, find: number)
 		return
 	end
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at treasure.rivet:160", @native function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at treasure.rivet:161", @native function()
 		for step = 0, 16 do
 			local base: CFrame = CFrame.new(at.X, -1.6 + step * 0.15, at.Z)
 			rivet_child_sure(chest, "Base").CFrame = base
@@ -2430,22 +2446,22 @@ function raise(at: vector, find: number)
 end
 
 local function make_detector(player, pack)
-	local _25 = pack:FindFirstChild("Detector") ~= nil
+	local _26 = pack:FindFirstChild("Detector") ~= nil
 
-	if not _25 then
-		local _26
+	if not _26 then
+		local _27
 		local it__ = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
 		if it__ ~= nil then
-			_26 = it__:FindFirstChild("Detector")
+			_27 = it__:FindFirstChild("Detector")
 		else
-			_26 = nil
+			_27 = nil
 		end
 
-		_25 = _26 ~= nil
+		_26 = _27 ~= nil
 	end
 
-	if _25 then
+	if _26 then
 		return
 	end
 
@@ -2453,44 +2469,41 @@ local function make_detector(player, pack)
 	tool.Name = "Detector"
 	tool.ToolTip = "Click to dig"
 	tool.CanBeDropped = false
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.3, 0.3, 4)
+	handle.Color = BRASS
+	handle.Material = Enum.Material.Metal
+	handle.CanCollide = false
 
 	do
-		local handle = Instance.new("Part")
-		handle.Name = "Handle"
-		handle.Size = Vector3.new(0.3, 0.3, 4)
-		handle.Color = BRASS
-		handle.Material = Enum.Material.Metal
-		handle.CanCollide = false
-
 		do
-			do
-				local _27 = Instance.new("PointLight")
-				_27.Name = "Lamp"
-				_27.Color = FAR
-				_27.Range = 6
-				_27.Brightness = 0
-				_27.Parent = handle
-			end
+			local _28 = Instance.new("PointLight")
+			_28.Name = "Lamp"
+			_28.Color = FAR
+			_28.Range = 6
+			_28.Brightness = 0
+			_28.Parent = handle
 		end
+	end
 
-		handle.Parent = tool
-		local coil = Instance.new("Part")
-		coil.Name = "Coil"
-		coil.Shape = Enum.PartType.Cylinder
-		coil.Size = Vector3.new(0.2, 1.8, 1.8)
-		coil.CFrame = CFrame.new(0, -0.3, -2.2) * CFrame.Angles(0, 0, math.rad(90))
-		coil.Color = Color3.fromRGB(40, 40, 46)
-		coil.Material = Enum.Material.Metal
-		coil.CanCollide = false
-		coil.Massless = true
-		coil.Parent = tool
+	handle.Parent = tool
+	local coil = Instance.new("Part")
+	coil.Name = "Coil"
+	coil.Shape = Enum.PartType.Cylinder
+	coil.Size = Vector3.new(0.2, 1.8, 1.8)
+	coil.CFrame = CFrame.new(0, -0.3, -2.2) * CFrame.Angles(0, 0, math.rad(90))
+	coil.Color = Color3.fromRGB(40, 40, 46)
+	coil.Material = Enum.Material.Metal
+	coil.CanCollide = false
+	coil.Massless = true
+	coil.Parent = tool
 
-		do
-			local _28 = Instance.new("WeldConstraint")
-			_28.Part0 = handle
-			_28.Part1 = coil
-			_28.Parent = tool
-		end
+	do
+		local _29 = Instance.new("WeldConstraint")
+		_29.Part0 = handle
+		_29.Part1 = coil
+		_29.Parent = tool
 	end
 
 	tool.Parent = pack
@@ -2551,7 +2564,6 @@ rivet_saved_start({Comber})
 
 return {
 	["rules"] = {
-		pick = pick,
 		range = range,
 		price = price,
 		beeps = beeps,

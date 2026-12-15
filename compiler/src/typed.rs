@@ -89,6 +89,22 @@ pub enum Builtin {
     /// `list[a..b]`: a new list of the items at `a` to `b`, as `for i in
     /// a..b` counts them (`runtime::SUB_LIST`).
     SubList,
+    /// Before a state machine's place is set: the enum, the case it holds
+    /// and the case it is given, each counted from 1, and the place as
+    /// Rivet writes it. Stops, naming the line, when the first doesn't go
+    /// to the second (`runtime::GO`). Left out where `crate::goes` proves
+    /// it goes (`Program::goes_proven`).
+    Go,
+    /// After a state machine's place is set: what was tied to its case,
+    /// `until guard.watch`, ends. The enum, then the struct that holds it and
+    /// the field's name, or `nil` and a top-level `var`'s number
+    /// (`runtime::STATE_LIFE`). Written only for an enum in
+    /// `Program::lived`.
+    Went,
+    /// `until guard.watch`: the `Lifetime` of the case the place holds now,
+    /// which ends when it is set again. Its values are `Went`'s, after the
+    /// enum.
+    StateLife,
 }
 
 impl Builtin {
@@ -110,6 +126,9 @@ impl Builtin {
             Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
             Builtin::SubList => "rivet_sub_list",
+            Builtin::Go => "rivet_go",
+            Builtin::Went => "rivet_went",
+            Builtin::StateLife => "rivet_state_life",
         }
     }
 }
@@ -461,6 +480,10 @@ pub struct CaseDef {
     pub name: String,
     /// Each value's name and type; empty for a case with none.
     pub fields: Vec<(String, TypeId)>,
+    /// The cases it goes to, `-> Listen | Chase`, in a state machine: an
+    /// enum one of whose cases says where it goes. Empty for a case that
+    /// goes nowhere, an end.
+    pub goes: Vec<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -472,6 +495,8 @@ pub struct EnumDef {
     /// Its functions by name: a method, `ore.worth()`, or one called on
     /// the enum's name, `Ore.all()`.
     pub methods: Vec<(String, FnId)>,
+    /// Whether a case says where it goes, `-> Listen | Chase`.
+    pub machine: bool,
 }
 
 impl EnumDef {
@@ -479,6 +504,32 @@ impl EnumDef {
     /// string in Luau; one whose cases do is a table, its case first.
     pub fn has_data(&self) -> bool {
         self.cases.iter().any(|c| !c.fields.is_empty())
+    }
+
+    /// Whether it is a state machine: a place that holds it goes only from
+    /// a case to one its `->` names.
+    pub fn machine(&self) -> bool {
+        self.machine
+    }
+
+    /// Whether case `from` goes to case `to`.
+    pub fn goes(&self, from: u32, to: u32) -> bool {
+        self.cases[from as usize].goes.contains(&to)
+    }
+
+    /// Where case `from` goes, as an error says it: "Search or Patrol", or
+    /// "nowhere".
+    pub fn goes_text(&self, from: u32) -> String {
+        let names: Vec<&str> = self.cases[from as usize]
+            .goes
+            .iter()
+            .map(|&c| self.cases[c as usize].name.as_str())
+            .collect();
+        match names.len() {
+            0 => "nowhere".to_string(),
+            1 => names[0].to_string(),
+            n => format!("{} or {}", names[..n - 1].join(", "), names[n - 1]),
+        }
     }
 }
 
@@ -1083,6 +1134,14 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The state machines some place of which an `until` ends with: a
+    /// change of one of their places ends what was tied to its case
+    /// (`Builtin::Went`).
+    pub lived: HashSet<EnumId>,
+    /// The changes of a state machine's place that `crate::goes` proves
+    /// go, by their `Builtin::Go`: the writer leaves the check out, at
+    /// every level, since the proof is the checker's.
+    pub goes_proven: HashSet<TExprId>,
     /// The entity structs kept in groups by their key fields, whose handles
     /// never leave a loop over them (`crate::entities::grouped`).
     pub grouped: HashSet<StructId>,

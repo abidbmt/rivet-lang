@@ -195,7 +195,7 @@ fn roblox_api_reads() {
         math.functions.iter().filter(|(n, _)| n == "random").count(),
         3
     );
-    assert!(api.source.starts_with("Studio 0.750"), "{}", api.source);
+    assert!(api.source.starts_with("Roblox 0."), "{}", api.source);
 }
 
 /// The place's baseplate has its top at y = 0. A place file puts a part where
@@ -340,7 +340,7 @@ fn a_broken_archive_says_what_is_wrong() {
     assert!(archive::read(b"PK\x03\x04 cut off").is_err());
 }
 
-/// `rivet profile` names game 2's handler, its step and its remote in Rivet,
+/// `rivet profile` names game 2's handler, its step and a press's handler in Rivet,
 /// from a Script Profiler export in the form Roblox's docs give
 /// (create.roblox.com, studio/optimization/scriptprofiler, read 2026-12-14),
 /// and from a `luau --profile` dump.
@@ -358,14 +358,14 @@ fn a_profile_names_rivet_handlers_and_functions() {
             .unwrap_or_else(|| panic!("no {name} in {:?}", server.functions))
             .0
     };
-    let (beat, step, build) = (
+    let (beat, step, press) = (
         at("the `on` at main.rivet:379"),
         at("step"),
-        at("the remote `build`"),
+        at("the `on` at main.rivet:396"),
     );
     let src = "ServerScriptService.Rivet.main";
-    // Heartbeat → the handler (10 ms, 2 by itself) → step (8 ms); and the
-    // remote, 1 ms; 1 ms of another script.
+    // Heartbeat → the handler (10 ms, 2 by itself) → step (8 ms); and a
+    // press's handler, 1 ms; 1 ms of another script.
     let json = format!(
         r#"{{"Version":2,"SessionStartTime":1,"SessionEndTime":2,
         "Categories":[{{"Name":"Heartbeat","NodeId":1}}],
@@ -379,7 +379,7 @@ fn a_profile_names_rivet_handlers_and_functions() {
         "Functions":[
           {{"Source":"{src}","Line":{beat},"TotalDuration":10000}},
           {{"Source":"{src}","Name":"step","Line":{step},"TotalDuration":8000}},
-          {{"Source":"{src}","Line":{build},"TotalDuration":1000}},
+          {{"Source":"{src}","Line":{press},"TotalDuration":1000}},
           {{"Source":"Workspace.Other","Name":"spin","Line":3,"TotalDuration":1000}}
         ]}}"#
     );
@@ -393,7 +393,7 @@ fn a_profile_names_rivet_handlers_and_functions() {
         "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
          83.3%  16.7%  the `on` at main.rivet:379\n \
          66.7%  66.7%  step, main.rivet:190\n  \
-         8.3%   8.3%  the remote `build`\n         \
+         8.3%   8.3%  the `on` at main.rivet:396\n         \
          8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
     );
     let dump = format!(
@@ -434,7 +434,7 @@ fn the_framework_is_read_where_a_game_uses_it() {
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
     assert!(
         missing.contains(
-            "Rivet's framework has no `rivet.notes`: it has `rivet.hits` and `rivet.note` and `rivet.round`"
+            "Rivet's framework has no `rivet.notes`: it has `rivet.hits` and `rivet.note` and `rivet.random` and `rivet.round` and `rivet.time`"
         ),
         "{missing}"
     );

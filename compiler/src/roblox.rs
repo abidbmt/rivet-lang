@@ -347,7 +347,7 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
     for (n, line) in text.lines().enumerate() {
         let fail = |e: String| format!("line {}: {e}", n + 1);
         if let Some(rest) = line.strip_prefix("-- ") {
-            if api.source.is_empty() && rest.starts_with("Studio") {
+            if api.source.is_empty() && rest.starts_with("Roblox ") {
                 api.source = rest.to_string();
             }
             continue;

@@ -714,6 +714,32 @@ let saved = Outcome.Done(5)
 let lost: Outcome[string] = .Failed("busy")
 ```
 
+A case says where it may go with `->`: `Patrol(stop: int) -> Listen | Chase`. An enum whose cases say so is a state machine, and a case without `->` is an end, which goes nowhere. Every set of a field, a `var` or a list's place that holds one is a move, checked: where Rivet knows the case, in a `match` arm, after a set, in an `if` that compared it with `==`, or in a block tied `until` the place, a move its case doesn't name is an error (`goes`), and a right one costs nothing. Elsewhere the place may hold any case: a move every case may make is right, one no case makes is an error, and the rest are checked as they happen, a wrong one stopping at its line, `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. A map's entries are not checked. A move to its own case is named too, `Ringing -> Ringing`.
+
+```rivet
+enum Watch {
+    Patrol(stop: int) -> Patrol | Listen | Chase
+    Listen(at: Vector3) -> Search | Chase
+    Chase(thief: Player) -> Search | Patrol
+    Search(at: Vector3) -> Chase | Patrol
+}
+
+struct Guard {
+    watch: Watch = .Patrol(stop: 1)
+}
+
+fn hear(guard: Guard, at: Vector3) {
+    match guard.watch {
+        Patrol(_) => guard.watch = .Listen(at)
+        Listen(_) | Chase(_) | Search(_) => {}
+    }
+}
+
+fn give_up(guard: Guard, at: Vector3) {
+    guard.watch = .Search(at)
+}
+```
+
 ### Optional values and maps
 
 `T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
@@ -785,7 +811,7 @@ print(seen.len())
 
 Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's or method's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name and `dice.NextNumber()` takes no values. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`, and `WaitForChild` given a name alone, which waits until the child is there; given a time out too, it may give `nil`). `x.Clone()` gives the class of `x`, optional. Two Instances of different classes meet at the nearest class both are, so `model ?? coin` is a `PVInstance`. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
-`time()` is the seconds since the game started. `tick()` is an error: Roblox's docs say it can be off by up to a second. `require(module)` runs a `ModuleScript` and gives what it gives back, as `any`, which `as?` reads.
+`time()` is the seconds since the game started. `tick()` is an error: Roblox's docs say it can be off by up to a second. `require(module)` runs a `ModuleScript` and gives what it gives back, as `any`, which `as?` reads. `UserSettings()` is Roblox's function for the player's own settings, not a class made: `UserSettings().IsUserFeatureEnabled("UserNoUpdateOnLoop")`.
 
 ```rivet
 let coin = Part(
@@ -1026,9 +1052,9 @@ slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 $ rivet profile examples/wave-defense wave-defense.json
 1.20 s profiled by Studio's Script Profiler
    all   self
- 83.3%  16.7%  the `on` at main.rivet:356
- 66.7%  66.7%  step, main.rivet:182
-  8.3%   8.3%  the remote `build`
+ 83.3%  16.7%  the `on` at main.rivet:379
+ 66.7%  66.7%  step, main.rivet:190
+  8.3%   8.3%  the `on` at main.rivet:396
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
@@ -1091,6 +1117,33 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
             light_up(lamp, fresh)
             lit = fresh
         }
+    }
+}
+```
+
+`until idol.hold` ties a handler, timer or `spawn` block to the case a state machine's place holds now: it ends when the place is set again, to any case, its own too. The place is a struct's field or a top-level `var`. Inside, Rivet knows the case, so its moves are checked before the game runs.
+
+```rivet
+enum Hold {
+    Stand -> Carried
+    Carried(by: Player) -> Dropped
+    Dropped(at: Vector3) -> Carried | Stand
+}
+
+struct Idol {
+    hold: Hold = .Stand
+}
+
+fn drop(idol: Idol, at: Vector3) {
+    match idol.hold {
+        Carried(_) => {
+            idol.hold = .Dropped(at)
+
+            after(12) until idol.hold {
+                idol.hold = .Stand
+            }
+        }
+        Stand | Dropped(_) => {}
     }
 }
 ```
@@ -1489,7 +1542,7 @@ client {
 
 ### Areas and hits
 
-A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character of a player who can play does (see Players). `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
+A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character of a player who can play does (see Players). `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, and where each body went since the last frame, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A body that went through a part between two frames, as a fall, a dash or a car does, comes in and goes out in the frame it is past it: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so it goes through nothing on the way. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
 
 ```rivet
 tag struct Lava: Part {
@@ -1591,7 +1644,7 @@ client {
 
 ### Screens
 
-An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
+An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A name made in the block, or in a child's block, is seen after the tree too, as one made on the tree's own line would be, so a model's parts the game keeps are named where they are made; a line there sets the Instance's own properties before it goes in, `crate.PrimaryPart = lid`. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
 A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, a `for (i, x) in list.enumerate()` each row whose item is the same at the same place, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct, and `Ready.mine` its player struct, as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock is an error, since it would be made again every frame: read the clock in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
@@ -1603,6 +1656,14 @@ SurfaceGui(Name: "Round", Parent: workspace) {
 }
 
 round += 1
+
+let crate = Model(Name: "Crate", Parent: workspace) {
+    let lid = Part(Name: "Lid", Size: Vector3(4, 1, 4), Anchored: true)
+    Part(Name: "Box", Size: Vector3(4, 3, 4), Anchored: true)
+    crate.PrimaryPart = lid
+}
+
+lid.Transparency = 0.5
 
 client var picked = Tool.Sword
 client var names: [string] = []
@@ -1984,7 +2045,7 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped. An Instance built by hand, made with no parent, its children put in it, then it put in its parent, is one tree: `Frame(..., Parent: gui) { UICorner(CornerRadius: UDim(0, 8)) }`, each child's properties given as it is made, and a name the code reads after made in the block.
 
 ```text
 $ rivet convert simple-game simple-game-rivet
@@ -2076,6 +2137,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing`) |
+| `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
@@ -2401,9 +2463,24 @@ a lot Ana leads
 
 ### Warnings
 
-Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, and a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+
+An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
+
+`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, and a lerp written out `math.lerp`.
+
+```rivet
+struct Racer {
+    name: string
+    laps: int
+}
+
+let racers = [Racer(name: "Ana", laps: 3), Racer(name: "Bo", laps: 3)]
+racers.sort(|a, b| a.laps > b.laps)
+let shade = math.lerp(0.2, 0.9, racers[1].laps / 3)
+```
 
 ```rivet
 fn struck(target: Model, _power: int) {

@@ -1,6 +1,7 @@
 -- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.
--- Studio 0.750.0.7502041 (version-1c723b482cbb4ba4): Roblox's API dump of that build,
--- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.
+-- Roblox 0.751.0.7511587: Roblox's API dump of that build, from the Roblox-Client-Tracker,
+-- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio 0.750.0.7502041,
+-- CC BY 4.0, Roblox Corporation.
 
 class Accessory Accoutrement creatable
   prop AccessoryType: Enum.AccessoryType
@@ -108,6 +109,7 @@ class AnimatedImageService Instance service
 class Animation Instance creatable
   prop AnimationContent: Content
   prop AnimationId: any
+class AnimationBinding Instance creatable
 class AnimationClip Instance
   prop Length: number readonly
   prop Loop: bool
@@ -261,6 +263,7 @@ class AssetService Instance service
   fn CreateMeshPartAsync(meshContent: Content, options: any = default) -> MeshPart? yields
   fn CreatePlaceAsync(placeName: string, templatePlaceID: int, description: string = default) -> int yields
   fn CreatePlaceInPlayerInventoryAsync(player: Instance, placeName: string, templatePlaceID: int, description: string = default) -> int yields
+  fn CreatePlatformContentAsync(object: Object, assetType: Enum.AssetType, options: any) -> Content yields
   fn CreateSurfaceAppearanceAsync(content: any) -> SurfaceAppearance? yields
   fn CreateTextureAsync(content: any) -> Texture? yields
   fn GetAssetIdsForPackageAsync(packageAssetId: int) -> any yields
@@ -386,6 +389,7 @@ class AudioEmitter Instance creatable
   fn GetInputPins() -> [string]
   fn GetInteractingListeners() -> [AudioListener]
   fn GetOutputPins() -> [string]
+  fn GetWorldCFrame() -> any
   fn SetAngleAttenuation(curve: any) -> ()
   fn SetDistanceAttenuation(curve: any) -> ()
   prop AcousticSimulationEnabled: bool
@@ -461,6 +465,7 @@ class AudioListener Instance creatable
   fn GetInputPins() -> [string]
   fn GetInteractingEmitters() -> [AudioEmitter]
   fn GetOutputPins() -> [string]
+  fn GetWorldCFrame() -> any
   fn SetAngleAttenuation(curve: any) -> ()
   fn SetDistanceAttenuation(curve: any) -> ()
   prop AcousticSimulationEnabled: bool
@@ -626,6 +631,9 @@ class AuroraScriptObject Instance deprecated
   prop FrameId: int
   prop LODLevel: int
   prop PriorFrameInvoked: int
+class AuthService Instance service
+  fn CanPromptAccountLinkAsync() -> Enum.AccountLinkAvailability yields
+  fn PromptAccountLinkAsync(authorizeUrl: string) -> Enum.PromptAccountLinkResult yields
 class AvatarAbilityRules Instance creatable
 class AvatarAccessoryRules Instance creatable
   prop AccessoryMode: Enum.AvatarSettingsAccessoryMode
@@ -767,7 +775,6 @@ class BackpackItem Model
   prop TextureId: any
 class BadgeService Instance service
   fn AwardBadgeAsync(userId: User, badgeId: int) -> bool yields
-  fn CheckUserBadgesAsync(userId: User, badgeIds: any) -> any yields
   fn GetBadgeInfoAsync(badgeId: int) -> any yields
   fn GetUserBadgesAsync(userId: User, badgeIds: any) -> any yields
   fn UserHasBadgeAsync(userId: User, badgeId: int) -> bool yields
@@ -989,6 +996,22 @@ class BoxHandleAdornment HandleAdornment creatable
   prop Shading: Enum.AdornShading
   prop Size: Vector3
 class BranchService Instance service
+  fn ArchiveBranchAsync(branchPlaceId: int) -> () yields
+  fn CancelMerge() -> ()
+  fn CompleteMerge() -> ()
+  fn CreateBranchAsync(sourcePlaceId: int, sourceVersionNumber: any, name: string) -> any yields
+  fn FindInstanceByIdentity(identity: any) -> Instance?
+  fn GetBranchesAsync(placeId: int, archived: bool) -> any yields
+  fn GetInstanceConflicts() -> any
+  fn GetMergeChanges() -> DataModelDiff?
+  fn GetMergeDetailsAsync(identities: any, maxValueBytes: any) -> any yields
+  fn GetMergeResolution(identity: any, propName: any) -> Enum.MergeResolution
+  fn GetMergeSideCopyAsync(identity: any, side: Enum.MergeResolution) -> Instance? yields
+  fn GetMergeStatus() -> Enum.MergeStatus
+  fn RestoreBranchAsync(branchPlaceId: int) -> () yields
+  fn SetMergeResolution(identity: any, propName: any, resolution: Enum.MergeResolution) -> ()
+  fn StartMergeAsync(sourcePlaceId: int, ancestorVersion: int) -> () yields
+  fn UpdateBranchAsync(branchPlaceId: int, status: Enum.BranchStatus, name: string) -> any yields
 class Breakpoint Instance creatable
 class BrickColorValue ValueBase creatable
   event Changed(value: BrickColor)
@@ -1886,6 +1909,8 @@ class Explosion Instance creatable
 class ExternalIdentityService Instance service
 class FaceAnimatorService Instance service
 class FaceControls Instance creatable
+  fn GetStaticFacialPose() -> FaceControls?
+  fn SetStaticFacialPose(pose: Instance) -> ()
   prop ChinRaiser: number
   prop ChinRaiserUpperLip: number
   prop Corrugator: number
@@ -2802,6 +2827,9 @@ class InstanceFileSyncService Instance service
   fn GetAllInstances() -> [Instance] plugin
   fn GetStatus(instance: Instance) -> Enum.InstanceFileSyncStatus plugin
   fn GetSyncedInstance(filePath: string) -> Instance? plugin
+  fn ResumeSyncAsync(instance: Instance, conflictResolution: Enum.SyncConflictResolution = default) -> string yields
+  fn StartSyncAsync(instance: Instance, path: string, conflictResolution: Enum.SyncConflictResolution = default) -> string yields
+  fn StopSyncAsync(instance: Instance) -> () yields
 class InstanceRegistryService Instance service
   fn GetIdentity(scopeRoot: Instance, instance: Instance) -> any
 class IntConstrainedValue ValueBase creatable deprecated
@@ -2926,6 +2954,7 @@ class LinkedInstanceService Instance service
   fn GetLinkedInstances(source: Content, options: any = default) -> any
   fn GetOverrides(scopeRoot: Instance) -> DataModelDiff?
   fn IsLinked(instance: Instance) -> bool
+  fn PublishToAssetAsync(root: Instance, options: any = default) -> Content yields
   fn RevertAttributeOverridesAsync(scopeRoot: Instance, identities: any, attributeNames: any) -> () yields
   fn RevertInstanceOverridesAsync(scopeRoot: Instance, identities: any) -> () yields
   fn RevertPackageOverridesAsync(packageRoots: any) -> () yields
@@ -3076,6 +3105,7 @@ class MaterialService Instance service
   fn GetBaseMaterialOverride(material: Enum.Material) -> string
   fn GetMaterialVariant(material: Enum.Material, name: string) -> MaterialVariant?
   fn SetBaseMaterialOverride(material: Enum.Material, name: string) -> ()
+  fn SetUse2022Materials(enabled: bool) -> ()
 class MaterialVariant Instance creatable
   prop AlphaMode: Enum.AlphaMode
   prop BaseMaterial: Enum.Material plugin-set
@@ -3229,9 +3259,50 @@ class Mouse Instance
 class MouseService Instance service
 class MultipleDocumentInterfaceInstance Instance
 class NavigationGenerator Instance creatable
+  fn AddNavigationMeshConfiguration(configuration: NavigationMeshConfiguration) -> ()
+  fn RemoveNavigationMeshConfiguration(configuration: NavigationMeshConfiguration) -> ()
+  prop CFrame: CFrame
+  prop Enabled: bool
+  prop GenerationScope: Enum.NavigationGenerationScope
+  prop Position: Vector3
+  prop Radius: int
+  prop WorldCFrame: CFrame
+  prop WorldPosition: Vector3
 class NavigationLink Instance creatable
+  prop Bidirectional: bool
+  prop EndAttachment: Attachment?
+  prop Label: string
+  prop StartAttachment: Attachment?
+  prop TraversalType: string
+class NavigationMeshConfiguration Instance creatable
+  prop AgentHeight: number
+  prop AgentMaxSlopeAngle: number
+  prop AgentMaxStepHeight: number
+  prop AgentRadius: number
+  prop SupportedMaterials: string
 class NavigationModifier Instance creatable
+  prop ClearanceScale: number
+  prop Label: string
+  prop Mode: Enum.NavigationModifierMode
+class NavigationPathFollower Instance
+  fn AllowAllTraversalTypes() -> ()
+  fn EnterLink() -> bool
+  fn ExitLink() -> ()
+  fn GetNextPosition() -> any
+  fn GetNextWaypoint() -> any
+  fn GetPreviousWaypoint() -> any
+  fn Reset() -> ()
+  fn SetAllowedTraversalTypes(types: any) -> ()
+  fn SetCosts(costs: any) -> ()
+  fn SetDestination(destination: Vector3, arrivalRadius: number = default) -> ()
+  fn Update(position: Vector3) -> ()
+  prop AutoGenerateNavigation: bool
+  prop Status: Enum.NavigationPathFollowerStatus readonly
 class NavigationService Instance service
+  fn CreatePathFollower(options: any = default) -> NavigationPathFollower?
+  fn FindPathAsync(start: Vector3, destination: Vector3, options: any = default) -> any yields
+  fn ProjectToNavMesh(position: Vector3, options: any = default) -> any
+  fn SnapToNavMesh(position: Vector3, options: any = default) -> any
 class NegateOperation PartOperation creatable
 class NetworkClient NetworkPeer service
   event ConnectionAccepted(peer: string, replicator: Instance)
@@ -3545,187 +3616,41 @@ class PitchShiftSoundEffect SoundEffect creatable
 class PlaceAssetIdsService Instance service
 class PlaceSettings Instance service
   fn GetActiveRollouts() -> any
-  fn GetAnimationClipsMode() -> Enum.AvatarSettingsAnimationClipsMode
-  fn GetAppearanceMode() -> Enum.AvatarSettingsAppearanceMode
-  fn GetAvatarType() -> Enum.GameAvatarType
-  fn GetCustomAccessoryMode() -> Enum.AvatarSettingsCustomAccessoryMode
-  fn GetCustomBackAccessoryEnabled() -> bool
-  fn GetCustomBackAccessoryId() -> int
   fn GetCustomBodyTypeScale() -> NumberRange
-  fn GetCustomClassicPantsAccessoryEnabled() -> bool
-  fn GetCustomClassicPantsAccessoryId() -> int
-  fn GetCustomClassicShirtsAccessoryEnabled() -> bool
-  fn GetCustomClassicShirtsAccessoryId() -> int
-  fn GetCustomClassicTShirtsAccessoryEnabled() -> bool
-  fn GetCustomClassicTShirtsAccessoryId() -> int
-  fn GetCustomClimbAnimationEnabled() -> bool
-  fn GetCustomClimbAnimationId() -> int
-  fn GetCustomClothingMode() -> Enum.AvatarSettingsCustomClothingMode
-  fn GetCustomDressSkirtAccessoryEnabled() -> bool
-  fn GetCustomDressSkirtAccessoryId() -> int
-  fn GetCustomEyebrowEnabled() -> bool
-  fn GetCustomEyebrowId() -> int
-  fn GetCustomEyelashEnabled() -> bool
-  fn GetCustomEyelashId() -> int
-  fn GetCustomFaceAccessoryEnabled() -> bool
-  fn GetCustomFaceAccessoryId() -> int
-  fn GetCustomFaceEnabled() -> bool
-  fn GetCustomFaceId() -> int
-  fn GetCustomFallAnimationEnabled() -> bool
-  fn GetCustomFallAnimationId() -> int
-  fn GetCustomFrontAccessoryEnabled() -> bool
-  fn GetCustomFrontAccessoryId() -> int
-  fn GetCustomHairAccessoryEnabled() -> bool
-  fn GetCustomHairAccessoryId() -> int
-  fn GetCustomHeadAccessoryEnabled() -> bool
-  fn GetCustomHeadAccessoryId() -> int
-  fn GetCustomHeadEnabled() -> bool
-  fn GetCustomHeadId() -> int
   fn GetCustomHeadScale() -> NumberRange
   fn GetCustomHeight() -> NumberRange
   fn GetCustomHeightScale() -> NumberRange
-  fn GetCustomIdleAlt1AnimationEnabled() -> bool
-  fn GetCustomIdleAlt1AnimationId() -> int
-  fn GetCustomIdleAnimationEnabled() -> bool
-  fn GetCustomIdleAnimationId() -> int
-  fn GetCustomJacketAccessoryEnabled() -> bool
-  fn GetCustomJacketAccessoryId() -> int
-  fn GetCustomJumpAnimationEnabled() -> bool
-  fn GetCustomJumpAnimationId() -> int
-  fn GetCustomLeftArmEnabled() -> bool
-  fn GetCustomLeftArmId() -> int
-  fn GetCustomLeftLegEnabled() -> bool
-  fn GetCustomLeftLegId() -> int
-  fn GetCustomLeftShoesAccessoryEnabled() -> bool
-  fn GetCustomLeftShoesAccessoryId() -> int
-  fn GetCustomMoodEnabled() -> bool
-  fn GetCustomMoodId() -> int
-  fn GetCustomNeckAccessoryEnabled() -> bool
-  fn GetCustomNeckAccessoryId() -> int
-  fn GetCustomPantsAccessoryEnabled() -> bool
-  fn GetCustomPantsAccessoryId() -> int
   fn GetCustomProportionsScale() -> NumberRange
-  fn GetCustomRightArmEnabled() -> bool
-  fn GetCustomRightArmId() -> int
-  fn GetCustomRightLegEnabled() -> bool
-  fn GetCustomRightLegId() -> int
-  fn GetCustomRightShoesAccessoryEnabled() -> bool
-  fn GetCustomRightShoesAccessoryId() -> int
-  fn GetCustomRunAnimationEnabled() -> bool
-  fn GetCustomRunAnimationId() -> int
-  fn GetCustomShirtAccessoryEnabled() -> bool
-  fn GetCustomShirtAccessoryId() -> int
-  fn GetCustomShortsAccessoryEnabled() -> bool
-  fn GetCustomShortsAccessoryId() -> int
-  fn GetCustomShoulderAccessoryEnabled() -> bool
-  fn GetCustomShoulderAccessoryId() -> int
-  fn GetCustomSweaterAccessoryEnabled() -> bool
-  fn GetCustomSweaterAccessoryId() -> int
-  fn GetCustomSwimAnimationEnabled() -> bool
-  fn GetCustomSwimAnimationId() -> int
-  fn GetCustomSwimIdleAnimationEnabled() -> bool
-  fn GetCustomSwimIdleAnimationId() -> int
-  fn GetCustomTShirtAccessoryEnabled() -> bool
-  fn GetCustomTShirtAccessoryId() -> int
-  fn GetCustomTorsoEnabled() -> bool
-  fn GetCustomTorsoId() -> int
-  fn GetCustomWaistAccessoryEnabled() -> bool
-  fn GetCustomWaistAccessoryId() -> int
-  fn GetCustomWalkAnimationEnabled() -> bool
-  fn GetCustomWalkAnimationId() -> int
   fn GetCustomWidthScale() -> NumberRange
+  fn GetEnableClimbing() -> bool
+  fn GetEnableCrouching() -> bool
+  fn GetEnableFallingDown() -> bool
+  fn GetEnableGettingUp() -> bool
+  fn GetEnableJumping() -> bool
+  fn GetEnableRunning() -> bool
+  fn GetEnableSitting() -> bool
+  fn GetEnableSprinting() -> bool
+  fn GetEnableSwimming() -> bool
+  fn GetEnableTurning() -> bool
   fn GetHitAndTouchDetectionMode() -> Enum.AvatarSettingsHitAndTouchDetectionMode
   fn GetRolloutState(rolloutName: string) -> any
   fn PublishToExperience() -> ()
-  fn SetAnimationClipsMode(animationClipsMode: Enum.AvatarSettingsAnimationClipsMode) -> ()
-  fn SetAppearanceMode(appearanceMode: Enum.AvatarSettingsAppearanceMode) -> ()
-  fn SetAvatarType(avatarType: Enum.GameAvatarType) -> ()
-  fn SetCustomAccessoryMode(customAccessoryMode: Enum.AvatarSettingsCustomAccessoryMode) -> ()
-  fn SetCustomBackAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomBackAccessoryId(assetId: int) -> ()
   fn SetCustomBodyTypeScale(value: NumberRange) -> ()
-  fn SetCustomClassicPantsAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomClassicPantsAccessoryId(assetId: int) -> ()
-  fn SetCustomClassicShirtsAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomClassicShirtsAccessoryId(assetId: int) -> ()
-  fn SetCustomClassicTShirtsAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomClassicTShirtsAccessoryId(assetId: int) -> ()
-  fn SetCustomClimbAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomClimbAnimationId(assetId: int) -> ()
-  fn SetCustomClothingMode(customClothingMode: Enum.AvatarSettingsCustomClothingMode) -> ()
-  fn SetCustomDressSkirtAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomDressSkirtAccessoryId(assetId: int) -> ()
-  fn SetCustomEyebrowEnabled(enabled: bool) -> ()
-  fn SetCustomEyebrowId(assetId: int) -> ()
-  fn SetCustomEyelashEnabled(enabled: bool) -> ()
-  fn SetCustomEyelashId(assetId: int) -> ()
-  fn SetCustomFaceAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomFaceAccessoryId(assetId: int) -> ()
-  fn SetCustomFaceEnabled(enabled: bool) -> ()
-  fn SetCustomFaceId(assetId: int) -> ()
-  fn SetCustomFallAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomFallAnimationId(assetId: int) -> ()
-  fn SetCustomFrontAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomFrontAccessoryId(assetId: int) -> ()
-  fn SetCustomHairAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomHairAccessoryId(assetId: int) -> ()
-  fn SetCustomHeadAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomHeadAccessoryId(assetId: int) -> ()
-  fn SetCustomHeadEnabled(enabled: bool) -> ()
-  fn SetCustomHeadId(assetId: int) -> ()
   fn SetCustomHeadScale(value: NumberRange) -> ()
   fn SetCustomHeight(value: NumberRange) -> ()
   fn SetCustomHeightScale(value: NumberRange) -> ()
-  fn SetCustomIdleAlt1AnimationEnabled(enabled: bool) -> ()
-  fn SetCustomIdleAlt1AnimationId(assetId: int) -> ()
-  fn SetCustomIdleAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomIdleAnimationId(assetId: int) -> ()
-  fn SetCustomJacketAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomJacketAccessoryId(assetId: int) -> ()
-  fn SetCustomJumpAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomJumpAnimationId(assetId: int) -> ()
-  fn SetCustomLeftArmEnabled(enabled: bool) -> ()
-  fn SetCustomLeftArmId(assetId: int) -> ()
-  fn SetCustomLeftLegEnabled(enabled: bool) -> ()
-  fn SetCustomLeftLegId(assetId: int) -> ()
-  fn SetCustomLeftShoesAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomLeftShoesAccessoryId(assetId: int) -> ()
-  fn SetCustomMoodEnabled(enabled: bool) -> ()
-  fn SetCustomMoodId(assetId: int) -> ()
-  fn SetCustomNeckAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomNeckAccessoryId(assetId: int) -> ()
-  fn SetCustomPantsAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomPantsAccessoryId(assetId: int) -> ()
   fn SetCustomProportionsScale(value: NumberRange) -> ()
-  fn SetCustomRightArmEnabled(enabled: bool) -> ()
-  fn SetCustomRightArmId(assetId: int) -> ()
-  fn SetCustomRightLegEnabled(enabled: bool) -> ()
-  fn SetCustomRightLegId(assetId: int) -> ()
-  fn SetCustomRightShoesAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomRightShoesAccessoryId(assetId: int) -> ()
-  fn SetCustomRunAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomRunAnimationId(assetId: int) -> ()
-  fn SetCustomShirtAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomShirtAccessoryId(assetId: int) -> ()
-  fn SetCustomShortsAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomShortsAccessoryId(assetId: int) -> ()
-  fn SetCustomShoulderAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomShoulderAccessoryId(assetId: int) -> ()
-  fn SetCustomSweaterAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomSweaterAccessoryId(assetId: int) -> ()
-  fn SetCustomSwimAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomSwimAnimationId(assetId: int) -> ()
-  fn SetCustomSwimIdleAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomSwimIdleAnimationId(assetId: int) -> ()
-  fn SetCustomTShirtAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomTShirtAccessoryId(assetId: int) -> ()
-  fn SetCustomTorsoEnabled(enabled: bool) -> ()
-  fn SetCustomTorsoId(assetId: int) -> ()
-  fn SetCustomWaistAccessoryEnabled(enabled: bool) -> ()
-  fn SetCustomWaistAccessoryId(assetId: int) -> ()
-  fn SetCustomWalkAnimationEnabled(enabled: bool) -> ()
-  fn SetCustomWalkAnimationId(assetId: int) -> ()
   fn SetCustomWidthScale(value: NumberRange) -> ()
+  fn SetEnableClimbing(enabled: bool) -> ()
+  fn SetEnableCrouching(enabled: bool) -> ()
+  fn SetEnableFallingDown(enabled: bool) -> ()
+  fn SetEnableGettingUp(enabled: bool) -> ()
+  fn SetEnableJumping(enabled: bool) -> ()
+  fn SetEnableRunning(enabled: bool) -> ()
+  fn SetEnableSitting(enabled: bool) -> ()
+  fn SetEnableSprinting(enabled: bool) -> ()
+  fn SetEnableSwimming(enabled: bool) -> ()
+  fn SetEnableTurning(enabled: bool) -> ()
   fn SetHitAndTouchDetectionMode(hitAndTouchDetectionMode: Enum.AvatarSettingsHitAndTouchDetectionMode) -> ()
   fn SetRolloutState(rolloutName: string, state: any) -> ()
 class PlaceStatsService Instance service
@@ -3816,6 +3741,10 @@ class PlayerHydrationService Instance service
 class PlayerListConfiguration BaseCoreGuiConfiguration
   prop Open: bool
 class PlayerMouse Mouse
+class PlayerRole Instance creatable
+  prop Color: Color3
+  prop Priority: int
+  prop Text: string
 class PlayerScripts Instance
   fn ClearComputerCameraMovementModes() -> ()
   fn ClearComputerMovementModes() -> ()
@@ -3909,6 +3838,10 @@ class PluginConnectionService Instance service
   fn CanHaveConnectionType(type: Enum.PluginConnectionTargetType) -> bool plugin
   fn GetPluginConnectionsOfType(type: Enum.PluginConnectionTargetType) -> [PluginConnection] plugin
 class PluginDebugService Instance service
+  fn DebugPluginAsync(pluginId: string) -> () yields
+  fn DiscardPluginAsync(pluginId: string) -> () yields
+  fn ReloadPluginAsync(pluginId: string) -> () yields
+  fn SavePluginAsync(pluginId: string, expectedRevision: any) -> any yields
 class PluginDragEvent Instance
   prop Data: string readonly
   prop MimeType: string readonly
@@ -3944,6 +3877,15 @@ class PluginMenu Instance
 class PluginMouse Mouse
   event DragEnter(instances: any) plugin
 class PluginPolicyService Instance service
+class PluginService Instance service
+  fn CreatePluginAsync(name: string) -> string yields
+  fn DeleteLocalPluginAsync(pluginId: string, expectedRevision: string) -> () yields
+  fn GetLocalPluginRevisionAsync(pluginId: string) -> string yields
+  fn InstallCloudPluginAsync(assetId: int) -> () yields
+  fn ListBuiltInPluginsAsync() -> any yields
+  fn ListCloudPluginsAsync() -> any yields
+  fn ListLocalPluginsAsync() -> any yields
+  fn UninstallCloudPluginAsync(pluginId: string) -> () yields
 class PluginToolbar Instance
   fn CreateButton(buttonId: string, tooltip: string, iconname: string, text: string = default) -> PluginToolbarButton? plugin
 class PluginToolbarButton Instance
@@ -4033,6 +3975,7 @@ class QWidgetPluginGui PluginGui
 class QueueMessage Instance
   fn GetValue() -> any
   prop Id: string readonly
+  prop IsFinalDelivery: bool readonly
   prop Key: string readonly
   prop PublishedAt: int readonly
 class QueueService Instance service
@@ -4479,6 +4422,7 @@ class SensorBase Instance
 class SerializationService Instance service
   fn DeserializeInstancesAsync(buffer: any) -> [Instance] yields
   fn DeserializeValue(buffer: any, format: Enum.SerializationFormat = default) -> any
+  fn ExportContentToBufferAsync(instances: any, format: Enum.ContentExportFormat, params: any = default) -> any yields
   fn SerializeInstancesAsync(inputInstances: [Instance]) -> any yields
   fn SerializeValue(value: any, format: Enum.SerializationFormat = default) -> any
 class ServerReplicator NetworkReplicator
@@ -4707,6 +4651,7 @@ class StarterGui BasePlayerGui service
   prop ProcessUserInput: bool plugin
   prop ScreenOrientation: Enum.ScreenOrientation
   prop ShowDevelopmentGui: bool
+  prop VirtualCursorMode: Enum.VirtualCursorMode
 class StarterPack Instance service
 class StarterPlayer Instance service
   fn GetLoadCharacterLayeredClothing() -> Enum.LoadCharacterLayeredClothing
@@ -5196,6 +5141,10 @@ class TestCoordinatorService Instance service
   fn BarrierAsync(name: string, participantIds: any) -> () yields
   fn Participant(id: string) -> ParticipantHandle?
   fn Signal(topic: string, payload: any = default) -> ()
+class TestDiscovery Object
+  fn DeclareTest(test: any) -> string
+  fn IsOpen() -> bool
+  fn ReportError(source: Instance, message: string) -> string
 class TestExecutionContext Object
   fn Skip(reason: string = default) -> ()
 class TestFailure Object
@@ -5218,15 +5167,22 @@ class TestResult Object
   prop TestId: string readonly
   prop TestName: string readonly
   prop UncaughtError: string readonly
+class TestRunRequest Object
+  fn GetTests() -> any
+  fn ReportResult(testId: string, result: any) -> ()
+  fn ReportStarted(testId: string) -> ()
 class TestRunResult Object
   fn GetTests() -> any
+  prop Cancelled: int readonly
   prop Duration: number readonly
   prop Failed: int readonly
   prop Passed: int readonly
   prop Skipped: int readonly
   prop Status: Enum.TestRunStatus readonly
   prop Summary: string readonly
+  prop TimedOut: int readonly
   prop Total: int readonly
+  prop Unsupported: int readonly
 class TestService Instance service
   event ServerCollectConditionalResult(condition: bool, text: string, script: Instance, line: int)
   event ServerCollectResult(text: string, script: Instance, line: int)
@@ -5242,6 +5198,7 @@ class TestService Instance service
   fn GetTestControls(providerName: string) -> any
   fn ListTests() -> any
   fn Message(text: string, source: Instance = default, line: int = default) -> ()
+  fn RegisterRunner(name: string, runner: any) -> ()
   fn RegisterSuite(suiteName: string, options: any = default) -> TestSuite?
   fn RegisterTest(testName: string, callback: any, options: any = default) -> TestCase?
   fn RequestValidationAsync(module: string, artifactName: string, options: any) -> any yields
@@ -6145,6 +6102,10 @@ enum AccessoryType
   item DressSkirt 17
   item Eyebrow 18
   item Eyelash 19
+enum AccountLinkAvailability
+  item Available 0
+  item DeviceIneligible 1
+  item PlayerIneligible 2
 enum ActionOnAutoResumeSync
   item DontResume 0
   item KeepStudio 1
@@ -7134,6 +7095,16 @@ enum ConnectionError
 enum ConnectionState
   item Connected 0
   item Disconnected 1
+enum ContentExportFormat
+  item Gltf 0
+  item Obj 1
+enum ContentExportIssue
+  item PermissionNotGranted 0
+  item GeometryUnavailable 1
+  item TextureUnavailable 2
+  item BonesCollapsed 3
+  item SkinningUnavailable 4
+  item InvalidSkinningData 5
 enum ContentSourceType
   item None 0
   item Uri 1
@@ -8482,6 +8453,13 @@ enum MemoryPressure
   item Normal 0
   item Critical 1
   item Severe 2
+enum MergeConflictType
+  item DivergedProperty 0
+  item RemovedModifiedInstance 1
+  item Cycle 2
+  item DanglingParent 3
+  item DanglingReference 4
+  item PropertyConsistency 5
 enum MergeResolution
   item None 0
   item UseSource 1
@@ -8491,6 +8469,7 @@ enum MergeStatus
   item None 0
   item Loading 1
   item Merging 2
+  item Recovering 3
 enum MeshAttribute
   item Vertex 0
   item Normal 1
@@ -8603,6 +8582,26 @@ enum NameOcclusion
   item NoOcclusion 0
   item EnemyOcclusion 1
   item OccludeAll 2
+enum NavigationGenerationScope
+  item All 0
+  item Include 1
+  item Agent 2
+enum NavigationModifierMode
+  item Obstacle 0
+  item Ignored 1
+  item Excluded 2
+enum NavigationPathFollowerStatus
+  item Ready 0
+  item Waiting 1
+  item TraversingPath 2
+  item TraversingLink 3
+  item Arrived 4
+  item Failed 5
+enum NavigationPathStatus
+  item Complete 0
+  item Partial 1
+  item InvalidStart 2
+  item Canceled 3
 enum NegateOperationHiddenHistory
   item None 0
   item NegatedUnion 1
@@ -8914,6 +8913,13 @@ enum ProductPurchaseDecision
 enum ProjectionType
   item Perspective 0
   item Orthographic 1
+enum PromptAccountLinkResult
+  item ExternalFlowStarted 0
+  item InExperienceFlowClosed 1
+  item DeviceIneligible 2
+  item PlayerIneligible 3
+  item ExperienceIneligible 4
+  item Failed 5
 enum PromptCreateAssetResult
   item Success 1
   item PermissionDenied 2
@@ -9450,6 +9456,12 @@ enum SizeConstraint
   item RelativeXY 0
   item RelativeXX 1
   item RelativeYY 2
+enum SlimEligibilityProblemType
+  item Unknown 0
+  item PartNotAnchored 1
+  item HasHumanoid 2
+  item CsgMissingAssetId 3
+  item AncestorIsSlimEnabled 4
 enum SlimTintMode
   item None 0
   item LevelOfDetail 1
@@ -9529,6 +9541,10 @@ enum StudioAction
   item Copy 61
   item Cut 62
   item Paste 63
+enum StudioCameraMode
+  item Adaptive 0
+  item FirstPerson 1
+  item Orbit 2
 enum StudioCaptureBufferStatus
   item NotStarted 0
   item Pending 1
@@ -9792,6 +9808,10 @@ enum SwipeDirection
   item Up 2
   item Down 3
   item None 4
+enum SyncConflictResolution
+  item Abort 0
+  item KeepStudio 1
+  item KeepDisk 2
 enum SystemThemeValue
   item error 0
   item light 1
@@ -9901,6 +9921,8 @@ enum TestCaseStatus
   item Fail 1
   item TimedOut 2
   item Skipped 3
+  item Cancelled 4
+  item Unsupported 5
 enum TestRunStatus
   item Pass 0
   item Fail 1
@@ -9942,6 +9964,7 @@ enum TextInputType
   item OneTimePassword 8
   item NewPassword 9
   item NewPasswordShown 10
+  item AlphanumericCode 11
 enum TextTruncate
   item None 0
   item AtEnd 1

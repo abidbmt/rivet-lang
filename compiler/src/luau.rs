@@ -677,9 +677,12 @@ fn write_with(
         "rivet_zone_beat",
         "rivet_zone_step",
         "rivet_zone_drop",
+        "rivet_zone_time",
+        "rivet_zone_last",
+        "rivet_zone_spare",
         "rivet_body",
         "rivet_overlaps",
-        "rivet_holds",
+        "rivet_sweeps",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -891,6 +894,9 @@ fn write_with(
         case_consts,
         declared_cases: HashMap::new(),
         once_values: HashMap::new(),
+        kept: HashMap::new(),
+        checks: Vec::new(),
+        kid_reads: Vec::new(),
         saved_names,
         storage,
         cols,
@@ -1288,13 +1294,44 @@ fn write_with(
             matches!(&program.expr(e).kind,
                 TExprKind::Static(path, _) if path == "rivet_playing")
         });
+    // A state machine's checks, and the lifetimes of its places' cases.
+    let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
+    let mut states = false;
+    for &e in &used {
+        match &program.expr(e).kind {
+            TExprKind::Builtin(Builtin::Go, args) if !program.goes_proven.contains(&e) => {
+                if let TExprKind::Number(n) = program.expr(args[0]).kind {
+                    checked_enums.insert(n as EnumId);
+                }
+            }
+            TExprKind::Builtin(Builtin::Went, args) => {
+                if let TExprKind::Number(n) = program.expr(args[0]).kind
+                    && program.lived.contains(&(n as EnumId))
+                {
+                    states = true;
+                }
+            }
+            TExprKind::Builtin(Builtin::StateLife, _) => states = true,
+            _ => {}
+        }
+    }
+    if !checked_enums.is_empty() {
+        w.lines(crate::runtime::GO);
+        for eid in checked_enums {
+            w.lines(&goes_table(program, eid));
+        }
+    }
     if zones
         || game_entered
+        || states
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
     {
         w.lines(&crate::runtime::life(defer && threads, until));
+    }
+    if states {
+        w.lines(crate::runtime::STATE_LIFE);
     }
     if zones {
         w.lines(crate::runtime::ZONES);
@@ -1521,6 +1558,27 @@ fn write_with(
     for s in kids {
         w.kids_table(s);
     }
+    // The types with children a `let x = ... ?? return` checks and the
+    // lines after it read the children of: a function each, which gives the
+    // children it found too.
+    let mut checks: Vec<StructId> = Vec::new();
+    let mut note = |b: &Block| {
+        for (i, st) in b.stmts.iter().enumerate() {
+            if let Some((local, s)) = w.checked(st)
+                && !checks.contains(&s)
+                && !w.kid_reads(&b.stmts[i + 1..], b.tail, local).is_empty()
+            {
+                checks.push(s);
+            }
+        }
+    };
+    for s in &body.stmts {
+        each_block_in_stmt(program, s, &mut note);
+    }
+    for &s in &checks {
+        w.kids_check(s);
+    }
+    w.checks = checks;
     // The cases this side writes, and the defaults of the structs it makes.
     let mut wanted = HashSet::new();
     let mut note = |e: TExprId| {
@@ -2095,6 +2153,46 @@ fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
                 (Remote::Server, Side::Server) | (Remote::Client, Side::Client)
             )
         })
+}
+
+/// `rivet_goes_Watch`: for each case, counted from 1, the cases it goes to;
+/// with each case's name and what it goes to, as `runtime::GO`'s error says.
+fn goes_table(p: &Program, eid: EnumId) -> String {
+    let def = &p.enums[eid as usize];
+    let quote = |t: &str| {
+        let mut s = String::new();
+        string(&mut s, t);
+        s
+    };
+    let names: Vec<String> = def.cases.iter().map(|c| quote(&c.name)).collect();
+    let mut out = format!(
+        "local rivet_goes_{} = {{\n\tnames = {{ {} }},\n\tways = {{\n",
+        def.name,
+        names.join(", ")
+    );
+    for (c, case) in def.cases.iter().enumerate() {
+        let way = if case.goes.is_empty() {
+            format!("{} is an end: it goes nowhere", case.name)
+        } else {
+            format!("{} goes to {}", case.name, def.goes_text(c as u32))
+        };
+        out.push_str(&format!("\t\t{},\n", quote(&way)));
+    }
+    out.push_str("\t},\n");
+    for c in &def.cases {
+        let to: Vec<String> = c
+            .goes
+            .iter()
+            .map(|t| format!("[{}] = true", t + 1))
+            .collect();
+        if to.is_empty() {
+            out.push_str("\t{},\n");
+        } else {
+            out.push_str(&format!("\t{{ {} }},\n", to.join(", ")));
+        }
+    }
+    out.push('}');
+    out
 }
 
 /// Whether a side's code says `until` an Instance anywhere: on a handler,
@@ -3393,6 +3491,17 @@ struct Writer<'a> {
     /// The value structs of constants this side makes once at the top, each
     /// place one is written by its local (`made_once`).
     once_values: HashMap<TExprId, String>,
+    /// The children `let body = player.Character ?? return` found when it
+    /// checked a type with children, by the local it named, each by its
+    /// field: a read of one is its Luau local while nothing has run since
+    /// that could move it (`quiet_stmt`).
+    kept: HashMap<LocalId, Vec<(u32, String)>>,
+    /// The types with children such a `let` checks with a function of their
+    /// own, `rivet_is_Character`, which gives what it found.
+    checks: Vec<StructId>,
+    /// The children the lines after the `let` being written read while
+    /// nothing has run (`kid_reads`), by their fields' places.
+    kid_reads: Vec<u32>,
     /// Each saved struct's Luau name, by struct.
     saved_names: Vec<String>,
     /// Where values live: lists kept one list per field, enum values in
@@ -4248,6 +4357,75 @@ impl Writer<'_> {
         }
         let line = format!("local {} = {{{}}}", self.kids_name(s), items.join(", "));
         self.line(&line);
+    }
+
+    /// The children of a type not marked `?`, each by its field's place.
+    fn sure_kids(&self, s: StructId) -> Vec<u32> {
+        let def = &self.p.structs[s as usize];
+        (0..def.fields.len() as u32)
+            .filter(|&i| !self.p.types.is_optional(def.fields[i as usize].1))
+            .collect()
+    }
+
+    fn check_name(&self, s: StructId) -> String {
+        format!(
+            "rivet_is_{}",
+            self.p.structs[s as usize].name.replace('.', "__")
+        )
+    }
+
+    /// `rivet_is_Character(x, class)`: `x` when it is of the type's class
+    /// (looked at unless `class` is false) and holds each child not marked
+    /// `?`, of its type, then each of those children; else nil. What
+    /// `rivet_as_kids` looks at, in the same order, without its table.
+    fn kids_check(&mut self, s: StructId) {
+        let def = &self.p.structs[s as usize];
+        let class = crate::roblox::api().classes[def.children.unwrap() as usize]
+            .name
+            .clone();
+        let kids: Vec<(String, TypeId)> = self
+            .sure_kids(s)
+            .into_iter()
+            .map(|i| {
+                let (name, ty, _) = &def.fields[i as usize];
+                (name.clone(), *ty)
+            })
+            .collect();
+        let none = vec!["nil"; kids.len() + 1].join(", ");
+        let name = self.check_name(s);
+        self.line(&format!(
+            "local function {name}(x: Instance?, class: boolean?)"
+        ));
+        self.indent += 1;
+        self.line(&format!(
+            "if x == nil or class ~= false and not x:IsA(\"{class}\") then"
+        ));
+        self.indent += 1;
+        self.line(&format!("return {none}"));
+        self.indent -= 1;
+        self.line("end");
+        let mut found = Vec::new();
+        for (i, (child, ty)) in kids.iter().enumerate() {
+            let c = format!("c{}", i + 1);
+            self.line(&format!("local {c} = x:FindFirstChild(\"{child}\")"));
+            let test = match self.p.types.get(*ty) {
+                Ty::Kids(k) => format!("rivet_as_kids({c}, {}) == nil", self.kids_name(*k)),
+                Ty::Class(k) => format!(
+                    "{c} == nil or not {c}:IsA(\"{}\")",
+                    crate::roblox::api().classes[*k as usize].name
+                ),
+                _ => unreachable!("a child is a class or a type with children"),
+            };
+            self.line(&format!("if {test} then"));
+            self.indent += 1;
+            self.line(&format!("return {none}"));
+            self.indent -= 1;
+            self.line("end");
+            found.push(c);
+        }
+        self.line(&format!("return x, {}", found.join(", ")));
+        self.indent -= 1;
+        self.line("end");
     }
 
     /// Each struct a saved field holds gets its shape first, empty, so
@@ -6021,7 +6199,14 @@ impl Writer<'_> {
             }
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
             self.stop_here(s.span().start);
+            if !self.kept.is_empty() && !self.quiet_stmt(s) {
+                self.kept.clear();
+            }
+            if let Some((local, _)) = self.checked(s) {
+                self.kid_reads = self.kid_reads(&b.stmts[i + 1..], b.tail, local);
+            }
             self.stmt(s, last);
+            self.kid_reads.clear();
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
             self.tested.last_mut().unwrap().extend(places);
@@ -6032,6 +6217,9 @@ impl Writer<'_> {
         };
         if let Some(t) = b.tail {
             self.stop_here(self.p.expr(t).span.start);
+            if !self.kept.is_empty() && !self.quiet(t) {
+                self.kept.clear();
+            }
         }
         match (first, b.tail) {
             (None, Some(t)) => self.tail(t, tail),
@@ -6183,6 +6371,8 @@ impl Writer<'_> {
             .filter(|&l| self.names[l as usize] != "_")
             .collect();
         let locals = locals[locals.len().saturating_sub(crate::debug::MOST)..].to_vec();
+        // The debugger may stop here, and other threads run meanwhile.
+        self.kept.clear();
         let line = self.file.text_line(at);
         let mut call = format!("rivet_at({}", self.stops.len());
         for &l in &locals {
@@ -7311,6 +7501,7 @@ impl Writer<'_> {
         }
         if self.spilled.contains(&local) {
             self.bind(&name, value, None);
+        } else if self.let_checked(local, &typed, value) {
         } else if self.mentions(value, &name, local) {
             // The value reads an outer local of the same Luau name, which the
             // new local would hide while its value is worked out.
@@ -7319,6 +7510,213 @@ impl Writer<'_> {
         } else {
             self.bind(&name, value, Some(&typed));
         }
+    }
+
+    /// `let body = player.Character ?? return`, where `Character` is a type
+    /// with children: its check gives the children it found too, each kept
+    /// in a local that a read of the child is while nothing has run since
+    /// (`quiet_stmt`), so a body is looked at once. False, writing nothing,
+    /// for any other `let`.
+    fn let_checked(&mut self, local: LocalId, typed: &str, value: TExprId) -> bool {
+        let TExprKind::Coalesce(a, b) = self.p.expr(value).kind else {
+            return false;
+        };
+        let TExprKind::AsKids(v, s) = self.p.expr(a).kind else {
+            return false;
+        };
+        let wanted = std::mem::take(&mut self.kid_reads);
+        if self.p.expr(b).ty != NEVER
+            || !self.checks.contains(&s)
+            || self.p.locals[local as usize].mutable
+            || wanted.is_empty()
+        {
+            return false;
+        }
+        let name = self.names[local as usize].clone();
+        if self.mentions(v, &name, local) {
+            return false;
+        }
+        let from = self.p.types.strip_optional(self.p.expr(v).ty);
+        let class = self.p.structs[s as usize].children.unwrap();
+        let known = self
+            .p
+            .types
+            .class_of(from)
+            .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
+        let vv = self.value(v);
+        // The children up to the last one read: the function gives them in
+        // order, and Luau drops the rest.
+        let mut kids = self.sure_kids(s);
+        let last = kids.iter().rposition(|k| wanted.contains(k)).unwrap();
+        kids.truncate(last + 1);
+        let found: Vec<String> = kids.iter().map(|_| self.temp()).collect();
+        let check = self.check_name(s);
+        let class_arg = if known { ", false" } else { "" };
+        self.line(&format!(
+            "local {typed}, {} = {check}({}{class_arg})",
+            found.join(", "),
+            vv.text
+        ));
+        self.line(&format!("if {name} == nil then"));
+        self.indent += 1;
+        self.tail(b, &Tail::Assign(name.clone()));
+        self.indent -= 1;
+        self.line("end");
+        self.kept.insert(
+            local,
+            kids.into_iter()
+                .zip(found)
+                .filter(|(k, _)| wanted.contains(k))
+                .collect(),
+        );
+        true
+    }
+
+    /// The local and type of `let body = player.Character ?? return`, a
+    /// type with children checked by a `let` that never changes.
+    fn checked(&self, st: &TStmt) -> Option<(LocalId, StructId)> {
+        let TStmt::Let { local, value, .. } = st else {
+            return None;
+        };
+        let TExprKind::Coalesce(a, b) = self.p.expr(*value).kind else {
+            return None;
+        };
+        let TExprKind::AsKids(_, s) = self.p.expr(a).kind else {
+            return None;
+        };
+        (self.p.expr(b).ty == NEVER
+            && !self.p.locals[*local as usize].mutable
+            && !self.sure_kids(s).is_empty())
+        .then_some((*local, s))
+    }
+
+    /// The children of `local` that `stmts`, then `tail`, read while each is
+    /// quiet (`quiet_stmt`), by their fields' places.
+    fn kid_reads(&self, stmts: &[TStmt], tail: Option<TExprId>, local: LocalId) -> Vec<u32> {
+        let mut out = Vec::new();
+        let mut note = |x: TExprId| {
+            if let TExprKind::Child(o, _, i) = self.p.expr(x).kind
+                && matches!(self.p.expr(o).kind, TExprKind::Local(l) if l == local)
+                && !out.contains(&i)
+            {
+                out.push(i);
+            }
+        };
+        for st in stmts {
+            if !self.quiet_stmt(st) {
+                return out;
+            }
+            self.p.each_expr_in_stmt(st, &mut note);
+        }
+        if let Some(t) = tail
+            && self.quiet(t)
+        {
+            self.p.each_expr(t, &mut note);
+        }
+        out
+    }
+
+    /// Whether running a statement leaves every Instance's children where
+    /// they were, so a child a check found is still the one a read would
+    /// find: it reads and works out values, and calls nothing, sets no
+    /// property, waits for nothing, starts no handler and makes no function,
+    /// which might run later.
+    fn quiet_stmt(&self, s: &TStmt) -> bool {
+        match s {
+            TStmt::Let { value, .. } => self.quiet(*value),
+            TStmt::Expr { expr, .. } => self.quiet(*expr),
+            TStmt::Assign { place, value, .. } => {
+                let place = match place {
+                    Place::Local(_) => true,
+                    // A property's or a struct's field: setting one may run
+                    // code, a property's handlers or a saved struct's.
+                    Place::Field(..) => false,
+                    Place::Index(o, k) | Place::ListIndex(o, k) => self.quiet(*o) && self.quiet(*k),
+                };
+                place && self.quiet(*value)
+            }
+            TStmt::While { cond, body, .. } => self.quiet(*cond) && self.quiet_block(body),
+            TStmt::Range { from, to, body, .. } => {
+                self.quiet(*from) && self.quiet(*to) && self.quiet_block(body)
+            }
+            TStmt::Each { list, body, .. } => {
+                matches!(
+                    self.p.types.get(self.p.expr(*list).ty),
+                    Ty::List(_) | Ty::Map(..) | Ty::Set(_)
+                ) && self.quiet(*list)
+                    && self.quiet_block(body)
+            }
+            _ => false,
+        }
+    }
+
+    fn quiet_block(&self, b: &Block) -> bool {
+        b.stmts.iter().all(|s| self.quiet_stmt(s)) && b.tail.is_none_or(|t| self.quiet(t))
+    }
+
+    /// `quiet_stmt` for an expression. An operator on a struct of the game's
+    /// own is its function, and a string of a value may call one.
+    fn quiet(&self, e: TExprId) -> bool {
+        use TExprKind as K;
+        let plain = |x: TExprId| {
+            !matches!(
+                self.p
+                    .types
+                    .get(self.p.types.strip_optional(self.p.expr(x).ty)),
+                Ty::Struct(..) | Ty::OwnEnum(..) | Ty::Tuple(_) | Ty::Any | Ty::Error
+            )
+        };
+        let ok = match &self.p.expr(e).kind {
+            K::Number(_)
+            | K::String(_)
+            | K::Bool(_)
+            | K::Nil
+            | K::Local(_)
+            | K::Fn(_)
+            | K::Global(_)
+            | K::Service(_)
+            | K::EnumItem(..)
+            | K::Field(..)
+            | K::Index(..)
+            | K::NewStruct(..)
+            | K::NewMap(_)
+            | K::NewList(_)
+            | K::ListIndex(..)
+            | K::ListLen(_)
+            | K::Push(..)
+            | K::MapLen(_)
+            | K::NewCase(..)
+            | K::Coalesce(..)
+            | K::If { .. }
+            | K::Return(_)
+            | K::Break(_)
+            | K::Continue
+            | K::AsClass(..)
+            | K::AsTag(..)
+            | K::AsKids(..)
+            | K::Child(..)
+            | K::Tuple(_)
+            | K::TupleGet(..)
+            | K::MakeOk(_)
+            | K::MakeErr(_)
+            | K::OrElse(..) => true,
+            K::Binary(_, a, b) => plain(*a) && plain(*b),
+            K::Neg(a) | K::Not(a) => plain(*a),
+            K::Contains(_, x) => plain(*x),
+            K::Match { scrutinee, arms } => {
+                return self.quiet(*scrutinee)
+                    && arms.iter().all(|arm| {
+                        arm.pats.iter().all(|p| match p {
+                            Pattern::Value(v) => self.quiet(*v),
+                            _ => true,
+                        }) && arm.guard.is_none_or(|g| self.quiet(g))
+                            && self.quiet_block(&arm.body)
+                    });
+            }
+            _ => false,
+        };
+        ok && self.p.children(e).iter().all(|&c| self.quiet(c))
+            && self.p.inner_blocks(e).iter().all(|b| self.quiet_block(b))
     }
 
     /// Whether `b` reads a local made before `own` whose Luau name is
@@ -8028,6 +8426,31 @@ impl Writer<'_> {
             TExprKind::PlayerReset(sid) => {
                 let name = self.saved_names[*sid as usize].clone();
                 self.line(&format!("rivet_reset({name})"));
+            }
+            // A state machine's change, checked where `crate::goes` couldn't
+            // prove it goes.
+            TExprKind::Builtin(Builtin::Go, args) => {
+                if self.p.goes_proven.contains(&e) {
+                    return;
+                }
+                let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
+                    unreachable!()
+                };
+                let table = format!("rivet_goes_{}", self.p.enums[n as usize].name);
+                let vs = self.values(&args[1..]);
+                let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                self.line(&format!("rivet_go({table}, {})", vs.join(", ")));
+            }
+            TExprKind::Builtin(Builtin::Went, args) => {
+                let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
+                    unreachable!()
+                };
+                if !self.p.lived.contains(&(n as EnumId)) {
+                    return;
+                }
+                let vs = self.values(&args[1..]);
+                let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                self.line(&format!("rivet_went({})", vs.join(", ")));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
             TExprKind::Pop(l) => {
@@ -10750,6 +11173,12 @@ impl Writer<'_> {
                 Val::atom(format!("rivet_wait_kids({}, {n}, {kind}, {at})", o.text))
             }
             TExprKind::Child(o, s, i) => {
+                if let TExprKind::Local(l) = self.p.expr(*o).kind
+                    && let Some(found) = self.kept.get(&l)
+                    && let Some((_, n)) = found.iter().find(|(k, _)| k == i)
+                {
+                    return Val::atom(n.clone());
+                }
                 let o = self.value(*o);
                 let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
                 if !self.p.types.is_optional(*ty) {
@@ -11244,4 +11673,67 @@ fn is_plain_text(text: &str) -> bool {
         || (!t.is_empty()
             && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             && !t.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Calls `f` on every block a statement holds, however deep: a loop's body,
+/// an `if`'s branches, a function's body, a handler's.
+fn each_block_in_stmt(p: &Program, st: &TStmt, f: &mut dyn FnMut(&Block)) {
+    fn block(p: &Program, b: &Block, f: &mut dyn FnMut(&Block)) {
+        f(b);
+        for st in &b.stmts {
+            each_block_in_stmt(p, st, f);
+        }
+        if let Some(t) = b.tail {
+            expr(p, t, f);
+        }
+    }
+    fn expr(p: &Program, e: TExprId, f: &mut dyn FnMut(&Block)) {
+        for c in p.children(e) {
+            expr(p, c, f);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                if let Some(g) = arm.guard {
+                    expr(p, g, f);
+                }
+            }
+        }
+        for b in p.inner_blocks(e) {
+            block(p, b, f);
+        }
+    }
+    let (exprs, blocks): (Vec<TExprId>, Vec<&Block>) = match st {
+        TStmt::Let { value, .. } => (vec![*value], vec![]),
+        TStmt::Expr { expr, .. } => (vec![*expr], vec![]),
+        TStmt::Assign { place, value, .. } => {
+            let mut v = match place {
+                Place::Local(_) => vec![],
+                Place::Field(o, _) => vec![*o],
+                Place::Index(o, k) | Place::ListIndex(o, k) => vec![*o, *k],
+            };
+            v.push(*value);
+            (v, vec![])
+        }
+        TStmt::While { cond, body, .. } => (vec![*cond], vec![body]),
+        TStmt::Range { from, to, body, .. } => (vec![*from, *to], vec![body]),
+        TStmt::Each { list, body, .. } => (vec![*list], vec![body]),
+        TStmt::On {
+            signal,
+            until,
+            body,
+            ..
+        } => (std::iter::once(*signal).chain(*until).collect(), vec![body]),
+        TStmt::After {
+            delay, until, body, ..
+        } => (std::iter::once(*delay).chain(*until).collect(), vec![body]),
+        TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
+        TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (vec![], vec![body]),
+        TStmt::Fn { f: id, .. } => (vec![], vec![&p.fns[*id as usize].body]),
+    };
+    for e in exprs {
+        expr(p, e, f);
+    }
+    for b in blocks {
+        block(p, b, f);
+    }
 }

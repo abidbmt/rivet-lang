@@ -30,6 +30,10 @@ pub const CODES: &[(&str, &str)] = &[
         "a value that may be nil, used as if it can't be",
     ),
     ("match", "a `match` that misses a case"),
+    (
+        "goes",
+        "a state machine's place set to a case its case doesn't go to",
+    ),
     ("result", "a Result left unread, or `try` misplaced"),
     ("values", "a call given the wrong values"),
     ("generic", "type parameters and traits"),
@@ -409,8 +413,16 @@ const PATTERNS: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "goes",
+        &[
+            "`*` can't go from * to *: *",
+            "`*` can't go to *: no case of `*` goes there",
+        ],
+    ),
+    (
         "match",
         &[
+            "* is no case of `*`",
             "* is named as a case, and the value is *",
             "the value is *, not *",
             "a pattern names a case alone*",
@@ -491,6 +503,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is the remote that sends `*`*",
             "* is set twice",
+            "* is named twice after `->`",
             "a field takes one `@*`",
             "* is already a field of *",
             "* is already a method of *",

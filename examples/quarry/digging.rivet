@@ -10,8 +10,7 @@ fn near(player: Player, part: BasePart) -> bool {
 }
 
 -- A strike at a rock. Any number of players can strike the same rock; the strike that breaks it takes the ore.
-@limit(per_second: 6)
-pub server remote fn strike(player: Player, rock: Rock) {
+fn strike(player: Player, rock: Rock) {
     let miner = Miner.of(player) ?? return
 
     if rock.hits <= 0 {
@@ -46,8 +45,7 @@ pub server remote fn strike(player: Player, rock: Rock) {
 }
 
 -- Coins toward a gate. Everyone's coins count, and the coin that fills the toll opens it for the whole server.
-@limit(per_second: 4)
-pub server remote fn pay(player: Player, gate: Gate) {
+fn pay(player: Player, gate: Gate) {
     let miner = Miner.of(player) ?? return
 
     if gate.paid >= gate.cost {
@@ -75,8 +73,7 @@ pub server remote fn pay(player: Player, gate: Gate) {
     }
 }
 
-@limit(per_second: 2)
-pub server remote fn sell(player: Player, cart: Cart) {
+fn sell(player: Player, cart: Cart) {
     let miner = Miner.of(player) ?? return
 
     if not near(player, cart) {
@@ -95,6 +92,25 @@ pub server remote fn sell(player: Player, cart: Cart) {
     miner.coins += coins
     miner.bag = [:]
     tell(player, "Sold {count} ore for {coins} coins")
+}
+
+-- One button for the whole quarry: strike the rock, pay toward the gate or sell at the cart the player aims at.
+input struct Pick {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 6)
+    swing: Aim
+}
+
+on Pick.swing.Pressed |player, aim| {
+    let target = aim.part ?? return
+
+    if let rock = target as? Rock {
+        strike(player, rock)
+    } else if let gate = target as? Gate {
+        pay(player, gate)
+    } else if let cart = target as? Cart {
+        sell(player, cart)
+    }
 }
 
 pub client var news = ""

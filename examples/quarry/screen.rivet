@@ -3,7 +3,7 @@ use look.{PANEL, LIGHT, GOLD, GREY, OPEN, ore_color, short}
 use quarry.{Rock, Gate, Cart, shut_by}
 use miner.{Miner, buy_pick}
 use rivet.note.{note}
-use digging.{strike, pay, sell, news}
+use digging.{news}
 
 client fn rock_text(rock: Rock) -> string {
     if rock.hits <= 0 {
@@ -27,11 +27,6 @@ client fn pick_text() -> string {
 client fn pick_ready() -> bool {
     let pick = Miner.mine.pick
     pick < MAX_PICK and Miner.mine.coins >= pick_price(pick)
-}
-
-client input struct Pick {
-    @keys(.MouseLeftButton, .ButtonR2)
-    swing: Aim
 }
 
 client {
@@ -171,18 +166,6 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
-        }
-    }
-
-    on Pick.swing.Pressed |aim| {
-        let target = aim.part ?? return
-
-        if let rock = target as? Rock {
-            strike(rock)
-        } else if let gate = target as? Gate {
-            pay(gate)
-        } else if let cart = target as? Cart {
-            sell(cart)
         }
     }
 }

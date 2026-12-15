@@ -442,7 +442,16 @@ impl Parser {
                         } else {
                             None
                         };
-                        CaseMember::Case { name, fields }
+                        let goes = if self.eat(&Tok::Arrow) {
+                            let mut goes = vec![self.name("a case it goes to")?];
+                            while self.eat(&Tok::Pipe) {
+                                goes.push(self.name("a case it goes to")?);
+                            }
+                            Some(goes)
+                        } else {
+                            None
+                        };
+                        CaseMember::Case { name, fields, goes }
                     } else if matches!(self.peek(), Tok::At | Tok::Fn | Tok::Name(_)) {
                         CaseMember::Method(self.method()?)
                     } else {

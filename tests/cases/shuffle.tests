@@ -1,0 +1,3 @@
+ok    a shuffled deck keeps its cards
+ok    the same seed deals the same order
+2 tests: 2 passed, 0 failed

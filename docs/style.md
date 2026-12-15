@@ -7,7 +7,7 @@ Two rules sit under all of it:
 - **When Rivet has a form for a job, use it,** not the Luau way written in Rivet. A form is checked by the compiler, made fast by it, and read the same in every game.
 - **Say what the code means.** A name that never changes is a `let`. A value that may be missing is `T?`, and the code says what happens when it is. A choice between a few things is an enum.
 
-`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
+`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built. A `luau` block shows the library a game would reach for instead, and compiles with Luau's own compiler.
 
 ## Names and layout
 
@@ -54,6 +54,25 @@ let summary = tostring(crates) + " crates for " + tostring(coins) + " coins"
 ```
 
 `math.round`, `math.floor` and `math.ceil` turn a `number` into an `int` where the game needs a whole one.
+
+A lerp is `math.lerp(a, b, t)`: it gives `a` at 0 and `b` at 1 exactly, where `a + (b - a) * t` can miss `b` by its last digit, 0.8999999999999999 for 0.9, at the same cost. The form written out warns, and `rivet fix` writes `math.lerp`.
+
+```rivet
+let SHUT_ANGLE = 0      -- degrees
+let OPEN_ANGLE = 110
+
+fn door_angle(opened: number) -> number {
+    math.lerp(SHUT_ANGLE, OPEN_ANGLE, opened)
+}
+
+print(door_angle(0.5))
+```
+
+```rivet,avoid
+fn door_angle(opened: number) -> number {
+    SHUT_ANGLE + (OPEN_ANGLE - SHUT_ANGLE) * opened
+}
+```
 
 A type written out more than once, or one whose meaning its name says better, gets a name with `type`. Show a value with `print(value)` or `"{value}"`, whole, rather than field by field.
 
@@ -359,7 +378,7 @@ fn tracer(shot: Shot) -> number {
 
 ## Lists, maps and sets
 
-A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`. A sort's function compares with `>` or `<`, so tied items keep the order they had; `>=` or `<=` puts a tie both ways, turns ties around, and warns.
 
 ```rivet
 struct Score {
@@ -551,6 +570,57 @@ for i in 1..finishers.len() {
 }
 ```
 
+One of a list, each as likely as its weight, is `pick` from `rivet.random`, with a roll between 0 and 1: `math.random()` in a game, a number in a test, so the test says which it gets. Not a roll of 1 to 100 counted down by hand. A shuffle is Roblox's own, `dice.Shuffle(list)`, which shuffles the list in place; not a swap loop by hand.
+
+```rivet
+use rivet.random.{pick}
+
+enum Find {
+    BottleCap
+    OldCoin
+    Crown
+
+    fn weight(self) -> int {
+        match self {
+            BottleCap => 70
+            OldCoin => 25
+            Crown => 5
+        }
+    }
+}
+
+let found = pick([Find.BottleCap, .OldCoin, .Crown], |find| find.weight(), math.random()) ?? .BottleCap
+let deck = [1, 2, 3, 4, 5]
+let dice = Random.new()
+dice.Shuffle(deck)
+print("{found} {deck.len()}")
+```
+
+```rivet,avoid
+fn pick(roll: int) -> Find {
+    var left = roll
+
+    for find in [Find.BottleCap, .OldCoin, .Crown] {
+        left -= find.weight()
+
+        if left <= 0 {
+            return find
+        }
+    }
+
+    Find.BottleCap
+}
+
+let found = pick(math.random(1, 100))
+
+for i in 1..deck.len() {
+    let j = math.random(i, deck.len())
+    let card = deck[i]
+    deck[i] = deck[j]
+    deck[j] = card
+}
+```
+
 ## Building the world
 
 An Instance is made with its properties, `Parent` last, and its children in a block after it: the whole tree goes into its parent at once. A function that makes a model gives it back.
@@ -583,6 +653,47 @@ fn give_tool(name: string, color: Color3) {
 ```
 
 Keep what you make: a struct field or a `let` holds the Instance, so code never finds it again by name.
+
+A model whose parts the game keeps is one tree too. Each part it keeps is a `let` in the block, seen after the block, and `PrimaryPart` is set there, so the model goes in whole and once.
+
+```rivet
+struct Dummy {
+    model: Model
+    humanoid: Humanoid
+    root: Part
+}
+
+let dummies: [Dummy] = []
+
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Anchored: true,
+        )
+
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60)
+        model.PrimaryPart = root
+    }
+
+    dummies.push(Dummy(model: model, humanoid: humanoid, root: root))
+}
+
+spawn_dummy(Vector3(0, 0, 0))
+```
+
+```rivet,avoid
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy")
+    let root = Part(Name: "HumanoidRootPart", Anchored: true, Parent: model)
+    let humanoid = Humanoid(MaxHealth: 60, Health: 60, Parent: model)
+    model.PrimaryPart = root
+    model.Parent = workspace
+    dummies.push(Dummy(model: model, humanoid: humanoid, root: root))
+}
+```
 
 ## What an Instance holds
 
@@ -754,6 +865,60 @@ on RunService.Heartbeat {
 }
 ```
 
+Something that moves among states each frame, a guard or a door, is an enum whose cases say where they go, `Patrol -> Listen | Chase`, and each frame is a `match` on it, its moves in the arms. What belongs to one state, a timer to give up or a gem's way home, is tied `until` the place, so it ends when the state does. Flags beside the state, and a table of allowed moves checked by hand, are what this replaces.
+
+```rivet
+enum Watch {
+    Patrol -> Listen
+    Listen -> Search | Patrol
+    Search -> Patrol
+}
+
+struct Guard {
+    watch: Watch = .Patrol
+}
+
+fn step(guard: Guard, heard: bool) {
+    match guard.watch {
+        Patrol => {
+            if heard {
+                guard.watch = .Listen
+
+                after(2) until guard.watch {
+                    guard.watch = .Search
+                }
+            }
+        }
+        Listen | Search => {}
+    }
+}
+```
+
+```rivet,avoid
+struct Guard {
+    watch: string = "Patrol"
+    listening_since: number = 0
+}
+
+let moves = [
+    "Patrol": ["Listen"],
+    "Listen": ["Search", "Patrol"],
+    "Search": ["Patrol"],
+]
+
+fn go(guard: Guard, to: string) {
+    if not moves[guard.watch]!.contains(to) {
+        return
+    }
+
+    guard.watch = to
+
+    if to == "Listen" {
+        guard.listening_since = os.clock()
+    }
+}
+```
+
 ## Cleaning up
 
 What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
@@ -848,7 +1013,7 @@ on coin.Touched |hit| {
 
 ## Areas and hits
 
-A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
 
 ```rivet
 use rivet.hits.{ray, players_near}
@@ -867,7 +1032,7 @@ on Lava.added |lava| {
     }
 }
 
-fn sling(player: Player) {
+fn zap(player: Player) {
     let body = player.Character ?? return
     let from = body.HumanoidRootPart.Position
     let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
@@ -894,7 +1059,7 @@ on lava.Touched |hit| {
     body.Humanoid.TakeDamage(10)
 }
 
-fn sling(player: Player) {
+fn zap(player: Player) {
     let body = player.Character ?? return
     let params = RaycastParams.new()
     params.FilterDescendantsInstances = [body]
@@ -903,6 +1068,90 @@ fn sling(player: Player) {
     let model = found.Instance.FindFirstAncestorOfClass("Model") as? Model ?? return
     let other = Players.GetPlayerFromCharacter(model) ?? return
 }
+```
+
+A shot that flies, a pebble, an arrow or a rocket, is an `entity struct` stepped each frame with `ray` from where it was to where it is, falling under `workspace.Gravity`. It meets what a ray meets, and it ends when it lands or has flown its reach.
+
+```rivet
+entity struct Pebble {
+    at: Vector3
+    speed: Vector3
+    left: number = 300
+    thrower: Player
+    body: Model
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let root = body.HumanoidRootPart
+
+    Pebble.add(
+        at: root.Position,
+        speed: root.CFrame.LookVector * 100,
+        thrower: player,
+        body: body,
+    )
+}
+
+on RunService.Heartbeat |dt| {
+    let fall = Vector3(0, -workspace.Gravity, 0)
+
+    for pebble in Pebble {
+        let step = pebble.speed * dt + fall * (dt * dt / 2)
+
+        if let hit = ray(pebble.at, pebble.at + step, except: [pebble.body]) {
+            if let other = hit.player {
+                print("{pebble.thrower.Name} hit {other.Name}")
+            }
+
+            Pebble.remove(pebble)
+            continue
+        }
+
+        pebble.at += step
+        pebble.speed += fall * dt
+        pebble.left -= step.Magnitude
+
+        if pebble.left <= 0 {
+            Pebble.remove(pebble)
+        }
+    }
+}
+```
+
+The library a game reaches for instead is FastCast. It lands in the same place, and costs 3.3 times as much: 2,129 µs a frame for 600 shots flying, against Rivet's 643, on a Roblox server on 2026-12-15 ([research/hits.md](../research/hits.md), Shots).
+
+```luau
+local FastCast = require(ReplicatedStorage.Packages.FastCast)
+local caster = FastCast.new()
+
+local function sling(player: Player)
+	local body = player.Character
+	if not body then
+		return
+	end
+	local root = body.HumanoidRootPart
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { body }
+
+	local behavior = FastCast.newBehavior()
+	behavior.RaycastParams = params
+	behavior.Acceleration = Vector3.new(0, -workspace.Gravity, 0)
+	behavior.MaxDistance = 300
+
+	local cast = caster:Fire(root.Position, root.CFrame.LookVector, 100, behavior)
+	cast.UserData.thrower = player
+end
+
+caster.RayHit:Connect(function(cast, result)
+	local model = result.Instance:FindFirstAncestorOfClass("Model")
+	local other = model and Players:GetPlayerFromCharacter(model)
+	if other then
+		print(`{cast.UserData.thrower.Name} hit {other.Name}`)
+	end
+end)
 ```
 
 ## Players

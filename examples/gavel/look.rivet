@@ -28,19 +28,27 @@ pub fn rarity_name(r: Rarity) -> string {
 }
 
 -- How each curio stands on the plinth: its shape, size, colour and what it is made of.
-pub fn curio_part(curio: Curio) -> Part {
+pub struct Look {
+    shape: Enum.PartType = .Block
+    size: Vector3
+    color: Color3
+    material: Enum.Material
+    transparency: number = 0
+}
+
+pub fn curio_look(curio: Curio) -> Look {
     match curio {
-        Teacup => Part(Shape: .Cylinder, Size: Vector3(1.2, 1.6, 1.6), Color: Color3.fromRGB(245, 245, 250), Material: .SmoothPlastic)
-        Pocketwatch => Part(Shape: .Cylinder, Size: Vector3(0.4, 2, 2), Color: BRASS, Material: .Metal)
-        Snowglobe => Part(Shape: .Ball, Size: Vector3(2.2, 2.2, 2.2), Color: Color3.fromRGB(200, 230, 255), Material: .Glass, Transparency: 0.3)
-        Compass => Part(Shape: .Cylinder, Size: Vector3(0.6, 2.4, 2.4), Color: Color3.fromRGB(150, 110, 60), Material: .Wood)
-        MusicBox => Part(Size: Vector3(2.6, 1.6, 1.8), Color: Color3.fromRGB(150, 60, 70), Material: .Wood)
-        Telescope => Part(Shape: .Cylinder, Size: Vector3(4, 0.9, 0.9), Color: BRASS, Material: .Metal)
-        Hourglass => Part(Size: Vector3(1.4, 2.8, 1.4), Color: Color3.fromRGB(230, 200, 130), Material: .Glass, Transparency: 0.2)
-        Globe => Part(Shape: .Ball, Size: Vector3(2.6, 2.6, 2.6), Color: Color3.fromRGB(70, 120, 190), Material: .SmoothPlastic)
-        Lantern => Part(Size: Vector3(1.4, 2.4, 1.4), Color: Color3.fromRGB(255, 200, 90), Material: .Neon)
-        Astrolabe => Part(Shape: .Cylinder, Size: Vector3(0.5, 3, 3), Color: GOLD, Material: .Foil)
-        Crown => Part(Size: Vector3(2.4, 1.4, 2.4), Color: GOLD, Material: .Foil)
-        DragonEgg => Part(Shape: .Ball, Size: Vector3(2.4, 3.2, 2.4), Color: Color3.fromRGB(120, 230, 140), Material: .Neon)
+        Teacup => Look(shape: .Cylinder, size: Vector3(1.2, 1.6, 1.6), color: Color3.fromRGB(245, 245, 250), material: .SmoothPlastic)
+        Pocketwatch => Look(shape: .Cylinder, size: Vector3(0.4, 2, 2), color: BRASS, material: .Metal)
+        Snowglobe => Look(shape: .Ball, size: Vector3(2.2, 2.2, 2.2), color: Color3.fromRGB(200, 230, 255), material: .Glass, transparency: 0.3)
+        Compass => Look(shape: .Cylinder, size: Vector3(0.6, 2.4, 2.4), color: Color3.fromRGB(150, 110, 60), material: .Wood)
+        MusicBox => Look(size: Vector3(2.6, 1.6, 1.8), color: Color3.fromRGB(150, 60, 70), material: .Wood)
+        Telescope => Look(shape: .Cylinder, size: Vector3(4, 0.9, 0.9), color: BRASS, material: .Metal)
+        Hourglass => Look(size: Vector3(1.4, 2.8, 1.4), color: Color3.fromRGB(230, 200, 130), material: .Glass, transparency: 0.2)
+        Globe => Look(shape: .Ball, size: Vector3(2.6, 2.6, 2.6), color: Color3.fromRGB(70, 120, 190), material: .SmoothPlastic)
+        Lantern => Look(size: Vector3(1.4, 2.4, 1.4), color: Color3.fromRGB(255, 200, 90), material: .Neon)
+        Astrolabe => Look(shape: .Cylinder, size: Vector3(0.5, 3, 3), color: GOLD, material: .Foil)
+        Crown => Look(size: Vector3(2.4, 1.4, 2.4), color: GOLD, material: .Foil)
+        DragonEgg => Look(shape: .Ball, size: Vector3(2.4, 3.2, 2.4), color: Color3.fromRGB(120, 230, 140), material: .Neon)
     }
 }

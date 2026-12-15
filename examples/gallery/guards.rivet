@@ -1,0 +1,306 @@
+use rules.{
+    START,
+        Watch,
+        Alarm,
+        ALARMED,
+        SIGHT,
+        SIGHT_SNEAKING,
+        HEAR,
+        CATCH,
+        LISTEN,
+        SEARCH,
+        LOSE,
+        ALARM,
+        routes,
+        next_stop,
+        nearest_stop,
+        flat,
+        in_view,
+        inside,
+}
+
+use look.{UNIFORM, SKIN, LANTERN, ALERT, WARY}
+use gems.{drop_from}
+use thieves.{sneaking, send_out, put}
+use rivet.note.{tell}
+use rivet.hits.{ray}
+
+-- A guard: their round, their body, and what they are doing. No Humanoid: the server moves them.
+pub struct Guard {
+    route: [Vector3]
+    body: Part
+    head: Part
+    lantern: PointLight
+    sign: TextLabel
+    watch: Watch = .Patrol(stop: 1)
+    facing: Vector3 = Vector3(0, 0, -1)
+    seen: Moment = Moment.now()
+    last: Vector3 = Vector3(0, 0, 0)
+}
+
+-- The alarm, which every screen shows.
+pub synced var alarm = Alarm.Quiet
+
+-- Rings the alarm, or rings it longer.
+fn ring() {
+    alarm = .Ringing(ends: Moment.now() + ALARM)
+
+    after(ALARM) until alarm {
+        alarm = .Quiet
+    }
+}
+
+fn make(route: [Vector3]) -> Guard {
+    let at = route[1] + Vector3(0, 2.5, 0)
+
+    let body = Part(
+        Name: "Guard",
+        Size: Vector3(2.4, 5, 1.4),
+        CFrame: CFrame(at),
+        Color: UNIFORM,
+        Material: .Fabric,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    )
+
+    let head = Part(
+        Name: "Head",
+        Shape: .Ball,
+        Size: Vector3(1.6, 1.6, 1.6),
+        CFrame: CFrame(at + Vector3(0, 3.3, 0)),
+        Color: SKIN,
+        Anchored: true,
+        CanCollide: false,
+        Parent: body,
+    )
+
+    let lantern = PointLight(Color: LANTERN, Range: SIGHT, Brightness: 2, Parent: body)
+
+    let board = BillboardGui(Size: UDim2(0, 40, 0, 40), StudsOffset: Vector3(0, 3, 0), MaxDistance: 90, Parent: head)
+
+    let sign = TextLabel(
+        Text: "",
+        Size: UDim2(1, 0, 1, 0),
+        BackgroundTransparency: 1,
+        TextColor3: WARY,
+        TextStrokeTransparency: 0.2,
+        TextScaled: true,
+        Font: .BuilderSansBold,
+        Parent: board,
+    )
+
+    Guard(route: route, body: body, head: head, lantern: lantern, sign: sign)
+}
+
+pub let guards = routes().map(|route| make(route))
+
+-- Where a guard sees a thief: inside the hall, in front of them, in reach of their lantern, and
+-- with nothing between. A thief who sneaks is seen only closer.
+fn sight_of(guard: Guard, player: Player) -> Vector3? {
+    let at = player.Character?.HumanoidRootPart?.Position ?? return nil
+    let reach = if sneaking(player) { SIGHT_SNEAKING } else { SIGHT }
+
+    if not inside(at) or not in_view(guard.body.Position, guard.facing, at, reach) {
+        return nil
+    }
+
+    if ray(guard.head.Position, at, except: [guard.body])?.player == player { at } else { nil }
+}
+
+fn spotted(guard: Guard) -> Player? {
+    Players.playing.find(|player| sight_of(guard, player) != nil)
+}
+
+-- Where a guard hears a thief who doesn't sneak, inside the hall and near enough.
+fn heard(guard: Guard) -> Vector3? {
+    for player in Players.playing {
+        let root = player.Character?.HumanoidRootPart ?? continue
+
+        if not sneaking(player) and inside(root.Position) and flat(root.Position - guard.body.Position).Magnitude <= HEAR {
+            return root.Position
+        }
+    }
+
+    nil
+}
+
+-- Walks a guard toward a point at a speed for one frame. Gives whether they are there.
+fn walk(guard: Guard, to: Vector3, speed: number, dt: number) -> bool {
+    let way = flat(to - guard.body.Position)
+    let step = speed * dt
+
+    if way.Magnitude <= step {
+        stand(guard, Vector3(to.X, 0, to.Z), guard.facing)
+        return true
+    }
+
+    stand(guard, flat(guard.body.Position) + way.Unit * step, way.Unit)
+    false
+}
+
+fn stand(guard: Guard, at: Vector3, facing: Vector3) {
+    let foot = at + Vector3(0, 2.5, 0)
+    guard.facing = facing
+    guard.body.CFrame = CFrame.lookAt(foot, foot + facing)
+    guard.head.CFrame = CFrame(foot + Vector3(0, 3.3, 0))
+}
+
+fn face(guard: Guard, to: Vector3) {
+    let way = flat(to - guard.body.Position)
+
+    if way.Magnitude > 0.1 {
+        stand(guard, flat(guard.body.Position), way.Unit)
+    }
+}
+
+-- A guard searches where they lost a thief, then goes back to the nearest stop of their round.
+fn search(guard: Guard, at: Vector3) {
+    guard.watch = .Search(at)
+
+    after(SEARCH) until guard.watch {
+        guard.watch = .Patrol(stop: nearest_stop(guard.route, guard.body.Position))
+    }
+}
+
+-- A guard after a thief, from now until they catch them or lose them.
+fn chase(guard: Guard, thief: Player) {
+    guard.watch = .Chase(thief)
+    guard.seen = Moment.now()
+    guard.last = sight_of(guard, thief) ?? guard.body.Position
+    ring()
+}
+
+-- One frame of a guard: on their round they look and listen; listening, they stand and turn to
+-- the sound; after a thief, they run until they catch or lose them; searching, they walk to where
+-- the thief was last seen.
+fn step(guard: Guard, dt: number) {
+    let speed = guard.watch.speed() * if alarm == .Quiet { 1 } else { ALARMED }
+
+    match guard.watch {
+        Patrol(stop) => {
+            if let thief = spotted(guard) {
+                chase(guard, thief)
+            } else if let at = heard(guard) {
+                guard.watch = .Listen(at)
+
+                after(LISTEN) until guard.watch {
+                    search(guard, at)
+                }
+            } else if walk(guard, guard.route[stop], speed, dt) {
+                guard.watch = .Patrol(stop: next_stop(stop, guard.route))
+            }
+        }
+        Listen(at) => {
+            face(guard, at)
+
+            if let thief = spotted(guard) {
+                chase(guard, thief)
+            }
+        }
+        Chase(thief) => {
+            if let at = sight_of(guard, thief) {
+                guard.seen = Moment.now()
+                guard.last = at
+                walk(guard, at, speed, dt)
+
+                if flat(at - guard.body.Position).Magnitude <= CATCH {
+                    caught(thief)
+                    guard.watch = .Patrol(stop: nearest_stop(guard.route, guard.body.Position))
+                }
+            } else if Moment.now() - guard.seen > LOSE {
+                search(guard, guard.last)
+            } else {
+                walk(guard, guard.last, speed, dt)
+            }
+        }
+        Search(at) => {
+            if let thief = spotted(guard) {
+                chase(guard, thief)
+            } else {
+                walk(guard, at, speed, dt)
+            }
+        }
+    }
+
+    show(guard)
+}
+
+-- A thief caught drops what they carry and is put back outside.
+fn caught(thief: Player) {
+    drop_from(thief)
+    send_out(thief)
+    tell(thief, "A guard caught you and put you out")
+}
+
+-- What a guard shows: a mark over their head, and a lantern that turns red after a thief.
+fn show(guard: Guard) {
+    guard.sign.Text = guard.watch.mark()
+
+    guard.lantern.Color = match guard.watch {
+        Patrol(_) => LANTERN
+        Listen(_) | Search(_) => WARY
+        Chase(_) => ALERT
+    }
+
+    guard.sign.TextColor3 = guard.lantern.Color
+}
+
+on RunService.Heartbeat |dt| {
+    for guard in guards {
+        step(guard, dt)
+    }
+}
+
+fn listening(guard: Guard) -> bool {
+    match guard.watch {
+        Listen(_) => true
+        _ => false
+    }
+}
+
+fn searching(guard: Guard) -> bool {
+    match guard.watch {
+        Search(_) => true
+        _ => false
+    }
+}
+
+test("a guard sees a thief in front, runs after them and puts them out, and the alarm rings") {
+    let ana = await join("Ana", at: START)
+    let guard = guards[1]
+    put(ana, guard.body.Position + guard.facing * 20)
+    await task.wait(0.1)
+    expect(guard.watch.mark() == "!")
+    expect(guard.lantern.Color == ALERT)
+    expect(alarm != .Quiet)
+    await task.wait(2)
+    expect(tell.last(ana) == "A guard caught you and put you out")
+    expect(guard.watch.mark() == "")
+    await task.wait(ALARM)
+    expect(alarm == .Quiet)
+}
+
+test("a guard hears a thief who doesn't sneak, listens, then searches where they were") {
+    let ana = await join("Ana", at: START)
+    let guard = guards[1]
+    put(ana, guard.body.Position - guard.facing * 8)
+    await task.wait(0.01)
+    put(ana, START)
+    await task.wait(0.1)
+    expect(listening(guard))
+    await task.wait(LISTEN)
+    expect(searching(guard))
+    await task.wait(SEARCH)
+    expect(guard.watch.mark() == "")
+    expect(alarm == .Quiet)
+}
+
+test("a guard neither hears nor sees a thief who sneaks behind them") {
+    let ana = await join("Ana", at: START)
+    hold(ana, .C)
+    let guard = guards[1]
+    put(ana, guard.body.Position - guard.facing * 6)
+    await task.wait(0.5)
+    expect(guard.watch.mark() == "")
+}

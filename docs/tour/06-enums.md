@@ -135,6 +135,46 @@ if held == .Bow {
 
 A case that holds values is taken apart with `match`, or with `if let` ([chapter 7](07-nil.md)).
 
+## States that go somewhere
+
+A case can say which cases may follow it, after `->`. The enum is then a state machine, and Rivet checks every move:
+
+```rivet
+enum Door {
+    Shut -> Open | Locked
+    Open -> Shut
+    Locked -> Shut
+}
+
+var door = Door.Shut
+door = .Open
+door = .Shut
+door = .Locked
+print(door)
+```
+
+A move its case doesn't name is an error where Rivet can see the case, as here, and stops the game at its line where it can't:
+
+```rivet,fails
+enum Door {
+    Shut -> Open | Locked
+    Open -> Shut
+    Locked -> Shut
+}
+
+var door = Door.Locked
+door = .Open
+```
+
+```text
+main.rivet:8:1: error[goes]: `door` can't go from Locked to Open: Locked goes to Shut
+  8 | door = .Open
+    | ^^^^^^^^^^^^
+   help: if it may, name it after `Locked ->` in `enum Door`
+```
+
+In Luau, a door's state is a string set anywhere, and a locked door that opens is found by a player. What belongs to one state, such as a timer that closes an open door, can end with it: `after(5) until door` ([lifetimes](../guides/lifetimes.md#until-a-state)).
+
 ## Generic enums
 
 An enum can take type parameters. Rivet's own `Result` is one ([chapter 9](09-results.md)).
@@ -164,6 +204,7 @@ false
 20
 [50, 20, 35]
 aim
+Locked
 level 3
 ```
 

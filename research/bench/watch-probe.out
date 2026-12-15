@@ -1,0 +1,30 @@
+sent 3666 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 2 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/45284308-5fd8-4aa4-a20c-325e6170ba1b/tasks/45284308-5fd8-4aa4-a20c-325e6170ba1b
+--- what the task printed ---
+Roblox 0.751.0.7511587
+guard | UserSettings():IsUserFeatureEnabled, in pcall (Animate, PlayerModule's FlagUtil) | 0.310 µs | gives true
+guard | UserSettings():IsUserFeatureEnabled, a name Roblox never had | 11.676 µs | raises "Flag UserNoSuchFlagAtAll does not exist"
+guard | game:GetEngineFeature, in pcall (Foundation's BaseMenuItem) | 10.140 µs | raises "The current thread cannot call 'GetEngineFeature' (lacking capability LocalUser)"
+guard | game:GetFastFlag, in pcall (roblox-ui-renderer's capture) | 10.096 µs | raises "The current thread cannot call 'GetFastFlag' (lacking capability LocalUser)"
+guard | game:DefineFastFlag, in pcall (roblox/signals' flags) | 10.465 µs | raises "The current thread cannot call 'DefineFastFlag' (lacking capability RobloxScript)"
+guard | settings():GetFFlag, in pcall (rodeo's network simulator) | 7.656 µs | raises "The current thread cannot call 'settings' (lacking capability Plugin)"
+guard | a property that may not be there yet, in pcall | 0.094 µs | gives Enum.RolloutState.Enabled
+guard | a method that may not be there yet, in pcall | 0.087 µs | gives true
+guard | the answer kept in a local, read in pcall | 0.031 µs | gives true
+guard | the answer kept in a local, read bare | 0.005 µs | gives true
+switch | Workspace.NextGenerationPhysicsSolver | Enum.RolloutState.Enabled
+switch | Workspace.UseFixedSimulation | raises "UseFixedSimulation is not a valid member of Workspace "Workspace""
+switch | Workspace.NextGenerationReplication | raises "NextGenerationReplication is not a valid member of Workspace "Workspace""
+switch | Workspace.PlayerScriptsUseInputActionSystem | raises "The current thread cannot read 'PlayerScriptsUseInputActionSystem' (lacking capability RobloxScript)"
+switch | Workspace.TouchEventsUseCollisionGroups | raises "TouchEventsUseCollisionGroups is not a valid member of Workspace "Workspace""
+switch | Workspace.UseNewLuauTypeSolver | raises "UseNewLuauTypeSolver is not a valid member of Workspace "Workspace""
+switch | Workspace.ImprovedPhysicsReplication | raises "ImprovedPhysicsReplication is not a valid member of Workspace "Workspace""
+switch | Workspace.AuthorityMode | Enum.AuthorityMode.Automatic
+switch | Workspace.SignalBehavior | raises "SignalBehavior is not a valid member of Workspace "Workspace""
+switch | Workspace.StreamingEnabled | true
+settings | PlaceSettings.GetAvatarType (gone in 0.751) | raises "GetAvatarType is not a valid member of PlaceSettings "PlaceSettings""
+[WARNING] PlaceSettings.GetEnableJumping is an ephemeral API. It may change or be removed in any release. Don't rely on it beyond this session.
+settings | PlaceSettings.GetEnableJumping (kept) | raises "PlaceSettings:GetEnableJumping is not yet enabled"
+settings | PlaceSettings.GetActiveRollouts | 33: VolumetricAudio = Enum.VolumetricAudio.Enabled, CharacterSoundsUseNewApi = Enum.RolloutState.Enabled, AudioApiByDefault = Enum.RolloutState.Default, AvatarJointUpgrade = Enum.RolloutState.Enabled, UseImprovedCharacterEvents = Enum.RolloutState.Default, ModelStreamingBehavior = Enum.ModelStreamingBehavior.Improved, PhysicsSteppingMethod = Enum.PhysicsSteppingMethod.Adaptive, UseNewLuauTypeSolver = Enum.RolloutState.Enabled, ValidateEnabledProximityPrompt = Enum.RolloutState.Enabled, RenderingCacheOptimizations = Enum.RenderingCacheOptimizationMode.Enabled, EnableVoiceVolumeControls = Enum.RolloutState.Enabled, PathfindingUseImprovedSearch = Enum.PathfindingUseImprovedSearch.Enabled, RejectCharacterDeletions = Enum.RejectCharacterDeletions.Enabled, NextGenerationPhysicsSolver = Enum.RolloutState.Enabled, MapTVRemoteToGamepadKeycodes = Enum.RolloutState.Default, IKControlConstraintSupport = Enum.IKControlConstraintSupport.Default, PlayerCharacterDestroyBehavior = Enum.PlayerCharacterDestroyBehavior.Enabled, ImprovedPhysicsReplication = Enum.RolloutState.Enabled, SignalBehavior = Enum.SignalBehavior.Deferred, SandboxedInstanceMode = Enum.SandboxedInstanceMode.Default, PlayerScriptsUseInputActionSystem = Enum.RolloutState.Enabled, UseFixedSimulation = Enum.RolloutState.Enabled, FluidForces = Enum.FluidForces.Default, ClipsDescendantsSupportsRotation = Enum.RolloutState.Enabled, RtlTextSupport = Enum.RtlTextSupport.Enabled, TouchEventsUseCollisionGroups = Enum.RolloutState.Enabled, LayeredClothingCacheOptimizations = Enum.RolloutState.Enabled, MeshPartHeadsAndAccessories = Enum.MeshPartHeadsAndAccessories.Default, NextGenerationReplication = Enum.RolloutState.Enabled, MeshStreamingAndImprovedLods = Enum.RolloutState.Enabled, InputSinkEnabled = Enum.RolloutState.Enabled, ExpandedTerrain = Enum.RolloutState.Enabled, EnableSLIMAvatars = Enum.RolloutState.Enabled
+---
+returned: []

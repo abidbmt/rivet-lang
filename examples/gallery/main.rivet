@@ -1,0 +1,5 @@
+use hall.{build_hall}
+use gems.{sell_at}
+
+let fence = build_hall()
+sell_at(fence)
