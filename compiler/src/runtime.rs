@@ -1080,6 +1080,19 @@ local function rivet_went(holder: any, key: any)
 	end
 end"#;
 
+/// `let glow = Highlight(...) until round`: the Instance, held in a table
+/// that `rivet_tie` or `rivet_until` holds as it holds a connection, whose
+/// `Disconnect` destroys it. So the two need not tell an Instance from a
+/// connection, and a program that ties none has them as they were.
+pub const MADE: &str = r#"local rivet_made_meta = {}
+rivet_made_meta.__index = rivet_made_meta
+function rivet_made_meta.Disconnect(made: any)
+	made[1]:Destroy()
+end
+local function rivet_made(item: any): any
+	return setmetatable({ item }, rivet_made_meta)
+end"#;
+
 /// A new `Lifetime` within nothing, as `rivet_life` makes one: `Lifetime()`
 /// is written as this, a call less.
 pub const NEW_LIFE: &str =

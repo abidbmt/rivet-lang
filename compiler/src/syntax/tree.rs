@@ -323,6 +323,9 @@ pub enum DeclKind {
         value: ExprId,
         /// `let panel = Frame(...) { ... }`: the children of the Instance made.
         children: Option<Block>,
+        /// `let glow = Highlight(...) until round`: what the Instance made
+        /// lasts until.
+        until: Option<Until>,
         /// `var (a, b) = f()`: a tuple taken apart into names that change.
         mutable: bool,
     },
@@ -905,6 +908,7 @@ impl Tree {
                 ty,
                 value,
                 children,
+                until,
                 mutable,
             } => {
                 out.push_str(if *mutable { "var " } else { "let " });
@@ -913,6 +917,11 @@ impl Tree {
                 self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
                 out.push(' ');
                 self.sx_expr(out, *value);
+                if let Some(u) = until {
+                    let _ = write!(out, " ({} ", u.word.text);
+                    self.sx_expr(out, u.owner);
+                    out.push(')');
+                }
                 if let Some(b) = children {
                     out.push(' ');
                     self.sx_block(out, b);

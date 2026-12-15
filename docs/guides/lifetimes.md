@@ -41,18 +41,18 @@ Roblox tells Rivet of a destroy at the end of the moment it happened in, since s
 
 ## A Lifetime
 
-`Lifetime()` makes one. `until life` ties a handler, timer or thread to it, `on life.ended` runs once it ends, and `life.end()` ends it:
+`Lifetime()` makes one. `until life` ties a handler, timer or thread to it, or an Instance made, which it destroys; `on life.ended` runs once it ends, and `life.end()` ends it:
 
 ```rivet
 fn light_up(lamp: Model, lit: Lifetime) {
-    let glow = PointLight(Parent: lamp)
+    let glow = PointLight(Parent: lamp) until lit
 
     on RunService.Heartbeat until lit {
         glow.Brightness = 1 + math.sin(os.clock() * 4)
     }
 
     on lit.ended {
-        glow.Destroy()
+        print("the lamp is dark")
     }
 }
 
@@ -73,6 +73,24 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
 ```
 
 `Lifetime(within: lamp)` also ends when `lamp` is destroyed, or when another `Lifetime` it is within ends. What is tied to one ends last tied first, the lifetimes within it end too, and ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
+
+## An Instance made until
+
+`until` after an Instance made destroys it when its owner ends, a `Lifetime`, an Instance or a state, as it ends a handler. What a round marks goes with the round:
+
+```rivet
+fn mark(body: Model, round: Lifetime) {
+    Highlight(FillColor: Color3.fromRGB(255, 60, 60), Parent: body) until round
+
+    let tag = BillboardGui(Size: UDim2.fromOffset(120, 30), Parent: body) until round {
+        TextLabel(Text: "Seeker", Size: UDim2.fromScale(1, 1))
+    }
+
+    print(tag.Name)
+}
+```
+
+In Luau each is destroyed by hand, in a list a reset goes over or a bag's `Add`, and one left out stays on the next round. `until` goes before an Instance's children, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` a lifetime that has ended is destroyed at once. What a lifetime holds ends last tied first, so an `on round.ended` block tied after the Instance still finds it there.
 
 ## until a state
 

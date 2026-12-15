@@ -80,6 +80,7 @@ sh research/bench/live-roblox.sh > research/bench/live-roblox.out   # Roblox's s
 python3 tools/roblox-run.py research/bench/live-numbers.luau   # how a structured line writes numbers and braces (live-numbers.out)
 python3 research/scripts/lives.py /tmp/rc/repos research/pains/kinds.tsv > research/out/lives.tsv   # how the collection hears a life start and end, clears a player's entries, and runs a round
 ROBLOX=1 sh research/bench/lives.sh > research/bench/lives.out   # what belongs to one life: 15 ways and Rivet on a death, a reload and a leave, off Roblox and a task each on Roblox beside "nothing" on the same server, with probes
+cargo run --manifest-path compiler/Cargo.toml -- place research/bench/made-until && python3 tools/roblox-run.py research/bench/made-until   # a part made `until life` against one destroyed by hand in `on life.ended`, on Roblox (made-until/roblox.out)
 python3 research/scripts/live_cloud_log.py > research/bench/live-cloud-log.out   # what a Luau execution task's own log keeps of each kind of line
 ROBLOX=1 sh research/bench/live-commands.sh > research/bench/live-commands.out   # one admin command in 7 consoles and by hand, a stranger's line and a wrong number, off Roblox and a task each on it
 sh research/bench/live-draw.sh > research/bench/live-draw.out   # 100 debug lines a frame in 8 libraries and two ways by hand, a task each on Roblox

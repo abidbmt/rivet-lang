@@ -18,11 +18,7 @@ client fn new_click_detector(life: Lifetime, parent: Instance) -> ClickDetector 
         Name: "ActivationClickDetector",
         MaxActivationDistance: math.huge,
         Parent: parent,
-    )
-
-    on life.ended {
-        detector.Destroy()
-    }
+    ) until life
 
     detector
 }
@@ -55,11 +51,7 @@ client fn new_proximity_prompt(life: Lifetime, parent: Instance) -> ProximityPro
         RequiresLineOfSight: false,
         MaxActivationDistance: math.huge,
         Parent: parent,
-    )
-
-    on life.ended {
-        prompt.Destroy()
-    }
+    ) until life
 
     prompt
 }

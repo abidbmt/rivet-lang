@@ -1,0 +1,112 @@
+-- An Instance made `until` an owner is destroyed when the owner ends: a `Lifetime`, an
+-- Instance, or the case a state machine's place holds. What is tied ends last tied first.
+enum Hold {
+    Stand -> Carried
+    Carried(by: string) -> Stand
+}
+
+struct Idol {
+    hold: Hold = .Stand
+}
+
+var heard: [string] = []
+
+fn mark(body: Model, round: Lifetime) -> Highlight {
+    on round.ended {
+        heard.push("tied before: the glow {if glow_there(body) { "stays" } else { "is gone" }}")
+    }
+
+    let glow = Highlight(FillColor: Color3.fromRGB(255, 0, 0), Parent: body) until round
+
+    on round.ended {
+        heard.push("tied after: the glow {if glow_there(body) { "stays" } else { "is gone" }}")
+    }
+
+    glow
+}
+
+fn glow_there(body: Model) -> bool {
+    body.FindFirstChild("Highlight") != nil
+}
+
+fn carry(idol: Idol, base: Part, by: string) {
+    idol.hold = .Carried(by)
+    Sparkles(Parent: base) until idol.hold
+}
+
+test("a highlight made until the round is gone once the round ends") {
+    let body = Model(Parent: workspace)
+    let round = Lifetime()
+    let glow = mark(body, round)
+    expect(glow.Parent == body)
+    round.end()
+    expect(glow.Parent == nil)
+    expect(not glow_there(body))
+    expect(heard.join(", ") == "tied after: the glow stays, tied before: the glow is gone")
+}
+
+test("one made until a round that has ended is gone at once") {
+    let round = Lifetime()
+    round.end()
+    let flag = Part(Name: "Flag", Anchored: true, Parent: workspace) until round
+    expect(flag.Parent == nil)
+}
+
+test("an Instance and its children, made until a lifetime within another") {
+    let game = Lifetime()
+    let round = Lifetime(within: game)
+
+    let stage = Model(Name: "Stage", Parent: workspace) until round {
+        Part(Name: "Floor", Anchored: true)
+        Part(Name: "Wall", Anchored: true)
+    }
+
+    expect(stage.GetChildren().len() == 2)
+    game.end()
+    expect(stage.Parent == nil)
+    expect(workspace.FindFirstChild("Stage") == nil)
+}
+
+test("one made until an Instance goes when it is destroyed") {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+    let base = Part(Name: "Base", Anchored: true, Parent: workspace)
+    Fire(Parent: base) until arena
+    expect(base.FindFirstChild("Fire") != nil)
+    arena.Destroy()
+    await task.wait(0.1)
+    expect(base.FindFirstChild("Fire") == nil)
+}
+
+test("one made until a state machine's case goes when the place is set again") {
+    let base = Part(Name: "Plinth", Anchored: true, Parent: workspace)
+    let idol = Idol()
+    carry(idol, base, "Ana")
+    expect(base.FindFirstChild("Sparkles") != nil)
+    idol.hold = .Stand
+    expect(base.FindFirstChild("Sparkles") == nil)
+}
+
+test("a copy made until a round is gone once the round ends") {
+    let round = Lifetime()
+    let coin = Part(Name: "Coin", Anchored: true)
+    let copy = coin.Clone() until round
+    let there = copy ?? return
+    there.Parent = workspace
+    round.end()
+    expect(there.Parent == nil)
+    expect(coin.Parent == nil)
+    coin.Parent = workspace
+    expect(coin.Parent == workspace)
+}
+
+test("one destroyed already is no trouble when its lifetime ends") {
+    let round = Lifetime()
+    let first = Part(Name: "First", Anchored: true, Parent: workspace) until round
+    let second = Part(Name: "Second", Anchored: true, Parent: workspace) until round
+    let third = Part(Name: "Third", Anchored: true, Parent: workspace) until round
+    second.Destroy()
+    round.end()
+    expect(first.Parent == nil)
+    expect(second.Parent == nil)
+    expect(third.Parent == nil)
+}

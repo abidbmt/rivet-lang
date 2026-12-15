@@ -658,6 +658,8 @@ fn write_with(
         "CFrame",
         "rivet_until",
         "rivet_owned",
+        "rivet_made",
+        "rivet_made_meta",
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
@@ -1274,7 +1276,18 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
+    // `let glow = Highlight(...) until round`: an Instance tied, to a
+    // `Lifetime` or to another Instance, in a table that destroys it.
+    let used_static = |name: &str| {
+        used.iter().any(|&e| {
+            matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name)
+        })
+    };
+    if used_static("rivet_made") {
+        w.lines(crate::runtime::MADE);
+    }
     let until = uses_until(program, &body)
+        || used_static("rivet_until")
         || !followed.is_empty()
         || used.iter().any(|&e| {
             matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)

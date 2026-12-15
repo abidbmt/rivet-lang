@@ -1,0 +1,21 @@
+-- `until` after a value goes with an Instance made there, and before its children.
+fn count(round: Lifetime) -> int {
+    let n = 5 until round
+    n
+}
+
+fn copy(part: Part, round: Lifetime) {
+    let twin = part.FindFirstChild("Twin") until round
+    print(twin)
+}
+
+fn pair(round: Lifetime) {
+    let (a, b) = (Part(), Part()) until round
+    print(a)
+    print(b)
+}
+
+fn stage(round: Lifetime) {
+    print("hi") until round
+    Part(Anchored: true) until 5
+}

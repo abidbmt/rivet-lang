@@ -1,0 +1,7 @@
+-- `until` after an Instance made goes before its children's block, as it does before a
+-- handler's.
+fn floor(round: Lifetime) {
+    Model(Parent: workspace) {
+        Part(Name: "Floor")
+    } until round
+}
