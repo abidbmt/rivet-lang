@@ -530,7 +530,7 @@ do
 			remote_cast:FireServer(_4)
 		end, true))
 
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:487", @native function(dt: number)
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:487", @native function()
 			local now: number = os.clock()
 			bar.Text = `{waiting(0, now)}    {waiting(1, now)}    {waiting(2, now)}`
 		end, true))

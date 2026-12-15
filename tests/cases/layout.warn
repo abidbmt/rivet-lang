@@ -1,0 +1,4 @@
+layout.rivet:188:9: warning: `s` is never read
+  188 |     for s in sizes {
+      |         ^
+     help: write `_` in its place

@@ -465,7 +465,7 @@ let lost: Outcome[string] = .Failed("busy")
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -739,7 +739,7 @@ $ rivet profile examples/wave-defense wave-defense.json
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets).
 
 ```rivet
 fn match_of(seconds: int) {
@@ -1253,6 +1253,52 @@ client {
 }
 ```
 
+### Assets
+
+An `asset struct` names a game's animations and sounds once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error.
+
+`Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
+
+A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct whose fields are named after moves (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`) gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
+
+```rivet
+asset struct Axe {
+    @id(522635514, priority: .Action)
+    chop: Animation
+
+    @id(9120972444, volume: 0.6, range: 60)
+    swish: Sound
+
+    @id("rbxasset://sounds/swordslash.wav")
+    slash: Sound
+}
+
+asset struct Heavy {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+fn swing(body: Character) {
+    Axe.of(body).chop.Play()
+    Axe.of(body).swish.Play()
+}
+
+fn lift(body: Character, log: Part) {
+    Heavy.animate(body) until log
+    body.Humanoid.WalkSpeed = 9
+}
+
+client {
+    Axe.of(SoundService).slash.Play()
+}
+```
+
 ### Files
 
 A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game.
@@ -1541,9 +1587,45 @@ skip  a pad counts each touch
 ```text
 $ rivet test examples/beacons --coverage
 ...
-coverage: 105 of 166 lines ran
-  rules.rivet:57-59  match side {
-  shots.rivet:195    shots.len()
+coverage: 103 of 163 lines ran
+  rules.rivet:57-59     match side {
+  rules.rivet:64-68     match weapon {
+```
+
+### Warnings
+
+Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+
+```rivet
+fn struck(target: Model, _power: int) {
+    print(target.Name)
+}
+
+on workspace.ChildAdded |child| {
+    if let target = child as? Model {
+        struck(target, 5)
+    }
+}
+
+on Players.PlayerAdded {
+    print("someone joined")
+}
+
+for _ in 1..3 {
+    print("tick")
+}
+```
+
+```text
+$ rivet check examples/arena
+main.rivet:487:34: warning: `dt` is never read
+  487 |     on RunService.RenderStepped |dt| {
+      |                                  ^^
+     help: leave out `|dt|`: a handler may take no values
+1 warning
+
+$ rivet check examples/arena
+examples/arena: no errors, no warnings
 ```
 
 ## Planned

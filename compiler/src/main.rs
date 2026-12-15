@@ -54,6 +54,9 @@ usage:
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
+  rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
+                                    its errors, or else its warnings: code that checks and
+                                    is likely a mistake. Fails on either, for CI
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
@@ -78,12 +81,16 @@ fn command() -> ExitCode {
         }
     }
     let result = match rest.as_slice() {
-        ["build", dir] => rivet::project::build(Path::new(dir), level)
-            .map(|b| println!("built {}", shown(&b.build))),
+        ["build", dir] => rivet::project::build(Path::new(dir), level).map(|b| {
+            eprint!("{}", b.warnings);
+            println!("built {}", shown(&b.build))
+        }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive)) => {
-                rivet::project::place(Path::new(dir), level, template, archive)
-                    .map(|o| println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model)))
+                rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
+                    eprint!("{}", o.warnings);
+                    println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model))
+                })
             }
             None => Err(USAGE.to_string()),
         },
@@ -110,6 +117,7 @@ fn command() -> ExitCode {
             .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
+        ["check", path] => return check(Path::new(path)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
@@ -123,6 +131,7 @@ fn command() -> ExitCode {
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
                 .map(|s| {
+                    eprint!("{}", rivet::diag::render_all(&s.warnings, &f));
                     print!("{}", s.server.text);
                     if let Some(c) = s.client {
                         print!("\n-- ---- each player's client ----\n\n{}", c.text);
@@ -218,6 +227,7 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
         }
     }
     let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
+    eprint!("{}", p.warnings);
     println!(
         "{} version {} of place {} (game {})",
         if p.live { "published" } else { "saved" },
@@ -329,8 +339,47 @@ fn read(path: &Path) -> Result<SourceFile, String> {
     Ok(SourceFile::new(name, text))
 }
 
+/// `rivet check`: the game's errors, or else its warnings, and a failure on
+/// either, for CI.
+fn check(path: &Path) -> ExitCode {
+    let file = if path.is_dir() {
+        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
+    } else {
+        read(path)
+    };
+    let file = match file {
+        Ok(f) => f,
+        Err(e) => {
+            eprint!("{e}");
+            if !e.ends_with('\n') {
+                eprintln!();
+            }
+            return ExitCode::FAILURE;
+        }
+    };
+    match rivet::warnings(&file) {
+        Ok(w) if w.is_empty() => {
+            println!("{}: no errors, no warnings", path.display());
+            ExitCode::SUCCESS
+        }
+        Ok(w) => {
+            print!("{}", rivet::diag::render_all(&w, &file));
+            let n = w.len();
+            println!("{n} warning{}", if n == 1 { "" } else { "s" });
+            ExitCode::FAILURE
+        }
+        Err(d) => {
+            print!("{}", rivet::diag::render_all(&d, &file));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// One file's server module; its warnings go to stderr, before what it does.
 fn compile(file: &SourceFile, level: Level) -> Result<rivet::luau::Luau, String> {
-    rivet::compile(file, level).map_err(|d| rivet::diag::render_all(&d, file))
+    let sides = rivet::compile_sides(file, level).map_err(|d| rivet::diag::render_all(&d, file))?;
+    eprint!("{}", rivet::diag::render_all(&sides.warnings, file));
+    Ok(sides.server)
 }
 
 /// Compiles one file and runs it with Luau's command line, printing what it
@@ -480,6 +529,7 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
                     path.display()
                 )
             })?;
+        eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
         let (off, lines) = match &plan.off {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),

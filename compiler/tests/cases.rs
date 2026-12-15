@@ -18,6 +18,8 @@
 //! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
 //!   the same at every level. An example's tests must all pass.
 //! - `x.coverage`: where there is one, what `rivet test --coverage` adds at -O1.
+//! - `x.warn`: the warnings it gives, where it gives any. An example gives
+//!   none.
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
@@ -132,6 +134,8 @@ struct Outcome {
     /// The client's module, for a program with a client part. It is only
     /// compiled.
     client: Option<String>,
+    /// Its warnings, as `rivet check` shows them.
+    warnings: String,
 }
 
 /// Compiles and runs one file at one level, or gives its errors. A program
@@ -146,6 +150,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
     };
     let sides =
         rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
+    let warnings = rivet::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
     let stem = path.file_stem().unwrap().to_string_lossy();
     let parent = path
@@ -189,6 +194,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             printed: None,
             luau: luau.text,
             client,
+            warnings,
         });
     }
     let script = if stand_in {
@@ -228,6 +234,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         printed: Some(printed),
         luau: luau.text,
         client,
+        warnings,
     })
 }
 
@@ -288,7 +295,25 @@ fn cases_print_what_they_should_at_every_level() {
                     printed,
                     luau,
                     client,
+                    warnings,
                 }) => {
+                    if *level == Level::O1 {
+                        let warn_file = path.with_extension("warn");
+                        if path.starts_with(repo().join("examples")) {
+                            if !warnings.is_empty() {
+                                failures.push(format!(
+                                    "{}: a game gives no warnings, but this gives:\n{warnings}",
+                                    path.display()
+                                ));
+                            }
+                        } else if !warnings.is_empty() || warn_file.exists() {
+                            if warnings.is_empty() && std::env::var_os("RIVET_ACCEPT").is_some() {
+                                std::fs::remove_file(&warn_file).unwrap();
+                            } else {
+                                expect(&warn_file, warnings, &mut failures, "warnings");
+                            }
+                        }
+                    }
                     if *level == Level::O1 {
                         expect(
                             &path.with_extension("luau"),

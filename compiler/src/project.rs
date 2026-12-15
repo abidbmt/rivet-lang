@@ -104,6 +104,9 @@ pub struct Built {
     pub layout: Layout,
     /// The build folder's files that changed, by their path in it.
     pub changed: Vec<String>,
+    /// The program's warnings, as the `rivet` command prints them. They
+    /// never stop a build.
+    pub warnings: String,
 }
 
 /// A project's files as one source, in the order they run: each file after
@@ -477,6 +480,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    let warnings = crate::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
 
     let scripts = vec![
@@ -551,6 +555,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         build,
         layout,
         changed,
+        warnings,
     })
 }
 
@@ -620,6 +625,8 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
 pub struct Outputs {
     pub place: PathBuf,
     pub model: PathBuf,
+    /// The program's warnings, as [`Built`] has them.
+    pub warnings: String,
 }
 
 /// A Rivet folder of scripts, and its `Packages`, as instances.
@@ -896,6 +903,7 @@ pub fn place(
     let mut outputs = Outputs {
         place: built.build.join(PLACE_FILES[0]),
         model: built.build.join(PLACE_FILES[2]),
+        warnings: built.warnings.clone(),
     };
     let mut model = Dom::default();
     folder(

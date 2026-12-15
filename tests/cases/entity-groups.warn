@@ -1,0 +1,4 @@
+entity-groups.rivet:131:5: warning: `bug` is never read
+  131 | for bug in Bug {
+      |     ^^^
+     help: write `_` in its place

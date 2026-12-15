@@ -147,6 +147,15 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
+    // An Animator's `LoadAnimation` makes an `AnimationTrack`, which no
+    // script names.
+    if api
+        .class_index
+        .get("Animator")
+        .is_some_and(|c| wanted.contains(c))
+    {
+        add("AnimationTrack", &mut wanted);
+    }
     let mut out = String::from(
         "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
     );

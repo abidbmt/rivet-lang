@@ -97,7 +97,7 @@ fn build_arena() -> Folder {
 
                 let character = hit.Parent as? Model ?? return
 
-                if let player = Players.GetPlayerFromCharacter(character) {
+                if Players.GetPlayerFromCharacter(character) != nil {
                     stepped = true
                     tile.Color = Color3.fromRGB(230, 70, 60)
 
@@ -120,7 +120,7 @@ fn play(players: [Player]) {
     let alive: [Player] = []
 
     for player in players {
-        if let root = root_of(player) {
+        if root_of(player) != nil {
             send(player, ARENA + Vector3(math.random(-3, 3) * TILE, 4, math.random(-3, 3) * TILE))
             alive.push(player)
             add_played(player)

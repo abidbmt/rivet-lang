@@ -229,4 +229,62 @@ end)
 say("cancelled", cancel)
 store:RemoveAsync("k")
 
+-- Sounds and animation tracks, as a server plays them
+local snd = Instance.new("Sound")
+for _, k in { "Volume", "Looped", "PlaybackSpeed", "RollOffMaxDistance", "RollOffMinDistance", "Playing", "IsPlaying", "TimePosition" } do
+	say("Sound." .. k, snd[k])
+end
+snd.SoundId = "rbxasset://sounds/swordslash.wav"
+snd.Parent = workspace
+snd:Play()
+say("Sound played", `{snd.Playing} {snd.IsPlaying}`)
+snd:Stop()
+say("Sound stopped", `{snd.Playing} {snd.IsPlaying}`)
+snd.Playing = true
+say("Sound Playing = true", `{snd.Playing} {snd.IsPlaying}`)
+snd:Pause()
+say("Sound paused", `{snd.Playing} {snd.IsPlaying}`)
+snd:Resume()
+say("Sound resumed", `{snd.Playing} {snd.IsPlaying}`)
+local sc = snd:Clone()
+say("Sound clone", `{sc.Playing} {sc.SoundId}`)
+snd:Destroy()
+local rig = Instance.new("Model")
+local hum = Instance.new("Humanoid")
+hum.Parent = rig
+say("Humanoid has an Animator", hum:FindFirstChildOfClass("Animator") ~= nil)
+local animator = Instance.new("Animator")
+animator.Parent = hum
+rig.Parent = workspace
+local anim = Instance.new("Animation")
+anim.AnimationId = "rbxassetid://522635514"
+local track = animator:LoadAnimation(anim)
+for _, k in { "ClassName", "Name", "Parent", "IsPlaying", "Speed", "TimePosition", "WeightTarget" } do
+	say("AnimationTrack." .. k, track[k])
+end
+say("AnimationTrack.Animation", track.Animation == anim)
+track.Priority = Enum.AnimationPriority.Action4
+say("AnimationTrack.Priority set", track.Priority)
+track.Looped = true
+say("AnimationTrack.Looped set", track.Looped)
+local stopped = 0
+track.Stopped:Connect(function()
+	stopped += 1
+end)
+track:Play()
+say("AnimationTrack played", track.IsPlaying)
+track:Stop()
+say("AnimationTrack stopped", `{track.IsPlaying} {stopped}`)
+task.wait()
+say("AnimationTrack.Stopped fired", stopped)
+track:Stop()
+task.wait()
+say("AnimationTrack stopped again", stopped)
+say("LoadAnimation twice", animator:LoadAnimation(anim) == track)
+track:AdjustSpeed(2)
+say("AdjustSpeed", track.Speed)
+track:Play()
+say("Play sets the speed", track.Speed)
+rig:Destroy()
+
 print(table.concat(out, "\n"))

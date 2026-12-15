@@ -248,10 +248,6 @@ pub fn run_sky() {
     }
 }
 
-pub fn motes_lying() -> int {
-    Mote.len()
-}
-
 test("a mote thrown up falls, bounces and comes to rest on the ground") {
     let mote = Mote.add(at: Vector3(0, 6, 0), speed: Vector3(4, 20, 0))
 

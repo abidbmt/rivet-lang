@@ -1,0 +1,116 @@
+main.rivet:1:19: warning: `SPEED` is brought in, and this file never uses it
+  1 | use rules.{REACH, SPEED, double}
+    |                   ^^^^^
+   help: take `SPEED` out of the `use`
+main.rivet:13:9: warning: this arm never runs: `Ruby` is taken by the arm on line 11
+  13 |         Ruby => 3
+     |         ^^^^
+    help: remove it, or match what was meant
+main.rivet:22:9: warning: this arm never runs: the `_` arm on line 21 takes every value
+  22 |         Jade => 30
+     |         ^^^^
+    help: move it above the `_` arm, or remove it
+main.rivet:31:9: warning: this `_` never runs: the arms above take every case of `Gem`
+  31 |         _ => 0
+     |         ^
+    help: remove it: then a case added later is an error until an arm takes it
+main.rivet:35:22: warning: `bonus` is never read
+  35 | fn reach(level: int, bonus: int) -> int {
+     |                      ^^^^^
+    help: take it out of `reach` and its calls, or call it `_bonus` if `reach` must take it
+main.rivet:36:9: warning: `unused` is never read
+  36 |     let unused = level * 2
+     |         ^^^^^^
+    help: remove it
+main.rivet:37:9: warning: `rolled` is never read
+  37 |     let rolled = math.random(1, 6)
+     |         ^^^^^^
+    help: keep the value on a line of its own, without the `let`
+main.rivet:38:9: warning: `steps` is set, and never read
+  38 |     var steps = 0
+     |         ^^^^^
+    help: remove it, and the lines that set it
+main.rivet:40:9: warning: `base` is a `var`, and nothing sets it again
+  40 |     var base = REACH
+     |         ^^^^
+    help: declare it with `let`
+main.rivet:48:13: warning: this never runs: the line above returns
+  48 |             print("found")
+     |             ^^^^^^^^^^^^^^
+    help: remove it, or move it before that line
+main.rivet:52:9: warning: `i` is never read
+  52 |     for i in 1..3 {
+     |         ^
+    help: write `_` in its place
+main.rivet:62:9: warning: this never runs: the line above stops with an error
+  62 |         return 0
+     |         ^^^^^^^^
+    help: remove it, or move it before that line
+main.rivet:67:9: warning: this never runs: the line above breaks out of the loop
+  67 |         print("never")
+     |         ^^^^^^^^^^^^^^
+    help: remove it, or move it before that line
+main.rivet:72:9: warning: this never runs: the line above goes on to the loop's next turn
+  72 |         print(k)
+     |         ^^^^^^^^
+    help: remove it, or move it before that line
+main.rivet:83:15: warning: this test is the one on line 79, so this branch never runs
+  83 |     } else if n > 3 {
+     |               ^^^^^
+    help: test what this branch is for
+main.rivet:91:5: warning: both branches of this `if` do the same
+  91 |     if n > 2 {
+     |     ^^
+    help: drop the `if` and keep one branch, or change the one that is wrong
+main.rivet:97:8: warning: this test is always `true`, so only its first branch runs
+  97 |     if true {
+     |        ^^^^
+    help: drop the `if` and keep the lines it runs
+main.rivet:101:11: warning: this loop never runs: its test is `false`
+  101 |     while false {
+      |           ^^^^^
+     help: remove it, or test what was meant
+main.rivet:107:11: warning: `while true` is a loop with no test
+  107 |     while true {
+      |           ^^^^
+     help: write it `loop { ... }`
+main.rivet:115:14: warning: this `if` does nothing: its block is empty
+  115 |     if n > 5 {
+      |              ^
+     help: remove it, or fill it in
+main.rivet:120:12: warning: this `else` is empty
+  120 |     } else {
+      |            ^
+     help: remove it
+main.rivet:123:14: warning: this loop never runs: `10..1` counts up, and starts past its end
+  123 |     for i in 10..1 {
+      |              ^^^^^
+     help: a range counts up from its first end: write the smaller one first
+main.rivet:134:5: warning: this doesn't swap `x` and `y`: the line above already set `x` to `y`, so both hold `y`
+  134 |     y = x
+      |     ^^^^^
+     help: keep the old value first: `let old = x`, then `x = y` and `y = old`
+main.rivet:135:5: warning: this sets `x` to itself, which changes nothing
+  135 |     x = x
+      |     ^^^^^
+     help: remove the line, or set it to the value meant
+main.rivet:139:4: warning: `spare` is never called
+  139 | fn spare() {
+      |    ^^^^^
+     help: remove it
+main.rivet:144:12: warning: `n` is never read
+  144 |     if let n = names["a"] {
+      |            ^
+     help: test the value with `!= nil` instead
+main.rivet:150:5: warning: `string.upper` only gives back a value, and nothing keeps it
+  150 |     string.upper("b")
+      |     ^^^^^^^^^^^^^^^^^
+     help: keep the value in a name, or remove the line: the call changes nothing
+main.rivet:151:5: warning: `math.max` only gives back a value, and nothing keeps it
+  151 |     math.max(1, 2)
+      |     ^^^^^^^^^^^^^^
+     help: keep the value in a name, or remove the line: the call changes nothing
+main.rivet:172:6: warning: these are `var`s, and nothing sets `left` or `right` again
+  172 | var (left, right) = (1, 2)
+      |      ^^^^^^^^^^^
+     help: declare them with `let`

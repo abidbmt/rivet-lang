@@ -157,6 +157,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
                 | ["client", "entity"]
                 | ["input"]
                 | ["client", "input"]
+                | ["asset"]
         ),
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
@@ -2076,19 +2077,20 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } => {
-                    let (saved, tagged, entity, input) =
-                        match mods.iter().map(|m| m.text.as_str()).collect::<Vec<_>>()[..] {
-                            [] => (false, false, None, None),
-                            ["saved"] => (true, false, None, None),
-                            ["tag"] => (false, true, None, None),
-                            ["entity"] => (false, false, Some(Side::Server), None),
-                            ["client", "entity"] => (false, false, Some(Side::Client), None),
-                            ["input"] => (false, false, None, Some(Side::Server)),
-                            ["client", "input"] => (false, false, None, Some(Side::Client)),
-                            _ => continue,
-                        };
+                    let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
+                    let asset = words == ["asset"];
+                    let (saved, tagged, entity, input) = match words[..] {
+                        [] | ["asset"] => (false, false, None, None),
+                        ["saved"] => (true, false, None, None),
+                        ["tag"] => (false, true, None, None),
+                        ["entity"] => (false, false, Some(Side::Server), None),
+                        ["client", "entity"] => (false, false, Some(Side::Client), None),
+                        ["input"] => (false, false, None, Some(Side::Server)),
+                        ["client", "input"] => (false, false, None, Some(Side::Client)),
+                        _ => continue,
+                    };
                     if (!generics.is_empty()
-                        && (saved || tagged || entity.is_some() || input.is_some()))
+                        && (saved || tagged || entity.is_some() || input.is_some() || asset))
                         || (!supers.is_empty() && !tagged)
                     {
                         continue;
@@ -2115,6 +2117,7 @@ impl<'a> Checker<'a> {
                         params,
                         methods: Vec::new(),
                         input,
+                        asset,
                     });
                     if let Some(base) = tag {
                         self.p.types.tag_bases.insert(sid, base);
@@ -2248,6 +2251,12 @@ impl<'a> Checker<'a> {
                             .any(|(n, _, _): &(String, _, _)| *n == name.text)
                         {
                             self.error(name.span, format!("`{}` is already a field", name.text));
+                        }
+                        if self.p.structs[sid as usize].asset {
+                            self.asset_item(sid, attrs, name, t, *default);
+                            fields.push((name.text.clone(), t, None));
+                            was.push(None);
+                            continue;
                         }
                         if self.p.structs[sid as usize].input.is_some() {
                             self.action(sid, attrs, name, t, *default);
@@ -2390,6 +2399,7 @@ impl<'a> Checker<'a> {
             params: Vec::new(),
             methods: Vec::new(),
             input: None,
+            asset: false,
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
@@ -2761,6 +2771,450 @@ impl<'a> Checker<'a> {
     }
 
     /// `@was(old)` on a field: the name a save kept it under before.
+    /// An `asset struct`'s field: an `Animation` or a `Sound`, whose `@id`
+    /// says which asset it is and what to set on each track or sound.
+    fn asset_item(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        name: &tree::Name,
+        ty: TypeId,
+        default: Option<ExprId>,
+    ) {
+        let n = &name.text;
+        let class = self
+            .p
+            .types
+            .class_of(ty)
+            .map(|c| api().classes[c as usize].name.clone());
+        let sound = match class.as_deref() {
+            Some("Animation") if matches!(self.p.types.get(ty), Ty::Class(_)) => false,
+            Some("Sound") if matches!(self.p.types.get(ty), Ty::Class(_)) => true,
+            _ => {
+                self.diags.push(
+                    Diagnostic::new(
+                        name.span,
+                        format!(
+                            "an asset struct holds `Animation`s and `Sound`s: `{n}` is a `{}`",
+                            self.p.types.name(ty)
+                        ),
+                    )
+                    .help("`@id(522635514)` before `chop: Animation`, or `@id(9114725984)` before `thunk: Sound`"),
+                );
+                return;
+            }
+        };
+        if let Some(d) = default {
+            self.diags.push(
+                Diagnostic::new(
+                    self.tree.expr(d).span,
+                    "an asset's id goes in `@id`, not after `=`".to_string(),
+                )
+                .help(format!("`@id(522635514)` before `{n}`")),
+            );
+        }
+        if n == "of" || n == "animate" || n == "animates" {
+            self.error(
+                name.span,
+                format!("`{n}` is a name an asset struct has already: name the asset otherwise"),
+            );
+        }
+        let kind = if sound { "a sound" } else { "an animation" };
+        let options: &[&str] = if sound {
+            &["volume", "looped", "speed", "range"]
+        } else {
+            &["priority", "looped"]
+        };
+        let mut id: Option<String> = None;
+        let mut props: Vec<(String, String)> = Vec::new();
+        let mut found = false;
+        for a in attrs {
+            if a.name.text != "id" {
+                self.diags.push(
+                    Diagnostic::new(a.span, format!("an asset has no `@{}`", a.name.text))
+                        .help("an asset says which it is: `@id(522635514)`"),
+                );
+                continue;
+            }
+            if found {
+                self.error(a.span, "an asset takes one `@id`".to_string());
+                continue;
+            }
+            found = true;
+            for (k, arg) in a.args.as_deref().unwrap_or(&[]).iter().enumerate() {
+                let at = self.tree.expr(arg.value).span;
+                let value = self.tree.expr(arg.value).kind.clone();
+                let Some(option) = &arg.name else {
+                    if k > 0 {
+                        self.error(
+                            at,
+                            "`@id` takes the id first, then its settings by name".to_string(),
+                        );
+                        continue;
+                    }
+                    match value {
+                        ExprKind::Number(v, true) if (1.0..=9_007_199_254_740_991.0).contains(&v) => {
+                            id = Some(format!("rbxassetid://{}", v as u64));
+                        }
+                        ExprKind::String(text) if text.starts_with("rbxasset://") => {
+                            id = Some(text);
+                        }
+                        ExprKind::String(text) if text.starts_with("rbxassetid://")
+                            || text.contains("roblox.com") =>
+                        {
+                            let digits: String =
+                                text.chars().filter(|c| c.is_ascii_digit()).collect();
+                            self.diags.push(
+                                Diagnostic::new(at, "an asset id is written as its number".to_string())
+                                    .help(format!("`@id({digits})`")),
+                            );
+                        }
+                        _ => self.diags.push(
+                            Diagnostic::new(
+                                at,
+                                "an asset id is the whole number Creator Hub shows for it, or a file Roblox ships, `\"rbxasset://sounds/swordslash.wav\"`".to_string(),
+                            )
+                            .help("`@id(522635514)`"),
+                        ),
+                    }
+                    continue;
+                };
+                if !options.contains(&option.text.as_str()) {
+                    self.diags.push(
+                        Diagnostic::new(option.span, format!("{kind} has no `{}:`", option.text))
+                            .help(format!(
+                                "{kind} takes {}",
+                                options
+                                    .iter()
+                                    .map(|o| format!("`{o}:`"))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            )),
+                    );
+                    continue;
+                }
+                let set = match option.text.as_str() {
+                    "priority" => {
+                        let item = match &value {
+                            ExprKind::Case(c) => Some(c.clone()),
+                            ExprKind::Field(_, c) => Some(c.clone()),
+                            _ => None,
+                        };
+                        let e = *api().enum_index.get("AnimationPriority").unwrap();
+                        match item {
+                            Some(c) if api().enums[e].items.iter().any(|(i, _)| *i == c.text) => {
+                                self.member(c.span, Recv::RobloxEnum(e));
+                                Some(("Priority", format!("Enum.AnimationPriority.{}", c.text)))
+                            }
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::new(
+                                        at,
+                                        "`priority:` is one of Roblox's animation priorities"
+                                            .to_string(),
+                                    )
+                                    .help(format!(
+                                        "{}: an animation of a higher one plays over a lower one",
+                                        api().enums[e]
+                                            .items
+                                            .iter()
+                                            .map(|(i, _)| format!("`.{i}`"))
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    )),
+                                );
+                                None
+                            }
+                        }
+                    }
+                    "looped" => match value {
+                        ExprKind::Bool(b) => Some(("Looped", b.to_string())),
+                        _ => {
+                            self.error(at, "`looped:` is `true` or `false`".to_string());
+                            None
+                        }
+                    },
+                    other => {
+                        let (prop, low, high) = match other {
+                            "volume" => ("Volume", 0.0, 10.0),
+                            "speed" => ("PlaybackSpeed", 0.01, 20.0),
+                            _ => ("RollOffMaxDistance", 0.0, 1e6),
+                        };
+                        match value {
+                            ExprKind::Number(v, _) if v >= low && v <= high => {
+                                Some((prop, crate::luau::number(v)))
+                            }
+                            _ => {
+                                self.error(
+                                    at,
+                                    format!(
+                                        "`{other}:` is a number written out, from {low} to {high}"
+                                    ),
+                                );
+                                None
+                            }
+                        }
+                    }
+                };
+                if let Some((p, v)) = set {
+                    if props.iter().any(|(q, _)| q == p) {
+                        self.error(option.span, format!("`{}:` is given twice", option.text));
+                    }
+                    props.push((p.to_string(), v));
+                }
+            }
+        }
+        if !found {
+            self.diags.push(
+                Diagnostic::new(
+                    name.span,
+                    format!(
+                        "`{n}` doesn't say which {} it is",
+                        if sound { "sound" } else { "animation" }
+                    ),
+                )
+                .help(format!(
+                    "`@id(...)` before it, with the id Creator Hub shows for {kind}"
+                )),
+            );
+            return;
+        }
+        let Some(id) = id else {
+            if found
+                && attrs.iter().all(|a| {
+                    a.args
+                        .as_deref()
+                        .is_none_or(|a| a.is_empty() || a[0].name.is_some())
+                })
+            {
+                self.diags.push(
+                    Diagnostic::new(name.span, format!("`{n}`'s `@id` has no id"))
+                        .help("`@id(522635514)`"),
+                );
+            }
+            return;
+        };
+        let item = AssetItem {
+            name: n.clone(),
+            sound,
+            id,
+            props,
+        };
+        match self.p.assets.iter_mut().find(|d| d.sid == sid) {
+            Some(d) => d.items.push(item),
+            None => self.p.assets.push(AssetDef {
+                sid,
+                items: vec![item],
+            }),
+        }
+    }
+
+    /// The asset a field of an asset struct names, or an error naming them.
+    fn asset_index(&mut self, sid: StructId, name: &tree::Name) -> Option<u32> {
+        let def = &self.p.structs[sid as usize];
+        if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == name.text) {
+            return Some(i as u32);
+        }
+        let names: Vec<String> = def
+            .fields
+            .iter()
+            .map(|(n, _, _)| format!("`{n}`"))
+            .collect();
+        let near = Self::nearest(&name.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
+        let mut d = Diagnostic::new(
+            name.span,
+            format!("`{}` has no asset `{}`", def.name, name.text),
+        );
+        d = match near {
+            Some(near) => d.help(format!("did you mean `{near}`?")),
+            None if names.is_empty() => d,
+            None => d.help(format!("its assets are {}", names.join(", "))),
+        };
+        self.diags.push(d);
+        None
+    }
+
+    /// Whether an asset struct's field is a `Sound`, not an `Animation`.
+    fn asset_sound(&self, sid: StructId, i: u32) -> bool {
+        let t = self.p.structs[sid as usize].fields[i as usize].1;
+        self.p
+            .types
+            .class_of(t)
+            .is_some_and(|c| api().classes[c as usize].name == "Sound")
+    }
+
+    /// The Instance `Axe.of(x)`, `Heavy.animate(x)` or `Heavy.animates(x)`
+    /// is given. `rig`: it must be able to play an animation: a model,
+    /// which holds a `Humanoid` or an `AnimationController`, one of those,
+    /// or an `Animator`.
+    fn asset_target(
+        &mut self,
+        n: &str,
+        verb: &str,
+        args: &[Arg],
+        rig: bool,
+        span: Span,
+    ) -> Option<TExprId> {
+        if args.len() != 1 || args[0].name.is_some() {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            let what = if rig {
+                "the character or rig"
+            } else {
+                "the Instance"
+            };
+            self.error(span, format!("`{n}.{verb}` takes one value, {what}"));
+            return None;
+        }
+        let x = self.expr(args[0].value, None);
+        let ty = self.p.expr(x).ty;
+        if matches!(self.p.types.get(ty), Ty::Error) {
+            return Some(x);
+        }
+        let api = api();
+        let Some(c) = self.p.types.class_of(ty) else {
+            let d = Diagnostic::new(
+                self.p.expr(x).span,
+                format!(
+                    "`{n}.{verb}` takes an Instance, and this is {}",
+                    self.name_of(ty)
+                ),
+            );
+            let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
+                d.help(
+                    "it may be nil: name it first, as in `let body = player.Character ?? return`",
+                )
+            } else {
+                d
+            };
+            self.diags.push(d);
+            return None;
+        };
+        if rig
+            && !["Model", "Humanoid", "AnimationController", "Animator"]
+                .iter()
+                .any(|k| api.is_a(c as usize, api.class(k).unwrap()))
+        {
+            self.diags.push(
+                Diagnostic::new(
+                    self.p.expr(x).span,
+                    format!(
+                        "a `{}` can't play an animation",
+                        api.classes[c as usize].name
+                    ),
+                )
+                .help("give a model with a `Humanoid` or an `AnimationController`, such as a player's `Character`"),
+            );
+            return None;
+        }
+        Some(x)
+    }
+
+    /// `Axe.of(body).chop`: the asset loaded on that Instance, once.
+    fn asset_of(&mut self, sid: StructId, args: &[Arg], field: &tree::Name, span: Span) -> TExprId {
+        let n = self.p.structs[sid as usize].name.clone();
+        let i = self.asset_index(sid, field);
+        let sound = i.is_some_and(|i| self.asset_sound(sid, i));
+        let Some(x) = self.asset_target(&n, "of", args, i.is_some() && !sound, span) else {
+            return self.err_expr(span);
+        };
+        let Some(i) = i else {
+            return self.err_expr(span);
+        };
+        let class = if sound { "Sound" } else { "AnimationTrack" };
+        let ty = self
+            .p
+            .types
+            .add(Ty::Class(api().class(class).unwrap() as u32));
+        self.p.add(TExprKind::AssetOf(sid, i, x), ty, span)
+    }
+
+    /// `Heavy.animate(body)`, with what it lasts until, and
+    /// `Heavy.animates(body)`.
+    fn asset_call(
+        &mut self,
+        sid: StructId,
+        method: &tree::Name,
+        args: &[Arg],
+        until: Option<&tree::Until>,
+        span: Span,
+    ) -> TExprId {
+        let n = self.p.structs[sid as usize].name.clone();
+        let verb = method.text.as_str();
+        if verb != "animate" && verb != "animates" {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            let msg = if verb == "of" {
+                let first = self.p.structs[sid as usize]
+                    .fields
+                    .first()
+                    .map_or("chop".to_string(), |f| f.0.clone());
+                format!("`{n}.of(x)` reads one asset: `{n}.of(x).{first}`")
+            } else if self.p.structs[sid as usize]
+                .fields
+                .iter()
+                .any(|f| f.0 == verb)
+            {
+                format!("`{n}.{verb}` is an asset; play it with `{n}.of(x).{verb}.Play()`")
+            } else {
+                format!(
+                    "an asset struct has `{n}.of(x).asset`, `{n}.animate(character)` and `{n}.animates(character)`"
+                )
+            };
+            self.error(span, msg);
+            return self.err_expr(span);
+        }
+        let x = self.asset_target(&n, verb, args, true, span);
+        let until = until.map(|u| self.until(u));
+        // Each animation must be one of a character's moves.
+        let def = self.p.structs[sid as usize].clone();
+        let moves: Vec<&str> = MOVES.iter().map(|m| m.0).collect();
+        let mut any = false;
+        for (i, (field, _, _)) in def.fields.iter().enumerate() {
+            if self.asset_sound(sid, i as u32) {
+                continue;
+            }
+            any = true;
+            if !moves.contains(&field.as_str()) {
+                self.diags.push(
+                    Diagnostic::new(
+                        method.span,
+                        format!(
+                            "`{n}.{field}` isn't one of a character's moves, which `{verb}` gives"
+                        ),
+                    )
+                    .help(format!(
+                        "a character's moves are {}; put `{field}` in an asset struct of its own",
+                        moves
+                            .iter()
+                            .map(|m| format!("`{m}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )),
+                );
+            }
+        }
+        if !any {
+            self.error(span, format!("`{n}` has no animations to give a character"));
+        }
+        let Some(x) = x else {
+            return self.err_expr(span);
+        };
+        if verb == "animates" {
+            if let Some(u) = until {
+                let at = self.p.expr(u).span;
+                self.error(
+                    at,
+                    "`until` goes after `animate`, which starts something".to_string(),
+                );
+            }
+            return self.p.add(TExprKind::Animates(sid, x), BOOL, span);
+        }
+        self.p.add(TExprKind::Animate(sid, x, until), UNIT, span)
+    }
+
     /// An `input struct`'s field: an action, whose type says what its state
     /// is, and whose `@keys` say what moves it on each device.
     fn action(
@@ -4165,6 +4619,30 @@ impl<'a> Checker<'a> {
                 params,
                 block,
             } => self.on(*signal, until.as_ref(), params.as_deref(), block, span, out),
+            StmtKind::Lasts(call, u) => {
+                if let ExprKind::Call(callee, args) = &self.tree.expr(*call).kind
+                    && let ExprKind::Field(obj, method) = &self.tree.expr(*callee).kind
+                    && method.text == "animate"
+                    && let ExprKind::Name(n) = &self.tree.expr(*obj).kind
+                    && let Some(Binding::Struct(sid)) = self.lookup(n)
+                    && self.p.structs[sid as usize].asset
+                {
+                    let (obj, callee, method, args) = (*obj, *callee, method.clone(), args.clone());
+                    self.saw(callee);
+                    self.saw(obj);
+                    self.member(method.span, Recv::Struct(sid));
+                    let at = self.tree.expr(*call).span;
+                    let expr = self.asset_call(sid, &method, &args, Some(u), at);
+                    out.stmts.push(TStmt::Expr { expr, span });
+                } else {
+                    self.diags.push(
+                        Diagnostic::new(u.word.span, "`until` after a call goes with an asset struct's `animate`".to_string())
+                            .help("a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`"),
+                    );
+                    let expr = self.expr(*call, None);
+                    out.stmts.push(TStmt::Expr { expr, span });
+                }
+            }
             StmtKind::While(cond, body) => {
                 let Cond::Expr(c) = cond else {
                     // `while let x = v { ... }` is `loop { if let x = v
@@ -4246,6 +4724,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Clear(_)
             | TExprKind::Retain(..)
             | TExprKind::ListRemove(..)
+            | TExprKind::Animate(..)
             | TExprKind::FireAll(..)
             | TExprKind::TagAdd(..)
             | TExprKind::TagRemove(..)
@@ -6720,6 +7199,17 @@ impl<'a> Checker<'a> {
                 );
                 return self.err_expr(span);
             }
+            Some(Binding::Struct(s)) if self.p.structs[s as usize].asset => {
+                let first = self.p.structs[s as usize]
+                    .fields
+                    .first()
+                    .map_or("chop".to_string(), |f| f.0.clone());
+                self.error(
+                    span,
+                    format!("`{name}` is an asset struct: `{name}.of(x).{first}` is its `{first}` loaded on x"),
+                );
+                return self.err_expr(span);
+            }
             Some(Binding::Struct(s)) if self.p.structs[s as usize].input.is_some() => {
                 let ty = self
                     .p
@@ -7352,6 +7842,21 @@ impl<'a> Checker<'a> {
                     self.no_entity_member(sid, field);
                     return self.err_expr(span);
                 }
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].asset => {
+                    let Some(i) = self.asset_index(sid, field) else {
+                        return self.err_expr(span);
+                    };
+                    let class = if self.asset_sound(sid, i) {
+                        "Sound"
+                    } else {
+                        "Animation"
+                    };
+                    let ty = self
+                        .p
+                        .types
+                        .add(Ty::Class(api.class(class).unwrap() as u32));
+                    return self.p.add(TExprKind::AssetTemplate(sid, i), ty, span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].input.is_some() => {
                     let Some(i) = self.action_index(sid, field) else {
                         return self.err_expr(span);
@@ -7384,6 +7889,19 @@ impl<'a> Checker<'a> {
                 }
                 _ => {}
             }
+        }
+        if let ExprKind::Call(callee, args) = &self.tree.expr(obj).kind
+            && let ExprKind::Field(inner, of) = &self.tree.expr(*callee).kind
+            && of.text == "of"
+            && let ExprKind::Name(n) = &self.tree.expr(*inner).kind
+            && let Some(Binding::Struct(sid)) = self.lookup(n)
+            && self.p.structs[sid as usize].asset
+        {
+            let (inner, of, args) = (*inner, of.clone(), args.clone());
+            self.saw(inner);
+            self.member(of.span, Recv::Struct(sid));
+            self.member(field.span, Recv::Struct(sid));
+            return self.asset_of(sid, &args, field, span);
         }
         if let Some(e) = self.input_field(obj, field, span) {
             return e;
@@ -8174,6 +8692,9 @@ impl<'a> Checker<'a> {
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].entity.is_some() => {
                     return self.entity_call(sid, method, args, span);
+                }
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].asset => {
+                    return self.asset_call(sid, method, args, None, span);
                 }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if method.text != "of" {
@@ -10411,6 +10932,25 @@ impl<'a> Checker<'a> {
         });
         let mut out = Vec::new();
         let (mut kt, mut vt) = (want.map(|w| w.0), want.map(|w| w.1));
+        // A key written twice: the map keeps only the last value.
+        let mut written: Vec<String> = Vec::new();
+        for &(k, _) in entries {
+            let key = self.tree.expr(k);
+            if matches!(
+                key.kind,
+                ExprKind::String(_) | ExprKind::Number(..) | ExprKind::Bool(_) | ExprKind::Case(_)
+            ) {
+                let text = self.tree.sexp_expr(k);
+                if written.contains(&text) {
+                    let shown = crate::syntax::print::print_expr(self.tree, k);
+                    self.diags.push(
+                        Diagnostic::new(key.span, format!("`{shown}` is a key twice in this map"))
+                            .help("a map keeps one value for each key: take one of them out"),
+                    );
+                }
+                written.push(text);
+            }
+        }
         for &(k, v) in entries {
             let ke = self.expr(k, kt);
             let ve = self.expr(v, vt);
@@ -11619,6 +12159,24 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(d) = input_side(p, &x.kind, side, x.span, here) {
                     errors.push(d);
+                    continue;
+                }
+                if let TExprKind::Animate(sid, ..) | TExprKind::Animates(sid, _) = &x.kind
+                    && side == Side::Client
+                {
+                    let n = &p.structs[*sid as usize].name;
+                    let m = if matches!(x.kind, TExprKind::Animate(..)) {
+                        "animate"
+                    } else {
+                        "animates"
+                    };
+                    errors.push(
+                        Diagnostic::new(
+                            x.span,
+                            format!("`{n}.{m}` is about a character's moves, which the server gives, so it runs on the server"),
+                        )
+                        .help("call it from the server; a client plays its own with `Axe.of(x).chop.Play()`"),
+                    );
                     continue;
                 }
                 match &x.kind {

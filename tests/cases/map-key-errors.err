@@ -1,0 +1,12 @@
+map-key-errors.rivet:1:41: error: `"sword"` is a key twice in this map
+  1 | let prices = ["sword": 10, "shield": 8, "sword": 12]
+    |                                         ^^^^^^^
+   help: a map keeps one value for each key: take one of them out
+map-key-errors.rivet:8:46: error: `.Ruby` is a key twice in this map
+  8 | let worth: [Gem: int] = [.Ruby: 1, .Opal: 2, .Ruby: 3]
+    |                                              ^^^^^
+   help: a map keeps one value for each key: take one of them out
+map-key-errors.rivet:10:38: error: `1` is a key twice in this map
+  10 | let by_number = [1: "one", 2: "two", 1: "uno"]
+     |                                      ^
+    help: a map keeps one value for each key: take one of them out

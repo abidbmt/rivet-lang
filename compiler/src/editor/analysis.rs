@@ -49,6 +49,12 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
         }
     };
     let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    // With no errors, the editor shows the warnings `rivet check` gives.
+    let diags = if diags.is_empty() && at.is_none() {
+        crate::lints::lint(&tree, &program, &names, &file)
+    } else {
+        diags
+    };
     Analysis {
         file,
         program,
@@ -139,7 +145,7 @@ pub enum Meaning {
 
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
@@ -260,6 +266,8 @@ impl Analysis {
             Recv::OwnEnum(e) => case(e),
             // An input struct's actions: `Net.swing`.
             Recv::Struct(s) if p.structs[s as usize].input.is_some() => field(s),
+            // An asset struct's animations and sounds: `Axe.chop`, `Axe.of(x).chop`.
+            Recv::Struct(s) if p.structs[s as usize].asset => field(s),
             Recv::Struct(s) => method(s),
             _ => None,
         }
@@ -440,6 +448,21 @@ impl Analysis {
                     Kind::Method,
                     format!("{n}.of(player): each action as the server last heard it from them"),
                 ))
+            }
+            Recv::Struct(s) if p.structs[s as usize].asset => {
+                let n = &p.structs[s as usize].name;
+                match name {
+                    "of" => Some((
+                        Kind::Method,
+                        format!("{n}.of(x): each asset loaded on x, once"),
+                    )),
+                    "animate" => Some((
+                        Kind::Method,
+                        format!("{n}.animate(rig) until owner: the rig's moves, until owner ends"),
+                    )),
+                    "animates" => Some((Kind::Method, format!("{n}.animates(rig) -> bool"))),
+                    _ => None,
+                }
             }
             Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
                 let n = &p.structs[s as usize].name;

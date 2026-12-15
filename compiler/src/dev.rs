@@ -63,7 +63,8 @@ pub fn step(dir: &Path, level: Level, luau: &Path) -> String {
         .iter()
         .filter(|c| c.starts_with("studio/"))
         .collect();
-    let mut out = format!(
+    let mut out = built.warnings.clone();
+    out.push_str(&format!(
         "built {} in {} ms: {}\n",
         built.layout.name,
         started.elapsed().as_millis(),
@@ -72,7 +73,7 @@ pub fn step(dir: &Path, level: Level, luau: &Path) -> String {
             1 => format!("{} changed", studio[0]),
             n => format!("{n} scripts changed"),
         }
-    );
+    ));
     out.push_str(&tests(dir, level, luau));
     out
 }

@@ -1,0 +1,335 @@
+use rules.{REACH, MILL_REACH, SWING, BITE, ROUND, REST, WALK, LADEN, points, ready}
+use forest.{Tree, Log, MILL_AT, grow, plant, nearest_tree, nearest_log, strike}
+use assets.{Axe, Load, Heavy, Wood, Mill, Forest}
+
+-- What a woodcutter does, on a computer, a gamepad or a phone.
+pub input struct Net {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Chop")
+    chop: bool
+
+    @keys(.E, .ButtonX, touch: "Lift")
+    lift: bool
+}
+
+pub struct Row {
+    name: string
+    score: int = 0
+    logs: int = 0
+}
+
+pub enum Stage {
+    Chopping
+    Resting(winner: string?)
+}
+
+pub struct Round {
+    stage: Stage = .Chopping
+    seconds: int = 120
+}
+
+pub synced var round = Round()
+pub synced var board: [Row] = []
+
+pub client var note = ""
+
+-- A sale, told to the woodcutter who made it.
+client remote fn tell(text: string) {
+    note = text
+    Forest.of(SoundService).ding.Play()
+
+    after(3) {
+        if note == text {
+            note = ""
+        }
+    }
+}
+
+-- Each woodcutter's axe and load, on the server alone.
+struct Cutter {
+    swung: number = -100
+    log: Log? = nil
+    carrying: Lifetime? = nil
+}
+
+var cutters: [Player: Cutter] = [:]
+var mill: Instance? = nil
+
+fn row_of(player: Player) -> Row? {
+    for row in board {
+        if row.name == player.Name {
+            return row
+        }
+    }
+
+    nil
+}
+
+on Players.PlayerAdded |player| {
+    board.push(Row(name: player.Name))
+    cutters[player] = Cutter()
+}
+
+on Players.PlayerRemoving |player| {
+    board.retain(|row| row.name != player.Name)
+    cutters[player]?.carrying?.end()
+    cutters.remove(player)
+}
+
+on Net.chop.Pressed |player| {
+    let cutter = cutters[player] ?? return
+    let body = player.Character ?? return
+
+    if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
+        return
+    }
+
+    cutter.swung = os.clock()
+    Axe.of(body).chop.Play()
+    Axe.of(body).swish.Play()
+
+    after(BITE) until body {
+        let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return
+        strike(tree)
+    }
+}
+
+-- A log on the shoulder: held with both arms, walked under slowly, until it is put down, sold
+-- or its woodcutter is gone.
+fn lift(cutter: Cutter, body: Character, log: Log) {
+    let root = body.HumanoidRootPart
+    log.Anchored = false
+    log.CanCollide = false
+    log.Massless = true
+    log.CFrame = root.CFrame * CFrame(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)
+    let weld = WeldConstraint(Part0: root, Part1: log, Parent: log)
+    let carrying = Lifetime(within: body)
+    cutter.log = log
+    cutter.carrying = carrying
+    let hold = Load.of(body).hold
+    hold.Play()
+    Heavy.animate(body) until carrying
+    body.Humanoid.WalkSpeed = LADEN
+
+    on log.Destroying until carrying {
+        carrying.end()
+    }
+
+    on carrying.ended {
+        weld.Destroy()
+        hold.Stop()
+        cutter.log = nil
+        cutter.carrying = nil
+
+        if let humanoid = body.FindFirstChild("Humanoid") as? Humanoid {
+            humanoid.WalkSpeed = WALK
+        }
+
+        if log.Parent != nil {
+            log.Anchored = true
+            log.CanCollide = true
+            log.CFrame = CFrame(log.Position.X, log.Size.Y / 2, log.Position.Z)
+        }
+    }
+}
+
+-- Put down where they stand: at the mill it is sawn and counts, anywhere else it lies.
+fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
+    let at = body.HumanoidRootPart.Position
+    let away = Vector3(at.X - MILL_AT.X, 0, at.Z - MILL_AT.Z).Magnitude
+
+    if away > MILL_REACH or round.stage != .Chopping {
+        let spot = body.HumanoidRootPart.CFrame * CFrame(0, 0, -3)
+        cutter.carrying?.end()
+        log.CFrame = CFrame(spot.Position.X, log.Size.Y / 2, spot.Position.Z) * CFrame.Angles(0, math.rad(90), 0)
+        Load.of(log).drop.Play()
+        return
+    }
+
+    let row = row_of(player) ?? return
+    let got = points(log.size)
+    row.score += got
+    row.logs += 1
+    Mill.of(mill ?? log).saw.Play()
+    log.Destroy()
+    tell(player, if got == 1 { "Sawn: 1 point" } else { "Sawn: {got} points" })
+}
+
+on Net.lift.Pressed |player| {
+    let cutter = cutters[player] ?? return
+    let body = player.Character ?? return
+
+    if let log = cutter.log {
+        put_down(player, cutter, body, log)
+    } else if round.stage == .Chopping {
+        let log = nearest_log(body.HumanoidRootPart.Position, REACH) ?? return
+        lift(cutter, body, log)
+    }
+}
+
+-- Whoever made the most this round, if anyone sold a log.
+fn best() -> string? {
+    var top: Row? = nil
+
+    for row in board {
+        if row.score > 0 and (top == nil or row.score > top!.score) {
+            top = row
+        }
+    }
+
+    top?.name
+}
+
+-- Round after round: two minutes to fell, carry and saw, then the winner's name for a few
+-- seconds, and the woods grow again.
+pub fn rounds(forest: Folder) {
+    mill = forest.FindFirstChild("Mill")
+
+    spawn {
+        loop {
+            for row in board {
+                row.score = 0
+                row.logs = 0
+            }
+
+            grow(forest)
+            round.stage = .Chopping
+            round.seconds = ROUND
+
+            while round.seconds > 0 {
+                await task.wait(1)
+                round.seconds -= 1
+            }
+
+            for (_, cutter) in cutters {
+                cutter.carrying?.end()
+            }
+
+            round.stage = .Resting(winner: best())
+            round.seconds = REST
+
+            while round.seconds > 0 {
+                await task.wait(1)
+                round.seconds -= 1
+            }
+        }
+    }
+}
+
+fn score_of(name: string) -> int {
+    for row in board {
+        if row.name == name {
+            return row.score
+        }
+    }
+
+    -1
+}
+
+fn a_log(at: Vector3, size: int) -> Log {
+    let part = Part(
+        Name: "Log",
+        Shape: .Cylinder,
+        Size: Vector3(12, 2, 2),
+        Position: at,
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    Log.add(part, size: size)
+}
+
+test("three swings fell a small tree, each a chop, a swish and a thunk") {
+    let ana = await join("Ana", at: Vector3(300, 3, 0))
+    let body = ana.Character!
+    let tree = plant(Vector3(304, 0, 0), 1, workspace)
+    press(ana, .MouseLeftButton)
+    expect(Axe.of(body).chop.IsPlaying)
+    expect(Axe.of(body).swish.IsPlaying)
+    expect(Axe.of(body).swish.Parent == body)
+    await task.wait(BITE + 0.05)
+    expect(tree.hits == 1)
+    expect(Wood.of(tree).thunk.IsPlaying)
+    press(ana, .MouseLeftButton)
+    await task.wait(BITE + 0.05)
+    expect(tree.hits == 1)
+    await task.wait(SWING)
+    press(ana, .ButtonR2)
+    await task.wait(SWING)
+    press(ana, "Chop")
+    await task.wait(BITE + 0.05)
+    expect(not (tree is Tree))
+    expect(Wood.of(tree).creak.IsPlaying)
+    await task.wait(1)
+    expect(tree is Log)
+    expect(Wood.of(tree).crash.IsPlaying)
+}
+
+test("a log on the shoulder is held, walked under slowly, and sawn at the mill") {
+    let bo = await join("Bo", at: Vector3(-300, 3, 0))
+    let body = bo.Character!
+    let log = a_log(Vector3(-302, 1, 0), 2)
+    press(bo, .E)
+    expect(not log.Anchored)
+    expect(Load.of(body).hold.IsPlaying)
+    expect(Heavy.animates(body))
+    expect(body.Humanoid.WalkSpeed == LADEN)
+    press(bo, .MouseLeftButton)
+    expect(not Axe.of(body).chop.IsPlaying)
+    body.HumanoidRootPart.Position = MILL_AT + Vector3(3, 3, 2)
+    press(bo, .ButtonX)
+    await task.wait(0.1)
+    expect(log.Parent == nil)
+    expect(score_of("Bo") == 4)
+    expect(not Heavy.animates(body))
+    expect(not Load.of(body).hold.IsPlaying)
+    expect(body.Humanoid.WalkSpeed == WALK)
+}
+
+test("a log put down in the woods lies there, and so does one whose woodcutter leaves") {
+    let cy = await join("Cy", at: Vector3(0, 3, 300))
+    let body = cy.Character!
+    let log = a_log(Vector3(3, 1, 300), 1)
+    press(cy, "Lift")
+    expect(Heavy.animates(body))
+    body.HumanoidRootPart.Position = Vector3(0, 3, 320)
+    press(cy, "Lift")
+    await task.wait(0.1)
+    expect(log.Anchored)
+    expect(log.Parent != nil)
+    expect(Load.of(log).drop.IsPlaying)
+    expect(not Heavy.animates(body))
+    expect(score_of("Cy") == 0)
+    press(cy, .E)
+    expect(Heavy.animates(body))
+    await leave(cy)
+    await task.wait(0.1)
+    expect(log.Anchored)
+    expect(log.Parent != nil)
+}
+
+test("the round ends with the best sawyer, and puts down every log") {
+    let ana = await join("Ana", at: MILL_AT + Vector3(2, 3, 0))
+    let bo = await join("Bo", at: Vector3(-300, 3, 0))
+    a_log(MILL_AT + Vector3(4, 1, 0), 3)
+    press(ana, "Lift")
+    press(ana, "Lift")
+    let log = a_log(Vector3(-302, 1, 0), 1)
+    press(bo, "Lift")
+    await task.wait(ROUND + 2)
+
+    let winner = match round.stage {
+        Resting(winner) => winner
+        Chopping => nil
+    }
+
+    expect(winner == "Ana")
+    expect(score_of("Ana") == 9)
+    expect(log.Anchored)
+    expect(not Heavy.animates(bo.Character!))
+    press(bo, .E)
+    expect(not Heavy.animates(bo.Character!))
+    await task.wait(REST + 1)
+    expect(round.stage == .Chopping)
+    expect(score_of("Ana") == 0)
+    expect(log.Parent == nil)
+}

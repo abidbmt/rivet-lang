@@ -379,6 +379,9 @@ pub enum StmtKind {
         params: Option<Vec<Param>>,
         block: Block,
     },
+    /// `Heavy.animate(body) until log`: a call that starts something, and
+    /// what it lasts until.
+    Lasts(ExprId, Until),
     /// `on signal until owner |a| { ... }`.
     On {
         signal: ExprId,
@@ -509,6 +512,20 @@ impl Tree {
     pub fn sexp_expr(&self, e: ExprId) -> String {
         let mut out = String::new();
         self.sx_expr(&mut out, e);
+        out
+    }
+
+    /// A block as `sexp` writes it: two blocks that read the same give the
+    /// same text, whatever their layout and comments.
+    pub fn sexp_block(&self, b: &Block) -> String {
+        let mut out = String::new();
+        self.sx_block(&mut out, b);
+        out
+    }
+
+    pub fn sexp_stmt(&self, s: StmtId) -> String {
+        let mut out = String::new();
+        self.sx_stmt(&mut out, s);
         out
     }
 
@@ -794,6 +811,13 @@ impl Tree {
                 out.push(' ');
                 self.sx_block(out, block);
                 out.push(')');
+            }
+            StmtKind::Lasts(call, u) => {
+                out.push_str("(lasts ");
+                self.sx_expr(out, *call);
+                let _ = write!(out, " ({} ", u.word.text);
+                self.sx_expr(out, u.owner);
+                out.push_str("))");
             }
             StmtKind::On {
                 signal,
