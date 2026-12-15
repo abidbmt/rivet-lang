@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="CFrameValue" referent="RBX0">
+    <Properties>
+      <string name="Name">Location</string>
+      <string name="Tags"></string>
+      <CoordinateFrame name="Value"><X>53.367844</X><Y>966.4033</Y><Z>-13.301098</Z><R00>0.57540894</R00><R01>-0.058604408</R01><R02>-0.8157636</R02><R10>-0</R10><R11>0.99742955</R11><R12>-0.07165528</R12><R20>0.81786585</R20><R21>0.04123109</R21><R22>0.57392985</R22></CoordinateFrame>
+    </Properties>
+  </Item>
+</roblox>

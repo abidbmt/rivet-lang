@@ -1,0 +1,30 @@
+<roblox version="4">
+  <Item class="IntValue" referent="RBX0">
+    <Properties>
+      <string name="Name">Radio</string>
+      <string name="Tags"></string>
+      <int64 name="Value">0</int64>
+    </Properties>
+    <Item class="BoolValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Ready</string>
+        <string name="Tags"></string>
+        <bool name="Value">true</bool>
+      </Properties>
+    </Item>
+    <Item class="StringValue" referent="RBX2">
+      <Properties>
+        <string name="Name">DJ</string>
+        <string name="Tags"></string>
+        <string name="Value"></string>
+      </Properties>
+    </Item>
+    <Item class="BoolValue" referent="RBX3">
+      <Properties>
+        <string name="Name">Boring</string>
+        <string name="Tags"></string>
+        <bool name="Value">true</bool>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

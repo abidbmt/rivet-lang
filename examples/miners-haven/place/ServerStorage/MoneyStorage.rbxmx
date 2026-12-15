@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="Smoke" referent="RBX0">
+    <Properties>
+      <string name="Name">MoneyStorage</string>
+      <Color3 name="Color"><R>0.5294118</R><G>0.29411766</G><B>1</B></Color3>
+      <bool name="Enabled">true</bool>
+      <string name="Tags"></string>
+      <float name="opacity_xml">0.5</float>
+      <float name="riseVelocity_xml">1</float>
+      <float name="size_xml">1</float>
+    </Properties>
+  </Item>
+</roblox>

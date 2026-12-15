@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="Script" referent="RBX0">
+    <Properties>
+      <string name="Name">Old</string>
+      <bool name="Disabled">true</bool>
+      <string name="Source">print(&quot;never&quot;)
+</string>
+    </Properties>
+  </Item>
+</roblox>

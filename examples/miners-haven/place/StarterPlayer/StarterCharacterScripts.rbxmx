@@ -1,0 +1,47 @@
+<roblox version="4">
+  <Item class="StarterCharacterScripts" referent="RBX0">
+    <Properties>
+      <string name="Name">StarterCharacterScripts</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="Folder" referent="RBX1">
+      <Properties>
+        <string name="Name">CoolStuff</string>
+      </Properties>
+      <Item class="Sound" referent="RBX2">
+        <Properties>
+          <string name="Name">Explode</string>
+          <float name="EmitterSize">10</float>
+          <bool name="Looped">false</bool>
+          <bool name="PlayOnRemove">false</bool>
+          <float name="PlaybackSpeed">1.2</float>
+          <bool name="Playing">false</bool>
+          <token name="RollOffMode">0</token>
+          <Ref name="SoundGroup">null</Ref>
+          <string name="SoundId">http://roblox.com/asset?id=142070127</string>
+          <string name="Tags"></string>
+          <double name="TimePosition">0</double>
+          <float name="Volume">0.5</float>
+          <float name="xmlRead_MaxDistance_3">10000</float>
+        </Properties>
+      </Item>
+      <Item class="Sound" referent="RBX3">
+        <Properties>
+          <string name="Name">Sound</string>
+          <float name="EmitterSize">10</float>
+          <bool name="Looped">false</bool>
+          <bool name="PlayOnRemove">false</bool>
+          <float name="PlaybackSpeed">1.2</float>
+          <bool name="Playing">false</bool>
+          <token name="RollOffMode">0</token>
+          <Ref name="SoundGroup">null</Ref>
+          <string name="SoundId">rbxassetid://1612529377</string>
+          <string name="Tags"></string>
+          <double name="TimePosition">0</double>
+          <float name="Volume">0.2</float>
+          <float name="xmlRead_MaxDistance_3">10000</float>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

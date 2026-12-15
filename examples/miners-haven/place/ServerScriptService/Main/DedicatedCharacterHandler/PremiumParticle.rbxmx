@@ -1,0 +1,27 @@
+<roblox version="4">
+  <Item class="ParticleEmitter" referent="RBX0">
+    <Properties>
+      <string name="Name">PremiumParticle</string>
+      <Vector3 name="Acceleration"><X>0</X><Y>-10</Y><Z>0</Z></Vector3>
+      <ColorSequence name="Color">0 0.9843138 1 0 0 1 1 0.7411765 0.12941177 0 </ColorSequence>
+      <float name="Drag">0</float>
+      <token name="EmissionDirection">1</token>
+      <bool name="Enabled">true</bool>
+      <NumberRange name="Lifetime">0.5 1 </NumberRange>
+      <float name="LightEmission">1</float>
+      <float name="LightInfluence">0</float>
+      <bool name="LockedToPart">false</bool>
+      <float name="Rate">10</float>
+      <NumberRange name="RotSpeed">100 100 </NumberRange>
+      <NumberRange name="Rotation">0 0 </NumberRange>
+      <NumberSequence name="Size">0 0.3125 0 1 0 0 </NumberSequence>
+      <NumberRange name="Speed">5 5 </NumberRange>
+      <Vector2 name="SpreadAngle"><X>100</X><Y>100</Y></Vector2>
+      <string name="Tags"></string>
+      <string name="Texture">http://www.roblox.com/asset/?id=246689799</string>
+      <NumberSequence name="Transparency">0 1 0 0.056109726 0.80625 0 0.093516216 0.71875 0 0.20074813 0.56875 0 0.32044888 0.46875 0 0.5024938 0.36874998 0 0.5598504 0.3125 0 0.6533666 0.28749996 0 0.7468828 0.25 0 0.8316709 1 0 1 1 0 </NumberSequence>
+      <float name="VelocityInheritance">0</float>
+      <float name="ZOffset">0</float>
+    </Properties>
+  </Item>
+</roblox>

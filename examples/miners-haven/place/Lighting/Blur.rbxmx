@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="BlurEffect" referent="RBX0">
+    <Properties>
+      <string name="Name">Blur</string>
+      <bool name="Enabled">true</bool>
+      <float name="Size">0</float>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>
