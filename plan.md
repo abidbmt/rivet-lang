@@ -287,7 +287,7 @@ The sheet stays as it is. After the first version, Rivet stays private until you
 
 ### The steps
 
-Three tracks run side by side, because their work doesn't touch the same files: the whole game, the tools, and speed. Steps 13 and 14 come after all three.
+Three tracks run side by side, because their work doesn't touch the same files: the whole game, the tools, and speed. Step 13 started once the whole game was built, without waiting for the speed work, since step 12 can't finish for screens as first written.
 
 ```
 Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
@@ -302,9 +302,9 @@ Track 1: the whole game     Track 2: working in Rivet     Track 3: speed
 
 **Track 1, the whole game**
 
-**7. The whole game.** Game 8, Beacons, grown into the round-based team game above: more weapons and abilities, many projectiles, the full screens, and a purchase with Robux. A few thousand lines, in many files. Done when: two test players on opposite teams play a whole match on real Roblox, and a test purchase gives its item exactly once.
+**7. The whole game.** Game 8, Beacons, grown into the round-based team game above: more weapons and abilities, many projectiles, the full screens, and a purchase with Robux. A few thousand lines, in many files. Done when: two test players on opposite teams play a whole match on real Roblox, and a test purchase gives its item exactly once. **Done 14 December** (PR 39): `examples/beacons`, with four weapons, four abilities, relays, turrets, a lobby, a board, a shop and a Robux coin pack; a whole match and a purchase pass on real Roblox (`tests/roblox/run.py beacons`).
 
-Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down.
+Small games, each picked by the highest-ranked pain still open, run beside it, as games 8 to 11 did. With the top 20 answered, they take pains from rank 21 down. They are where new ideas come from; what they add is condensed after every five games ("Ideas first, then condensed", below).
 
 **Track 2, working in Rivet day to day**
 
@@ -320,7 +320,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 **11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does. **Done 14 December:** [bench/targets/](bench/targets/README.md). Code by hand beats every library in the collection in all four kinds, and Rivet in all four on Roblox.
 
-**12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it.
+**12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it. Screens are the one exception: there the target makes only the Roblox calls the job needs, and Rivet must make the same ones, so Rivet can tie but not win. For screens, done is even: no more than 2% slower. **15 December:** ahead on entities, networking and number crunching, off Roblox and on it; on screens a price is still 12% slower on Roblox ([bench/targets/](bench/targets/README.md)).
 
 **After the three tracks**
 
@@ -336,6 +336,20 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 - **Rivet's own screens, timed** on the same jobs as the screen libraries in [research/screens.md](research/screens.md). One risk to check: when one row of a list changes, Rivet makes the whole row again.
 - **Which forms real code uses most,** so the most-written forms are the clearest and shortest. Before step 7 ends.
 - **The syntax tried on more real code** from the collected projects, not only on our own games. Before step 7 ends.
+
+### Ideas first, then condensed
+
+Each game meets a pain and may add a form for it, judged on its own. That is how new ideas come, and an idea is judged better once games use it than on the day it is born. But nothing condensed the first 235 decisions, and by game 20 there were seven kinds of struct with different words for the same things (`Garden.of(player)` and `on Garden.loaded`, but `Ready.of(player)` and `on Ready.added`). So after every five games, one thread lays every form in `language.md` side by side and condenses what says one idea, with these questions as its checklist:
+
+1. Is one idea said with different words?
+2. Does one word mean two things, as `.of` and `.add` do today?
+3. Does a plain-looking line do something big, as `seed_pack()` on a client opens a purchase prompt?
+4. Does a form bring its own list of "can't"?
+5. Does only one game use it?
+6. Does a name secretly change what code does, as `fn next` does for `for` and `walk` or `idle` for an asset struct?
+7. Is the compiler doing what a function in Rivet's framework could do, which the compiler need not see to catch a mistake or make it faster?
+
+Each change is a decision with its before and after, and the games, tests, docs and `docs/style.md` are rewritten with it (step 21's `rivet fix` makes this cheaper). Done each time when every form added since the last pass has been looked at beside all the others, you get one note with every change as before and after, and every test passes. The first pass comes after traits are built (step 20).
 
 ### So the map never runs out
 
@@ -368,7 +382,7 @@ Seven steps, each a thread, side by side where their files allow. Inside a step,
 
 **19. Studio both ways.** Studio plugins written in Rivet, what is built in Studio saved back to the project, images, sounds and meshes uploaded from files with their ids written into code, products and passes made through Open Cloud (already under "Start now"), and a player's saved data read and changed from the command line. Done when: a plugin written in Rivet runs in Studio, a part moved in Studio shows in the project's files, and a sound uploaded by `rivet` plays in a game by name.
 
-**20. The language's standard parts,** in the ranking's order: type aliases, printing and interpolating any value, `find`, `contains`, `map`, `filter` and `pop` on lists, bounds on generic types, `assert`, methods on enums, labelled `break` and `continue`, sub-lists by range, structs equal by value and as map keys, functions that take any number of values, structs taken apart into names, traits, Luau's library typed as Luau types it, and operators on your own structs. Each is one entry in decisions.md and a form in language.md. Done when: each is built or has a written reason why not, and the 19 find loops and 77 enum-matching functions in our games are written with them.
+**20. The language's standard parts,** in the ranking's order: type aliases, printing and interpolating any value, `find`, `contains`, `map`, `filter` and `pop` on lists, bounds on generic types and traits together, moved up from the ranking's order because bounds need traits and because some kinds of struct, and the method that must be named `next` for `for`, may become traits, `assert`, methods on enums, labelled `break` and `continue`, sub-lists by range, structs equal by value and as map keys, functions that take any number of values, structs taken apart into names, Luau's library typed as Luau types it, and operators on your own structs. Each is one entry in decisions.md and a form in language.md. Done when: each is built or has a written reason why not, and the 19 find loops and 77 enum-matching functions in our games are written with them.
 
 **21. Move to Rivet, and try it.** Luau converted to Rivet, Luau code requiring Rivet's with its types, packages updated and listed when out of date, Rivet packages published for others, a REPL, code changed while a playtest runs, `rivet bench`, screens seen without playing, `rivet fix` when a form changes, and roblox-ts packages from npm. Done when: a Luau game from the collection converts to Rivet that builds and plays as before.
 
