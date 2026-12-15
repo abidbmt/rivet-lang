@@ -135,6 +135,26 @@ client fn open() {
 
 The last line names `Opening.Rewarded` in full: a line that starts with `.` goes on from the line before it, as a method call.
 
+Several values come back as a tuple, as a RemoteFunction's do in Luau:
+
+```rivet
+@limit(per_second: 2)
+server remote fn buy(player: Player, item: string) -> (bool, string) {
+    if item != "Speed" {
+        return (false, "Item not found!")
+    }
+
+    (true, "Speed bought")
+}
+
+client fn shop() {
+    let (ok, message) = await buy("Speed")
+    news = if ok { message } else { "no: {message}" }
+}
+```
+
+None of them may be optional, since they travel as a list, which a `nil` would cut short: give back a struct, whose fields may be.
+
 What the server sent that player before the answer arrives first. If the server drops the call, at a check or a limit, or stops inside it, the client's `await` stops, naming the line. A `client remote fn` gives back nothing, since the server never waits on a client.
 
 ## State that only needs its newest value

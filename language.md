@@ -195,7 +195,7 @@ let positive: fn(int) -> bool = |n| n > 0
 let on_hit: (fn(Part) -> ())? = nil
 ```
 
-A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
+A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It can wait when it is only ever called, as a file's `fn` can; one that waits can't be passed as a value. It has no type parameters or defaults yet.
 
 ```rivet
 fn tally(items: [int]) -> int {
@@ -212,6 +212,15 @@ fn tally(items: [int]) -> int {
     }
 
     total
+}
+
+client {
+    fn greet(player: Player) {
+        let gui = await player.PlayerGui ?? return
+        print("{player.Name} has {gui.Name}")
+    }
+
+    await greet(Players.LocalPlayer!)
 }
 ```
 
@@ -765,7 +774,7 @@ print(seen.len())
 
 ### Roblox
 
-Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's or method's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name and `dice.NextNumber()` takes no values. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`). `x.Clone()` gives the class of `x`, optional. Two Instances of different classes meet at the nearest class both are, so `model ?? coin` is a `PVInstance`. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
+Services and `workspace` are names. An Instance is made with its properties, which are set in the order written, `Parent` last. `.Neon` names an enum item where the type is known. Methods are called with `.`, their values in order; of a Roblox function's or method's several forms, the one the written values fit is taken, so `BrickColor.new("Really red")` takes a name and `dice.NextNumber()` takes no values. Types come from Roblox's API: a property or method that gives an Instance gives it optional, since it can be `nil`, unless Roblox's docs say it never is (`LoadAnimation`, and `WaitForChild` given a name alone, which waits until the child is there; given a time out too, it may give `nil`). `x.Clone()` gives the class of `x`, optional. Two Instances of different classes meet at the nearest class both are, so `model ?? coin` is a `PVInstance`. `as?` checks the class of an Instance, and `x is T` asks, as a `bool`, whether `x as? T` would give one.
 
 `time()` is the seconds since the game started. `tick()` is an error: Roblox's docs say it can be off by up to a second. `require(module)` runs a `ModuleScript` and gives what it gives back, as `any`, which `as?` reads.
 
@@ -811,6 +820,8 @@ if let copy = coin.Clone() {
     copy.Parent = workspace
 }
 ```
+
+A Roblox callback, a function Roblox calls for an answer, is an error that names Rivet's form for the job: `OnServerInvoke` is a `server remote fn` that gives back a value, `ProcessReceipt` is `@product`, and `OnInvoke` is a call to a file's `pub fn`. `OnClientInvoke` has none, since the server would wait on a client. Chat's callbacks are planned.
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`, and skips the rest of the chain after it: `head?.CFrame.LookVector` is a `Vector3?`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
 
@@ -929,7 +940,7 @@ fn watch(player: Player) {
 
 ### Waiting and lifetimes
 
-A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
+A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait; a `fn` inside a block can, when it is only called.
 
 Something that may not be there yet is waited for with `await` too. `await x as? Chest` waits until `x` holds every child `Chest` names, down the tree, and `await chest.Glow` until a child marked `?` is there: a character whose parts are still on their way to a client, a model a client sees before its parts stream in, a player's new `Backpack`. Each gives `nil` if `x` is destroyed first, so a wait never outlives what it waits on. One still waiting after 5 seconds warns once, as Roblox's `WaitForChild` does, with its Rivet line and what is missing: `cove.rivet:12: still waiting after 5 s: Workspace.Chest has no Lid`. `await` before a child not marked `?` is an error, since `as?` found it already.
 
@@ -1171,7 +1182,7 @@ client {
 }
 ```
 
-A server remote can give back a value. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
+A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. A `client remote fn` gives back nothing, since the server never waits on a client.
 
 ```rivet
 enum Opening {
@@ -1907,15 +1918,17 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`.
 
 ```text
 $ rivet convert simple-game simple-game-rivet
 wrote coin_manager.rivet, 95 lines
-wrote game_logic.rivet, 79 lines
-kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
+wrote game_logic.rivet, 76 lines
+wrote shop_manager.rivet, 51 lines
+kept place/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.luau as Luau: client_coin_animator.rivet:53: expected BasePart, and this is BasePart?
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
-by hand game_logic.rivet:78: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+note src/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.lua:13: `currentTrackIndex` is first set inside a function: Rivet's `var current_track_index` starts at `0`, where Luau's field starts as `nil`
+by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 ```
 
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.

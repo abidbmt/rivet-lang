@@ -9,7 +9,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 349 48 350 49 354 50 356 51 360 48 364 55 365 56 369 57 372 58 375 59 378 62 383 63 385 64 388 67 389 68 391 69 392 70 393 71 394 72 395 73 398 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 350 56 351 57 355 58 357 59 361 56 365 63 366 64 370 65 373 66 376 67 379 70 384 71 386 72 389 75 390 76 392 77 393 78 394 79 395 80 396 81 397 82 398 83 399 84 400 85 403 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -155,6 +155,7 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_open_chest = rivet_remotes:WaitForChild("open_chest")
 local remote_offers = rivet_remotes:WaitForChild("offers")
 local remote_ping = rivet_remotes:WaitForChild("ping")
+local remote_buy = rivet_remotes:WaitForChild("buy")
 local remote_later = rivet_remotes:WaitForChild("later")
 local remote_heard = rivet_remotes:WaitForChild("heard")
 local rivet_reply = rivet_remotes:WaitForChild("rivet reply")
@@ -389,6 +390,10 @@ do
 	local list_item: {any} = list[2] or rivet_past_end(list, 2)
 	print(`{#list} offers, the last {list_item.item} for {list_item.price}`)
 	print(`pinged {rivet_ask(remote_ping, "ping", rivet_pack.ping(1))}`)
+	local bought: boolean, message: string = table.unpack(rivet_ask(remote_buy, "buy", "Speed"), 1, 2)
+	print(`bought {bought}: {message}`)
+	local refused: boolean, why: string = table.unpack(rivet_ask(remote_buy, "buy", "Jump"), 1, 2)
+	print(`bought {refused}: {why}`)
 	print(rivet_ask(remote_later, "later", 0.2) or "nothing")
 	print(rivet_ask(remote_later, "later", 1.5) or "nothing")
 	local broken: {any} = rivet_ask(remote_open_chest, "open_chest", "broken")

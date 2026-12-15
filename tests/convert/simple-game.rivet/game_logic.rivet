@@ -1,10 +1,6 @@
 use coin_manager.{spawn_coin}
 use environment_manager.{spawn_trees}
-
-use "@game/ServerScriptService/Modules/ShopManager" as shop_manager {
-    fn applyUpgrades(player: Player, character: Model)
-    fn init()
-}
+use shop_manager.{apply_upgrades, shop_init}
 
 let coin_store = DataStoreService.GetDataStore("PlayerCoinsStore")!
 let leaderboard_store = DataStoreService.GetOrderedDataStore("GlobalCoinLeaderboard")!
@@ -28,8 +24,8 @@ fn save_player_data(player: Player) {
     }
 }
 
-pub fn init() {
-    shop_manager.init()
+pub fn game_logic_init() {
+    shop_init()
 
     Part(
         Name: "Baseplate",
@@ -100,6 +96,6 @@ pub fn on_player_added(player: Player) {
 
     -- NEW: Every time the character spawns/respawns, apply the boosts
     on player.CharacterAdded |character| {
-        shop_manager.applyUpgrades(player, character)
+        await apply_upgrades(player, character)
     }
 }
