@@ -74,6 +74,25 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a Studio plugin has no *",
         ],
     ),
+    // A Luau global Rivet writes another way, before the words its message
+    // shares with others.
+    (
+        "no-name",
+        &["* in Rivet", "* in Rivet: *", "Rivet has no metatables*"],
+    ),
+    // An operator's method, before the words its messages share with
+    // others.
+    (
+        "values",
+        &[
+            "`*` takes `self` alone, for `-x`*",
+            "`*` takes `self` and one value, the one on its right",
+            "`*` is called on a `*`, so it takes `self` first",
+            "`*` gives back a value, after `->`",
+            "`*` takes exactly the value on its right",
+            "`fn *` is a struct's or an enum's operator",
+        ],
+    ),
     (
         "syntax",
         &[
@@ -391,7 +410,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* gives its block no values",
             "a `client` block *",
             "* goes at the top level of the file",
-            "a range, `a..b`, goes after `for x in`, or in `list[a..b]`",
             "this function gives no value back",
             "this gives no value*",
             "a list holds values, and this gives none",

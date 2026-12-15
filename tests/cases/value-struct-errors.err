@@ -14,10 +14,10 @@ value-struct-errors.rivet:15:14: error[planned]: a generic value struct is plann
   15 | value struct Box[T] {
      |              ^^^
     help: language.md lists what is built and what is planned
-value-struct-errors.rivet:20:5: error[save]: a data store can't keep `home`, which is Cell
+value-struct-errors.rivet:20:5: error[planned]: a saved value struct is planned, not built yet
   20 |     home: Cell = Cell(x: 0, y: 0)
      |     ^^^^
-    help: saving a value struct is planned, not built yet
+    help: language.md lists what is built and what is planned
 value-struct-errors.rivet:24:1: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
   24 | c.y = 3
      | ^^^

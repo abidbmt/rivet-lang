@@ -644,7 +644,28 @@ impl Parser {
 
     fn fn_decl(&mut self) -> R<FnDecl> {
         self.expect(&Tok::Fn, "`fn`")?;
-        let name = self.name("the function's name")?;
+        // `fn +(self, other: Money)`: a struct's operator, named by it.
+        let op = match self.peek() {
+            Tok::Plus => Some("+"),
+            Tok::Minus => Some("-"),
+            Tok::Star => Some("*"),
+            Tok::Slash => Some("/"),
+            Tok::SlashSlash => Some("//"),
+            Tok::Percent => Some("%"),
+            Tok::Caret => Some("^"),
+            Tok::Lt => Some("<"),
+            _ => None,
+        };
+        let name = match op {
+            Some(op) => {
+                let span = self.bump().span;
+                Name {
+                    text: op.to_string(),
+                    span,
+                }
+            }
+            None => self.name("the function's name")?,
+        };
         let generics = self.generics()?;
         self.expect(&Tok::LParen, "`(`")?;
         let mut params = Vec::new();
