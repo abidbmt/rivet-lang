@@ -17,4 +17,5 @@ d["y"] = true
 
 saved struct Progress {
     badges: Set[string] = Set([])
+    spots: Set[Vector3] = Set([])
 }

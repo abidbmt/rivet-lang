@@ -1,4 +1,4 @@
-jecs.rivet:198:8: warning: `get` is never called
-  198 | pub fn get[T](world: World, entity: int, component: Component[T]) -> T? {
+jecs.rivet:197:8: warning: `get` is never called
+  197 | pub fn get[T](world: World, entity: int, component: Component[T]) -> T? {
       |        ^^^
      help: remove it

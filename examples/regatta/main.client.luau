@@ -1266,14 +1266,14 @@ local function wind_now()
 	local _8 = _7[1]
 
 	if _8 == "Entries" then
-		local wind = _7[2]
-		return wind
+		local w = _7[2]
+		return w
 	elseif _8 == "Racing" then
-		local wind = _7[2]
-		return wind
+		local w = _7[2]
+		return w
 	else
-		local wind = _7[3]
-		return wind
+		local w = _7[3]
+		return w
 	end
 end
 
@@ -1288,8 +1288,8 @@ end
 		local wind, started, finished, boats = _9[2], _9[3], _9[4], _9[5]
 		return `{wind_name(wind)}. Racing, {clock_since(started, 0)}: {finished} of {boats} home`
 	else
-		local winner_ = _9[2]
-		return if winner_ ~= nil then winner_ .. " wins!" else "Nobody finished"
+		local who = _9[2]
+		return if who ~= nil then who .. " wins!" else "Nobody finished"
 	end
 end
 

@@ -1,15 +1,19 @@
 older-forms.rivet:4:1: warning: this sets `coins` from itself: `coins += ...` says it
   4 | coins = coins + 5
     | ^^^^^^^^^^^^^^^^^
-   help: write `coins +=` and the value after the operator
+   help: write `coins += 5`
 older-forms.rivet:7:1: warning: this sets `name` from itself: `name += ...` says it
   7 | name = name + "!"
     | ^^^^^^^^^^^^^^^^^
-   help: write `name +=` and the value after the operator
+   help: write `name += "!"`
 older-forms.rivet:7:8: warning: a string joined with `+`: one string with `{ }` says it
   7 | name = name + "!"
     |        ^^^^^^^^^^
    help: write the values inside the string, as `"{name} has {coins} coins"`
+older-forms.rivet:9:1: warning: this sets `list[1]` from itself: `list[1] += ...` says it
+  9 | list[1] = list[1] + 1
+    | ^^^^^^^^^^^^^^^^^^^^^
+   help: write `list[1] += 1`
 older-forms.rivet:10:16: warning: a string joined with `+`: one string with `{ }` says it
   10 | let greeting = "hi " + name
      |                ^^^^^^^^^^^^
@@ -70,3 +74,7 @@ older-forms.rivet:116:8: warning: controls read from `Button1Down` by hand, for 
   116 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+older-forms.rivet:130:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
+  130 | caught["cod"] = (caught["cod"] ?? 0) + 1
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: write `caught["cod"] += 1`

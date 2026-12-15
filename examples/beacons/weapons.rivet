@@ -109,7 +109,7 @@ pub server remote fn use_ability(player: Player) {
     let root = body_of(player)?.HumanoidRootPart ?? return
     let ability = fighter.ability
 
-    if fighter.powers[ability] != true {
+    if not fighter.powers.has(ability) {
         return
     }
 
