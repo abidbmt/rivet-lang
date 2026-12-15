@@ -357,6 +357,28 @@ let stones: [string: string] = [:]
 stones["{3},{4}"] = "black"
 ```
 
+Count per key with `+=`: a missing entry starts at 0. A place of a list changes in place the same way, never read and set again by hand.
+
+```rivet
+enum Ore {
+    Iron
+    Gold
+}
+
+let bag: [Ore: int] = [:]
+bag[.Iron] += 1
+let laps_each = [0, 0, 0]
+laps_each[2] += 1
+print("{bag[.Iron] ?? 0} iron, {laps_each[2]} laps")
+```
+
+```rivet,avoid
+bag[.Iron] = (bag[.Iron] ?? 0) + 1
+laps_each[2] = laps_each[2] + 1
+```
+
+An entry that must be there, where a missing one is a mistake, says so with `!`: `in_degree[child] = in_degree[child]! + 1` stops, naming the line, where `+=` would start it at 0.
+
 Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
 
 ```rivet

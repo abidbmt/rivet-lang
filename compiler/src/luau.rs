@@ -885,6 +885,7 @@ fn write_with(
         own_shows: HashMap::new(),
         input_watches: Vec::new(),
         frames: Vec::new(),
+        given: HashMap::new(),
         functions: Vec::new(),
         native: native_fns(program),
         widths: wire::int_widths(program),
@@ -3304,6 +3305,10 @@ struct Writer<'a> {
     /// The blocks being written, innermost last, with the `defer`s each has
     /// reached so far, and where a function or a loop begins.
     frames: Vec<Frame>,
+    /// Values already worked out into a name, which a second use of the
+    /// same expression reads: the list and index of `list[i] += v`, read
+    /// again for the value.
+    given: HashMap<TExprId, String>,
 }
 
 /// A block being written, for `defer`: a jump out of it runs what it
@@ -5147,6 +5152,9 @@ impl Writer<'_> {
 
     /// Whether writing `e` takes statements before the line that uses it.
     fn needs_stmts(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return false;
+        }
         let x = self.p.expr(e);
         match &x.kind {
             TExprKind::NewInstance(..)
@@ -5274,6 +5282,137 @@ impl Writer<'_> {
         same.then_some((op, *rhs))
     }
 
+    /// `list[i] += v` or `map[k] += v`: the list or map and the index the
+    /// place names and the value reads again, as the checker made it.
+    fn index_compound(&self, place: &Place, value: TExprId) -> Option<(TExprId, TExprId)> {
+        let TExprKind::Binary(_, current, _) = &self.p.expr(value).kind else {
+            return None;
+        };
+        let read = match (place, &self.p.expr(*current).kind) {
+            (Place::ListIndex(..), _) => *current,
+            (Place::Index(..), TExprKind::Coalesce(r, _)) => *r,
+            _ => return None,
+        };
+        match (place, &self.p.expr(read).kind) {
+            (Place::ListIndex(o, k), TExprKind::ListIndex(p, q))
+            | (Place::Index(o, k), TExprKind::Index(p, q))
+                if o == p && k == q =>
+            {
+                Some((*o, *k))
+            }
+            _ => None,
+        }
+    }
+
+    /// `list[i] += v` and `map[k] += v`, with the list or map and the index
+    /// worked out once. A list's place is tested once, and changed with
+    /// Luau's `+=`, when nothing in `v` can change the list or the index; a
+    /// map's missing entry is 0.
+    fn assign_index_compound(&mut self, place: &Place, o: TExprId, k: TExprId, value: TExprId) {
+        let TExprKind::Binary(op, current, rhs) = self.p.expr(value).kind.clone() else {
+            unreachable!("a compound is a binary")
+        };
+        let list = matches!(place, Place::ListIndex(..));
+        let quiet = self.reads_only(rhs) && !self.needs_stmts(rhs);
+        let vs = self.values(&[o, k]);
+        let mut it = vs.into_iter();
+        let (ov, kv) = (it.next().unwrap(), it.next().unwrap());
+        // Read again as written when nothing between can change it: a name,
+        // a struct's field, a case, a sum of ints.
+        let again = |w: &Self, e: TExprId| {
+            w.stable(e)
+                || (quiet && w.rereadable(e))
+                || matches!(&w.p.expr(e).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())
+        };
+        let ot = if again(self, o) {
+            ov.at(P_ATOM)
+        } else {
+            self.held(o, ov)
+        };
+        let kt = if again(self, k) {
+            kv.text
+        } else {
+            self.held(k, kv)
+        };
+        let target = format!("{ot}[{kt}]");
+        let tested = !list
+            || self.tested_place(o, k)
+            || self.p.proven.in_range_set.contains(&k)
+            || (quiet && self.p.proven.in_range.contains(&current));
+        let luau_op = match op {
+            BinOp::Add => Some("+"),
+            BinOp::Sub => Some("-"),
+            BinOp::Mul => Some("*"),
+            BinOp::Div => Some("/"),
+            BinOp::FloorDiv => Some("//"),
+            BinOp::Mod => Some("%"),
+            BinOp::Pow => Some("^"),
+            _ => None,
+        };
+        if list
+            && quiet
+            && !checked_division(self.p, value)
+            && let Some(sign) = luau_op
+        {
+            if !tested {
+                self.line(&format!(
+                    "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+                ));
+            }
+            let v = self.value(rhs);
+            self.line(&format!("{target} {sign}= {}", v.text));
+            return;
+        }
+        self.given.insert(o, ot.clone());
+        self.given.insert(k, kt.clone());
+        let v = self.value(value);
+        self.given.remove(&o);
+        self.given.remove(&k);
+        let v = if list && !tested && !quiet {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            Val::atom(t)
+        } else {
+            v
+        };
+        if !tested {
+            self.line(&format!(
+                "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+            ));
+        }
+        self.line(&format!("{target} = {}", v.text));
+    }
+
+    /// Whether working out `e` only reads values and does arithmetic on
+    /// them, so it changes no list, map or name, and lets nothing else run.
+    fn reads_only(&self, e: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(e, &mut |x| {
+            if !matches!(
+                self.p.expr(x).kind,
+                TExprKind::Number(_)
+                    | TExprKind::String(_)
+                    | TExprKind::Bool(_)
+                    | TExprKind::Nil
+                    | TExprKind::Local(_)
+                    | TExprKind::Global(_)
+                    | TExprKind::Service(_)
+                    | TExprKind::EnumItem(..)
+                    | TExprKind::Field(..)
+                    | TExprKind::Index(..)
+                    | TExprKind::ListIndex(..)
+                    | TExprKind::ListLen(_)
+                    | TExprKind::Binary(..)
+                    | TExprKind::Neg(_)
+                    | TExprKind::Not(_)
+                    | TExprKind::Coalesce(..)
+            ) {
+                found = true;
+            }
+        });
+        !found
+    }
+
     fn place_name(&self, place: &Place) -> String {
         match place {
             Place::Local(l) => self.names[*l as usize].clone(),
@@ -5313,6 +5452,9 @@ impl Writer<'_> {
     /// An expression whose value statements written before it cannot change,
     /// and which is cheap to read twice.
     fn stable(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return true;
+        }
         match &self.p.expr(e).kind {
             TExprKind::Number(_)
             | TExprKind::String(_)
@@ -5331,6 +5473,9 @@ impl Writer<'_> {
     /// error, and gives the same value: it has no effects and nothing runs
     /// between the two.
     fn rereadable(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return true;
+        }
         match &self.p.expr(e).kind {
             TExprKind::Number(_) | TExprKind::Local(_) => true,
             TExprKind::Field(o, _) => {
@@ -5604,6 +5749,10 @@ impl Writer<'_> {
                 if let Place::Field(o, f) = place
                     && self.ent_key_write(*o, f, *value)
                 {
+                    return;
+                }
+                if let Some((o, k)) = self.index_compound(place, *value) {
+                    self.assign_index_compound(place, o, k, *value);
                     return;
                 }
                 if let Some((op, rhs)) = self.compound(place, *value) {
@@ -8755,6 +8904,9 @@ impl Writer<'_> {
     /// so they go into a table; one that gives an optional tuple gives
     /// several or one `nil`, and `rivet_tuple` tells them apart.
     fn value(&mut self, e: TExprId) -> Val {
+        if let Some(name) = self.given.get(&e) {
+            return Val::atom(name.clone());
+        }
         if self.is_many(e) {
             let v = self.value_raw(e);
             return Val::atom(format!("{{{}}}", v.text));

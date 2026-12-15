@@ -1,0 +1,86 @@
+-- A count kept per key: `+=` and `-=` start a missing entry at 0.
+enum Ore {
+    Iron
+    Gold
+}
+
+let bag: [Ore: int] = [:]
+bag[.Iron] += 1
+bag[.Iron] += 1
+bag[.Gold] -= 3
+print(bag)
+
+struct Miner {
+    name: string
+    weights: [string: number] = [:]
+}
+
+let miner = Miner(name: "Ana")
+miner.weights["iron"] += 2.5
+print(miner)
+
+-- The key is worked out once.
+var asked = 0
+
+fn next_key() -> string {
+    asked += 1
+    "k{asked}"
+}
+
+let tally: [string: int] = [:]
+tally[next_key()] += 1
+tally[next_key()] += 10
+print(tally)
+print(asked)
+
+-- The entry is read before the value, as `x.f += v` reads `x.f` first.
+fn reset_and_give(n: int) -> int {
+    tally["k1"] = 100
+    n
+}
+
+tally["k1"] += reset_and_give(5)
+print(tally["k1"] ?? 0)
+
+-- A place of a list, changed with each operator.
+let nums = [10, 20, 30, 40, 50, 60]
+nums[1] += 5
+nums[2] -= 5
+nums[3] *= 2
+nums[4] //= 3
+nums[5] %= 7
+print(nums)
+let parts: [number] = [1, 2, 3]
+parts[1] /= 4
+parts[2] ^= 3
+print(parts)
+
+for i in 1..nums.len() {
+    nums[i] += i
+}
+
+print(nums)
+
+-- The index is worked out once, before the value.
+var at = 1
+
+fn move_on() -> int {
+    at += 1
+    100
+}
+
+nums[at] += move_on()
+print(nums)
+print(at)
+
+-- Lists in lists.
+let grid = [[1, 2], [3, 4]]
+grid[2][1] += 5
+let row = 1
+grid[row][row + 1] *= 10
+print(grid)
+
+-- A place past the end stops, naming the line.
+let short = [1, 2]
+let past = 3
+short[past] += 1

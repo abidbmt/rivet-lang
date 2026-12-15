@@ -7054,14 +7054,44 @@ impl<'a> Checker<'a> {
             let current = match &place {
                 Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, tspan),
                 Place::Field(o, f) => self.p.add(TExprKind::Field(*o, f.clone()), ty, tspan),
-                Place::Index(..) => {
-                    self.planned(tspan, "changing a map's entry with `+=`");
-                    return;
+                // A count or a sum kept per key: a missing entry is 0.
+                Place::Index(o, k) => {
+                    if ty == ERROR {
+                        return;
+                    }
+                    let (what, v) = (self.text_of(target), self.text_of(value));
+                    let sign = op.symbol();
+                    let bare = &sign[..sign.len() - 1];
+                    let wrong = if !matches!(op, AssignOp::Add | AssignOp::Sub) {
+                        Some((
+                            "a map's entry may be missing, so only `+=` and `-=` change it, from 0"
+                                .to_string(),
+                            "1",
+                        ))
+                    } else if ty != INT && ty != NUMBER {
+                        Some((
+                            format!(
+                                "`{sign}` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds {}",
+                                self.name_of(ty)
+                            ),
+                            "...",
+                        ))
+                    } else {
+                        None
+                    };
+                    if let Some((msg, start)) = wrong {
+                        let help = format!(
+                            "say what a missing one is: `{what} = ({what} ?? {start}) {bare} {v}`"
+                        );
+                        self.diags.push(Diagnostic::new(span, msg).help(help));
+                        return;
+                    }
+                    let maybe = self.p.types.optional(ty);
+                    let read = self.p.add(TExprKind::Index(*o, *k), maybe, tspan);
+                    let zero = self.p.add(TExprKind::Number(0.0), ty, tspan);
+                    self.p.add(TExprKind::Coalesce(read, zero), ty, tspan)
                 }
-                Place::ListIndex(..) => {
-                    self.planned(tspan, "changing a list's value with `+=`");
-                    return;
-                }
+                Place::ListIndex(o, k) => self.p.add(TExprKind::ListIndex(*o, *k), ty, tspan),
             };
             let rhs = self.expr(value, Some(ty));
             let e = self.arith(bop, current, rhs, span);
