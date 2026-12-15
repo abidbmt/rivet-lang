@@ -109,6 +109,10 @@ fn language_md_code_compiles() {
     }
     assert!(!code.is_empty());
     files.push(("language.md".to_string(), code));
+    // `use rivet.note` reads Rivet's framework, as a game's loader adds it.
+    for (i, (name, text)) in rivet::framework::FILES.iter().enumerate() {
+        files.insert(i, (name.to_string(), text.to_string()));
+    }
     let mut file = SourceFile::join(files);
     // `use astar` is game 13's package, as `rivet add` left it there;
     // `signal`, `numbers` and `events` are tests/cases/kits'.
@@ -332,7 +336,7 @@ fn a_profile_names_rivet_handlers_and_functions() {
             .0
     };
     let (beat, step, build) = (
-        at("the `on` at main.rivet:397"),
+        at("the `on` at main.rivet:389"),
         at("step"),
         at("the remote `build`"),
     );
@@ -364,8 +368,8 @@ fn a_profile_names_rivet_handlers_and_functions() {
     assert_eq!(
         report,
         "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
-         83.3%  16.7%  the `on` at main.rivet:397\n \
-         66.7%  66.7%  step, main.rivet:199\n  \
+         83.3%  16.7%  the `on` at main.rivet:389\n \
+         66.7%  66.7%  step, main.rivet:191\n  \
          8.3%   8.3%  the remote `build`\n         \
          8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
     );
@@ -378,11 +382,11 @@ fn a_profile_names_rivet_handlers_and_functions() {
     }];
     let report = rivet::profile::report(&rivet::profile::read(&dump).unwrap(), &modules);
     assert!(
-        report.contains(" 80.0%  80.0%  step, main.rivet:199\n"),
+        report.contains(" 80.0%  80.0%  step, main.rivet:191\n"),
         "{report}"
     );
     assert!(
-        report.contains("100.0%  20.0%  the `on` at main.rivet:397\n"),
+        report.contains("100.0%  20.0%  the `on` at main.rivet:389\n"),
         "{report}"
     );
 }

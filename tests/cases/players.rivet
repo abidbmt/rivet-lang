@@ -9,7 +9,7 @@ player struct Ready {
     }
 }
 
-saved struct Angler {
+pub saved struct Angler {
     @leaderboard
     coins: int = 0
 

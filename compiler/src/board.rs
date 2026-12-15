@@ -82,9 +82,14 @@ pub fn add(tree: &Tree) -> Option<Tree> {
         let DeclKind::Struct { name, members, .. } = decl else {
             continue;
         };
-        let signal = match mods.as_slice() {
-            [m] if m.text == "saved" => "loaded",
-            [m] if m.text == "player" => "added",
+        let words: Vec<&str> = mods
+            .iter()
+            .map(|m| m.text.as_str())
+            .filter(|m| *m != "pub")
+            .collect();
+        let signal = match words.as_slice() {
+            ["saved"] => "loaded",
+            ["player"] => "added",
             _ => continue,
         };
         let mut shown = Vec::new();

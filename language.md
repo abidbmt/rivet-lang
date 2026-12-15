@@ -383,7 +383,7 @@ for n in Countdown(left: 3) {
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
 
 ```rivet
 let primes = [2, 3, 5, 7]
@@ -402,6 +402,7 @@ print(primes.len())
 let first = primes.remove(1)
 let kept = primes.copy()
 kept.push(11)
+kept.sort(|a, b| a > b)
 let names = ["Ana", "Bo"]
 print(names.join(", "))
 spots.clear()
@@ -1022,6 +1023,59 @@ let key = workspace.GetAttribute("Key") as? Enum.KeyCode ?? Enum.KeyCode.E
 let spot = workspace.GetAttribute("Spot") as? Vector3
 ```
 
+### Players
+
+A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's: a client can't read it, and it can't be made with `Ready()`, copied, sent or given types.
+
+```rivet
+player struct Ready {
+    bolt: number = 0
+    takedowns: int = 0
+}
+
+on Ready.added |player, ready| {
+    print("{player.Name} can cast in {ready.bolt} s")
+}
+
+@limit(per_second: 4)
+server remote fn bolt(player: Player) {
+    let ready = Ready.of(player) ?? return
+
+    if os.clock() < ready.bolt {
+        return
+    }
+
+    ready.bolt = os.clock() + 2
+    ready.takedowns += 1
+}
+
+fn new_round() {
+    Ready.reset()
+}
+```
+
+`@leaderboard` before a field of a saved struct or a player struct puts it on Roblox's leaderboard, the list of players in the top corner, in a column that follows the field. The column is named from the field, `best_wave` as "Best wave", or as `@leaderboard("Fish")` says, and the columns come in the order of the fields. The field is an `int`, a `number`, a `string` or a `bool`. A method that takes `self` alone can be a column too, worked out again when a field changes.
+
+```rivet
+saved struct Angler {
+    @leaderboard
+    coins: int = 0
+
+    @leaderboard("Fish")
+    landed: int = 0
+
+    @leaderboard
+    best_wave: int = 0
+
+    nets: int = 1
+
+    @leaderboard
+    fn worth(self) -> int {
+        self.coins + self.nets * 25
+    }
+}
+```
+
 ### Tags and attributes
 
 A `tag struct` names a Roblox class: any Instance of that class with the struct's name as its tag is one, whether the game tagged it or someone did in Studio. Its fields are the Instance's attributes, which Roblox copies to every client. Each field holds an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing, and has a default, which a read gives when the attribute is missing or holds something else. A field may also hold an Instance, of a class or a tag struct, written optional (`hub: Part?`): a read gives it while it is in the game and on this side, and `nil` when the field is empty, the Instance is destroyed, or it has not streamed in yet; `await spinner.hub` waits until it is there. The class's own properties and methods are there too. `Spinner.add(part, speed: 120)` sets the fields given, then the tag; `Spinner.remove(x)` takes the tag off. `on Spinner.added` runs for every one there already, then for each new one. `x as? Spinner` checks the class and the tag. A remote checks both too. Only the server changes them: a change on a client is an error, since nobody else would see it. A property that reads a field follows it (see Screens), on either side. `@was(old)` reads a renamed field from its old name. Roblox copies at most 64 attributes of an Instance to clients, with names and strings of at most 50 characters: a tag struct with more fields, or a longer name or default, is an error, and a longer string set while the game runs stays on the server.
@@ -1301,7 +1355,7 @@ client {
 
 ### Files
 
-A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game.
+A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game. No file or folder of a game is named `rivet`: that is Rivet's framework.
 
 ```rivet
 -- gems.rivet
@@ -1438,6 +1492,33 @@ pub fn share(total: number, parts: int) -> number {
 
 pub fn counter() -> events.Signal[int] {
     events.new()
+}
+```
+
+### Rivet's framework
+
+What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau.
+
+| `use` | What it gives |
+|---|---|
+| `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
+| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` waits one second at a time, giving `shown` what is left, 0 last; `wait_for_players(count)` waits until that many players are here |
+
+```rivet
+-- start.rivet
+use rivet.note.{tell, note}
+use rivet.round.{count_down, wait_for_players}
+
+synced var countdown = 0
+
+fn start_round() {
+    await wait_for_players(2)
+    await count_down(10, |left| { countdown = left })
+    tell.all("Go!")
+}
+
+client {
+    TextLabel(Text: note, Visible: note != "")
 }
 ```
 

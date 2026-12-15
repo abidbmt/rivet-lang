@@ -107,6 +107,7 @@ pub fn check_names(
     // Waits are checked on what checked well, so one run shows every mistake.
     let waits = crate::waits::check(&c.p);
     c.diags.extend(waits);
+    c.top_level_waits();
     if c.diags.is_empty() {
         // What each property and block among an Instance's children follows.
         let follows = crate::follow::follow(&mut c.p);
@@ -686,6 +687,40 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// A wait in a file's own lines holds every file that runs after it, with
+    /// nothing said, so only main.rivet's, which run last, may wait.
+    fn top_level_waits(&mut self) {
+        if self.parts.len() <= 1 {
+            return;
+        }
+        let main = self
+            .parts
+            .iter()
+            .position(|p| p.name == "main.rivet")
+            .unwrap_or(self.parts.len() - 1);
+        let waits = crate::waits::waiting_fns(&self.p);
+        let mut errors = Vec::new();
+        for s in &self.p.body.stmts {
+            let m = self.module_of(s.span());
+            if m == main {
+                continue;
+            }
+            if let Some(at) = crate::waits::stmt_wait(&self.p, &waits, s) {
+                errors.push(
+                    Diagnostic::new(
+                        at,
+                        format!(
+                            "this waits as the game starts, and every file that runs after {} waits with it",
+                            self.file_name(m)
+                        ),
+                    )
+                    .help("wait inside `spawn { }`, which runs on its own, or in main.rivet, which runs last"),
+                );
+            }
+        }
+        self.diags.extend(errors);
+    }
+
     fn module_of(&self, span: Span) -> usize {
         if self.parts.len() <= 1 {
             return 0;
@@ -1084,19 +1119,26 @@ impl<'a> Checker<'a> {
                         if self.scopes[0].contains_key(&n.text)
                             || self.declared[self.cur].contains_key(&n.text)
                         {
-                            self.error(n.span, format!("`{}` is already a name in this file", n.text));
+                            self.error(
+                                n.span,
+                                format!("`{}` is already a name in this file", n.text),
+                            );
                         } else {
                             self.scopes[0].insert(n.text.clone(), l);
                         }
                     }
                     _ if self.declared[self.cur].contains_key(&n.text) => {}
-                    _ => self.diags.push(
-                        Diagnostic::new(
-                            n.span,
-                            format!("`{}` is set when {file} runs, which is after this file", n.text),
-                        )
-                        .help("a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways"),
-                    ),
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::new(
+                                n.span,
+                                format!("`{}` is set when {file} runs, which is after this file", n.text),
+                            )
+                            .help("a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways"),
+                        );
+                        // Its uses in this file say nothing more.
+                        self.use_near.insert((self.cur, n.text.clone()));
+                    }
                 }
                 continue;
             }

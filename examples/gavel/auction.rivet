@@ -1,6 +1,8 @@
 use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, pick, worth, next_bid, marrow_bids, collection_worth, curio_name}
 use look.{rarity_color, curio_part}
-use collector.{Collector, pay, tell}
+use collector.{Collector, pay}
+use rivet.note.{tell}
+use rivet.round.{wait_for_players}
 
 pub enum Stage {
     Waiting
@@ -103,17 +105,7 @@ fn tick() {
 
 -- The board: everyone in the hall, the most valuable collection first.
 pub fn ranked(rows: [Row]) -> [Row] {
-    for i in 2..rows.len() {
-        var j = i
-
-        while j > 1 and rows[j - 1].worth < rows[j].worth {
-            let held = rows[j]
-            rows[j] = rows[j - 1]
-            rows[j - 1] = held
-            j -= 1
-        }
-    }
-
+    rows.sort(|a, b| a.worth > b.worth)
     rows
 }
 
@@ -237,8 +229,7 @@ pub fn run_auction(hall: Folder, gavel: Part) {
         loop {
             if Players.GetPlayers().len() == 0 {
                 lot.stage = .Waiting
-                await task.wait(1)
-                continue
+                await wait_for_players(1)
             }
 
             let curio = pick(math.random(1, 100))

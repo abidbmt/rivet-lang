@@ -5,7 +5,7 @@ Players walk around and touch coins, and a leaderboard counts them. A taken coin
 ## beside: A coin that pays once, then comes back
 rivet: main.rivet "on coin.Touched"
 
-Three things can be missing when a part touches a coin: a model, a player, a counter. Rivet will not let the code read one before it handles the `nil`; `?? return` does.
+Three things can be missing when a part touches a coin: a model, a player, the player's collector, gone once they leave. Rivet will not let the code read one before it handles the `nil`; `?? return` does.
 
 ```luau
 local taken = false
@@ -56,6 +56,6 @@ main.rivet: `let player = Players.GetPlayerFromCharacter(character) ?? return` �
 In Luau, a part that is no one's character gives `nil`, and `counters[nil]` reads nothing without a word.
 
 ## slip: A typo in a field
-main.rivet: `counter.Value += kind.value` → `counter.Value += kind.valeu`
+main.rivet: `collector.coins += kind.value` → `collector.coins += kind.valeu`
 
 In Luau, `kind.valeu` is `nil`, and the script stops the first time a player touches a coin.

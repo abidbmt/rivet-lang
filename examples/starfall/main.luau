@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1249 140 1257 0 1258 6 1260 22 1261 23 1262 22 1264 27 1265 28 1266 29 1267 28 1269 33 1270 34 1273 33 1275 38 1276 39 1277 40 1278 39 1280 44 1281 45 1282 44 1284 48 1285 49 1286 48 1288 53 1289 54 1290 53 1292 58 1293 59 1294 60 1295 61 1296 60 1298 65 1299 66 1300 65 1302 79 1303 80 1304 79 1306 170 1307 171 1313 172 1318 175 1319 176 1325 177 1327 179 1328 180 1331 183 1334 184 1337 185 1339 186 1342 190 1343 191 1344 192 1350 193 1352 194 1356 196 1357 197 1359 199 1362 202 1363 199 1365 205 1366 206 1370 207 1382 208 1395 206 1398 211 1399 212 1400 213 1401 214 1402 215 1403 216 1404 217 1405 218 1406 219 1407 220 1408 221 1410 224 1411 225 1412 226 1413 227 1414 228 1415 229 1416 230 1417 231 1418 232 1419 233 1420 234 1421 235 1423 237 1424 238 1433 225 1435 241 1436 242 1440 249 1441 250 1442 251 1443 252 1444 253 1445 255 1449 256 1451 257 1452 258 1453 259 1454 260 1455 261 1456 262 1457 263 1458 256 1461 266 1463 267 1464 268 1465 269 1466 270 1467 271 1468 272 1469 273 1470 266 1473 276 1475 277 1476 278 1477 279 1478 280 1479 281 1480 282 1481 283 1482 276 1485 286 1486 287 1487 288 1488 289 1489 290 1490 291 1491 292 1492 293 1493 294 1495 295 1496 296 1505 286 1508 255 1510 300 1511 301 1512 302 1513 304 1516 311 1517 304 1519 314 1520 315 1522 316 1523 317 1524 318 1525 319 1526 320 1527 321 1528 322 1529 315 1531 325 1533 327 1535 328 1536 329 1537 330 1538 331 1539 332 1540 333 1541 334 1542 335 1543 327 1546 361 1547 362 1548 364 1549 365 1550 366 1552 375 1561 376 1562 377 1565 380 1566 381 1568 384 1569 385 1570 386 1572 388 1573 389 1574 390 1578 394 1579 395 1582 398 1583 399 1584 400 1585 401 1586 402 1587 403 1588 404 1589 405 1590 406 1591 407 1592 408 1593 409 1594 410 1595 413 1598 416 1599 417 1600 420 1602 422 1603 423 1605 424 1608 427 1609 429 1610 430 1611 431 1612 432 1613 433 1614 434 1615 435 1616 436 1617 437 1618 438 1620 440 1621 441 1629 443 1631 444 1632 445 1633 446 1634 447 1635 448 1636 449 1637 443 1641 429 1642 453 1645 457 1646 458 1647 459 1649 461 1650 462 1653 465 1654 466 1655 467 1656 469 1659 470 1665 476 1666 477 1673 478 1675 480 1676 481 1677 482 1680 485 1681 486 1682 487 1683 488 1684 489 1690 493 1691 494 1698 495 1700 497 1701 498 1707 499 1708 500 1711 504 1712 505 1714 507 1715 508 1716 509 1718 511 1719 512 1720 513 1725 518 1726 519 1727 520 1733 521 1734 522 1737 525 1739 527 1740 528 1741 529 1742 530 1744 532 1747 535 1753 537 1754 538 1757 541 1758 542 1759 543 1766 549 1767 550 1768 551 1770 553 1771 554 1784 555 1785 556 1787 558 1788 559 1793 564 1794 565 1798 567 1799 568 1801 570 1802 571 1803 572 1806 575 1807 576 1809 578 1810 579 1811 580 1814 583 1815 584 1819 588 1820 589 1821 588 1823 694 1824 695 1825 0", {"rules.rivet", 0, "gatherer.rivet", 136, "look.rivet", 210, "meadow.rivet", 244, "sky.rivet", 337, "screen.rivet", 620, "main.rivet", 690}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1249 155 1257 0 1258 6 1260 22 1261 23 1262 22 1264 27 1265 28 1266 29 1267 28 1269 33 1270 34 1273 33 1275 38 1276 39 1277 40 1278 39 1280 44 1281 45 1282 44 1284 48 1285 49 1286 48 1288 53 1289 54 1290 53 1292 58 1293 59 1294 60 1295 61 1296 60 1298 65 1299 66 1300 65 1302 79 1303 80 1304 79 1306 155 1316 156 1328 159 1341 174 1342 175 1348 176 1353 179 1354 180 1360 181 1362 183 1363 184 1366 187 1369 188 1372 189 1374 190 1377 194 1378 195 1379 196 1385 197 1387 198 1391 200 1392 201 1394 203 1397 206 1398 203 1400 208 1401 209 1402 210 1403 211 1404 212 1405 213 1406 214 1407 215 1408 216 1409 217 1410 218 1412 221 1413 222 1414 223 1415 224 1416 225 1417 226 1418 227 1419 228 1420 229 1421 230 1422 231 1423 232 1425 234 1426 235 1435 222 1437 238 1438 239 1442 246 1443 247 1444 248 1445 249 1446 250 1447 252 1451 253 1453 254 1454 255 1455 256 1456 257 1457 258 1458 259 1459 260 1460 253 1463 263 1465 264 1466 265 1467 266 1468 267 1469 268 1470 269 1471 270 1472 263 1475 273 1477 274 1478 275 1479 276 1480 277 1481 278 1482 279 1483 280 1484 273 1487 283 1488 284 1489 285 1490 286 1491 287 1492 288 1493 289 1494 290 1495 291 1497 292 1498 293 1507 283 1510 252 1512 297 1513 298 1514 299 1515 301 1518 308 1519 301 1521 311 1522 312 1524 313 1525 314 1526 315 1527 316 1528 317 1529 318 1530 319 1531 312 1533 322 1535 324 1537 325 1538 326 1539 327 1540 328 1541 329 1542 330 1543 331 1544 332 1545 324 1548 358 1549 359 1550 361 1551 362 1552 363 1554 372 1563 373 1564 374 1567 377 1568 378 1570 381 1571 382 1572 383 1574 385 1575 386 1576 387 1580 391 1581 392 1584 395 1585 396 1586 397 1587 398 1588 399 1589 400 1590 401 1591 402 1592 403 1593 404 1594 405 1595 406 1596 407 1597 410 1600 413 1601 414 1602 417 1604 419 1605 420 1607 421 1610 424 1611 426 1612 427 1613 428 1614 429 1615 430 1616 431 1617 432 1618 433 1619 434 1620 435 1622 437 1623 438 1631 440 1633 441 1634 442 1635 443 1636 444 1637 445 1638 446 1639 440 1643 426 1644 450 1647 454 1648 455 1649 456 1651 458 1652 459 1655 462 1656 463 1657 464 1658 466 1661 467 1667 473 1668 474 1675 475 1677 477 1678 478 1679 479 1682 482 1683 483 1684 484 1685 485 1686 486 1692 490 1693 491 1700 492 1702 494 1703 495 1709 496 1710 497 1713 501 1714 502 1716 504 1717 505 1718 506 1720 508 1721 509 1722 510 1727 515 1728 516 1729 517 1735 518 1736 519 1739 522 1741 524 1742 525 1743 526 1744 527 1746 529 1749 532 1755 534 1756 535 1759 538 1760 539 1761 540 1768 546 1769 547 1770 548 1772 550 1773 551 1786 552 1787 553 1789 555 1790 556 1795 561 1796 562 1800 564 1801 565 1803 567 1804 568 1805 569 1808 572 1809 573 1811 575 1812 576 1813 577 1816 580 1817 581 1821 585 1822 586 1823 585 1825 692 1826 693 1827 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 617, "main.rivet", 688}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1247,10 +1247,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 end
 
 local Gatherer = rivet_saved("Gatherer", function()
-	return {carried = 0, banked = 0, most = 0}
+	return {banked = 0, carried = 0, most = 0}
 end, {
-	{"carried", "int", nil},
 	{"banked", "int", nil},
+	{"carried", "int", nil},
 	{"most", "int", nil},
 }, rivet_dirty)
 
@@ -1302,6 +1302,41 @@ end
 local function short(n: number)
 	return if n >= 10000 then `{n // 1000}k` else `{n}`
 end
+
+Gatherer.loaded:Connect(rivet_thread("`on` at gatherer.rivet:5", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _2 = Instance.new("Folder")
+		_2.Name = "leaderstats"
+		_2.Parent = rivet_player
+		rivet_board = _2
+	end
+
+	do
+		local _3 = Instance.new("IntValue")
+		_3.Name = "Banked"
+
+		local function _4()
+			_3.Value = rivet_it.banked
+		end
+
+		rivet_follow(_3, _4, rivet_shows[3])
+		_3.Parent = rivet_board
+	end
+
+	do
+		local _5 = Instance.new("IntValue")
+		_5.Name = "In hand"
+
+		local function _6()
+			_5.Value = rivet_it.carried
+		end
+
+		rivet_follow(_5, _6, rivet_shows[4])
+		_5.Parent = rivet_board
+	end
+end, true))
 
 @native local function gather(player)
 	local gatherer: {any} = Gatherer.saves[player]
@@ -1362,39 +1397,6 @@ end
 	return lost
 end
 
-Gatherer.loaded:Connect(rivet_thread("`on` at gatherer.rivet:69", function(player, gatherer: {any})
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
-
-	do
-		do
-			local _2 = Instance.new("IntValue")
-			_2.Name = "Banked"
-
-			local function _3()
-				_2.Value = gatherer.banked
-			end
-
-			rivet_follow(_2, _3, rivet_shows[3])
-			_2.Parent = folder
-		end
-
-		do
-			local _4 = Instance.new("IntValue")
-			_4.Name = "In hand"
-
-			local function _5()
-				_4.Value = gatherer.carried
-			end
-
-			rivet_follow(_4, _5, rivet_shows[4])
-			_4.Parent = folder
-		end
-	end
-
-	folder.Parent = player
-end, true))
-
 local NIGHT: Color3 = Color3.fromRGB(70, 84, 130)
 local GRASS: Color3 = Color3.fromRGB(38, 70, 52)
 local EDGE: Color3 = Color3.fromRGB(28, 50, 40)
@@ -1422,11 +1424,11 @@ local function flash(at: vector, size: number)
 
 	do
 		do
-			local _6 = Instance.new("PointLight")
-			_6.Color = STAR
-			_6.Range = 30
-			_6.Brightness = 4
-			_6.Parent = part
+			local _7 = Instance.new("PointLight")
+			_7.Color = STAR
+			_7.Range = 30
+			_7.Brightness = 4
+			_7.Parent = part
 		end
 	end
 
@@ -1447,39 +1449,39 @@ end
 
 	do
 		do
-			local _7 = Instance.new("Part")
-			_7.Name = "Grass"
-			_7.Shape = Enum.PartType.Cylinder
-			_7.Size = Vector3.new(1, 132, 132)
-			_7.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90))
-			_7.Color = GRASS
-			_7.Material = Enum.Material.Grass
-			_7.Anchored = true
-			_7.Parent = meadow
-		end
-
-		do
 			local _8 = Instance.new("Part")
-			_8.Name = "Edge"
+			_8.Name = "Grass"
 			_8.Shape = Enum.PartType.Cylinder
-			_8.Size = Vector3.new(0.8, 142, 142)
-			_8.CFrame = CFrame.new(0, -0.09999999999999998, 0) * CFrame.Angles(0, 0, math.rad(90))
-			_8.Color = EDGE
-			_8.Material = Enum.Material.Ground
+			_8.Size = Vector3.new(1, 132, 132)
+			_8.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+			_8.Color = GRASS
+			_8.Material = Enum.Material.Grass
 			_8.Anchored = true
 			_8.Parent = meadow
 		end
 
 		do
 			local _9 = Instance.new("Part")
-			_9.Name = "Well"
+			_9.Name = "Edge"
 			_9.Shape = Enum.PartType.Cylinder
-			_9.Size = Vector3.new(2.4, 9, 9)
-			_9.CFrame = CFrame.new(WELL_AT + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-			_9.Color = STONE
-			_9.Material = Enum.Material.Cobblestone
+			_9.Size = Vector3.new(0.8, 142, 142)
+			_9.CFrame = CFrame.new(0, -0.09999999999999998, 0) * CFrame.Angles(0, 0, math.rad(90))
+			_9.Color = EDGE
+			_9.Material = Enum.Material.Ground
 			_9.Anchored = true
 			_9.Parent = meadow
+		end
+
+		do
+			local _10 = Instance.new("Part")
+			_10.Name = "Well"
+			_10.Shape = Enum.PartType.Cylinder
+			_10.Size = Vector3.new(2.4, 9, 9)
+			_10.CFrame = CFrame.new(WELL_AT + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			_10.Color = STONE
+			_10.Material = Enum.Material.Cobblestone
+			_10.Anchored = true
+			_10.Parent = meadow
 		end
 
 		local part_ = Instance.new("Part")
@@ -1494,11 +1496,11 @@ end
 
 		do
 			do
-				local _10 = Instance.new("PointLight")
-				_10.Color = POOL
-				_10.Range = 22
-				_10.Brightness = 2
-				_10.Parent = part_
+				local _11 = Instance.new("PointLight")
+				_11.Color = POOL
+				_11.Range = 22
+				_11.Brightness = 2
+				_11.Parent = part_
 			end
 		end
 
@@ -1518,28 +1520,28 @@ end
 
 @native function tree(at: vector, height: number, meadow)
 	do
-		local _11 = Instance.new("Part")
-		_11.Name = "Trunk"
-		_11.Size = Vector3.new(1.6, height, 1.6)
-		_11.CFrame = CFrame.new(at + Vector3.new(0, height / 2, 0))
-		_11.Color = BARK
-		_11.Material = Enum.Material.Wood
-		_11.Anchored = true
-		_11.Parent = meadow
+		local _12 = Instance.new("Part")
+		_12.Name = "Trunk"
+		_12.Size = Vector3.new(1.6, height, 1.6)
+		_12.CFrame = CFrame.new(at + Vector3.new(0, height / 2, 0))
+		_12.Color = BARK
+		_12.Material = Enum.Material.Wood
+		_12.Anchored = true
+		_12.Parent = meadow
 	end
 
 	local crown: number = height * 0.7
 
 	do
-		local _12 = Instance.new("Part")
-		_12.Name = "Leaves"
-		_12.Shape = Enum.PartType.Ball
-		_12.Size = Vector3.new(crown, crown, crown)
-		_12.CFrame = CFrame.new(at + Vector3.new(0, height, 0))
-		_12.Color = LEAVES
-		_12.Material = Enum.Material.Grass
-		_12.Anchored = true
-		_12.Parent = meadow
+		local _13 = Instance.new("Part")
+		_13.Name = "Leaves"
+		_13.Shape = Enum.PartType.Ball
+		_13.Size = Vector3.new(crown, crown, crown)
+		_13.CFrame = CFrame.new(at + Vector3.new(0, height, 0))
+		_13.Color = LEAVES
+		_13.Material = Enum.Material.Grass
+		_13.Anchored = true
+		_13.Parent = meadow
 	end
 end
 
@@ -1600,8 +1602,8 @@ local function drop_star(sky)
 	local aim: vector = spot(math.random(), math.random())
 
 	if #walkers > 0 and math.random() < 0.35 then
-		local _13 = math.random(1, #spots)
-		local near: vector = spots[_13] or rivet_past_end(spots, _13)
+		local _14 = math.random(1, #spots)
+		local near: vector = spots[_14] or rivet_past_end(spots, _14)
 		aim = Vector3.new(near.X + math.random(-6, 6), 0.5, near.Z + math.random(-6, 6))
 	end
 
@@ -1619,22 +1621,22 @@ local function drop_star(sky)
 
 	do
 		do
-			local _14 = Instance.new("PointLight")
-			_14.Color = STAR
-			_14.Range = 18
-			_14.Brightness = 3
-			_14.Parent = part
+			local _15 = Instance.new("PointLight")
+			_15.Color = STAR
+			_15.Range = 18
+			_15.Brightness = 3
+			_15.Parent = part
 		end
 
 		do
-			local _15 = Instance.new("ParticleEmitter")
-			_15.Color = ColorSequence.new(STAR)
-			_15.LightEmission = 1
-			_15.Rate = 60
-			_15.Lifetime = NumberRange.new(0.4, 0.8)
-			_15.Speed = NumberRange.new(0)
-			_15.Size = NumberSequence.new(size * 0.8, 0)
-			_15.Parent = part
+			local _16 = Instance.new("ParticleEmitter")
+			_16.Color = ColorSequence.new(STAR)
+			_16.LightEmission = 1
+			_16.Rate = 60
+			_16.Lifetime = NumberRange.new(0.4, 0.8)
+			_16.Speed = NumberRange.new(0)
+			_16.Size = NumberSequence.new(size * 0.8, 0)
+			_16.Parent = part
 		end
 	end
 
@@ -1664,22 +1666,22 @@ end
 
 @native local function step_stars(dt: number, sky)
 	do
-		local _16, Star_part_, Star_at_, Star_speed_, Star_size_ = Star[5], Star.part, Star.at, Star.speed, Star.size
+		local _17, Star_part_, Star_at_, Star_speed_, Star_size_ = Star[5], Star.part, Star.at, Star.speed, Star.size
 
-		for _17 = 1, Star[1] do
-			local star = _16[_17]
+		for _18 = 1, Star[1] do
+			local star = _17[_18]
 
 			if star then
-				Star_at_[_17] += Star_speed_[_17] * dt
+				Star_at_[_18] += Star_speed_[_18] * dt
 
-				if Star_at_[_17].Y > 0.5 then
-					Star_part_[_17].Position = Star_at_[_17]
+				if Star_at_[_18].Y > 0.5 then
+					Star_part_[_18].Position = Star_at_[_18]
 					continue
 				end
 
-				local at: vector = Vector3.new(Star_at_[_17].X, 0.5, Star_at_[_17].Z)
-				local size: number = Star_size_[_17]
-				Star_part_[_17]:Destroy()
+				local at: vector = Vector3.new(Star_at_[_18].X, 0.5, Star_at_[_18].Z)
+				local size: number = Star_size_[_18]
+				Star_part_[_18]:Destroy()
 				rivet_remove(Star, star)
 				land(at, size, sky)
 			end
@@ -1689,16 +1691,16 @@ end
 
 @native local function step_motes(dt: number)
 	do
-		local _18, Mote_at_, Mote_speed_, Mote_age_, Mote_resting_, Mote_dim_, Mote_part_ = Mote[5], Mote.at, Mote.speed, Mote.age, Mote.resting, Mote.dim, Mote.part
+		local _19, Mote_at_, Mote_speed_, Mote_age_, Mote_resting_, Mote_dim_, Mote_part_ = Mote[5], Mote.at, Mote.speed, Mote.age, Mote.resting, Mote.dim, Mote.part
 
-		for _19 = 1, Mote[1] do
-			local mote = _18[_19]
+		for _20 = 1, Mote[1] do
+			local mote = _19[_20]
 
 			if mote then
-				Mote_age_[_19] += dt
+				Mote_age_[_20] += dt
 
-				if Mote_age_[_19] > 30 then
-					local it__ = Mote_part_[_19]
+				if Mote_age_[_20] > 30 then
+					local it__ = Mote_part_[_20]
 
 					if it__ ~= nil then
 						it__:Destroy()
@@ -1711,9 +1713,9 @@ end
 				local best: number = 0
 				local near: number = 11
 
-				if Mote_age_[_19] > 0.6 then
+				if Mote_age_[_20] > 0.6 then
 					for i = 1, #spots do
-						local d: number = vector.magnitude(spots[i] - Mote_at_[_19])
+						local d: number = vector.magnitude(spots[i] - Mote_at_[_20])
 
 						if d < near then
 							near = d
@@ -1734,28 +1736,28 @@ end
 					continue
 				end
 
-				local moving: boolean = best > 0 or not Mote_resting_[_19]
+				local moving: boolean = best > 0 or not Mote_resting_[_20]
 
 				if best > 0 then
-					Mote_speed_[_19] = vector.normalize((spots[best] or rivet_past_end(spots, best)) - Mote_at_[_19]) * 38
-					Mote_at_[_19] += Mote_speed_[_19] * dt
-					Mote_resting_[_19] = false
+					Mote_speed_[_20] = vector.normalize((spots[best] or rivet_past_end(spots, best)) - Mote_at_[_20]) * 38
+					Mote_at_[_20] += Mote_speed_[_20] * dt
+					Mote_resting_[_20] = false
 				else
-					drift(mote, dt, _19)
+					drift(mote, dt, _20)
 				end
 
-				local part = Mote_part_[_19]
+				local part = Mote_part_[_20]
 
 				if part == nil then
 					continue
 				end
 
 				if moving then
-					part.Position = Mote_at_[_19]
+					part.Position = Mote_at_[_20]
 				end
 
-				if not Mote_dim_[_19] and Mote_age_[_19] > 22 then
-					Mote_dim_[_19] = true
+				if not Mote_dim_[_20] and Mote_age_[_20] > 22 then
+					Mote_dim_[_20] = true
 					part.Transparency = 0.6
 				end
 			end

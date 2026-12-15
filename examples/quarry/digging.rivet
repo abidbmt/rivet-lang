@@ -1,6 +1,7 @@
 use rules.{REACH, power, bag_size, bag_count, sale, toll, ore_name}
 use quarry.{Rock, Gate, Cart, regrow, shut_by, swing_open}
-use miner.{Miner, tell}
+use miner.{Miner}
+use rivet.note.{tell}
 
 -- Is the player's character near enough to this part to reach it?
 fn near(player: Player, part: BasePart) -> bool {

@@ -1,7 +1,7 @@
 use rules.{Side, Weapon, HIT, TURRET_DAMAGE, other, gun, damage, blast, fly, fall, blocked, covers, weapon_name}
 use look.{side_color, shot_size, GOLD}
-use arena.{Beacon, Relay, Turret, sides}
-use combat.{hurt, hit_beacon, hit_relay, body_of, shielded, board_changed}
+use arena.{Beacon, Relay, Turret, Soldier}
+use combat.{hurt, hit_beacon, hit_relay, body_of, shielded}
 
 -- Every shot in flight is the server's: it moves them, and decides what they hit. Each client draws
 -- them from what the server sends, once a frame, for all the shots that left or landed.
@@ -113,7 +113,7 @@ fn burst(shot: Shot, radius: number) {
     }
 
     for player in Players.GetPlayers() {
-        if sides[player] != enemy {
+        if Soldier.of(player)?.side != enemy {
             continue
         }
 
@@ -182,7 +182,7 @@ fn strike(shot: Shot) {
     }
 
     for player in Players.GetPlayers() {
-        if sides[player] != enemy or shot.last == player {
+        if Soldier.of(player)?.side != enemy or shot.last == player {
             continue
         }
 

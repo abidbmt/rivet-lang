@@ -8,7 +8,7 @@ local GuiService = game:GetService("GuiService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1000 23 1001 24 1002 25 1003 24 1004 26 1005 24 1006 27 1007 24 1008 23 1010 37 1011 38 1012 39 1013 40 1014 39 1016 62 1017 63 1018 64 1019 65 1020 66 1021 67 1023 152 1024 153 1025 154 1026 153 1027 155 1028 153 1029 156 1030 153 1031 152 1033 272 1044 273 1055 275 1057 277 1058 278 1061 280 1062 281 1063 282 1069 277 1070 458 1072 460 1073 461 1086 463 1087 464 1088 465 1092 469 1093 465 1095 472 1096 473 1112 472 1114 477 1115 478 1116 477 1118 482 1119 483 1122 484 1123 483 1124 485 1125 483 1126 486 1127 483 1128 482 1130 490 1131 491 1135 492 1136 491 1138 493 1139 491 1140 490 1142 498 1143 499 1148 500 1150 501 1151 502 1152 503 1153 500 1156 506 1158 507 1159 508 1160 509 1161 510 1162 511 1163 512 1164 513 1165 514 1166 506 1170 499 1171 506 1173 519 1175 520 1176 521 1182 523 1183 524 1187 527 1192 528 1203 530 1204 531 1205 532 1206 533 1207 534 1208 535 1210 536 1211 537 1217 539 1220 540 1225 541 1226 542 1227 543 1228 544 1229 545 1230 546 1231 539 1234 549 1237 550 1257 551 1258 552 1259 553 1261 554 1266 555 1267 549 1271 530 1272 559 1274 560 1279 561 1280 562 1281 563 1282 564 1284 565 1285 566 1291 567 1292 568 1293 569 1296 559 1297 572 1299 573 1304 574 1305 575 1306 576 1307 577 1308 578 1310 579 1311 580 1317 581 1325 582 1331 584 1333 585 1334 586 1335 587 1336 588 1337 589 1338 584 1341 592 1343 593 1346 594 1351 595 1352 596 1354 597 1359 598 1360 599 1361 593 1374 572 1375 604 1377 605 1383 606 1388 607 1389 608 1390 609 1391 610 1392 611 1393 612 1394 613 1396 614 1397 615 1404 604 1407 527 1413 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "round.rivet", 243, "screen.rivet", 446, "main.rivet", 618}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1000 23 1001 24 1002 25 1003 24 1004 26 1005 24 1006 27 1007 24 1008 23 1010 37 1011 38 1012 39 1013 40 1014 39 1016 62 1017 63 1018 64 1019 65 1020 66 1021 67 1023 152 1024 153 1025 154 1026 153 1027 155 1028 153 1029 156 1030 153 1031 152 1033 244 1034 245 1036 247 1037 248 1039 249 1040 250 1042 252 1043 253 1044 254 1050 247 1051 305 1062 306 1073 469 1075 471 1076 472 1089 474 1090 475 1091 476 1095 480 1096 476 1098 483 1099 484 1115 483 1117 488 1118 489 1119 488 1121 493 1122 494 1125 495 1126 494 1127 496 1128 494 1129 497 1130 494 1131 493 1133 501 1134 502 1138 503 1139 502 1141 504 1142 502 1143 501 1145 509 1146 510 1151 511 1153 512 1154 513 1155 514 1156 511 1159 517 1161 518 1162 519 1163 520 1164 521 1165 522 1166 523 1167 524 1168 525 1169 517 1173 510 1174 517 1176 530 1178 531 1179 532 1185 534 1186 535 1190 538 1195 539 1206 541 1207 542 1208 543 1209 544 1210 545 1211 546 1213 547 1214 548 1220 550 1223 551 1228 552 1229 553 1230 554 1231 555 1232 556 1233 557 1234 550 1237 560 1240 561 1260 562 1261 563 1262 564 1264 565 1269 566 1270 560 1274 541 1275 570 1277 571 1282 572 1283 573 1284 574 1285 575 1287 576 1288 577 1294 578 1295 579 1296 580 1299 570 1300 583 1302 584 1307 585 1308 586 1309 587 1310 588 1311 589 1313 590 1314 591 1320 592 1328 593 1334 595 1336 596 1337 597 1338 598 1339 599 1340 600 1341 595 1344 603 1346 604 1349 605 1354 606 1355 607 1357 608 1362 609 1363 610 1364 604 1377 583 1378 615 1380 616 1386 617 1391 618 1392 619 1393 620 1394 621 1395 622 1396 623 1397 624 1399 625 1400 626 1407 615 1410 538 1416 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "rivet/note.rivet", 243, "rivet/round.rivet", 257, "round.rivet", 274, "screen.rivet", 456, "main.rivet", 629}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -533,9 +533,9 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 end
 
 local rivet_shows = {
+	rivet_set(), -- note
 	rivet_set(), -- round
 	rivet_set(), -- board
-	rivet_set(), -- note
 	rivet_set(), -- showing
 	rivet_set(), -- Row.caught
 	rivet_set(), -- Row.jar
@@ -1030,11 +1030,29 @@ local function color_of(glow: number)
 	end
 end
 
+local note: string = ""
+local notes: number = 0
+
+local function tell(text: string)
+	note = text
+	rivet_show(rivet_shows[1])
+	notes += 1
+	local this_note: number = notes
+
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+		if notes == this_note then
+			note = ""
+			rivet_show(rivet_shows[1])
+		end
+	end, true))
+end
+
+remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local round: {any} = {stage = Stage_Catching, seconds = 90}
 
 local function synced_round(value: {any})
 	round = value
-	rivet_show(rivet_shows[1])
+	rivet_show(rivet_shows[2])
 end
 
 remote_synced_round.OnClientEvent:Connect(rivet_thread("remote `synced_round`", function(...)
@@ -1045,28 +1063,13 @@ local board: {any} = {}
 
 local function synced_board(value: {any})
 	board = value
-	rivet_show(rivet_shows[2])
+	rivet_show(rivet_shows[3])
 end
 
 remote_synced_board.OnClientEvent:Connect(rivet_thread("remote `synced_board`", function(...)
 	synced_board(rivet_unpack.synced_board(...))
 end, true))
 
-local note: string = ""
-
-local function tell(text: string)
-	note = text
-	rivet_show(rivet_shows[3])
-
-	task.delay(2, rivet_thread("`after` at round.rivet:37", function()
-		if note == text then
-			note = ""
-			rivet_show(rivet_shows[3])
-		end
-	end, true))
-end
-
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local showing: boolean = false
 
 @native local function mine()
@@ -1173,13 +1176,13 @@ end
 do
 	local function _8()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:75")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:76")
 
 		if gui == nil then
 			return
 		end
 
-		input_Menu_actions.scores.Pressed:Connect(rivet_thread("`on` at screen.rivet:77", function()
+		input_Menu_actions.scores.Pressed:Connect(rivet_thread("`on` at screen.rivet:78", function()
 			showing = not showing
 			rivet_show(rivet_shows[4])
 		end, true))
@@ -1221,7 +1224,7 @@ do
 						_12.Text = headline()
 					end
 
-					rivet_follow(_12, _13, rivet_shows[1], rivet_shows[7], rivet_shows[8])
+					rivet_follow(_12, _13, rivet_shows[2], rivet_shows[7], rivet_shows[8])
 					_12.Position = UDim2.new(0, 12, 0, 6)
 					_12.Size = UDim2.new(1, -24, 0, 36)
 					_12.BackgroundTransparency = 1
@@ -1253,7 +1256,7 @@ do
 						_14.Text = `{_16} caught, {glow_name(jar())} jar`
 					end
 
-					rivet_follow(_14, _15, rivet_shows[2], rivet_shows[5], rivet_shows[6], rivet_shows[9])
+					rivet_follow(_14, _15, rivet_shows[3], rivet_shows[5], rivet_shows[6], rivet_shows[9])
 					_14.Position = UDim2.new(0, 12, 0, 44)
 					_14.Size = UDim2.new(1, -24, 0, 24)
 					_14.BackgroundTransparency = 1
@@ -1262,7 +1265,7 @@ do
 						_14.TextColor3 = color_of(jar())
 					end
 
-					rivet_follow(_14, _18, rivet_shows[2], rivet_shows[6], rivet_shows[9])
+					rivet_follow(_14, _18, rivet_shows[3], rivet_shows[6], rivet_shows[9])
 					_14.TextScaled = true
 					_14.Parent = frame_
 				end
@@ -1368,7 +1371,7 @@ do
 					end
 				end
 
-				rivet_rows(frame___, _26, true, "flat", rivet_shows[2])
+				rivet_rows(frame___, _26, true, "flat", rivet_shows[3])
 			end
 
 			frame___.Parent = screengui
@@ -1378,13 +1381,13 @@ do
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _32, rivet_shows[3])
+			rivet_follow(textlabel, _32, rivet_shows[1])
 
 			local function _33()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _33, rivet_shows[3])
+			rivet_follow(textlabel, _33, rivet_shows[1])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 96)
 			textlabel.Size = UDim2.new(0, 320, 0, 30)

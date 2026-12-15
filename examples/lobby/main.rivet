@@ -1,3 +1,5 @@
+use rivet.note.{tell, note}
+
 let MIN_PLAYERS = 1         -- one, so a match runs with you alone
 let BREAK = 15              -- seconds in the lobby between matches
 let ROUND = 90              -- the longest a match lasts
@@ -28,28 +30,20 @@ SpawnLocation(
     Parent: workspace,
 )
 
+-- The lobby's clock, on every screen.
+synced var status = "Joining"
+
 -- Wins, saved between visits, and shown on the leaderboard.
 saved struct Record {
+    @leaderboard
     wins: int = 0
+
     played: int = 0
-}
-
-let counters: [Player: IntValue] = [:]
-
-on Record.loaded |player, record| {
-    let stats = Folder(Name: "leaderstats", Parent: player)
-    counters[player] = IntValue(Name: "Wins", Value: record.wins, Parent: stats)
-}
-
-on Players.PlayerRemoving |player| {
-    counters.remove(player)
 }
 
 fn add_win(player: Player) {
     let record = Record.of(player) ?? return
     record.wins += 1
-    let counter = counters[player] ?? return
-    counter.Value = record.wins
 }
 
 fn add_played(player: Player) {
@@ -179,7 +173,7 @@ fn play(players: [Player]) {
         }
     }
 
-    shout.all("Go! Don't fall")
+    tell.all("Go! Don't fall")
     let start = os.clock()
     let ends = start + ROUND
 
@@ -191,27 +185,27 @@ fn play(players: [Player]) {
             break
         }
 
-        status.all("{alive.len()} standing, {math.ceil(ends - os.clock())} s left")
+        status = "{alive.len()} standing, {math.ceil(ends - os.clock())} s left"
     }
 
     if alone {
         if alive.len() == 1 {
-            shout.all("You lasted the whole match!")
+            tell.all("You lasted the whole match!")
             add_win(alive[1])
         } else {
-            shout.all("You lasted {math.floor(os.clock() - start)} s")
+            tell.all("You lasted {math.floor(os.clock() - start)} s")
         }
     } else if alive.len() == 1 {
-        shout.all("{alive[1].Name} wins!")
+        tell.all("{alive[1].Name} wins!")
         add_win(alive[1])
     } else if alive.len() > 1 {
-        shout.all("Time! {alive.len()} players share the win")
+        tell.all("Time! {alive.len()} players share the win")
 
         for player in alive {
             add_win(player)
         }
     } else {
-        shout.all("Nobody is left standing")
+        tell.all("Nobody is left standing")
     }
 
     arena.Destroy()
@@ -229,7 +223,7 @@ fn standing(player: Player) -> bool {
         return true
     }
 
-    shout.all("{player.Name} fell")
+    tell.all("{player.Name} fell")
     send(player, LOBBY)
     false
 }
@@ -241,47 +235,14 @@ fn wait_in_lobby() {
 
     while left > 0 {
         if Players.GetPlayers().len() < MIN_PLAYERS {
-            status.all("Waiting for players")
+            status = "Waiting for players"
             left = BREAK
         } else {
-            status.all("Next match in {left}")
+            status = "Next match in {left}"
             left -= 1
         }
 
         await task.wait(1)
-    }
-}
-
--- Each player's screen: the lobby's clock, and what just happened.
-client let status_label = TextLabel(
-    Size: UDim2(0, 420, 0, 36),
-    Position: UDim2(0.5, -210, 0, 12),
-    BackgroundTransparency: 0.4,
-    TextScaled: true,
-    Text: "Joining",
-)
-
-client let shout_label = TextLabel(
-    Size: UDim2(0, 600, 0, 60),
-    Position: UDim2(0.5, -300, 0.3, 0),
-    BackgroundTransparency: 1,
-    TextScaled: true,
-    TextColor3: Color3.fromRGB(255, 255, 255),
-    TextStrokeTransparency: 0,
-    Text: "",
-)
-
-client remote fn status(text: string) {
-    status_label.Text = text
-}
-
-client remote fn shout(text: string) {
-    shout_label.Text = text
-
-    after(3) {
-        if shout_label.Text == text {
-            shout_label.Text = ""
-        }
     }
 }
 
@@ -294,18 +255,36 @@ client remote fn knocked(push: Vector3) {
     root.AssemblyLinearVelocity = push
 }
 
+-- Each player's screen: the lobby's clock, and what just happened.
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
-    let screen = ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui)
-    status_label.Parent = screen
-    shout_label.Parent = screen
+
+    ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 420, 0, 36),
+            Position: UDim2(0.5, -210, 0, 12),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: status,
+        )
+
+        TextLabel(
+            Size: UDim2(0, 600, 0, 60),
+            Position: UDim2(0.5, -300, 0.3, 0),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+            Text: note,
+        )
+    }
 }
 
 spawn {
     loop {
         await wait_in_lobby()
-        status.all("Match on")
+        status = "Match on"
         await play(Players.GetPlayers())
     }
 }

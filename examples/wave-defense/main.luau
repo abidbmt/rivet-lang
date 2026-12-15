@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1249 76 1256 3 1257 12 1259 31 1260 32 1261 33 1262 32 1263 34 1264 32 1265 31 1267 38 1268 39 1269 40 1270 39 1271 41 1272 39 1273 38 1275 81 1276 82 1277 83 1278 84 1279 85 1281 88 1282 89 1283 90 1285 92 1287 93 1288 94 1289 95 1290 96 1291 97 1292 98 1293 99 1294 92 1297 103 1298 104 1299 105 1300 106 1302 107 1303 108 1304 109 1305 112 1306 113 1307 114 1308 115 1309 116 1310 117 1311 120 1312 121 1313 122 1314 123 1315 124 1316 125 1317 126 1319 129 1320 130 1321 131 1325 136 1327 138 1328 139 1331 140 1343 143 1344 144 1347 147 1348 148 1354 149 1356 150 1362 151 1365 155 1366 156 1369 155 1371 159 1395 160 1401 161 1402 163 1405 164 1406 165 1409 168 1411 170 1412 171 1413 172 1416 175 1417 181 1418 183 1419 184 1420 185 1421 186 1422 187 1423 188 1424 189 1425 192 1426 193 1427 194 1428 195 1431 159 1434 199 1435 200 1436 202 1441 203 1444 205 1447 206 1448 207 1449 208 1452 211 1456 212 1457 213 1460 216 1463 218 1464 219 1465 220 1467 222 1471 226 1474 227 1476 229 1477 230 1482 234 1483 235 1489 243 1490 244 1491 245 1492 246 1495 249 1496 250 1499 251 1502 254 1503 255 1505 256 1507 258 1508 259 1511 262 1514 263 1515 264 1516 265 1517 266 1518 267 1519 268 1520 269 1522 272 1523 273 1526 276 1531 281 1532 282 1533 283 1534 284 1538 288 1555 290 1558 291 1559 292 1560 293 1564 297 1582 300 1583 301 1584 302 1588 307 1589 308 1591 310 1594 311 1595 313 1596 314 1597 315 1598 316 1599 317 1600 318 1601 319 1602 320 1603 321 1604 322 1605 325 1609 329 1610 330 1611 331 1617 333 1618 334 1622 338 1623 339 1624 340 1626 342 1627 343 1630 346 1631 347 1634 350 1637 353 1638 354 1643 356 1647 358 1648 359 1649 360 1654 364 1655 365 1657 367 1658 368 1661 371 1662 372 1664 374 1667 377 1671 381 1676 383 1677 384 1678 385 1683 389 1684 390 1685 391 1690 397 1691 398 1692 399 1693 400 1694 401 1695 402 1696 403 1699 0", {"main.rivet", 0}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1250 94 1257 19 1258 28 1260 48 1261 49 1262 50 1263 49 1264 51 1265 49 1266 48 1268 55 1269 56 1270 57 1271 56 1272 58 1273 56 1274 55 1276 94 1286 95 1299 101 1300 102 1301 103 1302 104 1303 105 1305 108 1306 109 1307 110 1309 112 1311 113 1312 114 1313 115 1314 116 1315 117 1316 118 1317 119 1318 112 1321 123 1322 124 1323 125 1324 126 1326 127 1327 128 1328 129 1329 132 1330 133 1331 134 1332 135 1333 136 1334 137 1335 140 1336 141 1337 142 1338 143 1339 144 1340 145 1341 146 1343 149 1344 150 1345 151 1349 155 1350 156 1356 157 1360 161 1361 162 1364 161 1366 165 1390 166 1396 167 1397 169 1400 170 1401 171 1404 174 1406 176 1407 177 1408 178 1411 181 1412 187 1413 189 1414 190 1415 191 1416 192 1417 193 1418 194 1419 195 1420 198 1421 199 1422 200 1423 201 1426 165 1429 205 1430 206 1431 208 1436 209 1439 211 1442 212 1443 213 1444 214 1447 217 1451 218 1452 219 1455 222 1458 224 1459 225 1460 226 1462 228 1466 232 1469 233 1471 235 1472 236 1477 240 1478 241 1484 249 1485 250 1486 251 1487 252 1490 255 1491 256 1494 257 1497 260 1498 261 1500 262 1502 264 1503 265 1506 268 1509 269 1510 270 1511 271 1512 272 1513 273 1514 274 1515 275 1517 278 1518 279 1521 282 1526 287 1527 288 1528 289 1529 290 1533 294 1550 296 1553 297 1554 298 1555 299 1559 303 1577 306 1578 307 1579 308 1583 313 1584 314 1586 316 1589 317 1590 319 1591 320 1592 321 1593 322 1594 323 1595 324 1596 325 1597 326 1598 327 1599 328 1600 331 1604 335 1605 336 1606 337 1612 339 1613 340 1617 344 1618 345 1619 346 1621 348 1622 349 1625 352 1626 353 1629 356 1632 359 1633 360 1638 362 1642 364 1643 365 1644 366 1649 370 1650 371 1652 373 1653 374 1656 377 1657 378 1659 380 1662 383 1666 387 1671 389 1672 390 1673 391 1678 395 1679 396 1680 397 1685 403 1686 404 1687 405 1688 406 1689 407 1690 408 1691 409 1694 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -454,17 +454,18 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 end
 
 local rivet_shows = {
+	false,
 	rivet_set(), -- Progress.coins
 }
 
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
+local remote_tell = Instance.new("RemoteEvent")
+remote_tell.Name = "tell"
+remote_tell.Parent = rivet_remotes
 local remote_build = Instance.new("RemoteEvent")
 remote_build.Name = "build"
 remote_build.Parent = rivet_remotes
-local remote_say = Instance.new("RemoteEvent")
-remote_say.Name = "say"
-remote_say.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
@@ -1272,6 +1273,29 @@ local function name(kind: number)
 	end
 end
 
+Progress.loaded:Connect(rivet_thread("`on` at main.rivet:80", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _1 = Instance.new("Folder")
+		_1.Name = "leaderstats"
+		_1.Parent = rivet_player
+		rivet_board = _1
+	end
+
+	do
+		local _2 = Instance.new("IntValue")
+		_2.Name = "Coins"
+
+		local function _3()
+			_2.Value = rivet_it.coins
+		end
+
+		rivet_follow(_2, _3, rivet_shows[2])
+		_2.Parent = rivet_board
+	end
+end, true))
+
 local enemies: {any} = {}
 local buildings: {any} = {}
 local grid: {any} = {}
@@ -1283,22 +1307,22 @@ for i = 1, #PATH - 1 do
 	local b: vector = PATH[i + 1] - Vector3.new(0, 0.9, 0)
 
 	do
-		local _1 = Instance.new("Part")
-		_1.Name = "Path"
-		_1.Size = Vector3.new(6, 0.2, vector.magnitude(b - a) + 6)
-		_1.CFrame = CFrame.lookAt((a + b) / 2, b)
-		_1.Color = Color3.fromRGB(200, 170, 110)
-		_1.Material = Enum.Material.Sand
-		_1.Anchored = true
-		_1.Parent = workspace
+		local _4 = Instance.new("Part")
+		_4.Name = "Path"
+		_4.Size = Vector3.new(6, 0.2, vector.magnitude(b - a) + 6)
+		_4.CFrame = CFrame.lookAt((a + b) / 2, b)
+		_4.Color = Color3.fromRGB(200, 170, 110)
+		_4.Material = Enum.Material.Sand
+		_4.Anchored = true
+		_4.Parent = workspace
 	end
 end
 
 local base = Instance.new("Part")
 base.Name = "Base"
 base.Size = Vector3.new(10, 6, 10)
-local _2 = #PATH
-base.CFrame = CFrame.new((PATH[_2] or rivet_past_end(PATH, _2)) + Vector3.new(0, 2, 0))
+local _5 = #PATH
+base.CFrame = CFrame.new((PATH[_5] or rivet_past_end(PATH, _5)) + Vector3.new(0, 2, 0))
 base.Color = Color3.fromRGB(240, 220, 120)
 base.Anchored = true
 base.Parent = workspace
@@ -1322,28 +1346,6 @@ local function show(text: string)
 	end
 end
 
-local counters: {any} = {}
-
-Progress.loaded:Connect(rivet_thread("`on` at main.rivet:138", function(player, progress: {any})
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	stats.Parent = player
-	local _3 = Instance.new("IntValue")
-	_3.Name = "Coins"
-
-	local function _4()
-		_3.Value = progress.coins
-	end
-
-	rivet_follow(_3, _4, rivet_shows[1])
-	_3.Parent = stats
-	counters[player] = _3
-end, true))
-
-Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:143", function(player)
-	counters[player] = nil
-end, true))
-
 @native local function pay(player, coins: number)
 	local progress: {any} = Progress.saves[player]
 
@@ -1352,20 +1354,13 @@ end, true))
 	end
 
 	progress.coins += coins
-	rivet_show(rivet_shows[1])
-	local counter = counters[player]
-
-	if counter == nil then
-		return
-	end
-
-	counter.Value = progress.coins
+	rivet_show(rivet_shows[2])
 end
 
 @native local function key_of(at: vector)
-	local _5 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
-	if _5 * 0 ~= 0 then rivet_whole("math.floor") end
-	return _5
+	local _6 = math.floor(at.X / 4 + 0.5) * 1000 + math.floor(at.Z / 4 + 0.5)
+	if _6 * 0 ~= 0 then rivet_whole("math.floor") end
+	return _6
 end
 
 local function build(player, rivet_b)
@@ -1402,14 +1397,14 @@ local function build(player, rivet_b)
 	local progress_coins: number = progress.coins
 
 	if progress_coins < cost then
-		remote_say:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)
+		remote_tell:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)
 		return
 	end
 
 	local key: number = key_of(at)
 
 	if grid[key] ~= nil or vector.magnitude(at) > 120 then
-		remote_say:FireClient(player, "You can't build there")
+		remote_tell:FireClient(player, "You can't build there")
 		return
 	end
 
@@ -1438,9 +1433,9 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 	local grid: {any} = grid
 
 	for _, enemy: {any} in enemies do
-		local _6 = enemy.goal
+		local _7 = enemy.goal
 
-		if _6 == "Walking" then
+		if _7 == "Walking" then
 			local enemy_next: number = enemy.next
 
 			if enemy_next > PATH_len then
@@ -1466,7 +1461,7 @@ rivet_said[1] = {"build", rivet_unpack.build, {"Turret", "Wall"}, "v"}
 			else
 				enemy.position = enemy_position + vector.normalize(offset) * reach
 			end
-		elseif _6 == "Hitting" then
+		elseif _7 == "Hitting" then
 			local building, next_swing = enemy.goal_1, enemy.goal_2
 			local building_health: number = building.health
 
@@ -1519,7 +1514,7 @@ end
 			shot.CanCollide = false
 			shot.Parent = workspace
 
-			task.delay(0.1, rivet_thread("`after` at main.rivet:272", function()
+			task.delay(0.1, rivet_thread("`after` at main.rivet:264", function()
 				shot:Destroy()
 			end, true))
 
@@ -1536,19 +1531,19 @@ end
 	end
 
 	do
-		local _7 = 0
+		local _8 = 0
 
-		for _8 = 1, #enemies do
-			local enemy = enemies[_8]
+		for _9 = 1, #enemies do
+			local enemy = enemies[_9]
 
 			if enemy.health > 0 then
-				_7 += 1
-				enemies[_7] = enemy
+				_8 += 1
+				enemies[_8] = enemy
 			end
 		end
 
-		for _8 = #enemies, _7 + 1, -1 do
-			enemies[_8] = nil
+		for _9 = #enemies, _8 + 1, -1 do
+			enemies[_9] = nil
 		end
 	end
 
@@ -1562,19 +1557,19 @@ end
 	end
 
 	do
-		local _9 = 0
+		local _10 = 0
 
-		for _10 = 1, #buildings do
-			local building = buildings[_10]
+		for _11 = 1, #buildings do
+			local building = buildings[_11]
 
 			if building.health > 0 then
-				_9 += 1
-				buildings[_9] = building
+				_10 += 1
+				buildings[_10] = building
 			end
 		end
 
-		for _10 = #buildings, _9 + 1, -1 do
-			buildings[_10] = nil
+		for _11 = #buildings, _10 + 1, -1 do
+			buildings[_11] = nil
 		end
 	end
 end
@@ -1620,7 +1615,7 @@ end
 	end
 
 	local won: boolean = waves_held == #WAVES
-	remote_say:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
+	remote_tell:FireAllClients(if won then "The base held!" else `The base fell after {waves_held} waves`)
 	show(if won then "The base held!" else "The base fell")
 
 	for _, enemy: {any} in enemies do
@@ -1635,21 +1630,21 @@ end
 end
 
 @native local function step_round(now: number)
-	local _11 = round
-	local _12 = _11[1]
+	local _12 = round
+	local _13 = _12[1]
 
-	if _12 == "Lobby" then
-		local starts = _11[2]
-		local _13 = math.ceil(starts - now)
-		if _13 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave 1 in {_13}`)
+	if _13 == "Lobby" then
+		local starts = _12[2]
+		local _14 = math.ceil(starts - now)
+		if _14 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave 1 in {_14}`)
 
 		if now >= starts then
 			round = {"Fighting", 1}
 			spawn_wave(1)
 		end
-	elseif _12 == "Fighting" then
-		local wave = _11[2]
+	elseif _13 == "Fighting" then
+		local wave = _12[2]
 
 		if base_health <= 0 then
 			end_round(now, wave - 1)
@@ -1666,19 +1661,19 @@ end
 		else
 			show(`Wave {wave} of {#WAVES}, base {base_health}`)
 		end
-	elseif _12 == "Resting" then
-		local wave, ends = _11[2], _11[3]
-		local _14 = wave + 1
-		local _15 = math.ceil(ends - now)
-		if _15 * 0 ~= 0 then rivet_whole("math.ceil") end
-		show(`Wave {_14} in {_15}`)
+	elseif _13 == "Resting" then
+		local wave, ends = _12[2], _12[3]
+		local _15 = wave + 1
+		local _16 = math.ceil(ends - now)
+		if _16 * 0 ~= 0 then rivet_whole("math.ceil") end
+		show(`Wave {_15} in {_16}`)
 
 		if now >= ends then
 			round = {"Fighting", wave + 1}
 			spawn_wave(wave + 1)
 		end
 	else
-		local again = _11[2]
+		local again = _12[2]
 
 		if now >= again then
 			base_health = 10
@@ -1687,7 +1682,7 @@ end
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:397", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:389", @native function(dt: number)
 	local now: number = os.clock()
 	step(now, dt)
 	fire(now)

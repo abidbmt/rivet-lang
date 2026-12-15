@@ -8,7 +8,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 628 15 629 16 630 17 631 16 632 18 633 16 634 19 635 16 636 15 638 23 639 24 640 25 641 24 642 26 643 24 644 27 645 24 646 23 648 32 649 33 650 32 652 37 653 38 654 39 655 40 656 39 658 58 659 59 660 60 661 61 662 62 663 63 664 64 665 65 666 66 667 67 669 72 670 73 674 74 676 75 677 76 678 77 679 78 680 79 681 80 682 81 683 74 686 84 688 85 689 86 690 87 691 88 692 89 693 90 694 91 695 84 699 73 700 84 702 97 703 98 709 99 710 100 711 101 712 102 713 104 717 105 719 106 720 107 721 108 722 109 723 110 724 111 725 105 728 114 730 115 731 116 732 117 733 118 734 119 735 120 736 121 737 114 741 104 743 125 744 126 745 127 746 128 749 131 750 132 752 134 754 135 755 136 756 137 757 138 758 139 759 140 760 141 761 142 762 134 765 146 766 134 768 152 769 153 770 154 771 153 772 155 773 153 774 156 775 153 776 152 778 167 780 170 781 171 782 172 783 173 784 174 785 175 786 176 787 177 788 178 789 179 790 180 792 182 793 183 802 171 803 186 806 189 807 190 808 189 810 195 811 196 812 197 814 199 815 200 817 202 818 203 819 204 823 208 824 209 827 212 828 213 829 214 830 213 832 218 833 219 834 220 835 221 837 222 838 223 842 227 843 228 844 229 846 231 847 232 851 233 852 232 853 234 854 232 855 235 856 232 858 238 859 239 865 272 867 273 870 287 871 288 872 289 873 290 877 294 878 290 880 297 881 298 885 301 886 302 907 305 908 306 909 307 912 310 918 311 938 312 944 313 945 314 947 315 950 318 951 319 957 320 961 324 962 325 964 327 965 328 968 329 972 333 979 329 981 337 982 338 983 339 984 340 985 341 989 344 991 345 994 347 995 348 996 349 1000 352 1002 353 1005 355 1006 356 1007 357 1014 363 1015 364 1016 365 1017 366 1021 370 1022 366 1024 373 1025 374 1026 375 1027 376 1031 380 1032 376 1034 623 1035 624 1036 625 1037 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "round.rivet", 243, "screen.rivet", 446, "main.rivet", 618}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 628 15 629 16 630 17 631 16 632 18 633 16 634 19 635 16 636 15 638 23 639 24 640 25 641 24 642 26 643 24 644 27 645 24 646 23 648 32 649 33 650 32 652 37 653 38 654 39 655 40 656 39 658 58 659 59 660 60 661 61 662 62 663 63 664 64 665 65 666 66 667 67 669 72 670 73 674 74 676 75 677 76 678 77 679 78 680 79 681 80 682 81 683 74 686 84 688 85 689 86 690 87 691 88 692 89 693 90 694 91 695 84 699 73 700 84 702 97 703 98 709 99 710 100 711 101 712 102 713 104 717 105 719 106 720 107 721 108 722 109 723 110 724 111 725 105 728 114 730 115 731 116 732 117 733 118 734 119 735 120 736 121 737 114 741 104 743 125 744 126 745 127 746 128 749 131 750 132 752 134 754 135 755 136 756 137 757 138 758 139 759 140 760 141 761 142 762 134 765 146 766 134 768 152 769 153 770 154 771 153 772 155 773 153 774 156 775 153 776 152 778 167 780 170 781 171 782 172 783 173 784 174 785 175 786 176 787 177 788 178 789 179 790 180 792 182 793 183 802 171 803 186 806 189 807 190 808 189 810 195 811 196 812 197 814 199 815 200 817 202 818 203 819 204 823 208 824 209 827 212 828 213 829 214 830 213 832 218 833 219 834 220 835 221 837 222 838 223 842 227 843 228 844 229 846 231 847 232 851 233 852 232 853 234 854 232 855 235 856 232 858 238 859 239 865 258 866 259 868 261 869 262 870 263 871 264 874 267 877 270 878 271 879 272 883 305 885 306 888 308 889 309 890 310 891 311 895 315 896 311 898 318 899 319 903 322 904 323 925 326 926 327 927 328 930 331 936 332 956 333 962 334 963 335 965 336 968 339 969 340 975 341 979 345 980 346 982 348 983 349 986 350 990 354 997 350 999 358 1000 359 1001 360 1002 361 1003 362 1007 365 1010 366 1016 367 1019 368 1029 373 1030 374 1031 375 1032 376 1036 380 1037 376 1039 383 1040 384 1041 385 1042 386 1046 390 1047 386 1049 634 1050 635 1051 636 1052 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "rivet/note.rivet", 243, "rivet/round.rivet", 257, "round.rivet", 274, "screen.rivet", 456, "main.rivet", 629}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -862,6 +862,24 @@ local function swarm(meadow)
 	end)), meadow))
 end
 
+@native local function count_down(seconds: number, shown)
+	local left: number = seconds
+
+	while left > 0 do
+		shown(left)
+		task.wait(1)
+		left -= 1
+	end
+
+	shown(0)
+end
+
+@native local function wait_for_players(count: number)
+	while #Players:GetPlayers() < count do
+		task.wait(1)
+	end
+end
+
 local round: {any} = {stage = Stage_Catching, seconds = 90}
 rivet_syncs[1] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
 local board: {any} = {}
@@ -877,12 +895,12 @@ rivet_syncs[2] = rivet_sync(function() return board end, function(v) remote_sync
 	return nil
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:54", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:44", function(player)
 	table.insert(board, {name = player.Name, caught = 0, jar = 0})
 	rivet_synced(2)
 end, true))
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:58", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:48", @native function(player)
 	do
 		local _8 = board
 		local _9 = 0
@@ -904,7 +922,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:58", @native fu
 	rivet_synced(2)
 end, true))
 
-input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:62", function(player)
+input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:52", function(player)
 	if round.stage ~= Stage_Catching then
 		return
 	end
@@ -947,7 +965,7 @@ input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:62", function(
 	remote_tell:FireClient(player, if got == 2 then `A {glow_name(glow)} one, in its own jar: 2` else `A {glow_name(glow)} one: 1`)
 end, true))
 
-input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:75", function(player)
+input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:65", function(player)
 	local row: {any} = row_of(player)
 
 	if row == nil then
@@ -979,7 +997,7 @@ end, true))
 end
 
 local function rounds()
-	task.spawn(rivet_thread("`spawn` at round.rivet:95", @native function()
+	task.spawn(rivet_thread("`spawn` at round.rivet:85", @native function()
 		while true do
 			for _, row: {any} in board do
 				row.caught = 0
@@ -988,25 +1006,22 @@ local function rounds()
 
 			round.stage = Stage_Catching
 			rivet_synced(1)
-			round.seconds = 90
-			rivet_synced(1)
 
-			while round.seconds > 0 do
-				task.wait(1)
-				round.seconds -= 1
+			local function _11(left: number)
+				round.seconds = left
 				rivet_synced(1)
 			end
 
+			count_down(90, _11)
 			round.stage = {"Resting", best()}
 			rivet_synced(1)
-			round.seconds = 8
-			rivet_synced(1)
 
-			while round.seconds > 0 do
-				task.wait(1)
-				round.seconds -= 1
+			local function _12(left: number)
+				round.seconds = left
 				rivet_synced(1)
 			end
+
+			count_down(8, _12)
 		end
 	end))
 end

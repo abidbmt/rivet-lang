@@ -1,24 +1,12 @@
 use rules.{CARRY, title}
+use rivet.note.{tell}
 
 -- What a player keeps between visits: the fireflies they banked. Those in the jar fly off when they leave.
 pub saved struct Keeper {
+    @leaderboard("Fireflies")
     banked: int = 0
+
     jar: int = 0
-}
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
 }
 
 pub fn catch_firefly(player: Player) -> bool {
@@ -57,8 +45,4 @@ pub fn bank(player: Player) {
 
 on Keeper.loaded |player, keeper| {
     keeper.jar = 0
-
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Fireflies", Value: keeper.banked)
-    }
 }

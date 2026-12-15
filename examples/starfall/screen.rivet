@@ -1,6 +1,7 @@
 use rules.{title, short}
 use look.{LIGHT, GOLD, STAR}
-use gatherer.{Gatherer, note}
+use gatherer.{Gatherer}
+use rivet.note.{note}
 use sky.{shower}
 
 client {

@@ -13,7 +13,7 @@ and wins name your title, from Spark to Phoenix. About 800 lines of Rivet, in se
 |---|---|
 | [rules.rivet](rules.rivet) | Reach, fuses, rewards, where a pass goes, titles, and six tests off Roblox |
 | [look.rivet](look.rivet) | Colours |
-| [keeper.rivet](keeper.rivet) | The saved `Keeper`, the note on each screen, and the leaderboard |
+| [keeper.rivet](keeper.rivet) | The saved `Keeper`, its wins and coins on the leaderboard |
 | [courtyard.rivet](courtyard.rivet) | The courtyard, the stones, the brazier, and the cinder |
 | [round.rivet](round.rivet) | The round, a `synced var`; `ready`, `pass`, the fuse, flares, wins, leaving; six tests that play two and three players |
 | [screen.rivet](screen.rivet) | Each player's screen |

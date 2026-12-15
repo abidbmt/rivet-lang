@@ -1,6 +1,7 @@
 use rules.{Find, BURIED, REACH, BACK, pick, worth}
 use look.{SAND, WOOD, BRASS, find_color}
-use comber.{Comber, keep, tell}
+use comber.{Comber, Digger, keep}
+use rivet.note.{tell}
 
 -- A chest as it rises from the sand. A client gets the model before all of its parts, so it waits for them.
 pub type Chest = Model {
@@ -18,7 +19,6 @@ struct Buried {
 }
 
 let buried: [Buried] = []
-let last_dig: [Player: number] = [:]
 
 pub fn bury(at: Vector3, find: Find) {
     buried.push(Buried(at: at, find: find))
@@ -59,13 +59,14 @@ pub fn nearest(at: Vector3) -> number {
 -- A click with the detector: whatever is buried within reach comes up, else a puff of sand.
 pub fn dig(player: Player) -> Find? {
     let root = player.Character?.HumanoidRootPart ?? return nil
+    let digger = Digger.of(player) ?? return nil
     let now = os.clock()
 
-    if now - (last_dig[player] ?? -10) < 0.8 {
+    if now - digger.last_dig < 0.8 {
         return nil
     }
 
-    last_dig[player] = now
+    digger.last_dig = now
     let here = root.Position
     var hit: Buried? = nil
 
@@ -91,10 +92,6 @@ pub fn dig(player: Player) -> Find? {
     puff(here)
     tell(player, "Only sand here")
     nil
-}
-
-on Players.PlayerRemoving |player| {
-    last_dig.remove(player)
 }
 
 fn puff(at: Vector3) {

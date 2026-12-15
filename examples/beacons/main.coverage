@@ -1,21 +1,20 @@
-coverage: 105 of 166 lines ran
-  rules.rivet:42        [.Blaster, .Scatter, .Lance, .Mortar]
-  rules.rivet:46        [.Dash, .Shield, .Mend, .Turret]
-  rules.rivet:57-59     match side {
-  rules.rivet:64-68     match weapon {
-  rules.rivet:73-77     match ability {
-  rules.rivet:105-109   match weapon {
-  rules.rivet:114-118   match ability {
-  rules.rivet:233-237   match ability {
-  rules.rivet:244-246   Scatter => 60
-  rules.rivet:253-255   Shield => 80
-  look.rivet:27-31      match weapon {
-  arena.rivet:56        if side == .Red { -BASE_X } else { BASE_X }
-  arena.rivet:60        Vector3(base_x(side) * 0.88, 4, 0)
-  combat.rivet:167-171  tallies.clear()
-  shots.rivet:71        if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
-  shots.rivet:75        if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
-  shots.rivet:238       shots.len()
-  weapons.rivet:32      ready.clear()
-  round.rivet:163       a.stage == b.stage and a.seconds == b.seconds and a.red_kills == b.red_kills and a.blue_kills == b.blue_kills
-  round.rivet:189-201   var best = ""
+coverage: 100 of 162 lines ran
+  rules.rivet:42          [.Blaster, .Scatter, .Lance, .Mortar]
+  rules.rivet:46          [.Dash, .Shield, .Mend, .Turret]
+  rules.rivet:57-59       match side {
+  rules.rivet:64-68       match weapon {
+  rules.rivet:73-77       match ability {
+  rules.rivet:105-109     match weapon {
+  rules.rivet:114-118     match ability {
+  rules.rivet:233-237     match ability {
+  rules.rivet:244-246     Scatter => 60
+  rules.rivet:253-255     Shield => 80
+  look.rivet:27-31        match weapon {
+  arena.rivet:63          if side == .Red { -BASE_X } else { BASE_X }
+  arena.rivet:67          Vector3(base_x(side) * 0.88, 4, 0)
+  combat.rivet:147-148    red_kills = 0
+  rivet/round.rivet:2-10  var left = seconds
+  shots.rivet:71          if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
+  shots.rivet:75          if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
+  shots.rivet:238         shots.len()
+  round.rivet:147-159     var best = ""

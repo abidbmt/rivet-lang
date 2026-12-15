@@ -1,7 +1,8 @@
 use rules.{Fruit, BASKET, PIE, fruits, fruit_name, price, held, basket_count, pies_in, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
 use orchard.{Tree, Stall}
-use grower.{Grower, note}
+use grower.{Grower}
+use rivet.note.{note}
 use picking.{pick, sell}
 use trading.{offer, accept, decline, offered}
 

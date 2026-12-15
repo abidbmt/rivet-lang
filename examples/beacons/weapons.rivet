@@ -1,36 +1,12 @@
 use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other, ability_name}
 use look.{side_color, ability_color}
-use fighter.{Fighter, tell}
-use arena.{Turret, sides}
-use combat.{body_of, shields}
+use rivet.note.{tell}
+use fighter.{Fighter}
+use arena.{Turret, Soldier}
+use combat.{body_of}
 use shots.{launch}
 
--- When each player may fire and use their ability again.
-struct Ready {
-    fire: number = 0
-    ability: number = 0
-}
-
-let ready: [Player: Ready] = [:]
 pub var fighting = false
-
-on Players.PlayerRemoving |player| {
-    ready.remove(player)
-}
-
-fn ready_of(player: Player) -> Ready {
-    if let r = ready[player] {
-        return r
-    }
-
-    let r = Ready()
-    ready[player] = r
-    r
-}
-
-pub fn fresh_cooldowns() {
-    ready.clear()
-}
 
 -- What each client shows while its weapon and ability charge.
 pub client var fire_ready = true
@@ -79,16 +55,16 @@ pub server remote fn fire(player: Player, at: Vector3) {
         return
     }
 
-    let side = sides[player] ?? return
+    let soldier = Soldier.of(player) ?? return
+    let side = soldier.side ?? return
     let fighter = Fighter.of(player) ?? return
     let root = body_of(player)?.HumanoidRootPart ?? return
     let weapon = fighter.weapon
     let level = fighter.guns[weapon] ?? return
     let g = gun(weapon)
-    let r = ready_of(player)
     let now = os.clock()
 
-    if now < r.fire {
+    if now < soldier.fire {
         return
     }
 
@@ -98,7 +74,7 @@ pub server remote fn fire(player: Player, at: Vector3) {
         return
     }
 
-    r.fire = now + g.wait
+    soldier.fire = now + g.wait
     fired(player, g.wait)
     let aim = (at - hand).Unit
 
@@ -127,7 +103,8 @@ pub server remote fn use_ability(player: Player) {
         return
     }
 
-    let side = sides[player] ?? return
+    let soldier = Soldier.of(player) ?? return
+    let side = soldier.side ?? return
     let fighter = Fighter.of(player) ?? return
     let root = body_of(player)?.HumanoidRootPart ?? return
     let ability = fighter.ability
@@ -136,19 +113,18 @@ pub server remote fn use_ability(player: Player) {
         return
     }
 
-    let r = ready_of(player)
     let now = os.clock()
 
-    if now < r.ability {
+    if now < soldier.ability {
         return
     }
 
-    r.ability = now + cooldown(ability)
+    soldier.ability = now + cooldown(ability)
     ability_used(player, cooldown(ability))
 
     match ability {
         Dash => dash(root)
-        Shield => shield(player, root, side)
+        Shield => shield(soldier, root)
         Mend => mend(root, side)
         Turret => set_turret(player, root, side)
     }
@@ -161,8 +137,8 @@ fn dash(root: BasePart) {
 }
 
 -- A bubble around you that stops the other side's shots.
-fn shield(player: Player, root: BasePart, side: Side) {
-    shields[player] = os.clock() + SHIELD_SECONDS
+fn shield(soldier: Soldier, root: BasePart) {
+    soldier.shield = os.clock() + SHIELD_SECONDS
 
     let bubble = Part(
         Name: "Shield",
@@ -188,7 +164,7 @@ fn shield(player: Player, root: BasePart, side: Side) {
 -- Heals you and your side near you.
 fn mend(root: BasePart, side: Side) {
     for player in Players.GetPlayers() {
-        if sides[player] != side {
+        if Soldier.of(player)?.side != side {
             continue
         }
 
@@ -252,7 +228,7 @@ fn nearest(from: Vector3, enemy: Side) -> Vector3? {
     var near = TURRET_REACH * 1.0
 
     for player in Players.GetPlayers() {
-        if sides[player] != enemy {
+        if Soldier.of(player)?.side != enemy {
             continue
         }
 

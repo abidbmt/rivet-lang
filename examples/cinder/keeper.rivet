@@ -2,47 +2,15 @@ use rules.{title}
 
 -- What a player keeps between visits.
 pub saved struct Keeper {
-    coins: int = 0
+    @leaderboard
     wins: int = 0
+
+    @leaderboard
+    coins: int = 0
+
     rounds: int = 0
     flares: int = 0     -- cinders that flared in someone else's hands
     singed: int = 0     -- cinders that flared in theirs
-}
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
-}
-
-on Keeper.loaded |player, keeper| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Wins", Value: keeper.wins)
-        IntValue(Name: "Coins", Value: keeper.coins)
-    }
-}
-
--- The leaderboard's numbers, after a change.
-pub fn show(player: Player) {
-    let keeper = Keeper.of(player) ?? return
-    let stats = player.FindFirstChild("leaderstats") ?? return
-
-    if let wins = stats.FindFirstChild("Wins") as? IntValue {
-        wins.Value = keeper.wins
-    }
-
-    if let coins = stats.FindFirstChild("Coins") as? IntValue {
-        coins.Value = keeper.coins
-    }
 }
 
 pub fn title_of(player: Player) -> string {

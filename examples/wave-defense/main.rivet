@@ -1,3 +1,5 @@
+use rivet.note.{tell, note}
+
 let CELL = 4            -- buildings stand on a grid of 4 studs
 
 let PATH = [
@@ -22,6 +24,7 @@ let REST = 6            -- seconds between waves
 let BASE_HEALTH = 10
 let KILL_COINS = 2
 let WAVE_COINS = 10
+client let HINT = "Click to place a turret (20 coins). Press R for a wall (5 coins)."
 
 enum Kind {
     Turret
@@ -73,8 +76,11 @@ enum Round {
     Over(again: number)
 }
 
+-- Coins, saved between visits, and shown on the leaderboard.
 saved struct Progress {
+    @leaderboard
     coins: int = 40
+
     best_wave: int = 0
 }
 
@@ -132,23 +138,9 @@ fn show(text: string) {
     }
 }
 
--- Coins, saved between visits, and shown on the leaderboard.
-let counters: [Player: IntValue] = [:]
-
-on Progress.loaded |player, progress| {
-    let stats = Folder(Name: "leaderstats", Parent: player)
-    counters[player] = IntValue(Name: "Coins", Value: progress.coins, Parent: stats)
-}
-
-on Players.PlayerRemoving |player| {
-    counters.remove(player)
-}
-
 fn pay(player: Player, coins: int) {
     let progress = Progress.of(player) ?? return
     progress.coins += coins
-    let counter = counters[player] ?? return
-    counter.Value = progress.coins
 }
 
 -- Players place buildings: the client asks, the server checks and builds.
@@ -161,14 +153,14 @@ server remote fn build(player: Player, kind: Kind, at: Vector3) {
     let cost = price(kind)
 
     if progress.coins < cost {
-        say(player, "A {name(kind)} costs {cost} coins, and you have {progress.coins}")
+        tell(player, "A {name(kind)} costs {cost} coins, and you have {progress.coins}")
         return
     }
 
     let key = key_of(at)
 
     if grid[key] != nil or at.Magnitude > 120 {
-        say(player, "You can't build there")
+        tell(player, "You can't build there")
         return
     }
 
@@ -336,7 +328,7 @@ fn end_round(now: number, waves_held: int) {
     }
 
     let won = waves_held == WAVES.len()
-    say.all(if won { "The base held!" } else { "The base fell after {waves_held} waves" })
+    tell.all(if won { "The base held!" } else { "The base fell after {waves_held} waves" })
     show(if won { "The base held!" } else { "The base fell" })
 
     for enemy in enemies {
@@ -404,22 +396,20 @@ on RunService.Heartbeat |dt| {
 }
 
 -- Each player's screen: a line of text, and clicks that ask the server to build.
-client let message = TextLabel(
-    Size: UDim2(0, 480, 0, 36),
-    Position: UDim2(0.5, -240, 1, -96),
-    BackgroundTransparency: 0.4,
-    TextScaled: true,
-    Text: "Click to place a turret (20 coins). Press R for a wall (5 coins).",
-)
-
-client remote fn say(text: string) {
-    message.Text = text
-}
-
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
-    message.Parent = ScreenGui(Name: "Wave", ResetOnSpawn: false, Parent: gui)
+
+    ScreenGui(Name: "Wave", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 480, 0, 36),
+            Position: UDim2(0.5, -240, 1, -96),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: if note == "" { HINT } else { note },
+        )
+    }
+
     let mouse = player.GetMouse() ?? return
 
     on UserInputService.InputBegan |input, typing| {

@@ -1,5 +1,6 @@
 use rules.{Fruit, fair_price, fruit_name, held, room_for}
-use grower.{Grower, tell}
+use grower.{Grower}
+use rivet.note.{tell}
 use orchard.{Stall}
 use picking.{sell}
 

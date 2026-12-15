@@ -1,28 +1,19 @@
 use rules.{Fish, Catch, MAX_ROD, rod_price}
+use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Angler {
+    @leaderboard
     coins: int = 0
+
     rod: int = 1
     bucket: [Catch] = []
     caught: [Fish: int] = [:]
+
+    @leaderboard("Fish")
     landed: int = 0
+
     record: Catch? = nil
-}
-
-pub client var note = ""
-client var notes = 0
-
-pub client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(5) {
-        if notes == this_note {
-            note = ""
-        }
-    }
 }
 
 @limit(per_second: 2)
@@ -44,11 +35,4 @@ pub server remote fn buy_rod(player: Player) {
     angler.coins -= price
     angler.rod += 1
     tell(player, "A new rod: fish bite sooner, hold longer, and rarer ones find you")
-}
-
-on Angler.loaded |player, angler| {
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Coins", Value: angler.coins)
-        IntValue(Name: "Fish", Value: angler.landed)
-    }
 }

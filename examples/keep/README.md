@@ -5,7 +5,7 @@ monster to strike it with a bolt; press Q for a nova that hits everything around
 you finish gives coins, which you spend in the shop (B) on a stronger bolt, a wider nova, or haste.
 A round is ten waves: more grunts each wave, runners from wave 3, brutes from wave 5, a boss every
 fifth. Hold the heart through all ten to win; the board then shows who finished the most. Coins,
-powers, wins and your best wave are saved. About 900 lines of Rivet, in seven files:
+powers, wins and your best wave are saved. About 910 lines of Rivet, in seven files:
 
 | File | What it holds |
 |---|---|
@@ -13,7 +13,7 @@ powers, wins and your best wave are saved. About 900 lines of Rivet, in seven fi
 | [hero.rivet](hero.rivet) | The powers, their prices, the saved `Hero`, and the shop's `buy` |
 | [monsters.rivet](monsters.rivet) | The monsters, the heart's health, and each step's walk and bite |
 | [powers.rivet](powers.rivet) | `bolt` and `nova`, checked on the server |
-| [round.rivet](round.rivet) | The round: countdown, waves, rest, the end and its board |
+| [round.rivet](round.rivet) | The round: countdown and wait from Rivet's framework, waves, rest, the end and its board |
 | [screen.rivet](screen.rivet) | Each player's screen |
 | [main.rivet](main.rivet) | The yard, the heart, the gates, and the start |
 
@@ -38,8 +38,13 @@ The pains it removes (plan.md):
     least-used go into one table, so the game can keep growing.
 13. **Sending less by hand.** `Hero.mine` goes to its player as only the fields that changed: a kill
     sends coins and kills, not the powers.
-40. **Keeping the screen in step.** The round, the heart's bar, coins, the shop and the nova button
-    follow what they read; the board's rows are kept while their line stays the same.
+40. **Keeping the screen in step.** The round, the heart's health, the monsters left and the board
+    are `synced var`s: every screen hears each change, and a player who joins hears them at once.
+    The round, the heart's bar, coins, the shop and the nova button follow what they read; the
+    board's rows are kept while their line stays the same.
+45. **What belongs to one round is reset by hand.** Each player's `Score` is a `player struct`:
+    `Score.reset()` starts every one again at the round's start, and a player who leaves takes
+    theirs with them.
 11, 16. **Remotes checked by hand.** `bolt(player, at: Vector3)`, `nova(player)` and
     `buy(player, power: Power)` check every value first, with `@limit` on each.
 17, 21. **Waits and saving.** The round is one `run_rounds()` with `await` at every wait; the hero
