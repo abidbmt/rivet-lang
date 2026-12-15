@@ -407,7 +407,8 @@ pub enum Pattern {
     /// `_`: anything.
     Any,
     /// A case of a Rivet enum, by its index, with a name for each of its
-    /// values, or none for `_`.
+    /// values, or none for `_`. A case named among its values,
+    /// `Err(TooPoor)`, has a name the arm's guard tests.
     Case(u32, Vec<Option<LocalId>>),
     /// A value the scrutinee must equal: a number, string or bool written
     /// out, or a Roblox enum item.
@@ -417,9 +418,27 @@ pub enum Pattern {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Arm {
     /// More than one for `a | b => ...`; none of them names values then.
+    /// Alternatives that name cases among one case's values,
+    /// `Err(TooPoor) | Err(Locked)`, are one pattern and a guard.
     pub pats: Vec<Pattern>,
+    /// The `if` written on the arm, after the tests of cases named among a
+    /// case's values.
     pub guard: Option<TExprId>,
     pub body: Block,
+    /// The cases of a Rivet enum named among the case's values, when the
+    /// guard tests only those, all in one value: what the arm covers.
+    pub within: Option<Within>,
+}
+
+/// `Err(TooPoor) | Err(Locked)`: the arm takes these cases of the enum in
+/// one of its case's values, the one at `slot`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Within {
+    pub slot: usize,
+    pub of: EnumId,
+    pub cases: Vec<u32>,
+    /// The arm has an `if` of its own besides, so it covers nothing.
+    pub guarded: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

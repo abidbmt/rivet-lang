@@ -1,0 +1,128 @@
+enum BuyError {
+    Locked
+    TooPoor
+    SoldOut
+}
+
+enum Tool {
+    Sword
+    Bow
+}
+
+enum Goal {
+    Walking
+    Hitting(tool: Tool, swing: number)
+    Aiming(tool: Tool?)
+}
+
+enum StoreError {
+    Busy
+    Roblox(message: string)
+}
+
+struct Enemy {
+    goal: Goal = .Walking
+}
+
+fn buy(coins: int) -> Result[int, BuyError] {
+    if coins > 20 {
+        return Err(.SoldOut)
+    }
+
+    if coins < 5 {
+        return Err(.TooPoor)
+    }
+
+    if coins == 7 {
+        return Err(.Locked)
+    }
+
+    Ok(coins)
+}
+
+fn said(coins: int) -> string {
+    match buy(coins) {
+        Ok(left) => "left {left}"
+        Err(TooPoor) => "too poor"
+        Err(SoldOut) => "sold out"
+        Err(Locked) => "locked"
+    }
+}
+
+fn short(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "bought"
+        Err(TooPoor) | Err(Locked) => "can't"
+        Err(BuyError.SoldOut) => "gone"
+    }
+}
+
+fn guarded(coins: int) -> string {
+    match buy(coins) {
+        Err(TooPoor) if coins < 4 => "very poor"
+        Err(TooPoor) => "poor"
+        Err(e) => "other {e == .Locked}"
+        Ok(_) => "ok"
+    }
+}
+
+fn store(n: int) -> Result[int, StoreError] {
+    if n == 0 {
+        return Err(.Busy)
+    }
+
+    if n == 1 {
+        return Err(StoreError.Roblox("no key"))
+    }
+
+    Ok(n)
+}
+
+fn stored(n: int) -> string {
+    match store(n) {
+        Err(Roblox) => "roblox"
+        Ok(v) => "ok {v}"
+        Err(Busy) => "busy"
+    }
+}
+
+fn goal_text(goal: Goal) -> string {
+    match goal {
+        Walking => "walking"
+        Hitting(Sword, swing) => "sword {swing}"
+        Hitting(Bow, _) => "bow"
+        Aiming(Bow) => "aiming a bow"
+        Aiming(_) => "aiming"
+    }
+}
+
+for coins in [3, 4, 7, 10, 25] {
+    print("{said(coins)}, {short(coins)}, {guarded(coins)}")
+}
+
+for n in [0, 1, 2] {
+    print(stored(n))
+}
+
+print(goal_text(.Walking))
+print(goal_text(Goal.Hitting(.Sword, 1)))
+print(goal_text(Goal.Hitting(.Bow, 1)))
+print(goal_text(Goal.Aiming(.Bow)))
+print(goal_text(Goal.Aiming(nil)))
+
+let enemies: [Enemy] = []
+enemies.push(Enemy())
+enemies.push(Enemy(goal: Goal.Hitting(.Bow, 2)))
+enemies.push(Enemy(goal: Goal.Hitting(.Sword, 3)))
+enemies.push(Enemy(goal: Goal.Aiming(.Sword)))
+
+for enemy in enemies {
+    let text = match enemy.goal {
+        Hitting(Sword, s) => "field: sword {s}"
+        Hitting(Bow, s) => "field: bow {s}"
+        Aiming(Sword) => "field: aiming a sword"
+        _ => "field: other"
+    }
+
+    print(text)
+}
