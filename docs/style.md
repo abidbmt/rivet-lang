@@ -64,6 +64,30 @@ let standings: Standings = ["Ana": 3, "Bo": 1]
 print(standings)
 ```
 
+A value made of parts that add up together, a load of ores or a wallet of two coins, is a struct that names its operators, `fn +(self, other: Load) -> Load`, so it adds as a number does, never through a function that takes two.
+
+```rivet
+value struct Load {
+    stone: int
+    iron: int
+
+    fn +(self, other: Load) -> Load {
+        Load(stone: self.stone + other.stone, iron: self.iron + other.iron)
+    }
+}
+
+var cart = Load(stone: 2, iron: 0)
+cart += Load(stone: 1, iron: 4)
+```
+
+```rivet,avoid
+fn add_loads(a: Load, b: Load) -> Load {
+    Load(stone: a.stone + b.stone, iron: a.iron + b.iron)
+}
+
+cart = add_loads(cart, Load(stone: 1, iron: 4))
+```
+
 ## Values that may be missing
 
 Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the block reads straight. Use `if let` when both cases do something. Read through a chain with `?.`. Give a default with `??`.
@@ -471,6 +495,22 @@ if feed.len() > 3 {
 
     feed = last
 }
+```
+
+Change a list with its own methods, `push`, `pop`, `remove`, `join` and `sort`, not Luau's `table` functions, which warn where a method does the job. `table.find`, `table.create` and `table.insert(list, at, x)` have no method and are written as in Luau, typed as Luau types them.
+
+```rivet
+let in_line = ["Ana", "Bo"]
+in_line.push("Cy")
+let served = in_line.pop() ?? "nobody"
+let bo_at = table.find(in_line, "Bo") ?? 0
+print("{served}; next {in_line.join(", ")}; Bo is {bo_at}")
+```
+
+```rivet,avoid
+table.insert(in_line, "Cy")
+let served = table.remove(in_line) ?? "nobody"
+print(table.concat(in_line, ", "))
 ```
 
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.

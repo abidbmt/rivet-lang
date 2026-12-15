@@ -1,0 +1,40 @@
+luau-habits.rivet:3:28: error[generic]: `V` is string from an earlier value, and this is int
+  3 | let at = table.find(names, 3)
+    |                            ^
+luau-habits.rivet:4:22: error[generic]: `V` is int from an earlier value, and this is string
+  4 | table.insert(scores, "ten")
+    |                      ^^^^^
+luau-habits.rivet:5:18: error[wrong-type]: expected int, and this is string
+  5 | let first: int = string.split("a,b", ",")[1]
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+luau-habits.rivet:6:13: error[no-name]: `tostring(x)` is `"{x}"` in Rivet
+  6 | let shown = tostring(scores)
+    |             ^^^^^^^^
+   help: a string's `{ }` shows any value as `print` does: a list, a map or a struct too
+luau-habits.rivet:7:13: error[no-name]: `tonumber(text)` is `int.parse(text)` or `number.parse(text)` in Rivet
+  7 | let typed = tonumber("12")
+    |             ^^^^^^^^
+   help: each gives `nil` when the text holds no number of its kind
+luau-habits.rivet:8:12: error[no-name]: `typeof(x) == "..."` is `x is T` in Rivet: `found is BasePart`
+  8 | let kind = typeof(names)
+    |            ^^^^^^
+   help: `found as? BasePart` gives it as one, or `nil`
+luau-habits.rivet:10:18: error[no-name]: `for` walks a list as it is in Rivet: `for item in list`
+  10 | for (i, name) in ipairs(names) {
+     |                  ^^^^^^
+    help: `for i in 1..list.len()` counts its places
+luau-habits.rivet:14:15: error[no-name]: `pcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`
+  14 | let wrapped = pcall(print)
+     |               ^^^^^
+    help: it gives a `Result`; the game's own functions give back a `Result` with their errors
+luau-habits.rivet:15:11: error[no-name]: Rivet has no metatables, so `t[k]` is already raw
+  15 | let raw = rawget(names, 1)
+     |           ^^^^^^
+luau-habits.rivet:16:12: error[no-name]: Rivet has no metatables: a struct holds its own functions
+  16 | let made = setmetatable(names, names)
+     |            ^^^^^^^^^^^^
+    help: a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`
+luau-habits.rivet:17:1: error[no-name]: `wait(n)` is `await task.wait(n)` in Rivet
+  17 | wait(1)
+     | ^^^^
+    help: `after(n) { ... }` runs a block `n` seconds later, without waiting
