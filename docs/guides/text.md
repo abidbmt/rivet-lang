@@ -14,7 +14,7 @@ fn hatched(player: Player, bird: string) -> Rich {
 }
 ```
 
-A `{value}` in it is shown as itself. A string's `<`, `>`, `&` and quotes are escaped as the game runs, so a name like `<b>Bo</b>` shows as written and can't open a tag of its own. A `Rich` goes in as it is, and a number as it is. An attribute takes a value too: `color={GOLD}` writes a `Color3` as `#ffce54`.
+A `{value}` in it is shown as itself. A string's `<`, `>`, `&` and quotes are escaped as the game runs, so a name like `<b>Bo</b>` shows as written and can't open a tag of its own. A `Rich` goes in as it is, and a number as it is. An attribute takes a value too: `color={GOLD}` writes a `Color3` as `#ffce54`, and so does `color='{GOLD}'` in quotes.
 
 The tags are Roblox's: `<b>`, `<i>`, `<u>`, `<s>`, `<br/>`, `<font color size face family weight transparency>`, `<stroke color thickness transparency joins sizing>`, `<mark color transparency>`, `<uppercase>` (`<uc>`) and `<smallcaps>` (`<sc>`). Each is written in lower case and closed in the order it was opened. An attribute's value is in quotes, `size='24'`, or a `{value}`. An `&` starts an escape: `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, or a character's number, `&#65;`.
 
