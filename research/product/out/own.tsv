@@ -1,0 +1,111 @@
+feature	file	line	text
+L2	examples/orchard/picking.rivet	65	for tree in Tree {
+L2	examples/orchard/trading.rivet	50	for o in offers {
+L2	examples/beacons/arena.rivet	83	for beacon in Beacon {
+L2	examples/beacons/rules.rivet	209	for box in boxes {
+L2	examples/regatta/race.rivet	124	for entry in entries {
+L2	examples/fireflies/round.rivet	35	for row in board {
+L2	examples/fireflies/round.rivet	100	for row in board {
+L2	examples/fireflies/round.rivet	110	for row in board {
+L2	examples/fireflies/screen.rivet	18	for row in board {
+L2	examples/timber/round.rivet	58	for row in board {
+L2	examples/timber/round.rivet	207	for row in board {
+L2	examples/timber/screen.rivet	10	for row in board {
+L2	examples/cinder/round.rivet	46	for p in list {
+L2	examples/cinder/round.rivet	172	for p in players {
+L2	examples/cinder/screen.rivet	16	for name in round.playing {
+L2	examples/cinder/screen.rivet	26	for name in round.ready {
+L2	ports/vesteria-damage/damage.rivet	1134	for weaponType in WEAPON_TYPES_TO_SCAN {
+L2	ports/vesteria-damage/damage.rivet	1218	for inventorySlotData in playerData.inventory {
+L2	ports/vesteria-damage/vesteria.rivet	175	for e in playerData[player]?.equipment ?? [] {
+L5	examples/orchard/look.rivet	15	pub fn fruit_color(fruit: Fruit) -> Color3 {
+L5	examples/orchard/rules.rivet	20	pub fn fruit_name(fruit: Fruit, count: int) -> string {
+L5	examples/orchard/rules.rivet	31	pub fn price(fruit: Fruit) -> int {
+L5	examples/orchard/rules.rivet	40	pub fn crop(fruit: Fruit) -> int {
+L5	examples/orchard/rules.rivet	49	pub fn needs(fruit: Fruit) -> int {
+L5	examples/quarry/look.rivet	15	pub fn ore_color(ore: Ore) -> Color3 {
+L5	examples/quarry/rules.rivet	22	pub fn ore_name(ore: Ore) -> string {
+L5	examples/quarry/rules.rivet	34	pub fn worth(ore: Ore) -> int {
+L5	examples/quarry/rules.rivet	46	pub fn toughness(ore: Ore) -> int {
+L5	examples/beacons/arena.rivet	55	pub fn team_of(side: Side) -> Team {
+L5	examples/beacons/look.rivet	14	pub fn side_color(side: Side) -> Color3 {
+L5	examples/beacons/look.rivet	26	pub fn shot_size(weapon: Weapon) -> number {
+L5	examples/beacons/look.rivet	35	pub fn ability_color(ability: Ability) -> Color3 {
+L5	examples/beacons/rules.rivet	49	pub fn other(side: Side) -> Side {
+L5	examples/beacons/rules.rivet	56	pub fn side_name(side: Side) -> string {
+L5	examples/beacons/rules.rivet	63	pub fn weapon_name(weapon: Weapon) -> string {
+L5	examples/beacons/rules.rivet	72	pub fn ability_name(ability: Ability) -> string {
+L5	examples/beacons/rules.rivet	95	pub fn gun(weapon: Weapon) -> Gun {
+L5	examples/beacons/rules.rivet	104	pub fn weapon_says(weapon: Weapon) -> string {
+L5	examples/beacons/rules.rivet	113	pub fn ability_says(ability: Ability) -> string {
+L5	examples/beacons/rules.rivet	232	pub fn cooldown(ability: Ability) -> number {
+L5	examples/beacons/rules.rivet	241	pub fn weapon_price(weapon: Weapon) -> int {
+L5	examples/beacons/rules.rivet	250	pub fn ability_price(ability: Ability) -> int {
+L5	examples/gavel/look.rivet	22	pub fn rarity_name(r: Rarity) -> string {
+L5	examples/gavel/look.rivet	31	pub fn curio_part(curio: Curio) -> Part {
+L5	examples/gavel/rules.rivet	35	pub fn curio_name(curio: Curio) -> string {
+L5	examples/gavel/rules.rivet	53	pub fn worth(curio: Curio) -> int {
+L5	examples/garden/main.rivet	14	fn seed_name(seed: Seed) -> string {
+L5	examples/garden/main.rivet	23	fn grow_time(seed: Seed) -> int {
+L5	examples/garden/main.rivet	31	fn price(seed: Seed) -> int {
+L5	examples/garden/main.rivet	39	fn worth(seed: Seed) -> int {
+L5	examples/garden/main.rivet	47	fn ripe_color(seed: Seed) -> Color3 {
+L5	examples/wave-defense/main.rivet	34	fn price(kind: Kind) -> int {
+L5	examples/wave-defense/main.rivet	41	fn name(kind: Kind) -> string {
+L5	examples/regatta/rules.rivet	31	pub fn hull_name(hull: Hull) -> string {
+L5	examples/regatta/rules.rivet	39	pub fn slots(hull: Hull) -> int {
+L5	examples/regatta/rules.rivet	47	pub fn hull_cost(hull: Hull) -> int {
+L5	examples/regatta/rules.rivet	56	pub fn hull_speed(hull: Hull) -> number {
+L5	examples/regatta/rules.rivet	64	pub fn fitting_name(fitting: Fitting) -> string {
+L5	examples/regatta/rules.rivet	73	pub fn fitting_cost(fitting: Fitting) -> int {
+L5	examples/regatta/water.rivet	89	fn hull_size(hull: Hull) -> Vector3 {
+L5	examples/fireflies/flies.rivet	5	pub fn color_of(glow: Glow) -> Color3 {
+L5	examples/fireflies/rules.rivet	15	pub fn next_jar(jar: Glow) -> Glow {
+L5	examples/fireflies/rules.rivet	23	pub fn glow_name(glow: Glow) -> string {
+L5	examples/arena/main.rivet	33	fn label(ability: Ability) -> string {
+L5	examples/arena/main.rivet	50	fn cooldown(ability: Ability) -> number {
+L5	examples/harbor/look.rivet	14	pub fn fish_color(fish: Fish) -> Color3 {
+L5	examples/harbor/rules.rivet	38	pub fn fish_name(fish: Fish) -> string {
+L5	examples/harbor/rules.rivet	51	pub fn rarity(fish: Fish) -> int {
+L5	examples/harbor/rules.rivet	64	pub fn chance(fish: Fish, rod: int) -> number {
+L5	examples/harbor/rules.rivet	79	pub fn weight_range(fish: Fish) -> Vector3 {
+L5	examples/harbor/rules.rivet	98	pub fn per_kg(fish: Fish) -> int {
+L5	examples/lanterns/look.rivet	11	pub fn hue_color(hue: Hue) -> Color3 {
+L5	examples/lanterns/rules.rivet	59	pub fn why(e: WishError) -> string {
+L5	examples/lanterns/rules.rivet	68	pub fn hue_name(hue: Hue) -> string {
+L5	examples/lanterns/rules.rivet	77	pub fn hue_price(hue: Hue) -> int {
+L5	examples/lanterns/rules.rivet	87	pub fn hue_needs(hue: Hue) -> int {
+L5	examples/lanterns/rules.rivet	109	pub fn buy_why(e: BuyError, hue: Hue) -> string {
+L5	examples/lanterns/rules.rivet	124	pub fn light_why(e: LightError) -> string {
+L5	examples/workshop/main.rivet	19	fn helper_name(helper: Helper) -> string {
+L5	examples/workshop/main.rivet	29	fn gives(helper: Helper) -> int {
+L5	examples/workshop/main.rivet	38	fn first_price(helper: Helper) -> int {
+L5	examples/cove/look.rivet	16	pub fn find_color(find: Find) -> Color3 {
+L5	examples/cove/rules.rivet	21	pub fn find_name(find: Find) -> string {
+L5	examples/cove/rules.rivet	31	pub fn worth(find: Find) -> int {
+L5	examples/cove/rules.rivet	42	fn weight(find: Find) -> int {
+L5	examples/cinder/rules.rivet	59	pub fn pass_text(pass: Pass) -> string {
+L5	examples/keep/hero.rivet	15	pub fn power_name(power: Power) -> string {
+L5	examples/keep/hero.rivet	23	pub fn power_says(power: Power, level: int) -> string {
+L5	examples/keep/hero.rivet	48	pub fn price(power: Power, level: int) -> int {
+L5	examples/keep/monsters.rivet	11	fn kind_name(kind: Kind) -> string {
+L5	examples/keep/monsters.rivet	21	fn speed(kind: Kind) -> number {
+L5	examples/keep/monsters.rivet	30	fn toughness(kind: Kind) -> number {
+L5	examples/keep/monsters.rivet	39	fn reward(kind: Kind) -> int {
+L5	examples/keep/monsters.rivet	48	fn bite(kind: Kind) -> int {
+L5	examples/keep/monsters.rivet	57	fn size(kind: Kind) -> Vector3 {
+L5	examples/keep/monsters.rivet	66	fn color(kind: Kind) -> Color3 {
+L6	examples/harbor/rules.rivet	178	fn(T) -> number
+L6	examples/harbor/rules.rivet	203	fn(T) -> number
+L6	ports/wth-activation/activation.rivet	93	fn(Instance)
+L6	ports/wth-activation/activation.rivet	148	fn(Instance)
+L6	ports/vesteria-damage/damage.rivet	141	[Player: [Arrow]]
+L6	ports/vesteria-damage/damage.rivet	142	[Player: [Arrow]]
+L11	ports/chickynoid/simulation.rivet	391	let state = self.state
+L13	examples/quarry/rules.rivet	156	pub fn total[T](items: [T], score: fn(T) -> number) -> number {
+L13	examples/harbor/rules.rivet	178	pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
+L13	examples/harbor/rules.rivet	203	pub fn best[T](items: [T], score: fn(T) -> number) -> T? {
+L13	examples/harbor/rules.rivet	219	pub fn total[T](items: [T], value: fn(T) -> int) -> int {
+L13	examples/harbor/rules.rivet	229	pub fn count[T](items: [T], keep: fn(T) -> bool) -> int {
+L15	examples/beacons/combat.rivet	36	for i in (feed.len() - 4)..feed.len() {
+L15	examples/regatta/rules.rivet	160	for i in 1..list.len() - 1 {
