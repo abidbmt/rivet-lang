@@ -20,6 +20,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/note.rivet"),
     ),
     (
+        "rivet/prelude.rivet",
+        include_str!("../../framework/prelude.rivet"),
+    ),
+    (
         "rivet/random.rivet",
         include_str!("../../framework/random.rivet"),
     ),
@@ -36,6 +40,14 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/time.rivet"),
     ),
 ];
+
+/// The prelude: the file whose `pub` functions every file of a game sees
+/// without `use`, as its own names unless it declares the same. It is part of
+/// a game that names one of them.
+pub const PRELUDE: &str = "rivet/prelude.rivet";
+
+/// The names the prelude gives.
+pub const PRELUDE_NAMES: &[&str] = &["every"];
 
 /// The framework's name, which a game's file or folder can't take.
 pub const NAME: &str = "rivet";
@@ -57,6 +69,7 @@ pub fn file(path: &[String]) -> String {
 pub fn missing(file: &str) -> String {
     let have: Vec<String> = FILES
         .iter()
+        .filter(|(f, _)| *f != PRELUDE)
         .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
         .collect();
     format!(

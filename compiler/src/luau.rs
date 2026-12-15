@@ -659,6 +659,7 @@ fn write_with(
         "CFrame",
         "rivet_until",
         "rivet_owned",
+        "rivet_run",
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
@@ -1060,7 +1061,11 @@ fn write_with(
         w.lines(crate::runtime::DEFER);
     }
     // Every thread this side starts reports a stop with its Rivet lines.
-    let threads = !testing && uses_threads(program, &body, side);
+    let blocks = used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::Closure { .. })
+            && matches!(program.types.get(program.expr(e).ty), Ty::Block(_))
+    });
+    let threads = !testing && (blocks || uses_threads(program, &body, side));
     // The line that reads its own number; `RIVET_LINE` becomes it once the
     // parts are spaced apart.
     let mut own_line = None;
@@ -1073,8 +1078,11 @@ fn write_with(
             .any(|s| matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].event));
         w.lines(&crate::runtime::threads(defer, w.heard_row, events));
     }
-    if uses_every(program, &body) {
-        w.lines(crate::runtime::EVERY);
+    if used.iter().any(|&e| {
+        matches!(&program.expr(e).kind, TExprKind::Call(f, _)
+            if matches!(program.types.get(program.expr(*f).ty), Ty::Block(_)))
+    }) {
+        w.lines(crate::runtime::RUN);
     }
     if w.logs && used.iter().any(|&e| logged(program, e).is_some()) {
         w.lines(crate::runtime::LOGS);
@@ -2271,22 +2279,6 @@ fn uses_defer(p: &Program, body: &Block) -> bool {
     blocks
         .iter()
         .any(|b| b.stmts.iter().any(|s| matches!(s, TStmt::Defer { .. })))
-}
-
-/// Whether a side's code says `every` anywhere, in its top level or a
-/// function it declares.
-fn uses_every(p: &Program, body: &Block) -> bool {
-    let mut blocks = crate::effects::blocks_within(p, body);
-    for s in &body.stmts {
-        if let TStmt::Fn { f, .. } = s {
-            blocks.extend(crate::effects::blocks_within(p, &p.fns[*f as usize].body));
-        }
-    }
-    blocks.iter().any(|b| {
-        b.stmts
-            .iter()
-            .any(|s| matches!(s, TStmt::After { every: true, .. }))
-    })
 }
 
 /// Whether a block writes a list's place, `list[i] = v`.
@@ -4803,7 +4795,7 @@ impl Writer<'_> {
             self.analysis = Some(crate::effects::Analysis::new(self.p));
         }
         let d = self.analysis.as_ref().unwrap().block(self.p, &func.body);
-        if d.roblox || d.yields || d.all || !d.calls.is_empty() {
+        if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
             return false;
         }
         plain_luau(&self.text[self.fn_text..])
@@ -6876,42 +6868,6 @@ impl Writer<'_> {
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
             }
-            // A thread that keeps the schedule (`runtime::EVERY`), each turn
-            // through `rivet_thread`, as an `on` block's run is; tied to its
-            // owner as a `spawn` block's thread is, before it starts.
-            TStmt::After {
-                delay,
-                until,
-                body,
-                every: true,
-                ..
-            } => {
-                let mut vs =
-                    self.values(&std::iter::once(*delay).chain(*until).collect::<Vec<_>>());
-                let owner = until.map(|u| (vs.pop().unwrap(), self.tie(u)));
-                let d = vs.pop().unwrap();
-                let started = self.started("`every`");
-                let native = self.native_head(body, false);
-                self.name_thread("`every`");
-                let turn = format!(
-                    "rivet_every({}, rivet_thread({started}, {native}function()",
-                    d.text
-                );
-                match &owner {
-                    Some((_, tie)) => {
-                        self.line(&format!("task.spawn({tie}(coroutine.create({turn}"))
-                    }
-                    None => self.line(&format!("task.spawn({turn}")),
-                }
-                self.indent += 1;
-                self.fn_block(body, &Tail::Discard);
-                self.indent -= 1;
-                let timed = if self.can_wait(body) { "" } else { ", true" };
-                match owner {
-                    Some((o, _)) => self.line(&format!("end{timed}))), {}))", o.text)),
-                    None => self.line(&format!("end{timed})))")),
-                }
-            }
             TStmt::After {
                 delay, until, body, ..
             } => {
@@ -7219,7 +7175,7 @@ impl Writer<'_> {
             self.analysis = Some(crate::effects::Analysis::new(p));
         }
         let d = self.analysis.as_ref().unwrap().block(p, body);
-        if d.roblox || d.yields || d.all || !d.calls.is_empty() {
+        if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
             return Vec::new();
         }
         let mut fits = true;
@@ -7858,12 +7814,32 @@ impl Writer<'_> {
         found
     }
 
-    /// `local function name(...) ... end`, for the function value `e`.
+    /// `local function name(...) ... end`, for the function value `e`; a
+    /// block given after a call goes through `rivet_thread`, as an `on`
+    /// block does, named for the function it is given to.
     fn local_function(&mut self, name: &str, e: TExprId) {
         let x = self.p.expr(e);
         let TExprKind::Closure { params, body } = &x.kind else {
             unreachable!("a function value")
         };
+        if matches!(self.p.types.get(x.ty), Ty::Block(_)) {
+            let word = self.p.blocks.get(&e).map_or("block", String::as_str);
+            let word = format!("`{word}`");
+            let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
+            let started = self.started(&word);
+            let native = self.native_head(body, false);
+            let close = self.thread_close(body);
+            self.name_thread(&word);
+            self.line(&format!(
+                "local {name} = rivet_thread({started}, {native}function({})",
+                ps.join(", ")
+            ));
+            self.indent += 1;
+            self.fn_block(body, &Tail::Discard);
+            self.indent -= 1;
+            self.line(&close[..close.len() - 1]);
+            return;
+        }
         let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
         let native = if has_loop(self.p, body) {
             "@native "
@@ -7893,7 +7869,11 @@ impl Writer<'_> {
         };
         let x = self.p.expr(value);
         match &x.kind {
-            TExprKind::Closure { .. } if declare.is_some() => self.local_function(name, value),
+            TExprKind::Closure { .. }
+                if declare.is_some() && !matches!(self.p.types.get(x.ty), Ty::Block(_)) =>
+            {
+                self.local_function(name, value)
+            }
             TExprKind::NewInstance(class, props) => self.new_instance(&lhs, name, class, props),
             TExprKind::TryCall(c) => {
                 let c = *c;
@@ -10594,6 +10574,15 @@ impl Writer<'_> {
                 let vs = self.values(&all);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 Val::atom(format!("rivet_fire({})", args.join(", ")))
+            }
+            // A block, run to its end: a stop in it is shown, and ends it
+            // alone (`runtime::RUN`).
+            TExprKind::Call(f, args) if matches!(self.p.types.get(self.p.expr(*f).ty), Ty::Block(_)) => {
+                let mut all = vec![*f];
+                all.extend(args);
+                let vs = self.values(&all);
+                let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(format!("rivet_run({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
                 let slots = match self.p.expr(*f).kind {

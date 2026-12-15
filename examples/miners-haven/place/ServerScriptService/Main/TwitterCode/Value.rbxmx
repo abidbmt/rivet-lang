@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="Color3Value" referent="RBX0">
+    <Properties>
+      <string name="Name">Value</string>
+      <string name="Tags"></string>
+      <Color3 name="Value"><R>0.3529412</R><G>0.5803922</G><B>1</B></Color3>
+    </Properties>
+  </Item>
+</roblox>

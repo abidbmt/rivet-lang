@@ -1,0 +1,72 @@
+<roblox version="4">
+  <Item class="ForceField" referent="RBX0">
+    <Properties>
+      <string name="Name">Upgrades</string>
+      <string name="Tags"></string>
+      <bool name="Visible">true</bool>
+    </Properties>
+    <Item class="IntValue" referent="RBX1">
+      <Properties>
+        <string name="Name">1</string>
+        <string name="Tags"></string>
+        <int64 name="Value">0</int64>
+      </Properties>
+    </Item>
+    <Item class="IntValue" referent="RBX2">
+      <Properties>
+        <string name="Name">2</string>
+        <string name="Tags"></string>
+        <int64 name="Value">5000</int64>
+      </Properties>
+    </Item>
+    <Item class="IntValue" referent="RBX3">
+      <Properties>
+        <string name="Name">3</string>
+        <string name="Tags"></string>
+        <int64 name="Value">39000</int64>
+      </Properties>
+    </Item>
+    <Item class="IntValue" referent="RBX4">
+      <Properties>
+        <string name="Name">4</string>
+        <string name="Tags"></string>
+        <int64 name="Value">940000</int64>
+      </Properties>
+    </Item>
+    <Item class="IntValue" referent="RBX5">
+      <Properties>
+        <string name="Name">5</string>
+        <string name="Tags"></string>
+        <int64 name="Value">74000000</int64>
+      </Properties>
+    </Item>
+    <Item class="NumberValue" referent="RBX6">
+      <Properties>
+        <string name="Name">7</string>
+        <string name="Tags"></string>
+        <double name="Value">364000000000000</double>
+      </Properties>
+    </Item>
+    <Item class="NumberValue" referent="RBX7">
+      <Properties>
+        <string name="Name">8</string>
+        <string name="Tags"></string>
+        <double name="Value">7630000000000000000</double>
+      </Properties>
+    </Item>
+    <Item class="NumberValue" referent="RBX8">
+      <Properties>
+        <string name="Name">6</string>
+        <string name="Tags"></string>
+        <double name="Value">12000000000</double>
+      </Properties>
+    </Item>
+    <Item class="NumberValue" referent="RBX9">
+      <Properties>
+        <string name="Name">9</string>
+        <string name="Tags"></string>
+        <double name="Value">28500000000000000000000</double>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

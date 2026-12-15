@@ -12,6 +12,7 @@
 pub mod connections;
 pub mod infer;
 pub mod luau;
+pub mod place;
 pub mod remotes;
 pub mod write;
 
@@ -37,77 +38,96 @@ pub struct Converted {
     /// Rivet's warnings on the Rivet written, each naming a form of
     /// Rivet's the code could be rewritten in, by hand: `file:line: why`.
     pub warnings: Vec<String>,
-    /// Each instance the game keeps of its place that isn't a script: its
-    /// file under `place/` and the file's bytes. A model file as the game
-    /// has it (`.rbxm`), or as Roblox's text format (`.rbxmx`) for one written
-    /// as JSON; a service's settings as `place/Workspace.rbxmx`; a script
-    /// with properties of its own (`Disabled`) as a model holding it.
-    pub models: Vec<(String, Vec<u8>)>,
+    /// The rest of the place, as the files the game keeps:
+    /// `place/Workspace/Map.rbxmx` and its bytes. From a place file, every
+    /// child of a service; from a Rojo game, each model as the game has it
+    /// (`.rbxm`), or as Roblox's text format (`.rbxmx`) for one written as
+    /// JSON, a service's settings as `place/Workspace.rbxmx`, a script with
+    /// properties of its own (`Disabled`) as a model holding it, and each
+    /// empty folder.
+    pub world: Vec<(String, Vec<u8>)>,
 }
 
-/// The game in `dir`, written in Rivet. `keep` names files to keep as Luau
+/// The game in `dir`, a folder laid out for Rojo or a place file, written in
+/// Rivet. `keep` names files to keep as Luau
 /// by their path in the place (`ServerScriptService/Modules/Shop`); `check`
 /// checks the Rivet in `scratch`, a folder of its own, keeping each file
 /// the checker refuses.
 pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted, String> {
-    let package = tree::game(dir, "game")?;
-    // Given a project file, its files are named from its folder.
-    let dir = if dir.is_file() {
-        dir.parent().unwrap_or(Path::new("."))
-    } else {
-        dir
-    };
-    let mut left: Vec<String> = package
-        .left
-        .iter()
-        .filter(|l| !l.contains("in default.project.json"))
-        .cloned()
-        .collect();
-    let mut units = Vec::new();
-    // Each unit's first expression id: its ids run up to the next unit's.
-    let mut first_id = Vec::new();
-    let mut next = 0;
-    let mut items = Vec::new();
-    collect(&package.top, &mut Vec::new(), &mut items, &mut left);
-    let mut models = Vec::new();
-    keep_models(&package.top, &mut Vec::new(), &mut models, &mut left)?;
+    // Each script: its path in the place, its kind, its source and the file
+    // it was read from, as the notes name it.
+    let mut found: Vec<(Vec<String>, UnitKind, String, String)> = Vec::new();
+    let mut world = Vec::new();
+    let mut left: Vec<String>;
     // A script with properties of its own goes as a model, Luau and all
     // (`keep_models`): it is kept, and not written again as a `.luau`.
-    let as_model: Vec<bool> = items
-        .iter()
-        .map(|(_, item)| !item.props.is_empty())
-        .collect();
-    // A script with children is kept as `name/init.luau` beside them.
-    let parent: Vec<bool> = items
-        .iter()
-        .map(|(_, item)| !item.children.is_empty())
-        .collect();
-    for (path, item) in items {
-        let kind = match item.kind {
-            Kind::Script => UnitKind::Server,
-            Kind::Local => UnitKind::Client,
-            _ => UnitKind::Module,
+    let mut as_model: Vec<bool> = Vec::new();
+    let mut rojo = None;
+    if place::is_place(dir) {
+        let read = place::read(dir)?;
+        left = read.left;
+        world = read.world;
+        for s in read.scripts {
+            let ext = match s.kind {
+                UnitKind::Server => ".server.lua",
+                UnitKind::Client => ".client.lua",
+                UnitKind::Module => ".lua",
+            };
+            let file = format!("{}{ext}", s.path.join("/"));
+            found.push((s.path, s.kind, s.source, file));
+        }
+    } else {
+        let package = tree::game(dir, "game")?;
+        // Given a project file, its files are named from its folder.
+        let dir = if dir.is_file() {
+            dir.parent().unwrap_or(Path::new("."))
+        } else {
+            dir
         };
-        first_id.push(next);
-        let chunk = luau::parse_with(&item.source, &mut next).map_err(|e| {
-            format!(
-                "{}: {e}",
-                item.file
-                    .as_ref()
-                    .map_or(path.join("/"), |f| f.display().to_string())
-            )
-        })?;
-        units.push(Unit {
-            path,
-            kind,
-            chunk,
-            file: item.file.as_ref().map_or(String::new(), |f| {
+        left = package
+            .left
+            .iter()
+            .filter(|l| !l.contains("in default.project.json"))
+            .cloned()
+            .collect();
+        let mut items = Vec::new();
+        collect(&package.top, &mut Vec::new(), &mut items, &mut left);
+        keep_models(&package.top, &mut Vec::new(), &mut world, &mut left)?;
+        for (path, item) in items {
+            as_model.push(!item.props.is_empty());
+            let kind = match item.kind {
+                Kind::Script => UnitKind::Server,
+                Kind::Local => UnitKind::Client,
+                _ => UnitKind::Module,
+            };
+            let file = item.file.as_ref().map_or(path.join("/"), |f| {
                 f.strip_prefix(dir)
                     .unwrap_or(f)
                     .to_string_lossy()
                     .replace('\\', "/")
-            }),
+            });
+            found.push((path, kind, item.source.clone(), file));
+        }
+        rojo = Some(package);
+    }
+    as_model.resize(found.len(), false);
+    let mut units = Vec::new();
+    let mut sources = Vec::new();
+    let mut next = 0;
+    // The ids each unit's expressions were given, first to last, so a
+    // `require` is known by the unit it is in.
+    let mut ids = Vec::new();
+    for (path, kind, source, file) in found {
+        let first = next;
+        let chunk = luau::parse_with(&source, &mut next).map_err(|e| format!("{file}: {e}"))?;
+        ids.push(first..next);
+        units.push(Unit {
+            path,
+            kind,
+            chunk,
+            file,
         });
+        sources.push(source);
     }
     if units.is_empty() {
         return Err(format!("{}: no Luau scripts or modules", dir.display()));
@@ -124,42 +144,43 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             kept.insert(i);
             why[i] = Some("a script with properties of its own, kept as a model".into());
         }
-    }
-    // Who requires whom: a module that Luau kept as Luau requires stays
-    // Luau too, where that Luau finds it.
-    let unit_of = |id: u32| first_id.partition_point(|&f| f <= id) - 1;
-    let mut required_by: Vec<Vec<usize>> = vec![Vec::new(); units.len()];
-    for (&call, &u) in &types.requires {
-        let by = unit_of(call);
-        if by != u && !required_by[by].contains(&u) {
-            required_by[by].push(u);
-        }
-    }
-    // A module no file requires by its path is found some other way, as a
-    // folder's children each required in a loop: it stays Luau, where that
-    // finds it, since a Rivet file is no module there.
-    for (i, u) in units.iter().enumerate() {
+        // A module no file requires by its path is found some other way,
+        // as a folder's children each required in a loop: it stays Luau,
+        // where that finds it, since a Rivet file is no module there.
         if u.kind == UnitKind::Module
             && !kept.contains(&i)
             && !types.requires.values().any(|&r| r == i)
         {
             kept.insert(i);
-            why[i] =
-                Some("no file requires it by its path, so it stays where Luau finds it".into());
+            why[i] = Some("no file requires it by its path, so it stays where Luau finds it".into());
         }
     }
+    // Each module a unit requires: one kept as Luau still requires it by
+    // its path in the place, so it stays Luau too.
+    let mut required: Vec<(usize, usize)> = types
+        .requires
+        .iter()
+        .filter_map(|(id, &m)| {
+            let by = ids.iter().position(|r| r.contains(id))?;
+            Some((by, m))
+        })
+        .collect();
+    required.sort();
     let _ = std::fs::remove_dir_all(scratch);
     loop {
-        let mut todo: Vec<usize> = kept.iter().copied().collect();
-        while let Some(k) = todo.pop() {
-            for &u in &required_by[k] {
-                if kept.insert(u) {
-                    why[u] = Some(format!(
-                        "required by {}, kept as Luau",
-                        units[k].path.join("/")
+        loop {
+            let mut more = false;
+            for &(by, m) in &required {
+                if kept.contains(&by) && kept.insert(m) {
+                    why[m] = Some(format!(
+                        "required by {}, which stays Luau",
+                        units[by].path.join("/")
                     ));
-                    todo.push(u);
+                    more = true;
                 }
+            }
+            if !more {
+                break;
             }
         }
         let game = write::Game::new(&units, &types, kept.clone());
@@ -260,6 +281,20 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         }
         let mut kept_units: Vec<usize> = kept.iter().copied().filter(|&i| !as_model[i]).collect();
         kept_units.sort();
+        // A script that holds others kept as Luau, or a world file, is its
+        // folder's `init`, as Rojo writes it.
+        let holds = |path: &[String]| {
+            let inside = |p: &[String]| p.len() > path.len() && p.starts_with(path);
+            kept_units.iter().any(|&j| inside(&units[j].path))
+                || world.iter().any(|(f, _)| {
+                    let p: Vec<String> = f
+                        .trim_start_matches("place/")
+                        .split('/')
+                        .map(str::to_string)
+                        .collect();
+                    inside(&p)
+                })
+        };
         let kept_files: Vec<(String, String, String)> = kept_units
             .iter()
             .map(|&i| {
@@ -269,17 +304,12 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                     UnitKind::Client => ".client.luau",
                     UnitKind::Module => ".luau",
                 };
-                let source = std::fs::read_to_string(dir.join(&u.file)).unwrap_or_default();
-                let at = u.path.join("/");
-                (
-                    if parent[i] {
-                        format!("place/{at}/init{ext}")
-                    } else {
-                        format!("place/{at}{ext}")
-                    },
-                    source,
-                    why[i].clone().unwrap_or_default(),
-                )
+                let file = if holds(&u.path) {
+                    format!("place/{}/init{ext}", u.path.join("/"))
+                } else {
+                    format!("place/{}{ext}", u.path.join("/"))
+                };
+                (file, sources[i].clone(), why[i].clone().unwrap_or_default())
             })
             .collect();
         let warnings = warned
@@ -293,20 +323,21 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                 }
             })
             .collect();
-        let mut models = models;
-        let taken: Vec<String> = kept_files
-            .iter()
-            .map(|(p, _, _)| p.clone())
-            .chain(models.iter().map(|(p, _)| p.clone()))
-            .collect();
-        bare_folders(&package.top, &mut Vec::new(), &taken, &mut models);
+        if let Some(package) = &rojo {
+            let taken: Vec<String> = kept_files
+                .iter()
+                .map(|(p, _, _)| p.clone())
+                .chain(world.iter().map(|(p, _)| p.clone()))
+                .collect();
+            bare_folders(&package.top, &mut Vec::new(), &taken, &mut world);
+        }
         return Ok(Converted {
             files: files.into_iter().map(|(_, n, t)| (n, t)).collect(),
             kept: kept_files,
             notes,
             left,
             warnings,
-            models,
+            world,
         });
     }
 }
@@ -324,6 +355,12 @@ pub fn report(c: &Converted) -> String {
     }
     for (name, _, why) in &c.kept {
         out += &format!("kept {name} as Luau: {why}\n");
+    }
+    for (name, bytes) in &c.world {
+        out += &format!(
+            "kept {name}, {} KB of the place\n",
+            bytes.len().div_ceil(1024)
+        );
     }
     for l in &c.left {
         out += &format!("left {l}\n");

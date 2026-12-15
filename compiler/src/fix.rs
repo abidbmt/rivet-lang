@@ -142,7 +142,7 @@ fn load(unit: &Unit) -> Result<SourceFile, String> {
             let name = path
                 .file_name()
                 .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
-            Ok(SourceFile::new(name, text))
+            Ok(SourceFile::alone(name, text))
         }
     }
 }
@@ -151,7 +151,9 @@ fn load(unit: &Unit) -> Result<SourceFile, String> {
 /// may write it: never a package's or the framework's.
 fn path_of(unit: &Unit, file: &SourceFile, part: usize) -> Option<PathBuf> {
     match unit {
-        Unit::Alone(path) => Some(path.clone()),
+        Unit::Alone(path) => {
+            (!crate::framework::owns(&file.parts[part].name)).then(|| path.clone())
+        }
         Unit::Game { root, only, .. } => {
             let name = &file.parts[part].name;
             if crate::source::package_of(name).is_some() || crate::framework::owns(name) {

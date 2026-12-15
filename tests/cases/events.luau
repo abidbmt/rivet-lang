@@ -5,7 +5,7 @@
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 545 5 547 7 548 8 549 9 552 12 553 13 556 16 557 17 558 18 559 19 563 23 565 25 566 26 568 28 569 29 573 33 574 34 575 35 578 38 579 39 580 40 581 41 583 43 584 44 585 45 586 46 587 47 590 50 591 51 592 52 594 57 595 58 596 59 599 62 602 65 603 66 606 69 607 70 608 71 609 81 611 83 612 84 615 87 616 88 617 89 618 90 621 93 622 0", {"events.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 558 5 560 7 561 8 562 9 565 12 566 13 569 16 570 17 571 18 572 19 576 23 578 25 579 26 581 28 582 29 586 33 587 34 588 35 591 38 592 39 593 40 594 41 596 43 597 44 598 45 599 46 600 47 603 50 604 51 605 52 607 57 608 58 609 59 612 62 615 65 616 66 619 69 620 70 621 71 622 81 624 83 625 84 628 87 629 88 630 89 631 90 634 93 635 0", {"events.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

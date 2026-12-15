@@ -782,6 +782,11 @@ impl Parser {
         } else {
             None
         };
+        let until = if self.eat(&Tok::Until) {
+            Some(self.name("a name for what it lasts until: `until life`")?)
+        } else {
+            None
+        };
         let body = if self.at(&Tok::LBrace) {
             Some(self.block()?)
         } else {
@@ -792,6 +797,7 @@ impl Parser {
             generics,
             params,
             ret,
+            until,
             body,
         })
     }
@@ -956,6 +962,38 @@ impl Parser {
                     StmtKind::Expr(e)
                 }
             }
+            // `await twice() |n| { }`: a call given a block, which waits.
+            Tok::Await if starts_postfix(self.peek2()) => {
+                self.bump();
+                let call = self.postfix()?;
+                if matches!(self.peek(), Tok::LBrace | Tok::Pipe | Tok::Until) {
+                    let callee = self
+                        .tree
+                        .add(ExprKind::Prefix(PrefixOp::Await, call), self.from(start));
+                    let until = self.until()?;
+                    if let Some(u) = &until
+                        && !matches!(self.peek(), Tok::LBrace | Tok::Pipe)
+                    {
+                        let span = self.from(start);
+                        return Ok(self.tree.add_stmt(StmtKind::Lasts(callee, u.clone()), span));
+                    }
+                    let (params, block) = self.passed()?;
+                    StmtKind::Passed {
+                        callee,
+                        until,
+                        params,
+                        block,
+                    }
+                } else {
+                    // `await a ^ 2` waits for `a ^ 2`, as anywhere else.
+                    let (inner, _) = self.climb(call, L_POSTFIX, L_UNARY)?;
+                    let awaited = self
+                        .tree
+                        .add(ExprKind::Prefix(PrefixOp::Await, inner), self.from(start));
+                    let (e, _) = self.climb(awaited, L_UNARY, L_COALESCE)?;
+                    StmtKind::Expr(e)
+                }
+            }
             t if starts_expr(t) => StmtKind::Expr(self.expr()?),
             _ => return Err(self.expected("a statement")),
         };
@@ -1038,6 +1076,17 @@ impl Parser {
     fn type_atom(&mut self) -> R<TypeId> {
         let start = self.span();
         let kind = match self.peek() {
+            // `block(Player, Lifetime)`.
+            Tok::Name(_) if *self.peek2() == Tok::LParen => {
+                let name = self.name("a type")?;
+                self.bump();
+                let mut params = Vec::new();
+                if !self.at(&Tok::RParen) {
+                    params = self.types()?;
+                }
+                self.expect(&Tok::RParen, "`)` or `,`")?;
+                TypeKind::Call(name, params)
+            }
             Tok::Name(_) => {
                 let mut path = vec![self.name("a type")?];
                 while self.eat(&Tok::Dot) {

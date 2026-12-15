@@ -348,6 +348,49 @@ impl Dom {
         }
     }
 
+    /// Takes several instances, and everything in each, out of the tree at
+    /// once, as `remove` does one: a single pass over the properties, where
+    /// `remove` makes one for each.
+    pub fn remove_all(&mut self, these: &[usize]) {
+        let mut gone = std::collections::HashSet::new();
+        for &i in these {
+            if gone.contains(&i) {
+                continue;
+            }
+            match self.instances[i].parent.take() {
+                Some(p) => self.instances[p].children.retain(|&c| c != i),
+                None => self.roots.retain(|&r| r != i),
+            }
+            let mut stack = vec![i];
+            while let Some(at) = stack.pop() {
+                gone.insert(at);
+                stack.extend(self.instances[at].children.iter().copied());
+            }
+        }
+        for inst in self.instances.iter_mut() {
+            for (_, v) in inst.props.iter_mut() {
+                match v {
+                    Value::Ref(Some(r)) if gone.contains(r) => *v = Value::Ref(None),
+                    Value::Content(Content::Object(Some(r))) if gone.contains(r) => {
+                        *v = Value::Content(Content::Object(None))
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Moves an instance, and everything in it, under `parent`, after its
+    /// new siblings.
+    pub fn move_to(&mut self, i: usize, parent: usize) {
+        match self.instances[i].parent.take() {
+            Some(p) => self.instances[p].children.retain(|&c| c != i),
+            None => self.roots.retain(|&r| r != i),
+        }
+        self.instances[i].parent = Some(parent);
+        self.instances[parent].children.push(i);
+    }
+
     /// The first child of `parent` (or root) with this name.
     pub fn child(&self, parent: Option<usize>, name: &str) -> Option<usize> {
         let list = match parent {
