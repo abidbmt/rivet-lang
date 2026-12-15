@@ -1,19 +1,19 @@
-label-errors.rivet:6:19: error: no loop named `row` around this `break`
+label-errors.rivet:6:19: error[flow]: no loop named `row` around this `break`
   6 |             break row
     |                   ^^^
    help: did you mean `rows`?
-label-errors.rivet:12:5: error: a loop around this one is named `rows` already
+label-errors.rivet:12:5: error[flow]: a loop around this one is named `rows` already
   12 |     rows: for cell in row {
      |     ^^^^
     help: give this loop a name of its own
-label-errors.rivet:18:5: error: `break` needs a loop around it
+label-errors.rivet:18:5: error[flow]: `break` needs a loop around it
   18 |     break outer
      |     ^^^^^^^^^^^
-label-errors.rivet:24:19: error: `outer` is a loop outside this function, and a `break` stays in its own function
+label-errors.rivet:24:19: error[flow]: `outer` is a loop outside this function, and a `break` stays in its own function
   24 |             break outer
      |                   ^^^^^
     help: give back what the loop needs to know, and leave it there
-label-errors.rivet:32:11: error: no loop named `rows` around this `break`
+label-errors.rivet:32:11: error[flow]: no loop named `rows` around this `break`
   32 |     break rows
      |           ^^^^
     help: name the loop it leaves: `rows: for ...`
