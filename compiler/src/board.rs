@@ -33,7 +33,20 @@ pub fn class_of(tree: &Tree, ty: Option<TypeId>) -> Option<&'static str> {
         "number" => Some("NumberValue"),
         "string" => Some("StringValue"),
         "bool" => Some("BoolValue"),
-        _ => None,
+        // A type of its own, `type Tickets: int`, shows as its base does.
+        name => tree.top.iter().find_map(|&id| match &tree.stmt(id).kind {
+            StmtKind::Decl {
+                decl:
+                    DeclKind::TypeAlias {
+                        name: n,
+                        ty,
+                        distinct: true,
+                        ..
+                    },
+                ..
+            } if n.text == name => class_of(tree, Some(*ty)),
+            _ => None,
+        }),
     }
 }
 

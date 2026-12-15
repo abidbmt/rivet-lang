@@ -53,6 +53,10 @@ pub struct SourceFile {
     /// `rbxasset://rivet/<game>/<path>`, which `rivet dev` copies there; in
     /// any other build it is empty.
     pub in_studio: Option<String>,
+    /// The data stores the game's saves.lock names, each with the saved
+    /// struct that kept its saves there (`crate::saves`); `None` for a file
+    /// alone, or a game with no lock.
+    pub saves: Option<Vec<(String, String)>>,
     /// Those packages and the Luau modules of the place the files use
     /// (`api`), worked out once.
     api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
@@ -139,6 +143,7 @@ impl SourceFile {
             products: std::collections::HashMap::new(),
             assets: std::collections::HashMap::new(),
             in_studio: None,
+            saves: None,
             api: std::sync::OnceLock::new(),
         }
     }

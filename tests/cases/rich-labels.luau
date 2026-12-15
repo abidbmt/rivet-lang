@@ -2,10 +2,14 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from rich-labels.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local rivet_rich
 
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end
 
 local function rivet_hex(colour: Color3): string
@@ -25,6 +29,7 @@ do
 	do
 		local _1 = Instance.new("TextLabel")
 		_1.Name = "Given"
+		_1.AutoLocalize = false
 		_1.RichText = true
 		_1.Text = shout("Ana")
 		_1.Parent = gui
@@ -50,6 +55,7 @@ gui.Parent = workspace
 local label = Instance.new("TextLabel")
 label.Parent = gui
 label.RichText = true
+label.AutoLocalize = false
 label.Text = shout("Dee")
 local plain = gui:FindFirstChild("Plain")
 
@@ -59,6 +65,7 @@ end
 
 if plain ~= nil then
 	plain.RichText = true
+	plain.AutoLocalize = false
 	plain.Text = shout("Eve")
 end
 

@@ -29,6 +29,8 @@ struct World {
     products: Vec<(u64, String, String, u64, bool)>,
     /// The body of each asset uploaded.
     uploads: Vec<String>,
+    /// The server's log, when not the stops `rivet errors` reads.
+    server_log: Option<String>,
 }
 
 /// The text parts of a multipart body, by name.
@@ -157,6 +159,9 @@ fn answer(
         )),
         ("GET", p) if p.starts_with(&format!("{servers}?")) => {
             json("{\"gameServers\":[{\"jobId\":\"job-1\"}]}".into())
+        }
+        ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) && w.server_log.is_some() => {
+            json(w.server_log.clone().unwrap())
         }
         ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) => json(
             r#"{"gameServerLogs":[
@@ -349,6 +354,65 @@ fn publish_then_read_errors() {
            2 times on the server, last at 2026-12-14T15:40:03Z\n  \
            stack:\n    \
              rules.rivet:2\n\
+         \n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn logs_grouped_by_template() {
+    // The game whose remote warns with values and stops on 0.
+    let dir = std::env::temp_dir().join(format!("rivet-logs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        root().join("tests/roblox/stops/main.rivet"),
+        dir.join("main.rivet"),
+    )
+    .unwrap();
+    let d = dir.to_str().unwrap();
+    // Two lines of one template, with their values; a print of another
+    // that Roblox wrote once and skipped twice as repeats; a plain line twice;
+    // a stop, which is `rivet errors`'s; and a line over the rate limit.
+    let log = r#"{"gameServerLogs":[
+      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":2,"message":"Ana shares with 0 players","messageTemplate":"{player.Name} shares with {players} players","context":"{\"player.Name\":\"Ana\",\"players\":0}","skippedCount":0,"rateLimitedCount":0},
+      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":2,"message":"{stop}\n{more}","messageTemplate":"{stop}\n{more}","context":"{\"stop\":\"main.rivet:11: an int // by 0\",\"more\":\"  in the remote `share`\"}"},
+      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":3,"message":"main.rivet:11: an int // by 0","stackTrace":""},
+      {"messageTimestampMs":"2026-12-15T10:00:03Z","severity":2,"message":"Bo shares with 1 players","messageTemplate":"{player.Name} shares with {players} players","context":"{\"player.Name\":\"Bo\",\"players\":1}","skippedCount":0,"rateLimitedCount":0},
+      {"messageTimestampMs":"2026-12-15T10:00:03Z","severity":0,"message":"10","skippedCount":2,"rateLimitedCount":0},
+      {"messageTimestampMs":"2026-12-15T10:00:04Z","severity":2,"message":"slow: the remote `share` ran 5.1 ms in one go (a frame has 16.7 ms)","messageTemplate":"slow: the remote `share` ran {ms} ms in one go (a frame has 16.7 ms)","context":"{\"ms\":\"5.1\"}","skippedCount":0,"rateLimitedCount":3}
+    ]}"#;
+    let world = Arc::new(Mutex::new(World {
+        place: rivet::project::baseplate().write().unwrap(),
+        server_log: Some(log.to_string()),
+        ..World::default()
+    }));
+    let base = stand_in(world.clone());
+
+    let (ok, out) = rivet(&base, &["logs", d]);
+    assert!(!ok && out.contains("nothing was published"), "{out}");
+    let (ok, out) = rivet(&base, &["publish", d, "77"]);
+    assert!(ok, "{out}");
+    // What `rivet logs` reads the template's Rivet line from.
+    assert!(dir.join("build/published/77-7/main.luau").exists());
+
+    let (ok, out) = rivet(&base, &["logs", d]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "place 77, version 7: 6 lines on 1 server, 1 play session, and 2 stops (`rivet errors`)\n\
+         Roblox dropped 3 more lines over its rate limit\n\
+         \n\
+         print    3  10\n            \
+                     on the server, last at 2026-12-15T10:00:03Z, 2 skipped by Roblox as repeats\n\
+         \n\
+         warning  2  {player.Name} shares with {players} players\n            \
+                     main.rivet:9, on the server, last at 2026-12-15T10:00:03Z\n            \
+                     player.Name = \"Bo\", players = 1\n\
+         \n\
+         warning  1  slow: the remote `share` ran {ms} ms in one go (a frame has 16.7 ms)\n            \
+                     on the server, last at 2026-12-15T10:00:04Z\n            \
+                     ms = \"5.1\"\n\
          \n"
     );
     let _ = std::fs::remove_dir_all(&dir);

@@ -6,7 +6,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2544 334 2556 3 2557 4 2558 5 2559 4 2560 6 2561 4 2562 7 2563 4 2564 8 2565 4 2566 9 2567 4 2568 10 2569 4 2570 11 2571 4 2572 12 2573 4 2574 13 2575 4 2576 14 2577 4 2578 15 2579 4 2580 3 2582 20 2583 21 2584 22 2585 23 2586 24 2588 26 2589 27 2590 28 2593 31 2594 28 2596 36 2597 37 2598 38 2601 41 2602 42 2604 43 2605 44 2606 43 2608 49 2609 50 2610 51 2613 54 2616 55 2617 56 2619 58 2620 59 2623 62 2624 63 2625 64 2626 65 2628 67 2629 68 2632 71 2633 72 2634 71 2636 77 2637 78 2638 79 2641 82 2642 79 2644 86 2645 87 2646 89 2649 90 2650 89 2651 92 2654 93 2655 92 2656 94 2657 92 2658 95 2659 92 2660 96 2661 92 2662 89 2664 100 2665 89 2667 104 2668 105 2671 106 2674 109 2675 110 2678 113 2679 110 2681 117 2682 118 2684 120 2685 121 2688 124 2690 126 2691 127 2693 129 2694 130 2698 134 2701 135 2704 138 2705 135 2707 144 2708 152 2709 144 2712 156 2713 157 2714 156 2715 158 2716 156 2717 159 2718 156 2719 160 2720 156 2721 161 2722 156 2723 144 2726 167 2727 168 2728 167 2729 169 2730 167 2731 170 2732 167 2733 144 2736 176 2737 177 2738 176 2739 178 2740 176 2741 144 2744 184 2745 185 2746 184 2747 186 2748 184 2749 187 2750 184 2751 188 2752 184 2753 189 2754 184 2755 144 2758 195 2759 196 2760 195 2761 197 2762 195 2763 198 2764 195 2765 199 2766 195 2767 200 2768 195 2769 144 2772 206 2773 144 2775 214 2777 218 2778 219 2780 221 2781 222 2800 223 2802 225 2803 226 2806 229 2809 232 2810 229 2812 240 2813 241 2818 240 2820 245 2821 246 2823 248 2824 249 2827 252 2830 249 2832 256 2833 257 2834 256 2836 261 2837 262 2840 261 2842 266 2843 267 2846 266 2848 271 2849 272 2851 274 2852 275 2855 278 2856 275 2858 282 2859 283 2878 284 2879 283 2881 309 2882 310 2883 311 2884 312 2885 313 2886 314 2887 315 2888 316 2889 317 2891 319 2892 320 2893 321 2894 320 2895 322 2896 320 2897 323 2898 320 2899 324 2900 320 2901 325 2902 320 2903 319 2905 334 2915 335 2928 351 2930 352 2933 355 2934 356 2935 355 2937 359 2938 360 2941 362 2942 363 2947 368 2948 369 2949 370 2955 371 2961 375 2962 376 2993 377 3000 379 3001 380 3005 383 3009 423 3010 424 3011 425 3013 428 3014 429 3015 430 3016 431 3017 432 3018 433 3019 434 3020 435 3021 436 3022 437 3023 438 3024 429 3025 428 3027 443 3028 444 3029 445 3030 446 3031 447 3032 448 3033 449 3034 450 3036 452 3037 453 3041 454 3044 455 3045 456 3046 457 3047 458 3048 459 3049 460 3050 454 3054 453 3057 444 3060 467 3061 468 3067 469 3068 471 3072 472 3074 473 3075 474 3076 475 3077 476 3078 477 3079 478 3080 472 3083 481 3085 482 3086 483 3087 484 3088 485 3089 486 3090 487 3091 488 3092 481 3095 491 3097 492 3098 493 3099 494 3100 495 3101 496 3102 497 3103 491 3106 500 3108 501 3109 502 3110 503 3111 504 3112 505 3113 506 3114 500 3117 509 3119 510 3120 511 3121 512 3122 513 3123 514 3124 515 3125 509 3129 471 3130 519 3131 520 3132 521 3133 522 3134 523 3135 524 3138 527 3140 529 3141 530 3142 532 3143 533 3144 534 3145 535 3146 536 3147 537 3148 538 3149 539 3150 540 3151 541 3152 532 3153 530 3155 546 3156 547 3157 548 3160 551 3161 552 3162 553 3166 557 3167 558 3168 559 3174 560 3175 562 3178 563 3179 564 3182 567 3184 568 3185 569 3189 574 3190 575 3193 576 3194 577 3197 580 3199 582 3200 583 3201 584 3203 585 3207 587 3208 588 3212 592 3214 593 3217 596 3218 597 3219 599 3222 600 3223 601 3226 604 3229 605 3231 606 3234 609 3235 610 3236 612 3239 613 3240 614 3243 617 3246 618 3249 619 3252 622 3253 623 3254 622 3256 627 3257 628 3263 630 3264 631 3265 632 3270 633 3274 637 3275 638 3276 639 3277 640 3281 644 3282 645 3283 646 3284 647 3289 652 3290 653 3296 654 3299 871 3300 0", {"rivet/text.rivet", 0, "rivet/random.rivet", 114, "rules.rivet", 139, "look.rivet", 306, "flock.rivet", 327, "rivet/note.rivet", 384, "meadow.rivet", 398, "screen.rivet", 726, "main.rivet", 868}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 2680 1079 2691 0 2693 68 2694 69 2696 71 2697 72 2700 75 2701 76 2704 79 2705 80 2708 83 2709 84 2712 87 2713 88 2716 91 2717 92 2720 95 2721 96 2724 99 2726 101 2727 102 2728 101 2729 103 2730 101 2731 104 2732 101 2733 105 2734 101 2735 106 2736 101 2737 107 2738 101 2739 108 2740 101 2741 109 2742 101 2743 110 2744 101 2745 111 2746 101 2747 112 2748 101 2749 113 2750 101 2751 114 2752 101 2753 115 2754 101 2755 116 2756 101 2757 117 2758 101 2759 118 2760 101 2761 119 2762 101 2763 120 2764 101 2765 121 2766 101 2767 122 2768 101 2769 123 2770 101 2771 124 2772 101 2773 125 2774 101 2775 126 2776 101 2777 127 2778 101 2779 128 2780 101 2781 129 2782 101 2783 130 2784 101 2785 131 2786 101 2787 132 2788 101 2789 133 2790 101 2791 134 2792 101 2793 135 2794 101 2795 136 2796 101 2797 137 2798 101 2799 138 2800 101 2801 139 2802 101 2803 140 2804 101 2805 141 2806 101 2807 142 2808 101 2809 143 2810 101 2811 144 2812 101 2813 145 2814 101 2815 146 2816 101 2817 147 2818 101 2819 99 2821 152 2822 153 2824 155 2825 157 2826 155 2827 164 2828 155 2829 179 2830 155 2831 186 2832 155 2833 195 2834 155 2835 204 2836 155 2837 211 2838 155 2839 218 2840 155 2841 227 2842 155 2843 236 2844 155 2845 245 2846 155 2847 254 2848 155 2849 265 2850 155 2851 274 2852 155 2853 283 2854 155 2855 294 2856 155 2857 301 2858 155 2859 312 2860 155 2861 320 2862 155 2863 153 2865 325 2866 326 2868 328 2869 330 2870 328 2871 339 2872 328 2873 352 2874 328 2875 363 2876 328 2877 370 2878 328 2879 379 2880 328 2881 392 2882 328 2883 399 2884 328 2885 406 2886 328 2887 413 2888 328 2889 420 2890 328 2891 426 2892 328 2893 326 2895 431 2896 432 2897 433 2898 432 2899 434 2900 432 2901 431 2903 439 2904 440 2905 441 2906 440 2907 442 2908 440 2909 443 2910 440 2911 444 2912 440 2913 439 2915 450 2916 451 2917 452 2918 451 2919 453 2920 451 2921 454 2922 451 2923 450 2925 459 2926 460 2927 461 2928 460 2929 462 2930 460 2931 463 2932 460 2933 464 2934 460 2935 465 2936 460 2937 466 2938 460 2939 467 2940 460 2941 468 2942 460 2943 469 2944 460 2945 470 2946 460 2947 471 2948 460 2949 472 2950 460 2951 473 2952 460 2953 474 2954 460 2955 475 2956 460 2957 476 2958 460 2959 477 2960 460 2961 478 2962 460 2963 479 2964 460 2965 480 2966 460 2967 481 2968 460 2969 482 2970 460 2971 483 2972 460 2973 484 2974 460 2975 485 2976 460 2977 486 2978 460 2979 487 2980 460 2981 488 2982 460 2983 489 2984 460 2985 490 2986 460 2987 491 2988 460 2989 492 2990 460 2991 493 2992 460 2993 494 2994 460 2995 495 2996 460 2997 496 2998 460 2999 459 3001 501 3002 502 3003 503 3004 502 3005 504 3006 502 3007 505 3008 502 3009 506 3010 502 3011 507 3012 502 3013 501 3015 512 3016 513 3017 514 3018 513 3019 515 3020 513 3021 516 3022 513 3023 517 3024 513 3025 518 3026 513 3027 519 3028 513 3029 520 3030 513 3031 521 3032 513 3033 522 3034 513 3035 523 3036 513 3037 524 3038 513 3039 525 3040 513 3041 526 3042 513 3043 527 3044 513 3045 528 3046 513 3047 529 3048 513 3049 530 3050 513 3051 531 3052 513 3053 532 3054 513 3055 533 3056 513 3057 534 3058 513 3059 535 3060 513 3061 536 3062 513 3063 537 3064 513 3065 538 3066 513 3067 539 3068 513 3069 540 3070 513 3071 541 3072 513 3073 542 3074 513 3075 543 3076 513 3077 544 3078 513 3079 545 3080 513 3081 546 3082 513 3083 547 3084 513 3085 548 3086 513 3087 549 3088 513 3089 550 3090 513 3091 551 3092 513 3093 512 3095 558 3096 559 3097 560 3098 559 3099 561 3100 559 3101 562 3102 559 3103 564 3106 565 3107 564 3108 566 3109 564 3110 567 3111 564 3112 568 3113 564 3115 571 3116 564 3117 573 3118 564 3119 575 3122 576 3123 575 3124 577 3125 575 3127 580 3128 575 3129 583 3132 584 3133 583 3134 585 3135 583 3136 586 3137 583 3138 587 3139 583 3140 588 3141 583 3143 591 3144 583 3145 593 3146 583 3147 595 3150 596 3151 595 3152 597 3153 595 3155 600 3156 595 3157 602 3158 595 3159 603 3160 595 3161 604 3162 595 3163 605 3164 595 3165 606 3166 595 3167 608 3170 609 3171 608 3172 610 3173 608 3175 613 3176 608 3177 615 3178 608 3179 617 3182 618 3183 617 3184 619 3185 617 3187 622 3188 617 3189 624 3190 617 3191 625 3192 617 3193 558 3195 632 3196 633 3197 634 3198 633 3199 635 3200 633 3201 636 3202 633 3203 637 3204 633 3205 638 3206 633 3207 639 3208 633 3209 640 3210 633 3211 641 3212 633 3213 642 3214 633 3215 643 3216 633 3217 644 3218 633 3219 632 3221 650 3222 651 3223 652 3225 654 3226 655 3229 658 3230 659 3231 660 3233 662 3234 663 3235 664 3236 665 3239 668 3240 665 3242 674 3243 675 3244 676 3247 679 3248 680 3250 681 3251 682 3252 683 3253 682 3255 689 3256 690 3257 691 3260 694 3263 695 3264 696 3266 698 3267 699 3270 702 3271 703 3272 704 3273 705 3275 707 3276 708 3279 711 3280 712 3281 711 3283 719 3284 720 3285 721 3288 724 3289 721 3291 730 3292 731 3293 730 3295 737 3296 738 3297 739 3299 740 3300 739 3302 745 3303 746 3306 747 3309 750 3310 751 3313 754 3314 755 3317 758 3318 755 3320 763 3321 764 3322 763 3324 773 3325 774 3327 776 3328 777 3331 780 3333 782 3334 783 3336 785 3337 786 3341 790 3344 791 3347 794 3348 791 3350 800 3351 808 3352 800 3355 813 3356 814 3357 813 3358 815 3359 813 3360 816 3361 813 3362 817 3363 813 3364 818 3365 813 3366 800 3369 824 3370 825 3371 824 3372 826 3373 824 3374 827 3375 824 3376 828 3377 824 3378 829 3379 824 3380 800 3383 835 3384 800 3386 843 3388 847 3389 848 3391 850 3392 851 3411 852 3413 854 3414 855 3417 858 3420 861 3421 858 3423 869 3424 870 3429 869 3431 874 3432 875 3434 877 3435 878 3438 881 3441 878 3443 885 3444 886 3445 885 3447 890 3448 891 3451 890 3453 895 3454 896 3457 895 3459 900 3460 901 3462 903 3463 904 3466 907 3467 904 3469 929 3470 930 3471 931 3472 932 3473 933 3474 934 3475 935 3476 936 3477 937 3479 939 3480 940 3481 941 3482 940 3483 942 3484 940 3485 943 3486 940 3487 944 3488 940 3489 945 3490 940 3491 939 3493 954 3506 955 3507 954 3508 956 3509 954 3511 957 3512 954 3514 958 3515 954 3517 959 3518 954 3520 960 3521 954 3523 961 3524 954 3526 962 3527 954 3529 963 3530 954 3532 964 3533 954 3535 965 3536 954 3538 966 3539 954 3540 967 3541 954 3542 968 3543 954 3544 969 3545 954 3546 970 3547 954 3549 971 3550 954 3553 975 3563 976 3564 975 3565 977 3566 975 3567 978 3568 975 3571 982 3572 983 3573 984 3574 983 3575 985 3576 983 3577 986 3578 983 3579 987 3580 983 3581 988 3582 983 3583 982 3585 993 3586 994 3587 995 3588 994 3589 996 3590 994 3591 997 3592 994 3593 998 3594 994 3595 999 3596 994 3597 993 3599 1003 3600 1004 3619 1003 3621 1017 3626 1018 3627 1017 3628 1019 3629 1017 3631 1020 3632 1017 3634 1021 3635 1017 3637 1022 3638 1017 3640 1023 3641 1017 3643 1024 3644 1017 3646 1025 3647 1017 3649 1026 3650 1017 3652 1027 3653 1017 3655 1028 3656 1017 3658 1029 3659 1017 3660 1030 3661 1017 3662 1031 3663 1017 3664 1032 3665 1017 3666 1033 3667 1017 3669 1034 3670 1017 3673 1037 3675 1038 3676 1037 3677 1039 3678 1037 3679 1040 3680 1037 3683 1044 3684 1045 3685 1046 3686 1045 3687 1047 3688 1045 3689 1048 3690 1045 3691 1049 3692 1045 3693 1050 3694 1045 3695 1044 3697 1055 3698 1056 3699 1057 3700 1056 3701 1058 3702 1056 3703 1059 3704 1056 3705 1060 3706 1056 3707 1061 3708 1056 3709 1055 3711 1065 3712 1066 3731 1065 3733 1079 3743 1080 3756 1096 3758 1097 3761 1099 3762 1100 3765 1102 3766 1103 3771 1108 3772 1109 3773 1110 3779 1111 3785 1115 3786 1116 3817 1117 3824 1119 3825 1120 3829 1123 3833 1168 3834 1169 3835 1170 3837 1173 3838 1174 3839 1175 3840 1176 3841 1177 3842 1178 3843 1179 3844 1180 3845 1181 3846 1182 3847 1183 3848 1174 3849 1173 3851 1188 3852 1189 3853 1191 3854 1192 3855 1193 3856 1194 3857 1195 3858 1196 3859 1197 3860 1189 3863 1204 3864 1205 3870 1206 3871 1208 3875 1209 3877 1210 3878 1211 3879 1212 3880 1213 3881 1214 3882 1215 3883 1209 3886 1218 3888 1219 3889 1220 3890 1221 3891 1222 3892 1223 3893 1224 3894 1225 3895 1218 3898 1228 3900 1229 3901 1230 3902 1231 3903 1232 3904 1233 3905 1234 3906 1228 3909 1237 3911 1238 3912 1239 3913 1240 3914 1241 3915 1242 3916 1243 3917 1237 3920 1246 3922 1247 3923 1248 3924 1249 3925 1250 3926 1251 3927 1252 3928 1246 3932 1208 3933 1256 3934 1257 3935 1258 3936 1259 3937 1260 3938 1261 3941 1264 3943 1266 3944 1267 3945 1269 3946 1270 3947 1271 3948 1272 3949 1273 3950 1274 3951 1275 3952 1276 3953 1277 3954 1278 3955 1269 3956 1267 3958 1283 3959 1284 3960 1285 3963 1288 3964 1289 3965 1290 3969 1294 3970 1295 3971 1296 3977 1297 3978 1299 3981 1300 3982 1301 3985 1304 3987 1305 3988 1306 3992 1311 3993 1312 3996 1313 3997 1314 4000 1317 4002 1319 4003 1320 4004 1321 4006 1322 4010 1324 4011 1325 4015 1329 4017 1330 4020 1333 4021 1334 4022 1336 4025 1337 4026 1338 4029 1341 4032 1342 4034 1343 4037 1346 4038 1347 4039 1349 4042 1350 4043 1351 4046 1354 4049 1355 4052 1356 4055 1359 4056 1360 4057 1359 4059 1364 4060 1365 4066 1367 4067 1368 4068 1369 4073 1370 4077 1374 4078 1375 4079 1376 4080 1377 4084 1381 4085 1382 4086 1383 4087 1384 4092 1389 4093 1390 4099 1391 4102 1642 4103 0", {"rivet/language.rivet", 0, "rivet/text.rivet", 627, "rivet/random.rivet", 770, "rules.rivet", 795, "look.rivet", 926, "say.rivet", 947, "spanish.rivet", 1011, "flock.rivet", 1073, "rivet/note.rivet", 1124, "meadow.rivet", 1138, "screen.rivet", 1484, "main.rivet", 1639}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -163,6 +163,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -181,7 +184,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -337,10 +348,14 @@ local function rivet_sub_list(list: { any }, a: number, b: number): { any }
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end
 
-local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local rivet_rich
 
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end
 
 local function rivet_hex(colour: Color3): string
@@ -1343,6 +1358,8 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	}
 end
 
+local rivet_names_Sign = {"Incubator", "Baskets", "Hearth"}
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -1365,6 +1382,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local Say_Empty = table.freeze({"Empty"})
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
@@ -1505,6 +1523,8 @@ do
 		return nil, at
 	end
 
+	local cases_Say = {Full = 0, Empty = 1, Hatched = 2, RareHatch = 3, BasketCosts = 4, BiggerBasket = 5, WarmthCosts = 6, Warmer = 7, Coins = 8, Basket = 9, Odds = 10, Prices = 11, YourFlock = 12, HowTo = 13, RareHatches = 14, Richest = 15, Place = 16}
+
 	@native function rivet_pack.synced_feed(a1)
 		local at = 0
 		local l1 = a1
@@ -1513,7 +1533,121 @@ do
 
 		for i2 = 1, n4 do
 			local v3 = l1[i2]
-			at = str(at, v3)
+			local c5 = v3[1]
+
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			buffer.writeu8(out, at, cases_Say[c5])
+			at += 1
+
+			if c5 == "Full" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+			elseif c5 == "Hatched" then
+				local m6, n7 = v3[2], 0
+
+				for _ in m6 do
+					n7 += 1
+				end
+
+				if at + 8 > room then
+					grow(at + 8)
+				end
+
+				at = uint(out, at, n7)
+
+				for k8, v9 in m6 do
+					if at + 17 > room then
+						grow(at + 17)
+					end
+
+					buffer.writeu8(out, at, k8)
+					at += 1
+					at = int(at, v9)
+				end
+			elseif c5 == "RareHatch" then
+				at = str(at, v3[2])
+
+				if at + 17 > room then
+					grow(at + 17)
+				end
+
+				buffer.writeu8(out, at, v3[3])
+				at += 1
+				at = int(at, v3[4])
+			elseif c5 == "BasketCosts" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+			elseif c5 == "BiggerBasket" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+			elseif c5 == "WarmthCosts" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+			elseif c5 == "Warmer" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+			elseif c5 == "Coins" then
+				if at + 32 > room then
+					grow(at + 32)
+				end
+
+				at = int(at, v3[2])
+				at = int(at, v3[3])
+			elseif c5 == "Basket" then
+				if at + 32 > room then
+					grow(at + 32)
+				end
+
+				at = int(at, v3[2])
+				at = int(at, v3[3])
+			elseif c5 == "Odds" then
+				if at + 33 > room then
+					grow(at + 33)
+				end
+
+				buffer.writeu8(out, at, v3[2])
+				at += 1
+				at = int(at, v3[3])
+				at = int(at, v3[4])
+			elseif c5 == "Prices" then
+				if at + 32 > room then
+					grow(at + 32)
+				end
+
+				at = int(at, v3[2])
+				at = int(at, v3[3])
+			elseif c5 == "Place" then
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[2])
+				at = str(at, v3[3])
+
+				if at + 16 > room then
+					grow(at + 16)
+				end
+
+				at = int(at, v3[4])
+			end
 		end
 
 		return taken(at)
@@ -1982,6 +2116,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -2098,7 +2234,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = open(saved.name)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 
@@ -2552,6 +2688,509 @@ end, {
 }, rivet_dirty)
 
 Flock.remote = rivet_mirror_remote("Flock")
+local Say_text_in_English, Sign_text_in_English, counted, one, hatched, Say_text_in_Spanish, Sign_text_in_Spanish, counted_, one_, hatched_
+
+local function language_of_locale(locale: string)
+	local id: string = string.lower(locale)
+
+	if id == "zh-cn" or string.sub(id, 1, 6) == "zh-cn-" then
+		return 7
+	end
+
+	if id == "zh-hans" or string.sub(id, 1, 8) == "zh-hans-" then
+		return 7
+	end
+
+	if id == "zh-sg" or string.sub(id, 1, 6) == "zh-sg-" then
+		return 7
+	end
+
+	if id == "zh-tw" or string.sub(id, 1, 6) == "zh-tw-" then
+		return 8
+	end
+
+	if id == "zh-hant" or string.sub(id, 1, 8) == "zh-hant-" then
+		return 8
+	end
+
+	if id == "zh-hk" or string.sub(id, 1, 6) == "zh-hk-" then
+		return 8
+	end
+
+	if id == "zh-mo" or string.sub(id, 1, 6) == "zh-mo-" then
+		return 8
+	end
+
+	local head: string = string.match(id, "^%a+") or ""
+
+	if head == "sq" then
+		return 0
+	elseif head == "ar" then
+		return 1
+	elseif head == "bn" then
+		return 2
+	elseif head == "nb" or head == "no" then
+		return 3
+	elseif head == "bs" then
+		return 4
+	elseif head == "bg" then
+		return 5
+	elseif head == "my" then
+		return 6
+	elseif head == "zh" then
+		return 7
+	elseif head == "hr" then
+		return 9
+	elseif head == "cs" then
+		return 10
+	elseif head == "da" then
+		return 11
+	elseif head == "nl" then
+		return 12
+	elseif head == "en" then
+		return 13
+	elseif head == "et" then
+		return 14
+	elseif head == "fil" or head == "tl" then
+		return 15
+	elseif head == "fi" then
+		return 16
+	elseif head == "fr" then
+		return 17
+	elseif head == "ka" then
+		return 18
+	elseif head == "de" then
+		return 19
+	elseif head == "el" then
+		return 20
+	elseif head == "hi" then
+		return 21
+	elseif head == "hu" then
+		return 22
+	elseif head == "id" then
+		return 23
+	elseif head == "it" then
+		return 24
+	elseif head == "ja" then
+		return 25
+	elseif head == "kk" then
+		return 26
+	elseif head == "km" then
+		return 27
+	elseif head == "ko" then
+		return 28
+	elseif head == "lv" then
+		return 29
+	elseif head == "lt" then
+		return 30
+	elseif head == "ms" then
+		return 31
+	elseif head == "pl" then
+		return 32
+	elseif head == "pt" then
+		return 33
+	elseif head == "ro" then
+		return 34
+	elseif head == "ru" then
+		return 35
+	elseif head == "sr" then
+		return 36
+	elseif head == "si" then
+		return 37
+	elseif head == "sk" then
+		return 38
+	elseif head == "sl" then
+		return 39
+	elseif head == "es" then
+		return 40
+	elseif head == "sv" then
+		return 41
+	elseif head == "th" then
+		return 42
+	elseif head == "tr" then
+		return 43
+	elseif head == "uk" then
+		return 44
+	elseif head == "vi" then
+		return 45
+	else
+		return nil
+	end
+end
+
+local function plural_of(n: number, language: number)
+	local i: number = math.abs(n)
+
+	if language == 0 or language == 3 or language == 5 or language == 11 or language == 18 or language == 20 or language == 22 or language == 26 or language == 43 then
+		return if i == 1 then 1 else 5
+	elseif language == 1 then
+		return if i == 0 then 0 else if i == 1 then 1 else if i == 2 then 2 else if i % 100 >= 3 and i % 100 <= 10 then 3 else if i % 100 >= 11 and i % 100 <= 99 then 4 else 5
+	elseif language == 2 or language == 21 then
+		return if i == 0 or i == 1 then 1 else 5
+	elseif language == 4 or language == 9 or language == 36 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else 5
+	elseif language == 10 or language == 38 then
+		return if i == 1 then 1 else if i >= 2 and i <= 4 then 3 else 5
+	elseif language == 12 or language == 13 or language == 14 or language == 16 or language == 19 or language == 41 then
+		return if i == 1 then 1 else 5
+	elseif language == 15 then
+		return if i == 1 or i == 2 or i == 3 or i % 10 ~= 4 and i % 10 ~= 6 and i % 10 ~= 9 then 1 else 5
+	elseif language == 17 then
+		return if i == 0 or i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 24 then
+		return if i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 29 then
+		return if i % 10 == 0 or i % 100 >= 11 and i % 100 <= 19 then 0 else if i % 10 == 1 and i % 100 ~= 11 then 1 else 5
+	elseif language == 30 then
+		return if i % 10 == 1 and not (i % 100 >= 11 and i % 100 <= 19) then 1 else if i % 10 >= 2 and i % 10 <= 9 and not (i % 100 >= 11 and i % 100 <= 19) then 3 else 5
+	elseif language == 32 then
+		return if i == 1 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else if i ~= 1 and i % 10 >= 0 and i % 10 <= 1 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 12 and i % 100 <= 14 then 4 else 5
+	elseif language == 33 then
+		return if i >= 0 and i <= 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	elseif language == 34 then
+		return if i == 1 then 1 else if i == 0 or i ~= 1 and i % 100 >= 1 and i % 100 <= 19 then 3 else 5
+	elseif language == 35 or language == 44 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) then 3 else if i % 10 == 0 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 11 and i % 100 <= 14 then 4 else 5
+	elseif language == 37 then
+		return if i == 0 or i == 1 then 1 else 5
+	elseif language == 39 then
+		return if i % 100 == 1 then 1 else if i % 100 == 2 then 2 else if i % 100 >= 3 and i % 100 <= 4 then 3 else 5
+	elseif language == 40 then
+		return if i == 1 then 1 else if i ~= 0 and i % 1000000 == 0 then 4 else 5
+	else
+		return 5
+	end
+end
+
+local function ordinal_plural_of(n: number, language: number)
+	local i: number = math.abs(n)
+
+	if language == 0 then
+		return if i == 1 then 1 else if i % 10 == 4 and i % 100 ~= 14 then 4 else 5
+	elseif language == 2 then
+		return if i == 1 or i == 5 or i == 7 or i == 8 or i == 9 or i == 10 then 1 else if i == 2 or i == 3 then 2 else if i == 4 then 3 else if i == 6 then 4 else 5
+	elseif language == 13 then
+		return if i % 10 == 1 and i % 100 ~= 11 then 1 else if i % 10 == 2 and i % 100 ~= 12 then 2 else if i % 10 == 3 and i % 100 ~= 13 then 3 else 5
+	elseif language == 15 or language == 17 or language == 31 or language == 34 or language == 45 then
+		return if i == 1 then 1 else 5
+	elseif language == 18 then
+		return if i == 1 then 1 else if i == 0 or (i % 100 >= 2 and i % 100 <= 20 or i % 100 == 40 or i % 100 == 60 or i % 100 == 80) then 4 else 5
+	elseif language == 21 then
+		return if i == 1 then 1 else if i == 2 or i == 3 then 2 else if i == 4 then 3 else if i == 6 then 4 else 5
+	elseif language == 22 then
+		return if i == 1 or i == 5 then 1 else 5
+	elseif language == 24 then
+		return if i == 11 or i == 8 or i == 80 or i == 800 then 4 else 5
+	elseif language == 26 then
+		return if i % 10 == 6 or i % 10 == 9 or i % 10 == 0 and i ~= 0 then 4 else 5
+	elseif language == 41 then
+		return if (i % 10 == 1 or i % 10 == 2) and i % 100 ~= 11 and i % 100 ~= 12 then 1 else 5
+	elseif language == 44 then
+		return if i % 10 == 3 and i % 100 ~= 13 then 3 else 5
+	else
+		return 5
+	end
+end
+
+local function decimal_sign(language: number)
+	if language == 1 or language == 2 or language == 6 or language == 7 or language == 8 or language == 13 or language == 15 or language == 21 or language == 25 or language == 27 or language == 28 or language == 31 or language == 37 or language == 42 then
+		return "."
+	else
+		return ","
+	end
+end
+
+local function group_sign(language: number)
+	if language == 1 or language == 2 or language == 6 or language == 7 or language == 8 or language == 13 or language == 15 or language == 21 or language == 25 or language == 27 or language == 28 or language == 31 or language == 37 or language == 42 then
+		return ","
+	elseif language == 4 or language == 9 or language == 11 or language == 12 or language == 19 or language == 20 or language == 23 or language == 24 or language == 33 or language == 34 or language == 36 or language == 39 or language == 40 or language == 43 or language == 45 then
+		return "."
+	elseif language == 17 then
+		return utf8.char(8239)
+	else
+		return utf8.char(160)
+	end
+end
+
+local function grouping(language: number)
+	if language == 0 or language == 5 or language == 14 or language == 18 or language == 22 or language == 24 or language == 29 or language == 32 or language == 39 or language == 40 then
+		return 3, 3, 5
+	elseif language == 2 or language == 21 then
+		return 3, 2, 4
+	else
+		return 3, 3, 4
+	end
+end
+
+local function list_two(language: number)
+	if language == 0 then
+		return " dhe "
+	elseif language == 1 then
+		return " و"
+	elseif language == 2 then
+		return " এবং "
+	elseif language == 3 or language == 11 then
+		return " og "
+	elseif language == 5 or language == 35 or language == 36 then
+		return " и "
+	elseif language == 6 then
+		return "နှင့် "
+	elseif language == 7 or language == 8 then
+		return "和"
+	elseif language == 10 or language == 38 then
+		return " a" .. utf8.char(160)
+	elseif language == 12 then
+		return " en "
+	elseif language == 13 then
+		return " and "
+	elseif language == 14 or language == 16 then
+		return " ja "
+	elseif language == 15 then
+		return " at "
+	elseif language == 17 then
+		return " et "
+	elseif language == 18 then
+		return " და "
+	elseif language == 19 then
+		return " und "
+	elseif language == 20 then
+		return " και "
+	elseif language == 21 then
+		return " और "
+	elseif language == 22 then
+		return " és "
+	elseif language == 23 or language == 31 then
+		return " dan "
+	elseif language == 24 or language == 33 then
+		return " e "
+	elseif language == 25 then
+		return "、"
+	elseif language == 26 then
+		return " және "
+	elseif language == 27 then
+		return " និង" .. utf8.char(8203)
+	elseif language == 28 then
+		return " 및 "
+	elseif language == 29 then
+		return " un "
+	elseif language == 30 then
+		return " ir "
+	elseif language == 34 then
+		return " și "
+	elseif language == 37 then
+		return " සහ "
+	elseif language == 39 then
+		return " in "
+	elseif language == 40 then
+		return " y "
+	elseif language == 41 then
+		return " och "
+	elseif language == 42 then
+		return "และ"
+	elseif language == 43 then
+		return " ve "
+	elseif language == 44 then
+		return " і "
+	elseif language == 45 then
+		return " và "
+	else
+		return " i "
+	end
+end
+
+local function list_more(language: number)
+	if language == 1 then
+		return " و"
+	elseif language == 6 then
+		return " - "
+	elseif language == 7 or language == 8 or language == 25 then
+		return "、"
+	elseif language == 42 then
+		return " "
+	else
+		return ", "
+	end
+end
+
+local function list_last(language: number)
+	if language == 0 then
+		return " dhe "
+	elseif language == 1 then
+		return " و"
+	elseif language == 2 then
+		return " এবং "
+	elseif language == 3 or language == 11 then
+		return " og "
+	elseif language == 5 or language == 35 or language == 36 then
+		return " и "
+	elseif language == 6 then
+		return "နှင့် "
+	elseif language == 7 or language == 8 then
+		return "和"
+	elseif language == 10 then
+		return " a" .. utf8.char(160)
+	elseif language == 12 then
+		return " en "
+	elseif language == 13 then
+		return " and "
+	elseif language == 14 or language == 16 then
+		return " ja "
+	elseif language == 15 then
+		return ", at "
+	elseif language == 17 then
+		return " et "
+	elseif language == 18 then
+		return " და "
+	elseif language == 19 then
+		return " und "
+	elseif language == 20 then
+		return " και "
+	elseif language == 21 then
+		return ", और "
+	elseif language == 22 then
+		return " és "
+	elseif language == 23 then
+		return ", dan "
+	elseif language == 24 or language == 33 then
+		return " e "
+	elseif language == 25 then
+		return "、"
+	elseif language == 26 then
+		return ", "
+	elseif language == 27 then
+		return " និង "
+	elseif language == 28 then
+		return " 및 "
+	elseif language == 29 then
+		return " un "
+	elseif language == 30 then
+		return " ir "
+	elseif language == 31 then
+		return " dan "
+	elseif language == 34 then
+		return " și "
+	elseif language == 37 then
+		return ", සහ "
+	elseif language == 38 then
+		return " a "
+	elseif language == 39 then
+		return " in "
+	elseif language == 40 then
+		return " y "
+	elseif language == 41 then
+		return " och "
+	elseif language == 42 then
+		return " และ"
+	elseif language == 43 then
+		return " ve "
+	elseif language == 44 then
+		return " і "
+	elseif language == 45 then
+		return " và "
+	else
+		return " i "
+	end
+end
+
+local function ordinal_parts(place: number, language: number)
+	if language == 1 or language == 20 or language == 35 then
+		return "", ""
+	elseif language == 7 or language == 8 or language == 25 then
+		return "第", ""
+	elseif language == 12 then
+		return "", "e"
+	elseif language == 13 then
+		local after: string
+
+		if place == 1 then
+			after = "st"
+		elseif place == 2 then
+			after = "nd"
+		elseif place == 3 then
+			after = "rd"
+		else
+			after = "th"
+		end
+
+		return "", after
+	elseif language == 15 then
+		return "ika", ""
+	elseif language == 17 then
+		local after: string
+
+		if place == 1 then
+			after = "er"
+		else
+			after = "e"
+		end
+
+		return "", after
+	elseif language == 21 then
+		local after: string
+
+		if place == 1 then
+			after = "ला"
+		elseif place == 2 then
+			after = "रा"
+		elseif place == 3 then
+			after = "था"
+		elseif place == 4 then
+			after = "ठा"
+		else
+			after = "वाँ"
+		end
+
+		return "", after
+	elseif language == 23 then
+		return "ke-", ""
+	elseif language == 26 then
+		local after: string
+
+		if place == 4 then
+			after = "-шы"
+		else
+			after = "-ші"
+		end
+
+		return "", after
+	elseif language == 27 then
+		return "ទី", ""
+	elseif language == 28 then
+		return "", "번째"
+	elseif language == 33 then
+		return "", "º"
+	elseif language == 34 then
+		return "", "a"
+	elseif language == 40 then
+		return "", ".º"
+	elseif language == 41 then
+		local after: string
+
+		if place == 1 then
+			after = ":a"
+		else
+			after = ":e"
+		end
+
+		return "", after
+	elseif language == 42 then
+		return "ที่" .. utf8.char(160), ""
+	elseif language == 44 then
+		local after: string
+
+		if place == 3 then
+			after = "-ій"
+		else
+			after = "-ий"
+		end
+
+		return "", after
+	elseif language == 45 then
+		return "thứ ", ""
+	else
+		return nil
+	end
+end
 
 local function suffix(step: number)
 	if step == 1 then
@@ -2579,21 +3218,28 @@ local function suffix(step: number)
 	end
 end
 
-@native local function commas(digits: string)
+@native local function commas(digits: string, language: number)
+	local first: number, rest: number, least: number = grouping(language)
 	local size: number = string.len(digits)
-	local head: number = (size - 1) % 3 + 1
-	local text: string = string.sub(digits, 1, head)
-	local at: number = head + 1
 
-	while at <= size do
-		text = text .. "," .. string.sub(digits, at, at + 2)
-		at += 3
+	if size < least then
+		return digits
+	end
+
+	local sign: string = group_sign(language)
+	local text: string = string.sub(digits, size - first + 1)
+	local at: number = size - first
+
+	while at > 0 do
+		local from: number = math.max(at - rest + 1, 1)
+		text = string.sub(digits, from, at) .. sign .. text
+		at = from - 1
 	end
 
 	return text
 end
 
-local function grouped(n: number, places: number)
+local function grouped(n: number, places: number, language: number)
 	if n ~= n or math.abs(n) == math.huge then
 		return `{n}`
 	end
@@ -2601,11 +3247,12 @@ local function grouped(n: number, places: number)
 	local text: string = string.format(`%.{places}f`, math.abs(n))
 	local _1 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
 	local whole: string, part: string = _1[1], _1[2]
-	local sign_: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
-	return sign_ .. commas(whole) .. part
+	local sign: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
+	local fraction: string = if part == "" then "" else decimal_sign(language) .. string.sub(part, 2)
+	return sign .. commas(whole, language) .. fraction
 end
 
-@native local function short(n: number)
+@native local function short(n: number, language: number)
 	if n ~= n or math.abs(n) == math.huge then
 		return `{n}`
 	end
@@ -2613,11 +3260,11 @@ end
 	local _2 = math.floor(math.abs(n))
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
 	local digits: string = string.format("%.0f", _2)
-	local sign_: string = if n <= -1 then "-" else ""
+	local sign: string = if n <= -1 then "-" else ""
 	local size: number = string.len(digits)
 
 	if size <= 3 then
-		return sign_ .. digits
+		return sign .. digits
 	end
 
 	local step: number = math.min((size - 1) // 3, 11)
@@ -2629,42 +3276,30 @@ end
 		after = string.sub(after, 1, -2)
 	end
 
-	local point: string = if after == "" then "" else "." .. after
-	return sign_ .. string.sub(shown, 1, head) .. point .. suffix(step)
+	local point: string = if after == "" then "" else decimal_sign(language) .. after
+	return sign .. string.sub(shown, 1, head) .. point .. suffix(step)
 end
 
-local function count(n: number, one: string, many: string?)
-	if n == 1 then
-		return "1 " .. one
+local function count(n: number, one__: string, many: string?, language: number)
+	if plural_of(n, language) == 1 then
+		return grouped(n, 0, language) .. " " .. one__
 	end
 
-	return grouped(n, 0) .. " " .. (many or one .. "s")
+	return grouped(n, 0, language) .. " " .. (many or one__ .. "s")
 end
 
-local function ordinal(n: number)
-	local last_two: number = math.abs(n) % 100
-	local suffix_: string
-
-	if last_two >= 11 and last_two <= 13 then
-		suffix_ = "th"
-	else
-		local _3 = math.abs(n) % 10
-
-		if _3 == 1 then
-			suffix_ = "st"
-		elseif _3 == 2 then
-			suffix_ = "nd"
-		elseif _3 == 3 then
-			suffix_ = "rd"
-		else
-			suffix_ = "th"
-		end
-	end
-
-	return grouped(n, 0) .. suffix_
+local function plural(n: number, language: number)
+	return plural_of(n, language)
 end
 
-local function listed(names: {any})
+local function ordinal(n: number, language: number)
+	local number: string = grouped(n, 0, language)
+	local _3 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
+	local before: string, after: string = _3[1], _3[2]
+	return before .. number .. after
+end
+
+local function listed(names: {any}, language: number)
 	local names_len: number = #names
 
 	if names_len == 0 then
@@ -2675,7 +3310,15 @@ local function listed(names: {any})
 		return names[1]
 	end
 
-	return table.concat(rivet_sub_list(names, 1, names_len - 1), ", ") .. " and " .. names[names_len]
+	if names_len == 2 then
+		return names[1] .. list_two(language) .. names[2]
+	end
+
+	return table.concat(rivet_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
+end
+
+local function language_of(player)
+	return language_of_locale(player.LocaleId) or 13
 end
 
 @native local function pick(items: {any}, chance_, roll: number)
@@ -2706,38 +3349,6 @@ end
 
 local function Bird_all()
 	return {0, 1, 2, 3, 4}
-end
-
-local function Bird_name(self: number)
-	if self == 0 then
-		return "Sparrow"
-	elseif self == 1 then
-		return "Goose"
-	elseif self == 2 then
-		return "Owl"
-	elseif self == 3 then
-		return "Peacock"
-	else
-		return "Phoenix"
-	end
-end
-
-local function Bird_counted(self: number, n: number)
-	if self == 1 then
-		return count(n, "Goose", "Geese")
-	elseif self == 4 then
-		return count(n, "Phoenix", "Phoenixes")
-	else
-		return count(n, Bird_name(self), nil)
-	end
-end
-
-local function Bird_one(self: number)
-	if self == 2 then
-		return "an Owl"
-	else
-		return "a " .. Bird_name(self)
-	end
 end
 
 @native local function Bird_coins(self: number)
@@ -2855,29 +3466,6 @@ end
 	return coins
 end
 
-local function hatched_text(got: {any})
-	local _14 = Bird_all()
-	local _15 = {}
-	local _16 = 0
-
-	for _, b: number in _14 do
-		if (got[b] or 0) > 0 then
-			_16 += 1
-			_15[_16] = b
-		end
-	end
-
-	local _17 = _15
-	local _18 = table.create(#_17)
-
-	for _19, b: number in _17 do
-		_18[_19] = Bird_counted(b, got[b] or 0)
-	end
-
-	local parts: {any} = _18
-	return "You hatched " .. listed(parts)
-end
-
 local GRASS: Color3 = Color3.fromRGB(110, 168, 72)
 local STRAW: Color3 = Color3.fromRGB(222, 196, 120)
 local WOOD: Color3 = Color3.fromRGB(122, 84, 52)
@@ -2902,26 +3490,266 @@ local function bird_colour(bird: number)
 	end
 end
 
-Flock.loaded:Connect(rivet_thread("`on` at flock.rivet:7", function(rivet_player, rivet_it: {any})
+local function Say_text(self: {any}, language: number)
+	if language == 40 then
+		return Say_text_in_Spanish(self)
+	else
+		return Say_text_in_English(self)
+	end
+end
+
+function Say_text_in_English(self: {any})
+	local _14 = self[1]
+
+	if _14 == "Full" then
+		local holds = self[2]
+		return `Your basket holds {rivet_rich(count(holds, "egg", nil, 13))}: hatch them at the incubator`
+	elseif _14 == "Empty" then
+		return "Your basket is empty: pick up eggs on the meadow"
+	elseif _14 == "Hatched" then
+		local got = self[2]
+		return `You hatched {rivet_rich(listed(hatched(got), 13))}`
+	elseif _14 == "RareHatch" then
+		local who, bird, odds_ = self[2], self[3], self[4]
+		return `<b>{rivet_rich(who)}</b> hatched <font color="{rivet_hex(bird_colour(bird))}">{rivet_rich(one(bird))}</font>, 1 in {rivet_rich(grouped(odds_, 0, 13))}`
+	elseif _14 == "BasketCosts" then
+		local price = self[2]
+		return `A bigger basket costs <b>{rivet_rich(short(price, 13))}</b> coins`
+	elseif _14 == "BiggerBasket" then
+		local holds = self[2]
+		return `Your basket holds <b>{rivet_rich(count(holds, "egg", nil, 13))}</b> now`
+	elseif _14 == "WarmthCosts" then
+		local price = self[2]
+		return `More warmth costs <b>{rivet_rich(short(price, 13))}</b> coins`
+	elseif _14 == "Warmer" then
+		local warmth = self[2]
+		return `The incubator is warmer: warmth <b>{warmth}</b>`
+	elseif _14 == "Coins" then
+		local coins, income_ = self[2], self[3]
+		return `<b>{rivet_rich(short(coins, 13))}</b> coins <font color="{rivet_hex(DIM)}">+{rivet_rich(grouped(income_, 0, 13))} a second</font>`
+	elseif _14 == "Basket" then
+		local eggs, holds = self[2], self[3]
+		return `Basket: {rivet_rich(count(eggs, "egg", nil, 13))} of {holds}`
+	elseif _14 == "Odds" then
+		local bird, held, odds_ = self[2], self[3], self[4]
+		return `<font color="{rivet_hex(bird_colour(bird))}"><b>{rivet_rich(counted(bird, held))}</b></font> <font color="{rivet_hex(DIM)}">1 in {rivet_rich(grouped(odds_, 0, 13))}</font>`
+	elseif _14 == "Prices" then
+		local basket, warmth = self[2], self[3]
+		return `Basket <b>{rivet_rich(short(basket, 13))}</b>, warmth <b>{rivet_rich(short(warmth, 13))}</b>`
+	elseif _14 == "YourFlock" then
+		return "Your flock"
+	elseif _14 == "HowTo" then
+		return "Hatch, or buy, where you stand"
+	elseif _14 == "RareHatches" then
+		return "Rare hatches"
+	elseif _14 == "Richest" then
+		return "Richest flocks"
+	else
+		local place, name, coins = self[2], self[3], self[4]
+		return `{rivet_rich(ordinal(place, 13))} <b>{rivet_rich(name)}</b> {rivet_rich(short(coins, 13))}`
+	end
+end
+
+local function Sign_text(self: number, language: number)
+	if language == 40 then
+		return Sign_text_in_Spanish(self)
+	else
+		return Sign_text_in_English(self)
+	end
+end
+
+function Sign_text_in_English(self: number)
+	if self == 0 then
+		return "<b>Incubator</b>"
+	elseif self == 1 then
+		return "<b>Baskets</b><br/>each holds two more"
+	else
+		return "<b>Hearth</b><br/>rare birds hatch more"
+	end
+end
+
+function counted(bird: number, n: number)
+	if bird == 0 then
+		return count(n, "Sparrow", nil, 13)
+	elseif bird == 1 then
+		return count(n, "Goose", "Geese", 13)
+	elseif bird == 2 then
+		return count(n, "Owl", nil, 13)
+	elseif bird == 3 then
+		return count(n, "Peacock", nil, 13)
+	else
+		return count(n, "Phoenix", "Phoenixes", 13)
+	end
+end
+
+function one(bird: number)
+	if bird == 0 then
+		return "a Sparrow"
+	elseif bird == 1 then
+		return "a Goose"
+	elseif bird == 2 then
+		return "an Owl"
+	elseif bird == 3 then
+		return "a Peacock"
+	else
+		return "a Phoenix"
+	end
+end
+
+function hatched(got: {any})
+	local _15 = Bird_all()
+	local _16 = {}
+	local _17 = 0
+
+	for _, b: number in _15 do
+		if (got[b] or 0) > 0 then
+			_17 += 1
+			_16[_17] = b
+		end
+	end
+
+	local _18 = _16
+	local _19 = table.create(#_18)
+
+	for _20, b: number in _18 do
+		_19[_20] = counted(b, got[b] or 0)
+	end
+
+	return _19
+end
+
+function Say_text_in_Spanish(self: {any})
+	local _21 = self[1]
+
+	if _21 == "Full" then
+		local holds = self[2]
+		return `Tu cesta lleva {rivet_rich(count(holds, "huevo", "huevos", 40))}: incúbalos en la incubadora`
+	elseif _21 == "Empty" then
+		return "Tu cesta está vacía: recoge huevos en el prado"
+	elseif _21 == "Hatched" then
+		local got = self[2]
+		return `Incubaste {rivet_rich(listed(hatched_(got), 40))}`
+	elseif _21 == "RareHatch" then
+		local who, bird, odds_ = self[2], self[3], self[4]
+		return `<b>{rivet_rich(who)}</b> incubó <font color="{rivet_hex(bird_colour(bird))}">{rivet_rich(one_(bird))}</font>, 1 de cada {rivet_rich(grouped(odds_, 0, 40))}`
+	elseif _21 == "BasketCosts" then
+		local price = self[2]
+		return `Una cesta más grande cuesta <b>{rivet_rich(short(price, 40))}</b> monedas`
+	elseif _21 == "BiggerBasket" then
+		local holds = self[2]
+		return `Tu cesta lleva <b>{rivet_rich(count(holds, "huevo", "huevos", 40))}</b> ahora`
+	elseif _21 == "WarmthCosts" then
+		local price = self[2]
+		return `Más calor cuesta <b>{rivet_rich(short(price, 40))}</b> monedas`
+	elseif _21 == "Warmer" then
+		local warmth = self[2]
+		return `La incubadora está más caliente: calor <b>{warmth}</b>`
+	elseif _21 == "Coins" then
+		local coins, income_ = self[2], self[3]
+		return `<b>{rivet_rich(short(coins, 40))}</b> monedas <font color="{rivet_hex(DIM)}">+{rivet_rich(grouped(income_, 0, 40))} por segundo</font>`
+	elseif _21 == "Basket" then
+		local eggs, holds = self[2], self[3]
+		return `Cesta: {rivet_rich(count(eggs, "huevo", "huevos", 40))} de {holds}`
+	elseif _21 == "Odds" then
+		local bird, held, odds_ = self[2], self[3], self[4]
+		return `<font color="{rivet_hex(bird_colour(bird))}"><b>{rivet_rich(counted_(bird, held))}</b></font> <font color="{rivet_hex(DIM)}">1 de cada {rivet_rich(grouped(odds_, 0, 40))}</font>`
+	elseif _21 == "Prices" then
+		local basket, warmth = self[2], self[3]
+		return `Cesta <b>{rivet_rich(short(basket, 40))}</b>, calor <b>{rivet_rich(short(warmth, 40))}</b>`
+	elseif _21 == "YourFlock" then
+		return "Tu bandada"
+	elseif _21 == "HowTo" then
+		return "Incuba o compra donde estés"
+	elseif _21 == "RareHatches" then
+		return "Nacimientos raros"
+	elseif _21 == "Richest" then
+		return "Bandadas más ricas"
+	else
+		local place, name, coins = self[2], self[3], self[4]
+		return `{rivet_rich(ordinal(place, 40))} <b>{rivet_rich(name)}</b> {rivet_rich(short(coins, 40))}`
+	end
+end
+
+function Sign_text_in_Spanish(self: number)
+	if self == 0 then
+		return "<b>Incubadora</b>"
+	elseif self == 1 then
+		return "<b>Cestas</b><br/>cada una lleva dos más"
+	else
+		return "<b>Hogar</b><br/>los pájaros raros nacen más"
+	end
+end
+
+function counted_(bird: number, n: number)
+	if bird == 0 then
+		return count(n, "Gorrión", "Gorriones", 40)
+	elseif bird == 1 then
+		return count(n, "Ganso", "Gansos", 40)
+	elseif bird == 2 then
+		return count(n, "Búho", "Búhos", 40)
+	elseif bird == 3 then
+		return count(n, "Pavo real", "Pavos reales", 40)
+	else
+		return count(n, "Fénix", "Fénix", 40)
+	end
+end
+
+function one_(bird: number)
+	if bird == 0 then
+		return "un Gorrión"
+	elseif bird == 1 then
+		return "un Ganso"
+	elseif bird == 2 then
+		return "un Búho"
+	elseif bird == 3 then
+		return "un Pavo real"
+	else
+		return "un Fénix"
+	end
+end
+
+function hatched_(got: {any})
+	local _22 = Bird_all()
+	local _23 = {}
+	local _24 = 0
+
+	for _, b: number in _22 do
+		if (got[b] or 0) > 0 then
+			_24 += 1
+			_23[_24] = b
+		end
+	end
+
+	local _25 = _23
+	local _26 = table.create(#_25)
+
+	for _27, b: number in _25 do
+		_26[_27] = counted_(b, got[b] or 0)
+	end
+
+	return _26
+end
+
+Flock.loaded:Connect(rivet_thread("`on` at flock.rivet:6", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _20 = Instance.new("Folder")
-		_20.Name = "leaderstats"
-		_20.Parent = rivet_player
-		rivet_board = _20
+		local _28 = Instance.new("Folder")
+		_28.Name = "leaderstats"
+		_28.Parent = rivet_player
+		rivet_board = _28
 	end
 
 	do
-		local _21 = Instance.new("IntValue")
-		_21.Name = "Coins"
+		local _29 = Instance.new("IntValue")
+		_29.Name = "Coins"
 
-		local function _22()
-			_21.Value = rivet_it.coins
+		local function _30()
+			_29.Value = rivet_it.coins
 		end
 
-		rivet_follow(_21, _22, rivet_shows[6])
-		_21.Parent = rivet_board
+		rivet_follow(_29, _30, rivet_shows[6])
+		_29.Parent = rivet_board
 	end
 end, true))
 
@@ -2930,11 +3758,7 @@ rivet_syncs[1] = rivet_sync(function() return feed end, function(v) remote_synce
 local board: {any} = {}
 rivet_syncs[2] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
 
-@native local function hatch_line(player, bird: number, warmth: number)
-	return `<b>{rivet_rich(player.DisplayName)}</b> hatched <font color="{rivet_hex(bird_colour(bird))}">{rivet_rich(Bird_one(bird))}</font>, 1 in {rivet_rich(grouped(odds(bird, warmth), 0))}`
-end
-
-@native local function tell_all(line: string)
+@native local function tell_all(line: {any})
 	table.insert(feed, line)
 	rivet_synced(1)
 
@@ -2944,8 +3768,8 @@ end
 	end
 end
 
-rivet_game_entered():Connect(rivet_thread("`on` at flock.rivet:41", function(player, stay)
-	task.spawn(rivet_tie(coroutine.create(rivet_every(1, rivet_thread("`every` at flock.rivet:42", function()
+rivet_game_entered():Connect(rivet_thread("`on` at flock.rivet:35", function(player, stay)
+	task.spawn(rivet_tie(coroutine.create(rivet_every(1, rivet_thread("`every` at flock.rivet:36", function()
 		local flock: {any} = Flock.saves[player]
 
 		if flock == nil then
@@ -2958,43 +3782,43 @@ rivet_game_entered():Connect(rivet_thread("`on` at flock.rivet:41", function(pla
 	end, true))), stay))
 end, true))
 
-task.spawn(rivet_every(1, rivet_thread("`every` at flock.rivet:48", @native function()
-	local _23 = rivet_playing()
+task.spawn(rivet_every(1, rivet_thread("`every` at flock.rivet:42", @native function()
+	local _31 = rivet_playing()
 
-	local function _24(p)
-		local _25 = p.DisplayName
-		local _27
+	local function _32(p)
+		local _33 = p.DisplayName
+		local _35
 		local it: {any}? = Flock.saves[p]
 
 		if it ~= nil then
-			_27 = it.coins
+			_35 = it.coins
 		else
-			_27 = nil
+			_35 = nil
 		end
 
-		local _26 = _27
+		local _34 = _35
 
-		if _26 == nil then
-			_26 = 0
+		if _34 == nil then
+			_34 = 0
 		end
 
-		return {name = _25, coins = _26}
+		return {name = _33, coins = _34}
 	end
 
-	local _28 = _24
-	local _29 = table.create(#_23)
+	local _36 = _32
+	local _37 = table.create(#_31)
 
-	for _30, _31 in _23 do
-		_29[_30] = _28(_31)
+	for _38, _39 in _31 do
+		_37[_38] = _36(_39)
 	end
 
-	local rows: {any} = _29
+	local rows: {any} = _37
 
-	local function _32(a: {any}, b: {any})
+	local function _40(a: {any}, b: {any})
 		return a.coins > b.coins
 	end
 
-	rivet_sort(rows, _32)
+	rivet_sort(rows, _40)
 	rivet_synced(2)
 
 	while #rows > 5 do
@@ -3011,50 +3835,29 @@ local STALL_AT: vector = Vector3.new(-34, 3, 0)
 local HEARTH_AT: vector = Vector3.new(34, 3, 0)
 
 local function area(name: string, at: vector, parent)
-	local _33 = Instance.new("Part")
-	_33.Name = name
-	_33.Size = Vector3.new(12, 6, 10)
-	_33.CFrame = CFrame.new(at)
-	_33.Transparency = 1
-	_33.Anchored = true
-	_33.CanCollide = false
-	_33.CanQuery = false
-	_33.CanTouch = false
-	_33.Parent = parent
-	return _33
+	local _41 = Instance.new("Part")
+	_41.Name = name
+	_41.Size = Vector3.new(12, 6, 10)
+	_41.CFrame = CFrame.new(at)
+	_41.Transparency = 1
+	_41.Anchored = true
+	_41.CanCollide = false
+	_41.CanQuery = false
+	_41.CanTouch = false
+	_41.Parent = parent
+	return _41
 end
 
-local function sign(text: string, at: vector, parent)
-	local part_ = Instance.new("Part")
-	part_.Name = "Sign"
-	part_.Size = Vector3.new(10, 3, 0.4)
-	part_.CFrame = CFrame.new(at + Vector3.new(0, 7, -5))
-	part_.Color = WOOD
-	part_.Material = Enum.Material.Wood
-	part_.Anchored = true
-
-	do
-		local surfacegui = Instance.new("SurfaceGui")
-		surfacegui.Face = Enum.NormalId.Back
-
-		do
-			do
-				local _34 = Instance.new("TextLabel")
-				_34.RichText = true
-				_34.Text = text
-				_34.Size = UDim2.new(1, 0, 1, 0)
-				_34.BackgroundTransparency = 1
-				_34.TextColor3 = SHELL
-				_34.TextScaled = true
-				_34.Font = Enum.Font.BuilderSansBold
-				_34.Parent = surfacegui
-			end
-		end
-
-		surfacegui.Parent = part_
-	end
-
-	part_.Parent = parent
+local function board_over(says: number, at: vector, parent)
+	local _42 = Instance.new("Part")
+	_42.Name = "Sign"
+	_42.Size = Vector3.new(10, 3, 0.4)
+	_42.CFrame = CFrame.new(at + Vector3.new(0, 7, -5))
+	_42.Color = WOOD
+	_42.Material = Enum.Material.Wood
+	_42.Anchored = true
+	_42.Parent = parent
+	rivet_tag(_42, "Board", "says", rivet_names_Sign[says + 1])
 end
 
 local function build_meadow()
@@ -3070,66 +3873,66 @@ local function build_meadow()
 
 	do
 		do
-			local _35 = Instance.new("Part")
-			_35.Name = "Meadow"
-			_35.Size = Vector3.new(160, 2, 160)
-			_35.CFrame = CFrame.new(0, -1, 0)
-			_35.Color = GRASS
-			_35.Material = Enum.Material.Grass
-			_35.Anchored = true
-			_35.Parent = meadow
+			local _43 = Instance.new("Part")
+			_43.Name = "Meadow"
+			_43.Size = Vector3.new(160, 2, 160)
+			_43.CFrame = CFrame.new(0, -1, 0)
+			_43.Color = GRASS
+			_43.Material = Enum.Material.Grass
+			_43.Anchored = true
+			_43.Parent = meadow
 		end
 
 		do
-			local _36 = Instance.new("SpawnLocation")
-			_36.Name = "Start"
-			_36.Size = Vector3.new(10, 1, 10)
-			_36.CFrame = CFrame.new(START + Vector3.new(0, -2.5, 0))
-			_36.Color = STRAW
-			_36.Material = Enum.Material.Fabric
-			_36.Anchored = true
-			_36.Neutral = true
-			_36.Parent = meadow
+			local _44 = Instance.new("SpawnLocation")
+			_44.Name = "Start"
+			_44.Size = Vector3.new(10, 1, 10)
+			_44.CFrame = CFrame.new(START + Vector3.new(0, -2.5, 0))
+			_44.Color = STRAW
+			_44.Material = Enum.Material.Fabric
+			_44.Anchored = true
+			_44.Neutral = true
+			_44.Parent = meadow
 		end
 
 		do
-			local _37 = Instance.new("Part")
-			_37.Name = "Nest box"
-			_37.Size = Vector3.new(8, 3, 4)
-			_37.CFrame = CFrame.new(INCUBATOR_AT + Vector3.new(0, -1.5, -4))
-			_37.Color = STRAW
-			_37.Material = Enum.Material.Fabric
-			_37.Anchored = true
-			_37.Parent = meadow
+			local _45 = Instance.new("Part")
+			_45.Name = "Nest box"
+			_45.Size = Vector3.new(8, 3, 4)
+			_45.CFrame = CFrame.new(INCUBATOR_AT + Vector3.new(0, -1.5, -4))
+			_45.Color = STRAW
+			_45.Material = Enum.Material.Fabric
+			_45.Anchored = true
+			_45.Parent = meadow
 		end
 
 		do
-			local _38 = Instance.new("Part")
-			_38.Name = "Counter"
-			_38.Size = Vector3.new(8, 3, 2)
-			_38.CFrame = CFrame.new(STALL_AT + Vector3.new(0, -1.5, -5))
-			_38.Color = WOOD
-			_38.Material = Enum.Material.Wood
-			_38.Anchored = true
-			_38.Parent = meadow
+			local _46 = Instance.new("Part")
+			_46.Name = "Counter"
+			_46.Size = Vector3.new(8, 3, 2)
+			_46.CFrame = CFrame.new(STALL_AT + Vector3.new(0, -1.5, -5))
+			_46.Color = WOOD
+			_46.Material = Enum.Material.Wood
+			_46.Anchored = true
+			_46.Parent = meadow
 		end
 
 		do
-			local _39 = Instance.new("Part")
-			_39.Name = "Fire"
-			_39.Size = Vector3.new(4, 2, 4)
-			_39.CFrame = CFrame.new(HEARTH_AT + Vector3.new(0, -2, -4))
-			_39.Color = EMBER
-			_39.Material = Enum.Material.Neon
-			_39.Anchored = true
-			_39.Parent = meadow
+			local _47 = Instance.new("Part")
+			_47.Name = "Fire"
+			_47.Size = Vector3.new(4, 2, 4)
+			_47.CFrame = CFrame.new(HEARTH_AT + Vector3.new(0, -2, -4))
+			_47.Color = EMBER
+			_47.Material = Enum.Material.Neon
+			_47.Anchored = true
+			_47.Parent = meadow
 		end
 	end
 
 	meadow.Parent = workspace
-	sign("<b>Incubator</b>", INCUBATOR_AT, meadow)
-	sign("<b>Baskets</b><br/>each holds two more", STALL_AT, meadow)
-	sign("<b>Hearth</b><br/>rare birds hatch more", HEARTH_AT, meadow)
+	board_over(0, INCUBATOR_AT, meadow)
+	board_over(1, STALL_AT, meadow)
+	board_over(2, HEARTH_AT, meadow)
 	rivet_tag(area("Incubator", INCUBATOR_AT, meadow), "Incubator")
 	rivet_tag(area("Stall", STALL_AT, meadow), "Stall")
 	rivet_tag(area("Hearth", HEARTH_AT, meadow), "Hearth")
@@ -3139,17 +3942,17 @@ local laid: number = 0
 
 @native local function lay(at: vector)
 	laid += 1
-	local _40 = Instance.new("Part")
-	_40.Name = "Egg"
-	_40.Shape = Enum.PartType.Ball
-	_40.Size = Vector3.new(1.6, 2, 1.6)
-	_40.CFrame = CFrame.new(at)
-	_40.Color = SHELL
-	_40.Material = Enum.Material.SmoothPlastic
-	_40.Anchored = true
-	_40.CanCollide = false
-	_40.Parent = workspace
-	return rivet_tag(_40, "Egg")
+	local _48 = Instance.new("Part")
+	_48.Name = "Egg"
+	_48.Shape = Enum.PartType.Ball
+	_48.Size = Vector3.new(1.6, 2, 1.6)
+	_48.CFrame = CFrame.new(at)
+	_48.Color = SHELL
+	_48.Material = Enum.Material.SmoothPlastic
+	_48.Anchored = true
+	_48.CanCollide = false
+	_48.Parent = workspace
+	return rivet_tag(_48, "Egg")
 end
 
 local function lay_somewhere()
@@ -3157,14 +3960,14 @@ local function lay_somewhere()
 	lay(Vector3.new(math.random(-60, 60), 1, z))
 end
 
-task.spawn(rivet_every(1.5, rivet_thread("`every` at meadow.rivet:153", function()
+task.spawn(rivet_every(1.5, rivet_thread("`every` at meadow.rivet:150", function()
 	if laid < 14 then
 		lay_somewhere()
 	end
 end, true)))
 
-rivet_tag_signal("Egg", "Part", true):Connect(rivet_thread("`on` at meadow.rivet:159", function(egg)
-	rivet_entered(egg):Connect(rivet_thread("`on` at meadow.rivet:160", function(player)
+rivet_tag_signal("Egg", "Part", true):Connect(rivet_thread("`on` at meadow.rivet:156", function(egg)
+	rivet_entered(egg):Connect(rivet_thread("`on` at meadow.rivet:157", function(player)
 		local flock: {any} = Flock.saves[player]
 
 		if flock == nil then
@@ -3175,7 +3978,7 @@ rivet_tag_signal("Egg", "Part", true):Connect(rivet_thread("`on` at meadow.rivet
 		local flock_eggs: number = flock.eggs
 
 		if flock_eggs >= holds then
-			remote_tell:FireClient(player, `Your basket holds {rivet_rich(count(holds, "egg", nil))}: hatch them at the incubator`)
+			remote_tell:FireClient(player, Say_text({"Full", holds}, language_of(player)))
 			return
 		end
 
@@ -3190,7 +3993,7 @@ end, true))
 	local flock_eggs_: number = flock.eggs
 
 	if flock_eggs_ == 0 then
-		remote_tell:FireClient(player, "Your basket is empty: pick up eggs on the meadow")
+		remote_tell:FireClient(player, Say_text(Say_Empty, language_of(player)))
 		return
 	end
 
@@ -3205,13 +4008,13 @@ end, true))
 		rivet_dirty(Flock, flock)
 
 		if Bird_rare(bird) then
-			tell_all(hatch_line(player, bird, flock.warmth))
+			tell_all({"RareHatch", player.DisplayName, bird, odds(bird, flock.warmth)})
 		end
 	end
 
 	flock.eggs = 0
 	rivet_dirty(Flock, flock)
-	remote_tell:FireClient(player, rivet_rich(hatched_text(got)))
+	remote_tell:FireClient(player, Say_text({"Hatched", got}, language_of(player)))
 end
 
 local function buy_basket(player, flock: {any})
@@ -3219,7 +4022,7 @@ local function buy_basket(player, flock: {any})
 	local flock_coins: number = flock.coins
 
 	if flock_coins < price then
-		remote_tell:FireClient(player, `A bigger basket costs <b>{rivet_rich(short(price))}</b> coins`)
+		remote_tell:FireClient(player, Say_text({"BasketCosts", price}, language_of(player)))
 		return
 	end
 
@@ -3228,7 +4031,7 @@ local function buy_basket(player, flock: {any})
 	rivet_dirty(Flock, flock)
 	flock.basket += 1
 	rivet_dirty(Flock, flock)
-	remote_tell:FireClient(player, `Your basket holds <b>{rivet_rich(count(basket_holds(flock.basket), "egg", nil))}</b> now`)
+	remote_tell:FireClient(player, Say_text({"BiggerBasket", basket_holds(flock.basket)}, language_of(player)))
 end
 
 local function buy_warmth(player, flock: {any})
@@ -3236,7 +4039,7 @@ local function buy_warmth(player, flock: {any})
 	local flock_coins_: number = flock.coins
 
 	if flock_coins_ < price then
-		remote_tell:FireClient(player, `More warmth costs <b>{rivet_rich(short(price))}</b> coins`)
+		remote_tell:FireClient(player, Say_text({"WarmthCosts", price}, language_of(player)))
 		return
 	end
 
@@ -3246,14 +4049,14 @@ local function buy_warmth(player, flock: {any})
 	local flock_warmth: number = flock.warmth + 1
 	flock.warmth = flock_warmth
 	rivet_dirty(Flock, flock)
-	remote_tell:FireClient(player, `The incubator is warmer: warmth <b>{flock_warmth}</b>`)
+	remote_tell:FireClient(player, Say_text({"Warmer", flock_warmth}, language_of(player)))
 end
 
 local function stands_in(player, area_)
 	return table.find(rivet_inside(area_), player) ~= nil
 end
 
-input_Hands.work.Pressed:Connect(rivet_thread("`on` at meadow.rivet:229", @native function(player)
+input_Hands.work.Pressed:Connect(rivet_thread("`on` at meadow.rivet:226", @native function(player)
 	local flock: {any} = Flock.saves[player]
 
 	if flock == nil then
@@ -3262,11 +4065,11 @@ input_Hands.work.Pressed:Connect(rivet_thread("`on` at meadow.rivet:229", @nativ
 
 	for _, incubator in rivet_tagged("Incubator", "Part") do
 		if stands_in(player, incubator) then
-			local function _41()
+			local function _49()
 				return math.random()
 			end
 
-			hatch(player, flock, _41)
+			hatch(player, flock, _49)
 			return
 		end
 	end
@@ -3308,7 +4111,6 @@ return {
 		basket_price = basket_price,
 		warmth_price = warmth_price,
 		income = income,
-		hatched_text = hatched_text,
 		Bird = {
 			Sparrow = 0,
 			Goose = 1,
@@ -3316,9 +4118,6 @@ return {
 			Peacock = 3,
 			Phoenix = 4,
 			all = Bird_all,
-			name = Bird_name,
-			counted = Bird_counted,
-			one = Bird_one,
 			coins = Bird_coins,
 			base_chance = Bird_base_chance,
 			rare = Bird_rare,
@@ -3327,8 +4126,22 @@ return {
 	["look"] = {
 		bird_colour = bird_colour,
 	},
+	["say"] = {
+		Say = {
+			text = Say_text,
+			text_in_English = Say_text_in_English,
+			text_in_Spanish = Say_text_in_Spanish,
+		},
+		Sign = {
+			Incubator = 0,
+			Baskets = 1,
+			Hearth = 2,
+			text = Sign_text,
+			text_in_English = Sign_text_in_English,
+			text_in_Spanish = Sign_text_in_Spanish,
+		},
+	},
 	["flock"] = {
-		hatch_line = hatch_line,
 		tell_all = tell_all,
 	},
 	["meadow"] = {

@@ -39,7 +39,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said, rivet_unwind
 
 do
-	local map, files, shift = "1 0 718 1 720 3 721 4 722 3 724 7 725 8 730 10 731 11 734 14 735 15 739 18 743 20 744 21 749 23 750 24 751 25 754 28 755 29 756 30 759 33 760 34 764 37 765 38 768 41 769 42 772 45 773 46 776 49 796 50 797 51 800 54 804 49 807 57 826 58 828 60 829 61 832 64 835 57 838 75 839 76 842 79 843 80 844 81 848 0", {"threads.rivet", 0}, debug.info(1, "l") - 42
+	local map, files, shift = "1 0 779 1 781 3 782 4 783 3 785 7 786 8 791 10 792 11 795 14 796 15 800 18 804 20 805 21 810 23 811 24 812 25 815 28 816 29 817 30 820 33 821 34 825 37 826 38 829 41 830 42 833 45 834 46 837 49 857 50 858 51 861 54 865 49 868 57 887 58 889 60 890 61 893 64 896 57 899 75 900 76 903 79 904 80 905 81 909 0", {"threads.rivet", 0}, debug.info(1, "l") - 42
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -219,6 +219,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -237,7 +240,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -300,6 +311,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local function rivet_nonzero(n: number, op: string, ...): number
@@ -794,10 +855,10 @@ local function wave(player, rivet_b)
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 
 	local _4 = rivet_defer(function()
-		print(player.Name .. " put a hand down")
+		rivet_logs:Output("{player.Name} put a hand down", { ["player.Name"] = player.Name })
 	end)
 
-	print(`{player.Name} waves {10 // (if times == 0 then rivet_nonzero(0, "//") else times)}`)
+	rivet_logs:Output("{player.Name} waves {10 // times}", { ["player.Name"] = player.Name, ["10 // times"] = 10 // (if times == 0 then rivet_nonzero(0, "//") else times) })
 	rivet_done(_4)
 end
 
@@ -829,14 +890,14 @@ rivet_said[1] = {"wave", rivet_unpack.wave, "v"}
 		sum += i % 7
 	end
 
-	print(`{player.Name} crunched {sum}`)
+	rivet_logs:Output("{player.Name} crunched {sum}", { ["player.Name"] = player.Name, sum = sum })
 end
 
 remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", crunch, true, nil, 2))
 rivet_said[2] = {"crunch", rivet_unpack.crunch, "v"}
 
 input_Hands.clap.Pressed:Connect(rivet_thread("`on` at threads.rivet:75", function(player)
-	print(`{player.Name} claps {score_of(4)}`)
+	rivet_logs:Output("{player.Name} claps {score_of(4)}", { ["player.Name"] = player.Name, ["score_of(4)"] = score_of(4) })
 end, true, nil, 3))
 
 input_Hands.tilt.StateChanged:Connect(rivet_thread("`on` at threads.rivet:79", function(player, tilt: number)

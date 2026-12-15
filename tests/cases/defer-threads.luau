@@ -37,7 +37,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 270 1 272 3 273 4 274 3 276 7 277 8 281 10 282 11 283 12 286 15 287 16 291 19 292 20 296 22 297 23 298 24 301 27 305 30 306 31 307 32 310 35 311 36 315 39 316 40 317 41 320 44 321 45 322 46 323 47 324 48 328 51 331 54 333 56 334 57 338 59 339 60 340 61 343 64 344 65 347 68 348 69 352 72 353 73 354 74 357 77 358 78 361 81 362 82 366 85 367 86 371 88 372 89 373 90 376 93 377 94 380 97 384 100 385 101 388 104 389 105 390 106 395 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 40
+	local map, files, shift = "1 0 331 1 333 3 334 4 335 3 337 7 338 8 342 10 343 11 344 12 347 15 348 16 352 19 353 20 357 22 358 23 359 24 362 27 366 30 367 31 368 32 371 35 372 36 376 39 377 40 378 41 381 44 382 45 383 46 384 47 385 48 389 51 392 54 394 56 395 57 399 59 400 60 401 61 404 64 405 65 408 68 409 69 413 72 414 73 415 74 418 77 419 78 422 81 423 82 427 85 428 86 432 88 433 89 434 90 437 93 438 94 441 97 445 100 446 101 449 104 450 105 451 106 456 0", {"defer-threads.rivet", 0}, debug.info(1, "l") - 40
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -146,6 +146,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -164,7 +167,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -206,6 +217,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_started = 0
@@ -280,11 +341,11 @@ local function guard(arena, name: string)
 
 	local _1 = rivet_defer(function()
 		bubble:Destroy()
-		print(name .. "'s bubble is gone")
+		rivet_logs:Output("{name}'s bubble is gone", { name = name })
 	end)
 
 	task.wait(5)
-	print(name .. " kept the bubble the whole time")
+	rivet_logs:Output("{name} kept the bubble the whole time", { name = name })
 	rivet_done(_1)
 end
 

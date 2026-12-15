@@ -281,7 +281,7 @@ if __standin then
 		InputChanged = true, TouchStarted = true, TouchEnded = true, TouchMoved = true, TouchTap = true, TextBoxFocused = true, TextBoxFocusReleased = true,
 		WindowFocused = true, WindowFocusReleased = true, LastInputTypeChanged = true, MouseMoved = true, MouseButton1Down = true, MouseButton1Up = true,
 		MouseButton2Click = true, MouseButton2Down = true, MouseButton2Up = true, MouseWheelForward = true, MouseWheelBackward = true, FocusLost = true,
-		Focused = true, SelectionGained = true, SelectionLost = true, TouchTapInWorld = true, Event = true,
+		Focused = true, SelectionGained = true, SelectionLost = true, TouchTapInWorld = true, Event = true, Died = true, HealthChanged = true,
 		OnServerEvent = true, OnClientEvent = true }
 	function methods.Fire(self, ...) -- a BindableEvent's
 		local s = props[self]._signals.Event

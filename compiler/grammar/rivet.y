@@ -55,7 +55,7 @@ attr: AT NAME opt_nl
 opt_nl: %empty | NEWLINE ;
 
 /* Words before a declaration, such as `pub`, `server` or `entity`. */
-decl: core_decl | mods core_decl ;
+decl: core_decl | mods core_decl | text_decl ;
 mods: NAME | mods NAME ;
 
 core_decl: fn_decl | struct_decl | enum_decl | trait_decl | impl_decl
@@ -146,6 +146,17 @@ goes: NAME | goes PIPE NAME ;
 case_fields: case_field | case_fields COMMA case_field ;
 case_field: NAME COLON type | type ;
 
+/* `text Say in Spanish { Rare(who) => "..." }`: a game's lines in one
+ * language, the last word before `in` their name. */
+text_decl: mods NAME IN NAME LBRACE lines_opt RBRACE ;
+lines_opt: %empty | lines | lines sep ;
+lines: line | lines sep line ;
+line: NAME FATARROW simple
+    | NAME LPAREN line_values RPAREN FATARROW simple
+    ;
+line_values: line_value | line_values COMMA line_value ;
+line_value: NAME | NAME COLON type ;
+
 trait_decl: TRAIT NAME generics_opt LBRACE methods_opt RBRACE ;
 methods_opt: %empty | methods | methods NEWLINE ;
 methods: method | methods NEWLINE method ;
@@ -156,6 +167,7 @@ impl_decl: IMPL type LBRACE methods_opt RBRACE
 
 type_decl: TYPE NAME generics_opt EQ type
          | TYPE NAME generics_opt EQ type kids
+         | TYPE NAME COLON type
          ;
 /* The children an Instance holds by name: `{ Glow: BasePart? }`. */
 kids: LBRACE kids_opt RBRACE ;

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 746 155 754 65 755 66 756 65 758 79 759 80 760 79 762 137 763 138 765 140 766 141 768 142 769 143 771 145 772 146 773 147 779 140 781 166 782 167 795 168 796 169 797 170 798 171 801 166 802 214 803 217 804 218 805 365 807 367 808 368 812 367 814 620 816 621 817 622 823 624 828 625 831 626 836 627 837 628 838 629 839 630 840 631 841 632 842 633 843 634 844 625 847 637 850 638 855 639 856 640 857 641 858 642 859 643 860 644 861 645 862 637 865 648 867 649 868 650 869 651 870 652 871 653 872 654 873 655 874 656 875 648 878 659 882 660 888 661 893 662 894 663 895 664 896 665 897 666 898 667 899 668 900 659 903 671 905 672 907 673 912 674 913 675 914 676 915 677 916 678 917 679 918 680 919 681 920 671 924 624 930 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 757 155 765 65 766 66 767 65 769 79 770 80 771 79 773 137 774 138 776 140 777 141 779 142 780 143 782 145 783 146 784 147 790 140 792 166 793 167 806 168 807 169 808 170 809 171 812 166 813 214 814 217 815 218 816 365 818 367 819 368 823 367 825 620 827 621 828 622 834 624 839 625 842 626 847 627 848 628 849 629 850 630 851 631 852 632 853 633 854 634 855 625 858 637 861 638 866 639 867 640 868 641 869 642 870 643 871 644 872 645 873 637 876 648 878 649 879 650 880 651 881 652 882 653 883 654 884 655 885 656 886 648 889 659 894 660 900 661 905 662 906 663 907 664 908 665 909 666 910 667 911 668 912 659 915 671 917 672 919 673 924 674 925 675 926 676 927 677 928 678 929 679 930 680 931 681 932 671 936 624 942 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -877,6 +888,7 @@ do
 
 			do
 				local _7 = Instance.new("TextLabel")
+				_7.AutoLocalize = false
 				_7.RichText = true
 
 				local function _8()

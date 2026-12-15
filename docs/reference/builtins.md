@@ -13,7 +13,7 @@ Rivet knows 978 classes, 682 enums, 45 data types and 11 libraries, from Roblox 
 ```text
 print(value)
 
-    Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: "Ana", points: 3)`.
+    Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: "Ana", points: 3)`. On Roblox a string with values keeps them apart, so `rivet logs` groups its lines and shows the values.
 ```
 
 ### `warn`
@@ -21,7 +21,7 @@ print(value)
 ```text
 warn(value)
 
-    Writes any value to the output as a warning, in yellow in Studio.
+    Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `rivet logs` shows the values.
 ```
 
 ### `error`

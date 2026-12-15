@@ -48,7 +48,8 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    diags.extend(crate::saves::lost(&program, &names, &file));
     // With no errors, the editor shows the warnings `rivet check` gives.
     let diags = if diags.is_empty() && at.is_none() {
         crate::lints::lint(&tree, &program, &names, &file)
@@ -148,6 +149,21 @@ const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
     "event", "player", "value",
 ];
+
+/// Whether the name at `i` is `text` in `text Say in Spanish`, or `pub`
+/// before it.
+fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
+    let name = |j: usize| match tokens.get(j).map(|t| &t.tok) {
+        Some(Tok::Name(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    let at = match name(i) {
+        Some("pub") if name(i + 1) == Some("text") => i + 1,
+        Some("text") => i,
+        _ => return false,
+    };
+    name(at + 1).is_some() && matches!(tokens.get(at + 2).map(|t| &t.tok), Some(Tok::In))
+}
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
@@ -735,6 +751,9 @@ impl Analysis {
                     {
                         // A loop's name, `outer: for ...` and `break outer`.
                         Some((Kind::Variable, 0))
+                    } else if lines_head(&tokens, i) {
+                        // `text Say in Spanish`, and `pub` before it.
+                        Some((Kind::Keyword, 0))
                     } else if MODIFIERS.contains(&name.as_str())
                         && matches!(
                             next,
