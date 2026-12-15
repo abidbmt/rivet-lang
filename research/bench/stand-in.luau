@@ -118,7 +118,8 @@ if __standin then
 	tick = function() return now end
 	time = function() return now end
 	local realos = os
-	os = setmetatable({ time = function(t) if t then return realos.time(t) end return 1765700000 + math.floor(now) end }, { __index = realos })
+	-- The clock starts at 1765700000 (2025-12-14); a benchmark sets `__epochBase` for another start.
+	os = setmetatable({ time = function(t) if t then return realos.time(t) end return (__epochBase or 1765700000) + math.floor(now) end }, { __index = realos })
 
 	local Signal = {}
 	Signal.__index = Signal
@@ -361,7 +362,7 @@ if __standin then
 	methods.IsStudio = function(self) return __standin_studio == true end
 	methods.IsRunning = function(self) return true end
 	-- Roblox's server time: Unix seconds, moving with the stand-in's clock.
-	methods.GetServerTimeNow = function(self) return 1765700000 + now end
+	methods.GetServerTimeNow = function(self) return (__epochBase or 1765700000) + now end
 	methods.IsLoaded = function(self) return true end -- the DataModel's, as a client asks
 	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end
@@ -375,9 +376,10 @@ if __standin then
 	services.Stats = service("Stats", { InstanceCount = 0, DataReceiveKbps = 0, DataSendKbps = 0, HeartbeatTimeMs = 0, PhysicsStepTimeMs = 0 })
 	-- Nothing leaves the machine: a request is answered at once, as if a local server took it.
 	methods.RequestAsync = function(_, request) return { Success = true, StatusCode = 200, StatusMessage = "OK", Headers = {}, Body = "" } end
+	-- A benchmark that runs servers in processes of their own numbers each with `__guidServer`.
 	methods.GenerateGUID = function(_, braces)
 		guid += 1
-		local s = string.format("%08X-0000-4000-8000-%012X", guid, guid)
+		local s = string.format("%08X-%04X-4000-8000-%012X", guid, __guidServer or 0, guid)
 		return braces == false and s or "{" .. s .. "}"
 	end
 	local function json(v)
@@ -425,7 +427,14 @@ if __standin then
 		return Vector2.new(width, size)
 	end })
 	services.GuiService = service("GuiService", { GetGuiInset = function() return Vector2.new(0, 0), Vector2.new(0, 0) end })
-	game = service("DataModel", { JobId = "00000000-0000-0000-0000-000000000000", PlaceId = 1, GameId = 1, PlaceVersion = 1 })
+	-- ServerRestartScheduled (in Roblox's API, compiler/roblox/api.txt) never fires here: Rivet's saves listen to it.
+	game = service("DataModel", {
+		JobId = "00000000-0000-0000-0000-000000000000",
+		PlaceId = 1,
+		GameId = 1,
+		PlaceVersion = 1,
+		ServerRestartScheduled = Signal.new(),
+	})
 	-- Services sit under game, so IsDescendantOf(game) holds for what is parented into them.
 	local function adopt(s) props[s].Parent = game; table.insert(props[game]._children, s) end
 	for _, s in services do adopt(s) end
@@ -586,7 +595,7 @@ if __standin then
 		return setmetatable({ UnixTimestamp = ms // 1000, UnixTimestampMillis = ms }, dateTime)
 	end
 	DateTime = {
-		now = function() return fromMillis(math.floor((1765700000 + now) * 1000)) end,
+		now = function() return fromMillis(math.floor(((__epochBase or 1765700000) + now) * 1000)) end,
 		fromUnixTimestampMillis = fromMillis,
 		fromUnixTimestamp = function(s) return fromMillis(s * 1000) end,
 		fromIsoDate = function(text)

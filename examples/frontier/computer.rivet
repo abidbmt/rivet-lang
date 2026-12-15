@@ -118,7 +118,7 @@ fn place_near(m: Match, log: Log, side: Side, kind: Build, x: int, z: int, worke
 
 -- The resources, most short of workers first, by their shares.
 fn needs(seen: Count) -> [Res] {
-    let order = Res.all()
+    let order = Res.cases
     let gap = |res: Res| share(res) * seen.workers.len() - (seen.working[res] ?? 0) * 10
     order.sort(|a, b| gap(a) > gap(b))
     order

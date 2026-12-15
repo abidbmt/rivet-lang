@@ -302,7 +302,7 @@ client fn selection_text() -> string {
 
     let parts: [string] = []
 
-    for kind in Kind.all() {
+    for kind in Kind.cases {
         if let n = counts[kind] {
             parts.push("{n} {kind.name()}")
         }

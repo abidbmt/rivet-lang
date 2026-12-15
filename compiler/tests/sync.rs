@@ -632,3 +632,63 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
     out.wait_for("[client] warning: a lantern lit");
     let _ = std::fs::remove_dir_all(&top);
 }
+
+/// `rivet dev` on a game whose sound and image are files not uploaded yet:
+/// it copies each into Studio's content folder, here a folder of the test's,
+/// and the build it sends to Studio shows each from there, while the build
+/// `rivet place` and `rivet publish` make has no such path. The warning that
+/// each isn't on Roblox yet stays.
+#[test]
+fn dev_shows_files_not_uploaded_from_studios_content_folder() {
+    let top = std::env::temp_dir().join(format!("rivet-dev-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tmp = top.join("Bell Tower");
+    copy(&root().join("tests/roblox/assets"), &tmp);
+    std::fs::remove_file(tmp.join("assets.lock")).unwrap();
+    let content = top.join("content");
+    let (child, mut out) = start(
+        &["dev"],
+        &tmp,
+        &[
+            ("RIVET_PLUGINS_DIR", &top.join("Plugins")),
+            ("RIVET_STUDIO_CONTENT", &content),
+        ],
+    );
+    out.wait_for("`sounds/chime.wav` isn't on Roblox yet");
+    out.wait_for("in Studio before it is uploaded: rbxasset://rivet/bell-tower/sounds/chime.wav");
+    out.wait_for("in Studio before it is uploaded: rbxasset://rivet/bell-tower/images/coin.png");
+    out.wait_for("built Bell Tower");
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    for file in ["sounds/chime.wav", "images/coin.png"] {
+        assert_eq!(
+            std::fs::read(content.join("rivet/bell-tower").join(file)).unwrap(),
+            std::fs::read(tmp.join(file)).unwrap()
+        );
+    }
+    let (_, first) = ask(port, "GET", "/sync?after=0&good=0&place=Bell", "");
+    let first = json(&first);
+    let model = Dom::read(&unbase64(first.get_str("model").unwrap())).unwrap();
+    let main = source(&model, &["1", "Rivet", "main"]);
+    assert!(
+        main.contains("\"rbxasset://rivet/bell-tower/images/coin.png\""),
+        "{main}"
+    );
+    assert!(main.contains("\"rbxasset://rivet/bell-tower/sounds/chime.wav\""));
+    drop(child);
+
+    // The build for a place to publish shows nothing from Studio's folder.
+    let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
+    let luau = std::fs::read_to_string(built.build.join("luau/main.luau")).unwrap();
+    assert!(!luau.contains("rbxasset://rivet/"), "{luau}");
+    assert!(built.in_studio.is_empty());
+    let _ = std::fs::remove_dir_all(&top);
+}

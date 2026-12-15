@@ -83,4 +83,55 @@ pub fn found(eggs: int, names: [string]) -> string {
 
 `short` goes on past `B` with `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No` and `Dc`, a thousand times each.
 
-Translations are not here yet: Roblox's tables take no plurals, and a translated text loses its rich text tags.
+Each takes `language:` too, `count(3, "huevo", "huevos", language: .Spanish)`, and writes the number as that language does: `1.234,50` in Spanish, `1,00,00,000` in Hindi, `2.º`, `第2`, `Ana, Bo y Cy`. A game's lines say it for them.
+
+## Translations
+
+A game's lines are a `text` block: each line with its values, and the text it shows, in English.
+
+```rivet
+-- say.rivet
+use rivet.text.{count, grouped}
+
+pub text Say in English {
+    Full(holds: int) => "Your basket holds {count(holds, "egg")}"
+    Rare(who: string, odds: int) => "<b>{who}</b> hatched a Phoenix, 1 in {grouped(odds)}"
+    Empty => "Your basket is empty"
+}
+```
+
+Each other language is a block of the same lines, in a file of its own or beside them, with each line's values named and in any order:
+
+```rivet
+-- spanish.rivet
+use rivet.text.{count, grouped}
+
+text Say in Spanish {
+    Full(holds) => "Tu cesta lleva {count(holds, "huevo", "huevos")}"
+    Rare(who, odds) => "<b>{who}</b> incubó un Fénix, 1 de cada {grouped(odds)}"
+    Empty => "Tu cesta está vacía"
+}
+```
+
+Rivet checks every language as it compiles: each has every line, each line shows every value, and each is rich text whose tags are read. In a block, `count`, `grouped`, `short`, `ordinal`, `listed` and `plural` follow its language. A language whose plural isn't the word with `s` added gives `count` both words, and one with more forms writes each:
+
+```rivet
+-- polish.rivet
+use rivet.text.{grouped, plural}
+
+text Say in Polish {
+    Full(holds) => match plural(holds) {
+        One => "Twój koszyk mieści {holds} jajko"
+        Few => "Twój koszyk mieści {holds} jajka"
+        Many => "Twój koszyk mieści {holds} jajek"
+    }
+
+    Rare(who, odds) => "<b>{who}</b> wykluł Feniksa, 1 na {grouped(odds)}"
+    Empty => "Twój koszyk jest pusty"
+}
+```
+
+A line is a value, `Say.Full(holds: 3)`, and shows in the language of the player who reads it, the one their Roblox is set to. One in a language the game has no lines for reads the first block's. A client shows its own player's: a label given a line, or a function that takes a `Rich`. A client remote's line is in the language of the player it goes to, so `tell(player, Say.Full(holds: 3))` sends Ana hers in Spanish and Bo his in English. A synced var holds lines, `pub synced var feed: [Say] = []`, and each client shows them in its own. `line.text(.Spanish)` names the language. The server shows no line by itself, since nobody reads it there.
+
+A label given a line, or any `Rich`, has Roblox's own translation turned off, `AutoLocalize: false`, since it would take the tags out. `rivet.language` holds the languages, Roblox's 46, with `Language`, `language_of_locale` and `plural_of`, and `rivet.text` has `language_of(player)` and, on a client, `language_here()`. In a test, `join("Ana", locale: "es-es")` plays a player whose Roblox is in Spanish.
+

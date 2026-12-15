@@ -2381,6 +2381,7 @@ S.story_player = function()
 	local player = make("Player", nil, true)
 	rec[player].props.Name = "You"
 	rec[player].props.DisplayName = "You"
+	rec[player].props.LocaleId = "en-us"
 	rec[player].props.UserId = 1
 	make("PlayerGui", player, true)
 	set_parent(player, services.Players)

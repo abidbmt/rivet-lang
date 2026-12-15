@@ -21,6 +21,7 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
         }
         Fix::Arms(pats) => arms(text, at, pats),
         Fix::RemoveLine { span, .. } => remove_line(text, span.start),
+        Fix::RemoveLines { span, .. } => remove_lines(text, *span),
         Fix::Unname(span) => unname(text, *span),
         Fix::Use(name) => Some(vec![add_use(text, name)]),
         Fix::Is { name, what, .. } => is(text, *name, what),
@@ -35,6 +36,7 @@ pub fn in_parts(file: &SourceFile, at: Span, fix: &Fix) -> Option<Vec<(usize, Sp
     let anchor = match fix {
         Fix::Replace { span, .. }
         | Fix::RemoveLine { span, .. }
+        | Fix::RemoveLines { span, .. }
         | Fix::Unname(span)
         | Fix::Is { name: span, .. } => *span,
         Fix::Arms(_) | Fix::Use(_) => at,
@@ -67,6 +69,10 @@ fn shift(fix: &Fix, base: u32) -> Fix {
             text,
         },
         Fix::RemoveLine { title, span } => Fix::RemoveLine {
+            title,
+            span: by(span),
+        },
+        Fix::RemoveLines { title, span } => Fix::RemoveLines {
             title,
             span: by(span),
         },
@@ -212,6 +218,39 @@ fn remove_line(text: &str, at: u32) -> Option<Vec<(Span, String)>> {
     } else {
         end
     };
+    Some(vec![(
+        Span {
+            start: start as u32,
+            end: end as u32,
+        },
+        String::new(),
+    )])
+}
+
+/// The lines from `span`'s first to its last taken out, with the comment
+/// lines just above them, and the blank line before them when a blank line
+/// or the block's `}` follows, else the blank line after: what is left is
+/// laid out as `rivet fmt` lays it out.
+fn remove_lines(text: &str, span: Span) -> Option<Vec<(Span, String)>> {
+    let (mut start, _) = line_of(text, span.start as usize);
+    let (_, mut end) = line_of(text, span.end.saturating_sub(1) as usize);
+    while start >= 1 {
+        let (ps, pe) = line_of(text, start - 1);
+        if !text[ps..pe].trim_start().starts_with("--") {
+            break;
+        }
+        start = ps;
+    }
+    let next = &text[end..line_of(text, end.min(text.len())).1.max(end)];
+    let prev_blank = start >= 1 && {
+        let (ps, pe) = line_of(text, start - 1);
+        text[ps..pe].trim().is_empty()
+    };
+    if prev_blank && (next.trim().is_empty() || next.trim_start().starts_with('}')) {
+        start = line_of(text, start - 1).0;
+    } else if !next.is_empty() && next.trim().is_empty() {
+        end += next.len();
+    }
     Some(vec![(
         Span {
             start: start as u32,

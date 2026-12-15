@@ -1,8 +1,8 @@
-use rules.{Bird, EGGS_AT_ONCE, LAY_EVERY, START, hatch_of, basket_holds, basket_price, warmth_price, hatched_text}
+use rules.{Bird, EGGS_AT_ONCE, LAY_EVERY, START, hatch_of, odds, basket_holds, basket_price, warmth_price}
 use look.{GRASS, STRAW, WOOD, SHELL, EMBER, bird_colour}
-use flock.{Flock, hatch_line, tell_all, feed, board}
+use flock.{Flock, tell_all, feed, board}
+use say.{Say, Sign}
 use rivet.note.{tell}
-use rivet.text.{count, short}
 
 -- An egg on the meadow: a player who walks into it picks it up, if their basket has room.
 pub tag struct Egg: Part {}
@@ -15,6 +15,11 @@ pub tag struct Stall: Part {}
 
 -- The hearth, which warms the incubator: rare birds hatch more often.
 pub tag struct Hearth: Part {}
+
+-- A board over an area, which each player's screen writes its sign on, in their language.
+pub tag struct Board: Part {
+    says: Sign = .Incubator
+}
 
 -- What a player does, on a computer, a gamepad or a phone.
 pub input struct Hands {
@@ -41,28 +46,20 @@ fn area(name: string, at: Vector3, parent: Instance) -> Part {
     )
 }
 
--- A sign over an area, its words in rich text.
-fn sign(text: Rich, at: Vector3, parent: Instance) {
-    Part(
-        Name: "Sign",
-        Size: Vector3(10, 3, 0.4),
-        CFrame: CFrame(at + Vector3(0, 7, -5)),
-        Color: WOOD,
-        Material: .Wood,
-        Anchored: true,
-        Parent: parent,
-    ) {
-        SurfaceGui(Face: .Back) {
-            TextLabel(
-                Text: text,
-                Size: UDim2(1, 0, 1, 0),
-                BackgroundTransparency: 1,
-                TextColor3: SHELL,
-                TextScaled: true,
-                Font: .BuilderSansBold,
-            )
-        }
-    }
+-- A board over an area, for its sign.
+fn board_over(says: Sign, at: Vector3, parent: Instance) {
+    Board.add(
+        Part(
+            Name: "Sign",
+            Size: Vector3(10, 3, 0.4),
+            CFrame: CFrame(at + Vector3(0, 7, -5)),
+            Color: WOOD,
+            Material: .Wood,
+            Anchored: true,
+            Parent: parent,
+        ),
+        says: says,
+    )
 }
 
 -- The meadow, the incubator, the stall and the hearth.
@@ -118,9 +115,9 @@ pub fn build_meadow() {
         )
     }
 
-    sign("<b>Incubator</b>", INCUBATOR_AT, meadow)
-    sign("<b>Baskets</b><br/>each holds two more", STALL_AT, meadow)
-    sign("<b>Hearth</b><br/>rare birds hatch more", HEARTH_AT, meadow)
+    board_over(.Incubator, INCUBATOR_AT, meadow)
+    board_over(.Baskets, STALL_AT, meadow)
+    board_over(.Hearth, HEARTH_AT, meadow)
     Incubator.add(area("Incubator", INCUBATOR_AT, meadow))
     Stall.add(area("Stall", STALL_AT, meadow))
     Hearth.add(area("Hearth", HEARTH_AT, meadow))
@@ -162,7 +159,7 @@ on Egg.added |egg| {
         let holds = basket_holds(flock.basket)
 
         if flock.eggs >= holds {
-            tell(player, "Your basket holds {count(holds, "egg")}: hatch them at the incubator")
+            tell(player, Say.Full(holds: holds))
             return
         }
 
@@ -175,7 +172,7 @@ on Egg.added |egg| {
 -- Each egg in the basket hatches a bird; a rare one is told to everyone.
 pub fn hatch(player: Player, flock: Flock, roll: fn() -> number) {
     if flock.eggs == 0 {
-        tell(player, "Your basket is empty: pick up eggs on the meadow")
+        tell(player, Say.Empty)
         return
     }
 
@@ -187,38 +184,38 @@ pub fn hatch(player: Player, flock: Flock, roll: fn() -> number) {
         flock.birds[bird] += 1
 
         if bird.rare() {
-            tell_all(hatch_line(player, bird, flock.warmth))
+            tell_all(.RareHatch(who: player.DisplayName, bird: bird, odds: odds(bird, flock.warmth)))
         }
     }
 
     flock.eggs = 0
-    tell(player, hatched_text(got))
+    tell(player, Say.Hatched(got: got))
 }
 
 fn buy_basket(player: Player, flock: Flock) {
     let price = basket_price(flock.basket)
 
     if flock.coins < price {
-        tell(player, "A bigger basket costs <b>{short(price)}</b> coins")
+        tell(player, Say.BasketCosts(price: price))
         return
     }
 
     flock.coins -= price
     flock.basket += 1
-    tell(player, "Your basket holds <b>{count(basket_holds(flock.basket), "egg")}</b> now")
+    tell(player, Say.BiggerBasket(holds: basket_holds(flock.basket)))
 }
 
 fn buy_warmth(player: Player, flock: Flock) {
     let price = warmth_price(flock.warmth)
 
     if flock.coins < price {
-        tell(player, "More warmth costs <b>{short(price)}</b> coins")
+        tell(player, Say.WarmthCosts(price: price))
         return
     }
 
     flock.coins -= price
     flock.warmth += 1
-    tell(player, "The incubator is warmer: warmth <b>{flock.warmth}</b>")
+    tell(player, Say.Warmer(warmth: flock.warmth))
 }
 
 fn stands_in(player: Player, area: Part) -> bool {
@@ -284,16 +281,36 @@ test("a hatch tells its player what came out, and everyone a rare one, the name 
     expect(tell.last(bo) == "You hatched 2 Sparrows and 1 Owl")
     expect(flock.eggs == 0)
     expect(flock.birds[.Owl] == 1)
-    expect(feed[feed.len()] == "<b>&lt;Bo&gt; &amp; &apos;Co&apos;</b> hatched <font color={bird_colour(.Owl)}>an Owl</font>, 1 in 17")
+    expect(feed[feed.len()].text(.English) == "<b>&lt;Bo&gt; &amp; &apos;Co&apos;</b> hatched <font color={bird_colour(.Owl)}>an Owl</font>, 1 in 17")
     hatch(bo, flock, || 0.5)
     expect(tell.last(bo) == "Your basket is empty: pick up eggs on the meadow")
 }
 
-test("a label shows a hatch's line with its tags read and the name as written") {
+test("a label shows a hatch's line with its tags read and the name as written, in each language") {
     let bo = await join("<Bo> & 'Co'", at: START)
-    let shown = TextLabel(Text: hatch_line(bo, .Phoenix, 2))
-    expect(shown.RichText)
-    expect(shown.ContentText == "<Bo> & 'Co' hatched a Phoenix, 1 in 444")
+    let line = Say.RareHatch(who: bo.DisplayName, bird: .Phoenix, odds: odds(.Phoenix, 2))
+    let english = TextLabel(Text: line.text(.English))
+    let spanish = TextLabel(Text: line.text(.Spanish))
+    expect(english.RichText)
+    expect(not english.AutoLocalize)
+    expect(english.ContentText == "<Bo> & 'Co' hatched a Phoenix, 1 in 444")
+    expect(spanish.RichText)
+    expect(spanish.ContentText == "<Bo> & 'Co' incubó un Fénix, 1 de cada 444")
+}
+
+test("a player whose Roblox is in Spanish hears Spanish, and one in Japanese, English") {
+    let ana = await join("Ana", at: START, locale: "es-es")
+    let kei = await join("Kei", at: START, locale: "ja-jp")
+
+    for _ in 1..4 {
+        lay(Vector3(0, 1, 0))
+    }
+
+    put(ana, Vector3(0, 3, 0))
+    await task.wait(0.5)
+    expect(tell.last(ana) == "Tu cesta lleva 3 huevos: incúbalos en la incubadora")
+    hatch(kei, Flock.of(kei)!, || 0.5)
+    expect(tell.last(kei) == "Your basket is empty: pick up eggs on the meadow")
 }
 
 test("the stall sells a bigger basket and the hearth warmth, each dearer than the last") {
@@ -317,11 +334,12 @@ test("the stall sells a bigger basket and the hearth warmth, each dearer than th
 
 test("birds lay coins each second, and the board puts the richest first") {
     let ana = await join("Ana", at: START)
-    let cy = await join("Cy", at: START)
     Flock.of(ana)!.birds = [.Sparrow: 1, .Goose: 2]
-    Flock.of(cy)!.coins = 2_000
     await task.wait(3.5)
     expect(Flock.of(ana)!.coins == 51)
+    let cy = await join("Cy", at: START)
+    Flock.of(cy)!.coins = 2_000
+    await task.wait(1)
     expect(board.len() == 2)
     expect(board[1].name == "Cy")
     expect(board[2].name == "Ana")

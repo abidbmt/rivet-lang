@@ -15,10 +15,6 @@ pub enum Res {
     Gold
     Stone
 
-    fn all() -> [Res] {
-        [.Food, .Wood, .Gold, .Stone]
-    }
-
     fn name(self) -> string {
         match self {
             Food => "food"
@@ -56,7 +52,7 @@ pub value struct Cost {
     fn text(self) -> string {
         let parts: [string] = []
 
-        for res in Res.all() {
+        for res in Res.cases {
             if self.of(res) > 0 {
                 parts.push("{self.of(res)} {res.name()}")
             }
@@ -109,10 +105,6 @@ pub enum Kind {
     Archer
     Knight
     Ram
-
-    fn all() -> [Kind] {
-        [.Worker, .Scout, .Spearman, .Swordsman, .Archer, .Knight, .Ram]
-    }
 
     fn name(self) -> string {
         match self {
@@ -298,10 +290,6 @@ pub enum Build {
     Tower
     Wall
 
-    fn all() -> [Build] {
-        [.TownCenter, .House, .LumberCamp, .MiningCamp, .Mill, .Farm, .Barracks, .Range, .Stable, .Workshop, .Blacksmith, .Tower, .Wall]
-    }
-
     fn name(self) -> string {
         match self {
             TownCenter => "Town Center"
@@ -475,10 +463,6 @@ pub enum Tech {
     Bodkin
     Scale
     ChainMail
-
-    fn all() -> [Tech] {
-        [.Tools, .Baskets, .Forging, .IronCasting, .Fletching, .Bodkin, .Scale, .ChainMail]
-    }
 
     fn name(self) -> string {
         match self {

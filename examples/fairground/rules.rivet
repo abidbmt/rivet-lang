@@ -14,10 +14,6 @@ pub enum Prize {
     Plush
     Crown
 
-    fn all() -> [Prize] {
-        [.Balloon, .Pennant, .Plush, .Crown]
-    }
-
     fn name(self) -> string {
         match self {
             Balloon => "a balloon"
@@ -85,7 +81,7 @@ pub fn exchange(coins: Coins) -> (Tickets, Coins) {
 pub fn best_prize(tickets: Tickets, has: Set[Prize]) -> Prize? {
     var best: Prize? = nil
 
-    for prize in Prize.all() {
+    for prize in Prize.cases {
         if not has.has(prize) and prize.price() <= tickets {
             best = prize
         }
@@ -96,7 +92,7 @@ pub fn best_prize(tickets: Tickets, has: Set[Prize]) -> Prize? {
 
 -- The cheapest prize a player has not got.
 pub fn next_prize(has: Set[Prize]) -> Prize? {
-    Prize.all().find(|p| not has.has(p))
+    Prize.cases.find(|p| not has.has(p))
 }
 
 -- Degrees as Roblox's CFrame.Angles takes them.
