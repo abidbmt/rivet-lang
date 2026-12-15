@@ -964,7 +964,7 @@ end
 
 	fighter.kills += 1
 	rivet_show(rivet_shows[3])
-	remote_tell:FireAllClients(`{killer.Name} defeated {body.name}`)
+	remote_tell:FireAllClients(killer.Name .. " defeated " .. body.name)
 end
 
 @native local function flash(at: vector, color: Color3, size: number)

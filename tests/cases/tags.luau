@@ -382,7 +382,7 @@ local function link(rock, next)
 	local vein = rivet_Rock_vein(rock)
 
 	if vein ~= nil then
-		print(`{rock.Name} runs on to {vein.Name}`)
+		print(rock.Name .. " runs on to " .. vein.Name)
 	end
 
 	local _1 = workspace:FindFirstChild("Cart")
@@ -404,7 +404,7 @@ local function worn()
 end
 
 rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:63", function(rock)
-	print(`{rock.Name} holds {if rivet_Rock_ore(rock) == 1 then "gold" else "stone"}`)
+	print(rock.Name .. " holds " .. (if rivet_Rock_ore(rock) == 1 then "gold" else "stone"))
 end, true))
 
 rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:67", function(rock)

@@ -1576,7 +1576,7 @@ end
 		one = "Plum"
 	end
 
-	return if count == 1 then `1 {one}` else `{count} {one}s`
+	return if count == 1 then "1 " .. one else `{count} {one}s`
 end
 
 @native local function price(fruit: number)
@@ -1865,7 +1865,7 @@ local function pick(player, tree_)
 	rivet_dirty(Grower, grower)
 	grower.picked += count
 	rivet_dirty(Grower, grower)
-	remote_tell:FireClient(player, `+{fruit_name(rivet_Tree_fruit(tree_), count)}`)
+	remote_tell:FireClient(player, "+" .. fruit_name(rivet_Tree_fruit(tree_), count))
 	regrow(tree_)
 end
 
@@ -2016,7 +2016,7 @@ local offers: {any} = {}
 	end
 
 	if count < 1 or held(seller.basket, fruit) < count then
-		remote_tell:FireClient(player, `You have {fruit_name(fruit, held(seller.basket, fruit))} to offer`)
+		remote_tell:FireClient(player, "You have " .. fruit_name(fruit, held(seller.basket, fruit)) .. " to offer")
 		return
 	end
 
@@ -2108,7 +2108,7 @@ local function accept(player)
 	local o_count: number = o.count
 
 	if held(seller.basket, o_fruit) < o_count then
-		remote_tell:FireClient(player, `{o_seller.Name} no longer has {fruit_name(o_fruit, o_count)}`)
+		remote_tell:FireClient(player, o_seller.Name .. " no longer has " .. fruit_name(o_fruit, o_count))
 		return
 	end
 
@@ -2122,7 +2122,7 @@ local function accept(player)
 	local o_count_: number = o.count
 
 	if room_for(buyer.basket, o_count_) < o_count_ then
-		remote_tell:FireClient(player, `Your basket has no room for {fruit_name(o.fruit, o_count_)}`)
+		remote_tell:FireClient(player, "Your basket has no room for " .. fruit_name(o.fruit, o_count_))
 		return
 	end
 
@@ -2168,7 +2168,7 @@ local function decline(player)
 	end
 
 	withdraw(o)
-	remote_tell:FireClient(o.seller, `{player.Name} turned down your offer`)
+	remote_tell:FireClient(o.seller, player.Name .. " turned down your offer")
 end
 
 remote_decline.OnServerEvent:Connect(rivet_thread("remote `decline`", function(player)

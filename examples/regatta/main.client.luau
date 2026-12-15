@@ -1175,7 +1175,7 @@ local function stage_text()
 		return `{wind_name(wind)}. Racing, {seconds} s: {finished} of {boats} home`
 	else
 		local winner_ = _6[2]
-		return if winner_ ~= nil then `{winner_} wins!` else "Nobody finished"
+		return if winner_ ~= nil then winner_ .. " wins!" else "Nobody finished"
 	end
 end
 
@@ -1183,14 +1183,14 @@ end
 	local parts: string = ""
 
 	for _, fitting: {any} in fittings do
-		parts = if parts == "" then fitting_name(fitting) else `{parts}, {fitting_name(fitting)}`
+		parts = if parts == "" then fitting_name(fitting) else parts .. ", " .. fitting_name(fitting)
 	end
 
 	if parts == "" then
 		parts = "bare"
 	end
 
-	return `{hull_name(hull)}: {parts}`
+	return hull_name(hull) .. ": " .. parts
 end
 
 local function sums_text()

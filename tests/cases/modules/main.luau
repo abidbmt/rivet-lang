@@ -40,7 +40,7 @@ local function buy(bag: {any}, item: {any})
 	local bag_coins: number = bag.coins
 
 	if bag_coins < cost then
-		return `{short(cost)} is too much`
+		return short(cost) .. " is too much"
 	end
 
 	bag.coins = bag_coins - cost

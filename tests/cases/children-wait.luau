@@ -334,7 +334,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print(`whole: {rivet_child_sure(chest, "Lid").Name} {rivet_child_sure(rivet_child_sure(chest, "Base"), "Hinge").Name}`)
+	print("whole: " .. rivet_child_sure(chest, "Lid").Name .. " " .. rivet_child_sure(rivet_child_sure(chest, "Base"), "Hinge").Name)
 
 	task.delay(0.3, rivet_thread("`after` at children-wait.rivet:37", function()
 		do
@@ -350,7 +350,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print(`glow: {glow.Name}`)
+	print("glow: " .. glow.Name)
 	local gone = Instance.new("Model")
 	gone.Name = "Gone"
 	gone.Parent = workspace
@@ -363,7 +363,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 	local never = rivet_wait_kids(gone, nil, rivet_kids_Chest, "children-wait.rivet:50")
 
 	if never ~= nil then
-		print(`gone: {never.Name}`)
+		print("gone: " .. never.Name)
 	else
 		print("gone: nil")
 	end
@@ -394,7 +394,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		return
 	end
 
-	print(`slow: {late.Name}`)
+	print("slow: " .. late.Name)
 	local body = Instance.new("Model")
 	body.Name = "Body"
 	body.Parent = workspace

@@ -2101,12 +2101,12 @@ end
 	return CFrame.new(math.sin(turn) * 18, n * 3.5, math.cos(turn) * 18) * CFrame.Angles(0, turn, 0)
 end
 
-local function standing(odd: boolean, since_: number)
+@native local function standing(odd: boolean, since_: number)
 	local first: boolean = since_ % 4 < 2
 	return first ~= odd
 end
 
-local function step_look(odd: boolean, since_: number)
+@native local function step_look(odd: boolean, since_: number)
 	if not standing(odd, since_) then
 		return 0.85
 	end
@@ -2115,11 +2115,11 @@ local function step_look(odd: boolean, since_: number)
 	return if left_ < 0.5 then 0.6 - left_ else 0
 end
 
-local function lift(phase: number, since_: number)
+@native local function lift(phase: number, since_: number)
 	return 3 * math.sin((since_ / 6 + phase) * 2 * math.pi)
 end
 
-local function sweep(left_: number)
+@native local function sweep(left_: number)
 	return math.rad(360 * (1 - math.clamp(left_, 0, 180) / 180))
 end
 
@@ -2429,7 +2429,7 @@ rang:Connect("`on` at tower.rivet:118", function()
 	rivet_asset(asset_Bells.toll, bell):Play()
 end)
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _18 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -2444,7 +2444,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _20 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _20 * 0 ~= 0 then rivet_whole("math.ceil") end
@@ -2515,9 +2515,9 @@ rang:Connect("`on` at keeper.rivet:25", function(player, took: number)
 		keeper.best = took
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, `Your fastest yet: {clock(took, 2)}`)
+		remote_tell:FireClient(player, "Your fastest yet: " .. clock(took, 2))
 	else
-		remote_tell:FireClient(player, `Rung in {clock(took, 2)}`)
+		remote_tell:FireClient(player, "Rung in " .. clock(took, 2))
 	end
 end)
 

@@ -1909,7 +1909,7 @@ local function strike(player, rock_)
 	local gate_ = shut_by(rock_)
 
 	if gate_ ~= nil then
-		remote_tell:FireClient(player, `That rock is past the {rivet_Gate_label(gate_)}`)
+		remote_tell:FireClient(player, "That rock is past the " .. rivet_Gate_label(gate_))
 		return
 	end
 
@@ -1933,7 +1933,7 @@ local function strike(player, rock_)
 	miner.mined += 1
 	rivet_show(rivet_shows[5])
 	rivet_dirty(Miner, miner)
-	remote_tell:FireClient(player, `+1 {ore_name(rivet_Rock_ore(rock_))}`)
+	remote_tell:FireClient(player, "+1 " .. ore_name(rivet_Rock_ore(rock_)))
 	regrow(rock_)
 end
 

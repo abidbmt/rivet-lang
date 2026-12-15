@@ -884,7 +884,7 @@ fn declared_in_stmt(p: &Program, s: &TStmt) -> HashSet<LocalId> {
     out
 }
 
-fn declared_in_expr(p: &Program, e: TExprId) -> HashSet<LocalId> {
+pub(crate) fn declared_in_expr(p: &Program, e: TExprId) -> HashSet<LocalId> {
     let b = Block {
         stmts: Vec::new(),
         tail: Some(e),

@@ -1293,7 +1293,7 @@ do
 					local _11 = Instance.new("TextLabel")
 
 					local function _12()
-						_11.Text = `{short(Workshop.record.gears)} gears`
+						_11.Text = short(Workshop.record.gears) .. " gears"
 					end
 
 					rivet_follow(_11, _12, rivet_shows[5])
@@ -1500,7 +1500,7 @@ do
 					local sharpen_button = Instance.new("TextButton")
 
 					local function _29()
-						sharpen_button.Text = `Sharpen the hammer: {short(hammer_price(Workshop.record.hammer))}`
+						sharpen_button.Text = "Sharpen the hammer: " .. short(hammer_price(Workshop.record.hammer))
 					end
 
 					rivet_follow(sharpen_button, _29, rivet_shows[6])

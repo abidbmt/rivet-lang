@@ -1124,10 +1124,10 @@ local function headline()
 	local _5 = _4[1]
 
 	if _5 == "Catching" then
-		return `{clock(round.seconds)} left`
+		return clock(round.seconds) .. " left"
 	else
 		local winner = _4[2]
-		return `{winner or "Nobody"} caught the most!`
+		return (winner or "Nobody") .. " caught the most!"
 	end
 end
 

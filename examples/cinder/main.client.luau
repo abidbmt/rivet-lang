@@ -1308,10 +1308,10 @@ end
 	local text: string = names_[1]
 
 	for i = 2, names_len - 1 do
-		text = `{text}, {names_[i]}`
+		text = text .. ", " .. names_[i]
 	end
 
-	return `{text} and {names_[names_len]}`
+	return text .. " and " .. names_[names_len]
 end
 
 local note: string = ""
@@ -1352,13 +1352,13 @@ local function headline()
 	elseif _2 == "Starting" then
 		return `The next round starts in {round.seconds}`
 	elseif _2 == "Burning" then
-		return if round.flaring then "The cinder flares!" else `{round.holder or "Nobody"} holds the cinder`
+		return if round.flaring then "The cinder flares!" else (round.holder or "Nobody") .. " holds the cinder"
 	elseif _2 == "Flared" then
 		local singed = _1[2]
-		return `{singed} is singed!`
+		return singed .. " is singed!"
 	else
 		local by = _1[2]
-		return `{by} is the last one standing!`
+		return by .. " is the last one standing!"
 	end
 end
 
@@ -1400,10 +1400,10 @@ local function under_banner()
 	end
 
 	if round.stage == Stage_Waiting or round.stage == Stage_Starting then
-		return `Ready: {names_of(round.ready)}`
+		return "Ready: " .. names_of(round.ready)
 	end
 
-	return `Standing: {names_of(round.playing)}`
+	return "Standing: " .. names_of(round.playing)
 end
 
 local function play_text()

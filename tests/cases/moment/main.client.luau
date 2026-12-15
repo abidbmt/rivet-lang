@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 631 3 632 4 633 5 634 6 637 7 640 10 643 12 644 10 646 21 647 22 648 23 651 22 653 27 654 28 655 27 657 37 668 38 676 48 678 50 679 51 683 50 685 70 686 71 690 72 691 71 693 73 694 71 695 70 697 77 699 78 700 79 706 81 710 82 728 83 746 84 783 81 789 0", {"rivet/time.rivet", 0, "main.rivet", 29}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 710 3 711 4 712 5 713 6 716 7 719 10 722 12 723 10 725 21 726 22 727 23 730 22 732 27 733 28 734 27 736 37 747 38 755 48 757 50 758 51 762 50 764 70 765 71 769 72 770 71 772 73 773 71 774 70 776 82 790 83 804 84 832 77 834 78 835 79 841 81 845 82 864 83 883 84 923 81 929 0", {"rivet/time.rivet", 0, "main.rivet", 29}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -362,6 +362,85 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end
 
+local rivet_ticking = false
+local rivet_tick_gone: { () -> () } = {}
+
+local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+	local insts = list[1]
+	local n = #insts + 1
+	local handle: { number? } = { n }
+	insts[n] = instance
+	list[2][n] = last
+	list[3][n] = handle
+
+	for k = 1, select("#", ...) do
+		list[k + 3][n] = (select(k, ...))
+	end
+
+	local function stop()
+		if rivet_ticking then
+			table.insert(rivet_tick_gone, stop)
+			return
+		end
+
+		local at = handle[1]
+
+		if at ~= nil then
+			handle[1] = nil
+			local m = #insts
+
+			for _, column in list do
+				column[at] = column[m]
+				column[m] = nil
+			end
+
+			if at ~= m then
+				list[3][at][1] = at
+			end
+		end
+	end
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+	return handle
+end
+
+local rivet_tick_runs: { () -> () } = {}
+
+local function rivet_tick_end()
+	rivet_ticking = false
+
+	if #rivet_tick_gone > 0 then
+		local gone = rivet_tick_gone
+		rivet_tick_gone = {}
+
+		for _, stop in gone do
+			stop()
+		end
+	end
+end
+
+-- A frame that stopped on an error ends its rows first.
+@native local function rivet_tick_all(set: RivetSet)
+	rivet_tick_end()
+	rivet_ticking = true
+
+	for i = 1, #rivet_tick_runs do
+		rivet_tick_runs[i]()
+	end
+
+	rivet_tick_end()
+
+	if #set.list > 0 then
+		rivet_show(set)
+	end
+end
+
+local rivet_ticks = { { {}, {}, {} }, { {}, {}, {} }, { {}, {}, {} }, { {}, {}, {} } }
+
 local rivet_shows = {
 	rivet_set(), -- round
 	rivet_set(), -- wound_at
@@ -369,7 +448,7 @@ local rivet_shows = {
 	rivet_set(), -- the clock
 }
 
-game:GetService("RunService").PreRender:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[4]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[4]) rivet_clock = nil if not ok then error(message, 0) end end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -628,7 +707,7 @@ do
 	end
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -643,14 +722,14 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _3 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
 	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
 	return clock(_3 / scale, places)
 end
 
-local function clock_since(start_: number, places: number)
+@native local function clock_since(start_: number, places: number)
 	return clock((rivet_clock or workspace:GetServerTimeNow()) - start_, places)
 end
 
@@ -682,7 +761,7 @@ end
 
 remote_wound.OnClientEvent:Connect(rivet_thread("remote `wound`", wound, true))
 
-local function round_text()
+@native local function round_text()
 	local _4 = round
 	local _5 = _4[1]
 
@@ -690,12 +769,68 @@ local function round_text()
 		return "Waiting"
 	else
 		local ends = _4[2]
-		return `{clock_to(ends, 0)} left`
+		return clock_to(ends, 0) .. " left"
 	end
 end
 
+table.insert(rivet_tick_runs, @native function()
+	local _6 = rivet_ticks[1]
+	local _7, _8 = _6[1], _6[2]
+
+	for _9 = #_7, 1, -1 do
+		local _10 = round_text()
+
+		if _10 ~= _8[_9] then
+			_8[_9] = _10
+			_7[_9].Text = _10
+		end
+	end
+end)
+
+table.insert(rivet_tick_runs, @native function()
+	local _11 = rivet_ticks[2]
+	local _12, _13 = _11[1], _11[2]
+
+	for _14 = #_12, 1, -1 do
+		local _15 = clock_since(wound_at, 1)
+
+		if _15 ~= _13[_14] then
+			_13[_14] = _15
+			_12[_14].Text = _15
+		end
+	end
+end)
+
+table.insert(rivet_tick_runs, @native function()
+	local _16 = rivet_ticks[3]
+	local _17, _18 = _16[1], _16[2]
+
+	for _19 = #_17, 1, -1 do
+		local _20 = if (rivet_clock or workspace:GetServerTimeNow()) < ready_at then "winding" else "ready"
+
+		if _20 ~= _18[_19] then
+			_18[_19] = _20
+			_17[_19].Text = _20
+		end
+	end
+end)
+
+table.insert(rivet_tick_runs, @native function()
+	local _21 = rivet_ticks[4]
+	local _22, _23 = _21[1], _21[2]
+
+	for _24 = #_22, 1, -1 do
+		local _25 = (rivet_clock or workspace:GetServerTimeNow()) > wound_at + 1
+
+		if _25 ~= _23[_24] then
+			_23[_24] = _25
+			_22[_24].Visible = _25
+		end
+	end
+end)
+
 do
-	local function _6()
+	local function _26()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:50")
 
@@ -708,82 +843,87 @@ do
 
 		do
 			do
-				local _7 = Instance.new("TextLabel")
-				local _8
+				local _27 = Instance.new("TextLabel")
+				local _28 = rivet_tick(rivet_ticks[1], _27, nil)
 
-				local function _9()
-					local _10
-					_10 = round_text()
+				local function _29()
+					local _30
+					_30 = round_text()
+					local _31 = _28[1]
 
-					if _10 ~= _8 then
-						_8 = _10
-						_7.Text = _10
+					if _31 ~= nil and _30 ~= rivet_ticks[1][2][_31] then
+						rivet_ticks[1][2][_31] = _30
+						_27.Text = _30
 					end
 				end
 
-				rivet_follow(_7, _9, rivet_shows[1], rivet_shows[4])
-				_7.Parent = screengui
+				rivet_follow(_27, _29, rivet_shows[1])
+				_27.Parent = screengui
 			end
 
 			do
-				local _11 = Instance.new("TextLabel")
-				local _12
+				local _32 = Instance.new("TextLabel")
+				local _33 = rivet_tick(rivet_ticks[2], _32, nil)
 
-				local function _13()
-					local _14
-					_14 = clock_since(wound_at, 1)
+				local function _34()
+					local _35
+					_35 = clock_since(wound_at, 1)
+					local _36 = _33[1]
 
-					if _14 ~= _12 then
-						_12 = _14
-						_11.Text = _14
+					if _36 ~= nil and _35 ~= rivet_ticks[2][2][_36] then
+						rivet_ticks[2][2][_36] = _35
+						_32.Text = _35
 					end
 				end
 
-				rivet_follow(_11, _13, rivet_shows[2], rivet_shows[4])
-				_11.Parent = screengui
+				rivet_follow(_32, _34, rivet_shows[2])
+				_32.Parent = screengui
 			end
 
 			do
-				local _15 = Instance.new("TextLabel")
-				local _16
+				local _37 = Instance.new("TextLabel")
+				local _38 = rivet_tick(rivet_ticks[3], _37, nil)
 
-				local function _17()
-					local _18
+				local function _39()
+					local _40
 
 					if (rivet_clock or workspace:GetServerTimeNow()) < ready_at then
-						_18 = "winding"
+						_40 = "winding"
 					else
-						_18 = "ready"
+						_40 = "ready"
 					end
 
-					if _18 ~= _16 then
-						_16 = _18
-						_15.Text = _18
-					end
-				end
+					local _41 = _38[1]
 
-				rivet_follow(_15, _17, rivet_shows[3], rivet_shows[4])
-				local _19
-
-				local function _20()
-					local _21
-					_21 = (rivet_clock or workspace:GetServerTimeNow()) > wound_at + 1
-
-					if _21 ~= _19 then
-						_19 = _21
-						_15.Visible = _21
+					if _41 ~= nil and _40 ~= rivet_ticks[3][2][_41] then
+						rivet_ticks[3][2][_41] = _40
+						_37.Text = _40
 					end
 				end
 
-				rivet_follow(_15, _20, rivet_shows[2], rivet_shows[4])
-				_15.Parent = screengui
+				rivet_follow(_37, _39, rivet_shows[3])
+				local _42 = rivet_tick(rivet_ticks[4], _37, nil)
+
+				local function _43()
+					local _44
+					_44 = (rivet_clock or workspace:GetServerTimeNow()) > wound_at + 1
+					local _45 = _42[1]
+
+					if _45 ~= nil and _44 ~= rivet_ticks[4][2][_45] then
+						rivet_ticks[4][2][_45] = _44
+						_37.Visible = _44
+					end
+				end
+
+				rivet_follow(_37, _43, rivet_shows[2])
+				_37.Parent = screengui
 			end
 		end
 
 		screengui.Parent = gui
 	end
 
-	_6()
+	_26()
 end
 
 return nil

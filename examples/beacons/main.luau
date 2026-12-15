@@ -2542,7 +2542,7 @@ end, true))
 
 function rivet_top.beacon(side: number)
 	local part = Instance.new("Part")
-	part.Name = `{side_name(side)}Beacon`
+	part.Name = side_name(side) .. "Beacon"
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(11, 11, 11)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 1.07, 8, 0))
@@ -2556,7 +2556,7 @@ end
 
 local function relay(side: number, z: number)
 	local part = Instance.new("Part")
-	part.Name = `{side_name(side)}Relay`
+	part.Name = side_name(side) .. "Relay"
 	part.Size = Vector3.new(3, 9, 3)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 0.8, 4.5, z))
 	part.Color = side_color(side)
@@ -2581,7 +2581,7 @@ local function base(side: number)
 
 	do
 		local _16 = Instance.new("SpawnLocation")
-		_16.Name = `{side_name(side)}Spawn`
+		_16.Name = side_name(side) .. "Spawn"
 		_16.Size = Vector3.new(10, 1, 10)
 		_16.CFrame = CFrame.new(spawn_at(side) - Vector3.new(0, 3, 0))
 		_16.TeamColor = team_of(side).TeamColor
@@ -2769,7 +2769,7 @@ local function buy_weapon(player, rivet_b)
 
 	if level ~= nil then
 		if level >= 5 then
-			remote_tell:FireClient(player, `Your {name} is at its best`)
+			remote_tell:FireClient(player, "Your " .. name .. " is at its best")
 			return
 		end
 
@@ -2803,7 +2803,7 @@ local function buy_weapon(player, rivet_b)
 	rivet_dirty(Fighter, fighter)
 	fighter.weapon = weapon
 	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `The {name} is yours, and in your hands`)
+	remote_tell:FireClient(player, "The " .. name .. " is yours, and in your hands")
 end
 
 remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", buy_weapon, true, nil, 1))
@@ -2842,7 +2842,7 @@ local function buy_ability(player, rivet_b)
 	if fighter.powers[ability] == true then
 		fighter.ability = ability
 		rivet_dirty(Fighter, fighter)
-		remote_tell:FireClient(player, `{name} is ready on Q`)
+		remote_tell:FireClient(player, name .. " is ready on Q")
 		return
 	end
 
@@ -2860,7 +2860,7 @@ local function buy_ability(player, rivet_b)
 	rivet_dirty(Fighter, fighter)
 	fighter.ability = ability
 	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `{name} is yours, ready on Q`)
+	remote_tell:FireClient(player, name .. " is yours, ready on Q")
 end
 
 remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", buy_ability, true, nil, 2))
@@ -2895,7 +2895,7 @@ local function hold(player, rivet_b)
 	end
 
 	if fighter.guns[weapon] == nil then
-		remote_tell:FireClient(player, `Buy the {weapon_name(weapon)} in the shop (B) first`)
+		remote_tell:FireClient(player, "Buy the " .. weapon_name(weapon) .. " in the shop (B) first")
 		return
 	end
 
@@ -3947,7 +3947,7 @@ end
 			rivet_dirty(Fighter, fighter)
 		end
 
-		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else `{side_name(side)} lost this one`
+		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else side_name(side) .. " lost this one"
 		remote_tell:FireClient(player, `{result} +{coins} coins`)
 	end
 end

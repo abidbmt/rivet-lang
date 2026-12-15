@@ -1726,7 +1726,7 @@ local function pick_hue(player, rivet_b)
 		rivet_dirty(Keeper, keeper)
 		keeper.hue = hue
 		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, if price > 0 then `{hue_name(hue)} lanterns are yours` else `Your next lantern is {hue_name(hue)}`)
+		remote_tell:FireClient(player, if price > 0 then hue_name(hue) .. " lanterns are yours" else "Your next lantern is " .. hue_name(hue))
 	else
 		local e = _7[2]
 		remote_tell:FireClient(player, buy_why(e, hue))
@@ -1931,7 +1931,7 @@ Wisher.added:Connect(rivet_thread("`on` at lanterns.rivet:38", function(player, 
 		wisher.region = region
 	else
 		local problem = _21[2]
-		print(`No region for {player.Name}: {problem}`)
+		print("No region for " .. player.Name .. ": " .. problem)
 	end
 end))
 
@@ -1990,7 +1990,7 @@ local function release(player, text: string)
 		remote_tell:FireClient(player, "Your lantern is up. Others can click it to light it")
 	else
 		local problem = _24[2]
-		print(`TextService could not read a wish: {problem}`)
+		print("TextService could not read a wish: " .. problem)
 		wisher.last_release = -100
 		keeper.sparks += 10
 		rivet_dirty(Keeper, keeper)
@@ -2028,7 +2028,7 @@ rivet_said[2] = {"release", false, "s"}
 		region = ""
 	end
 
-	local signed: string = if region == "" then owner.DisplayName else `{owner.DisplayName}, {region}`
+	local signed: string = if region == "" then owner.DisplayName else owner.DisplayName .. ", " .. region
 	local part = Instance.new("Part")
 	part.Name = "Lantern"
 	part.Size = Vector3.new(2, 2.6, 2)
@@ -2144,7 +2144,7 @@ function light(lantern: {any}, by)
 			owner.lit += 1
 			rivet_show(rivet_shows[4])
 			rivet_dirty(Keeper, owner)
-			remote_tell:FireClient(lantern.owner, `{by.DisplayName} lit your lantern`)
+			remote_tell:FireClient(lantern.owner, by.DisplayName .. " lit your lantern")
 		end
 	else
 		local e = _33[2]

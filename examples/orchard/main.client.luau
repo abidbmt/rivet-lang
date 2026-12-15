@@ -1181,7 +1181,7 @@ end
 		one = "Plum"
 	end
 
-	return if count == 1 then `1 {one}` else `{count} {one}s`
+	return if count == 1 then "1 " .. one else `{count} {one}s`
 end
 
 @native local function price(fruit: number)
@@ -1287,7 +1287,7 @@ remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show
 
 	for _, fruit: number in fruits() do
 		if held(basket, fruit) > 0 then
-			parts = if parts == "" then fruit_name(fruit, held(basket, fruit)) else `{parts}, {fruit_name(fruit, held(basket, fruit))}`
+			parts = if parts == "" then fruit_name(fruit, held(basket, fruit)) else parts .. ", " .. fruit_name(fruit, held(basket, fruit))
 		end
 	end
 
@@ -1590,7 +1590,7 @@ do
 
 					local function _20()
 						if rivet_Tree_ripe(tree_) then
-							_19.Text = `{fruit_name(rivet_Tree_fruit(tree_), 1)}s, ripe`
+							_19.Text = fruit_name(rivet_Tree_fruit(tree_), 1) .. "s, ripe"
 						else
 							_19.Text = "growing"
 						end

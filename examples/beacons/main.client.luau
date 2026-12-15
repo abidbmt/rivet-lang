@@ -2612,7 +2612,7 @@ local function round_text()
 		local side: number? = results.winner
 
 		if side ~= nil then
-			return `{side_name(side)} wins!`
+			return side_name(side) .. " wins!"
 		else
 			return "A draw"
 		end
@@ -2623,7 +2623,7 @@ local function side_text()
 	local side: number? = mine
 
 	if side ~= nil then
-		return `You are {side_name(side)}: break the other beacon`
+		return "You are " .. side_name(side) .. ": break the other beacon"
 	else
 		return "In the lobby"
 	end
@@ -2838,7 +2838,7 @@ end
 
 local function feed_text(line: {any})
 	local line_fell: {any} = line.fell
-	return `{line_fell.by}  [{line_fell.with}]  {line_fell.who}`
+	return line_fell.by .. "  [" .. line_fell.with .. "]  " .. line_fell.who
 end
 
 do
@@ -3097,9 +3097,9 @@ do
 
 				local function _90()
 					if ability_ready then
-						textlabel__.Text = `Q: {ability_name(Fighter.record.ability)}`
+						textlabel__.Text = "Q: " .. ability_name(Fighter.record.ability)
 					else
-						textlabel__.Text = `Q: {ability_name(Fighter.record.ability)}, charging`
+						textlabel__.Text = "Q: " .. ability_name(Fighter.record.ability) .. ", charging"
 					end
 				end
 
@@ -3408,7 +3408,7 @@ do
 						local side: number? = results.winner
 
 						if side ~= nil then
-							_121.Text = `{side_name(side)} wins`
+							_121.Text = side_name(side) .. " wins"
 						else
 							_121.Text = "A draw"
 						end
@@ -3433,7 +3433,7 @@ do
 					local _124 = Instance.new("TextLabel")
 
 					local function _125()
-						_124.Text = `Best player: {results.best}`
+						_124.Text = "Best player: " .. results.best
 					end
 
 					rivet_follow(_124, _125, rivet_shows[9])

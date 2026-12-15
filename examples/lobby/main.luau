@@ -1599,7 +1599,7 @@ end
 		local alive_len__: number = #alive
 
 		if alive_len__ == 1 then
-			remote_tell:FireAllClients(`{alive[1].Name} wins!`)
+			remote_tell:FireAllClients(alive[1].Name .. " wins!")
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		elseif alive_len__ > 1 then
 			remote_tell:FireAllClients(`Time! {alive_len__} players share the win`)
@@ -1630,7 +1630,7 @@ end
 		return true
 	end
 
-	remote_tell:FireAllClients(`{player.Name} fell`)
+	remote_tell:FireAllClients(player.Name .. " fell")
 	send(player, LOBBY)
 	return false
 end

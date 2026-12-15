@@ -28,7 +28,7 @@ local function flag(flags: {any}, key: string)
 	local _1 = flags[key]
 
 	if _1 == nil then
-		error(`no flag {key}`)
+		error("no flag " .. key)
 	end
 
 	return _1

@@ -620,7 +620,7 @@ local function wave(player, rivet_b)
 	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
 
 	local _4 = rivet_defer(function()
-		print(`{player.Name} put a hand down`)
+		print(player.Name .. " put a hand down")
 	end)
 
 	print(`{player.Name} waves {10 // (if times == 0 then rivet_nonzero(0, "//") else times)}`)

@@ -1866,7 +1866,7 @@ local function pass_text(pass_: {any})
 
 	if _24 == "To" then
 		local name = pass_[2]
-		return `To {name}`
+		return "To " .. name
 	elseif _24 == "Nobody" then
 		return "Nobody else is in the ring"
 	elseif _24 == "TooFar" then
@@ -1874,7 +1874,7 @@ local function pass_text(pass_: {any})
 		return `Nobody within {12} studs: {name} is {studs} away`
 	else
 		local name = pass_[2]
-		return `Only {name} is in reach, and {name} just handed it to you`
+		return "Only " .. name .. " is in reach, and " .. name .. " just handed it to you"
 	end
 end
 
@@ -1900,10 +1900,10 @@ end
 	local text: string = names_[1]
 
 	for i = 2, names_len - 1 do
-		text = `{text}, {names_[i]}`
+		text = text .. ", " .. names_[i]
 	end
 
-	return `{text} and {names_[names_len]}`
+	return text .. " and " .. names_[names_len]
 end
 
 local round: {any} = {stage = Stage_Waiting, seconds = 0, holder = nil, flaring = false, playing = {}, out = {}, ready = {}}
@@ -1918,13 +1918,13 @@ local function headline()
 	elseif _26 == "Starting" then
 		return `The next round starts in {round.seconds}`
 	elseif _26 == "Burning" then
-		return if round.flaring then "The cinder flares!" else `{round.holder or "Nobody"} holds the cinder`
+		return if round.flaring then "The cinder flares!" else (round.holder or "Nobody") .. " holds the cinder"
 	elseif _26 == "Flared" then
 		local singed = _25[2]
-		return `{singed} is singed!`
+		return singed .. " is singed!"
 	else
 		local by = _25[2]
-		return `{by} is the last one standing!`
+		return by .. " is the last one standing!"
 	end
 end
 
@@ -2170,7 +2170,7 @@ local function pass(player)
 		gave = player
 		round.holder = name
 		rivet_synced(1)
-		remote_tell:FireClient(next, `{player.DisplayName} passed you the cinder!`)
+		remote_tell:FireClient(next, player.DisplayName .. " passed you the cinder!")
 	else
 		remote_tell:FireClient(player, pass_text(to))
 	end

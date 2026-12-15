@@ -953,7 +953,7 @@ local function hue_text(hue: number)
 	local keeper: {any} = Keeper.record
 
 	if keeper.hue == hue then
-		return `{hue_name(hue)} *`
+		return hue_name(hue) .. " *"
 	else
 		local _1 = keeper.hues[hue]
 

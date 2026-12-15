@@ -50,7 +50,7 @@ local function show(o: {any})
 		return `done {v + 1}`
 	elseif _1 == "Failed" then
 		local why = o[2]
-		return `failed: {why}`
+		return "failed: " .. why
 	else
 		return "waiting"
 	end
@@ -73,7 +73,7 @@ Signal_fire(hits, 3)
 local names: {any} = {calls = {}}
 
 local function _4(s: string)
-	print(`hello {s}`)
+	print("hello " .. s)
 end
 
 Signal_connect(names, _4)
@@ -81,7 +81,7 @@ Signal_fire(names, "Ana")
 local half: {any} = {value = 2.5, label = "half"}
 print(`{half.value + 1} {half.label}`)
 local word: {any} = Box_of("x")
-print(`{Box_get(word)}! {word.label}`)
+print(Box_get(word) .. "! " .. word.label)
 local boxes: {any} = {Box_of(1), Box_of(2)}
 local sum: number = 0
 
@@ -106,13 +106,13 @@ end
 local queue: {any} = {jobs = {}}
 
 local function _6(o: {any})
-	print(`a: {show(o)}`)
+	print("a: " .. show(o))
 end
 
 Queue_add(queue, "a", _6)
 
 local function _7(o: {any})
-	print(`b: {show(o)}`)
+	print("b: " .. show(o))
 end
 
 Queue_add(queue, "b", _7)

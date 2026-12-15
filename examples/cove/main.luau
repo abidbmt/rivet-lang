@@ -1987,7 +1987,7 @@ local function keep(player, find: number)
 	local comber_found: number = comber.found
 
 	if title(comber_found) ~= was then
-		remote_tell:FireClient(player, `You are now a {title(comber_found)}`)
+		remote_tell:FireClient(player, "You are now a " .. title(comber_found))
 	end
 end
 

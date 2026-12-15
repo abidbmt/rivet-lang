@@ -961,7 +961,7 @@ input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:52", function(
 	local got: number = points(glow, row.jar)
 	row.caught += got
 	rivet_synced(2)
-	remote_tell:FireClient(player, if got == 2 then `A {glow_name(glow)} one, in its own jar: 2` else `A {glow_name(glow)} one: 1`)
+	remote_tell:FireClient(player, if got == 2 then "A " .. glow_name(glow) .. " one, in its own jar: 2" else "A " .. glow_name(glow) .. " one: 1")
 end, true))
 
 input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:65", function(player)

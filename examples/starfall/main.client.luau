@@ -848,7 +848,7 @@ do
 				local _4 = Instance.new("TextLabel")
 
 				local function _5()
-					_4.Text = `{short(Gatherer.record.banked)} banked    {title(Gatherer.record.banked)}`
+					_4.Text = short(Gatherer.record.banked) .. " banked    " .. title(Gatherer.record.banked)
 				end
 
 				rivet_follow(_4, _5, rivet_shows[3])

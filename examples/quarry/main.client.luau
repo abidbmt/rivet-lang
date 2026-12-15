@@ -1216,7 +1216,7 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 local news: string = ""
 
 local function opened(who: string, label: string)
-	news = `{who} opened the {label}`
+	news = who .. " opened the " .. label
 	rivet_show(rivet_shows[2])
 
 	task.delay(6, rivet_thread("`after` at digging.rivet:105", function()
@@ -1236,7 +1236,7 @@ local function rock_text(rock_)
 		local gate_ = shut_by(rock_)
 
 		if gate_ ~= nil then
-			return `{ore_name(rivet_Rock_ore(rock_))}, past the {rivet_Gate_label(gate_)}`
+			return ore_name(rivet_Rock_ore(rock_)) .. ", past the " .. rivet_Gate_label(gate_)
 		else
 			local rock_ore__: number = rivet_Rock_ore(rock_)
 			return `{ore_name(rock_ore__)}  {rock_hits}/{toughness(rock_ore__)}`
@@ -1247,7 +1247,7 @@ end
 local function gate_text(gate_)
 	local gate_paid: number = rivet_Gate_paid(gate_)
 	local gate_cost: number = rivet_Gate_cost(gate_)
-	return if gate_paid >= gate_cost then `{rivet_Gate_label(gate_)}: open` else `{rivet_Gate_label(gate_)}: {gate_paid} of {gate_cost} coins`
+	return if gate_paid >= gate_cost then rivet_Gate_label(gate_) .. ": open" else `{rivet_Gate_label(gate_)}: {gate_paid} of {gate_cost} coins`
 end
 
 local function pick_text()

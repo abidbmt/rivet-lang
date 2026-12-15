@@ -822,7 +822,7 @@ local function waiting(ability: number)
 	local left: number = (ready_at[ability] or 0) - now
 
 	if left <= 0 then
-		return `{label(ability)} ready`
+		return label(ability) .. " ready"
 	else
 		local _1 = label(ability)
 		local _2 = math.ceil(left)
@@ -858,7 +858,7 @@ do
 				_4.TextScaled = true
 
 				local function _5()
-					_4.Text = `{waiting(0)}    {waiting(1)}    {waiting(2)}`
+					_4.Text = waiting(0) .. "    " .. waiting(1) .. "    " .. waiting(2)
 				end
 
 				rivet_follow(_4, _5, rivet_shows[2], rivet_shows[4])

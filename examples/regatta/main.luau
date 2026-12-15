@@ -2121,7 +2121,7 @@ local finished: number = 0
 
 	for _, entry: {any} in entries do
 		if entry.player == player then
-			remote_tell:FireClient(player, `{entry.name} is already at the dock`)
+			remote_tell:FireClient(player, entry.name .. " is already at the dock")
 			return
 		end
 	end
@@ -2140,7 +2140,7 @@ local finished: number = 0
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
 		local lane: number = #entries + 1
-		local name: string = design.name or `{player.Name}'s {hull_name(design.hull)}`
+		local name: string = design.name or player.Name .. "'s " .. hull_name(design.hull)
 		local boat_ = build_boat(design, name, lane)
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
