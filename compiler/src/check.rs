@@ -11684,10 +11684,8 @@ impl<'a> Checker<'a> {
             (self.written_number(x) || matches!(self.p.expr(x).kind, TExprKind::String(_)))
                 && t.fits(self.p.expr(x).ty, t.base(other))
         };
-        if (da && !db && written(b, aty)) || (db && !da && written(a, bty)) {
-            return Some(false);
-        }
-        Some(true)
+        let one_written = (da && !db && written(b, aty)) || (db && !da && written(a, bty));
+        Some(!one_written)
     }
 
     /// One kind of number or string where another is: `coins + gems`,
