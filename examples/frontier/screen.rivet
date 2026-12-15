@@ -4,14 +4,13 @@ use numbers.{SIZE, CELL_STUDS, TICK}
 use rules.{Kind}
 use rivet.note.{note}
 use rivet.time.{clock, clock_to}
-use look.{side_color, PANEL_COLOR, TEXT_COLOR, GOOD, BAD, GRASS_COLOR, TREE_COLOR, WATER_COLOR, GOLD_COLOR, STONE_COLOR, BERRY_COLOR, FOG_COLOR}
+use look.{side_color, PANEL_COLOR, TEXT_COLOR, GOOD, BAD, GRASS_COLOR, TREE_COLOR, WATER_COLOR, GOLD_COLOR, STONE_COLOR, BERRY_COLOR, TOP_BAR, MINIMAP, PANEL_WIDTH, PANEL_HEIGHT}
 use show.{shown, known, ground, buildings_changed}
 use wire.{Commander}
 use view.{focus_x, focus_z, height}
 use controls.{Act, selected, picked_building, hint, drag_from, drag_to, acts, act_label, act_cost, slot, can_pay}
 use play.{Phase, Seat, lobby, battle, outcome, set_ready, set_team, add_computer, remove_computer}
 
-let MINIMAP = 192   -- pixels a side
 let TILES = 32
 
 -- A dot on the minimap.
@@ -21,7 +20,15 @@ value struct Dot {
     side: int
 }
 
-client var tiles: [Color3] = []
+-- Tiles side by side in a row of the minimap, all of one land.
+value struct Run {
+    row: int
+    from: int
+    count: int
+    land: int
+}
+
+client var runs: [Run] = []
 client var painted_seed = -1
 client var dots: [Dot] = []
 
@@ -42,11 +49,11 @@ client fn playing() -> bool {
     lobby.phase == .Playing
 }
 
--- The minimap's ground: the land most of each tile is.
+-- The minimap's ground: the land most of each tile is, a frame for each run of one land in a row.
 client fn paint_tiles() {
     let made = ground ?? return
     let step = SIZE // TILES
-    let painted: [Color3] = []
+    let painted: [Run] = []
 
     for tz in 0..TILES - 1 {
         for tx in 0..TILES - 1 {
@@ -66,18 +73,30 @@ client fn paint_tiles() {
                 }
             }
 
-            painted.push(match most - 1 {
-                1 => WATER_COLOR
-                2 => TREE_COLOR
-                3 => GOLD_COLOR
-                4 => STONE_COLOR
-                5 => BERRY_COLOR
-                _ => GRASS_COLOR
-            })
+            let land = most - 1
+            let last = painted.len()
+
+            if last > 0 and painted[last].row == tz and painted[last].land == land {
+                let run = painted[last]
+                painted[last] = Run(row: tz, from: run.from, count: run.count + 1, land: land)
+            } else if land != 0 {
+                painted.push(Run(row: tz, from: tx, count: 1, land: land))
+            }
         }
     }
 
-    tiles = painted
+    runs = painted
+}
+
+client fn land_color(land: int) -> Color3 {
+    match land {
+        1 => WATER_COLOR
+        2 => TREE_COLOR
+        3 => GOLD_COLOR
+        4 => STONE_COLOR
+        5 => BERRY_COLOR
+        _ => GRASS_COLOR
+    }
 }
 
 client fn place_dots() {
@@ -90,8 +109,20 @@ client fn place_dots() {
         placed.push(Dot(x: (view.cx + size / 2) * CELL_STUDS / across, y: (view.cz + size / 2) * CELL_STUDS / across, side: view.side))
     }
 
+    -- One dot for the units of a side within 8 studs of each other.
+    let taken: Set[int] = Set([])
+
     for (_, unit) in shown {
-        placed.push(Dot(x: math.round(unit.to_x / 8) * 8 / across, y: math.round(unit.to_z / 8) * 8 / across, side: unit.side))
+        let gx = math.round(unit.to_x / 8)
+        let gz = math.round(unit.to_z / 8)
+        let key = (gz * 128 + gx) * 16 + unit.side
+
+        if taken.has(key) {
+            continue
+        }
+
+        taken.add(key)
+        placed.push(Dot(x: gx * 8 / across, y: gz * 8 / across, side: unit.side))
     }
 
     dots = placed
@@ -229,12 +260,15 @@ client fn minimap() -> Frame {
         Visible: playing(),
         Position: UDim2(0, 8, 1, -(MINIMAP + 8)),
         Size: UDim2(0, MINIMAP, 0, MINIMAP),
-        BackgroundColor3: FOG_COLOR,
+        BackgroundColor3: GRASS_COLOR,
     ) {
-        UIGridLayout(CellSize: UDim2(1 / TILES, 0, 1 / TILES, 0), CellPadding: UDim2(0, 0, 0, 0))
-
-        for color in tiles {
-            Frame(BackgroundColor3: color, BorderSizePixel: 0)
+        for run in runs {
+            Frame(
+                Position: UDim2(run.from / TILES, 0, run.row / TILES, 0),
+                Size: UDim2(run.count / TILES, 0, 1 / TILES, 0),
+                BackgroundColor3: land_color(run.land),
+                BorderSizePixel: 0,
+            )
         }
     }
 
@@ -371,7 +405,7 @@ client fn panel() -> Frame {
         Visible: playing(),
         AnchorPoint: Vector2(0.5, 1),
         Position: UDim2(0.5, MINIMAP // 2, 1, -8),
-        Size: UDim2(0, 520, 0, 170),
+        Size: UDim2(0, PANEL_WIDTH, 0, PANEL_HEIGHT),
         BackgroundColor3: PANEL_COLOR,
         BackgroundTransparency: 0.15,
     ) {
@@ -409,7 +443,7 @@ client {
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Frontier", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        Frame(Name: "Top", Visible: playing(), Size: UDim2(1, 0, 0, 36), BackgroundColor3: PANEL_COLOR, BackgroundTransparency: 0.2) {
+        Frame(Name: "Top", Visible: playing(), Size: UDim2(1, 0, 0, TOP_BAR), BackgroundColor3: PANEL_COLOR, BackgroundTransparency: 0.2) {
             label(top_text(), UDim2(1, -16, 1, -8), UDim2(0, 8, 0, 4))
         }
 

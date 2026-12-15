@@ -1,59 +1,62 @@
--- Flow fields: one walk out from a goal over the whole map, shared by every unit going there.
+-- Flow fields: one walk out from a goal, as far as needed, shared by every unit going there.
 -- A field holds each cell's distance from the goal; a unit steps to its neighbour nearest the goal.
 
 use numbers.{FINE, SIZE, root, cell_of, cell_x, cell_z, mid_x, mid_z, way_x, way_z, on_map}
 use state.{Match, new_match}
 use map.{start_of, WATER}
 
-let FAR = 65535
 let KEPT = 48         -- fields kept at once
-let NEW_A_STEP = 6    -- fields made in one step at most
+let BUDGET = 4000     -- cells walked in one step at most, over every field
 
+-- A walk out from a goal, as far as the units going there have needed: each cell's distance from
+-- the goal, and the cells still to walk from, by distance, four rings round.
 struct Field {
     dist: buffer
+    rings: [[int]] = [[], [], [], []]
+    queued: int = 0
+    at: int = 0
     shape: int
     used: int
 }
 
 let fields: [int: Field] = [:]
-var made_this_step = 0
-var made_on = -1
+var walked = 0
+var walked_on = -1
 
 -- The cells a building stands on are a goal of their own: its number past the cells.
 pub fn building_goal(number: int) -> int {
     SIZE * SIZE + number
 }
 
--- Walks out from the goal's cells: a step across costs 2 and a step corner to corner 3, about 2 to √8.
-fn walk(m: Match, seeds: [int]) -> buffer {
-    let dist = buffer.create(SIZE * SIZE * 2)
-    buffer.fill(dist, 0, 255)
-    let rings: [[int]] = [[], [], [], []]
-
-    for cell in seeds {
-        buffer.writeu16(dist, cell * 2, 0)
-        rings[1].push(cell)
+-- Walks the field out until `cell`'s distance is sure, or this step has walked all it may: whether
+-- the distance is sure. A step across costs 2 and a step corner to corner 3, about 2 to √8.
+fn reach(m: Match, field: Field, cell: int) -> bool {
+    if walked_on != m.tick {
+        walked_on = m.tick
+        walked = 0
     }
 
-    var at = 0
-    var empty = 0
+    while buffer.readu16(field.dist, cell * 2) > field.at {
+        if field.queued == 0 or walked >= BUDGET {
+            return false
+        }
 
-    while empty < 4 {
-        let ring = rings[at % 4 + 1]
+        let ring = field.rings[field.at % 4 + 1]
 
         if ring.len() == 0 {
-            empty += 1
-            at += 1
+            field.at += 1
             continue
         }
 
-        empty = 0
         let here = ring.pop() ?? continue
+        field.queued -= 1
 
-        if buffer.readu16(dist, here * 2) < at {
+        if buffer.readu16(field.dist, here * 2) < field.at {
             continue
         }
 
+        walked += 1
+        let at = field.at
         let cx = cell_x(here)
         let cz = cell_z(here)
 
@@ -74,18 +77,15 @@ fn walk(m: Match, seeds: [int]) -> buffer {
             let next = nz * SIZE + nx
             let cost = at + (if corner { 3 } else { 2 })
 
-            if cost < buffer.readu16(dist, next * 2) {
-                buffer.writeu16(dist, next * 2, cost)
-                rings[cost % 4 + 1].push(next)
+            if cost < buffer.readu16(field.dist, next * 2) {
+                buffer.writeu16(field.dist, next * 2, cost)
+                field.rings[cost % 4 + 1].push(next)
+                field.queued += 1
             }
-        }
-
-        if ring.len() == 0 {
-            at += 1
         }
     }
 
-    dist
+    true
 }
 
 fn seeds_of(m: Match, goal: int) -> [int] {
@@ -105,25 +105,14 @@ fn seeds_of(m: Match, goal: int) -> [int] {
     cells
 }
 
--- The field to a goal, made now if there is room this step, or nil.
-fn field_to(m: Match, goal: int) -> Field? {
+-- The field to a goal, as far as it was walked: a new one when the ground changed since.
+fn field_to(m: Match, goal: int) -> Field {
     if let field = fields[goal] {
         if field.shape == m.shape {
             field.used = m.tick
             return field
         }
     }
-
-    if made_on != m.tick {
-        made_on = m.tick
-        made_this_step = 0
-    }
-
-    if made_this_step >= NEW_A_STEP {
-        return fields[goal]
-    }
-
-    made_this_step += 1
 
     if fields.len() >= KEPT {
         var oldest = -1
@@ -139,24 +128,38 @@ fn field_to(m: Match, goal: int) -> Field? {
         fields.remove(oldest)
     }
 
-    let field = Field(dist: walk(m, seeds_of(m, goal)), shape: m.shape, used: m.tick)
+    let dist = buffer.create(SIZE * SIZE * 2)
+    buffer.fill(dist, 0, 255)
+    let field = Field(dist: dist, shape: m.shape, used: m.tick)
+
+    for cell in seeds_of(m, goal) {
+        buffer.writeu16(dist, cell * 2, 0)
+        field.rings[1].push(cell)
+        field.queued += 1
+    }
+
     fields[goal] = field
     field
 }
 
 pub fn forget_fields() {
     fields.clear()
-    made_on = -1
+    walked_on = -1
 }
 
 -- The point a unit at `x, z` should head for next on its way to `goal`, or nil when it is there,
 -- or no way leads there: then it heads straight.
 pub fn next_stop(m: Match, goal: int, x: int, z: int) -> (int, int)? {
-    let field = field_to(m, goal) ?? return nil
+    let field = field_to(m, goal)
     let here = cell_of(x, z)
+
+    if not reach(m, field, here) {
+        return nil
+    }
+
     let far = buffer.readu16(field.dist, here * 2)
 
-    if far == 0 or far == FAR {
+    if far == 0 {
         return nil
     }
 
@@ -197,10 +200,10 @@ pub fn next_stop(m: Match, goal: int, x: int, z: int) -> (int, int)? {
 
 -- How far a cell is from a goal, in steps of the walk, or nil when no way leads there.
 pub fn way_from(m: Match, goal: int, x: int, z: int) -> int? {
-    let field = field_to(m, goal) ?? return nil
-    let far = buffer.readu16(field.dist, cell_of(x, z) * 2)
+    let field = field_to(m, goal)
+    let cell = cell_of(x, z)
 
-    if far == FAR { nil } else { far }
+    if reach(m, field, cell) { buffer.readu16(field.dist, cell * 2) } else { nil }
 }
 
 -- Steps from `x, z` toward `tx, tz` by `speed`: the new point.

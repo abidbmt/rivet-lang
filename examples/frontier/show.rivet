@@ -168,9 +168,14 @@ client fn draw_map(seed: int, sides: int) {
                 map_parts[cell] = part
             }
         }
+
+        -- A few rows a frame, so the start doesn't stop the screen.
+        if z % 8 == 7 {
+            await task.wait()
+        }
     }
 
-    draw_fog()
+    await draw_fog()
 }
 
 client fn draw_fog() {
@@ -197,6 +202,10 @@ client fn draw_fog() {
 
             fog_state.push(0)
             explored.push(false)
+        }
+
+        if tz % 8 == 7 {
+            await task.wait()
         }
     }
 }
@@ -272,7 +281,7 @@ pub client remote fn begin_match(seed: int, sides: int) {
     shown.clear()
     known.clear()
     buildings_changed += 1
-    draw_map(seed, sides)
+    await draw_map(seed, sides)
 }
 
 pub client remote fn look_home() {

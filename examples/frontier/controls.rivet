@@ -9,7 +9,7 @@ use show.{shown, known, ground, Shown, Known}
 use wire.{Commander}
 use orders.{Order}
 use view.{mouse_on_ground, ground_at, focus_x, focus_z}
-use look.{GOOD, BAD}
+use look.{GOOD, BAD, TOP_BAR, MINIMAP, PANEL_WIDTH, PANEL_HEIGHT}
 use play.{command, place, train, learn, cancel, rally, resign}
 
 let DRAG = 6   -- pixels a press moves before it is a box
@@ -235,6 +235,29 @@ client fn pick_box(from: Vector2, to: Vector2) {
     page = 1
 }
 
+-- Whether a point on the screen is on the top bar, the minimap or the panel, which take their own clicks.
+client fn over_screen(at: Vector2) -> bool {
+    let size = workspace.CurrentCamera?.ViewportSize ?? return false
+    let on_minimap = at.X < MINIMAP + 16 and at.Y > size.Y - MINIMAP - 16
+    let on_panel = math.abs(at.X - (size.X / 2 + MINIMAP // 2)) < PANEL_WIDTH / 2 and at.Y > size.Y - PANEL_HEIGHT - 8
+    at.Y < TOP_BAR or on_minimap or on_panel
+}
+
+-- A press let go: a click picks what is under it, a drag picks what is in the box.
+client fn end_drag() {
+    let from = drag_from ?? return
+    let to = UserInputService.GetMouseLocation()
+    drag_from = nil
+
+    if (to - from).Magnitude < DRAG {
+        if let at = pressed_at {
+            pick_at(at)
+        }
+    } else {
+        pick_box(from, to)
+    }
+}
+
 client fn order_at(at: Vector3) {
     let x = steps_of(at.X)
     let z = steps_of(at.Z)
@@ -436,31 +459,31 @@ pub client fn slot(n: int) {
 
 client {
     on Point.pick.Pressed |aim| {
+        let mouse = UserInputService.GetMouseLocation()
+
+        if over_screen(mouse) {
+            return
+        }
+
         if let kind = placing {
             place_at(kind, aim.at)
             return
         }
 
-        drag_from = UserInputService.GetMouseLocation()
-        drag_to = drag_from ?? Vector2(0, 0)
+        drag_from = mouse
+        drag_to = mouse
         pressed_at = aim.at
     }
 
     on Point.pick.Released {
-        let from = drag_from ?? return
-        let to = UserInputService.GetMouseLocation()
-        drag_from = nil
-
-        if (to - from).Magnitude < DRAG {
-            if let at = pressed_at {
-                pick_at(at)
-            }
-        } else {
-            pick_box(from, to)
-        }
+        end_drag()
     }
 
     on Point.order.Pressed |aim| {
+        if over_screen(UserInputService.GetMouseLocation()) {
+            return
+        }
+
         if placing != nil {
             placing = nil
             return
@@ -552,6 +575,11 @@ client {
     on RunService.RenderStepped {
         if drag_from != nil {
             drag_to = UserInputService.GetMouseLocation()
+
+            -- A button let go over the screen's parts may never reach `Released`.
+            if UserInputService.PreferredInput == .KeyboardAndMouse and not UserInputService.IsMouseButtonPressed(.MouseButton1) {
+                end_drag()
+            }
         }
 
         if let kind = placing {

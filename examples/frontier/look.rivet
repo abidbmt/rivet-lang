@@ -2,6 +2,12 @@
 
 use rules.{Kind, Build}
 
+-- Where the screen's parts stand, in pixels.
+pub let TOP_BAR = 36
+pub let MINIMAP = 192
+pub let PANEL_WIDTH = 520
+pub let PANEL_HEIGHT = 170
+
 pub let GRASS_COLOR = Color3.fromRGB(110, 150, 70)
 pub let TREE_COLOR = Color3.fromRGB(40, 95, 45)
 pub let WATER_COLOR = Color3.fromRGB(60, 110, 170)

@@ -85,7 +85,7 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 | [rules.rivet](rules.rivet) | Resources and costs, units, buildings, research, and the blows each deals |
 | [map.rivet](map.rivet) | The map from a seed: land, what is left to gather, what stands where |
 | [state.rivet](state.rivet) | A match: its sides, units, buildings, arrows, and the buckets units are found by |
-| [paths.rivet](paths.rivet) | Flow fields, made at most six a step and kept, and sliding along what blocks |
+| [paths.rivet](paths.rivet) | Flow fields, walked out only as far as a unit needs, at most 4,000 cells a step, and sliding along what blocks |
 | [sight.rivet](sight.rivet) | Fog of war, stamped and unstamped as units move |
 | [units.rivet](units.rivet) | Walking, fighting, arrows, towers, and pushing apart |
 | [work.rivet](work.rivet) | Gathering, carrying, building, farming |
@@ -121,14 +121,14 @@ Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
 
 | What | Rivet | Careful Luau by hand |
 |---|---|---|
-| A step of 1,600 units at war (`rivet bench`) | 24 ms native, 27 interpreted | about 4.6 ms (see below) |
-| A step of a match of two computers | 0.9 ms interpreted | |
-| Bytes each player gets a second, 8 players, 1,600 units at war | 17,237 | 15,446 |
+| A step of 1,600 units at war (`rivet bench`) | 15 ms native, 21 interpreted | about 4.0 ms (see below) |
+| A step of a match of eight computers, 10 minutes | 0.25 ms on average, 2.5 at most, native; 0.5 and 7.4 interpreted | |
+| Bytes each player gets a second, 8 players, 1,600 units at war | 17,234 | 15,445 |
 | `rivet build` | 0.25 s | |
 | `rivet check` | 0.06 s | |
 | Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
 
-The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.6 ms native instead of 14.8: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte; Rivet gives each its own, 9 bytes a moving unit to 8.
+The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.0 ms native instead of 14.0: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte; Rivet gives each its own, 9 bytes a moving unit to 8.
 
 The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
 
