@@ -7723,12 +7723,15 @@ impl Writer<'_> {
             .types
             .class_of(from)
             .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
-        let vv = self.value(v);
         // The children up to the last one read: the function gives them in
-        // order, and Luau drops the rest.
+        // order, and Luau drops the rest. A type whose children read are all
+        // marked `?` gives none, and is checked as any other `let`.
         let mut kids = self.sure_kids(s);
-        let last = kids.iter().rposition(|k| wanted.contains(k)).unwrap();
+        let Some(last) = kids.iter().rposition(|k| wanted.contains(k)) else {
+            return false;
+        };
         kids.truncate(last + 1);
+        let vv = self.value(v);
         let found: Vec<String> = kids.iter().map(|_| self.temp()).collect();
         let check = self.check_name(s);
         let class_arg = if known { ", false" } else { "" };

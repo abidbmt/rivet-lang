@@ -1,0 +1,13 @@
+use mines.{start_mine}
+use world.{Island, Item}
+
+spawn {
+    let island = await workspace as? Island ?? return
+
+    for tycoon in island.Tycoons.GetChildren() {
+        on tycoon.ChildAdded |child| {
+            let item = child as? Item ?? return
+            start_mine(item)
+        }
+    }
+}

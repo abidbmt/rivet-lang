@@ -1,0 +1,920 @@
+use mine.{Dropper, Mine, brick, drop_at}
+use ore.{Ore, new_ore}
+use world.{Island, Item, Miner, Tycoon, owner_of, purse_of, remotes, storage}
+
+-- The base a placed machine stands on.
+fn base_of(item: Item) -> Tycoon? {
+    item.Parent as? Tycoon
+}
+
+-- Whether `part` is ore on the same base as `item`.
+fn ore_of_base(part: BasePart, item: Item) -> Ore? {
+    let ore = part as? Ore ?? return nil
+    let base = base_of(item) ?? return nil
+    let island = workspace as? Island ?? return nil
+    let folder = island.DroppedParts.FindFirstChild(base.Name) ?? return nil
+
+    if ore.IsDescendantOf(folder) { ore } else { nil }
+}
+
+-- Whether the base `item` stands on is making ore now.
+fn producing(item: Item) -> bool {
+    base_of(item)?.Producing?.Value ?? false
+}
+
+-- A copy of `source`, if there is one, put in `into`.
+fn copy_into(source: Instance?, into: Instance) {
+    if let copy = source?.Clone() {
+        copy.Parent = into
+    }
+}
+
+-- Waits while `ore` is still in the game.
+fn wait_while_there(ore: Instance) {
+    while ore.Parent != nil {
+        await task.wait(1)
+    }
+}
+
+-- 'Ol Faithful: an ore twice the size and four times the worth after 30 s.
+pub fn grow_later(ore: Ore, _: Item) {
+    after(30) until ore {
+        ore.Size *= 2
+        ore.Cash.Value *= 4
+    }
+}
+
+-- Crucible Iron Mine: a second ore at its other drop.
+pub fn twin_at_drop2(ore: Ore, item: Item) {
+    let second = item.Model.FindFirstChild("Drop2") as? BasePart ?? return
+    let twin = ore.Clone() ?? return
+    twin.CFrame = second.CFrame
+    twin.Parent = ore.Parent
+}
+
+-- Gargantium Mine: heavy ore.
+pub fn heavy(ore: Ore, _: Item) {
+    ore.CustomPhysicalProperties = PhysicalProperties.new(8, 0.5, 0)
+}
+
+-- Giftium Mine: red or green, as a coin falls.
+pub fn red_or_green(ore: Ore, _: Item) {
+    ore.Color = brick(if math.random(1, 2) == 1 { "Bright red" } else { "Bright green" })
+}
+
+-- Orbital Antimatter Uplink: ore falls from far above.
+pub fn from_orbit(ore: Ore, item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    let off = Vector3(math.random(-300, 300) / 50, math.random(50, 70), math.random(-300, 300) / 50)
+    ore.CFrame = parts.Drop.CFrame + off
+}
+
+-- Spinnerite Mine: a flat ore with the mine's mesh.
+pub fn spinner(ore: Ore, item: Item) {
+    ore.Size = Vector3(1, 0.5, 1)
+    copy_into(item.Model.FindFirstChild("Mesh"), ore)
+}
+
+-- Yunium Mine: ore thrown any way.
+pub fn thrown(ore: Ore, _: Item) {
+    ore.AssemblyLinearVelocity = Vector3(math.random(-30, 30), math.random(-10, 10), math.random(-30, 30))
+}
+
+-- Incendium Mine: burning ore shot forward, each with its own thump.
+pub fn shot_burning(ore: Ore, item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    copy_into(item.Model.FindFirstChild("FlamePart")?.FindFirstChild("Fire"), ore)
+
+    if let thump = parts.Drop.Thump?.Clone() {
+        thump.Parent = ore
+        thump.Play()
+    }
+
+    ore.AssemblyLinearVelocity = parts.Drop.CFrame.LookVector * math.random(45, 75) + Vector3(0, 20, 0)
+}
+
+-- Clovium Mine: worth more with each clover its owner holds.
+pub fn by_clovers(ore: Ore, item: Item) {
+    let owner = owner_of(base_of(item) ?? return) as? Miner ?? return
+    let clovers = owner.Clovers?.Value ?? 0
+    ore.Cash.Value = 2500 * (clovers * 2 + 1)
+    ore.Reflectance = math.min(clovers, 100) / 200
+}
+
+-- Unobtanium Mine: a wider worth with each step of crystals its owner holds.
+pub fn by_crystals(ore: Ore, item: Item) {
+    let owner = owner_of(base_of(item) ?? return) as? Miner ?? return
+    let crystals = owner.Crystals?.Value ?? 0
+
+    let (low, high) = if crystals >= 10000 {
+        (10000, 500_000_000)
+    } else if crystals >= 1000 {
+        (1000, 50_000_000)
+    } else if crystals >= 100 {
+        (100, 5_000_000)
+    } else if crystals >= 10 {
+        (50, 1_000_000)
+    } else {
+        (1, 500_000)
+    }
+
+    ore.Cash.Value = math.random(low, high)
+}
+
+-- Noobite Mine: worth most to the poorest.
+pub fn for_the_poor(ore: Ore, item: Item) {
+    let holder = item.Model.FindFirstChild("DropperScript")
+    copy_into(holder?.FindFirstChild("face"), ore)
+    let owner = owner_of(base_of(item) ?? return) ?? return
+
+    let purse = purse_of(owner)
+
+    if purse == nil {
+        warn("Mine could not find owner")
+        ore.Cash.Value = 10000
+        return
+    }
+
+    let money = purse!.Value
+
+    let steps: [(number, number, number)] = [
+        (1e3, 50000, 0),
+        (1e6, 10000, 0),
+        (1e8, 100_000, 0),
+        (1e11, 1_000_000, 0),
+        (1e15, 10_000_000, 0),
+        (1e17, 25_000_000, 0),
+        (1e20, 100_000_000, 0.1),
+        (1e27, 250_000_000, 0.12),
+    ]
+
+    for (below, worth, shine) in steps {
+        if money < below {
+            ore.Cash.Value = worth
+            ore.Reflectance = shine
+            return
+        }
+    }
+
+    ore.Cash.Value = 500_000_000
+    ore.Reflectance = 0.2
+    copy_into(holder?.FindFirstChild("Mesh"), ore)
+}
+
+-- Twitchite Mine: worth more with its owner's Twitch points, lit.
+pub fn by_twitch(ore: Ore, item: Item) {
+    let owner = owner_of(base_of(item) ?? return) as? Miner ?? return
+    ore.Cash.Value *= 1 + (owner.TwitchPoints?.Value ?? 0) / 7
+    ore.Reflectance = math.random(0, 5) / 100
+    PointLight(Brightness: 0.2, Parent: ore)
+}
+
+-- Radium Mine: a glow and worth from one to ten times.
+pub fn radiant(ore: Ore, item: Item) {
+    let times = math.random(1, 10)
+    ore.Reflectance = (times - 1) * 0.1
+    ore.Cash.Value = math.random(10, 3000) * 100 * times
+    let source = item.Model.FindFirstChild("LightSource")?.FindFirstChild("PointLight") as? PointLight ?? return
+    let light = source.Clone() ?? return
+    light.Range = 12 * times
+    light.Brightness = 1.5 * times
+    light.Parent = ore
+}
+
+-- Wubium Mine: see-through, shiny or not, tall.
+pub fn wub_ore(ore: Ore, _: Item) {
+    ore.Transparency = math.random(1, 5) / 10
+    ore.Reflectance = (math.random(1, 20) - 1) / 20
+    ore.Size = Vector3(1, 1.5, 1)
+}
+
+-- Wubium Mine: every few seconds, a wub its owner hears, one at a time
+-- however many they own.
+pub fn wub(item: Item) {
+    let owner = owner_of(base_of(item) ?? return) ?? return
+    let parts = item.Model as? Dropper ?? return
+
+    let tag = owner.FindFirstChild("Wub") as? BoolValue ?? BoolValue(
+        Name: "Wub",
+        Value: false,
+        Parent: owner,
+    )
+
+    spawn until item {
+        loop {
+            await task.wait(math.random(3, 6))
+
+            if not tag.Value {
+                tag.Value = true
+                (parts.Drop.FindFirstChild("Wub") as? Sound)?.Play()
+                remotes.Wub.FireClient(owner)
+                await task.wait(4)
+                tag.Value = false
+            }
+        }
+    }
+}
+
+-- Santa's Workshop: some white presents stop, grow, and lift what touches
+-- them, five times at most.
+pub fn present(ore: Ore, item: Item) {
+    let chance = math.random(1, 15)
+
+    if chance <= 7 {
+        ore.Color = brick("Lime green")
+        return
+    }
+
+    if chance <= 14 {
+        ore.Color = brick("Really red")
+        return
+    }
+
+    ore.Color = brick("Lily white")
+    let folder = ore.Parent
+
+    after(math.random(2, 20)) until ore {
+        if ore.Parent != folder {
+            return
+        }
+
+        let at = ore.CFrame
+        ore.Anchored = true
+        ore.CanCollide = false
+        ore.Size = Vector3(3, 3, 3)
+        ore.Transparency = 0.4
+        ore.CFrame = at
+
+        on ore.Touched |hit| {
+            let gift = hit as? Ore ?? return
+
+            let count = gift.FindFirstChild("XMASGIFT") as? IntValue ?? IntValue(
+                Name: "XMASGIFT",
+                Value: 0,
+                Parent: gift,
+            )
+
+            count.Value += 1
+
+            if count.Value <= 5 {
+                gift.Cash.Value *= 1.07
+                gift.Reflectance += 0.03
+            }
+        }
+
+        after(30) {
+            ore.Destroy()
+        }
+    }
+}
+
+-- Scorpium Mine: worth more, and less see-through, with every ore it has
+-- dropped, and faster after 12,598.
+pub fn scorpium(item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    var dropped = 0
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+
+        loop {
+            await task.wait(if dropped >= 12598 { 0.6 } else { 1 })
+
+            if not producing(item) {
+                continue
+            }
+
+            let ore = new_ore(item, item.Name) ?? continue
+            ore.Cash.Value = math.floor(200000 * 5000 * (dropped ^ 1.2 / 1000))
+            ore.Material = .Neon
+            ore.Reflectance = 0.25
+            ore.Transparency = 0.7 - dropped / 21600
+            ore.Color = brick("Bright orange")
+            ore.CFrame = parts.Drop.CFrame
+            parts.Drop.Thump?.Play()
+
+            if dropped <= 12600 {
+                dropped += 1
+            }
+        }
+    }
+}
+
+-- Superunobtainium Mine: ore at odd times, from 0.2 to 2 seconds apart.
+pub fn superunobtainium(item: Item) {
+    let parts = item.Model as? Dropper ?? return
+
+    let mine = Mine(
+        worth: .Between(30000, 4_500_000, times: 1),
+        material: .Foil,
+        color: brick("Hot pink"),
+        reflectance: 1,
+        below: 1,
+    )
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+        owner_of(base_of(item) ?? return) ?? return
+
+        loop {
+            await task.wait(math.random(1, 10) / 5)
+
+            if producing(item) {
+                drop_at(mine, item, parts.Drop.CFrame) ?? continue
+                parts.Drop.Thump?.Play()
+            }
+        }
+    }
+}
+
+-- Onyx Mine: an ore of any size at each of its two drops, worth its size cubed.
+pub fn onyx(item: Item) {
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+
+        loop {
+            await task.wait(1)
+
+            if not producing(item) {
+                continue
+            }
+
+            for name in ["Drop1", "Drop2"] {
+                let at = item.Model.FindFirstChild(name) as? BasePart ?? continue
+                let ore = new_ore(item, item.Name) ?? continue
+                let size = math.random(60, 200) / 100
+                ore.Material = .Foil
+                ore.Color = Color3.new(0, 0, 0)
+                ore.Cash.Value = 25_000_000_000_000 * size ^ 3
+                ore.Size = Vector3(size, size, size)
+                ore.CFrame = at.CFrame - Vector3(0, size, 0)
+                (at.FindFirstChild("Thump") as? Sound)?.Play()
+            }
+        }
+    }
+}
+
+-- Mines with a folder of drops: an ore at each, one thump.
+pub fn at_each_drop(item: Item, mine: Mine, seconds: number, also_at_drop: bool) {
+    let parts = item.Model as? Dropper ?? return
+    let drops = item.Model.FindFirstChild("Drops") ?? return
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+
+        loop {
+            await task.wait(seconds)
+
+            if not producing(item) {
+                continue
+            }
+
+            if also_at_drop {
+                drop_at(mine, item, parts.Drop.CFrame)
+            }
+
+            for point in drops.GetChildren() {
+                let at = point as? BasePart ?? continue
+                drop_at(mine, item, at.CFrame)
+            }
+
+            parts.Drop.Thump?.Play()
+        }
+    }
+}
+
+-- Hades' Fang: one ore at a time that swallows every other ore it meets,
+-- with its upgrades, for its worth and a fifth more.
+pub fn hades_fang(item: Item) {
+    let parts = item.Model as? Dropper ?? return
+
+    let mine = Mine(
+        worth: .Fixed(10_000_000),
+        material: .Granite,
+        color: brick("White"),
+        size: 1.2,
+    )
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500 + 1)
+
+        loop {
+            if not producing(item) {
+                await task.wait(1)
+                continue
+            }
+
+            let dropped = drop_at(mine, item, parts.Drop.CFrame)
+
+            if dropped == nil {
+                await task.wait(1)
+                continue
+            }
+
+            let fang = dropped!
+
+            fang.CollisionGroup = "Default"
+            parts.Drop.Thump?.Play()
+
+            on fang.Touched |hit| {
+                let other = ore_of_base(hit, item) ?? return
+
+                for child in other.GetChildren() {
+                    if child.Name == "Cash" or child.Name == "Tracker" or child.Name == "OreInfo" {
+                        continue
+                    }
+
+                    let had = fang.FindFirstChild(child.Name)
+
+                    if had == nil {
+                        child.Parent = fang
+                    } else if let count = had as? IntValue {
+                        count.Value += (child as? IntValue)?.Value ?? 0
+                    } else if let count = had as? NumberValue {
+                        count.Value += (child as? NumberValue)?.Value ?? 0
+                    }
+                }
+
+                fang.Cash.Value += math.ceil(other.Cash.Value * 1.2)
+
+                if other.Reflectance > 0 {
+                    fang.Reflectance += other.Reflectance
+                }
+
+                other.Destroy()
+            }
+
+            await wait_while_there(fang)
+        }
+    }
+}
+
+-- Autumn Breeze: each leaf falls as an ore that lifts the next ore it
+-- touches by half, at most seven times an ore, until no leaf is left.
+pub fn autumn_breeze(item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    let leaves = item.Model.GetChildren().filter(|child| child.Name == "Leaf")
+
+    let mine = Mine(
+        worth: .Fixed(0),
+        material: .Grass,
+        color: brick("Deep orange"),
+        size: 1.3,
+    )
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500 + 1)
+
+        while leaves.len() > 0 {
+            if not producing(item) {
+                await task.wait(1)
+                continue
+            }
+
+            let leaf = leaves.remove(math.random(1, leaves.len()))
+            leaf.Destroy()
+
+            let dropped = drop_at(mine, item, parts.Drop.CFrame)
+
+            if dropped == nil {
+                await task.wait(1)
+                continue
+            }
+
+            let ore = dropped!
+
+            ore.CollisionGroup = "Default"
+            parts.Drop.Thump?.Play()
+            let owner = owner_of(base_of(item) ?? return)
+            var upgraded = false
+
+            on ore.Touched |hit| {
+                if upgraded {
+                    return
+                }
+
+                let other = ore_of_base(hit, item) ?? return
+                let breeze = other.FindFirstChild("Breeze") as? IntValue
+
+                if (breeze?.Value ?? 0) >= 7 {
+                    return
+                }
+
+                upgraded = true
+                storage.Currency.Fire(owner, other, "+50%", Color3.new(1, 0.7, 0.3), 1, 148746016)
+                other.Cash.Value *= 1.5
+                other.Reflectance += 0.1
+
+                if let had = breeze {
+                    had.Value += 1
+                } else {
+                    IntValue(Name: "Breeze", Parent: other)
+                }
+
+                ore.Destroy()
+            }
+
+            await wait_while_there(ore)
+            await task.wait(2)
+        }
+    }
+}
+
+-- Boomite Mine: four drops, each with one ore at a time; coal that touches
+-- one blows up, and the ore is lost or worth ten times more.
+pub fn boomite(item: Item) {
+    let emitter = item.Model.FindFirstChild("Emitt") ?? return
+
+    let mine = Mine(
+        worth: .Fixed(5_000_000),
+        material: .Granite,
+        color: brick("Deep orange"),
+        below: 0.1,
+    )
+
+    for i in 1..4 {
+        let at = item.Model.FindFirstChild("Drop{i}") as? BasePart ?? continue
+
+        spawn until item {
+            await task.wait(math.random(1, 1000) / 500)
+
+            loop {
+                if producing(item) {
+                    if let ore = drop_at(mine, item, at.CFrame) {
+                        copy_into(emitter.FindFirstChild("Fire"), ore)
+                        let boom = emitter.FindFirstChild("Explode")?.Clone() as? Sound
+
+                        if let sound = boom {
+                            sound.Parent = ore
+                        }
+
+                        (at.FindFirstChild("Thump") as? Sound)?.Play()
+
+                        on ore.Touched |hit| {
+                            if hit.FindFirstChild("Fuel") == nil {
+                                return
+                            }
+
+                            hit.Destroy()
+                            Explosion(Position: ore.Position, Parent: workspace)
+                            boom?.Play()
+
+                            if math.random(2, 9) == 7 {
+                                ore.Destroy()
+                            } else if ore.Cash.Value < 1e25 {
+                                ore.Cash.Value *= 10
+                                ore.Reflectance += 0.3
+                            }
+                        }
+
+                        await wait_while_there(ore)
+                    }
+                }
+
+                await task.wait(1)
+            }
+        }
+    }
+}
+
+-- Symmetrium and Symcorpium Mines: one burning ore at a time, worth 1.3%
+-- more each second it stays, 400 times at most.
+pub fn symmetrium(item: Item, rate: number, counts_drops: bool) {
+    let parts = item.Model as? Dropper ?? return
+    let fires = item.Model.GetChildren().filter(|child| child.FindFirstChild("Fire") != nil)
+    var dropped = 0
+
+    fn burn(lit: bool) {
+        for part in fires {
+            if let fire = part.FindFirstChild("Fire") as? Fire {
+                fire.Enabled = lit
+            }
+        }
+    }
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500 + 1)
+
+        loop {
+            await task.wait()
+
+            if not producing(item) {
+                continue
+            }
+
+            let ore = new_ore(item, item.Name) ?? continue
+
+            if counts_drops and dropped <= 500 {
+                dropped += 1
+            }
+
+            ore.Cash.Value = math.random(10_000_000) * 1000 * (if counts_drops { dropped / 100 + 1 } else { 1 })
+            copy_into(item.Model.FindFirstChild("FirePart")?.FindFirstChild("Fire"), ore)
+            ore.Material = .Neon
+            ore.Color = brick("Dark blue")
+            ore.CFrame = parts.Drop.CFrame
+            parts.Drop.Thump?.Play()
+            let folder = ore.Parent
+            var grown = 0
+            burn(true)
+
+            loop {
+                await task.wait(1)
+
+                if ore.Parent != folder or folder == nil {
+                    break
+                }
+
+                if grown < 400 {
+                    ore.Cash.Value *= rate
+                    grown += 1
+                } else {
+                    burn(false)
+                }
+            }
+        }
+    }
+}
+
+-- Symmetryte Mine: an ore a second, each worth 1.3% more every second it
+-- stays, 400 times at most; one to a base.
+pub fn symmetryte(item: Item) {
+    let parts = item.Model as? Dropper ?? return
+    let base = base_of(item) ?? return
+    let ores: [Ore] = []
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500 + 1)
+
+        for other in base.GetChildren() {
+            if other.Name == item.Name and other != item {
+                return
+            }
+        }
+
+        loop {
+            await task.wait(1)
+            var i = 1
+
+            while i <= ores.len() {
+                let ore = ores[i]
+                let folder = (workspace as? Island)?.DroppedParts.FindFirstChild(base.Name)
+
+                if ore.Parent == nil or ore.Parent != folder {
+                    ores.remove(i)
+                    continue
+                }
+
+                if let count = ore.FindFirstChild("SymCount") as? IntValue {
+                    if count.Value < 400 {
+                        count.Value += 1
+                        ore.Cash.Value = math.ceil(ore.Cash.Value * 1.013)
+                    }
+                }
+
+                i += 1
+            }
+
+            let ore = new_ore(item, item.Name) ?? continue
+            IntValue(Name: "SymCount", Parent: ore)
+            ore.Cash.Value = math.random(10_000_000) * 5000
+            let fire = item.Model.FindFirstChild("FirePart")?.FindFirstChild("Fire")
+            copy_into(fire, ore)
+            copy_into(fire, ore)
+            ore.Material = .Neon
+            ore.Color = brick("Dark blue")
+            parts.Drop.Thump?.Play()
+            ore.CFrame = parts.Drop.CFrame
+            ores.push(ore)
+        }
+    }
+}
+
+-- A ghost SpookDemon leaves; six at most in the game.
+tag struct Ghost: BasePart {}
+
+-- A ghost the Spook mines leave: ore that touches it is lifted.
+type Haunted = Model {
+    Ghost: BasePart
+    Ghosts: Instance
+}
+
+-- SpookDemon-66,666: worth more with its owner's crates, rebirths and the
+-- day's message; coal that touches its ore leaves a ghost that doubles ore
+-- that passes, ten times at most, and six ghosts in the game at most.
+pub fn spook_demon(item: Item) {
+    let parts = item.Model as? Haunted ?? return
+    let drop = item.Model as? Dropper ?? return
+
+    let mine = Mine(
+        worth: .Fixed(0),
+        material: .Neon,
+        color: brick("Alder"),
+        transparency: 0.6,
+        reflectance: 0.04,
+        below: 1,
+    )
+
+    fn ghost_at(position: Vector3) {
+        let ghost = parts.Ghost.Clone() ?? return
+        ghost.Parent = parts.Ghosts
+        ghost.CFrame = CFrame.new(position - Vector3(0, 0.3, 0)) * CFrame.Angles(0, math.rad(math.random(0, 359)), 0)
+        ghost.CanCollide = false
+        ghost.Anchored = true
+        let id = HttpService.GenerateGUID(false)
+
+        on ghost.Touched |hit| {
+            let ore = hit as? Ore ?? return
+
+            let count = ore.FindFirstChild("ghostCount") as? IntValue ?? IntValue(
+                Name: "ghostCount",
+                Parent: ore,
+            )
+
+            if ore.FindFirstChild(id) == nil and count.Value <= 10 {
+                IntValue(Name: id, Parent: ore)
+                count.Value += 1
+                ore.Cash.Value = math.floor(ore.Cash.Value * 2)
+                ore.Reflectance += 0.01
+            }
+        }
+
+        Ghost.add(ghost)
+        var count = 0
+        var oldest: Ghost? = nil
+
+        for one in Ghost {
+            count += 1
+            oldest = oldest ?? one
+        }
+
+        if count >= 6 {
+            oldest?.Destroy()
+        }
+    }
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+        let owner = owner_of(base_of(item) ?? return) as? Miner ?? return
+
+        loop {
+            await task.wait(1)
+
+            if owner.Parent == nil {
+                return
+            }
+
+            if not producing(item) {
+                continue
+            }
+
+            let ore = drop_at(mine, item, drop.Drop.CFrame) ?? continue
+            let inferno = owner.Crates?.Inferno?.Value ?? 0
+            let pumpkin = owner.Crates?.Pumpkin?.Value ?? 0
+            let rebirths = owner.Rebirths?.Value ?? 0
+            ore.Cash.Value = 100_000_000 * (inferno + 1) * (pumpkin + 1) * remotes.MOTD.Value * (rebirths + 1)
+
+            on ore.Touched |hit| {
+                if hit.FindFirstChild("Fuel") == nil {
+                    return
+                }
+
+                hit.Destroy()
+                ghost_at(ore.Position)
+                ore.Destroy()
+            }
+        }
+    }
+}
+
+-- SpookLord-95,000: two ore a second, the second anywhere near and any size;
+-- now and then a ghost that triples ore that passes, once each.
+pub fn spook_lord(item: Item) {
+    let parts = item.Model as? Haunted ?? return
+    let drop = item.Model as? Dropper ?? return
+
+    spawn until item {
+        await task.wait(math.random(1, 1000) / 500)
+        let owner = owner_of(base_of(item) ?? return) as? Miner ?? return
+
+        loop {
+            await task.wait(1)
+
+            if owner.Parent == nil {
+                return
+            }
+
+            for i in 1..2 {
+                if not producing(item) {
+                    continue
+                }
+
+                let ore = new_ore(item, item.Name) ?? continue
+                let inferno = owner.Crates?.Inferno?.Value ?? 0
+                let rebirths = owner.Rebirths?.Value ?? 0
+                ore.Cash.Value = 1_000_000 * (inferno + 1) * remotes.MOTD.Value * (rebirths + 1)
+                ore.Material = .Neon
+                ore.Transparency = 0.6
+                ore.Reflectance = 0.06
+
+                if i == 1 {
+                    ore.Color = brick("Alder")
+                    ore.CFrame = drop.Drop.CFrame - Vector3(0, 1, 0)
+                } else {
+                    ore.Color = brick("Bright red")
+                    ore.CFrame = drop.Drop.CFrame + Vector3(math.random(-20, 20), math.random(-3, 10), math.random(-20, 20))
+                    ore.Rotation = Vector3(math.random(-180, 180), math.random(-180, 180), math.random(-180, 180))
+                    let scale = math.random(1, 15) / 3
+                    ore.Cash.Value *= scale
+                    ore.Size = Vector3(scale, scale, scale)
+                    ore.Transparency = 1 - scale / 10
+                }
+
+                if math.random(1, 100) != 77 {
+                    continue
+                }
+
+                let ghost = parts.Ghost.Clone() ?? continue
+                ghost.Parent = parts.Ghosts
+                ghost.CFrame = parts.Ghost.CFrame + Vector3(math.random(-60, 60), math.random(-12, -5), math.random(-60, 60))
+                ghost.Rotation = Vector3(math.random(-180, 180), math.random(-180, 180), 0)
+
+                on ghost.Touched |hit| {
+                    let lifted = hit as? Ore ?? return
+
+                    if lifted.FindFirstChild("Ghosted") == nil {
+                        BoolValue(Name: "Ghosted", Parent: lifted)
+                        lifted.Cash.Value = math.floor(lifted.Cash.Value * 3)
+                        lifted.Reflectance += 0.04
+                    }
+                }
+
+                after(math.random(30, 200)) {
+                    ghost.Destroy()
+                }
+            }
+        }
+    }
+}
+
+-- Dragonglass Mine, called: three ore worth more with each call in a row,
+-- the streak lost after five quiet seconds.
+pub fn dragonglass(item: Item, parts: Dropper, streak: Streak) {
+    if streak.calls <= 1000 {
+        streak.calls += 1
+    }
+
+    let now = streak.calls
+
+    after(5) {
+        if streak.calls == now {
+            streak.calls = 0
+        }
+    }
+
+    let mine = Mine(
+        worth: .Fixed(20_000_000 * 200 * streak.calls),
+        material: .Granite,
+        color: brick("Alder"),
+        below: 2,
+    )
+
+    for i in 1..3 {
+        let ore = drop_at(mine, item, parts.Drop.CFrame) ?? continue
+
+        if i != 2 {
+            ore.Reflectance = 0.2
+        }
+
+        parts.Drop.Thump?.Play()
+        await task.wait(0.1)
+    }
+}
+
+-- How many calls in a row a Dragonglass Mine has had.
+pub struct Streak {
+    calls: int = 0
+}
+
+-- Remote Octagnium Mine, called: an ore at each of its drops, each worth
+-- more than the last.
+pub fn octagnium(item: Item) {
+    let drops = item.Model.GetChildren().filter(|child| child.Name == "Drop")
+
+    for i in 1..drops.len() {
+        let at = drops[i] as? BasePart ?? continue
+
+        let mine = Mine(
+            worth: .Fixed(20_000_000 * 500 * i * 1000),
+            material: .Neon,
+            color: brick("Alder"),
+            reflectance: 1.5,
+            below: 2,
+        )
+
+        drop_at(mine, item, at.CFrame)
+        (at.FindFirstChild("Thump") as? Sound)?.Play()
+        await task.wait()
+        await task.wait(0.15)
+    }
+}

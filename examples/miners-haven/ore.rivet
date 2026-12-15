@@ -1,0 +1,58 @@
+use world.{Island, Tycoon, owner_of, storage}
+
+-- An ore a mine drops: its worth is `Cash`, and each upgrade it took is a
+-- `BoolValue` named for it.
+pub type Ore = BasePart {
+    Cash: NumberValue
+}
+
+-- The badge for an ore made shiny enough.
+let shiny_badge = 1612341794
+
+PhysicsService.RegisterCollisionGroup("DroppedOre")
+PhysicsService.CollisionGroupSetCollidable("DroppedOre", "DroppedOre", false)
+
+-- A new ore at `item`'s base, owned by its player, or `nil` while the base
+-- isn't producing.
+pub fn new_ore(item: Model, name: string) -> Ore? {
+    let tycoon = item.Parent as? Tycoon ?? return nil
+    let producing = tycoon.Producing ?? return nil
+
+    if not producing.Value {
+        return nil
+    }
+
+    let island = workspace as? Island ?? return nil
+    let parent = island.DroppedParts.FindFirstChild(tycoon.Name) ?? return nil
+
+    let part = Part(
+        Size: Vector3(1, 1, 1),
+        TopSurface: .Smooth,
+        BottomSurface: .Smooth,
+        Name: name,
+        CollisionGroup: "DroppedOre",
+    ) {
+        NumberValue(Name: "Cash", Value: 1)
+
+        Folder(Name: "OreInfo") {
+            NumberValue(Name: "Created", Value: os.time())
+            ObjectValue(Name: "Origin", Value: item)
+        }
+    }
+
+    part.AddTag("DroppedOre")
+    part.Parent = parent
+    let ore = (part as? Ore)!
+    let player = owner_of(tycoon) ?? return ore
+    ore.SetNetworkOwner(player)
+
+    if player.FindFirstChild("Badge{shiny_badge}") == nil {
+        on ore.GetPropertyChangedSignal("Reflectance") {
+            if ore.Reflectance >= 0.5 {
+                await storage.AwardBadge.Invoke(player, shiny_badge)
+            }
+        }
+    }
+
+    ore
+}
