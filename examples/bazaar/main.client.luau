@@ -1625,4 +1625,20 @@ do
 	_9()
 end
 
-return nil
+return {
+	["rules"] = {
+		held = held,
+		Gem = {
+			Ruby = 0,
+			Sapphire = 1,
+			Emerald = 2,
+			all = Gem_all,
+			name = Gem_name,
+		},
+	},
+	["hoard"] = {},
+	["look"] = {
+		gem_colour = gem_colour,
+	},
+	["market"] = {},
+}

@@ -1444,4 +1444,18 @@ do
 	_13()
 end
 
-return nil
+return {
+	["rules"] = {
+		Glow = {
+			Amber = 0,
+			Green = 1,
+			Blue = 2,
+			name = Glow_name,
+		},
+	},
+	["meadow"] = {},
+	["flies"] = {
+		color_of = color_of,
+	},
+	["round"] = {},
+}

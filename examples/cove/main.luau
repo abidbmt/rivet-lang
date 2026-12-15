@@ -2466,4 +2466,43 @@ build_beach()
 bury_all()
 listen()
 rivet_saved_start({Comber})
-return nil
+
+return {
+	["rules"] = {
+		pick = pick,
+		range = range,
+		price = price,
+		beeps = beeps,
+		title = title,
+		Find = {
+			BottleCap = 0,
+			OldCoin = 1,
+			SilverRing = 2,
+			Doubloon = 3,
+			Crown = 4,
+			name = Find_name,
+			worth = Find_worth,
+			weight = Find_weight,
+			all = Find_all,
+		},
+	},
+	["look"] = {
+		find_color = find_color,
+	},
+	["beach"] = {
+		build_beach = build_beach,
+	},
+	["comber"] = {
+		keep = keep,
+	},
+	["treasure"] = {
+		bury = bury,
+		bury_all = bury_all,
+		flat = flat,
+		nearest = nearest,
+		dig = dig,
+	},
+	["detector"] = {
+		listen = listen,
+	},
+}

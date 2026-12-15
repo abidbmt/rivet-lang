@@ -1411,4 +1411,10 @@ do
 	_4()
 end
 
-return nil
+return {
+	["rules"] = {},
+	["world"] = {},
+	["board"] = {},
+	["hive"] = {},
+	["bees"] = {},
+}

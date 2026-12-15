@@ -66,10 +66,10 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 ```
 
-## beside: A sweeper that stops with its arena
-rivet: main.rivet "on RunService.Heartbeat until arena"
+## beside: A sweeper that knocks whoever it reaches, and stops with its arena
+rivet: main.rivet "on RunService.Heartbeat until arena" to "knocked(player"
 
-`until arena` ends the handler when the arena is destroyed. By hand, every connection is kept and cut at the end of the match, or it runs on after it, every frame.
+`until arena` ends the handler when the arena is destroyed, and `on sweeper.entered` ends with the sweeper, which is in the arena. `entered` runs once each time a player's body comes into the sweeper's box, worked out each frame, so a player isn't hit again until they are out of it. By hand, every connection is kept and cut at the end of the match, or it runs on after it, every frame; the box test is written out, and a time per player stops a second hit.
 
 ```luau
 local connections: { RBXScriptConnection } = {}

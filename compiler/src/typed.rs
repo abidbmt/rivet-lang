@@ -1089,6 +1089,25 @@ pub struct Program {
     /// The `story`s: client functions with a `test` name, which `rivet
     /// story` shows and `rivet test` makes once.
     pub stories: Vec<FnId>,
+    /// What each of the game's files gives Luau code that requires it: its
+    /// `pub` functions, structs and enums (`luau::exports`).
+    pub exports: Vec<Export>,
+}
+
+/// A file of the game as Luau code sees it: the module Rivet writes beside
+/// `main` (`ServerScriptService.Rivet.shop`), typed, which gives its `pub`
+/// functions, and the types of its `pub` structs and enums.
+#[derive(Debug, Clone)]
+pub struct Export {
+    /// Its path in the game, without `.rivet`: `shop`, `shared/money`.
+    pub path: String,
+    /// Each `pub fn` Luau can call, by its Rivet name.
+    pub fns: Vec<(String, FnId)>,
+    pub structs: Vec<StructId>,
+    pub enums: Vec<EnumId>,
+    /// The methods of those structs and enums, by the type's name:
+    /// `shop.Bag.spend(bag, 5)` in Luau.
+    pub methods: Vec<(String, Vec<(String, FnId)>)>,
 }
 
 impl Program {
@@ -1119,18 +1138,35 @@ impl Program {
         self.closed(kept)
     }
 
-    /// The structs a remote carries, read and written field by field, and
-    /// those they hold.
+    /// The structs a remote carries, read and written field by field, those
+    /// Luau code gives a file's function or takes from it, and those they
+    /// hold.
     pub fn sent(&self) -> Vec<bool> {
         let mut sent = vec![false; self.structs.len()];
-        for f in &self.fns {
-            if f.remote != Remote::No {
+        // What Luau code gives a file's function, and takes from it, is a
+        // table of each struct's fields by name too (`luau::exports`).
+        let luau: std::collections::HashSet<FnId> = self
+            .exports
+            .iter()
+            .flat_map(|e| {
+                e.fns
+                    .iter()
+                    .chain(e.methods.iter().flat_map(|(_, ms)| ms.iter()))
+                    .map(|(_, f)| *f)
+            })
+            .collect();
+        for (i, f) in self.fns.iter().enumerate() {
+            let crosses = luau.contains(&(i as FnId));
+            if f.remote != Remote::No || crosses {
+                let mut found = Vec::new();
                 for &l in &f.params {
-                    let mut found = Vec::new();
                     self.structs_in(self.locals[l as usize].ty, &mut found, &mut Vec::new());
-                    for s in found {
-                        sent[s as usize] = true;
-                    }
+                }
+                if crosses {
+                    self.structs_in(f.ret, &mut found, &mut Vec::new());
+                }
+                for s in found {
+                    sent[s as usize] = true;
                 }
             }
         }

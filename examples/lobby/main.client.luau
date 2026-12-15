@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 649 1 650 2 652 4 653 5 655 6 656 7 658 9 659 10 660 11 666 4 668 34 669 35 670 36 671 37 674 38 677 41 680 43 681 41 683 52 684 53 685 54 688 53 690 103 701 315 702 316 706 317 707 316 708 318 709 316 711 319 712 316 714 320 715 316 716 315 718 326 719 327 732 328 735 326 737 332 739 333 740 334 746 336 751 337 753 338 754 339 755 340 756 341 757 342 770 337 773 345 775 346 776 347 777 348 778 349 779 350 780 351 782 352 787 345 791 336 797 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 649 1 650 2 652 4 653 5 655 6 656 7 658 9 659 10 660 11 666 4 668 34 669 35 670 36 671 37 674 38 677 41 680 43 681 41 683 52 684 53 685 54 688 53 690 103 701 301 702 302 706 303 707 302 708 304 709 302 711 305 712 302 714 306 715 302 716 301 718 312 719 313 732 314 735 312 737 318 739 319 740 320 746 322 751 323 753 324 754 325 755 326 756 327 757 328 770 323 773 331 775 332 776 333 777 334 778 335 779 336 780 337 782 338 787 331 791 322 797 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -715,7 +715,7 @@ local function status()
 	end
 end
 
-@native local function knocked(push: vector)
+local function knocked(push: vector)
 	local root
 	local it = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
@@ -737,7 +737,7 @@ remote_knocked.OnClientEvent:Connect(rivet_thread("remote `knocked`", knocked, t
 do
 	local function _6()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:274")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:260")
 
 		if gui == nil then
 			return

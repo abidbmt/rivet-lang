@@ -941,6 +941,19 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         ("luau/main.luau".into(), luau.text.clone()),
         ("luau/main.luau.map".into(), luau.map.to_json()),
     ];
+    // Beside `main`, a typed module for each file Luau code can require.
+    let mut scripts = scripts;
+    for (path, text) in &luau.modules {
+        if RIVET_SCRIPTS.contains(&path.as_str()) {
+            continue;
+        }
+        files.push((format!("luau/{path}.luau"), text.clone()));
+        scripts.push(Script {
+            name: path.clone(),
+            kind: ScriptKind::Module,
+            source: text.clone(),
+        });
+    }
     let mut client_scripts = Vec::new();
     if let Some(client) = &sides.client {
         files.push(("luau/client.luau".into(), client.text.clone()));
@@ -957,6 +970,15 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
                 source: CLIENT_START_SCRIPT.into(),
             },
         ];
+        for (path, text) in &client.modules {
+            if !RIVET_SCRIPTS.contains(&path.as_str()) {
+                client_scripts.push(Script {
+                    name: path.clone(),
+                    kind: ScriptKind::Module,
+                    source: text.clone(),
+                });
+            }
+        }
     }
     let layout = file
         .packages
@@ -1062,7 +1084,13 @@ pub struct Outputs {
     pub warnings: String,
 }
 
-/// A Rivet folder of scripts, and its `Packages`, as instances.
+/// The scripts Rivet's own folders hold, whose names a file's typed module
+/// can't take: `main` and `start` on the server, `client` and `start` on a
+/// client, and `Packages`. A file of one of these names has none.
+pub const RIVET_SCRIPTS: [&str; 4] = ["main", "start", "client", "Packages"];
+
+/// A Rivet folder of scripts, and its `Packages`, as instances. A script
+/// named by a path, `shared/money`, goes in a Folder for each folder.
 pub fn folder(
     dom: &mut Dom,
     scripts: &[Script],
@@ -1071,13 +1099,22 @@ pub fn folder(
 ) -> usize {
     let f = dom.add(Instance::new("Folder", "Rivet"), parent);
     for s in scripts {
-        let mut inst = Instance::new(s.kind.class(), &s.name);
+        let mut at = f;
+        let mut parts: Vec<&str> = s.name.split('/').collect();
+        let name = parts.pop().unwrap_or(&s.name);
+        for p in parts {
+            at = match dom.child(Some(at), p) {
+                Some(c) => c,
+                None => dom.add(Instance::new("Folder", p), Some(at)),
+            };
+        }
+        let mut inst = Instance::new(s.kind.class(), name);
         if s.kind == ScriptKind::Server {
             // Enum.RunContext.Legacy.
             inst.set("RunContext", Value::Enum(0));
         }
         inst.set("Source", Value::String(s.source.as_bytes().to_vec()));
-        dom.add(inst, Some(f));
+        dom.add(inst, Some(at));
     }
     if let Some(p) = packages {
         item(dom, p, f);

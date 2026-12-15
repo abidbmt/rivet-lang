@@ -3035,4 +3035,31 @@ end
 
 build_market()
 rivet_saved_start({Hoard})
-return nil
+
+return {
+	["rules"] = {
+		held = held,
+		can_make = can_make,
+		least_dug = least_dug,
+		wanted = wanted,
+		Gem = {
+			Ruby = 0,
+			Sapphire = 1,
+			Emerald = 2,
+			all = Gem_all,
+			name = Gem_name,
+		},
+	},
+	["hoard"] = {
+		add = add,
+		make_necklace = make_necklace,
+	},
+	["look"] = {
+		gem_colour = gem_colour,
+	},
+	["market"] = {
+		vein_at = vein_at,
+		build_market = build_market,
+		put = put,
+	},
+}
