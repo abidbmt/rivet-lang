@@ -951,7 +951,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     .collect(),
                 None => Vec::new(),
             };
-        let Some(plan) =
+        let Some(mut plan) =
             rivet::plan_tests(&f, level, coverage).map_err(|d| rivet::diag::render_all(&d, &f))?
         else {
             if stories.is_empty() {
@@ -964,6 +964,11 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             return Ok(stories.iter().all(|o| o.passed));
         };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        // What the game keeps of its place is in the world its tests on
+        // Roblox start in, as in the place it builds.
+        if path.is_dir() {
+            plan.keep(path)?;
+        }
         let (off, lines) = match &plan.off {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),

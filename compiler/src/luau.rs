@@ -48,6 +48,9 @@ pub struct Luau {
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
+    /// What the game keeps of its place (`project::kept`), which a test's
+    /// task puts in its world before the game runs.
+    pub kept: Vec<crate::project::Kept>,
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
@@ -1834,6 +1837,7 @@ fn write_with(
             beside: Vec::new(),
             modules: Vec::new(),
             packages: None,
+            kept: Vec::new(),
             past: Vec::new(),
             stops: Vec::new(),
             regions: w.regions,
@@ -1887,6 +1891,7 @@ fn write_with(
             beside: Vec::new(),
             modules: Vec::new(),
             packages: None,
+            kept: Vec::new(),
             past: Vec::new(),
             stops: w.stops,
             regions: w.regions,
@@ -2035,6 +2040,7 @@ fn write_with(
         beside: Vec::new(),
         modules,
         packages: None,
+        kept: Vec::new(),
         past: Vec::new(),
         stops: Vec::new(),
         regions: w.regions,
