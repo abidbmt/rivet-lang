@@ -346,7 +346,7 @@ impl Analysis {
                         dt.methods.get(name).map(|forms| {
                             let lines: Vec<String> = forms
                                 .iter()
-                                .map(|s| format!("{}:{name}{}", dt.name, sig_text(s)))
+                                .map(|s| format!("{}.{name}{}", dt.name, sig_text(s)))
                                 .collect();
                             (Kind::Method, lines.join("\n"))
                         })
@@ -1356,7 +1356,7 @@ pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
             ),
         ),
         Member::Method(sig) | Member::Callback(sig) => {
-            (Kind::Method, format!("{owner}:{name}{}", sig_text(sig)))
+            (Kind::Method, format!("{owner}.{name}{}", sig_text(sig)))
         }
         Member::Event(ps) => (
             Kind::Event,

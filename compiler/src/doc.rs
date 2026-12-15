@@ -112,9 +112,7 @@ pub fn doc(a: &Analysis, name: Option<&str>) -> Result<String, String> {
     match name {
         None => Ok(list(a)),
         Some(name) => one(a, name).ok_or_else(|| {
-            format!(
-                "no `{name}` in the game, in Roblox's API or among Rivet's lists, maps and sets"
-            )
+            format!("no `{name}` in the game, among Rivet's own names or in Roblox's API")
         }),
     }
 }
@@ -173,8 +171,120 @@ fn list(a: &Analysis) -> String {
 /// One name, whole: the game's, then Roblox's, then Rivet's own.
 fn one(a: &Analysis, name: &str) -> Option<String> {
     own(a, name)
+        .or_else(|| rivets(name))
         .or_else(|| roblox(a, name))
         .or_else(|| builtin(name))
+}
+
+/// Rivet's own functions, which every file has: name, form, what it does.
+const FUNCTIONS: &[(&str, &str, &str)] = &[
+    (
+        "print",
+        "print(value: int | number | string | bool)",
+        "Writes the value to the output.",
+    ),
+    (
+        "warn",
+        "warn(value: int | number | string | bool)",
+        "Writes the value to the output as a warning, in yellow in Studio.",
+    ),
+    (
+        "error",
+        "error(message: string)",
+        "Stops here, with the message and the Rivet line, as a game stops on a mistake.",
+    ),
+    (
+        "expect",
+        "expect(ok: bool)",
+        "In a `test`: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.",
+    ),
+    (
+        "time",
+        "time() -> number",
+        "The seconds since the game started: the game's clock.",
+    ),
+    (
+        "int.parse",
+        "int.parse(text: string) -> int?",
+        "The whole number the text writes, or nil.",
+    ),
+    (
+        "number.parse",
+        "number.parse(text: string) -> number?",
+        "The number the text writes, or nil.",
+    ),
+];
+
+/// One of Rivet's own functions, or a name every file has: `game`,
+/// `workspace` and `script`.
+fn rivets(name: &str) -> Option<String> {
+    if let Some((_, form, what)) = FUNCTIONS.iter().find(|(n, _, _)| *n == name) {
+        return Some(format!("{form}\n\n    {what}\n"));
+    }
+    match crate::roblox::api().globals.get(name) {
+        Some(crate::roblox::Global::Value(t)) if name != "Enum" => {
+            Some(format!("{name}: {}\n", crate::editor::analysis::api_ty(t)))
+        }
+        _ => None,
+    }
+}
+
+/// docs/reference/builtins.md: every name a game has without making it, as
+/// the compiler checks it. `cargo test` holds the page to it.
+pub fn reference(a: &Analysis) -> String {
+    let api = crate::roblox::api();
+    let block = |text: String| format!("```text\n{}```\n\n", text);
+    let mut out = String::from(
+        "# Built-in names\n\n\
+         Every name a game has without making it, as Rivet checks it: Rivet's own functions, \
+         lists, maps and sets, the Luau libraries and Roblox's data types. \
+         The compiler writes this page, so it is what Rivet knows today. \
+         `rivet doc <name>` shows any one of them, and the editor shows the same when you hover a name.\n\n\
+         Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` \
+         or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.\n\n",
+    );
+    out.push_str(&format!(
+        "Rivet knows {} classes, {} enums, {} data types and {} libraries, from {}.\n\n",
+        api.classes.len(),
+        api.enums.len(),
+        api.datatypes.len(),
+        api.libraries.len(),
+        api.source.split(':').next().unwrap_or("")
+    ));
+    out.push_str("## Rivet's functions\n\n");
+    for (name, _, _) in FUNCTIONS {
+        out.push_str(&format!("### `{name}`\n\n"));
+        out.push_str(&block(rivets(name).unwrap()));
+    }
+    out.push_str("## Names every file has\n\n");
+    let mut globals: Vec<&String> = api
+        .globals
+        .iter()
+        .filter(|(n, g)| matches!(g, crate::roblox::Global::Value(_)) && rivets(n).is_some())
+        .map(|(n, _)| n)
+        .collect();
+    globals.sort();
+    out.push_str(&block(globals.iter().map(|n| rivets(n).unwrap()).collect()));
+    out.push_str("## Lists, maps and sets\n\n");
+    for kind in ["list", "map", "set"] {
+        out.push_str(&format!("### `{kind}`\n\n"));
+        out.push_str(&block(builtin(kind).unwrap()));
+    }
+    out.push_str("## Libraries\n\n");
+    let mut libraries: Vec<&str> = api.libraries.iter().map(|l| l.name.as_str()).collect();
+    libraries.sort();
+    for l in libraries {
+        out.push_str(&format!("### `{l}`\n\n"));
+        out.push_str(&block(roblox(a, l).unwrap()));
+    }
+    out.push_str("## Data types\n\n");
+    let mut types: Vec<&str> = api.datatypes.iter().map(|d| d.name.as_str()).collect();
+    types.sort();
+    for d in types {
+        out.push_str(&format!("### `{d}`\n\n"));
+        out.push_str(&block(roblox(a, d).unwrap()));
+    }
+    out.trim_end().to_string() + "\n"
 }
 
 fn own(a: &Analysis, name: &str) -> Option<String> {
@@ -191,7 +301,7 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
         if let Some(d) = a.doc(sym) {
             out.push('\n');
             for l in d.lines() {
-                out.push_str(&format!("    {l}").trim_end().to_string());
+                out.push_str(format!("    {l}").trim_end());
                 out.push('\n');
             }
         }
@@ -219,11 +329,10 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
             })
             .map(|(i, _)| {
                 let d = a.describe(&Meaning::Own(Sym::Fn(i as u32)));
-                let line = match a.doc(Sym::Fn(i as u32)) {
+                match a.doc(Sym::Fn(i as u32)) {
                     Some(doc) => format!("    {d}\n        {}\n", summary(&doc)),
                     None => format!("    {d}\n"),
-                };
-                line
+                }
             })
             .collect();
         if !methods.is_empty() {
@@ -321,9 +430,16 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                     sup = api.classes[s].superclass;
                 }
                 if !more.is_empty() {
+                    let named: Vec<String> = more
+                        .iter()
+                        .map(|m| {
+                            let an = m.starts_with(['A', 'E', 'I', 'O', 'U']);
+                            format!("{} {m}", if an { "an" } else { "a" })
+                        })
+                        .collect();
                     out.push_str(&format!(
-                        "and what it has as a {}: `rivet doc {}`\n",
-                        more.join(", a "),
+                        "and what it has as {}: `rivet doc {}`\n",
+                        named.join(", "),
                         more[0]
                     ));
                 }
@@ -369,7 +485,7 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
             Some(
                 forms
                     .iter()
-                    .map(|s| format!("{}:{m}{}\n", dt.name, crate::editor::analysis::sig_text(s)))
+                    .map(|s| format!("{}.{m}{}\n", dt.name, crate::editor::analysis::sig_text(s)))
                     .collect(),
             )
         }
@@ -391,7 +507,7 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                             items.push((
                                 m.clone(),
                                 Kind::Method,
-                                format!("{}:{m}{}", dt.name, crate::editor::analysis::sig_text(s)),
+                                format!("{}.{m}{}", dt.name, crate::editor::analysis::sig_text(s)),
                             ));
                         }
                     }
@@ -411,7 +527,8 @@ fn builtin(name: &str) -> Option<String> {
         Some((k, m)) => (k, Some(m)),
         None => (name, None),
     };
-    let (look, all): (fn(&str) -> Option<&'static str>, &[&str]) = match kind {
+    type Look = fn(&str) -> Option<&'static str>;
+    let (look, all): (Look, &[&str]) = match kind {
         "list" => (
             list_method,
             &[

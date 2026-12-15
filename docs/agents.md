@@ -25,7 +25,7 @@ A game is done when `rivet check` and `rivet test` both pass. A warning is not a
 | `rivet run <file.rivet>` | run a file that needs no Roblox and see what it prints |
 | `rivet luau <file.rivet>` | see the Luau Rivet writes |
 
-Before using a Roblox class, property, method or event you are not sure of, run `rivet doc <folder> <Class.Member>`: it gives the type Rivet checks against, which says what may be `nil` and which calls wait.
+[Built-in names](reference/builtins.md) lists every name a game has without making it: Rivet's functions, lists, maps and sets, the libraries and Roblox's data types. Before using a Roblox class, property, method or event you are not sure of, run `rivet doc <folder> <Class.Member>`: it gives the type Rivet checks against, which says what may be `nil` and which calls wait.
 
 ```rivet,new
 -- What a player keeps between visits.
@@ -36,7 +36,7 @@ saved struct Purse {
 
 ```text
 $ rivet doc my-game Humanoid.MoveTo
-Humanoid:MoveTo(location: Vector3, part?: Instance)
+Humanoid.MoveTo(location: Vector3, part?: Instance)
 ```
 
 ## What is not Luau

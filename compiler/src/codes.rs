@@ -65,6 +65,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "syntax",
         &[
+            "rivet fmt would change what this file means*",
+            "a `\"\"\"` string starts on the next line",
+            "* binds looser than what comes before it*",
             "expected *, found *",
             "this `*` is never closed",
             "`*` is not part of Rivet",
@@ -83,6 +86,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "order",
         &[
+            "* is in *, which runs after this file*",
             "`*` is made further down*",
             "`*` is declared further down*",
             "`*` is set when * runs, which is after this file",
@@ -131,6 +135,11 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "side",
         &[
+            "* lives on *, and this runs on *",
+            "* runs on *, and this runs on *",
+            "* is heard on *, and this runs on *",
+            "* is saved on the server, and this runs on *",
+            "* is a * remote, which * calls; this runs on *",
             "* lives on the server, and this runs on the client",
             "* lives on the client, and this runs on the server",
             "*s live on *, and this runs on *",
@@ -161,6 +170,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "leaderboard",
         &[
+            "write `*`'s type as *, so the leaderboard knows*",
             "`@leaderboard*",
             "the leaderboard *",
             "a method on the leaderboard*",
@@ -178,6 +188,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "remote",
         &[
+            "`@*` goes before a `* remote fn`",
             "a client sends *",
             "a client remote *",
             "a remote *",
@@ -193,6 +204,12 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "input",
         &[
+            "`.*` is not a key, a button, a trigger or a stick",
+            "`touch:` is *",
+            "* has no action `*`",
+            "`.*` is pressed, not tilted*",
+            "`looped:` is `true` or `false`",
+            "`*:` is a number written out, from * to *",
             "* has no gamepad button*",
             "* has no key on a keyboard*",
             "* doesn't say what a player on a phone uses",
@@ -213,6 +230,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "asset",
         &[
+            "* doesn't say which * it is",
+            "an asset's id goes in `@id`*",
+            "* has no animations to give a character",
+            "* is a name an asset struct has already*",
             "an asset *",
             "an animation has no *",
             "a sound has no *",
@@ -239,6 +260,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "entity",
         &[
+            "after the Instance, `*.add` takes fields by name*",
             "a `*` is an entity*",
             "* is an entity struct*",
             "an entity struct *",
@@ -264,6 +286,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "lifetime",
         &[
+            "`Lifetime` takes *",
+            "an Instance's children go with it: they take no `until`",
             "`until` *",
             "a `defer` *",
             "`defer` *",
@@ -275,6 +299,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "screen",
         &[
+            "* follows *, so it is worked out again*",
             "this block is made again each time*",
             "* follows `*`, so it is worked out again*",
         ],
@@ -282,6 +307,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "test",
         &[
+            "* plays a test player, in a `test`",
             "`expect` *",
             "a `test` *",
             "the game already has a test named*",
@@ -294,6 +320,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "result",
         &[
+            "a Result's arms are *",
+            "this `Ok` holds no value*",
             "this gives back a Result, and nothing looks at it*",
             "a Result can't hold a Result*",
             "this fails with *, and this function's errors are *",
@@ -314,6 +342,17 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "flow",
         &[
+            "* needs a loop around it",
+            "* needs a body",
+            "* would hold nothing: this gives no value",
+            "* would never get a value",
+            "* gives its block no values",
+            "a `client` block *",
+            "* goes at the top level of the file",
+            "a range, `a..b`, goes after `for x in`",
+            "this function gives no value back",
+            "this gives no value*",
+            "a list holds values, and this gives none",
             "an `if` that gives a value needs an `else`",
             "`break` *",
             "`continue` *",
@@ -342,6 +381,12 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "files",
         &[
+            "* is a Luau package, used whole",
+            "* is a package of this game, not used here",
+            "* is declared another way in another file",
+            "a file can't use itself",
+            "no file `*` here",
+            "a value a Luau module's function takes has no default here",
             "`use` *",
             "say what the game uses of `*`",
             "* is not `pub` in *",
@@ -360,6 +405,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "twice",
         &[
+            "* is the remote that sends `*`*",
+            "* is set twice",
+            "a field takes one `@*`",
             "* is already a field of *",
             "* is already a method of *",
             "* is already a name in this struct*",
@@ -396,6 +444,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "numbers",
         &[
+            "* holds *, and this change gives *",
+            "this holds *, and this change gives *",
             "* is an int, and this change makes it a number",
             "expected int, and this is number",
             "an int `*` by 0 has no answer",
@@ -405,6 +455,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "read-only",
         &[
+            "* cannot be changed",
+            "this cannot be changed",
             "* is a `let`, which never changes",
             "* can be read but not set",
         ],
@@ -412,6 +464,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "needs-type",
         &[
+            "`.*` needs to know its enum here*",
+            "* needs a type here*",
+            "* needs a type to hold nil*",
+            "a Result names what it holds and what goes wrong*",
             "an empty * needs its type*",
             "* needs a type: *",
             "* needs its type",
@@ -424,6 +480,16 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "values",
         &[
+            "* takes one `*`",
+            "* needs *, which * no default",
+            "* holds no values",
+            "* holds one value",
+            "* takes its fields by name",
+            "* takes its value without a name",
+            "* takes its values in order, without names",
+            "name the field: *",
+            "name the property: *",
+            "`*` needs *",
             "* takes * value*, and is given *",
             "this takes * value*, and is given *",
             "* holds * value*, and this names *",
@@ -448,6 +514,21 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "no-member",
         &[
+            "* is a remote: call it",
+            "`Enum.*` is an enum; name one of its items",
+            "* is a function: call it",
+            "* holds functions and values; use one*",
+            "* is a built-in function: call it",
+            "* is a class; make one with *",
+            "* is a struct; make one with *",
+            "* is an enum; name one of its cases*",
+            "* is not a method",
+            "* is not a property",
+            "* has no value `*`",
+            "an enum item cannot be called",
+            "a case is written *",
+            "a saved struct has `*`*",
+            "* cannot be made this way",
             "* has no field `*`*",
             "* has no method `*`",
             "* has no function `*`",
