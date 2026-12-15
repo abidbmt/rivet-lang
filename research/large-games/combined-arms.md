@@ -36,7 +36,7 @@ Most of what the community writes is in forums, not post-mortems. Where a source
 
 **8. Server-side raycasts miss what the shooter hit.** Server-only raycasting is the secure way, but "hits show on the client and miss on the server" with latency; the fix is rewinding players to when the shot was fired, and "the server can't get an accurate ping" ([DevForum](https://devforum.roblox.com/t/168495), [DevForum](https://devforum.roblox.com/t/4023578)). A remote for every bullet strains the server ([DevForum](https://devforum.roblox.com/t/820131)).
 - *Holds on Roblox:* yes.
-- *Rivet:* a shot carries a `Moment` the client read, which every side shares, so the server rewinds to the shooter's moment without guessing ping. A **new pain**: judging a hit where the shooter saw it is written by hand. Salient writes the history and the rewind by hand (`rewind.rivet`).
+- *Rivet:* a shot carries a `Moment` the client read, which every side shares, so the server rewinds to the shooter's moment without guessing ping. A **new pain**: judging a hit where the shooter saw it is written by hand. Salient writes the history and the rewind by hand (`near.rivet`, `guns.rivet`).
 
 **9. Work over cores costs more than it saves when data crosses.** "SharedTables are slower than normal Luau tables", about 10x, a third of it synchronisation ([Parallel Luau v2, Roblox, 2023](https://devforum.roblox.com/t/2399970)); message passing was chosen on purpose.
 - *Holds on Roblox:* yes.
@@ -74,10 +74,32 @@ Most of what the community writes is in forums, not post-mortems. Where a source
 
 ## What joins the pain list
 
-Two new pains, which plan.md's list gains when Salient's first stage merges:
+Two new pains, 68 and 69 in plan.md's list since Salient's first stage:
 
-- **What each player is sent is picked by hand.** A game's own state goes to every player, or the game picks per player and packs by hand, so bytes grow with players times things.
-- **A hit is judged where the shooter saw it only by hand.** The server keeps where everyone was and rewinds to the shot, with history kept and trimmed by hand.
+- **68. What each player is sent is picked by hand.** A game's own state goes to every player, or the game picks per player and packs by hand, so bytes grow with players times things.
+- **69. A hit is judged where the shooter saw it only by hand.** The server keeps where everyone was and rewinds to the shot, with history kept and trimmed by hand.
+
+## What Salient's first stage met in Rivet
+
+Written as Salient was, each with the line that worked around it. None blocked it; each is for the next condensing pass to weigh.
+
+- A line that starts with `.Same` continues the line before it, so a case alone at a line's start is written `Change.Same`.
+- No tuple assignment: `(a, b) = f()` is `let (x, y) = f()` and two assignments.
+- An enum whose cases hold values can't be compared with `==`: `Outcome` has `winner()` for it.
+- `CFrame.PointToObjectSpace` comes back `any`; `frame.Inverse() * v` is typed.
+- A field's default can't read another file's `let`, nor a color constant: written as the number or the `Color3`.
+- `?? { block }` is not allowed: a helper that gives `string?` and `?? return "..."`.
+- `return tell(...)` is an error, since `tell` gives nothing: `tell(...)` then `return`.
+- `use` is a keyword, so a field can't be named it (`work`).
+- A `synced var` can't start from a function's value: it starts empty and `start_match` fills it.
+- `nil` in a pattern is planned, not built: `if let`.
+- A file's top-level `on` handlers count as its start-time code for the order of files, so every handler went to main.rivet as a `pub fn` it calls.
+- `int += Supply` says "can't be divided", which names the wrong thing: the field became `Supply`.
+- `RaycastParams(...)` with properties isn't taken: `RaycastParams.new()` and each field set.
+- The stand-in server has no `CFrame.Lerp`, `Vector3.Lerp`, nor a ray at a `WedgePart`: `math.lerp` per axis, and slopes as tilted parts.
+- An `input struct` can't send only in a state: the truck's wheel is a client input struct and a `steer` remote.
+- A `client struct` isn't a form: a plain struct, used only by client code.
+- A remote called from a function of a test file is read as a client's call, without the player: the test's own lines call it.
 
 ## What goes to the platform watch
 

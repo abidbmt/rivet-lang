@@ -216,6 +216,11 @@ Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most
 66. Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds.
 67. Roblox changes under a live game, and nothing runs a game's tests on the new Roblox first.
 
+**Many players in one server** (found by the combined-arms study, `research/large-games/combined-arms.md`)
+
+68. What each player is sent is picked by hand: a grid of who is near, kept up to date, and each send filtered by it, or every player is sent everything.
+69. A hit is judged where the shooter saw it only by hand: each body's recent places kept, the shooter's moment sent, and the body put back where it was.
+
 ## Using the collected projects
 
 The old project collected about 550 open-source Roblox repositories, from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each. They carry over. They can be used six ways:
