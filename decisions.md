@@ -3330,3 +3330,51 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            ```text  $ rivet test my-game  -- run, and must print exactly this
   why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
   undo:    easy: docs/ but style.md, compiler/tests/docs.rs
+
+2026-12-15  Doc comments are the `--` lines right above a declaration; the editor and `rivet doc` show them
+  before:  -- What a player keeps between visits.
+           saved struct Purse {
+               coins: int = 0    -- spent in the shop
+           }
+
+           -- hover on `Purse`: the declaration alone; no command lists a game's names
+  after:   -- the same code; hover on `Purse` shows the declaration, then
+           What a player keeps between visits.
+
+           $ rivet doc my-game
+           main.rivet
+               saved struct Purse
+                   What a player keeps between visits.
+
+           $ rivet doc my-game Part.Touched
+           BasePart.Touched: an event giving (otherPart: BasePart)
+  why:     plan step 17: hover showed a type and never a comment, and there was no `rivet doc`. Go's rule, the comment right above with no mark of its own, makes every note already written above a function its doc; `---` or `///` would make writers learn a second comment and leave the notes already in the games out. A field's note is usually at the end of its line, so that counts when nothing is above. `rivet doc` with a name looks up the game's names, Rivet's own, then Roblox's API as Rivet types it, so a coding agent can ask before it guesses.
+  undo:    easy: compiler/src/doc.rs
+
+2026-12-15  Every error has a code, and `rivet explain <code>` prints its part of docs/errors.md
+  before:  main.rivet:2:5: error: `break` needs a loop around it
+  after:   main.rivet:2:5: error[flow]: `break` needs a loop around it
+
+           $ rivet explain flow
+           ## `flow`: `if`, loops, `break` and `return`
+
+               fn pay(coins: int) {
+                   break
+               }
+           ...
+  why:     plan step 17. A code is a word, not a number (`E0308`), so it reads without the page: 36 codes, each a kind of mistake, and a page each with code that gives it, which `cargo test` compiles. The code comes from the message's words (compiler/src/codes.rs), so the checker's hundreds of messages need no change; compiler/tests/explain.rs fails on any message in the compiler's code, or error in the cases, that no code fits, and on any code without a page that shows it. Warnings have no code: they never stop anything, and each names its fix.
+  undo:    easy: compiler/src/codes.rs, the `[code]` in diag.rs
+
+2026-12-15  Hover and `rivet doc` write a method as Rivet calls it, `Vector3.Dot(other)`, not `Vector3:Dot(other)`
+  before:  Humanoid:MoveTo(location: Vector3, part?: Instance)
+  after:   Humanoid.MoveTo(location: Vector3, part?: Instance)
+  why:     Rivet calls every method with `.`, so `:` taught a form Rivet doesn't have, and an agent copied it.
+  undo:    easy: two format strings in compiler/src/editor/analysis.rs, two in doc.rs
+
+2026-12-15  docs/reference/builtins.md, every built-in name, written by the compiler
+  before:  -- Rivet's functions, libraries and data types: found by hover, one at a time
+  after:   docs/reference/builtins.md: Rivet's functions (print, warn, error, expect, time, int.parse,
+           number.parse), game, workspace and script, lists, maps and sets, the 11 libraries and 45 data
+           types, as `rivet doc` shows each; `cargo test` fails when the page and the compiler differ
+  why:     plan step 17 asks for a page of every built-in and Roblox API from the compiler. Roblox's 970 classes and 670 enums would make a page nobody reads and the site slow, so they stay with `rivet doc` and hover; the names a game uses without making them fit one page.
+  undo:    easy: `reference` in compiler/src/doc.rs, docs/reference/builtins.md

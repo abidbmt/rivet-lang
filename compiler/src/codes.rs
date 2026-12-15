@@ -50,7 +50,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("input", "input structs and their keys"),
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
-    ("test", "tests"),
+    ("test", "tests and benches"),
     ("files", "files, `use`, `pub` and packages"),
     ("twice", "a name or key given twice"),
     ("roblox", "Roblox's API used as Roblox says not to"),
@@ -307,6 +307,13 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "test",
         &[
+            "a `measure` block *",
+            "a bench *",
+            "the game already has a * named*",
+            "a `*` goes at the top level of a file",
+            "a `*` is given no values",
+            "a `*` needs a name that says *",
+            "a `*` takes its name, written out",
             "* plays a test player, in a `test`",
             "`expect` *",
             "a `test` *",

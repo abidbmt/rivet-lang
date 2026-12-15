@@ -1,28 +1,28 @@
-bench-errors.rivet:1:1: error: a `measure` block goes in a `bench`
+bench-errors.rivet:1:1: error[test]: a `measure` block goes in a `bench`
   1 | measure {
     | ^^^^^^^^^
    help: `bench("a step of 1,000 enemies") { ... measure { step() } }`
-bench-errors.rivet:5:1: error: a `bench` takes its name, written out
+bench-errors.rivet:5:1: error[test]: a `bench` takes its name, written out
   5 | bench(name) {
     | ^^^^^^^^^^^^^
    help: `bench("a step of 1,000 enemies") { ... }`
-bench-errors.rivet:14:5: error: a bench has one `measure` block
+bench-errors.rivet:14:5: error[test]: a bench has one `measure` block
   14 |     measure {
      |     ^^^^^^^^^
     help: put both in one `measure`, or write a second `bench`
-bench-errors.rivet:23:1: error: the game already has a test named "same"
+bench-errors.rivet:23:1: error[test]: the game already has a test named "same"
   23 | bench("same") {
      | ^^^^^^^^^^^^^^^
-bench-errors.rivet:27:1: error: a `bench` needs a name that says what it times
+bench-errors.rivet:27:1: error[test]: a `bench` needs a name that says what it times
   27 | bench("") {
      | ^^^^^^^^^^^
-bench-errors.rivet:32:9: error: a `measure` block goes among the bench's own lines
+bench-errors.rivet:32:9: error[test]: a `measure` block goes among the bench's own lines
   32 |         measure {
      |         ^^^^^^^^^
     help: put the `if` or loop inside the `measure` block
-bench-errors.rivet:39:5: error: a `bench` goes at the top level of a file
+bench-errors.rivet:39:5: error[test]: a `bench` goes at the top level of a file
   39 |     bench("inside") {
      |     ^^^^^^^^^^^^^^^^^
-bench-errors.rivet:46:9: error: `break` needs a loop around it
+bench-errors.rivet:46:9: error[flow]: `break` needs a loop around it
   46 |         break
      |         ^^^^^

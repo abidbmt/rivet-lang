@@ -34,7 +34,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`input`](#input-input-structs-and-their-keys) | input structs and their keys |
 | [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
-| [`test`](#test-tests) | tests |
+| [`test`](#test-tests-and-benches) | tests and benches |
 | [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
 | [`twice`](#twice-a-name-or-key-given-twice) | a name or key given twice |
 | [`roblox`](#roblox-robloxs-api-used-as-roblox-says-not-to) | Roblox's API used as Roblox says not to |
@@ -823,7 +823,7 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
-## `test`: tests
+## `test`: tests and benches
 
 ```rivet,fails
 expect(1 + 1 == 2)
@@ -836,7 +836,7 @@ main.rivet:1:1: error[test]: `expect` goes in a `test`
    help: to stop the game when something is wrong, use `error("...")`
 ```
 
-`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)).
+`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
 
 ## `files`: files, `use`, `pub` and packages
 
