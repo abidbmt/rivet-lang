@@ -1,0 +1,10 @@
+# Reference
+
+Exact statements of what each part of Rivet does, to look up rather than read through.
+
+- **[Every form](../../language.md)**: language.md, every form of Rivet as short code, built and planned. It is the language's own sheet: a change to how Rivet looks changes it in the same pull request.
+- **[Every command](commands.md)**: what `rivet` does, command by command, with its flags.
+- **[A game's files](project.md)**: the folder a game is, `rivet.toml`, `rivet.lock`, `packages/` and what a build writes.
+- **[The grammar](../../compiler/grammar/rivet.y)**: how Rivet is read, as a formal grammar with no ambiguity.
+- **[Every choice](../../decisions.md)**: why each form is the way it is, with the code before and after.
+- **[Errors explained](../errors.md)**: the common compile errors, warnings and stops, what each means, and how to fix it.
