@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 388 15 389 16 390 17 391 18 394 0", {"wire-fields.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 388 15 389 16 391 17 392 18 395 0", {"wire-fields.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -387,8 +387,9 @@ end
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire-fields.rivet:15", function(player)
 	local mob = rivet_add_Mob(0)
-	Mob_turn[rivet_slot(Mob, mob)] = 90000
-	remote_seen:FireClient(player, rivet_pack.seen({{turn = Mob_turn[rivet_slot(Mob, mob)] % 256}}))
+	local mob_slot = mob % 16777216
+	Mob_turn[mob_slot] = 90000
+	remote_seen:FireClient(player, rivet_pack.seen({{turn = Mob_turn[mob_slot] % 256}}))
 end, true))
 
 return nil
