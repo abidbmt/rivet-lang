@@ -1,4 +1,5 @@
 use mines.{start_mine}
+use upgraders.{start_upgrader}
 use world.{Island, Item}
 
 spawn {
@@ -7,7 +8,10 @@ spawn {
     for tycoon in island.Tycoons.GetChildren() {
         on tycoon.ChildAdded |child| {
             let item = child as? Item ?? return
-            start_mine(item)
+
+            if not start_mine(item) {
+                start_upgrader(item)
+            }
         }
     }
 }

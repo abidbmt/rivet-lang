@@ -24,6 +24,7 @@ type Storage = ServerStorage {
     Currency: BindableEvent
     AwardBadge: BindableFunction
     AwardItem: BindableFunction
+    NightTime: BoolValue
 }
 
 pub let storage = (ServerStorage as? Storage)!

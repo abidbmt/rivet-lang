@@ -15879,9 +15879,9 @@ impl<'a> Checker<'a> {
             ExprKind::Bool(_) => matches!(ty, A::Bool),
             ExprKind::List(_) => matches!(ty, A::List(_)),
             ExprKind::Map(_) => matches!(ty, A::Map(..)),
-            ExprKind::Name(n) => match self.lookup(n) {
-                Some(Binding::Local(l)) => {
-                    let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
+            ExprKind::Name(_) | ExprKind::Field(..) => match self.known_ty(value) {
+                Some(have) => {
+                    let have = self.p.types.strip_optional(have);
                     match ty {
                         A::String => have == STRING,
                         A::Number | A::Int => have == NUMBER || have == INT,
@@ -15902,6 +15902,32 @@ impl<'a> Checker<'a> {
                 _ => true,
             },
             _ => true,
+        }
+    }
+
+    /// The type a value has before it is checked, where it is a local or a
+    /// field of one holding a struct: `up.back` in `BrickColor.new(up.back)`.
+    fn known_ty(&self, value: ExprId) -> Option<TypeId> {
+        match &self.tree.expr(value).kind {
+            ExprKind::Name(n) => match self.lookup(n) {
+                Some(Binding::Local(l)) => Some(self.p.locals[l as usize].ty),
+                _ => None,
+            },
+            ExprKind::Field(obj, name) => {
+                let have = self.p.types.strip_optional(self.known_ty(*obj)?);
+                let Ty::Struct(st, args) = self.p.types.get(have) else {
+                    return None;
+                };
+                if !args.is_empty() {
+                    return None;
+                }
+                self.p.structs[*st as usize]
+                    .fields
+                    .iter()
+                    .find(|(f, _, _)| *f == name.text)
+                    .map(|(_, t, _)| *t)
+            }
+            _ => None,
         }
     }
 
