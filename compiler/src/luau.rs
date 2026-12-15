@@ -5374,6 +5374,86 @@ impl Writer<'_> {
         }
     }
 
+    /// A handle named by a loop over a list or map, or by a `let`, whose
+    /// fields what follows reads or sets more than once, or in a loop, or
+    /// which it passes on, where nothing since can have removed one: its
+    /// slot is found once as it is named, `nil` if the thing was removed
+    /// already, so the first read on each way through still stops at its
+    /// line (`crate::entities`). One just added, `made`, is there. Whether it
+    /// was; `rows` then holds it until the caller takes it out.
+    fn handle_slot(
+        &mut self,
+        v: LocalId,
+        stmts: &[TStmt],
+        tail: Option<TExprId>,
+        made: bool,
+    ) -> bool {
+        if !self.storage.entity_rows
+            || self.p.locals[v as usize].mutable
+            || self.spilled.contains(&v)
+            || self.rows.contains_key(&v)
+        {
+            return false;
+        }
+        let Ty::Entity(sid) = self.p.types.get(self.p.locals[v as usize].ty) else {
+            return false;
+        };
+        let sid = *sid;
+        if self.p.grouped.contains(&sid) {
+            return false;
+        }
+        if self.analysis.is_none() {
+            self.analysis = Some(crate::effects::Analysis::new(self.p));
+        }
+        let (fresh, first) = crate::entities::fresh_reads_after(
+            self.p,
+            self.analysis.as_ref().unwrap(),
+            v,
+            sid,
+            stmts,
+            tail,
+            made,
+        );
+        // One read that runs once is no faster at a slot found first.
+        if fresh.is_empty()
+            || fresh.len() == 1 && !crate::entities::read_in_loop(self.p, stmts, tail, &fresh)
+        {
+            return false;
+        }
+        self.fresh.extend(fresh);
+        self.unchecked.extend(first);
+        let e = self.p.structs[sid as usize].name.clone();
+        let n = self.names[v as usize].clone();
+        let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::new());
+        self.taken.insert(slot.clone());
+        self.line(&format!("local {slot} = {n} % 16777216"));
+        let checked = if made {
+            slot.clone()
+        } else {
+            self.line(&format!("if {e}[5][{slot}] ~= {n} then"));
+            self.indent += 1;
+            self.line(&format!("{slot} = nil"));
+            self.indent -= 1;
+            self.line("end");
+            format!("{slot} or rivet_slot({e}, {n})")
+        };
+        let cols = self.p.structs[sid as usize]
+            .fields
+            .iter()
+            .map(|(k, _, _)| (k.clone(), self.columns[&(sid, k.clone())].clone()))
+            .collect();
+        self.rows.insert(v, (checked, slot, cols));
+        true
+    }
+
+    /// Where a handle's name ends: its slot is no longer in hand, and its
+    /// Luau name is free again.
+    fn drop_handle(&mut self, v: LocalId) {
+        if let Some((_, slot, _)) = self.rows.remove(&v) {
+            self.taken.remove(&slot);
+        }
+    }
+
     /// `Mote.add(at: p)`: the values worked out in the order written, then
     /// given to the struct's add function in the order of its fields.
     fn entity_add(&mut self, s: StructId, values: &[(u32, TExprId)]) -> Val {
@@ -6244,6 +6324,7 @@ impl Writer<'_> {
         let n = b.stmts.len();
         self.tested.push(HashSet::new());
         let mut skip = 0;
+        let mut handles = Vec::new();
         for (i, s) in b.stmts.iter().enumerate() {
             if top {
                 self.tick_loops(i);
@@ -6266,6 +6347,26 @@ impl Writer<'_> {
             }
             self.stmt(s, last);
             self.kid_reads.clear();
+            // A handle named once, at the top level, is read once: its slot
+            // found there would gain nothing.
+            if let TStmt::Let { local, value, .. } = s
+                && self
+                    .frames
+                    .iter()
+                    .any(|f| matches!(f, Frame::Function | Frame::Loop))
+                && !self
+                    .fuse
+                    .as_ref()
+                    .is_some_and(|z| z.aliases.contains_key(local))
+                && self.handle_slot(
+                    *local,
+                    &b.stmts[i + 1..],
+                    b.tail,
+                    matches!(self.p.expr(*value).kind, TExprKind::EntityAdd(..)),
+                )
+            {
+                handles.push(*local);
+            }
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
             self.tested.last_mut().unwrap().extend(places);
@@ -6329,6 +6430,9 @@ impl Writer<'_> {
             }
         }
         self.tested.pop();
+        for l in handles {
+            self.drop_handle(l);
+        }
         if let Some(dirty) = ends_turn {
             self.tail_end(dirty, jumps);
         }
@@ -6710,9 +6814,13 @@ impl Writer<'_> {
                 let promoted = self.promote(body);
                 self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
+                let slot = var.filter(|&v| self.handle_slot(v, &body.stmts, body.tail, false));
                 self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
                 self.leave_loop();
+                if let Some(v) = slot {
+                    self.drop_handle(v);
+                }
                 self.indent -= 1;
                 self.line("end");
                 self.unpromote(promoted);
@@ -6768,7 +6876,7 @@ impl Writer<'_> {
                     self.covered.remove(c);
                 }
                 for (l, _, _) in slots {
-                    self.rows.remove(&l);
+                    self.drop_handle(l);
                 }
                 self.indent -= 1;
                 self.line("end");

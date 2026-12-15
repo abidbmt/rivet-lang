@@ -216,16 +216,16 @@ step(1)
 step(1)
 print(Spark[2])
 
-local function moved(s, s_slot_)
-	if not s_slot_ then
-		s_slot_ = s % 16777216
+local function moved(s, s_slot)
+	if not s_slot then
+		s_slot = s % 16777216
 
-		if Spark[5][s_slot_] ~= s then
-			s_slot_ = nil
+		if Spark[5][s_slot] ~= s then
+			s_slot = nil
 		end
 	end
 
-	return Spark_at[s_slot_ or rivet_slot(Spark, s)] + Spark_speed[s_slot_]
+	return Spark_at[s_slot or rivet_slot(Spark, s)] + Spark_speed[s_slot]
 end
 
 print(moved(first))
