@@ -23,7 +23,7 @@ The current build's version is at `https://clientsettingscdn.roblox.com/v2/clien
 
 ## What it keeps, and how it types
 
-- Only what a game script may use: no member that needs plugin or Roblox security, nothing deprecated, nothing not scriptable.
+- What a game script may use, and what only a Studio plugin may (PluginSecurity), its line ending in ` plugin`: the compiler reads those only for a plugin (`roblox::plugin_base`). A property a game may read and a plugin may also set ends in ` plugin-set`. No member that needs Roblox's own security, nothing deprecated, nothing not scriptable.
 - A property whose type is a class is optional (`Parent: Instance?`), since any of them can be nil. So is what a method gives back when its type is a class (`GetPlayerFromCharacter(...) -> Player?`), except `GetService` and `Animator.LoadAnimation`, whose docs say they always give one (`NEVER_NIL` in the tool).
 - Event parameters and method parameters are as the dump says, not optional, unless the docs mark them `?`.
 - Where the docs' prose says more than their types, the tool lists the signature Rivet uses, with the sentence it comes from (`OVERRIDES` in the tool, for a library's function, a class's method or a data type's method): `math.random(m: int, n: int) -> int`, `Random.NextInteger(...) -> int`. Two types are there for these alone: `Self`, the class a method is called on (`Clone() -> Self?`, so `part.Clone()` gives a `Part?`), and `event(...)`, an event a method gives with the values it fires (`GetPropertyChangedSignal(property: string) -> event()`, which `on` takes).

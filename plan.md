@@ -22,7 +22,7 @@ So the fix is **less method**, not a better one.
 The whole method. It stays short and plain. A new rule has to earn its place, and clear wording matters more than a word count.
 
 1. **One goal at a time: the next game you can play.** A game is a few hundred lines of Rivet, built into a place file you open in Studio.
-2. **Claude makes the small choices** and writes each as one entry in `decisions.md`. No branches, pages, pick notes, reviews or look-backs.
+2. **Claude makes the small choices** and writes each as one entry, a file of its own in `decisions/`. No branches, pages, pick notes, reviews or look-backs.
 3. **Two ways only when Claude is truly unsure**, and both fit in an afternoon. The same thread tries both and writes one line on the result.
 4. **One cheat sheet, `language.md`.** Every form of Rivet as short code. Any change to how code looks changes this file. Nothing changes the look of Rivet without showing up here.
 5. **Speed is checked once per game**, not per choice: the 50,000-enemy step against careful hand-written Luau.
@@ -50,7 +50,7 @@ So you can see how Rivet looks and works at any time, without being asked anythi
 
 **When you push back,** Claude changes it. If Claude thinks the choice really was better, it shows why once, with the two versions of the same code side by side. Then it does what you say.
 
-An entry in `decisions.md` looks like this (an example, not a real pick):
+An entry in `decisions/` looks like this (an example, not a real pick):
 
 ```
 2026-12-20  A list counts from 1

@@ -93,6 +93,7 @@ const LUAU_GLOBALS_USED: &[&str] = &[
     "Instance",
     "Enum",
     "workspace",
+    "plugin",
     "typeof",
     "type",
     "vector",

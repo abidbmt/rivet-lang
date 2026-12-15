@@ -29,6 +29,7 @@ pub mod names;
 pub mod optimize;
 pub mod packages;
 pub mod place;
+pub mod plugin;
 pub mod profile;
 pub mod project;
 pub mod proofs;
@@ -164,7 +165,10 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
 /// level gives the same warnings.
 fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let (mut program, diags, names) = check::check_names(&tree, &file.parts, None);
+    let (mut program, mut diags, names) = check::check_names(&tree, &file.parts, None);
+    if file.api().is_some_and(|p| p.plugin) {
+        diags.extend(plugin::mistakes(&tree));
+    }
     if !diags.is_empty() {
         return Err(diags);
     }
