@@ -1914,6 +1914,7 @@ An `Aim`'s press says where the player aims: `on Throwing.throw.Pressed |player,
 A `CFrame` is a head or hand the player moves, for VR: `@track(.Head)`, `.LeftHand` or `.RightHand` names it, and `@reach(4)` how many studs it may be from the head, or the head from the character's root. On a client, `Body.right.GetState()` is where it is in the world: in a headset, where the player holds it (`VRService`'s pose, through the camera and its `HeadScale`); without one, Rivet stands in for it, the head at the camera, the right hand 2.2 studs along the aim (through the mouse, or the middle of the screen), the left low before the camera. On the server, `Body.of(player).right` is where it was last sent, and `on Body.right.StateChanged |player, at|` runs on each change. A client sends the poses the server reads before each press and release of the struct's other actions, so a press finds the hand where it was, and between them at most 20 times a second when one moves, numbered so an older one never replaces a newer. The server drops a pose that isn't a finite `CFrame`, and pulls one past its reach back: the head to its reach of the root, a hand to its reach of the head. Until a player's client sends one it rests by their character. A pose takes no `@keys` or `@limit`. Since a headset's controllers report as a gamepad, `vr: .ButtonR1` in `@keys` binds that button in place of the action's gamepad ones while a headset is worn, and `vr: nil` none.
 
 ```rivet
+-- vr/main.rivet
 input struct Body {
     @track(.Head)
     @reach(3)
