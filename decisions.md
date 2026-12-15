@@ -3144,6 +3144,22 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
   undo:    easy: docs/style.md
 
+2026-12-15  `rivet dev` syncs with Studio through Rivet's own plugin, which connects by itself; Script Sync is gone
+  before:  rivet dev my-game
+           -- writes my-game/build/studio/server and build/studio/client
+           -- then in Studio, in every place: sync ServerScriptService.Rivet with build/studio/server,
+           -- and StarterPlayer.StarterPlayerScripts.Rivet with build/studio/client, by hand
+           -- scripts and folders only: a package's text and models came only with a new `rivet place`
+  after:   rivet setup         -- also puts Rivet.rbxm in Studio's plugins folder (rivet dev does too)
+           rivet dev my-game   -- makes build/place.rbxl the first time
+           -- syncing with Studio on 127.0.0.1:34890: open build/place.rbxl in Studio, and Rivet's plugin syncs it by itself
+
+           -- in Studio's output, with nothing pressed:
+           [Rivet] syncing my-game with rivet dev in C:\Users\me\my-game
+           [Rivet] build 2: 1 script changed (0 ms)
+  why:     pain 33, and the owner on 2026-12-15: Script Sync is "too limited and a hassle to setup and connect to". Every way in was weighed (research/sync.md): Studio's MCP server is a door for AI assistants into every place the owner can open, Open Cloud's Instances API changes the saved place, not the open one, scripts only, and a WebSocket needs "Allow HTTP Requests" in each place by two tools' account. A plugin on HTTP needs nothing per place, as Roblox's own MCP plugin and Argon show; of the 16 sync tools, only rojohub knows by itself which server is this place's, by its PlaceId, which needs a published place and `rojohub add --place` for each project; the rest need a press, a typed port or a picker. Rivet's knows from the place file itself, so `build/place.rbxl`, never published, syncs too: `rivet place` and `rivet dev` mark the Rivet folder with the game's name (`RivetGame`), and the plugin syncs a place only with the `rivet dev` of that game, on ports 34890 to 34894. A place holding another game, or none, gets one line and a Sync button. Each build is the model `rivet place` writes, read by Roblox's own `DeserializeInstancesAsync`, so packages' text and models arrive too; scripts keep their instances, so an open script stays open, and a build is one undo step. The build is the truth: a script changed in Studio is put back and named, in Studio and in `rivet dev`. `rivet dev` sends each build before its tests and looks at files ten times a second: a save reached a waiting plugin in 92 to 223 ms across Kits, Hello and Beacons, and on a real server the plugin's code put Beacons' 110 KB build in, all new, in 7 ms (`python3 tests/roblox/sync.py`, 28 checks). Not tried in Studio itself, which threads can't open. Left: a game's own models as files, which Rivet has no form for yet; Studio's changes back to files; Server Authority's settings, which no plugin can set (the plugin says when a place lacks them).
+  undo:    medium: sync.rs and sync/plugin.luau; dev.rs `send`; project.rs `mark`, and `studio/` back in `build`
+
 2026-12-15  Game 21 is Apiary: bees gather nectar, fill the hive together, and split each jar of honey
   before:  no game had parts that talk to each other but through calls written into each other
   after:   examples/apiary: about 660 lines in eleven files; a meadow of flowers, a hive, quests, a purse,

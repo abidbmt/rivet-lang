@@ -1,6 +1,6 @@
-//! Place files and `rivet dev`: Rivet's own reader and writer of Roblox's
-//! binary format, its LZ4 and Zstandard, the folders Studio syncs, and the
-//! watch loop end to end.
+//! Place files: Rivet's own reader and writer of Roblox's binary format, its
+//! LZ4 and Zstandard, and the build `rivet dev` sends Studio beside the place
+//! `rivet place` makes. `tests/sync.rs` runs `rivet dev` end to end.
 
 use std::path::{Path, PathBuf};
 
@@ -239,54 +239,6 @@ fn a_missing_property_takes_its_default() {
     assert_eq!(back.shared[*s].1, b"");
 }
 
-/// The tree Studio's Script Sync makes of a folder, by its naming rules
-/// (create.roblox.com/docs/scripting/sync, updated 2026-12-11): class, path
-/// and source of each script, and each folder, sorted. A folder holding
-/// `init.luau` is a ModuleScript with children.
-fn synced(folder: &Path) -> Vec<(String, String, Vec<u8>)> {
-    let mut out = Vec::new();
-    synced_into(folder, "", &mut out);
-    out.sort();
-    out
-}
-
-fn synced_into(folder: &Path, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
-    for entry in std::fs::read_dir(folder).unwrap() {
-        let path = entry.unwrap().path();
-        let file = path.file_name().unwrap().to_string_lossy().into_owned();
-        if path.is_dir() {
-            let inside = format!("{at}{file}/");
-            match std::fs::read(path.join("init.luau")) {
-                Ok(source) => out.push(("ModuleScript".into(), format!("{at}{file}"), source)),
-                Err(_) => out.push(("Folder".into(), format!("{at}{file}"), Vec::new())),
-            }
-            synced_into(&path, &inside, out);
-            continue;
-        }
-        if file == "init.luau" && !at.is_empty() {
-            continue;
-        }
-        let (name, class) = if let Some(n) = file.strip_suffix(".legacy.luau") {
-            (n, "Script")
-        } else if let Some(n) = file.strip_suffix(".local.luau") {
-            (n, "LocalScript")
-        } else if let Some(n) = file.strip_suffix(".luau") {
-            assert!(
-                !n.contains('.'),
-                "{file}: Script Sync would read another kind"
-            );
-            (n, "ModuleScript")
-        } else {
-            panic!("{file}: Script Sync leaves it out");
-        };
-        out.push((
-            class.into(),
-            format!("{at}{name}"),
-            std::fs::read(&path).unwrap(),
-        ));
-    }
-}
-
 fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
     let mut out = Vec::new();
     folder_into(dom, i, "", &mut out);
@@ -306,10 +258,12 @@ fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec
     }
 }
 
-/// Every example: the scripts Studio syncs from `build/studio/` are the
-/// scripts `rivet place` puts in the place, class, name and text.
+/// Every example: the build `rivet dev` sends Studio holds the folders
+/// `rivet place` puts in the place, class, name and text, each in the Folder
+/// named for its place in `sync::OWNS`; and the server's folder, in both,
+/// names the game.
 #[test]
-fn studio_folders_hold_what_the_place_holds() {
+fn the_sync_holds_what_the_place_holds() {
     let examples = root().join("examples");
     let mut names: Vec<PathBuf> = std::fs::read_dir(&examples)
         .unwrap()
@@ -329,20 +283,36 @@ fn studio_folders_hold_what_the_place_holds() {
         let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false)
             .unwrap_or_else(|e| panic!("{}: {e}", game.display()));
         let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
+        let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
+        let sync = Dom::read(&rivet::sync::model(&built.layout).unwrap().bytes).unwrap();
         let sss = place.child_of_class(None, "ServerScriptService").unwrap();
         let server = place.child(Some(sss), "Rivet").unwrap();
-        let build = tmp.join("build");
-        assert_eq!(
-            synced(&build.join("studio/server")),
-            folder_of(&place, server)
-        );
+        let sent = sync.child(sync.child(None, "1"), "Rivet").unwrap();
+        assert_eq!(folder_of(&sync, sent), folder_of(&place, server));
+        let named = rivet::project::attributes(&[(
+            rivet::project::GAME_ATTRIBUTE,
+            built.layout.name.as_str(),
+        )]);
+        for (dom, folder) in [(&place, server), (&sync, sent)] {
+            assert_eq!(
+                dom.instances[folder].get("AttributesSerialize"),
+                Some(&Value::String(named.clone()))
+            );
+        }
         let client = place
             .child_of_class(None, "StarterPlayer")
             .and_then(|p| place.child_of_class(Some(p), "StarterPlayerScripts"))
             .and_then(|s| place.child(Some(s), "Rivet"));
-        match client {
-            Some(c) => assert_eq!(synced(&build.join("studio/client")), folder_of(&place, c)),
-            None => assert!(!build.join("studio/client").exists()),
+        let sent_client = sync
+            .child(None, "2")
+            .and_then(|w| sync.child(Some(w), "Rivet"));
+        match (client, sent_client) {
+            (Some(c), Some(s)) => assert_eq!(folder_of(&sync, s), folder_of(&place, c)),
+            (None, None) => {}
+            _ => panic!(
+                "{}: the place and the sync differ on the client",
+                game.display()
+            ),
         }
         // The model is the server's folder alone.
         let model = Dom::read(&std::fs::read(&out.model).unwrap()).unwrap();
@@ -524,98 +494,4 @@ fn copy(from: &Path, to: &Path) {
             std::fs::copy(&path, to.join(name)).unwrap();
         }
     }
-}
-
-/// `rivet dev`, run as the owner runs it: it builds, then a save changes
-/// the one script it should, a mistake leaves Studio's scripts as they were,
-/// and fixing it builds again.
-#[test]
-fn dev_rebuilds_on_save() {
-    use std::io::{BufRead, BufReader};
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
-
-    let top = std::env::temp_dir().join(format!("rivet-dev-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&top);
-    let tmp = top.join("beacons");
-    copy(&root().join("examples/beacons"), &tmp);
-    /// Stops `rivet dev` however the test ends.
-    struct Running(std::process::Child);
-    impl Drop for Running {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-    let mut child = Running(
-        Command::new(env!("CARGO_BIN_EXE_rivet"))
-            .arg("dev")
-            .arg(&tmp)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .unwrap(),
-    );
-    let (send, lines) = std::sync::mpsc::channel::<String>();
-    let stdout = child.0.stdout.take().unwrap();
-    std::thread::spawn(move || {
-        for line in BufReader::new(stdout).lines() {
-            if send.send(line.unwrap()).is_err() {
-                break;
-            }
-        }
-    });
-    let mut seen = String::new();
-    let mut wait_for = |what: &str| {
-        let until = Instant::now() + Duration::from_secs(60);
-        loop {
-            let left = until.saturating_duration_since(Instant::now());
-            match lines.recv_timeout(left) {
-                Ok(line) => {
-                    seen.push_str(&line);
-                    seen.push('\n');
-                    if line.contains(what) {
-                        return line;
-                    }
-                }
-                Err(_) => panic!("no line with `{what}` from rivet dev; it printed:\n{seen}"),
-            }
-        }
-    };
-    let main = tmp.join("build/studio/server/main.luau");
-    let client = tmp.join("build/studio/client/client.luau");
-    wait_for("watching");
-    let before = std::fs::read_to_string(&main).unwrap();
-    let client_time = std::fs::metadata(&client).unwrap().modified().unwrap();
-
-    // A line changes: only the server's script is written again.
-    let arena = tmp.join("arena.rivet");
-    let text = std::fs::read_to_string(&arena).unwrap();
-    assert!(text.contains("let BASE_X = 130"));
-    std::fs::write(
-        &arena,
-        text.replace("let BASE_X = 130", "let BASE_X = 9371"),
-    )
-    .unwrap();
-    let line = wait_for("built");
-    assert!(line.ends_with("studio/server/main.luau changed"), "{line}");
-    let after = std::fs::read_to_string(&main).unwrap();
-    assert_ne!(before, after);
-    assert!(after.contains("9371") && !before.contains("9371"));
-    assert_eq!(
-        std::fs::metadata(&client).unwrap().modified().unwrap(),
-        client_time
-    );
-
-    // A mistake: an error, and Studio's scripts stay as they were.
-    std::fs::write(&arena, format!("{text}\nlet = 3\n")).unwrap();
-    wait_for("not built");
-    assert_eq!(std::fs::read_to_string(&main).unwrap(), after);
-
-    // Put back: built again, as it was at first.
-    std::fs::write(&arena, &text).unwrap();
-    wait_for("built beacons");
-    drop(child);
-    assert_eq!(std::fs::read_to_string(&main).unwrap(), before);
-    let _ = std::fs::remove_dir_all(&top);
 }

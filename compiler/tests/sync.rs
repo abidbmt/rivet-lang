@@ -1,0 +1,323 @@
+//! `rivet dev` run as the owner runs it, with this test as Rivet's Studio
+//! plugin: it asks on HTTP as the plugin asks, and checks each build it gets.
+//! `tests/roblox/sync.py` puts the same builds into a place on real Roblox
+//! with the plugin's own code.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+
+use rivet::json::Json;
+use rivet::place::{Dom, Value};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap();
+        if path.is_dir() {
+            if name != "build" {
+                copy(&path, &to.join(name));
+            }
+        } else {
+            std::fs::copy(&path, to.join(name)).unwrap();
+        }
+    }
+}
+
+/// Stops `rivet dev` however the test ends.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// What `rivet dev` printed, a line at a time.
+struct Output {
+    lines: Receiver<String>,
+    seen: String,
+}
+
+impl Output {
+    /// Waits for a line holding `what`, and gives it.
+    fn wait_for(&mut self, what: &str) -> String {
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.lines.recv_timeout(left) {
+                Ok(line) => {
+                    self.seen.push_str(&line);
+                    self.seen.push('\n');
+                    if line.contains(what) {
+                        return line;
+                    }
+                }
+                Err(_) => panic!(
+                    "no line with `{what}` from rivet dev; it printed:\n{}",
+                    self.seen
+                ),
+            }
+        }
+    }
+}
+
+/// One request, as the plugin's `HttpService:RequestAsync` sends it.
+fn ask(port: u16, method: &str, path: &str, body: &str) -> (u16, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    (status, body.to_string())
+}
+
+fn json(text: &str) -> Json {
+    rivet::json::parse(text).unwrap_or_else(|e| panic!("{e}: {text}"))
+}
+
+fn unbase64(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => break,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    out
+}
+
+/// The source of a script in a build's model, by its path from the top.
+fn source(model: &Dom, path: &[&str]) -> String {
+    let mut at = None;
+    for name in path {
+        at = Some(model.child(at, name).unwrap_or_else(|| panic!("no {name}")));
+    }
+    match model.instances[at.unwrap()].get("Source") {
+        Some(Value::String(s)) => String::from_utf8(s.clone()).unwrap(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn base64_reads_back() {
+    for text in ["", "a", "ab", "abc", "abcd", "any carnal pleasure."] {
+        assert_eq!(
+            unbase64(&rivet::sync::base64(text.as_bytes())),
+            text.as_bytes()
+        );
+    }
+    assert_eq!(rivet::sync::base64(b"Man"), "TWFu");
+    assert_eq!(rivet::sync::base64(b"Ma"), "TWE=");
+    assert_eq!(rivet::sync::base64(b"M"), "TQ==");
+}
+
+/// The plugin's file is one Script holding the plugin, which compiles.
+#[test]
+fn the_plugin_is_one_script_that_compiles() {
+    let model = Dom::read(&rivet::sync::plugin_model().unwrap()).unwrap();
+    assert_eq!(model.roots.len(), 1);
+    let script = &model.instances[model.roots[0]];
+    assert_eq!(
+        (script.class.as_str(), script.name().as_str()),
+        ("Script", "Rivet")
+    );
+    assert!(
+        rivet::sync::PLUGIN_SOURCE.contains(&format!("local PROTOCOL = {}", rivet::sync::PROTOCOL))
+    );
+    let ports = rivet::sync::PORTS;
+    assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local FIRST_PORT = {}", ports.start())));
+    assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local LAST_PORT = {}", ports.end())));
+    let Some(luau) = std::env::var_os("RIVET_LUAU") else {
+        return;
+    };
+    let compile = Path::new(&luau).with_file_name("luau-compile");
+    let file = std::env::temp_dir().join(format!("rivet-plugin-{}.luau", std::process::id()));
+    std::fs::write(&file, rivet::sync::PLUGIN_SOURCE).unwrap();
+    let out = Command::new(compile)
+        .arg("--text")
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_file(&file);
+}
+
+/// `rivet dev` on a copy of Beacons: it puts the plugin in, makes the place,
+/// and serves each build; a save reaches the plugin as a new build, a mistake
+/// as its errors with the last good build kept, and the fix as a build again.
+/// What the plugin says back, `rivet dev` prints.
+#[test]
+fn dev_sends_each_build_to_studio() {
+    let top = std::env::temp_dir().join(format!("rivet-dev-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tmp = top.join("beacons");
+    copy(&root().join("examples/beacons"), &tmp);
+    let plugins = top.join("Plugins");
+    let mut child = Running(
+        Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .arg("dev")
+            .arg(&tmp)
+            .env("RIVET_PLUGINS_DIR", &plugins)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap(),
+    );
+    let (send, lines) = std::sync::mpsc::channel::<String>();
+    let stdout = child.0.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    let mut out = Output {
+        lines,
+        seen: String::new(),
+    };
+    out.wait_for("put Rivet's Studio plugin in");
+    assert!(plugins.join(rivet::sync::PLUGIN_FILE).is_file());
+    out.wait_for("built beacons");
+    out.wait_for("made ");
+    assert!(tmp.join("build/place.rbxl").is_file());
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(rivet::sync::PORTS.contains(&port));
+    out.wait_for("watching");
+
+    let (status, info) = ask(port, "GET", "/rivet", "");
+    let info = json(&info);
+    assert_eq!(status, 200);
+    assert_eq!(info.get_str("game"), Some("beacons"));
+    assert_eq!(
+        info.at("protocol").num(),
+        Some(rivet::sync::PROTOCOL as f64)
+    );
+
+    // The first ask: build 1, whole.
+    let (status, first) = ask(port, "GET", "/sync?after=0&good=0&place=My%20Place", "");
+    assert_eq!(status, 200);
+    out.wait_for("Studio connected: My Place");
+    let first = json(&first);
+    assert_eq!(first.at("version").num(), Some(1.0));
+    assert_eq!(first.at("good").num(), Some(1.0));
+    assert_eq!(first.get_str("authority"), Some("automatic"));
+    assert!(first.get("error").is_none());
+    let model = Dom::read(&unbase64(first.get_str("model").unwrap())).unwrap();
+    let main = source(&model, &["1", "Rivet", "main"]);
+    assert_eq!(
+        main,
+        std::fs::read_to_string(tmp.join("build/luau/main.luau")).unwrap()
+    );
+    let client = source(&model, &["2", "Rivet", "client"]);
+    assert_eq!(
+        client,
+        std::fs::read_to_string(tmp.join("build/luau/client.luau")).unwrap()
+    );
+    let owns: Vec<Vec<&str>> = first
+        .at("owns")
+        .arr()
+        .iter()
+        .map(|p| p.arr().iter().map(|n| n.str().unwrap()).collect())
+        .collect();
+    assert_eq!(owns[0], ["ServerScriptService", "Rivet"]);
+    assert_eq!(owns[1], ["StarterPlayer", "StarterPlayerScripts", "Rivet"]);
+
+    // A line changes: build 2, with the new line in the server's script.
+    let arena = tmp.join("arena.rivet");
+    let text = std::fs::read_to_string(&arena).unwrap();
+    assert!(text.contains("let BASE_X = 130"));
+    std::fs::write(
+        &arena,
+        text.replace("let BASE_X = 130", "let BASE_X = 9371"),
+    )
+    .unwrap();
+    let line = out.wait_for("built beacons");
+    assert!(line.ends_with("main changed"), "{line}");
+    let (_, second) = ask(port, "GET", "/sync?after=1&good=1&place=My%20Place", "");
+    let second = json(&second);
+    assert_eq!(second.at("good").num(), Some(2.0));
+    let model = Dom::read(&unbase64(second.get_str("model").unwrap())).unwrap();
+    let changed = source(&model, &["1", "Rivet", "main"]);
+    assert!(changed.contains("9371") && !main.contains("9371"));
+    assert_eq!(source(&model, &["2", "Rivet", "client"]), client);
+
+    // A mistake: its errors, and no model, since the plugin has build 2.
+    std::fs::write(&arena, format!("{text}\nlet = 3\n")).unwrap();
+    out.wait_for("not built");
+    let (_, third) = ask(port, "GET", "/sync?after=2&good=2&place=My%20Place", "");
+    let third = json(&third);
+    assert_eq!(third.at("version").num(), Some(3.0));
+    assert_eq!(third.at("good").num(), Some(2.0));
+    assert!(third.get("model").is_none());
+    assert!(third.get_str("error").unwrap().contains("arena.rivet"));
+    // A place that asks afresh still gets the last good build, beside the errors.
+    let (_, fresh) = ask(port, "GET", "/sync?after=0&good=0&place=Other", "");
+    let fresh = json(&fresh);
+    assert_eq!(fresh.at("good").num(), Some(2.0));
+    assert!(fresh.get("model").is_some() && fresh.get("error").is_some());
+
+    // Put back: build 4, as it was at first.
+    std::fs::write(&arena, &text).unwrap();
+    out.wait_for("built beacons");
+    let (_, fourth) = ask(port, "GET", "/sync?after=3&good=2&place=My%20Place", "");
+    let fourth = json(&fourth);
+    assert_eq!(fourth.at("good").num(), Some(4.0));
+    assert!(fourth.get("error").is_none());
+    let model = Dom::read(&unbase64(fourth.get_str("model").unwrap())).unwrap();
+    assert_eq!(source(&model, &["1", "Rivet", "main"]), main);
+
+    // What the plugin did, `rivet dev` says.
+    let said = r#"{"version":4,"place":"My Place","said":"1 script changed","ms":3,"edited":["ServerScriptService.Rivet.main"]}"#;
+    assert_eq!(ask(port, "POST", "/synced", said).0, 200);
+    let line = out.wait_for("Studio has build 4");
+    assert_eq!(
+        line,
+        "Studio has build 4 in My Place: 1 script changed (3 ms)"
+    );
+    out.wait_for("ServerScriptService.Rivet.main was changed in Studio");
+    assert_eq!(ask(port, "GET", "/nothing", "").0, 404);
+    drop(child);
+    let _ = std::fs::remove_dir_all(&top);
+}

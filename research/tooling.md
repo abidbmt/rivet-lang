@@ -51,7 +51,7 @@ The other tools that build or arrange a place, not run:
 
 ## Syncing with Studio (pain 33)
 
-Roblox's own answer is Studio Script Sync, released 2026-06-17: two-way sync of `Script`, `LocalScript`, `ModuleScript` and `Folder` only ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). Every tool below needs Studio open with its plugin, and Studio does not run on Linux, so none was run.
+Roblox's own answer is Studio Script Sync, released 2026-06-17: two-way sync of `Script`, `LocalScript`, `ModuleScript` and `Folder` only ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). Every tool below needs Studio open with its plugin, and Studio does not run on Linux, so none was run. How each connects, and Rivet's own plugin beside them, are in [sync.md](sync.md).
 
 | Tool | Which side is the truth | What it carries | Shape |
 |---|---|---|---|
@@ -235,4 +235,4 @@ Two notices are false matches: crater's README speaks of packages' "deprecated v
 - **Build time is not a reason to own the build.** All three tools take under a fifth of a second for 266,874 lines. The reason is pain 35 itself: one command, from source, with no tool to install.
 - **`rivet fmt` should meet larvae's bar:** refuse rather than drop a comment, never move a line, and give the same result on a second run. The check used here (same bytecode before and after) would also fit `rivet fmt`: the Luau built from a Rivet file before and after formatting should be the same.
 - **`rivet test` on Roblox keeps running in the place as it is.** The two Open Cloud test runners upload a new version of the place on every run; ours saves nothing, and the owner's test place stays as they left it.
-- **Sync is plan step 8's, and Script Sync is enough for it.** Every sync tool above needs Studio and a plugin, and they disagree on which side is the truth. Rivet writes only `Script`, `LocalScript`, `ModuleScript` and `Folder`, which are exactly the four classes Studio Script Sync carries ([platform/roblox.md](../platform/roblox.md)). Since PR 40, `rivet dev` rebuilds on each save into `build/studio/`, which Script Sync mirrors into Studio, with no plugin of Rivet's own ([compiler/README.md](../compiler/README.md), "`rivet dev`").
+- **Sync is plan step 8's.** Every sync tool above needs Studio and a plugin, and they disagree on which side is the truth. From PR 40, `rivet dev` wrote into `build/studio/` for Script Sync; on 2026-12-15 the owner found Script Sync too limited and too much to set up, and Rivet got its own plugin, which connects by itself ([sync.md](sync.md), decisions.md 2026-12-15).
