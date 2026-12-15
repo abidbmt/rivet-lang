@@ -1,0 +1,25 @@
+-- Each player's record, kept between visits.
+
+pub saved struct Record {
+    @leaderboard
+    wins: int = 0
+
+    losses: int = 0
+    matches: int = 0
+
+    @leaderboard
+    rating: int = 1000
+}
+
+-- A rating moves toward what the result says, more for a surprise: Elo's, with K of 32.
+pub fn rated(rating: int, other: int, won: bool) -> int {
+    let expected = 1 / (1 + 10 ^ ((other - rating) / 400))
+    let result = if won { 1 } else { 0 }
+    rating + math.round(32 * (result - expected))
+}
+
+test("a win over a stronger side is worth more") {
+    expect(rated(1000, 1000, true) == 1016)
+    expect(rated(1000, 1200, true) > 1016)
+    expect(rated(1000, 1000, false) == 984)
+}

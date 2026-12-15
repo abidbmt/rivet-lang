@@ -1,0 +1,469 @@
+-- Each client draws the match: the map from its seed, the units it is sent, moved smoothly between
+-- steps, the buildings as last seen, arrows in flight, and the fog over what its side can't see.
+
+use numbers.{SIZE, CELL_STUDS, TICK, cell_x, cell_z}
+use rules.{Kind}
+use map.{Ground, WATER}
+use wire.{UnitView, HallView, ShotView, Commander}
+use view.{home}
+use controls.{unselect, unselect_building}
+use look.{side_color, unit_size, unit_material, building_height, building_material, GRASS_COLOR, TREE_COLOR, WATER_COLOR, GOLD_COLOR, STONE_COLOR, BERRY_COLOR, FOG_COLOR}
+
+let FOG_TILE = 4   -- cells a side of a tile of fog
+let FOG_TILES = 32
+
+-- A unit as this client draws it: where it was, where it is going, and since when.
+pub struct Shown {
+    id: int
+    kind: Kind
+    side: int
+    part: Part
+    from_x: number
+    from_z: number
+    to_x: number
+    to_z: number
+    since: number
+    face: number
+    health: int
+    act: int
+    moving: bool = true
+}
+
+pub struct Known {
+    view: HallView
+    part: Part
+}
+
+client entity struct Flying {
+    part: Part
+    from: Vector3
+    to: Vector3
+    started: number
+    lasts: number
+}
+
+pub client var ground: Ground? = nil
+pub client var shown: [int: Shown] = [:]
+pub client var known: [int: Known] = [:]
+
+-- Bumped when a building is seen, changes or goes, so screens that list them follow.
+pub client var buildings_changed = 0
+client var map_parts: [int: Part] = [:]
+client var world: Folder? = nil
+client var fog: [Part] = []
+client var fog_state: [int] = []
+client var explored: [bool] = []
+
+fn studs(steps: int) -> number {
+    steps / 4
+}
+
+client fn folder(name: string) -> Folder {
+    let old = workspace.FindFirstChild(name)
+
+    if let gone = old {
+        gone.Destroy()
+    }
+
+    Folder(Name: name, Parent: workspace)
+}
+
+client fn cell_part(cell: int, land: int, into: Folder) -> Part? {
+    let x = cell_x(cell) * CELL_STUDS + CELL_STUDS / 2
+    let z = cell_z(cell) * CELL_STUDS + CELL_STUDS / 2
+
+    match land {
+        2 => Part(
+            Name: "Tree",
+            Size: Vector3(2.6, 7, 2.6),
+            CFrame: CFrame(x, 3.5, z),
+            Color: TREE_COLOR,
+            Material: .Grass,
+            Anchored: true,
+            CastShadow: false,
+            Parent: into,
+        )
+        3 => Part(
+            Name: "Gold",
+            Size: Vector3(3.6, 1.6, 3.6),
+            CFrame: CFrame(x, 0.8, z),
+            Color: GOLD_COLOR,
+            Material: .Foil,
+            Anchored: true,
+            Parent: into,
+        )
+        4 => Part(
+            Name: "Stone",
+            Size: Vector3(3.6, 1.8, 3.6),
+            CFrame: CFrame(x, 0.9, z),
+            Color: STONE_COLOR,
+            Material: .Slate,
+            Anchored: true,
+            Parent: into,
+        )
+        5 => Part(
+            Name: "Berries",
+            Shape: .Ball,
+            Size: Vector3(2.4, 2.4, 2.4),
+            CFrame: CFrame(x, 1.2, z),
+            Color: BERRY_COLOR,
+            Material: .Grass,
+            Anchored: true,
+            Parent: into,
+        )
+        _ => nil
+    }
+}
+
+-- Draws the map from its seed: the same map the server made.
+client fn draw_map(seed: int, sides: int) {
+    let made = Ground.make(seed, sides)
+    ground = made
+    let into = folder("Map")
+    world = into
+    map_parts.clear()
+    let across = SIZE * CELL_STUDS
+
+    Part(
+        Name: "Ground",
+        Size: Vector3(across, 2, across),
+        CFrame: CFrame(across / 2, -1, across / 2),
+        Color: GRASS_COLOR,
+        Material: .Grass,
+        Anchored: true,
+        Parent: into,
+    )
+
+    for z in 0..SIZE - 1 {
+        var run = 0
+
+        for x in 0..SIZE {
+            let wet = x < SIZE and made.land_at(z * SIZE + x) == WATER
+
+            if wet {
+                run += 1
+                continue
+            }
+
+            if run > 0 {
+                Part(
+                    Name: "Water",
+                    Size: Vector3(run * CELL_STUDS, 0.4, CELL_STUDS),
+                    CFrame: CFrame((x - run / 2) * CELL_STUDS, 0.1, z * CELL_STUDS + CELL_STUDS / 2),
+                    Color: WATER_COLOR,
+                    Material: .Glass,
+                    Transparency: 0.2,
+                    Anchored: true,
+                    Parent: into,
+                )
+
+                run = 0
+            }
+        }
+
+        for x in 0..SIZE - 1 {
+            let cell = z * SIZE + x
+
+            if let part = cell_part(cell, made.land_at(cell), into) {
+                map_parts[cell] = part
+            }
+        }
+    }
+
+    draw_fog()
+}
+
+client fn draw_fog() {
+    let into = folder("Fog")
+    fog.clear()
+    fog_state.clear()
+    explored.clear()
+    let tile = FOG_TILE * CELL_STUDS
+
+    for tz in 0..FOG_TILES - 1 {
+        for tx in 0..FOG_TILES - 1 {
+            fog.push(Part(
+                Name: "Fog",
+                Size: Vector3(tile, 9, tile),
+                CFrame: CFrame(tx * tile + tile / 2, 4.4, tz * tile + tile / 2),
+                Color: FOG_COLOR,
+                Material: .SmoothPlastic,
+                CanCollide: false,
+                CanQuery: false,
+                CastShadow: false,
+                Anchored: true,
+                Parent: into,
+            ))
+
+            fog_state.push(0)
+            explored.push(false)
+        }
+    }
+}
+
+-- The tiles this side sees now: round each of its own units and buildings.
+client fn update_fog() {
+    if fog.len() == 0 {
+        return
+    }
+
+    let mine = Commander.mine.side
+    let lit: [bool] = table.create(FOG_TILES * FOG_TILES, false)
+
+    fn light(x: number, z: number, sight: int) {
+        let tx = math.floor(x / (FOG_TILE * CELL_STUDS))
+        let tz = math.floor(z / (FOG_TILE * CELL_STUDS))
+        let reach = (sight + FOG_TILE - 1) // FOG_TILE
+
+        for dz in -reach..reach {
+            for dx in -reach..reach {
+                let ax = tx + dx
+                let az = tz + dz
+
+                if ax >= 0 and az >= 0 and ax < FOG_TILES and az < FOG_TILES and dx * dx + dz * dz <= reach * reach + 1 {
+                    lit[az * FOG_TILES + ax + 1] = true
+                }
+            }
+        }
+    }
+
+    for (_, unit) in shown {
+        if mine < 1 or unit.side == mine {
+            light(unit.to_x, unit.to_z, unit.kind.sight())
+        }
+    }
+
+    for (_, building) in known {
+        let view = building.view
+
+        if mine < 1 or view.side == mine {
+            let size = view.kind.size()
+            light((view.cx + size / 2) * CELL_STUDS, (view.cz + size / 2) * CELL_STUDS, view.kind.sight())
+        }
+    }
+
+    for (i, part) in fog.enumerate() {
+        if lit[i] {
+            explored[i] = true
+        }
+
+        let state = if lit[i] { 2 } else if explored[i] { 1 } else { 0 }
+
+        if state == fog_state[i] {
+            continue
+        }
+
+        fog_state[i] = state
+        part.Transparency = if state == 2 { 1 } else if state == 1 { 0.55 } else { 0 }
+        part.Size = Vector3(part.Size.X, if state == 0 { 9 } else { 0.2 }, part.Size.Z)
+        part.Position = Vector3(part.Position.X, if state == 0 { 4.4 } else { 0.25 }, part.Position.Z)
+    }
+}
+
+pub client remote fn begin_match(seed: int, sides: int) {
+    for (_, unit) in shown {
+        unit.part.Destroy()
+    }
+
+    for (_, building) in known {
+        building.part.Destroy()
+    }
+
+    shown.clear()
+    known.clear()
+    buildings_changed += 1
+    draw_map(seed, sides)
+}
+
+pub client remote fn look_home() {
+    home()
+}
+
+-- The units this client's side sees that changed, and those it no longer sees.
+pub client remote fn see_units(gone: [int], changed: [UnitView]) {
+    let now = os.clock()
+
+    for id in gone {
+        if let unit = shown[id] {
+            unit.part.Destroy()
+            shown.remove(id)
+            unselect(id)
+        }
+    }
+
+    for view in changed {
+        let x = studs(view.x)
+        let z = studs(view.z)
+
+        if let unit = shown[view.id] {
+            let (at_x, at_z) = drawn_at(unit, now)
+            unit.from_x = at_x
+            unit.from_z = at_z
+            unit.to_x = x
+            unit.to_z = z
+            unit.since = now
+            unit.face = view.face * math.pi / 8
+            unit.health = view.health
+            unit.act = view.act
+            unit.moving = true
+            continue
+        }
+
+        let size = unit_size(view.kind)
+        let into = world ?? continue
+
+        let part = Part(
+            Name: "{view.id}",
+            Size: size,
+            CFrame: CFrame(x, size.Y / 2, z),
+            Color: side_color(view.side),
+            Material: unit_material(view.kind),
+            Anchored: true,
+            CanCollide: false,
+            Parent: into,
+        )
+
+        shown[view.id] = Shown(
+            id: view.id,
+            kind: view.kind,
+            side: view.side,
+            part: part,
+            from_x: x,
+            from_z: z,
+            to_x: x,
+            to_z: z,
+            since: now,
+            face: view.face * math.pi / 8,
+            health: view.health,
+            act: view.act,
+        )
+    }
+}
+
+client fn drawn_at(unit: Shown, now: number) -> (number, number) {
+    let t = math.clamp((now - unit.since) / TICK, 0, 1)
+    (math.lerp(unit.from_x, unit.to_x, t), math.lerp(unit.from_z, unit.to_z, t))
+}
+
+client fn hall_part(view: HallView, into: Folder) -> Part {
+    let size = view.kind.size() * CELL_STUDS - 0.4
+    let height = building_height(view.kind)
+
+    Part(
+        Name: view.kind.name(),
+        Size: Vector3(size, height, size),
+        CFrame: CFrame((view.cx + view.kind.size() / 2) * CELL_STUDS, height / 2, (view.cz + view.kind.size() / 2) * CELL_STUDS),
+        Color: side_color(view.side),
+        Material: building_material(view.kind),
+        Anchored: true,
+        Parent: into,
+    )
+}
+
+pub client remote fn see_buildings(gone: [int], changed: [HallView]) {
+    let into = world ?? return
+
+    for number in gone {
+        if let building = known[number] {
+            let was = building.view
+            building.part.Destroy()
+            known.remove(number)
+            ground?.mark(was.cx, was.cz, was.kind.size(), 0, false)
+            unselect_building(number)
+        }
+    }
+
+    for view in changed {
+        if let building = known[view.number] {
+            building.view = view
+            building.part.Transparency = if view.done { 0 } else { 0.55 }
+        } else {
+            known[view.number] = Known(view: view, part: hall_part(view, into))
+            ground?.mark(view.cx, view.cz, view.kind.size(), view.number, view.kind.blocks())
+        }
+    }
+
+    buildings_changed += 1
+}
+
+pub client remote fn see_shots(shots: [ShotView]) {
+    let into = world ?? return
+    let now = os.clock()
+
+    for shot in shots {
+        let from = Vector3(studs(shot.from_x), 2.5, studs(shot.from_z))
+        let to = Vector3(studs(shot.to_x), 1.5, studs(shot.to_z))
+
+        let part = Part(
+            Name: "Arrow",
+            Size: Vector3(0.2, 0.2, 1.6),
+            CFrame: CFrame.lookAt(from, to),
+            Color: Color3.fromRGB(80, 60, 40),
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            Parent: into,
+        )
+
+        Flying.add(part: part, from: from, to: to, started: now, lasts: shot.steps * TICK)
+    }
+}
+
+pub client remote fn see_cleared(cells: [int]) {
+    for cell in cells {
+        if let part = map_parts[cell] {
+            part.Destroy()
+            map_parts.remove(cell)
+        }
+
+        ground?.bare(cell)
+    }
+}
+
+-- Each frame: every moving unit a step on, in one call, and each arrow along its arc.
+client {
+    let parts: [Instance] = []
+    let places: [CFrame] = []
+
+    on RunService.RenderStepped {
+        let now = os.clock()
+        parts.clear()
+        places.clear()
+
+        for (_, unit) in shown {
+            if not unit.moving {
+                continue
+            }
+
+            let (x, z) = drawn_at(unit, now)
+            let lift = if unit.act == 2 { 0.3 * math.abs(math.sin(now * 12)) } else { 0 }
+            parts.push(unit.part)
+            places.push(CFrame(x, unit.part.Size.Y / 2 + lift, z) * CFrame.Angles(0, -unit.face + math.pi / 2, 0))
+
+            if now - unit.since >= TICK and unit.act != 2 {
+                unit.moving = false
+            }
+        }
+
+        if parts.len() > 0 {
+            workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+        }
+
+        for arrow in Flying {
+            let t = (now - arrow.started) / arrow.lasts
+
+            if t >= 1 {
+                arrow.part.Destroy()
+                Flying.remove(arrow)
+                continue
+            }
+
+            let at = arrow.from.Lerp(arrow.to, t) + Vector3(0, 4 * t * (1 - t) * 3, 0)
+            arrow.part.CFrame = CFrame.lookAt(at, arrow.to)
+        }
+    }
+
+    every(0.25) {
+        update_fog()
+    }
+}

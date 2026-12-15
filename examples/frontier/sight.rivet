@@ -1,0 +1,86 @@
+-- What each side sees: every eye stamps a circle of cells, and takes it off when it moves or goes.
+
+use numbers.{SIZE, cell_x, cell_z, on_map, cell_of}
+use state.{Match, Side, Unit}
+
+-- Each radius's circle, as steps across and down, two numbers a cell.
+let circles: [int: [int]] = [:]
+
+fn circle_of(radius: int) -> [int] {
+    if let known = circles[radius] {
+        return known
+    }
+
+    let steps: [int] = []
+
+    for dz in -radius..radius {
+        for dx in -radius..radius {
+            if dx * dx + dz * dz <= radius * radius + radius {
+                steps.push(dx)
+                steps.push(dz)
+            }
+        }
+    }
+
+    circles[radius] = steps
+    steps
+}
+
+-- Adds an eye at a cell, or with `by` of -1 takes one off.
+pub fn stamp(side: Side, cell: int, radius: int, by: int) {
+    let cx = cell_x(cell)
+    let cz = cell_z(cell)
+    let steps = circle_of(radius)
+    var i = 1
+
+    while i < steps.len() {
+        let x = cx + steps[i]
+        let z = cz + steps[i + 1]
+        i += 2
+
+        if not on_map(x, z) {
+            continue
+        }
+
+        let at = z * SIZE + x
+        buffer.writeu8(side.seen, at, buffer.readu8(side.seen, at) + by)
+
+        if by > 0 {
+            buffer.writeu8(side.explored, at, 1)
+        }
+    }
+}
+
+-- Moves each unit's eye to the cell it stands on now.
+pub fn look(m: Match) {
+    for unit in Unit {
+        let cell = cell_of(unit.x, unit.z)
+
+        if cell == unit.eye {
+            continue
+        }
+
+        let side = m.sides[unit.side]
+
+        if unit.eye >= 0 {
+            stamp(side, unit.eye, unit.kind.sight(), -1)
+        }
+
+        stamp(side, cell, unit.kind.sight(), 1)
+        unit.eye = cell
+    }
+}
+
+test("an eye sees round it, and stops seeing when taken off") {
+    let side = Side(number: 1, name: "Ana", seen: buffer.create(SIZE * SIZE), explored: buffer.create(SIZE * SIZE))
+    let cell = 40 * SIZE + 40
+    stamp(side, cell, 4, 1)
+    expect(side.sees(cell + 4))
+    expect(not side.sees(cell + 5))
+    stamp(side, cell, 4, 1)
+    stamp(side, cell, 4, -1)
+    expect(side.sees(cell))
+    stamp(side, cell, 4, -1)
+    expect(not side.sees(cell))
+    expect(buffer.readu8(side.explored, cell + 4) == 1)
+}

@@ -1,0 +1,182 @@
+-- Buildings: placing, finishing, training, research, and falling.
+
+use numbers.{FINE, cell_of}
+use rules.{Kind, Build, Tech, POP_MOST, FARM_FOOD}
+use state.{Match, Side, Unit, Building, Job, Task, bucket_of, exit_of}
+use sight.{stamp}
+use map.{start_of}
+use units.{tower}
+
+pub fn add_unit(m: Match, side: int, kind: Kind, x: int, z: int) -> Unit {
+    let unit = Unit.add(id: m.next_id, kind: kind, side: side, x: x, z: z, hp: kind.health())
+    m.by_id[m.next_id] = unit
+    m.next_id += 1
+    unit
+}
+
+-- Lays a building's foundation, or gives nil where it doesn't fit.
+pub fn place(m: Match, side: int, kind: Build, cx: int, cz: int) -> Building? {
+    if not m.ground.fits(cx, cz, kind.size()) {
+        return nil
+    }
+
+    let building = Building(number: m.next_number, kind: kind, side: side, cx: cx, cz: cz)
+    m.next_number += 1
+    m.buildings.push(building)
+    m.by_number[building.number] = building
+    m.ground.mark(cx, cz, kind.size(), building.number, kind.blocks())
+    m.halls[bucket_of(building.mid_x(), building.mid_z())].push(building)
+    stamp(m.sides[side], building.cell(), kind.sight(), 1)
+
+    if kind.blocks() {
+        m.shape += 1
+    }
+
+    building
+}
+
+-- A building whose last brick is laid starts to work.
+pub fn finish(m: Match, building: Building) {
+    if building.done {
+        return
+    }
+
+    building.done = true
+    building.built = building.kind.build_steps()
+    building.hp = math.max(building.hp, 1)
+    let side = m.sides[building.side]
+    side.room += building.kind.room()
+    side.score.built += 1
+
+    if building.kind == .Farm {
+        building.food = FARM_FOOD
+    }
+}
+
+-- A building falls: its cells open, its room goes, and whoever broke it scores.
+pub fn raze(m: Match, building: Building, by_side: int) {
+    if building.gone {
+        return
+    }
+
+    building.gone = true
+    building.hp = 0
+    let side = m.sides[building.side]
+    m.ground.mark(building.cx, building.cz, building.size(), 0, true)
+    stamp(side, building.cell(), building.kind.sight(), -1)
+
+    if building.done {
+        side.room -= building.kind.room()
+    }
+
+    if building.work > 0 and building.queue.len() > 0 {
+        match building.queue[1] {
+            Train(_) => side.pop -= 1
+            Learn(_) => {}
+        }
+    }
+
+    if by_side != building.side {
+        m.sides[by_side].score.razed += 1
+    }
+
+    if building.kind.blocks() {
+        m.shape += 1
+    }
+
+    m.buildings.retain(|b| b.number != building.number)
+    m.halls[bucket_of(building.mid_x(), building.mid_z())].retain(|b| b.number != building.number)
+}
+
+-- Whether a side has a piece of research done, or under way anywhere.
+pub fn researching(m: Match, side: int, tech: Tech) -> bool {
+    for building in m.buildings {
+        if building.side != side {
+            continue
+        }
+
+        for job in building.queue {
+            match job {
+                Learn(t) => if t == tech { return true }
+                Train(_) => {}
+            }
+        }
+    }
+
+    false
+}
+
+fn trained(m: Match, building: Building, kind: Kind) {
+    let (x, z) = exit_of(m, building)
+    let unit = add_unit(m, building.side, kind, x, z)
+    m.sides[building.side].score.made += 1
+
+    if building.rally_x >= 0 {
+        unit.task = .Move(x: building.rally_x, z: building.rally_z)
+        unit.field = cell_of(building.rally_x, building.rally_z)
+    }
+}
+
+-- Each building's step: a tower shoots, and the job at the head of a queue goes on.
+pub fn work_buildings(m: Match) {
+    for building in m.buildings.copy() {
+        if building.gone or not building.done {
+            continue
+        }
+
+        if building.kind.shoots() {
+            tower(m, building)
+        }
+
+        if building.queue.len() == 0 {
+            continue
+        }
+
+        let side = m.sides[building.side]
+
+        match building.queue[1] {
+            Train(kind) => {
+                if building.work == 0 {
+                    if side.pop >= side.room or side.pop >= POP_MOST {
+                        continue
+                    }
+
+                    side.pop += 1
+                }
+
+                building.work += 1
+
+                if building.work >= kind.train_steps() {
+                    building.queue.remove(1)
+                    building.work = 0
+                    trained(m, building, kind)
+                }
+            }
+            Learn(tech) => {
+                building.work += 1
+
+                if building.work >= tech.steps() {
+                    building.queue.remove(1)
+                    building.work = 0
+                    side.learned.done.add(tech)
+                }
+            }
+        }
+    }
+}
+
+-- A side's first buildings and units, at its place on the ring.
+pub fn settle(m: Match, side: Side) {
+    let (sx, sz) = start_of(side.number, m.sides.len())
+    let center = place(m, side.number, .TownCenter, sx - 2, sz - 2) ?? return
+    finish(m, center)
+    center.hp = center.kind.health()
+
+    for i in 1..3 {
+        add_unit(m, side.number, .Worker, (sx - 3 + i) * FINE + FINE // 2, (sz + 3) * FINE)
+        side.pop += 1
+    }
+
+    add_unit(m, side.number, .Scout, (sx + 3) * FINE, sz * FINE)
+    side.pop += 1
+}

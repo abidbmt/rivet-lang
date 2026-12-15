@@ -1,0 +1,15 @@
+use play.{joined, left, tick_lobby}
+
+Players.CharacterAutoLoads = false
+
+on Players.entered |player, stay| {
+    joined(player)
+
+    on stay.ended {
+        left(player)
+    }
+}
+
+every(0.5) {
+    tick_lobby()
+}

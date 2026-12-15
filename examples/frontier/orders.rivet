@@ -1,0 +1,297 @@
+-- What a side asks of its units and buildings. A player's client and the computer send the same
+-- commands; each is checked here, kept in the match's log with its step, and done at the next step.
+
+use numbers.{FINE, SIZE, cell_of, mid_x, mid_z, root}
+use rules.{Kind, Build, Tech, QUEUE_MOST}
+use map.{res_of}
+use state.{Match, Unit, Building, Job, Mark, Task}
+use paths.{building_goal}
+use units.{stop}
+use halls.{place, raze, researching}
+
+pub enum Order {
+    Move(x: int, z: int)
+    Charge(x: int, z: int)
+    Strike(unit: int)
+    Raze(building: int)
+    Gather(cell: int)
+    Build(building: int)
+    Stop
+}
+
+pub enum Command {
+    Send(units: [int], order: Order)
+    Place(kind: Build, cx: int, cz: int, workers: [int])
+    Train(building: int, kind: Kind)
+    Learn(building: int, tech: Tech)
+    Cancel(building: int)
+    Rally(building: int, x: int, z: int)
+    Resign
+}
+
+pub struct Logged {
+    tick: int
+    side: int
+    command: Command
+}
+
+pub struct Log {
+    pending: [Logged] = []
+    done: [Logged] = []
+}
+
+-- A side's command, done at the start of the next step.
+pub fn give(log: Log, m: Match, side: int, command: Command) {
+    log.pending.push(Logged(tick: m.tick, side: side, command: command))
+}
+
+-- Does every command given since the last step, in the order given, and keeps them.
+pub fn carry_out(log: Log, m: Match) {
+    for logged in log.pending {
+        logged.tick = m.tick
+        apply(m, logged.side, logged.command)
+        log.done.push(logged)
+    }
+
+    log.pending.clear()
+}
+
+fn own_units(m: Match, side: int, ids: [int]) -> [Unit] {
+    let units: [Unit] = []
+
+    for id in ids {
+        if let unit = m.unit(id) {
+            if unit.side == side {
+                units.push(unit)
+            }
+        }
+    }
+
+    units
+}
+
+fn own_building(m: Match, side: int, number: int) -> Building? {
+    let building = m.building(number) ?? return nil
+
+    if building.side == side and building.done { building } else { nil }
+}
+
+-- Where the `i`th of `count` units sent to one point stands: a square round it, a little apart.
+pub fn spot_of(i: int, count: int, x: int, z: int) -> (int, int) {
+    let across = math.max(1, root(count - 1) + 1)
+    let gap = FINE * 3 // 4
+    let row = (i - 1) // across
+    let col = (i - 1) % across
+    (x + (col - (across - 1) // 2) * gap, z + (row - (across - 1) // 2) * gap)
+}
+
+fn send(m: Match, side: int, units: [Unit], order: Order) {
+    match order {
+        Move(x, z) => {
+            for (i, unit) in units.enumerate() {
+                let (tx, tz) = spot_of(i, units.len(), x, z)
+                stop(unit)
+                unit.task = .Move(x: tx, z: tz)
+                unit.field = cell_of(x, z)
+            }
+        }
+        Charge(x, z) => {
+            for (i, unit) in units.enumerate() {
+                let (tx, tz) = spot_of(i, units.len(), x, z)
+                stop(unit)
+                unit.task = .Charge(x: tx, z: tz)
+                unit.charge_x = tx
+                unit.charge_z = tz
+                unit.field = cell_of(x, z)
+            }
+        }
+        Strike(id) => {
+            let target = m.unit(id) ?? return
+
+            if m.allied(side, target.side) or not m.sees(side, cell_of(target.x, target.z)) {
+                return
+            }
+
+            for unit in units {
+                if unit.kind == .Worker or unit.kind == .Ram {
+                    continue
+                }
+
+                stop(unit)
+                unit.task = .Strike(at: .Troop(id))
+            }
+        }
+        Raze(number) => {
+            let building = m.building(number) ?? return
+
+            if m.allied(side, building.side) or not m.sees(side, building.cell()) {
+                return
+            }
+
+            for unit in units {
+                if unit.kind == .Worker {
+                    continue
+                }
+
+                stop(unit)
+                unit.task = .Strike(at: .Hall(number))
+            }
+        }
+        Gather(cell) => {
+            if cell < 0 or cell >= SIZE * SIZE or res_of(m.ground.land_at(cell)) == nil {
+                return
+            }
+
+            for unit in units {
+                stop(unit)
+
+                if unit.kind == .Worker {
+                    unit.task = .Gather(cell)
+                    unit.field = cell
+                } else {
+                    unit.task = .Move(x: mid_x(cell), z: mid_z(cell))
+                    unit.field = cell
+                }
+            }
+        }
+        Build(number) => {
+            let building = m.building(number) ?? return
+
+            if building.side != side {
+                return
+            }
+
+            for unit in units {
+                if unit.kind != .Worker {
+                    continue
+                }
+
+                stop(unit)
+                unit.field = building_goal(number)
+
+                if building.done and building.kind == .Farm {
+                    unit.task = .Farm(number)
+                } else if not building.done {
+                    unit.task = .Build(number)
+                }
+            }
+        }
+        Stop => {
+            for unit in units {
+                stop(unit)
+            }
+        }
+    }
+}
+
+pub fn apply(m: Match, side_number: int, command: Command) {
+    let side = m.sides[side_number]
+
+    if side.out {
+        return
+    }
+
+    match command {
+        Send(ids, order) => send(m, side_number, own_units(m, side_number, ids), order)
+        Place(kind, cx, cz, workers) => {
+            if kind == .TownCenter or not side.stock.has(kind.cost()) {
+                return
+            }
+
+            let builders = own_units(m, side_number, workers).filter(|u| u.kind == .Worker)
+
+            if builders.len() == 0 {
+                return
+            }
+
+            let building = place(m, side_number, kind, cx, cz) ?? return
+            side.stock.pay(kind.cost())
+            send(m, side_number, builders, .Build(building.number))
+        }
+        Train(number, kind) => {
+            let building = own_building(m, side_number, number) ?? return
+
+            if not building.kind.trains().contains(kind) or building.queue.len() >= QUEUE_MOST or not side.stock.has(kind.cost()) {
+                return
+            }
+
+            side.stock.pay(kind.cost())
+            building.queue.push(.Train(kind))
+        }
+        Learn(number, tech) => {
+            let building = own_building(m, side_number, number) ?? return
+
+            if not building.kind.researches().contains(tech) or building.queue.len() >= QUEUE_MOST {
+                return
+            }
+
+            if not side.learned.can(tech) or researching(m, side_number, tech) or not side.stock.has(tech.cost()) {
+                return
+            }
+
+            side.stock.pay(tech.cost())
+            building.queue.push(.Learn(tech))
+        }
+        Cancel(number) => {
+            let building = m.building(number) ?? return
+
+            if building.side != side_number {
+                return
+            }
+
+            if not building.done {
+                -- A foundation cancelled gives back what it cost.
+                side.stock.refund(building.kind.cost())
+                raze(m, building, side_number)
+                return
+            }
+
+            let job = building.queue.pop() ?? return
+
+            let was_under_way = building.queue.len() == 0 and building.work > 0
+
+            if was_under_way {
+                building.work = 0
+            }
+
+            match job {
+                Train(kind) => {
+                    side.stock.refund(kind.cost())
+
+                    if was_under_way {
+                        side.pop -= 1
+                    }
+                }
+                Learn(tech) => side.stock.refund(tech.cost())
+            }
+        }
+        Rally(number, x, z) => {
+            let building = own_building(m, side_number, number) ?? return
+            building.rally_x = math.clamp(x, 0, SIZE * FINE - 1)
+            building.rally_z = math.clamp(z, 0, SIZE * FINE - 1)
+        }
+        Resign => {
+            side.out = true
+
+            for unit in Unit {
+                if unit.side == side_number {
+                    unit.hp = 0
+                }
+            }
+
+            for building in m.buildings.copy() {
+                if building.side == side_number {
+                    raze(m, building, side_number)
+                }
+            }
+        }
+    }
+}
+
+test("units sent to one point stand apart") {
+    let (ax, az) = spot_of(1, 4, 1000, 1000)
+    let (bx, bz) = spot_of(4, 4, 1000, 1000)
+    expect(ax != bx and az != bz)
+    let (x, z) = spot_of(1, 1, 1000, 1000)
+    expect(x == 1000 and z == 1000)
+}

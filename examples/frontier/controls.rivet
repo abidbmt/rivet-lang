@@ -1,0 +1,571 @@
+-- Selecting and ordering: a click or a box picks, the right button orders what fits what is under it,
+-- and the panel's eight places each have a key.
+
+use numbers.{FINE, SIZE, CELL_STUDS}
+use rules.{Kind, Build, Tech, Cost}
+use map.{res_of}
+use state.{STILL}
+use show.{shown, known, ground, Shown, Known}
+use wire.{Commander}
+use orders.{Order}
+use view.{mouse_on_ground, ground_at, focus_x, focus_z}
+use look.{GOOD, BAD}
+use play.{command, place, train, learn, cancel, rally, resign}
+
+let DRAG = 6   -- pixels a press moves before it is a box
+
+client input struct Point {
+    @keys(.MouseLeftButton, .ButtonA, touch: "Select")
+    pick: Aim
+
+    @keys(.MouseRightButton, .ButtonB, touch: "Order")
+    order: Aim
+}
+
+client input struct Keys {
+    @keys(.Q, .ButtonX, touch: nil)
+    slot1: bool
+
+    @keys(.W, .ButtonY, touch: nil)
+    slot2: bool
+
+    @keys(.E, .ButtonL1, touch: nil)
+    slot3: bool
+
+    @keys(.R, .ButtonR1, touch: nil)
+    slot4: bool
+
+    @keys(.A, .DPadUp, touch: nil)
+    slot5: bool
+
+    @keys(.S, .DPadRight, touch: nil)
+    slot6: bool
+
+    @keys(.D, .DPadDown, touch: nil)
+    slot7: bool
+
+    @keys(.F, .DPadLeft, touch: nil)
+    slot8: bool
+
+    @keys(.Period, .ButtonL3, touch: "Idle worker")
+    idle: bool
+
+    @keys(.Comma, .ButtonR3, touch: "Army")
+    army: bool
+
+    @keys(.LeftShift, .ButtonSelect, touch: "Add")
+    adding: bool
+}
+
+-- What a place on the panel does.
+pub enum Act {
+    Place(kind: Build)
+    Train(kind: Kind)
+    Learn(tech: Tech)
+    Charge
+    Stop
+    Page(to: int)
+    Cancel
+    Resign
+}
+
+pub client var selected: [int] = []
+pub client var picked_building = 0
+pub client var placing: Build? = nil
+pub client var charging = false
+pub client var page = 1
+pub client var hint = ""
+pub client var drag_from: Vector2? = nil
+pub client var drag_to = Vector2(0, 0)
+client var pressed_at: Vector3? = nil
+client var next_idle = 0
+
+pub client fn say(text: string) {
+    hint = text
+
+    after(3) {
+        if hint == text {
+            hint = ""
+        }
+    }
+}
+
+pub client fn unselect(id: int) {
+    if selected.contains(id) {
+        selected = selected.filter(|s| s != id)
+    }
+}
+
+pub client fn unselect_building(number: int) {
+    if picked_building == number {
+        picked_building = 0
+    }
+}
+
+fn steps_of(studs: number) -> int {
+    math.round(studs * FINE / CELL_STUDS)
+}
+
+client fn mine() -> int {
+    Commander.mine.side
+}
+
+client fn own(unit: Shown) -> bool {
+    unit.side == mine()
+}
+
+-- The unit drawn nearest a point, within reach.
+client fn unit_at(at: Vector3) -> Shown? {
+    var best: Shown? = nil
+    var best_far = 3.0
+
+    for (_, unit) in shown {
+        let far = Vector2(unit.part.Position.X - at.X, unit.part.Position.Z - at.Z).Magnitude
+
+        if far < best_far {
+            best = unit
+            best_far = far
+        }
+    }
+
+    best
+}
+
+client fn building_at(at: Vector3) -> Known? {
+    let cx = math.floor(at.X / CELL_STUDS)
+    let cz = math.floor(at.Z / CELL_STUDS)
+
+    for (_, building) in known {
+        let view = building.view
+        let size = view.kind.size()
+
+        if cx >= view.cx and cz >= view.cz and cx < view.cx + size and cz < view.cz + size {
+            return building
+        }
+    }
+
+    nil
+}
+
+client fn selected_units() -> [Shown] {
+    let units: [Shown] = []
+
+    for id in selected {
+        if let unit = shown[id] {
+            units.push(unit)
+        }
+    }
+
+    units
+}
+
+pub client fn selected_workers() -> [int] {
+    selected_units().filter(|u| u.kind == .Worker).map(|u| u.id)
+}
+
+client fn pick_at(at: Vector3) {
+    let adding = Keys.adding.GetState()
+
+    if let unit = unit_at(at) {
+        if not own(unit) {
+            return
+        }
+
+        if adding {
+            if selected.contains(unit.id) {
+                unselect(unit.id)
+            } else {
+                selected = selected.copy()
+                selected.push(unit.id)
+            }
+        } else {
+            selected = [unit.id]
+        }
+
+        picked_building = 0
+        page = 1
+        return
+    }
+
+    if let building = building_at(at) {
+        if building.view.side == mine() {
+            selected = []
+            picked_building = building.view.number
+            page = 1
+            return
+        }
+    }
+
+    if not adding {
+        selected = []
+        picked_building = 0
+    }
+}
+
+-- Whether a point on the ground is left of the line from `a` to `b`, seen from above.
+fn left_of(a: Vector3, b: Vector3, p: Vector3) -> bool {
+    (b.X - a.X) * (p.Z - a.Z) - (b.Z - a.Z) * (p.X - a.X) >= 0
+}
+
+client fn pick_box(from: Vector2, to: Vector2) {
+    -- The box's corners on the ground, round in order: what is inside all four sides is picked.
+    let a = ground_at(math.min(from.X, to.X), math.min(from.Y, to.Y)) ?? return
+    let b = ground_at(math.max(from.X, to.X), math.min(from.Y, to.Y)) ?? return
+    let c = ground_at(math.max(from.X, to.X), math.max(from.Y, to.Y)) ?? return
+    let d = ground_at(math.min(from.X, to.X), math.max(from.Y, to.Y)) ?? return
+    let side = left_of(a, b, c)
+    let picked: [int] = if Keys.adding.GetState() { selected.copy() } else { [] }
+
+    for (_, unit) in shown {
+        if not own(unit) or picked.contains(unit.id) {
+            continue
+        }
+
+        let p = Vector3(unit.to_x, 0, unit.to_z)
+
+        if left_of(a, b, p) == side and left_of(b, c, p) == side and left_of(c, d, p) == side and left_of(d, a, p) == side {
+            picked.push(unit.id)
+        }
+    }
+
+    -- A box over soldiers and workers takes the soldiers.
+    let soldiers = picked.filter(|id| (shown[id]?.kind ?? .Worker) != .Worker)
+    selected = if soldiers.len() > 0 and soldiers.len() < picked.len() { soldiers } else { picked }
+    picked_building = 0
+    page = 1
+}
+
+client fn order_at(at: Vector3) {
+    let x = steps_of(at.X)
+    let z = steps_of(at.Z)
+
+    if picked_building != 0 {
+        if let building = known[picked_building] {
+            if building.view.kind.trains().len() > 0 {
+                rally(picked_building, x, z)
+                say("Rally point set")
+            }
+        }
+
+        return
+    }
+
+    let ids = selected.copy()
+
+    if ids.len() == 0 {
+        return
+    }
+
+    if charging {
+        charging = false
+        command(ids, .Charge(x, z))
+        return
+    }
+
+    if let unit = unit_at(at) {
+        if not own(unit) {
+            command(ids, .Strike(unit.id))
+            return
+        }
+    }
+
+    if let building = building_at(at) {
+        let view = building.view
+
+        if view.side != mine() {
+            command(ids, .Raze(view.number))
+            return
+        }
+
+        if not view.done or view.kind == .Farm {
+            command(ids, .Build(view.number))
+            return
+        }
+    }
+
+    let cell = math.clamp(math.floor(at.Z / CELL_STUDS), 0, SIZE - 1) * SIZE + math.clamp(math.floor(at.X / CELL_STUDS), 0, SIZE - 1)
+
+    if let land = ground?.land_at(cell) {
+        if res_of(land) != nil {
+            command(ids, .Gather(cell))
+            return
+        }
+    }
+
+    command(ids, .Move(x, z))
+}
+
+-- The cell a building of `kind` would have its corner on, under a point.
+pub client fn corner_under(kind: Build, at: Vector3) -> (int, int) {
+    let size = kind.size()
+    (math.floor(at.X / CELL_STUDS - size / 2 + 0.5), math.floor(at.Z / CELL_STUDS - size / 2 + 0.5))
+}
+
+client fn place_at(kind: Build, at: Vector3) {
+    let workers = selected_workers()
+    let (cx, cz) = corner_under(kind, at)
+
+    if not (ground?.fits(cx, cz, kind.size()) ?? false) {
+        say("It doesn't fit there")
+        return
+    }
+
+    if not can_pay(kind.cost()) {
+        say("Not enough to build a {kind.name()}: {kind.cost().text()}")
+        return
+    }
+
+    place(kind, cx, cz, workers)
+
+    if not Keys.adding.GetState() {
+        placing = nil
+    }
+}
+
+pub client fn can_pay(cost: Cost) -> bool {
+    let c = Commander.mine
+    c.food >= cost.food and c.wood >= cost.wood and c.gold >= cost.gold and c.stone >= cost.stone
+}
+
+-- The panel's places for what is selected now.
+pub client fn acts() -> [Act] {
+    if picked_building != 0 {
+        let building = known[picked_building] ?? return []
+        let view = building.view
+
+        if not view.done {
+            return [.Cancel]
+        }
+
+        let list: [Act] = []
+
+        for kind in view.kind.trains() {
+            list.push(.Train(kind))
+        }
+
+        for tech in view.kind.researches() {
+            if not Commander.mine.learned.has(tech) {
+                list.push(.Learn(tech))
+            }
+        }
+
+        if view.jobs.len() > 0 {
+            list.push(.Cancel)
+        }
+
+        return list
+    }
+
+    let units = selected_units()
+
+    if units.len() == 0 {
+        return [.Resign]
+    }
+
+    if units.find(|u| u.kind == .Worker) != nil {
+        if page == 1 {
+            return [.Place(.House), .Place(.LumberCamp), .Place(.MiningCamp), .Place(.Mill), .Place(.Farm), .Place(.Barracks), .Place(.Range), .Page(2)]
+        }
+
+        return [.Place(.Stable), .Place(.Workshop), .Place(.Blacksmith), .Place(.Tower), .Place(.Wall), .Stop, .Page(1)]
+    }
+
+    [.Charge, .Stop]
+}
+
+pub client fn act_label(act: Act) -> string {
+    match act {
+        Place(kind) => kind.name()
+        Train(kind) => kind.name()
+        Learn(tech) => tech.name()
+        Charge => "Attack move"
+        Stop => "Stop"
+        Page(to) => if to == 2 { "More" } else { "Back" }
+        Cancel => "Cancel"
+        Resign => "Resign"
+    }
+}
+
+pub client fn act_cost(act: Act) -> Cost? {
+    match act {
+        Place(kind) => kind.cost()
+        Train(kind) => kind.cost()
+        Learn(tech) => tech.cost()
+        _ => nil
+    }
+}
+
+pub client fn do_act(act: Act) {
+    match act {
+        Place(kind) => {
+            placing = kind
+            say("Place the {kind.name()}: left button to build, right button to stop")
+        }
+        Train(kind) => {
+            if not can_pay(kind.cost()) {
+                say("Not enough for a {kind.name()}: {kind.cost().text()}")
+            } else {
+                train(picked_building, kind)
+            }
+        }
+        Learn(tech) => {
+            if not can_pay(tech.cost()) {
+                say("Not enough for {tech.name()}: {tech.cost().text()}")
+            } else {
+                learn(picked_building, tech)
+            }
+        }
+        Charge => {
+            charging = true
+            say("Right button where to attack")
+        }
+        Stop => command(selected.copy(), .Stop)
+        Page(to) => page = to
+        Cancel => cancel(picked_building)
+        Resign => resign()
+    }
+}
+
+pub client fn slot(n: int) {
+    let list = acts()
+
+    if n <= list.len() {
+        do_act(list[n])
+    }
+}
+
+client {
+    on Point.pick.Pressed |aim| {
+        if let kind = placing {
+            place_at(kind, aim.at)
+            return
+        }
+
+        drag_from = UserInputService.GetMouseLocation()
+        drag_to = drag_from ?? Vector2(0, 0)
+        pressed_at = aim.at
+    }
+
+    on Point.pick.Released {
+        let from = drag_from ?? return
+        let to = UserInputService.GetMouseLocation()
+        drag_from = nil
+
+        if (to - from).Magnitude < DRAG {
+            if let at = pressed_at {
+                pick_at(at)
+            }
+        } else {
+            pick_box(from, to)
+        }
+    }
+
+    on Point.order.Pressed |aim| {
+        if placing != nil {
+            placing = nil
+            return
+        }
+
+        order_at(aim.at)
+    }
+
+    on Keys.slot1.Pressed {
+        slot(1)
+    }
+
+    on Keys.slot2.Pressed {
+        slot(2)
+    }
+
+    on Keys.slot3.Pressed {
+        slot(3)
+    }
+
+    on Keys.slot4.Pressed {
+        slot(4)
+    }
+
+    on Keys.slot5.Pressed {
+        slot(5)
+    }
+
+    on Keys.slot6.Pressed {
+        slot(6)
+    }
+
+    on Keys.slot7.Pressed {
+        slot(7)
+    }
+
+    on Keys.slot8.Pressed {
+        slot(8)
+    }
+
+    -- The next worker standing still, and the camera to it.
+    on Keys.idle.Pressed {
+        let idle: [Shown] = []
+
+        for (_, unit) in shown {
+            if own(unit) and unit.kind == .Worker and unit.act == STILL {
+                idle.push(unit)
+            }
+        }
+
+        if idle.len() == 0 {
+            say("No idle workers")
+            return
+        }
+
+        idle.sort(|a, b| a.id < b.id)
+        next_idle = next_idle % idle.len() + 1
+        let unit = idle[next_idle]
+        selected = [unit.id]
+        picked_building = 0
+        focus_x = unit.to_x
+        focus_z = unit.to_z
+    }
+
+    on Keys.army.Pressed {
+        let army: [int] = []
+
+        for (id, unit) in shown {
+            if own(unit) and unit.kind != .Worker {
+                army.push(id)
+            }
+        }
+
+        selected = army
+        picked_building = 0
+    }
+
+    -- Where the building being placed would go: green where it fits, red where it doesn't.
+    let ghost = Part(
+        Name: "Placing",
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Transparency: 1,
+        Material: .ForceField,
+        Parent: workspace,
+    )
+
+    on RunService.RenderStepped {
+        if drag_from != nil {
+            drag_to = UserInputService.GetMouseLocation()
+        }
+
+        if let kind = placing {
+            if let at = mouse_on_ground() {
+                let (cx, cz) = corner_under(kind, at)
+                let size = kind.size() * CELL_STUDS
+                let fits = ground?.fits(cx, cz, kind.size()) ?? false
+                ghost.Size = Vector3(size, 3, size)
+                ghost.CFrame = CFrame(cx * CELL_STUDS + size / 2, 1.5, cz * CELL_STUDS + size / 2)
+                ghost.Color = if fits { GOOD } else { BAD }
+                ghost.Transparency = 0.3
+            }
+        } else {
+            ghost.Transparency = 1
+        }
+    }
+}

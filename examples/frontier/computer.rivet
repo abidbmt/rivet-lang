@@ -1,0 +1,345 @@
+-- A computer side: it plays through the same commands a player's client sends.
+
+use numbers.{FINE, mid_x, mid_z}
+use rules.{Kind, Build, Res, POP_MOST}
+use state.{Match, Side, Unit, Building, Task}
+use orders.{Log, Command, Order, give}
+use work.{nearest_res}
+use units.{enemy_near}
+
+let THINK_EVERY = 10   -- steps between its turns
+
+-- Its share of workers on each resource, in tenths: food, wood, gold, stone.
+fn share(res: Res) -> int {
+    match res {
+        Food => 4
+        Wood => 4
+        Gold => 2
+        Stone => 0
+    }
+}
+
+-- What a computer side remembers between turns.
+pub struct Mind {
+    side: int
+    wave: int = 6
+    attacks: int = 0
+}
+
+struct Count {
+    workers: [Unit] = []
+    idle_workers: [Unit] = []
+    army: [Unit] = []
+    idle_army: [Unit] = []
+    working: [Res: int] = [:]
+    has: [Build: int] = [:]
+    building_now: [Build: int] = [:]
+    town: Building? = nil
+}
+
+fn count(m: Match, side: int) -> Count {
+    let seen = Count()
+
+    for unit in Unit {
+        if unit.side != side or unit.hp <= 0 {
+            continue
+        }
+
+        if unit.kind == .Worker {
+            seen.workers.push(unit)
+
+            match unit.task {
+                Idle => seen.idle_workers.push(unit)
+                Gather(_) | Carry(_) => seen.working[unit.carry_res] += 1
+                Farm(_) | Haul(_) => seen.working[Res.Food] += 1
+                _ => {}
+            }
+        } else {
+            seen.army.push(unit)
+
+            if unit.task == .Idle {
+                seen.idle_army.push(unit)
+            }
+        }
+    }
+
+    for building in m.buildings {
+        if building.side != side {
+            continue
+        }
+
+        seen.has[building.kind] += 1
+
+        if not building.done {
+            seen.building_now[building.kind] += 1
+        }
+
+        if building.kind == .TownCenter and building.done and seen.town == nil {
+            seen.town = building
+        }
+    }
+
+    seen
+}
+
+-- A spot near a point where a building fits with a cell to spare round it, nearest first.
+pub fn spot_near(m: Match, kind: Build, cx: int, cz: int, from: int, to: int) -> (int, int)? {
+    let size = kind.size()
+
+    for ring in from..to {
+        for dz in -ring..ring {
+            for dx in -ring..ring {
+                if math.abs(dx) != ring and math.abs(dz) != ring {
+                    continue
+                }
+
+                let x = cx + dx
+                let z = cz + dz
+
+                if m.ground.fits(x - 1, z - 1, size + 2) {
+                    return (x, z)
+                }
+            }
+        }
+    }
+
+    nil
+}
+
+fn place_near(m: Match, log: Log, side: Side, kind: Build, x: int, z: int, worker: Unit) -> bool {
+    if not side.stock.has(kind.cost()) {
+        return false
+    }
+
+    let (cx, cz) = spot_near(m, kind, x // FINE, z // FINE, 3, 14) ?? return false
+    give(log, m, side.number, .Place(kind, cx, cz, [worker.id]))
+    true
+}
+
+-- The resources, most short of workers first, by their shares.
+fn needs(seen: Count) -> [Res] {
+    let order = Res.all()
+    let gap = |res: Res| share(res) * seen.workers.len() - (seen.working[res] ?? 0) * 10
+    order.sort(|a, b| gap(a) > gap(b))
+    order
+}
+
+-- Whether a worker farms a farm already.
+fn farmed(number: int) -> bool {
+    for unit in Unit {
+        match unit.task {
+            Farm(n) => if n == number { return true }
+            Haul(n) => if n == number { return true }
+            _ => {}
+        }
+    }
+
+    false
+}
+
+-- The nearest building of another side not on its team, to attack.
+fn enemy_target(m: Match, side: int, x: int, z: int) -> Building? {
+    var best: Building? = nil
+    var best_far = 0
+
+    for building in m.buildings {
+        if m.allied(side, building.side) {
+            continue
+        }
+
+        let far = building.edge_from(x, z)
+
+        if best == nil or far < best_far {
+            best = building
+            best_far = far
+        }
+    }
+
+    best
+}
+
+pub fn think(m: Match, log: Log, mind: Mind) {
+    if (m.tick + mind.side * 3) % THINK_EVERY != 0 {
+        return
+    }
+
+    let side = m.sides[mind.side]
+
+    if side.out {
+        return
+    }
+
+    let seen = count(m, mind.side)
+    let town = seen.town ?? return
+    let home_x = town.mid_x()
+    let home_z = town.mid_z()
+
+    -- Workers, up to 30.
+    if seen.workers.len() < 30 and town.queue.len() == 0 {
+        give(log, m, mind.side, .Train(town.number, .Worker))
+    }
+
+    -- A house before it runs out of room.
+    let builder = seen.idle_workers.find(|_| true) ?? seen.workers.find(|u| u.carry == 0 and u.task != .Idle) ?? seen.workers.find(|_| true)
+
+    if let worker = builder {
+        let houses_needed = side.room - side.pop <= 4 and side.room < POP_MOST
+        let wants: [Build] = []
+
+        if houses_needed and (seen.building_now[Build.House] ?? 0) == 0 {
+            wants.push(.House)
+        }
+
+        if seen.workers.len() >= 6 and (seen.has[Build.LumberCamp] ?? 0) == 0 {
+            wants.push(.LumberCamp)
+        }
+
+        if seen.workers.len() >= 8 and (seen.has[Build.Mill] ?? 0) == 0 {
+            wants.push(.Mill)
+        }
+
+        if seen.workers.len() >= 10 and (seen.has[Build.MiningCamp] ?? 0) == 0 {
+            wants.push(.MiningCamp)
+        }
+
+        if seen.workers.len() >= 12 and (seen.has[Build.Barracks] ?? 0) == 0 {
+            wants.push(.Barracks)
+        }
+
+        if seen.workers.len() >= 16 and (seen.has[Build.Range] ?? 0) == 0 {
+            wants.push(.Range)
+        }
+
+        if seen.workers.len() >= 20 and (seen.has[Build.Blacksmith] ?? 0) == 0 {
+            wants.push(.Blacksmith)
+        }
+
+        if seen.workers.len() >= 24 and (seen.has[Build.Stable] ?? 0) == 0 {
+            wants.push(.Stable)
+        }
+
+        -- Farms once the berries near home run low.
+        let berries = nearest_res(m, .Food, home_x, home_z, 12)
+
+        if berries == nil and (seen.working[Res.Food] ?? 0) * 10 < share(.Food) * seen.workers.len() and (seen.building_now[Build.Farm] ?? 0) == 0 {
+            wants.push(.Farm)
+        }
+
+        for kind in wants {
+            if (seen.building_now[kind] ?? 0) > 0 and kind != .House {
+                continue
+            }
+
+            if place_at_home(m, log, side, kind, town, worker) {
+                seen.idle_workers.retain(|u| u.id != worker.id)
+                break
+            }
+        }
+    }
+
+    -- Idle workers finish what is half built, then go where they are most needed.
+    let unfinished = m.buildings.filter(|b| b.side == mind.side and not b.done)
+
+    for worker in seen.idle_workers {
+        if let site = unfinished.pop() {
+            give(log, m, mind.side, .Send([worker.id], .Build(site.number)))
+            continue
+        }
+
+        if let farm = m.buildings.find(|b| b.side == mind.side and b.kind == .Farm and b.done and not farmed(b.number)) {
+            give(log, m, mind.side, .Send([worker.id], .Build(farm.number)))
+            seen.working[Res.Food] += 1
+            continue
+        }
+
+        for res in needs(seen) {
+            if let cell = nearest_res(m, res, home_x, home_z, 40) {
+                give(log, m, mind.side, .Send([worker.id], .Gather(cell)))
+                seen.working[res] += 1
+                break
+            }
+        }
+    }
+
+    train_army(m, log, side)
+
+    -- Its research, when it can spare the food.
+    for building in m.buildings {
+        if building.side != mind.side or not building.done or building.queue.len() > 0 {
+            continue
+        }
+
+        for tech in building.kind.researches() {
+            if side.learned.can(tech) and side.stock.food > tech.cost().food + 200 {
+                give(log, m, mind.side, .Learn(building.number, tech))
+                break
+            }
+        }
+    }
+
+    -- Enemies near home: every soldier turns to them.
+    if let near = enemy_near(m, mind.side, home_x, home_z, 14, true, false) {
+        match near {
+            Troop(id) => {
+                if let enemy = m.unit(id) {
+                    let ids = seen.army.map(|u| u.id)
+
+                    if ids.len() > 0 {
+                        give(log, m, mind.side, .Send(ids, .Charge(enemy.x, enemy.z)))
+                    }
+                }
+            }
+            Hall(_) => {}
+        }
+
+        return
+    }
+
+    -- A wave, once the army is big enough; each is bigger than the last.
+    if seen.idle_army.len() >= mind.wave {
+        let target = enemy_target(m, mind.side, home_x, home_z) ?? return
+        let ids = seen.idle_army.map(|u| u.id)
+        give(log, m, mind.side, .Send(ids, .Charge(target.mid_x(), target.mid_z())))
+        mind.attacks += 1
+        mind.wave += 4
+    }
+}
+
+fn place_at_home(m: Match, log: Log, side: Side, kind: Build, town: Building, worker: Unit) -> bool {
+    match kind {
+        LumberCamp => {
+            let cell = nearest_res(m, .Wood, town.mid_x(), town.mid_z(), 20) ?? return false
+            place_near(m, log, side, kind, mid_x(cell), mid_z(cell), worker)
+        }
+        MiningCamp => {
+            let cell = nearest_res(m, .Gold, town.mid_x(), town.mid_z(), 20) ?? return false
+            place_near(m, log, side, kind, mid_x(cell), mid_z(cell), worker)
+        }
+        Mill => {
+            let cell = nearest_res(m, .Food, town.mid_x(), town.mid_z(), 20) ?? return false
+            place_near(m, log, side, kind, mid_x(cell), mid_z(cell), worker)
+        }
+        _ => place_near(m, log, side, kind, town.mid_x(), town.mid_z(), worker)
+    }
+}
+
+fn train_army(m: Match, log: Log, side: Side) {
+    for building in m.buildings {
+        if building.side != side.number or not building.done or building.queue.len() >= 2 {
+            continue
+        }
+
+        let kinds = building.kind.trains()
+
+        if kinds.len() == 0 or building.kind == .TownCenter {
+            continue
+        }
+
+        -- Mostly the first it trains; every third, the second.
+        let kind = if kinds.len() > 1 and m.tick % 3 == 0 { kinds[2] } else { kinds[1] }
+
+        if side.stock.has(kind.cost()) and side.stock.food >= 100 {
+            give(log, m, side.number, .Train(building.number, kind))
+        }
+    }
+}
