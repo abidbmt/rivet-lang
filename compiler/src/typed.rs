@@ -968,6 +968,10 @@ pub enum TExprKind {
     /// of the class and holds each child not marked `?`, of its type, else
     /// nil.
     AsKids(TExprId, StructId),
+    /// `(value as? Chest)!`: the Instance as `AsKids` gives it, or a stop
+    /// that names the first child missing or of another class, and its
+    /// class there. With the `as?` as written and the type's name.
+    AsKidsSure(TExprId, StructId, String, String),
     /// `chest.Glow`: the child of that name, of the child's type. One not
     /// marked `?` stops, naming the line, when it is gone; one marked `?` is
     /// nil when it is missing or of another type.
@@ -1560,6 +1564,7 @@ impl Program {
             TExprKind::Tuple(items) => items.clone(),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
+            | TExprKind::AsKidsSure(a, _, _, _)
             | TExprKind::Child(a, _, _)
             | TExprKind::AsKidsWait(a, _)
             | TExprKind::ChildWait(a, _, _)
@@ -1608,6 +1613,7 @@ impl Program {
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
             | TExprKind::AsKids(..)
+            | TExprKind::AsKidsSure(..)
             | TExprKind::Child(..)
             | TExprKind::AsKidsWait(..)
             | TExprKind::ChildWait(..)

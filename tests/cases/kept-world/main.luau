@@ -6,7 +6,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 573 12 595 13 596 14 597 16 599 18 653 20 654 21 658 19 661 25 724 26 725 27 729 25 731 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 622 12 639 13 640 14 641 16 643 18 697 20 698 21 702 19 705 25 768 26 769 27 773 25 775 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -283,6 +283,55 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	end
 
 	return x
+end
+
+local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+
+	local class = if type(kind) == "string" then kind else kind[1]
+
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+
+	if type(kind) == "string" then
+		return nil
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+
+		if why ~= nil then
+			return why
+		end
+	end
+
+	return nil
+end
+
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+
+	if found ~= nil then
+		return found
+	end
+
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+
+	error(`\`{what}\` is nil: {why}`, 2)
 end
 
 local rivet_kids_Arena__Floor = {"Part", "Start", "Attachment"}
@@ -586,12 +635,7 @@ else
 	_1 = nil
 end
 
-local arena = rivet_as_kids(_1, rivet_kids_Arena)
-
-if arena == nil then
-	arena = error("`ServerStorage.FindFirstChild(\"Maps\")?.FindFirstChild(\"Arena\")?.Clone() as? Arena` is nil")
-end
-
+local arena = rivet_as_kids_sure(_1, rivet_kids_Arena, "ServerStorage.FindFirstChild(\"Maps\")?.FindFirstChild(\"Arena\")?.Clone() as? Arena", "Arena")
 arena.Parent = workspace
 arena:PivotTo(CFrame.new(0, 10, 0))
 local hit: number = 0
