@@ -15713,7 +15713,7 @@ impl<'a> Checker<'a> {
                             span,
                             format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can"),
                         )
-                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, maps and structs of these; send the rest with a client remote"),
+                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote"),
                     );
                 }
                 continue;
