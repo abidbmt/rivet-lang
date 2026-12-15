@@ -324,7 +324,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 **After the three tracks**
 
-**13. Rivet's own framework.** What the games each wrote again, such as start-up, players joining and leaving, rounds, teams and cleanup, moves into a framework written in Rivet, or into the language where the compiler can check it or make it faster. Answers what is left of pain 24. Done when: every game built so far is rewritten on it, each one shorter, with the same tests passing.
+**13. Rivet's own framework.** What the games each wrote again, such as start-up, players joining and leaving, rounds, teams and cleanup, moves into a framework written in Rivet, or into the language where the compiler can check it or make it faster. Answers what is left of pain 24. Done when: every game built so far is rewritten on it, each one shorter, with the same tests passing. **Done 15 December** (PR 114): `framework/`, with `player struct`, `@leaderboard` and `list.sort` in the language; all 20 games rewritten on it, 15,944 lines to 15,415.
 
 **14. Your turn.** You write a small game of your own in Rivet, in your editor, with the tools above. What gets in your way becomes the next list. Done when: you say so. That is also the finish line's real test.
 
@@ -341,6 +341,36 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 - **Work that is found becomes work.** The watch, and any thread that finds work it won't do itself, writes it under "Start now" in the state file. The coordinator starts a thread for each.
 - **The coordinator watches the end of the map.** When every step left is already running, it tells you once and asks for the next part. It never invents the next step itself.
+
+## The part after: what every language ships
+
+Written 15 December, from [research/product](research/product/README.md). The pains ask what hurts in Luau; this asks what ten toolchains (Rust, Go, Gleam, Zig, TypeScript, Deno, Dart, roblox-ts, Roblox's own and the community kit) and eight languages ship that Rivet doesn't, ranked by how many of the collected Roblox projects were built to do it and how much DevForum asks for it. You asked for `rivet setup`, `rivet new` and `rivet update` though every toolchain ships them; nothing on this list should need asking for again.
+
+These steps run beside step 14, since step 14 is you trying Rivet as a whole product. The part is done when every item in [the ranking](research/product/ranking.md) is built, or has a written reason why not.
+
+### The steps
+
+Seven steps, each a thread, side by side where their files allow. Inside a step, the order is the ranking's, except what you asked for, which comes first.
+
+```
+15. Get Rivet and keep it current     17. Learn Rivet           19. Studio both ways
+16. Start a game and ship it          18. The editor, the rest   20. The language's standard parts
+                        21. Move to Rivet, and try it
+```
+
+**15. Get Rivet and keep it current.** `rivet update` (you asked; being built in "Refresh rivet.exe and the VS Code extension"), Rivet installed by one line rather than a zip unpacked by hand, `rivet --version` naming a numbered release with notes, a game's `rivet.toml` naming the Rivet it needs, and builds for macOS and Linux beside Windows. Done when: one line installs Rivet and the extension on a fresh machine, `rivet update` moves it from one numbered release to the next, a game that needs a newer Rivet says so, and CI builds and tests Rivet on Windows, macOS and Linux.
+
+**16. Start a game and ship it.** `rivet new` with several starting points (you asked), a CI workflow it writes that installs Rivet, checks and tests, and several places of one game in one project sharing code. Done when: each starting point builds and its tests pass, its workflow is green on GitHub, and a game of a lobby and a match builds both places from one project.
+
+**17. Learn Rivet.** The guide and reference ("Write Rivet's documentation" is writing them), doc comments shown on hover and `rivet doc`, a page for every built-in and for Roblox's API as Rivet types it, docs and tools a coding agent can use, and error codes with `rivet explain`. Done when: hovering a function shows the comment above it, `rivet explain` prints an error's page by its code, and a coding agent given only the docs writes a game that builds.
+
+**18. The editor, the rest.** Studio opened on the game and played from `rivet` or the editor, Rivet in editors beyond VS Code and coloured on GitHub, quick fixes from each error's own fix, signature help, inlay hints and an outline, Studio's output linked to Rivet lines, and breakpoints in Rivet lines. Done when: one command opens Studio on the game and starts a playtest, an error's fix is one click in VS Code, and the same language server works in a second editor.
+
+**19. Studio both ways.** Studio plugins written in Rivet, what is built in Studio saved back to the project, images, sounds and meshes uploaded from files with their ids written into code, products and passes made through Open Cloud (already under "Start now"), and a player's saved data read and changed from the command line. Done when: a plugin written in Rivet runs in Studio, a part moved in Studio shows in the project's files, and a sound uploaded by `rivet` plays in a game by name.
+
+**20. The language's standard parts,** in the ranking's order: type aliases, printing and interpolating any value, `find`, `contains`, `map`, `filter` and `pop` on lists, bounds on generic types, `assert`, methods on enums, labelled `break` and `continue`, sub-lists by range, structs equal by value and as map keys, functions that take any number of values, structs taken apart into names, traits, Luau's library typed as Luau types it, and operators on your own structs. Each is one entry in decisions.md and a form in language.md. Done when: each is built or has a written reason why not, and the 19 find loops and 77 enum-matching functions in our games are written with them.
+
+**21. Move to Rivet, and try it.** Luau converted to Rivet, Luau code requiring Rivet's with its types, packages updated and listed when out of date, Rivet packages published for others, a REPL, code changed while a playtest runs, `rivet bench`, screens seen without playing, `rivet fix` when a form changes, and roblox-ts packages from npm. Done when: a Luau game from the collection converts to Rivet that builds and plays as before.
 
 ## Rivet's own framework and tools
 

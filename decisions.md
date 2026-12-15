@@ -3143,3 +3143,38 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            on Casting.cast.Pressed { ... }
   why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
   undo:    easy: docs/style.md
+
+2026-12-15  The part after the first version: what every language ships, steps 15 to 21
+  before:  plan.md ends at step 14; `rivet setup`, `rivet new` and `rivet update` were each built only after the owner asked
+  after:   plan.md steps 15 to 21, from research/product: 33 product items and 16 language features, each ranked on what
+           ten toolchains or eight languages ship, what Roblox code and our own games do by hand, and what DevForum asks for
+  why:     the owner, 2026-12-15: "We need to address these items that are missing from our language the just like we did
+           with the pain points". Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
+           steps whatever their rank. The steps are grouped by the files they touch, so threads run side by side. Our own
+           code, before (examples/quarry/rules.rivet), one of 77 functions that take an enum and match on it:
+
+               pub fn worth(ore: Ore) -> int {
+                   match ore {
+                       Stone => 1
+                       Copper => 3
+                       Iron => 7
+                       Silver => 15
+                       Gold => 32
+                       Crystal => 80
+                   }
+               }
+
+           and one of 19 find loops (examples/fireflies/round.rivet):
+
+               fn row_of(player: Player) -> Row? {
+                   for row in board {
+                       if row.name == player.Name {
+                           return row
+                       }
+                   }
+
+                   nil
+               }
+
+           How each is written instead is step 20's choice, one entry each.
+  undo:    easy: plan.md's section "The part after"
