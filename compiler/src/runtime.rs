@@ -1390,23 +1390,41 @@ end"#;
 /// their stay. A player who leaves is out of the list before any
 /// `PlayerRemoving` handler of the game's runs, and each stay ends. An `on`
 /// that starts runs first for everyone who can play already.
-pub fn playing(entered: bool) -> String {
+///
+/// `lives` adds each life of their characters (`LIVES`), for
+/// `Players.spawned` and `player.life`, given whether a Humanoid's `Died` is
+/// heard; `spawned` adds `Players.spawned` itself.
+pub fn playing(entered: bool, lives: Option<bool>, spawned: bool) -> String {
     let (top, come, gone, on) = if entered {
         (PLAYING_HEARD, PLAYING_COME, PLAYING_GONE, PLAYING_ON)
     } else {
         ("", "", "", "")
     };
+    let (live_top, live_come, live_gone, live_on) = match lives {
+        Some(died) => {
+            let top = if died {
+                LIVES.to_string()
+            } else {
+                let out = LIVES.replacen(LIVES_DIED, "", 1);
+                debug_assert!(out.len() < LIVES.len());
+                out
+            };
+            let on = if spawned { LIVES_ON } else { "" };
+            (top, LIVES_COME, LIVES_GONE, on)
+        }
+        None => (String::new(), "", "", ""),
+    };
     format!(
         r#"local rivet_in_players = game:GetService("Players")
 local rivet_in_list = {{}}
 local rivet_in_waits = {{}}
-{top}local function rivet_in_come(player: Player)
+{top}{live_top}local function rivet_in_come(player: Player)
 	rivet_in_waits[player] = nil
 	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
 		return
 	end
 	table.insert(rivet_in_list, player)
-{come}end
+{come}{live_come}end
 local function rivet_in_join(player: Player)
 	if rivet_in_waits[player] ~= nil then
 		return
@@ -1435,15 +1453,162 @@ rivet_in_players.PlayerRemoving:Connect(function(player: Player)
 	if i ~= nil then
 		table.remove(rivet_in_list, i)
 	end
-{gone}end)
+{live_gone}{gone}end)
 for _, player in rivet_in_players:GetPlayers() do
 	rivet_in_join(player)
 end
 local function rivet_playing(): {{ Player }}
 	return table.clone(rivet_in_list)
-end{on}"#
+end{on}{live_on}"#
     )
 }
+
+/// Each life of a character of a player who can play: from the character's
+/// coming, or the player's being able to play, until its Humanoid's health
+/// is 0 or it dies, it is removed (a respawn, `LoadCharacter`, the player's
+/// leaving) or destroyed, whichever comes first. `rivet_live.players[player]`
+/// holds the body and its `Lifetime` while it lives, nil between lives; the
+/// lives each `on Players.spawned` gave end first, then the player's own,
+/// which `player.life` reads. A character that is not a `Character` yet, a
+/// `Humanoid` and a `HumanoidRootPart` short, begins its life when they come.
+/// `Died` is heard beside the health, since Roblox fires it "usually when
+/// `Humanoid.Health` reaches 0" (creator-docs `922ac3d`, Humanoid.yaml), so
+/// not only then; in a test it isn't, since neither
+/// the stand-in server nor a Luau execution task runs physics, and a test
+/// kills by health alone.
+const LIVES: &str = r#"local rivet_live = { players = {}, heard = {} }
+function rivet_live.run(h: any, player: Player)
+	local l = rivet_live.players[player]
+	if h.live and l ~= nil and l.life ~= nil and h.lives[player] == nil then
+		local life = rivet_life()
+		h.lives[player] = life
+		task.spawn(h.f, player, l.body, life)
+	end
+end
+function rivet_live.stop(player: Player)
+	local l = rivet_live.players[player]
+	if l == nil then
+		return
+	end
+	for _, c in l.hears do
+		c:Disconnect()
+	end
+	table.clear(l.hears)
+	local life = l.life
+	l.life = nil
+	l.body = nil
+	if life == nil then
+		return
+	end
+	for _, h in table.clone(rivet_live.heard) do
+		local own = h.lives[player]
+		if own ~= nil then
+			h.lives[player] = nil
+			rivet_life_end(own)
+		end
+	end
+	rivet_life_end(life)
+end
+function rivet_live.begin(player: Player, l: any, body: Instance): boolean
+	local humanoid = body:FindFirstChild("Humanoid")
+	local root = body:FindFirstChild("HumanoidRootPart")
+	if not body:IsA("Model") or humanoid == nil or not humanoid:IsA("Humanoid") or root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	for _, c in l.hears do
+		c:Disconnect()
+	end
+	table.clear(l.hears)
+	if humanoid.Health <= 0 then
+		return true
+	end
+	local life = rivet_life()
+	l.body = body
+	l.life = life
+	local function gone()
+		if l.life == life then
+			rivet_live.stop(player)
+		end
+	end
+	table.insert(l.hears, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+		if humanoid.Health <= 0 then
+			gone()
+		end
+	end))
+	table.insert(l.hears, humanoid.Died:Connect(gone))
+	table.insert(l.hears, body.Destroying:Connect(gone))
+	for _, h in table.clone(rivet_live.heard) do
+		rivet_live.run(h, player)
+	end
+	return true
+end
+function rivet_live.start(player: Player, body: Instance?)
+	rivet_live.stop(player)
+	local l = rivet_live.players[player]
+	if l == nil or body == nil or rivet_live.begin(player, l, body) then
+		return
+	end
+	table.insert(l.hears, body.ChildAdded:Connect(function()
+		if l.life == nil and player.Character == body then
+			rivet_live.begin(player, l, body)
+		end
+	end))
+end
+function rivet_live.of(player: Player): any
+	local l = rivet_live.players[player]
+	return if l == nil then nil else l.life
+end
+"#;
+const LIVES_DIED: &str = "\ttable.insert(l.hears, humanoid.Died:Connect(gone))\n";
+const LIVES_COME: &str = r#"	local l = { body = nil, life = nil, hears = {}, own = {} }
+	rivet_live.players[player] = l
+	table.insert(l.own, player.CharacterAdded:Connect(function(body)
+		rivet_live.start(player, body)
+	end))
+	table.insert(l.own, player.CharacterRemoving:Connect(function(body)
+		if l.body == nil or l.body == body then
+			rivet_live.stop(player)
+		end
+	end))
+	rivet_live.start(player, player.Character)
+"#;
+const LIVES_GONE: &str = r#"	local l = rivet_live.players[player]
+	if l ~= nil then
+		rivet_live.stop(player)
+		for _, c in l.own do
+			c:Disconnect()
+		end
+		rivet_live.players[player] = nil
+	end
+"#;
+const LIVES_ON: &str = r#"
+function rivet_live.spawned(): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, lives = {}, live = true }
+			table.insert(rivet_live.heard, h)
+			for _, player in table.clone(rivet_in_list) do
+				rivet_live.run(h, player)
+			end
+			return {
+				Disconnect = function()
+					if not h.live then
+						return
+					end
+					h.live = false
+					local i = table.find(rivet_live.heard, h)
+					if i ~= nil then
+						table.remove(rivet_live.heard, i)
+					end
+					for player, life in h.lives do
+						h.lives[player] = nil
+						rivet_life_end(life)
+					end
+				end,
+			}
+		end,
+	}
+end"#;
 
 /// What `on Players.entered` adds to `playing`: each `on` and the stays it
 /// gave.
@@ -2712,7 +2877,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		return true
 	end
-	-- Each field as a save holds it, false for one no save can hold.
+	-- What encoded gives for a field no save can hold: not false, which a
+	-- bool field holds.
+	local UNFIT = {}
+	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
 		for _, field in saved.fields do
@@ -2721,7 +2889,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				out[field[1]] = nil
 			else
 				local fits, value = rivet_encode(field[2], v)
-				out[field[1]] = if fits then value else false
+				out[field[1]] = if fits then value else UNFIT
 			end
 		end
 		return out
@@ -2733,7 +2901,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		for _, field in saved.fields do
 			local name = field[1]
 			local was, now = before[name], after[name]
-			if was ~= false and now ~= false and not same(was, now) then
+			if was ~= UNFIT and now ~= UNFIT and not same(was, now) then
 				changed[name] = true
 				if was == nil then
 					table.insert(cleared, name)
@@ -2961,11 +3129,57 @@ end"#;
 /// here already first. A player's go once every handler of their leave has
 /// run. A reset sets each player's keys again from a fresh one, in place, so
 /// a name held for one stays good.
-pub const PER_PLAYER: &str = r#"local rivet_joined = {}
+///
+/// A kind with `@life` fields has their keys, and `life`, which runs its
+/// handlers with a player and theirs when one of the player's lives ends:
+/// when the Humanoid's health reaches 0 or it dies, when the character is
+/// removed or destroyed, whichever comes first, once each character. They
+/// run once every handler of that end has, so those still read the life's
+/// values. A test's build doesn't hear `Died`, which neither the stand-in
+/// nor a Luau execution task fires: a test player dies at 0 health.
+pub fn per_player(lives: bool, play: bool) -> String {
+    let mut out = String::new();
+    let (mut life, mut died) = (true, true);
+    for line in PER_PLAYER.lines() {
+        match line.trim() {
+            "--rivet:life" => life = lives,
+            "--rivet:died" => died = !play,
+            "--rivet:end life" => life = true,
+            "--rivet:end died" => died = true,
+            _ if life && died => {
+                out.push_str(line);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    out.pop();
+    out
+}
+
+const PER_PLAYER: &str = r#"local rivet_joined = {}
 local rivet_per_players = {}
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
+	--rivet:life
+	if life ~= nil then
+		local heard = {}
+		kind.life_keys = life
+		kind.life_heard = heard
+		kind.life = {
+			Connect = function(_, f)
+				table.insert(heard, f)
+			end,
+		}
+		function kind.life_reset(x: any)
+			local new = fresh()
+			for _, k in life do
+				x[k] = new[k]
+			end
+		end
+	end
+	--rivet:end life
 	kind.added = {
 		Connect = function(_, f)
 			table.insert(handlers, f)
@@ -3004,6 +3218,85 @@ local function rivet_join(p: Player)
 end
 local function rivet_per_player_start()
 	local Players = game:GetService("Players")
+	--rivet:life
+	local function life_ended(p: Player)
+		task.defer(function()
+			for _, kind in rivet_per_players do
+				local x = kind.of[p]
+				if x ~= nil and kind.life ~= nil then
+					for _, f in kind.life_heard do
+						f(p, x)
+					end
+				end
+			end
+		end)
+	end
+	local function watch(p: Player)
+		local ends = {}
+		local function each(body: Model)
+			if ends[body] ~= nil then
+				return
+			end
+			local links = {}
+			local ended = false
+			local function done()
+				if ended then
+					return
+				end
+				ended = true
+				ends[body] = nil
+				for _, c in links do
+					c:Disconnect()
+				end
+				life_ended(p)
+			end
+			ends[body] = done
+			local function heard(h: Instance)
+				if not h:IsA("Humanoid") then
+					return false
+				end
+				local humanoid = h :: Humanoid
+				table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+					if humanoid.Health <= 0 then
+						done()
+					end
+				end))
+				--rivet:died
+				table.insert(links, humanoid.Died:Connect(done))
+				--rivet:end died
+				if humanoid.Health <= 0 then
+					done()
+				end
+				return true
+			end
+			local h = body:FindFirstChildOfClass("Humanoid")
+			if h == nil or not heard(h) then
+				local waiting
+				waiting = body.ChildAdded:Connect(function(x)
+					if heard(x) then
+						waiting:Disconnect()
+					end
+				end)
+				table.insert(links, waiting)
+			end
+			table.insert(links, body.Destroying:Connect(done))
+		end
+		p.CharacterAdded:Connect(each)
+		p.CharacterRemoving:Connect(function(body)
+			local f = ends[body]
+			if f ~= nil then
+				f()
+			end
+		end)
+		if p.Character ~= nil then
+			each(p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	--rivet:end life
 	Players.PlayerAdded:Connect(rivet_join)
 	Players.PlayerRemoving:Connect(function(p)
 		task.defer(function()
@@ -4033,6 +4326,32 @@ local rivet_stand_game = setmetatable({
 	end,
 })
 local rivet_play = { kinds = {} }
+-- A test player's body, standing at `at`: a root, a head and a Humanoid.
+local function rivet_play_body(name, at)
+	local body = rivet_real_instance.new("Model")
+	body.Name = name
+	local root = rivet_real_instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Anchored = true
+	root.CanCollide = false
+	root.CFrame = CFrame.new(at)
+	root.Parent = body
+	local head = rivet_real_instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(2, 1, 1)
+	head.Anchored = true
+	head.CanCollide = false
+	head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+	head.Parent = body
+	local humanoid = rivet_real_instance.new("Humanoid")
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.Parent = body
+	body.PrimaryPart = root
+	body.Parent = workspace
+	return body
+end
 local function rivet_person(name, id, locale)
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
@@ -4070,6 +4389,22 @@ local function rivet_person(name, id, locale)
 	function p.Kick()
 		task.spawn(rivet_play.leave, p)
 	end
+	-- As on Roblox: the old body's `CharacterRemoving`, then it is
+	-- destroyed, then a new one where it stood, and `CharacterAdded`.
+	function p.LoadCharacterAsync()
+		local old = p.Character
+		local at = Vector3.zero
+		if old ~= nil then
+			local root = old:FindFirstChild("HumanoidRootPart")
+			if root ~= nil then
+				at = root.Position
+			end
+			p.CharacterRemoving.fire(old)
+			old:Destroy()
+		end
+		p.Character = rivet_play_body(name, at)
+		p.CharacterAdded.fire(p.Character)
+	end
 	return setmetatable(p, { __tostring = function()
 		return name
 	end })
@@ -4092,29 +4427,7 @@ function rivet_play.join(name, at, loading, locale)
 	local p = rivet_person(name, id, locale)
 	table.insert(rivet_used, p)
 	if at ~= nil then
-		local body = rivet_real_instance.new("Model")
-		body.Name = name
-		local root = rivet_real_instance.new("Part")
-		root.Name = "HumanoidRootPart"
-		root.Size = Vector3.new(2, 2, 1)
-		root.Anchored = true
-		root.CanCollide = false
-		root.CFrame = CFrame.new(at)
-		root.Parent = body
-		local head = rivet_real_instance.new("Part")
-		head.Name = "Head"
-		head.Size = Vector3.new(2, 1, 1)
-		head.Anchored = true
-		head.CanCollide = false
-		head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
-		head.Parent = body
-		local humanoid = rivet_real_instance.new("Humanoid")
-		humanoid.RequiresNeck = false
-		humanoid.BreakJointsOnDeath = false
-		humanoid.Parent = body
-		body.PrimaryPart = root
-		body.Parent = workspace
-		p.Character = body
+		p.Character = rivet_play_body(name, at)
 	end
 	p.Parent = rivet_stand
 	table.insert(rivet_list, p)

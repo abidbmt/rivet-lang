@@ -916,6 +916,23 @@ main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a cli
 
 The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.
 
+### `until life` goes in a player struct
+
+```rivet,fails
+saved struct Guise {
+    disguised: bool = false until life
+}
+```
+
+```text
+main.rivet:2:29: error[player]: a saved field is kept between visits, so `disguised` can't go back each life
+  2 |     disguised: bool = false until life
+    |                             ^^^^^^^^^^
+   help: what lasts one life goes in a `player struct`, as `disguised: bool = false until life`
+```
+
+A field that lasts `until life` goes back to its default each time a player's character dies or is removed, so it belongs to what a player holds while they are here: a `player struct`. A saved field is kept between visits, and a plain struct has no player. `life` is the only end a field takes for now: a round's fields go back when the round code calls `Guise.reset()` ([players](guides/players.md#what-lasts-one-life-until-life)).
+
 ## `leaderboard`: a field on the leaderboard
 
 ```rivet,fails
@@ -1270,7 +1287,7 @@ main.rivet:1:28: error[twice]: `"sword"` is a key twice in this map
    help: a map keeps one value for each key: take one of them out
 ```
 
-The same for a field, a method, a case or a value named twice.
+The same for a field, a method, a case or a value named twice, and for a function that writes every case of an enum again, `fn all() -> [Ore] { [.Stone, .Gold] }`: `Ore.cases` is that list, and `rivet fix` writes it.
 
 ## `roblox`: Roblox's API used as Roblox says not to
 

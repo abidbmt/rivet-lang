@@ -94,6 +94,10 @@ let_decl: LET pattern EQ expr
         | LET pattern COLON type EQ expr
         | LET pattern EQ postfix block
         | LET pattern COLON type EQ postfix block
+        | LET pattern EQ postfix UNTIL postfix
+        | LET pattern COLON type EQ postfix UNTIL postfix
+        | LET pattern EQ postfix UNTIL postfix block
+        | LET pattern COLON type EQ postfix UNTIL postfix block
         ;
 var_decl: VAR NAME EQ expr
         | VAR NAME COLON type
@@ -134,6 +138,7 @@ member: field
       ;
 field: NAME COLON type
      | NAME COLON type EQ expr
+     | NAME COLON type EQ expr UNTIL postfix
      ;
 method: decl_fn | attrs decl_fn ;
 decl_fn: fn_decl | mods fn_decl ;

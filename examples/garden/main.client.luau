@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1132 91 1143 156 1153 1 1154 2 1156 4 1157 5 1159 6 1160 7 1162 9 1163 10 1164 11 1170 4 1172 357 1173 358 1175 359 1176 360 1177 361 1178 360 1180 364 1182 365 1183 366 1189 368 1194 369 1196 370 1197 371 1198 372 1199 373 1200 369 1203 374 1212 369 1215 377 1217 378 1218 379 1219 380 1220 381 1221 382 1222 377 1226 368 1232 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1132 91 1143 156 1153 1 1154 2 1156 4 1157 5 1159 6 1160 7 1162 9 1163 10 1164 11 1170 4 1172 356 1173 357 1175 358 1176 359 1177 360 1178 359 1180 363 1182 364 1183 365 1189 367 1194 368 1196 369 1197 370 1198 371 1199 372 1200 368 1203 373 1212 368 1215 376 1217 377 1218 378 1219 379 1220 380 1221 381 1222 376 1226 367 1232 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1180,7 +1180,7 @@ end
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:330")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:329")
 
 		if gui == nil then
 			return

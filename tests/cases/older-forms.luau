@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 371 151 386 3 387 4 388 5 389 6 390 7 391 8 392 9 394 10 395 11 396 12 397 13 400 14 401 15 404 16 405 17 407 19 408 20 411 23 412 24 415 33 416 34 417 33 419 45 420 46 421 45 423 61 424 62 426 64 427 65 428 66 431 69 448 70 452 74 453 75 456 78 459 79 462 82 463 79 465 85 467 87 468 88 469 89 470 88 472 92 478 93 484 95 485 96 486 97 489 100 490 101 494 102 502 101 505 106 506 107 507 109 512 111 513 112 523 113 529 114 532 117 533 118 536 121 537 122 538 123 539 125 542 126 543 144 544 145 545 146 546 147 562 148 563 149 564 150 565 151 566 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 371 156 386 3 387 4 388 5 389 6 390 7 391 8 392 9 394 10 395 11 396 12 397 13 400 14 401 15 404 16 405 17 407 19 408 20 411 23 412 24 415 33 416 34 417 33 419 45 420 46 421 45 423 61 424 62 426 64 427 65 428 66 431 69 448 70 452 74 453 75 456 78 459 79 462 82 463 79 465 85 467 87 468 88 469 89 470 88 472 92 478 93 484 95 485 96 486 97 489 100 490 101 494 102 502 101 505 106 506 107 507 109 512 111 513 112 523 113 529 114 532 117 533 118 536 121 537 122 538 123 539 125 542 126 543 128 545 129 548 130 549 131 550 149 551 150 552 151 553 152 569 153 570 154 571 155 572 156 573 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -540,6 +540,13 @@ local ding = Instance.new("Sound")
 ding.SoundId = "rbxassetid://9120972444"
 ding.Parent = workspace
 ding.SoundId = "rbxassetid://9120972445"
+local hud = Instance.new("ScreenGui")
+hud.Parent = workspace
+local coin = Instance.new("ImageLabel")
+coin.Image = "rbxassetid://86471768414552"
+coin.Parent = hud
+coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+coin.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
 print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
 print(rivet_map_len(scores) + local_scores())

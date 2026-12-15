@@ -1,0 +1,12 @@
+until-body.rivet:7:41: warning: `body` is destroyed seconds after the character dies, at its next spawn, so what ends with it runs on in a dead body
+  7 |         let carrying = Lifetime(within: body)
+    |                                         ^^^^
+   help: end it with the character's life: `on Players.spawned |player, character, life|`, then `until life`; a life ends at death, a respawn or leaving
+until-body.rivet:9:39: warning: `character` is destroyed seconds after the character dies, at its next spawn, so what ends with it runs on in a dead body
+  9 |         on RunService.Heartbeat until character {
+    |                                       ^^^^^^^^^
+   help: end it with the character's life: `on Players.spawned |player, character, life|`, then `until life`; a life ends at death, a respawn or leaving
+until-body.rivet:13:24: warning: `root` is destroyed seconds after the character dies, at its next spawn, so what ends with it runs on in a dead body
+  13 |         after(3) until root {
+     |                        ^^^^
+    help: end it with the character's life: `on Players.spawned |player, character, life|`, then `until life`; a life ends at death, a respawn or leaving

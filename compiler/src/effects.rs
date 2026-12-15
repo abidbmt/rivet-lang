@@ -425,7 +425,7 @@ fn on_the_clock(p: &Program, body: &Block) -> bool {
 fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
-        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::PlayerLife(_) => true,
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
@@ -433,7 +433,11 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         TExprKind::Static(path, _) if path == "rivet_entered" => true,
         // A player comes into the game, and an input struct's action arrives
         // through a remote, or from the engine's input, between steps.
-        TExprKind::Static(path, _) if path == "rivet_game_entered" => true,
+        TExprKind::Static(path, _)
+            if path == "rivet_game_entered" || path == "rivet_live.spawned" =>
+        {
+            true
+        }
         TExprKind::InputSignal(..) => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
@@ -691,6 +695,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Every player's struct, each field set again.
         TExprKind::PlayerReset(s) => {
             for (f, _, _) in &p.structs[*s as usize].fields {
+                d.fields.insert((*s, f.clone()));
+            }
+        }
+        // One player's `@life` fields, set back as a life ends.
+        TExprKind::PlayerLifeReset(s, _) => {
+            for f in &p.structs[*s as usize].life {
                 d.fields.insert((*s, f.clone()));
             }
         }

@@ -25,10 +25,10 @@ lasts-errors.rivet:35:10: error[values]: `plain` takes no block after its call
   35 | plain(2) {
      |          ^
     help: a function given lines after its call names them last: `fn every(seconds: number, turn: block)`
-lasts-errors.rivet:39:16: error[lifetime]: `until` after a call goes with a Rivet function that lasts until one, or an asset struct's `animate`
+lasts-errors.rivet:39:16: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, a call of a function that lasts `until` one, or an asset struct's `animate`
   39 | math.max(1, 2) until workspace
      |                ^^^^^
-    help: a function that lasts says so after its values: `fn every(seconds: number, turn: block) until life`
+    help: `let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
 lasts-errors.rivet:42:23: error[values]: the block of `given` is given 1 value
   42 |     await given() |a, b| {
      |                       ^

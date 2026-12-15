@@ -674,6 +674,7 @@ fn write_with(
         "rivet_in_join",
         "rivet_playing",
         "rivet_game_entered",
+        "rivet_live",
         "rivet_zones",
         "rivet_zone_players",
         "rivet_zone_beat",
@@ -1283,7 +1284,14 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
+    // `let glow = Highlight(...) until round`: an Instance tied, to a
+    // `Lifetime` or to another Instance, in a table that destroys it.
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
     let until = uses_until(program, &body)
+        || used_static("rivet_until")
         || !followed.is_empty()
         || used.iter().any(|&e| {
             matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)
@@ -1304,7 +1312,18 @@ fn write_with(
         matches!(&program.expr(e).kind,
             TExprKind::Static(path, _) if path == "rivet_game_entered")
     });
+    // `Players.spawned` and `player.life`: each life of a character.
+    let spawned = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_live.spawned")
+    });
+    let lives = spawned
+        || used.iter().any(|&e| {
+            matches!(&program.expr(e).kind,
+                TExprKind::Static(path, _) if path == "rivet_live.of")
+        });
     let playing = game_entered
+        || lives
         || used.iter().any(|&e| {
             matches!(&program.expr(e).kind,
                 TExprKind::Static(path, _) if path == "rivet_playing")
@@ -1338,6 +1357,7 @@ fn write_with(
     }
     if zones
         || game_entered
+        || lives
         || states
         || used
             .iter()
@@ -1352,12 +1372,20 @@ fn write_with(
         w.lines(crate::runtime::ZONES);
     }
     if playing {
-        w.lines(&crate::runtime::playing(game_entered));
+        // A test runs where there is no physics, on the stand-in server or
+        // in a Luau execution task, so no Humanoid dies but by its health,
+        // and hearing `Died` would set the test aside.
+        let died = tests.is_none();
+        w.lines(&crate::runtime::playing(
+            game_entered,
+            lives.then_some(died),
+            spawned,
+        ));
     }
     let mine_sent = side == Side::Server
         && !testing
         && !program.mine_shows.is_empty()
-        && program.structs.iter().any(|s| s.saved);
+        && program.structs.iter().any(|s| s.saved || s.per_player);
     let syncs = side == Side::Server && !testing && !program.synced.is_empty();
     if keyed_rows || mine_sent || syncs {
         w.lines(crate::runtime::SAME);
@@ -1693,7 +1721,10 @@ fn write_with(
         .filter(|&s| program.structs[s as usize].per_player)
         .collect();
     if side == Side::Server && !per_player.is_empty() && !testing {
-        w.lines(crate::runtime::PER_PLAYER);
+        let lives = per_player
+            .iter()
+            .any(|&s| !program.structs[s as usize].life.is_empty());
+        w.lines(&crate::runtime::per_player(lives, w.play));
         for &s in &per_player {
             w.per_player(s, mine.contains(&s));
         }
@@ -4158,7 +4189,25 @@ impl Writer<'_> {
             .iter()
             .map(|k| format!("\"{k}\""))
             .collect();
-        self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        let life: Vec<String> = def
+            .life
+            .iter()
+            .flat_map(|f| {
+                let mut ks = vec![f.clone()];
+                ks.extend(self.storage.flat_slots(s, f));
+                ks
+            })
+            .map(|k| format!("\"{k}\""))
+            .collect();
+        if life.is_empty() {
+            self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        } else {
+            self.line(&format!(
+                "end, {{ {} }}, {{ {} }})",
+                keys.join(", "),
+                life.join(", ")
+            ));
+        }
         if mirror {
             let title = def.name.clone();
             let sent = self.p.mirror_fields(s);
@@ -4944,6 +4993,7 @@ impl Writer<'_> {
                     | TExprKind::Push(..)
                     | TExprKind::Clear(_)
                     | TExprKind::PlayerReset(_)
+                    | TExprKind::PlayerLifeReset(..)
                     | TExprKind::Retain(..)
                     | TExprKind::Sort(..)
                     | TExprKind::ListFn(..)
@@ -5808,6 +5858,7 @@ impl Writer<'_> {
             | TExprKind::Push(..)
             | TExprKind::Clear(_)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLifeReset(..)
             | TExprKind::Retain(..)
             | TExprKind::Sort(..)
             | TExprKind::ListFn(..) => true,
@@ -6576,6 +6627,40 @@ impl Writer<'_> {
                     self.each_entity(sid, *var, body);
                 }
                 self.leave_loop();
+            }
+            // `for ore in Ore.cases`: the case numbers counted, with no list.
+            TStmt::Each {
+                key,
+                var,
+                list,
+                body,
+                ..
+            } if self.row_each.is_none()
+                && let Some(n) = every_case(self.p, *list) =>
+            {
+                let name = var.map(|v| self.names[v as usize].clone());
+                let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
+                let promoted = self.promote(body);
+                match key {
+                    Some(k) => {
+                        let place = self.names[*k as usize].clone();
+                        self.line(&format!("for {} = 1, {n} do", self.typed_name(*k)));
+                        self.indent += 1;
+                        if name.is_some() {
+                            self.line(&format!("local {typed} = {place} - 1"));
+                        }
+                    }
+                    None => {
+                        self.line(&format!("for {typed} = 0, {} do", n as i64 - 1));
+                        self.indent += 1;
+                    }
+                }
+                self.enter_loop(body);
+                self.loop_block(body, &Tail::Discard);
+                self.leave_loop();
+                self.indent -= 1;
+                self.line("end");
+                self.unpromote(promoted);
             }
             TStmt::Each {
                 key,
@@ -8424,6 +8509,11 @@ impl Writer<'_> {
             TExprKind::PlayerReset(sid) => {
                 let name = self.saved_names[*sid as usize].clone();
                 self.line(&format!("rivet_reset({name})"));
+            }
+            TExprKind::PlayerLifeReset(sid, record) => {
+                let name = self.saved_names[*sid as usize].clone();
+                let v = self.value(*record);
+                self.line(&format!("{name}.life_reset({})", v.text));
             }
             // A state machine's change, checked where `crate::goes` couldn't
             // prove it goes.
@@ -10568,6 +10658,14 @@ impl Writer<'_> {
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
             }
+            // `let glow = Highlight(...) until round`: what `rivet_tie` or
+            // `rivet_until` holds, as it holds a connection, so neither asks
+            // what it holds. A table and a function a part, and no name at
+            // the top of the module.
+            TExprKind::Static(path, args) if path == "rivet_made" => {
+                let item = self.value(args[0]).at(P_ATOM);
+                Val::atom(format!("{{ Disconnect = function() {item}:Destroy() end }}"))
+            }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
@@ -10753,6 +10851,8 @@ impl Writer<'_> {
                 text: self.column_len(c, &[]),
                 prec: P_UNARY,
             },
+            // `Ore.cases.len()`, known as the program is written.
+            TExprKind::ListLen(l) if let Some(n) = every_case(self.p, *l) => Val::atom(n.to_string()),
             TExprKind::ListLen(l) => {
                 let v = self.value(*l);
                 Val {
@@ -10981,9 +11081,12 @@ impl Writer<'_> {
             TExprKind::PlayerAdded(sid) => {
                 Val::atom(format!("{}.added", self.saved_names[*sid as usize]))
             }
-            TExprKind::PlayerReset(_) => {
+            TExprKind::PlayerReset(_) | TExprKind::PlayerLifeReset(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::PlayerLife(sid) => {
+                Val::atom(format!("{}.life", self.saved_names[*sid as usize]))
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.saved_names[*sid as usize]))
@@ -11646,6 +11749,28 @@ fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
         }
     }
     out
+}
+
+/// How many cases a list holds when it is every case of an enum whose cases
+/// hold nothing, in order, as `Ore.cases` gives: each its case's number,
+/// from 0.
+pub(crate) fn every_case(p: &Program, list: TExprId) -> Option<usize> {
+    let TExprKind::NewList(items) = &p.expr(list).kind else {
+        return None;
+    };
+    let mut of = None;
+    for (i, &x) in items.iter().enumerate() {
+        let TExprKind::NewCase(e, c, vs) = &p.expr(x).kind else {
+            return None;
+        };
+        if !vs.is_empty() || *c as usize != i || of.is_some_and(|o| o != *e) {
+            return None;
+        }
+        of = Some(*e);
+    }
+    let e = of?;
+    let def = &p.enums[e as usize];
+    (!def.has_data() && def.cases.len() == items.len()).then_some(items.len())
 }
 
 /// At most this many value structs of constants are made once at the top of

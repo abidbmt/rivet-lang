@@ -139,16 +139,30 @@ fn update_downloads_the_release_and_runs_its_setup() {
 }
 
 #[test]
-fn update_without_a_login_says_how_to_get_one() {
+fn update_without_a_login_downloads_with_none() {
+    let (base, heard) = stand_in("v999.0.8");
+    let home = std::env::temp_dir().join(format!("rivet-update-home-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .arg("update")
         .env_remove("GITHUB_TOKEN")
         .env_remove("GH_TOKEN")
-        .env("PATH", "/nonexistent")
-        .env("RIVET_GITHUB", "http://127.0.0.1:9")
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", &home)
+        .env("RIVET_GITHUB", &base)
         .output()
         .unwrap();
-    let said = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success());
-    assert!(said.contains("needs your GitHub login"), "{said}");
+    let said =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{said}");
+    assert!(said.contains("new rivet ran: setup"), "{said}");
+    let heard = heard.lock().unwrap();
+    assert_eq!(
+        heard[..2],
+        [
+            "/repos/abidbmt/rivet-lang/releases/latest ".to_string(),
+            "/repos/abidbmt/rivet-lang/releases/assets/9 ".to_string(),
+        ],
+        "{heard:?}"
+    );
 }

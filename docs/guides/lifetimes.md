@@ -41,18 +41,18 @@ Roblox tells Rivet of a destroy at the end of the moment it happened in, since s
 
 ## A Lifetime
 
-`Lifetime()` makes one. `until life` ties a handler, timer or thread to it, `on life.ended` runs once it ends, and `life.end()` ends it:
+`Lifetime()` makes one. `until life` ties a handler, timer or thread to it, or an Instance made, which it destroys; `on life.ended` runs once it ends, and `life.end()` ends it:
 
 ```rivet
 fn light_up(lamp: Model, lit: Lifetime) {
-    let glow = PointLight(Parent: lamp)
+    let glow = PointLight(Parent: lamp) until lit
 
     on RunService.Heartbeat until lit {
         glow.Brightness = 1 + math.sin(os.clock() * 4)
     }
 
     on lit.ended {
-        glow.Destroy()
+        print("the lamp is dark")
     }
 }
 
@@ -73,6 +73,24 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
 ```
 
 `Lifetime(within: lamp)` also ends when `lamp` is destroyed, or when another `Lifetime` it is within ends. What is tied to one ends last tied first, the lifetimes within it end too, and ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
+
+## An Instance made until
+
+`until` after an Instance made destroys it when its owner ends, a `Lifetime`, an Instance or a state, as it ends a handler. What a round marks goes with the round:
+
+```rivet
+fn mark(body: Model, round: Lifetime) {
+    Highlight(FillColor: Color3.fromRGB(255, 60, 60), Parent: body) until round
+
+    let tag = BillboardGui(Size: UDim2.fromOffset(120, 30), Parent: body) until round {
+        TextLabel(Text: "Seeker", Size: UDim2.fromScale(1, 1))
+    }
+
+    print(tag.Name)
+}
+```
+
+In Luau each is destroyed by hand, in a list a reset goes over or a bag's `Add`, and one left out stays on the next round. `until` goes before an Instance's children, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` a lifetime that has ended is destroyed at once. What a lifetime holds ends last tied first, so an `on round.ended` block tied after the Instance still finds it there.
 
 ## until a state
 
@@ -106,6 +124,34 @@ fn drop(gem: Gem) {
 ```
 
 A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Rivet knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
+
+## A character's life
+
+A character lives from its spawn until it dies, it is taken away for a new one, or its player leaves. `on Players.spawned` runs once for each life, and its `life` ends at whichever comes first, so a regen or a carried load stops at the death:
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+
+    on life.ended {
+        print("{player.Name} is down")
+    }
+}
+
+fn sprint(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 24
+
+    after(3) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
+`player.life` is the life now, or `nil` while their character is dead or not there, so a press or a remote ties its timer to it, and does nothing for a dead player. In Luau that is `CharacterAdded`, then `Died` and `CharacterRemoving` heard each time, and a Maid cleaned in both; most libraries clean only when the body is destroyed, seconds after the death, at the next spawn. So `until body` under `CharacterAdded` warns, naming `life`. A dead body's own things, a corpse's glow, still go `until` the body.
 
 ## defer
 
@@ -159,6 +205,7 @@ The call reads like `every`, and is checked like it: inside a function, a call w
 - Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
 - Something made for a stretch of time that code decides, such as a round or a power-up: a `Lifetime`, ended by `life.end()`.
 - Something that belongs to one state of a thing, such as a dropped gem's way home: `until` the state's place.
+- Something for one life of a character, such as a regen or a carried log: `until life`, from `on Players.spawned` or `player.life`.
 - Something one thread holds while it runs: `defer`.
 - A function that starts something for its caller: `until life` after its values, and the caller says what it lasts until.
 

@@ -698,7 +698,7 @@ for (place, name) in names.enumerate() {
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. `Tool.cases` is every case of an enum whose cases hold nothing, in the order written: a new list each read, which `for` walks without making it. A list of every case written out warns, and `fn cases` is Rivet's own. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -710,10 +710,6 @@ enum Tool {
             Sword => 4
             Bow => 30
         }
-    }
-
-    fn all() -> [Tool] {
-        [.Sword, .Bow]
     }
 }
 
@@ -756,7 +752,7 @@ match goal {
 }
 
 let reach = Tool.Bow.reach()
-let reaches = Tool.all().map(|tool| tool.reach())
+let reaches = Tool.cases.map(|tool| tool.reach())
 let dear = cheapest([Rank.Rare, Rank.Common])
 
 let size = match score {
@@ -1120,7 +1116,7 @@ $ rivet profile examples/wave-defense wave-defense.json
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must a call of a function that lasts `until` its caller says, such as `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets), `patrol(stops) until arena` (Functions).
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must a call of a function that lasts `until` its caller says, such as `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets), `patrol(stops) until arena` (Functions). After an Instance made, `until` destroys it when the owner ends: `let glow = Highlight(Parent: body) until round`, or on a line of its own. It goes before the Instance's children, `Model(Parent: workspace) until round { ... }`, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` what has ended is destroyed at once. Anything else before `until` is an error.
 
 ```rivet
 fn match_of(seconds: int) {
@@ -1152,18 +1148,18 @@ spawn {
 }
 ```
 
-A `Lifetime` is one that code ends. `Lifetime()` makes one, and `Lifetime(within: owner)` makes one that also ends with an Instance or another `Lifetime`. `until life` ties a handler, timer or `spawn` block to it, as `until arena` does, and `on life.ended` runs once it ends. `life.end()` ends it at once: what is tied to it ends last tied first, the lifetimes within it end too, and a `spawn` block's `defer`s run. Ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
+A `Lifetime` is one that code ends. `Lifetime()` makes one, and `Lifetime(within: owner)` makes one that also ends with an Instance or another `Lifetime`. `until life` ties a handler, timer or `spawn` block to it, as `until arena` does, and `on life.ended` runs once it ends. `life.end()` ends it at once: what is tied to it ends last tied first, an Instance made `until life` destroyed in its turn, the lifetimes within it end too, and a `spawn` block's `defer`s run. Ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
 
 ```rivet
 fn light_up(lamp: Model, lit: Lifetime) {
-    let glow = PointLight(Parent: lamp)
+    let glow = PointLight(Parent: lamp) until lit
 
     on RunService.Heartbeat until lit {
         glow.Brightness = 1 + math.sin(time() * 4)
     }
 
     on lit.ended {
-        glow.Destroy()
+        print("the lamp is dark")
     }
 }
 
@@ -1496,12 +1492,37 @@ on Players.entered |player, stay| {
 }
 ```
 
+A character lives from its spawn until it dies, it is removed (a respawn, `LoadCharacterAsync`) or its player leaves, whichever comes first. `on Players.spawned |player, character, life|` runs once each life of a player who can play, on a thread of its own, first for each life there already when the `on` starts; `life` is a `Lifetime` that ends then, before the body is destroyed, so what is tied to it stops at the death, not seconds later at the next spawn. `player.life` is the life now, or `nil` while their character is dead or not there. Dying is the Humanoid's health reaching 0, or its `Died`. `character` is a `Character`: a body whose `Humanoid` or `HumanoidRootPart` is still to come begins its life when they come. `until` a body heard from `CharacterAdded`, or a part named from it, warns (`until_body`), naming `life`; what lasts as long as the body itself, a corpse's glow, goes `until` it outside such a handler. In a test, `ana.Character!.Humanoid.Health = 0` ends Ana's life, and `await ana.LoadCharacterAsync()` gives her a new body where the old one stood.
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+
+    on life.ended {
+        print("{player.Name}'s life ended")
+    }
+}
+
+fn brace(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 8
+
+    after(2) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
 A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave. `Ready.of(player)` gives it, or `nil` for a player who isn't here. `on Ready.added` runs for each player as theirs is made. `Ready.reset()` puts every player's back to its defaults, for a new round. It is the server's, and it can't be made with `Ready()`, copied, sent or given types. On a client, `Ready.mine` is its own player's, as the server last sent it: read-only, never `nil`, and followed by screens, as a saved struct's `.mine` is. Only the fields client code reads are sent, once the code that changed them is done and only where they differ, and all of them as the player joins; each must hold what a saved field can, or reading it there is an error.
 
 ```rivet
 player struct Ready {
     bolt: Moment = Moment.now()
     takedowns: int = 0
+    combo: int = 0 until life
 }
 
 on Ready.added |player, ready| {
@@ -1534,6 +1555,8 @@ client {
     }
 }
 ```
+
+A field that ends `until life`, as `combo` above, lasts one of the player's lives: it goes back to its default when their character dies, is removed (a respawn or `LoadCharacter`) or goes as they leave, once each life, after every handler of that end has run, so those still read it. A client's copy and the leaderboard follow it back. A round's fields go back when the game's round code calls `Ready.reset()`, which sets every field back, `until life` ones too; what must outlast a round goes in a player struct of its own.
 
 `@leaderboard` before a field of a saved struct or a player struct puts it on Roblox's leaderboard, the list of players in the top corner, in a column that follows the field. The column is named from the field, `best_wave` as "Best wave", or as `@leaderboard("Fish")` says, and the columns come in the order of the fields. The field is an `int`, a `number`, a `string` or a `bool`. A method that takes `self` alone can be a column too, worked out again when a field changes.
 
@@ -1946,7 +1969,7 @@ client {
 
 ### Assets
 
-An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound or an image the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns. An `Image` field is the image's id, a `string`: `Bell.coin`.
+An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound or an image the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns; in `rivet dev` and `rivet play` alone, Studio shows it from a copy in Studio's content folder, `rbxasset://rivet/<game>/<path>`, which no place built to publish holds. An `Image` field is the image's id, a `string`: `Bell.coin`. `rivet test --roblox` asks Roblox about every id an asset struct names, and fails on one Roblox doesn't have, or has as another kind than its field's.
 
 `Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. Played again while it still plays, it is heard twice: a copy of it as it is now plays beside it, and goes when it ends, so quick swings, steps or shots overlap. `Stop()` ends its copies too; a looped sound starts over. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
 
@@ -2604,11 +2627,11 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`), and a rich text tag in a string, `"<b>{name}</b>"`, which shows as written (a `Rich`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), an Instance destroyed by hand in an `on life.ended` block of the block that made it (`until life` after it), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 
-`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, and a lerp written out `math.lerp`.
+`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, a lerp written out `math.lerp`, and every case written out `Tool.cases`.
 
 ```rivet
 struct Racer {

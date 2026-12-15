@@ -1,0 +1,78 @@
+var seen: [string] = []
+var regens: [string: int] = [:]
+
+on Players.spawned |player, character, life| {
+    seen.push("{player.Name} lives")
+
+    on RunService.Heartbeat until life {
+        regens[player.Name] += 1
+        character.Humanoid.Health += 1
+    }
+
+    on life.ended {
+        seen.push("{player.Name} ends")
+    }
+}
+
+fn greet_while(sign: Part) {
+    on Players.spawned until sign |player| {
+        seen.push("hello {player.Name}")
+    }
+}
+
+fn frames(name: string) -> int {
+    regens[name] ?? 0
+}
+
+test("a life ends at death, and its regen stops in the dead body") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    expect(seen.join(", ") == "Ana lives")
+    await task.wait(0.5)
+    expect(frames("Ana") > 0)
+    expect(ana.life != nil)
+    ana.Character!.Humanoid.Health = 0
+    await task.wait(0.1)
+    let after_death = frames("Ana")
+    await task.wait(1)
+    expect(frames("Ana") == after_death)
+    expect(ana.Character!.Humanoid.Health == 0)
+    expect(seen.join(", ") == "Ana lives, Ana ends")
+    expect(ana.life == nil)
+}
+
+test("a new life starts at each spawn, and the last ends at a reload") {
+    let bo = await join("Bo", at: Vector3(10, 3, 0))
+    let first = bo.life!
+    let body = bo.Character!
+    await bo.LoadCharacterAsync()
+    await task.wait(0.1)
+    expect(seen.join(", ") == "Bo lives, Bo ends, Bo lives")
+    expect(body.Parent == nil)
+    expect(bo.Character != body)
+    expect(bo.life != nil)
+    expect(bo.life != first)
+}
+
+test("a life ends when its player leaves, and one with no body has none") {
+    let cy = await join("Cy", at: Vector3(20, 3, 0))
+    let di = await join("Di")
+    await task.wait(0.5)
+    await leave(cy)
+    let after_leaving = frames("Cy")
+    await task.wait(1)
+    expect(frames("Cy") == after_leaving)
+    expect(seen.join(", ") == "Cy lives, Cy ends")
+    expect(di.life == nil)
+}
+
+test("an `on` that starts later runs for each life now, and ends with its lifetime") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let sign = Part(Parent: workspace)
+    greet_while(sign)
+    expect(seen[2] == "hello Ana")
+    sign.Destroy()
+    await task.wait(0.1)
+    await ana.LoadCharacterAsync()
+    await task.wait(0.1)
+    expect(seen.filter(|line| line == "hello Ana").len() == 1)
+}

@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1962 105 1974 21 1975 22 1976 23 1979 26 1980 27 1981 28 1983 30 1984 31 1985 32 1986 33 1991 39 1992 46 1993 47 1994 46 1995 48 1996 46 1997 49 1998 46 1999 50 2000 46 2001 39 2004 56 2005 57 2006 56 2007 58 2008 56 2009 59 2010 56 2011 60 2012 56 2013 39 2016 65 2017 66 2018 65 2019 67 2020 65 2021 68 2022 65 2023 69 2024 65 2025 39 2028 74 2029 39 2031 84 2032 85 2034 87 2035 88 2038 91 2039 88 2041 95 2042 96 2044 98 2045 99 2048 102 2049 99 2051 105 2061 108 2074 116 2075 117 2076 119 2079 120 2082 123 2083 120 2085 126 2086 127 2087 126 2089 141 2090 142 2091 143 2092 144 2093 145 2094 146 2095 149 2097 152 2099 154 2100 155 2106 156 2108 157 2111 158 2115 161 2116 163 2119 162 2131 166 2153 168 2159 169 2160 170 2161 172 2164 173 2165 174 2168 177 2170 178 2172 179 2175 167 2178 182 2179 184 2185 185 2186 187 2189 188 2190 189 2193 192 2195 193 2197 194 2200 183 2212 198 2213 199 2215 201 2216 202 2222 203 2226 206 2232 207 2234 209 2235 210 2236 211 2241 215 2242 211 2244 219 2246 220 2247 221 2248 222 2249 223 2250 224 2251 225 2252 226 2253 219 2255 229 2257 230 2258 231 2259 232 2260 233 2261 229 2263 236 2264 237 2265 238 2266 239 2267 240 2268 241 2269 242 2270 245 2274 247 2275 248 2278 251 2284 252 2287 253 2292 254 2293 255 2294 256 2295 257 2296 258 2297 252 2301 251 2302 236 2304 264 2305 265 2306 266 2312 267 2313 268 2315 269 2318 270 2320 271 2327 275 2328 276 2334 280 2335 281 2338 282 2340 284 2341 285 2344 288 2346 290 2347 291 2349 292 2352 293 2356 297 2360 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1962 101 1974 21 1975 22 1976 23 1979 26 1980 27 1981 28 1983 30 1984 31 1985 32 1986 33 1991 39 1992 46 1993 47 1994 46 1995 48 1996 46 1997 49 1998 46 1999 50 2000 46 2001 39 2004 56 2005 57 2006 56 2007 58 2008 56 2009 59 2010 56 2011 60 2012 56 2013 39 2016 65 2017 66 2018 65 2019 67 2020 65 2021 68 2022 65 2023 69 2024 65 2025 39 2027 80 2028 81 2030 83 2031 84 2034 87 2035 84 2037 91 2038 92 2040 94 2041 95 2044 98 2045 95 2047 101 2057 104 2070 112 2071 113 2072 115 2075 116 2078 119 2079 116 2081 122 2082 123 2083 122 2085 137 2086 138 2087 139 2088 140 2089 141 2090 142 2091 145 2093 148 2095 150 2096 151 2102 152 2104 153 2107 154 2111 157 2112 159 2115 158 2127 162 2149 164 2155 165 2156 166 2157 168 2160 169 2161 170 2164 173 2166 174 2168 175 2171 163 2174 178 2175 180 2181 181 2182 183 2185 184 2186 185 2189 188 2191 189 2193 190 2196 179 2208 194 2209 195 2211 197 2212 198 2218 199 2222 202 2228 203 2230 205 2231 206 2232 207 2237 211 2238 207 2240 215 2242 216 2243 217 2244 218 2245 219 2246 220 2247 221 2248 222 2249 215 2251 225 2253 226 2254 227 2255 228 2256 229 2257 225 2259 232 2260 233 2261 234 2262 235 2263 236 2264 237 2265 238 2266 241 2270 243 2271 244 2274 247 2280 248 2283 249 2288 250 2289 251 2290 252 2291 253 2292 254 2293 248 2297 247 2298 232 2300 260 2301 261 2302 262 2308 263 2309 264 2311 265 2314 266 2316 267 2323 271 2324 272 2330 276 2331 277 2334 278 2336 280 2337 281 2340 284 2342 286 2343 287 2345 288 2348 289 2352 293 2356 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -2024,10 +2024,6 @@ local function Helper_first_price(self: number)
 	end
 end
 
-local function Helper_all()
-	return {0, 1, 2, 3}
-end
-
 @native local function price(helper: number, owned: number)
 	local p: number = Helper_first_price(helper)
 
@@ -2048,7 +2044,7 @@ end
 	return p
 end
 
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:69", function(rivet_player, rivet_it: {any})
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:65", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
@@ -2075,7 +2071,7 @@ end, true))
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
 
-	for _, helper: number in Helper_all() do
+	for helper: number = 0, 3 do
 		sum = sum + (workshop_helpers[helper] or 0) * Helper_gives(helper)
 	end
 
@@ -2271,7 +2267,7 @@ local click = Instance.new("ClickDetector")
 click.MaxActivationDistance = 24
 click.Parent = part
 
-click.MouseClick:Connect(rivet_thread("`on` at main.rivet:211", function(player)
+click.MouseClick:Connect(rivet_thread("`on` at main.rivet:207", function(player)
 	strike_for(player)
 end, true))
 
@@ -2301,7 +2297,7 @@ end
 billboardgui.Parent = part
 part.Parent = workspace
 
-local _9 = rivet_thread("`every` at main.rivet:228", @native function()
+local _9 = rivet_thread("`every` at main.rivet:224", @native function()
 	for _, player in rivet_playing() do
 		local workshop: {any} = Workshop.saves[player]
 
@@ -2324,14 +2320,14 @@ end, true)
 
 every(1, _9, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
-local _10 = rivet_thread("`every` at main.rivet:239", function()
+local _10 = rivet_thread("`every` at main.rivet:235", function()
 	board = ranking()
 	rivet_synced(1)
 end, true)
 
 every(3, _10, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:244", function(player, workshop: {any})
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:240", function(player, workshop: {any})
 	local workshop_seen: number = workshop.seen
 
 	if workshop_seen > 0 then

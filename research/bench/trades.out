@@ -1,0 +1,290 @@
+Luau 0.750, 2026-12-15, off Roblox, the stand-in data store
+trade | ProfileStore | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | ProfileStore | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | ProfileStore | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | ProfileStore | after write 2, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | ProfileStore | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | ProfileService | traded | 0.0 s | requests 0, writes 0 | writes to the end 4 | game sees in both
+end | ProfileService | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | ProfileService | after write 1, 25.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | ProfileService | after write 2, 32.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | ProfileService | after write 3, 55.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | ProfileService | after write 4, 62.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | ProfileService | 4 stops | in both 2, in neither 0, half 2: sword lost, coins copied 2 | saves half the trade for 30.0 s
+trade | ProfileStore2 | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | ProfileStore2 | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | ProfileStore2 | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | ProfileStore2 | after write 2, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | ProfileStore2 | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | Lapis | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | Lapis | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lapis | after write 1, 30.6 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | Lapis | after write 2, 60.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Lapis | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | Lapis (sasial-dev) | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | Lapis (sasial-dev) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lapis (sasial-dev) | after write 1, 30.6 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | Lapis (sasial-dev) | after write 2, 60.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Lapis (sasial-dev) | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | DocumentService | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | DocumentService | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DocumentService | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | DocumentService | after write 2, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | DocumentService | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | DocumentService (christopher-buss) | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | DocumentService (christopher-buss) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DocumentService (christopher-buss) | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | DocumentService (christopher-buss) | after write 2, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | DocumentService (christopher-buss) | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | keyForm | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | keyForm | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | keyForm | after write 1, 30.6 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | keyForm | after write 2, 60.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | keyForm | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | Suphi's DataStore | traded | 0.0 s | requests 0, writes 0 | writes to the end 8 | game sees in both
+end | Suphi's DataStore | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 1, 24.8 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | Suphi's DataStore | after write 2, 24.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 3, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 4, 30.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 5, 54.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 6, 54.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 7, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Suphi's DataStore | after write 8, 60.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Suphi's DataStore | 8 stops | in both 7, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.0 s
+trade | Lyra | traded | 0.3 s | requests 4, writes 4 | writes to the end 7 | game sees in both
+end | Lyra | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lyra | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Lyra | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Lyra | after write 3, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Lyra | after write 4, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lyra | after write 5, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lyra | after write 6, 54.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Lyra | after write 7, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Lyra | 7 stops | in both 4, in neither 3, half 0
+trade | silo | traded | 0.9 s | requests 9, writes 7 | writes to the end 7 | game sees in both
+end | silo | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | silo | after write 1, 0.3 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | silo | after write 2, 0.4 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | silo | after write 3, 0.5 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | silo | after write 4, 0.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | silo | after write 5, 0.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | silo | after write 6, 0.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | silo | after write 7, 0.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | silo | 7 stops | in both 4, in neither 3, half 0
+trade | skilift | traded | 0.2 s | requests 3, writes 3 | writes to the end 5 | game sees in both
+end | skilift | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | skilift | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | skilift | after write 2, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | skilift | after write 3, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins | at load in neither, changed within 30 s
+stop | skilift | after write 4, 15.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins | at load sword lost, coins copied, changed within 30 s
+stop | skilift | after write 5, 15.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | skilift | 5 stops | in both 3, in neither 2, half 0 | at load 2 differ, 1 of them half
+trade | Mailroom | traded | 0.2 s | requests 3, writes 3 | writes to the end 3 | game sees in both
+end | Mailroom | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Mailroom | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Mailroom | after write 2, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Mailroom | after write 3, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Mailroom | 3 stops | in both 1, in neither 2, half 0
+trade | KeepBlox | traded | 0.6 s | requests 6, writes 6 | writes to the end 52 | game sees in both
+end | KeepBlox | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | KeepBlox | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | KeepBlox | after write 3, 0.3 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | KeepBlox | after write 4, 0.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 5, 0.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 6, 0.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 7, 2.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 8, 6.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 9, 11.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 10, 15.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 11, 19.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 12, 23.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 13, 27.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 14, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 15, 31.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 16, 35.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 17, 39.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 18, 43.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 19, 47.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 20, 52.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 21, 56.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 22, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 23, 60.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 24, 64.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 25, 68.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 26, 72.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 27, 76.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 28, 80.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 29, 84.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 30, 88.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 31, 93.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 32, 97.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 33, 101.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 34, 105.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 35, 109.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 36, 113.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 37, 117.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 38, 121.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 39, 125.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 40, 129.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 41, 134.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 42, 138.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 43, 142.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 44, 146.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 45, 150.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 46, 154.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 47, 158.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 48, 162.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 49, 166.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 50, 170.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 51, 175.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | KeepBlox | after write 52, 179.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | KeepBlox | 52 stops | in both 49, in neither 3, half 0
+trade | Ledger | traded | 0.5 s | requests 5, writes 3 | writes to the end 3 | game sees in both
+end | Ledger | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Ledger | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Ledger | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins | at load sword copied, coins lost, changed within 120 s
+stop | Ledger | after write 3, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Ledger | 3 stops | in both 2, in neither 1, half 0 | at load 1 differ, 1 of them half
+trade | dataforge | traded | 0.3 s | requests 3, writes 3 | writes to the end 9 | game sees in both
+end | dataforge | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | dataforge | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | dataforge | after write 3, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 4, 24.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 5, 24.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 6, 24.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 7, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 8, 54.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | dataforge | after write 9, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | dataforge | 9 stops | in both 7, in neither 2, half 0
+trade | geode | traded | 0.0 s | requests 0, writes 0 | writes to the end 5 | game sees in both
+end | geode | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | geode | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | geode | after write 2, 30.3 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | geode | after write 3, 54.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | geode | after write 4, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | geode | after write 5, 60.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | geode | 5 stops | in both 3, in neither 0, half 2: sword lost, coins copied 2 | saves half the trade for 24.6 s
+trade | Scribe | traded | 0.5 s | requests 5, writes 5 | writes to the end 7 | game sees in both
+end | Scribe | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Scribe | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Scribe | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Scribe | after write 3, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Scribe | after write 4, 0.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Scribe | after write 5, 0.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Scribe | after write 6, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Scribe | after write 7, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Scribe | 7 stops | in both 5, in neither 2, half 0
+trade | DataStore (Praxis) | traded | 0.2 s | requests 2, writes 2 | writes to the end 4 | game sees in both
+end | DataStore (Praxis) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DataStore (Praxis) | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | DataStore (Praxis) | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DataStore (Praxis) | after write 3, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DataStore (Praxis) | after write 4, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | DataStore (Praxis) | 4 stops | in both 3, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
+trade | EliteDataStoreService | traded | 0.2 s | requests 2, writes 2 | writes to the end 4 | game sees in both
+end | EliteDataStoreService | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | EliteDataStoreService | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | EliteDataStoreService | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | EliteDataStoreService | after write 3, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | EliteDataStoreService | after write 4, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | EliteDataStoreService | 4 stops | in both 3, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
+trade | spaceship | traded | 0.2 s | requests 2, writes 2 | writes to the end 2 | game sees in both
+end | spaceship | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | spaceship | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | spaceship | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | spaceship | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
+trade | quicksave (OverHash) | traded | 0.0 s | requests 0, writes 0 | writes to the end 2 | game sees in both
+end | quicksave (OverHash) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | quicksave (OverHash) | after write 1, 30.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | quicksave (OverHash) | after write 2, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | quicksave (OverHash) | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 30.0 s
+trade | HeatUp | traded | 1.2 s | requests 12, writes 4 | writes to the end 48 | game sees in both
+end | HeatUp | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 1, 0.7 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | HeatUp | after write 2, 0.8 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | HeatUp | after write 3, 1.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | HeatUp | after write 4, 1.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 5, 2.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 6, 2.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 7, 10.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 8, 10.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 9, 20.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 10, 20.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 11, 29.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 12, 29.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 13, 39.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 14, 39.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 15, 46.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 16, 46.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 17, 54.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 18, 54.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 19, 61.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 20, 62.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 21, 70.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 22, 70.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 23, 78.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 24, 78.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 25, 87.0 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 26, 87.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 27, 94.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 28, 94.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 29, 102.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 30, 102.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 31, 111.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 32, 111.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 33, 119.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 34, 119.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 35, 126.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 36, 126.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 37, 135.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 38, 135.7 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 39, 143.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 40, 143.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 41, 152.8 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 42, 152.9 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 43, 160.5 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 44, 160.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 45, 169.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 46, 169.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 47, 178.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | HeatUp | after write 48, 178.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | HeatUp | 48 stops | in both 45, in neither 1, half 2: sword lost, coins copied 2 | saves half the trade for 0.4 s
+trade | DataStore2 (osyrisrblx) | traded | 0.0 s | requests 0, writes 0 | writes to the end 4 | game sees in both
+end | DataStore2 (osyrisrblx) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | DataStore2 (osyrisrblx) | after write 1, 31.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | DataStore2 (osyrisrblx) | after write 2, 31.2 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | DataStore2 (osyrisrblx) | after write 3, 61.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | DataStore2 (osyrisrblx) | after write 4, 61.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | DataStore2 (osyrisrblx) | 4 stops | in both 1, in neither 1, half 2: sword lost, coins copied 2 | saves half the trade for 30.0 s
+trade | rbx-persist | traded | 0.0 s | requests 0, writes 0 | writes to the end 4 | game sees in both
+end | rbx-persist | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | rbx-persist | after write 1, 24.6 s in | sword copied, coins lost | Ana sword, 0 coins, Ben sword, 0 coins
+stop | rbx-persist | after write 2, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | rbx-persist | after write 3, 54.6 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | rbx-persist | after write 4, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | rbx-persist | 4 stops | in both 3, in neither 0, half 1: sword copied, coins lost 1 | saves half the trade for 5.5 s
+trade | by hand: two UpdateAsync | traded | 0.2 s | requests 2, writes 2 | writes to the end 2 | game sees in both
+end | by hand: two UpdateAsync | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | by hand: two UpdateAsync | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | by hand: two UpdateAsync | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | by hand: two UpdateAsync | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
+trade | Transaction (Tesmi) | traded | 0.2 s | requests 2, writes 2 | writes to the end 2 | game sees in both
+end | Transaction (Tesmi) | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Transaction (Tesmi) | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
+stop | Transaction (Tesmi) | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Transaction (Tesmi) | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
+trade | Rivet: Hoard.trade | traded | 0.3 s | requests 5, writes 4 | writes to the end 9 | game sees in both
+end | Rivet: Hoard.trade | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Rivet: Hoard.trade | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Rivet: Hoard.trade | after write 3, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Rivet: Hoard.trade | after write 4, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 5, 0.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 6, 11.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 7, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 8, 44.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Rivet: Hoard.trade | after write 9, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Rivet: Hoard.trade | 9 stops | in both 6, in neither 3, half 0

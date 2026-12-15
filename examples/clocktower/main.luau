@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2437 695 2446 0 2532 334 2540 0 2637 15 2640 17 2641 18 2652 17 2654 22 2655 23 2657 25 2658 26 2664 28 2680 29 2684 33 2685 29 2687 36 2688 37 2709 71 2710 72 2712 81 2713 82 2714 83 2717 86 2720 87 2721 86 2722 88 2723 86 2724 89 2725 86 2726 90 2727 86 2728 83 2730 95 2731 96 2732 97 2733 96 2735 102 2736 103 2737 104 2738 103 2740 109 2741 110 2742 111 2745 114 2746 116 2747 114 2749 124 2750 125 2751 124 2753 129 2754 130 2755 129 2757 172 2758 173 2759 174 2761 176 2762 177 2763 178 2764 179 2767 182 2770 186 2771 187 2772 188 2776 202 2779 204 2780 205 2784 206 2785 205 2786 207 2787 205 2788 204 2790 212 2791 213 2797 214 2800 217 2801 218 2805 221 2806 222 2807 223 2810 225 2811 226 2812 227 2813 228 2817 231 2818 232 2822 236 2823 237 2824 238 2827 240 2828 241 2833 245 2834 246 2835 247 2836 248 2837 249 2838 250 2839 251 2840 252 2845 338 2846 339 2852 340 2858 341 2864 343 2865 344 2868 347 2870 349 2871 350 2874 353 2876 354 2878 355 2880 356 2881 357 2884 361 2885 362 2891 363 2897 365 2898 366 2901 369 2903 370 2904 371 2905 372 2907 374 2908 375 2912 421 2913 422 2914 423 2915 424 2916 425 2917 426 2918 427 2919 428 2920 429 2921 430 2922 431 2923 432 2924 440 2926 447 2928 451 2929 452 2935 453 2936 454 2938 456 2941 457 2943 458 2944 459 2945 460 2946 461 2947 462 2948 463 2949 457 2952 466 2954 467 2955 468 2956 469 2957 470 2958 471 2959 472 2960 473 2961 466 2964 476 2966 477 2967 478 2968 479 2969 480 2970 481 2971 482 2972 483 2973 476 2976 486 2979 487 2981 488 2982 489 2983 490 2984 491 2985 492 2986 493 2987 494 2988 487 2991 497 2992 498 2993 499 2994 500 2995 501 2996 502 2997 503 2998 504 2999 497 3001 507 3003 508 3004 509 3005 510 3006 511 3007 512 3008 513 3009 507 3012 516 3013 517 3014 518 3015 519 3016 520 3017 521 3018 522 3019 516 3020 525 3021 526 3022 486 3023 456 3024 530 3028 532 3029 533 3030 534 3032 535 3033 536 3034 537 3035 538 3036 539 3037 540 3038 541 3039 534 3043 546 3044 534 3046 550 3047 551 3054 552 3057 555 3058 556 3059 555 3061 565 3062 566 3063 567 3064 568 3067 569 3070 572 3073 569 3075 577 3076 578 3077 579 3080 578 3082 583 3083 584 3084 583 3086 695 3087 704 3090 705 3091 704 3092 707 3093 704 3094 695 3106 696 3118 702 3131 712 3132 713 3138 714 3142 716 3143 717 3146 718 3148 720 3152 725 3153 727 3159 729 3162 730 3163 731 3167 735 3170 736 3172 737 3175 726 3186 941 3187 942 3188 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 420, "tower.rivet", 432, "rivet/time.rivet", 553, "clockwork.rivet", 585, "rivet/note.rivet", 673, "keeper.rivet", 687, "screen.rivet", 770, "main.rivet", 937}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2572 708 2581 0 2667 334 2675 0 2772 15 2775 17 2776 18 2787 17 2789 22 2790 23 2792 25 2793 26 2799 28 2815 29 2819 33 2820 29 2822 36 2823 37 2844 71 2845 72 2847 81 2848 82 2849 83 2852 86 2855 87 2856 86 2857 88 2858 86 2859 89 2860 86 2861 90 2862 86 2863 83 2865 95 2866 96 2867 97 2868 96 2870 102 2871 103 2872 104 2873 103 2875 109 2876 110 2877 111 2880 114 2881 116 2882 114 2884 124 2885 125 2886 124 2888 129 2889 130 2890 129 2892 172 2893 173 2894 174 2896 176 2897 177 2898 178 2899 179 2902 182 2905 186 2906 187 2907 188 2911 202 2914 204 2915 205 2919 206 2920 205 2921 207 2922 205 2923 204 2925 212 2926 213 2932 214 2935 217 2936 218 2940 221 2941 222 2942 223 2945 225 2946 226 2947 227 2948 228 2952 231 2953 232 2957 236 2958 237 2959 238 2962 240 2963 241 2968 245 2969 246 2970 247 2971 248 2972 249 2973 250 2974 251 2975 252 2980 338 2981 339 2987 340 2993 341 2999 343 3000 344 3003 347 3005 349 3006 350 3009 353 3011 354 3013 355 3015 356 3016 357 3019 361 3020 362 3026 363 3032 364 3038 366 3039 367 3042 370 3044 371 3045 372 3046 373 3048 375 3049 376 3053 434 3054 435 3055 436 3056 437 3057 438 3058 439 3059 440 3060 441 3061 442 3062 443 3063 444 3064 445 3065 453 3067 460 3069 464 3070 465 3076 466 3077 467 3079 469 3082 470 3084 471 3085 472 3086 473 3087 474 3088 475 3089 476 3090 470 3093 479 3095 480 3096 481 3097 482 3098 483 3099 484 3100 485 3101 486 3102 479 3105 489 3107 490 3108 491 3109 492 3110 493 3111 494 3112 495 3113 496 3114 489 3117 499 3120 500 3122 501 3123 502 3124 503 3125 504 3126 505 3127 506 3128 507 3129 500 3132 510 3133 511 3134 512 3135 513 3136 514 3137 515 3138 516 3139 517 3140 510 3142 520 3144 521 3145 522 3146 523 3147 524 3148 525 3149 526 3150 520 3153 529 3154 530 3155 531 3156 532 3157 533 3158 534 3159 535 3160 529 3161 538 3162 539 3163 499 3164 469 3165 543 3169 545 3170 546 3171 547 3173 548 3174 549 3175 550 3176 551 3177 552 3178 553 3179 554 3180 547 3184 559 3185 547 3187 563 3188 564 3195 565 3198 568 3199 569 3200 568 3202 578 3203 579 3204 580 3205 581 3208 582 3211 585 3214 582 3216 590 3217 591 3218 592 3221 591 3223 596 3224 597 3225 596 3227 708 3228 717 3231 718 3232 717 3233 720 3234 717 3235 708 3247 709 3259 715 3272 725 3273 726 3279 727 3283 729 3284 730 3287 731 3289 733 3293 738 3294 740 3300 742 3303 743 3304 744 3308 748 3311 749 3313 750 3316 739 3327 954 3328 955 3329 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 190, "climbers.rivet", 316, "look.rivet", 433, "tower.rivet", 445, "rivet/time.rivet", 566, "clockwork.rivet", 598, "rivet/note.rivet", 686, "keeper.rivet", 700, "screen.rivet", 783, "main.rivet", 950}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -527,6 +527,114 @@ local function rivet_in_run(h: any, player: Player)
 	end
 end
 
+local rivet_live = { players = {}, heard = {} }
+
+function rivet_live.run(h: any, player: Player)
+	local l = rivet_live.players[player]
+
+	if h.live and l ~= nil and l.life ~= nil and h.lives[player] == nil then
+		local life = rivet_life()
+		h.lives[player] = life
+		task.spawn(h.f, player, l.body, life)
+	end
+end
+
+function rivet_live.stop(player: Player)
+	local l = rivet_live.players[player]
+
+	if l == nil then
+		return
+	end
+
+	for _, c in l.hears do
+		c:Disconnect()
+	end
+
+	table.clear(l.hears)
+	local life = l.life
+	l.life = nil
+	l.body = nil
+
+	if life == nil then
+		return
+	end
+
+	for _, h in table.clone(rivet_live.heard) do
+		local own = h.lives[player]
+
+		if own ~= nil then
+			h.lives[player] = nil
+			rivet_life_end(own)
+		end
+	end
+
+	rivet_life_end(life)
+end
+
+function rivet_live.begin(player: Player, l: any, body: Instance): boolean
+	local humanoid = body:FindFirstChild("Humanoid")
+	local root = body:FindFirstChild("HumanoidRootPart")
+
+	if not body:IsA("Model") or humanoid == nil or not humanoid:IsA("Humanoid") or root == nil or not root:IsA("BasePart") then
+		return false
+	end
+
+	for _, c in l.hears do
+		c:Disconnect()
+	end
+
+	table.clear(l.hears)
+
+	if humanoid.Health <= 0 then
+		return true
+	end
+
+	local life = rivet_life()
+	l.body = body
+	l.life = life
+
+	local function gone()
+		if l.life == life then
+			rivet_live.stop(player)
+		end
+	end
+
+	table.insert(l.hears, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+		if humanoid.Health <= 0 then
+			gone()
+		end
+	end))
+
+	table.insert(l.hears, humanoid.Died:Connect(gone))
+	table.insert(l.hears, body.Destroying:Connect(gone))
+
+	for _, h in table.clone(rivet_live.heard) do
+		rivet_live.run(h, player)
+	end
+
+	return true
+end
+
+function rivet_live.start(player: Player, body: Instance?)
+	rivet_live.stop(player)
+	local l = rivet_live.players[player]
+
+	if l == nil or body == nil or rivet_live.begin(player, l, body) then
+		return
+	end
+
+	table.insert(l.hears, body.ChildAdded:Connect(function()
+		if l.life == nil and player.Character == body then
+			rivet_live.begin(player, l, body)
+		end
+	end))
+end
+
+function rivet_live.of(player: Player): any
+	local l = rivet_live.players[player]
+	return if l == nil then nil else l.life
+end
+
 local function rivet_in_come(player: Player)
 	rivet_in_waits[player] = nil
 
@@ -539,6 +647,21 @@ local function rivet_in_come(player: Player)
 	for _, h in table.clone(rivet_in_heard) do
 		rivet_in_run(h, player)
 	end
+
+	local l = { body = nil, life = nil, hears = {}, own = {} }
+	rivet_live.players[player] = l
+
+	table.insert(l.own, player.CharacterAdded:Connect(function(body)
+		rivet_live.start(player, body)
+	end))
+
+	table.insert(l.own, player.CharacterRemoving:Connect(function(body)
+		if l.body == nil or l.body == body then
+			rivet_live.stop(player)
+		end
+	end))
+
+	rivet_live.start(player, player.Character)
 end
 
 local function rivet_in_join(player: Player)
@@ -577,6 +700,18 @@ rivet_in_players.PlayerRemoving:Connect(function(player: Player)
 
 	if i ~= nil then
 		table.remove(rivet_in_list, i)
+	end
+
+	local l = rivet_live.players[player]
+
+	if l ~= nil then
+		rivet_live.stop(player)
+
+		for _, c in l.own do
+			c:Disconnect()
+		end
+
+		rivet_live.players[player] = nil
 	end
 
 	for _, h in table.clone(rivet_in_heard) do
@@ -2446,7 +2581,7 @@ Keeper.remote = rivet_mirror_remote("Keeper")
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 
@@ -2894,6 +3029,12 @@ input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:45", funct
 		return
 	end
 
+	local life = rivet_live.of(player)
+
+	if life == nil then
+		return
+	end
+
 	if workspace:GetServerTimeNow() < climber.wind_ready then
 		return
 	end
@@ -2904,9 +3045,9 @@ input_Tower.wind.Pressed:Connect(rivet_thread("`on` at climbers.rivet:45", funct
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = 16
 
-	rivet_until(task.delay(3, rivet_thread("`after` at climbers.rivet:58", function()
+	rivet_tie(task.delay(3, rivet_thread("`after` at climbers.rivet:59", function()
 		humanoid.JumpHeight = 7.2
-	end, true)), body)
+	end, true)), life)
 end, true, nil, 3))
 
 local STONE: Color3 = Color3.fromRGB(150, 140, 128)

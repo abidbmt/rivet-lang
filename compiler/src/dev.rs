@@ -53,7 +53,7 @@ fn snapshot(dir: &Path) -> Snapshot {
 /// errors. Its tests run after it has gone to Studio.
 fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
     let started = Instant::now();
-    let built = match project::build(dir, level) {
+    let built = match project::build_for(dir, level, true) {
         Ok(b) => b,
         Err(e) => {
             let mut out = e.clone();
@@ -69,6 +69,7 @@ fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
         .filter(|s| built.changed.iter().any(|c| *c == format!("luau/{s}.luau")))
         .collect();
     let mut out = built.warnings.clone();
+    out.push_str(&crate::studio::copy_in(&built.in_studio));
     out.push_str(&format!(
         "built {} in {} ms: {}\n",
         built.layout.name,

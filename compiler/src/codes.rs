@@ -364,7 +364,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is an asset struct*",
             "* isn't one of a character's moves*",
             "a `*` can't play an animation",
-            "`until` after a call goes with an asset struct*",
             "* doesn't say which sound it is",
             "`priority:` *",
             "* has no asset `*`",
@@ -383,6 +382,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*.mine` can't hold *",
             "* is each player's own, made as they join*",
             "* needs a default: each player's starts*",
+            "a saved field is kept between visits, so `*` can't go back each life",
+            "a field that lasts `until life` is a player's*",
+            "a player's field lasts `until life`*",
         ],
     ),
     (
@@ -416,7 +418,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "lifetime",
         &[
             "`Lifetime` takes *",
-            "an Instance's children go with it: they take no `until`",
             "`until` *",
             "a `defer` *",
             "`defer` *",
@@ -573,6 +574,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is the remote that sends `*`*",
             "* is set twice",
+            "* writes every case of * again: *",
             "* is named twice after `->`",
             "a field takes one `@*`",
             "* is already a field of *",
@@ -733,6 +735,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a method of a list: call it*",
             "* is written `*`",
             "every struct has `copy()`*",
+            "* is Rivet's own: every case of an enum*",
+            "* is every case of *, and isn't called",
+            "* has no `cases`: *",
             "* has no `self`, so it is called on the struct's name*",
             "* is called on a *",
             "* cannot be indexed",

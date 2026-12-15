@@ -1,0 +1,8 @@
+ok    a highlight made until the round is gone once the round ends
+ok    one made until a round that has ended is gone at once
+ok    an Instance and its children, made until a lifetime within another
+ok    one made until an Instance goes when it is destroyed
+ok    one made until a state machine's case goes when the place is set again
+ok    a copy made until a round is gone once the round ends
+ok    one destroyed already is no trouble when its lifetime ends
+7 tests: 7 passed, 0 failed

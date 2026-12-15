@@ -2,9 +2,9 @@ name: rivet
 
 # Written by `rivet new`: the game laid out, checked and tested on every push
 # to main and every pull request, on Linux, where GitHub's minutes cost least.
-# Rivet is private for now, so the repository needs a secret RIVET_TOKEN, a
-# GitHub token that can read abidbmt/rivet-lang, where Rivet's releases are:
-# Settings, Secrets and variables, Actions.
+# Rivet's releases are public, so the job's own token downloads them. A secret
+# RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang, is used instead
+# when the repository has one.
 
 on:
   push:
@@ -19,9 +19,8 @@ jobs:
 
       - name: Install Rivet
         env:
-          GH_TOKEN: ${{ secrets.RIVET_TOKEN }}
+          GH_TOKEN: ${{ secrets.RIVET_TOKEN || github.token }}
         run: |
-          [ -n "$GH_TOKEN" ] || { echo "Give the repository the secret RIVET_TOKEN: a GitHub token that can read abidbmt/rivet-lang"; exit 1; }
           gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
           echo "$HOME/.rivet/bin" >> "$GITHUB_PATH"
 
