@@ -403,3 +403,36 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Shapes from Traitor! that stopped the whole conversion: a type alias
+/// read through a call that gives it, and `setmetatable` on a table made
+/// earlier. Each file still converts or stays Luau; nothing stops.
+#[test]
+fn a_file_rivet_cannot_write_stays_luau_and_the_rest_converts() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-keeps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Keeps", "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Point.luau"),
+        "local Point = {}\ntype Point = typeof(Point.new(0))\nfunction Point.new(x: number): Point\n\treturn { x = x }\nend\nfunction Point.copy(p: Point): Point\n\treturn Point.new(p.x)\nend\nreturn Point\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Module.luau"),
+        "local module = {}\nfunction module.go(): number\n\treturn 1\nend\nsetmetatable(module, {\n\t__call = function(_, n: number): number\n\t\treturn n\n\tend,\n})\nreturn module\n",
+    )
+    .unwrap();
+    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    let module = out
+        .kept
+        .iter()
+        .find(|(p, _, _)| p == "place/ReplicatedStorage/Module.luau")
+        .unwrap_or_else(|| panic!("{:?}", out.kept));
+    assert!(module.2.contains("setmetatable"), "{:?}", module.2);
+    let _ = std::fs::remove_dir_all(&dir);
+}

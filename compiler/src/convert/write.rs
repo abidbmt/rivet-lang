@@ -5824,6 +5824,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                 self.note(e.line, format!("`{g}(...)` read as a value"), true);
                 R::new("\"\"", L_POSTFIX)
             }
+            "setmetatable" if args.len() == 2 && !matches!(args[0].kind, ExprKind::Table(_)) => {
+                self.note(
+                    e.line,
+                    "`setmetatable` on a table made elsewhere: a struct is made whole".to_string(),
+                    true,
+                );
+                R::new("nil", L_POSTFIX)
+            }
             "setmetatable" if args.len() == 2 => {
                 let t = self.ty(&args[0]);
                 return Some(R::new(self.table_into(&args[0], &t), L_POSTFIX));

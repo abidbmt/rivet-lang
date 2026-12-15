@@ -216,6 +216,14 @@ Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most
 66. Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds.
 67. Roblox changes under a live game, and nothing runs a game's tests on the new Roblox first.
 
+**What the large games' makers struggled with**
+
+Found on 15 December by the large games' studies of their kinds (step 22), each in [research/large-games/](research/large-games/README.md).
+
+68. The server can't see the world as a shooter saw it: Roblox keeps no history to rewind, so hits are judged by hand-tuned distances against where players are now.
+69. Code run every frame that forgets the frame's length plays differently at each frame rate.
+70. Maps and items made by others run against a game's own code, and a change to it breaks them.
+
 ## Using the collected projects
 
 The old project collected about 550 open-source Roblox repositories, from Wally, pesde, Ember and the Roblox OSS Community Discord, with counts for each. They carry over. They can be used six ways:
