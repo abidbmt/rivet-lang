@@ -1,12 +1,12 @@
-main.rivet:1:1: error: a Studio plugin has no players, client or saves, so `saved` has nothing to do in one
+main.rivet:1:1: error[plugin]: a Studio plugin has no players, client or saves, so `saved` has nothing to do in one
   1 | saved struct Coins {
     | ^^^^^
    help: a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its rivet.toml
-main.rivet:5:1: error: a Studio plugin has no client, so a `client` block has nothing to do in one
+main.rivet:5:1: error[plugin]: a Studio plugin has no client, so a `client` block has nothing to do in one
   5 | client {
     | ^^^^^^
    help: a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its rivet.toml
-main.rivet:9:1: error: a Studio plugin has no players, client or saves, so `server remote` has nothing to do in one
+main.rivet:9:1: error[plugin]: a Studio plugin has no players, client or saves, so `server remote` has nothing to do in one
   9 | server remote fn buy(player: Player) {
     | ^^^^^^
    help: a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its rivet.toml

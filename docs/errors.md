@@ -35,6 +35,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
 | [`test`](#test-tests-and-benches) | tests and benches |
+| [`plugin`](#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin) | a Studio plugin's names used in a game, or a game's in a plugin |
 | [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
 | [`twice`](#twice-a-name-or-key-given-twice) | a name or key given twice |
 | [`roblox`](#roblox-robloxs-api-used-as-roblox-says-not-to) | Roblox's API used as Roblox says not to |
@@ -837,6 +838,21 @@ main.rivet:1:1: error[test]: `expect` goes in a `test`
 ```
 
 `expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
+
+## `plugin`: a Studio plugin's names used in a game, or a game's in a plugin
+
+```rivet,fails
+print(plugin.Name)
+```
+
+```text
+main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
+  1 | print(plugin.Name)
+    |       ^^^^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
+```
+
+A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
 
 ## `files`: files, `use`, `pub` and packages
 

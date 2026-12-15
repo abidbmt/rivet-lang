@@ -78,7 +78,6 @@ number.parse(text: string) -> number?
 _G: any
 _VERSION: string
 game: DataModel
-plugin: Plugin
 script: LuaSourceContainer
 shared: any
 workspace: Workspace

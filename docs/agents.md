@@ -144,7 +144,7 @@ ok    paying takes the price, or says what is missing
 - State every client sees is a `synced var` on the server, not a remote you send by hand. A moment (a sound, a message) is a `client remote fn` the server calls.
 - Input is an `input struct`, never `UserInputService`. Animations and sounds are an `asset struct`.
 - A handler or timer that should stop with a round takes `until`: `on part.Touched |hit| until round { ... }`.
-- Time spans use `os.clock()`; `os.time()` is for a date a save keeps.
+- Time spans on one side use `os.clock()`; a time the server and clients share (a round's end) is a `Moment`, `Moment.now() + 120`, shown with `clock_to` from `rivet.time`; `os.time()` is for a date a save keeps.
 - On a client, the local player is `Players.LocalPlayer!`.
 - The top level runs in order, from the top: a top-level `on`, `spawn`, `after` or loop may call only functions declared above it. Write the functions first, then the lines that run.
 - Put each rule in a function of plain values (counts, prices, cooldowns) and test that function: such a test runs off Roblox in a moment. A test that plays players (`join`) runs the whole game first, its own `spawn` loops too, and runs only on real Roblox (`rivet test --roblox`) when the game hears an event Roblox fires on its own, such as `Touched`; `rivet test` lists it as `skip` and says why.

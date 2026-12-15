@@ -51,6 +51,10 @@ pub const CODES: &[(&str, &str)] = &[
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
     ("test", "tests and benches"),
+    (
+        "plugin",
+        "a Studio plugin's names used in a game, or a game's in a plugin",
+    ),
     ("files", "files, `use`, `pub` and packages"),
     ("twice", "a name or key given twice"),
     ("roblox", "Roblox's API used as Roblox says not to"),
@@ -62,6 +66,14 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "plugin",
+        &[
+            "* is there only in a Studio plugin",
+            "only a Studio plugin may use *",
+            "a Studio plugin has no *",
+        ],
+    ),
     (
         "syntax",
         &[
@@ -299,6 +311,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "screen",
         &[
+            "this block reads the clock*",
             "* follows *, so it is worked out again*",
             "this block is made again each time*",
             "* follows `*`, so it is worked out again*",
@@ -569,6 +582,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "* compares two moments, and these are *",
             "expected *, and this is *",
             "this is *, and the value is *",
             "* are never equal",

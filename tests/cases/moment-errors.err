@@ -6,7 +6,7 @@ moment-errors.rivet:4:9: error[wrong-type]: `*` does not work on Moment and int
   4 | let b = started * 2
     |         ^^^^^^^^^^^
    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`
-moment-errors.rivet:5:9: error: `<` compares two moments, and these are Moment and int
+moment-errors.rivet:5:9: error[wrong-type]: `<` compares two moments, and these are Moment and int
   5 | let c = started < 5
     |         ^^^^^^^^^^^
    help: a moment and seconds make a moment: `Moment.now() > started + 5`; two moments give the seconds between them: `ends - Moment.now()`
