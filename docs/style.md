@@ -1505,6 +1505,32 @@ client {
 }
 ```
 
+A head or hand in VR is a `CFrame` in an `input struct`, with `@track` and `@reach`, and the server reads `Hands.of(player).right`. Don't read `VRService:GetUserCFrame` and send it through a remote of your own: the server then checks nothing, a press races the hand, and a player without a headset has no hands. `vr:` gives an action its headset button.
+
+```rivet
+input struct Hands {
+    @track(.RightHand)
+    @reach(4)
+    right: CFrame
+
+    @keys(.MouseLeftButton, .ButtonR2, vr: .ButtonR1, touch: "Grab")
+    grab: bool
+}
+
+on Hands.grab.Pressed |player| {
+    print("{player.Name} grabs at {Hands.of(player).right.Position.Y}")
+}
+```
+
+```rivet,avoid
+client {
+    on RunService.RenderStepped {
+        let hand = VRService.GetUserCFrame(.RightHand)
+        send_hand(workspace.CurrentCamera!.CFrame * hand)
+    }
+}
+```
+
 ## Animations and sounds
 
 Every animation and sound is named once, by its id, in an `asset struct`, and played by name.

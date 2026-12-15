@@ -344,6 +344,15 @@ pub struct ActionDef {
     /// `@limit(per_second: n)`: how many presses a second each player's
     /// client may send of it; one past that is dropped, with its release.
     pub limit: Option<f64>,
+    /// `vr: .ButtonR1`: the button bound in place of its gamepad ones while
+    /// the player wears a headset, whose controllers report as a gamepad;
+    /// `vr: nil`, `Some(None)`, binds none there.
+    pub vr: Option<Option<Keys>>,
+    /// A `Pose`'s `@track(.RightHand)`: the `UserCFrame` it follows, and
+    /// its `@reach(n)`, the studs from what the server measures it from (a
+    /// hand from the head, the head from the character's root) past which
+    /// the server pulls it back.
+    pub track: Option<(String, f64)>,
 }
 
 impl ActionDef {
@@ -416,6 +425,10 @@ pub enum ActionKind {
     /// player aims (`Aim`): the mouse, the middle of the screen on a
     /// gamepad, or the tap that pressed it on touch.
     Aim,
+    /// A `CFrame` with `@track(.RightHand)`: where the player's head or a
+    /// hand is in the world, from the headset, or without one from the
+    /// camera and where the player aims. Rivet's own, not an `InputAction`.
+    Pose,
 }
 
 impl ActionKind {
@@ -427,6 +440,7 @@ impl ActionKind {
             ActionKind::Direction1D => "Direction1D",
             ActionKind::Direction2D => "Direction2D",
             ActionKind::Aim => "Aim",
+            ActionKind::Pose => "Pose",
         }
     }
 
@@ -1103,6 +1117,8 @@ pub enum InputVerb {
     Hold,
     Release,
     Tilt,
+    /// `pose(ana, .RightHand, at)`: where the player has a head or hand.
+    Pose,
 }
 
 /// Checks proven never to fire, by the expression that holds each.
