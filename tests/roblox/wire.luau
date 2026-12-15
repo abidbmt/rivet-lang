@@ -244,6 +244,84 @@ check("random bytes as cells never make an error", (function()
 	return true
 end)())
 
+-- Fields next to each other whose bounds multiply to fit fewer bytes share
+-- them, each a digit of one number: x and z, 0..2047 each, take 3 bytes, not
+-- 4; face 0..15, ready, kind, hp -50..50 and act 0..7 take 2, not 5; far
+-- and near, 0..999,999 each, and shade 0..279 take 6, not 10. With the
+-- vector, a name of one letter, no note and level 1..20 alone, a step is 27
+-- bytes, where it was 35.
+local function step(x, z, face, ready, kind, hp, act, far, near, shade, level)
+	return {
+		x = x, z = z, at = Vector3.new(x, 0, 1), face = face, ready = ready, kind = kind, hp = hp,
+		act = act, name = "s", far = far, near = near, shade = shade, level = level,
+	}
+end
+local step_edges = {
+	step(0, 0, 0, false, 0, -50, 0, 0, 0, 0, 1),
+	step(2047, 2047, 15, true, 1, 50, 7, 999999, 999999, 279, 20),
+	step(5, 2046, 9, true, 0, 0, 3, 123456, 654321, 140, 7),
+}
+local stepped = wire_pack.steps(step_edges)
+check("fields beside each other share bytes: a step is 27", buffer.len(stepped) == 1 + 27 * #step_edges)
+check("and comes back at both ends of every field", (function()
+	local ok, list = wire_checked.steps(stepped)
+	return ok == true and same(list, step_edges)
+end)())
+check("a client reads steps back the same", (function()
+	local round, list = wire_unpack.shown_steps(wire_pack.shown_steps(-4, step_edges))
+	return round == -4 and same(list, step_edges)
+end)())
+-- The second step, changed where a cheat would: a number its digits can't
+-- make, or a level out of its bounds. Each step starts 27 bytes on.
+local function poked(write)
+	local b = buffer.create(buffer.len(stepped))
+	buffer.copy(b, 0, stepped)
+	write(b, 1 + 27)
+	return wire_checked.steps(b) ~= false
+end
+local function six(b, at, n)
+	buffer.writeu32(b, at, n % 2 ^ 32)
+	buffer.writeu16(b, at + 4, n // 2 ^ 32)
+end
+check("the largest number of each pack's digits is heard", poked(function(b, at)
+	buffer.writeu16(b, at, 65535)
+	buffer.writeu8(b, at + 2, 63)
+	buffer.writeu16(b, at + 15, 51711)
+	six(b, at + 19, 2.8e14 - 1)
+	buffer.writeu8(b, at + 26, 20)
+end))
+check("one past it, which a field out of its bounds would be, is dropped", not poked(function(b, at)
+	buffer.writeu8(b, at + 2, 64)
+end) and not poked(function(b, at)
+	buffer.writeu16(b, at + 15, 51712)
+end) and not poked(function(b, at)
+	six(b, at + 19, 2.8e14)
+end) and not poked(function(b, at)
+	buffer.writeu16(b, at + 15, 65535)
+end) and not poked(function(b, at)
+	six(b, at + 19, 2 ^ 48 - 1)
+end))
+check("so is a field alone out of its bounds, at either end", poked(function(b, at)
+	buffer.writeu8(b, at + 26, 1)
+end) and not poked(function(b, at)
+	buffer.writeu8(b, at + 26, 0)
+end) and not poked(function(b, at)
+	buffer.writeu8(b, at + 26, 21)
+end))
+check("random bytes as steps never make an error", (function()
+	local rng = Random.new(31)
+	for _ = 1, 20000 do
+		local b = buffer.create(rng:NextInteger(0, 90))
+		for i = 0, buffer.len(b) - 1 do
+			buffer.writeu8(b, i, rng:NextInteger(0, 255))
+		end
+		if not pcall(wire_checked.steps, b) then
+			return false
+		end
+	end
+	return true
+end)())
+
 -- What a cheat may send: dropped, never an error.
 local good = wire_pack.every(table.unpack(values(), 1, 15))
 local beside = { Enum.Material.Neon, plain, spot, UDim2.new(0, 1, 0, 2) }
@@ -414,6 +492,19 @@ check("all of a long list, and none of an empty one", (function()
 	local lines = cell_lines(3)
 	return #cell_lines(2) == 0 and #lines == 200 and lines[200] == "cell 3 200 -128 60000 0 4000000000 -200 200 -2.5 true"
 end)())
+check("the client's remote reads the digits it uses straight from the buffer", (function()
+	local lines = {}
+	for _, line in printed do
+		if string.find(line, "step 1 ", 1, true) == 1 then
+			table.insert(lines, line)
+		end
+	end
+	return same(lines, {
+		"step 1 7 false false 7 7 7 7 7",
+		"step 1 2039 false true -9 7 999991 271 1",
+		"step 1 1301 false true 50 5 456789 29 20",
+	})
+end)())
 local function ran(...)
 	local before = #printed
 	A.fire_raw("every", ava, ...)
@@ -428,6 +519,29 @@ end
 local errors_before = #errors
 check("a good call runs the remote", ran(good, beside))
 check("a cheat's call does not", not ran(changed(11, "writeu8", 2), beside) and not ran(1, 0.5, "a") and not ran())
+local function stepped_by(b)
+	local before = #printed
+	A.fire_raw("steps", ava, b)
+	task.wait(0.1)
+	local heard = {}
+	for i = before + 1, #printed do
+		if string.find(printed[i], "steps ", 1, true) == 1 then
+			table.insert(heard, printed[i])
+		end
+	end
+	return heard
+end
+check("a good list of steps runs its remote, each field in place", same(stepped_by(stepped), {
+	"steps s 0 0 0 0 -",
+	"steps s 2047 2047 15 999999 -",
+	"steps s 2046 5 9 654321 -",
+}))
+check("one with a field out of its bounds does not", (function()
+	local b = buffer.create(buffer.len(stepped))
+	buffer.copy(b, 0, stepped)
+	buffer.writeu16(b, 1 + 27 + 15, 51712)
+	return #stepped_by(b) == 0
+end)())
 local function said(...)
 	local before = #printed
 	A.fire("long", ava, ...)

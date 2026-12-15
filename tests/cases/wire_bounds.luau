@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 398 16 399 17 400 16 402 20 403 21 404 22 407 25 408 22 410 28 411 29 412 30 415 33 416 30 418 42 419 43 420 44 421 45 422 46 425 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 397 16 398 17 399 16 401 20 402 21 403 22 406 25 407 22 409 28 410 29 411 30 414 33 415 30 417 42 418 43 419 44 420 45 421 46 424 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -376,18 +376,17 @@ do
 		local l1 = a1
 		local n4 = #l1
 
-		if at + 8 + n4 * 20 > room then
-			grow(at + 8 + n4 * 20)
+		if at + 8 + n4 * 19 > room then
+			grow(at + 8 + n4 * 19)
 		end
 
 		at = uint(out, at, n4)
 
 		for i2 = 1, n4 do
 			local v3 = l1[i2]
-			buffer.writeu16(out, at, v3.x)
-			buffer.writeu8(out, at + 2, v3.act)
-			buffer.writeu8(out, at + 3, v3.health)
-			at += 4
+			buffer.writeu16(out, at, v3.x + v3.act * 2048)
+			buffer.writeu8(out, at + 2, v3.health)
+			at += 3
 			at = int(at, v3.far)
 		end
 

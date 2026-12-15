@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 380 36 385 37 392 38 396 36 397 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 381 36 386 37 394 38 398 36 399 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -361,13 +361,14 @@ do
 			local v3
 
 			do
-				local v4 = buffer.readu16(b, at)
-				local v5 = buffer.readu8(b, at + 2)
-				local v6 = buffer.readu8(b, at + 3)
-				at += 4
-				local v7
-				v7, at = readint(b, at, len)
-				v3 = {x = v4, act = v5, health = v6, far = v7}
+				local w6 = buffer.readu16(b, at)
+				local v4 = w6 % 2048
+				local v5 = w6 // 2048
+				local v7 = buffer.readu8(b, at + 2)
+				at += 3
+				local v8
+				v8, at = readint(b, at, len)
+				v3 = {x = v4, act = v5, health = v7, far = v8}
 			end
 
 			a1[i2] = v3
@@ -383,10 +384,11 @@ end
 	rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
 
 	for _ = 1, rivet_n do
-		local move_x = buffer.readu16(rivet_b, rivet_at)
-		local move_act = buffer.readu8(rivet_b, rivet_at + 2)
-		local move_health = buffer.readu8(rivet_b, rivet_at + 3)
-		rivet_at += 4
+		local rivet_w1 = buffer.readu16(rivet_b, rivet_at)
+		local move_x = rivet_w1 % 2048
+		local move_act = rivet_w1 // 2048
+		local move_health = buffer.readu8(rivet_b, rivet_at + 2)
+		rivet_at += 3
 		local move_far
 		move_far, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
 		rivet_logs:Output("{move.x} {move.act} {move.health} {move.far}", { ["move.x"] = move_x, ["move.act"] = move_act, ["move.health"] = move_health, ["move.far"] = move_far })
