@@ -92,3 +92,11 @@ for p in "signal 1.1.1 73b0e11275f60547042a508caf7b08c61c27f25096a54119d6a272177
   echo "$3  $REPOS/forest/$1.tgz" | sha256sum -c --quiet
   tar xzf "$REPOS/forest/$1.tgz" -C "$REPOS/forest/$1"
 done
+# caveful_games/threadpool 0.1.9 (MIT), which LimeSignal 0.2.0 (events) requires beside it, from the
+# pesde registry: its repository starts at 0.2.0. The archive is checked by its SHA-256.
+if [ ! -d "$REPOS/pesde/threadpool-0.1.9" ]; then
+  mkdir -p "$REPOS/pesde/threadpool-0.1.9"
+  curl -sf "https://registry.pesde.daimond113.com/v1/packages/caveful_games%2Fthreadpool/0.1.9/roblox/archive" -o "$REPOS/pesde/threadpool-0.1.9.tar.gz"
+  echo "abc30505fcb95386aa32c746d98134b998c40b892caf3ec4bf698f17fba2e5dc  $REPOS/pesde/threadpool-0.1.9.tar.gz" | sha256sum -c --quiet
+  tar xzf "$REPOS/pesde/threadpool-0.1.9.tar.gz" -C "$REPOS/pesde/threadpool-0.1.9"
+fi

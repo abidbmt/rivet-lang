@@ -1,0 +1,30 @@
+asset struct Axe {
+    @id(522635514, priority: .Action)
+    chop: Animation
+
+    @id(9120972444)
+    swish: Sound
+}
+
+asset struct Heavy {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+pub fn swing(body: Character) {
+    Axe.of(body).chop.Play()
+}
+
+pub fn swish(axe: Part) {
+    Axe.of(axe).swish.Play()
+}
+
+pub fn lift(body: Character, log: Part) {
+    Heavy.animate(body) until log
+}

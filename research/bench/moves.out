@@ -1,0 +1,149 @@
+== on Roblox, a Luau execution task per version and run, the median of its runs on one server speed
+probe | by hand | the slash loaded | true, after 0.2 s
+probe | by hand | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | by hand | what Roblox said in 820 swings | none
+probe | by hand | Animations in the character, besides its Animate script's | 0
+time | by hand | a swing | 2.30 us
+time | by hand | setup and the first swing | 102.00 us
+server | by hand | runs on the faster servers | 10 of 10
+probe | by hand, loaded each swing | the slash loaded | true, after 0.2 s
+probe | by hand, loaded each swing | a swing, 0.2 s in | playing 522635514, 522635514; the slash at 0.2 s, priority Action; the right arm turned 61 degrees
+probe | by hand, loaded each swing | what Roblox said in 820 swings | none
+probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
+time | by hand, loaded each swing | a swing | 10.97 us
+time | by hand, loaded each swing | setup and the first swing | 97.00 us
+server | by hand, loaded each swing | runs on the faster servers | 9 of 10
+server | by hand, loaded each swing | the slower servers' times over the faster's | 1.15
+probe | Rivet asset struct | the slash loaded | true, after 0.2 s
+probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Rivet asset struct | what Roblox said in 820 swings | none
+probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
+time | Rivet asset struct | a swing | 2.46 us
+time | Rivet asset struct | setup and the first swing | 134.00 us
+server | Rivet asset struct | runs on the faster servers | 10 of 10
+probe | SimpleAnimate | the slash loaded | true, after 0.3 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | what Roblox said in 820 swings | none
+probe | SimpleAnimate | Animations in the character, besides its Animate script's | 0
+time | SimpleAnimate | a swing | 2.71 us
+time | SimpleAnimate | setup and the first swing | 869.50 us
+probe | SimpleAnimate | the slash loaded | true, after 0.2 s
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766951, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+server | SimpleAnimate | runs on the faster servers | 8 of 10
+server | SimpleAnimate | the slower servers' times over the faster's | 1.09
+probe | Animations | the slash loaded | true, after 0.1 s
+probe | Animations | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Animations | what Roblox said in 820 swings | none
+probe | Animations | Animations in the character, besides its Animate script's | 0
+time | Animations | a swing | 5.64 us
+time | Animations | setup and the first swing | 68694.00 us
+server | Animations | runs on the faster servers | 8 of 10
+server | Animations | the slower servers' times over the faster's | 1.04
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.2 s
+probe | Nevermore AnimationUtils | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Nevermore AnimationUtils | what Roblox said in 820 swings | none
+probe | Nevermore AnimationUtils | Animations in the character, besides its Animate script's | 1
+time | Nevermore AnimationUtils | a swing | 7.57 us
+time | Nevermore AnimationUtils | setup and the first swing | 237.00 us
+probe | Nevermore AnimationUtils | the slash loaded | true, after 0.3 s
+server | Nevermore AnimationUtils | runs on the faster servers | 8 of 10
+server | Nevermore AnimationUtils | the slower servers' times over the faster's | 0.98
+probe | one Sound, by hand | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | one Sound, by hand | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | one Sound, by hand | what Roblox said | none
+time | one Sound, by hand | a swish | 0.49 us
+time | one Sound, by hand | setup and the first swish | 131.00 us
+server | one Sound, by hand | runs on the faster servers | 9 of 10
+server | one Sound, by hand | the slower servers' times over the faster's | 0.95
+probe | a copy each swing, by hand | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | a copy each swing, by hand | what Roblox said | none
+time | a copy each swing, by hand | a swish | 20.69 us
+time | a copy each swing, by hand | setup and the first swish | 176.00 us
+server | a copy each swing, by hand | runs on the faster servers | 10 of 10
+probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Rivet asset struct, a sound | what Roblox said | none
+time | Rivet asset struct, a sound | a swish | 0.57 us
+time | Rivet asset struct, a sound | setup and the first swish | 199.00 us
+server | Rivet asset struct, a sound | runs on the faster servers | 8 of 10
+server | Rivet asset struct, a sound | the slower servers' times over the faster's | 1.35
+probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
+probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
+probe | Nevermore SoundUtils | what Roblox said | none
+time | Nevermore SoundUtils | a swish | 23.87 us
+time | Nevermore SoundUtils | setup and the first swish | 415.00 us
+server | Nevermore SoundUtils | runs on the faster servers | 9 of 10
+server | Nevermore SoundUtils | the slower servers' times over the faster's | 1.07
+probe | Echo | two swings 0.3 s apart | 843 playing of 1024 Sounds in the place
+probe | Echo | Sounds in the place 1.5 s later, after 882 swings | 1024
+probe | Echo | what Roblox said | none
+time | Echo | a swish | 35.33 us
+time | Echo | setup and the first swish | 12950.00 us
+server | Echo | runs on the faster servers | 9 of 10
+server | Echo | the slower servers' times over the faster's | 1.20
+probe | Roblox's Animator | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | Roblox's Animator | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (RightFoot); Roblox's walk at 0.33 s
+probe | Roblox's Animator | what Roblox said | none
+time | Roblox's Animator | a frame, 20 characters | 93.13 us
+time | Roblox's Animator | setup, once | 282 us
+server | Roblox's Animator | runs on the faster servers | 10 of 10
+probe | crunchyroll | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | crunchyroll | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.04 degrees (RightUpperLeg); Roblox's walk at 0.33 s
+probe | crunchyroll | what Roblox said | none
+time | crunchyroll | a frame, 20 characters | 236.41 us
+time | crunchyroll | setup, once | 4408 us
+server | crunchyroll | runs on the faster servers | 9 of 10
+server | crunchyroll | the slower servers' times over the faster's | 0.99
+probe | reel | Roblox's walk, from AnimationClipProvider | KeyframeSequence, 17 keyframes
+probe | reel | joints made kinematic for reel | 0
+probe | reel | rig 1 after 21 s, beside Roblox's Animator | 15 joints compared, the farthest off 0.03 degrees (LeftUpperLeg); Roblox's walk at 0.33 s
+probe | reel | what Roblox said | none
+time | reel | a frame, 20 characters | 162.49 us
+time | reel | setup, once | 3958 us
+server | reel | runs on the faster servers | 10 of 10
+probe | TweenService | the doors, the farthest from open | 50.63 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | what Roblox said | none
+time | TweenService | a frame, 100 doors | 0.70 us
+time | TweenService | starting 100 doors | 256.00 us
+time | TweenService | setup, once | 13 us
+probe | TweenService | the doors, the farthest from open | 50.65 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | the doors, the farthest from open | 50.64 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | TweenService | the doors, the farthest from open | 50.67 degrees and 1.59 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+server | TweenService | runs on the faster servers | 9 of 10
+server | TweenService | the slower servers' times over the faster's | 1.13
+probe | FunctionTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | FunctionTween | what Roblox said | none
+time | FunctionTween | a frame, 100 doors | 212.79 us
+time | FunctionTween | starting 100 doors | 184.00 us
+time | FunctionTween | setup, once | 37 us
+server | FunctionTween | runs on the faster servers | 5 of 10
+server | FunctionTween | the slower servers' times over the faster's | 1.26
+probe | MethodTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | MethodTween | what Roblox said | none
+time | MethodTween | a frame, 100 doors | 228.28 us
+time | MethodTween | starting 100 doors | 166.50 us
+time | MethodTween | setup, once | 32 us
+server | MethodTween | runs on the faster servers | 10 of 10
+probe | BoatTween | the doors, the farthest from open | 0.00 degrees and 0.00 studs after 60 frames; 0.00 degrees and 0.00 studs after 1.1 s more
+probe | BoatTween | what Roblox said | none
+time | BoatTween | a frame, 100 doors | 211.73 us
+time | BoatTween | starting 100 doors | 918.00 us
+time | BoatTween | setup, once | 79 us
+server | BoatTween | runs on the faster servers | 9 of 10
+server | BoatTween | the slower servers' times over the faster's | 1.04
+probe | spr | the doors, the farthest from open | 0.06 degrees and 0.00 studs after 60 frames; 0.06 degrees and 0.00 studs after 1.1 s more
+probe | spr | what Roblox said | none
+time | spr | a frame, 100 doors | 138.60 us
+time | spr | starting 100 doors | 131.00 us
+time | spr | setup, once | 27 us
+server | spr | runs on the faster servers | 8 of 10
+server | spr | the slower servers' times over the faster's | 1.04
+probe | Nevermore Spring | the doors, the farthest from open | 1.22 degrees and 0.04 studs after 60 frames; 0.08 degrees and 0.00 studs after 1.1 s more
+probe | Nevermore Spring | what Roblox said | none
+time | Nevermore Spring | a frame, 100 doors | 197.12 us
+time | Nevermore Spring | starting 100 doors | 116.50 us
+time | Nevermore Spring | setup, once | 16 us
+server | Nevermore Spring | runs on the faster servers | 8 of 10
+server | Nevermore Spring | the slower servers' times over the faster's | 1.00
