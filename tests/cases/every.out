@@ -1,0 +1,10 @@
+a turn that waits, at 0.1
+turn 1 at 0.25
+a turn that waits, at 0.4
+turn 2 at 0.5
+error: every.rivet:11: the second turn stops
+  at every.rivet:11
+  in the `every` at every.rivet:6
+turn 3 at 0.75
+turn 4 at 1
+4 turns

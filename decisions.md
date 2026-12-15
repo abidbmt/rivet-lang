@@ -3520,12 +3520,19 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
            let wrong = os.clock() - started           -- error: a moment and a number don't mix
 
            -- Luau: ends = workspace:GetServerTimeNow() + 180
-  why:     pain 61. Roblox has one clock both sides share, `workspace:GetServerTimeNow()`, and its page says nothing of
-           it; staff on the DevForum say it is a Unix timestamp from the server's clock for clients to sync to
+  why:     pain 61. Roblox has one clock both sides share, `workspace:GetServerTimeNow()`. Roblox's docs say it is
+           "the client's best approximation of the current time on the server", "monotonic", and moves "at the same
+           rate as the local clock to within 0.6%" (creator-docs Workspace.yaml, commit f1ece7c, 2026-12-12); staff on
+           the DevForum say it is a Unix timestamp from the server's clock for clients to sync to
            (devforum.roblox.com/t/1909687). Measured on a real server (Roblox 0.751, 2026-12-15, tools/roblox-run.py):
            it is Unix time, matching DateTime to the millisecond; it moves within a frame (two reads in a row differ
            by about 1 µs, so tests on Roblox compare with a tolerance); it never went back in 200,000 reads; a read
-           costs 0.26 µs against 0.06 for `os.clock()`. No project in the collection is for this (research/census.tsv files none under pain 61), so there is no library to read beside it. So a moment is that number, with its own type: a moment and
+           costs 0.26 µs against 0.06 for `os.clock()`, and 0.18 against 0.03 on the faster servers of
+           research/clocks.md. The collection's clocks were read beside it there: Nevermore's TimeSyncService syncs
+           a client to the server's `tick()`, which is up to a second off the shared clock, differently on each
+           server; zycore's `Time.now` and Scribe's `Clock.ServerNow` read `GetServerTimeNow` behind a call (0.20
+           and 0.40 µs); Chrono keeps a clock per entity for replication. None gives the clock a type of its own.
+           So a moment is that number, with its own type: a moment and
            seconds make a moment, two moments the seconds between them, and a moment beside a plain number,
            `os.clock()`, another moment's `+`, or `*` is a compile error with help. It is sent, synced and saved as
            the number it is, so a gift saved by one server is due at the same time in the next. It is never shown
@@ -3564,9 +3571,11 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
            clock(41.37, places: 2)           -- "0:41.37"
            clock_to(ends)                    -- counts down to a moment, rounding up: "0:00" only once it's here
            clock_since(started, places: 1)   -- counts up from one
-  why:     pain 61's second half, timers formatted by hand. Three games had their own `fn clock`; Roblox has no
-           formatter for a span of time (DateTime formats a date). `clock_to` rounds up, so a countdown shows 0:01
-           for its last second and 0:00 only at the end, as every game's own did. Written in Rivet, in the framework.
+  why:     pain 61's second half, timers formatted by hand. Three games had their own `fn clock`. Roblox has no
+           formatter for a span of time (DateTime formats a date); Nevermore's CountdownTextUtils, timespan and
+           zycore do, and none of them rounds up: a round of three minutes shows 2:59 from its start, and 0:00
+           or 0 in its last second (research/clocks.md). `clock_to` rounds up, so it shows 0:01 for its last
+           second and 0:00 only at the end, as every game's own did. Written in Rivet, in the framework.
            The three games' own `fn clock` are left to the thread rewriting code in ideal Rivet.
   undo:    easy: framework/time.rivet
 
