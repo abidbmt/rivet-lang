@@ -181,6 +181,17 @@ OVERRIDES = {
     ("Instance", "GetAttributeChangedSignal"): [
         "GetAttributeChangedSignal(attribute: string) -> event()",
     ],
+    # "Returns a signal that fires when a given tag is added to an instance"
+    # (and "... removed from an instance"); the docs' sample, "Deadly Bricks
+    # using CollectionService", connects `onInstanceAdded(object)` and
+    # `onInstanceRemoved(object)`, each given the Instance, which Rivet's
+    # tag structs read on Roblox too (runtime.rs, `rivet_tags`).
+    ("CollectionService", "GetInstanceAddedSignal"): [
+        "GetInstanceAddedSignal(tag: string) -> event(Instance)",
+    ],
+    ("CollectionService", "GetInstanceRemovedSignal"): [
+        "GetInstanceRemovedSignal(tag: string) -> event(Instance)",
+    ],
     # Data stores. A key's value is whatever was saved, `any`; its info is a
     # DataStoreKeyInfo, nil for a key that isn't there and always nil in an
     # OrderedDataStore: "Ordered data stores don't support versioning and

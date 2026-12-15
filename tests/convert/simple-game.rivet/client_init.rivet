@@ -8,9 +8,9 @@ client {
 
     -- Example of tracking score changes on the client (e.g., for UI updates)
     fn on_leaderstats_added(leaderstats: Instance) {
-        let coins_value = await leaderstats.WaitForChild("Coins") as? IntValue
+        let coins_value = await leaderstats.WaitForChild("Coins") as? IntValue ?? return
 
-        on coins_value!.Changed |new_value| {
+        on coins_value.Changed |new_value| {
             print("Ding! You now have {new_value} coins")
         }
     }
