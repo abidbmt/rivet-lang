@@ -180,12 +180,12 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..4 {
-                weapon_row(Weapon.all()[i], i)
+            for (i, weapon) in Weapon.all().enumerate() {
+                weapon_row(weapon, i)
             }
 
-            for i in 1..4 {
-                ability_row(Ability.all()[i], 10 + i)
+            for (i, ability) in Ability.all().enumerate() {
+                ability_row(ability, 10 + i)
             }
 
             let pack = TextButton(

@@ -192,8 +192,8 @@ fn getThresholdForRatio(ratio: number) -> number {
 }
 
 fn getNextThreshold(threshold: number) -> number? {
-    for i in 1..thresholds.len() {
-        if thresholds[i].threshold == threshold {
+    for (i, t) in thresholds.enumerate() {
+        if t.threshold == threshold {
             if i + 1 > thresholds.len() {
                 return nil
             }

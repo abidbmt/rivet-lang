@@ -486,9 +486,7 @@ client {
                 UICorner(CornerRadius: UDim(0, 8))
                 UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
 
-                for i in 1..board.len() {
-                    let entry = board[i]
-
+                for (i, entry) in board.enumerate() {
                     TextLabel(
                         Text: "{i}.  {entry.name}    {short(entry.made)}",
                         Size: UDim2(1, 0, 0, 36),

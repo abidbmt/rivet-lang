@@ -450,13 +450,29 @@ impl Walk<'_> {
                 self.block(&mut inner, body);
                 true
             }
-            TStmt::Each { list, body, .. } => {
+            TStmt::Each {
+                key, list, body, ..
+            } => {
                 if self.expr(env, *list).is_none() {
                     return false;
                 }
                 let eff = a.block(p, body);
                 self.kill(env, &eff);
                 let mut inner = env.clone();
+                // Over `enumerate()`, each place counts up from 1.
+                if let Some(k) = key
+                    && p.walks_list(*list)
+                {
+                    let i = Known {
+                        lo: 1.0,
+                        hi: f64::INFINITY,
+                        len: None,
+                        nonzero: true,
+                        number: true,
+                        same: None,
+                    };
+                    inner.known.insert(Key::Local(*k), i);
+                }
                 self.block(&mut inner, body);
                 true
             }
