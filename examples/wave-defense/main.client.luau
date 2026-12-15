@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 827 1 828 2 830 4 831 5 833 6 834 7 836 9 837 10 838 11 844 4 846 438 848 439 849 440 855 442 860 443 862 444 863 445 864 446 865 447 866 443 868 448 877 443 881 442 887 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 827 1 828 2 830 4 831 5 833 6 834 7 836 9 837 10 838 11 844 4 846 438 848 439 849 440 855 442 860 443 862 444 863 445 864 446 865 447 866 443 869 448 878 443 882 442 888 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 33}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -863,6 +863,7 @@ do
 				_2.Position = UDim2.new(0.5, -240, 1, -96)
 				_2.BackgroundTransparency = 0.4
 				_2.TextScaled = true
+				_2.AutoLocalize = false
 				_2.RichText = true
 
 				local function _3()
