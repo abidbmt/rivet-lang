@@ -222,7 +222,7 @@ pub struct PerkRoll {
     upgrades: int
 }
 
-pub struct Attachment {
+pub struct GunAttachment {
     kind: AttachmentType
     rarity: Rarity
     model: int
@@ -240,7 +240,7 @@ pub struct Gun {
     uuid: string
     seed: int
     perks: [PerkRoll] = []
-    attachment: Attachment? = nil
+    attachment: GunAttachment? = nil
 
     -- The gun's numbers with its bonus and attachment. Perks change them as
     -- it fires (perks.rivet).
@@ -302,6 +302,9 @@ pub enum WearSlot {
     }
 }
 
+-- What each upgrade adds to armor's health and regen.
+pub let UPGRADE_BUFF = 0.06
+
 pub struct Wearable {
     slot: WearSlot
     level: int
@@ -311,9 +314,16 @@ pub struct Wearable {
     favorited: bool = false
     uuid: string
 
-    -- How much health it gives, armor and helmets alike.
-    fn health(self) -> int {
-        wearable_health(self.level, self.rarity)
+    -- How much health it gives, armor and helmets alike: 6% more for each upgrade.
+    fn health(self) -> number {
+        let base = wearable_health(self.level, self.rarity)
+        base + base * UPGRADE_BUFF * self.upgrades
+    }
+
+    -- The health it gives back each second.
+    fn regen(self) -> number {
+        let base = armor_regen(self.level)
+        base + base * UPGRADE_BUFF * self.upgrades
     }
 }
 

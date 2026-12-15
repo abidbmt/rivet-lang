@@ -6,7 +6,7 @@ The port is under way. Files ported so far, each from the original's:
 
 | Rivet | From the original | Checked against the original |
 |---|---|---|
-| [items.rivet](items.rivet) | `Core/Loot`, `Core/GunScaling`, `Core/ArmorScaling`, `Core/LootStyles`, `Core/LinearThenLogarithmic`, `Core/AttachmentsConstants`, `Core/QualityDictionary` | every gun type's numbers at five levels and five rarities, armor's health ([checks.rivet](checks.rivet)) |
+| [items.rivet](items.rivet) | `Core/Loot`, `Core/GunScaling`, `Core/ArmorScaling`, `Core/LootStyles`, `Core/LinearThenLogarithmic`, `Core/AttachmentsConstants`, `Core/QualityDictionary` | every gun type's numbers at five levels and five rarities, armor's health ([numbers.rivet](numbers.rivet)) |
 | [campaigns.rivet](campaigns.rivet) | `Core/Campaigns` | written from the original's own tables by `original/campaigns.luau` |
 
 ## Running the original
@@ -15,7 +15,7 @@ The original's world isn't open: its maps, zombie and gun models, animations and
 
 ```sh
 eval "$(sh ../../tools/build-luau.sh)"
-python3 original.py original/gun-stats.luau   # what checks.rivet holds the port to
+python3 original.py original/gun-stats.luau   # what numbers.rivet holds the port to
 ```
 
 `original.py` fetches the original at its commit into `~/.cache/rivet/zombie-strike`, compiles its TypeScript with the roblox-ts of its day (0.3.2, from npm), and runs a drive with `luau`, its modules found by their path in the place, on `original/stand-in.luau`.

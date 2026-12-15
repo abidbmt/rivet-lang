@@ -217,10 +217,20 @@ def rooms_of(index):
         chest("ChestEpic", (162, 155, 254), (-8, 2, 0)),
         chest("ChestLegendary", (253, 150, 68), (8, 2, 0)),
     ]))
-    folder.add(room("Wave", "wave", rgb, spawns=12))
+    # A wave room shuts behind its players: a wall at its back, which the code takes away
+    # until everyone is in, and the space inside it.
+    folder.add(room("Wave", "wave", rgb, spawns=12, extra=[
+        part("ArenaBlocker", (0, WALL / 2, LENGTH / 2), (WIDTH, WALL, 1), (90, 60, 40)),
+        part("Inside", (0, WALL / 2, 0), (WIDTH, WALL, LENGTH - 2), rgb, collide=False, transparency=1, query=False),
+    ]))
     folder.add(room("BossBefore", "bossBefore", rgb, length=30, spawns=0))
-    boss = room("Boss", "boss", rgb, length=140, spawns=8)
-    boss.children[0].add(attachment("BossSpawn", (0, 6, -30)))
+    # The boss's room: where it stands, where its rings start, and the floor its goons come
+    # up on.
+    boss = room("Boss", "boss", rgb, length=140, spawns=8, extra=[
+        part("ZombieSummon", (0, 3, -20), (WIDTH - 20, 1, 60), rgb, collide=False, transparency=1, query=False),
+    ])
+    boss.children[0].add(attachment("BossSpawn", (0, 6, -50)))
+    boss.children[0].add(attachment("RingSpawn", (0, 0.6, -50)))
     folder.add(boss)
     return folder
 
@@ -273,6 +283,29 @@ def zombie(name, rgb):
     return model(name, root, body + joints + [humanoid, zname])
 
 
+# Each gun's models, by the highest number any campaign drops (campaigns.rivet), and how
+# long and thick each kind is.
+GUNS = {
+    "Pistol": (15, (0.4, 0.9, 1.6)),
+    "Rifle": (10, (0.4, 0.8, 3.6)),
+    "SMG": (10, (0.4, 0.9, 2.4)),
+    "Shotgun": (10, (0.5, 0.8, 3.4)),
+    "Sniper": (10, (0.4, 0.8, 4.4)),
+    "Crystal": (5, (0.6, 0.6, 2.2)),
+}
+
+
+def gun(name, size):
+    """A gun: its handle, the point its shots leave from at the front, and where the hand
+    holds it."""
+    handle = part("Handle", (0, 0, 0), size, (60, 60, 66), anchored=False, collide=False)
+    handle.add(
+        attachment("Muzzle", (0, 0.1, -size[2] / 2)),
+        attachment("Grip", (0, -0.2, size[2] / 4)),
+    )
+    return model(name, handle, [])
+
+
 def write(path, item):
     w = Writer()
     # Give every Item its referent first, so a Ref can name one written later.
@@ -306,6 +339,10 @@ def main():
         for i, names in enumerate(CAMPAIGN_ZOMBIES)
     ])
     write(place / "Zombies.rbxmx", zombies)
+    items = Item("Folder", "Items", children=[
+        gun(f"{kind}{n}", size) for kind, (count, size) in GUNS.items() for n in range(1, count + 1)
+    ])
+    write(HERE / "mission/place/ReplicatedStorage/Items.rbxmx", items)
 
 
 main()

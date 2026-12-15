@@ -1,0 +1,273 @@
+use campaigns.{LootKind, CAMPAIGNS}
+use items.{Gun, GunType, Rarity, Wearable, WearSlot, GunAttachment, AttachmentType}
+use profile.{Profile, INVENTORY_SPACE, xp_needed}
+use here.{DUNGEON}
+use lives.{Toll}
+
+-- What a player got from a mission: their new items, the XP and the gold.
+pub enum Item {
+    Weapon(gun: Gun)
+    Wear(wearable: Wearable)
+    Fitting(attachment: GunAttachment)
+}
+
+pub struct Haul {
+    items: [Item]
+    xp: int
+    gold: int
+}
+
+-- XP a player gets: at their next level's mark they go up a level, and start it from nothing.
+pub fn give_xp(player: Player, xp: number, from: Vector3) {
+    let profile = Profile.of(player) ?? return
+
+    if xp <= 0 {
+        return
+    }
+
+    if profile.xp + xp >= xp_needed(profile.level) {
+        profile.level += 1
+        profile.xp = 0
+        leveled_up.all(player)
+    } else {
+        profile.xp += xp
+    }
+
+    xp_gained(player, from, math.floor(xp))
+}
+
+let WEAPON_RATE = 0.6
+let ATTACHMENT_RATE = 0.2
+let PITY_BASE = 0.5
+let PITY_MISSIONS = 25
+let PITY_SLOW = 0.04
+let FREE_EPIC_AFTER = 0
+
+-- Each rarity's chance, in percent, before the pity timer.
+let CHANCES: [(number, Rarity)] = [(PITY_BASE, .Legendary), (7.5, .Epic), (17, .Rare), (35, .Uncommon), (40, .Common)]
+
+-- A legendary's chance grows with each mission since the last, to sure at 25.
+pub fn legendary_chance(since: int) -> number {
+    let s = PITY_BASE
+    let p = PITY_MISSIONS
+    let r = PITY_SLOW
+    s * ((100 / s) ^ (1 / p)) ^ (((since ^ 2) * (r * (since - p) + 1)) / p)
+}
+
+-- The chances with the pity timer: the legendary's grows, taken half from commons and half
+-- from uncommons.
+pub fn chances_for(since: int) -> [(number, Rarity)] {
+    let legendary = legendary_chance(since)
+    let half = (legendary - PITY_BASE) / 2
+    let (rare_chance, _) = CHANCES[3]
+    let (epic_chance, _) = CHANCES[2]
+    let (uncommon, _) = CHANCES[4]
+    let (common, _) = CHANCES[5]
+
+    [
+        (legendary, .Legendary),
+        (epic_chance, .Epic),
+        (rare_chance, .Rare),
+        (math.max(0, uncommon - half), .Uncommon),
+        (math.max(0, common - half), .Common),
+    ]
+}
+
+pub fn rarity_from(roll: number, since: int) -> Rarity {
+    var sum: number = 0
+
+    for (chance, rarity) in chances_for(since) {
+        if roll <= sum + chance {
+            return rarity
+        }
+
+        sum += chance
+    }
+
+    Rarity.Common
+}
+
+fn uuid() -> string {
+    string.split(HttpService.GenerateGUID(false), "-").join("")
+}
+
+-- A gun or armor's level: from the difficulty's least up to the player's level, no further
+-- than the next difficulty anywhere.
+fn loot_level(profile: Profile) -> int {
+    let least = DUNGEON.level().min_level
+    var next = least + 4
+    var found = false
+
+    for campaign in CAMPAIGNS {
+        for difficulty in campaign.difficulties {
+            if difficulty.min_level > least and (not found or difficulty.min_level < next) {
+                next = difficulty.min_level
+                found = true
+            }
+        }
+    }
+
+    math.random(least, math.max(least, math.min(profile.level, next)))
+}
+
+fn model_for(kind: LootKind, rarity: Rarity) -> int {
+    let by_rarity = DUNGEON.info().loot[kind] ?? return 1
+    let models = by_rarity[rarity] ?? return 1
+    models[math.random(models.len())]
+}
+
+fn loot_kind(gun: GunType) -> LootKind {
+    match gun {
+        Pistol => .Pistol
+        Rifle => .Rifle
+        SMG => .SMG
+        Shotgun => .Shotgun
+        Sniper => .Sniper
+        Crystal => .Crystal
+    }
+}
+
+-- Each kind of gun the campaign drops, as often as it drops it.
+fn gun_kinds() -> [GunType] {
+    GunType.cases.filter(|kind| DUNGEON.info().loot[loot_kind(kind)] != nil)
+}
+
+-- One item: a player's first mission always gives an epic rifle; after that a gun most of the
+-- time, else armor, a helmet or an attachment.
+fn roll_item(profile: Profile, free: bool) -> Item {
+    let rng = Random.new()
+    let level = loot_level(profile)
+
+    let rarity = if free {
+        Rarity.Epic
+    } else {
+        rarity_from(rng.NextNumber() * 100, profile.missions_since_legendary)
+    }
+
+    if free or rng.NextNumber() <= WEAPON_RATE {
+        let kinds = gun_kinds()
+        let kind = if free { GunType.Rifle } else { kinds[rng.NextInteger(1, kinds.len())] }
+
+        return .Weapon(Gun(
+            kind: kind,
+            level: level,
+            rarity: rarity,
+            bonus: rng.NextInteger(0, 35),
+            model: model_for(loot_kind(kind), rarity),
+            uuid: uuid(),
+            seed: rng.NextInteger(0, 1000),
+        ))
+    }
+
+    if rng.NextNumber() <= ATTACHMENT_RATE {
+        let kinds = AttachmentType.cases
+        return .Fitting(GunAttachment(kind: kinds[math.random(kinds.len())], rarity: rarity, model: rarity.rank(), uuid: uuid()))
+    }
+
+    let slot = if rng.NextNumber() >= 0.5 { WearSlot.Armor } else { WearSlot.Helmet }
+    let kind = match slot {
+        Armor => LootKind.Armor
+        Helmet => LootKind.Helmet
+    }
+
+    Item.Wear(Wearable(slot: slot, level: level, rarity: rarity, model: model_for(kind, rarity), uuid: uuid()))
+}
+
+fn rarity_of(item: Item) -> Rarity {
+    match item {
+        Weapon(gun) => gun.rarity
+        Wear(wearable) => wearable.rarity
+        Fitting(attachment) => attachment.rarity
+    }
+}
+
+-- The mission is won: each player gets their items, as many as fit, the gold of its
+-- difficulty less what their deaths cost, and the end screen.
+pub fn end_mission() {
+    for player in Players.playing {
+        let profile = Profile.of(player) ?? continue
+        let toll = Toll.of(player)
+        let amount = if DUNGEON.hardcore { 2 } else { 1 }
+        let fits = math.max(0, INVENTORY_SPACE - profile.carried())
+        let items: [Item] = []
+        let free = profile.missions_played == FREE_EPIC_AFTER
+
+        for _ in 1..math.min(amount, fits) {
+            let item = roll_item(profile, free and items.len() == 0)
+
+            if rarity_of(item) == .Legendary {
+                profile.missions_since_legendary = 0
+                profile.legendaries += 1
+            }
+
+            match item {
+                Weapon(gun) => profile.guns.push(gun)
+                Wear(wearable) => profile.wearables.push(wearable)
+                Fitting(attachment) => profile.attachments.push(attachment)
+            }
+
+            items.push(item)
+        }
+
+        let gold = math.floor(DUNGEON.level().style.gold() * (toll?.gold_scale ?? 1))
+        profile.gold += gold
+        profile.missions_since_legendary += 1
+        profile.missions_played += 1
+        profile.loot_earned += items.len()
+        profile.rooms_cleared += DUNGEON.level().rooms
+        mission_over(player, Haul(items: items, xp: DUNGEON.level().xp, gold: gold))
+    }
+}
+
+pub client var over: Haul? = nil
+
+client remote fn mission_over(haul: Haul) {
+    over = haul
+}
+
+-- "LEVEL UP!" over a player's head, which everyone sees.
+client remote fn leveled_up(player: Player) {
+    let head = player.Character?.Head ?? return
+    let sparkles = Sparkles(SparkleColor: Color3.fromRGB(255, 206, 84), Parent: head)
+
+    let board = BillboardGui(Size: UDim2(6, 0, 1.5, 0), StudsOffsetWorldSpace: Vector3(0, 3, 0), Parent: head) {
+        TextLabel(
+            Text: "LEVEL UP!",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(255, 206, 84),
+            TextStrokeTransparency: 0,
+            TextScaled: true,
+            Font: .GothamBlack,
+        )
+    }
+
+    after(2) {
+        board.Destroy()
+        sparkles.Destroy()
+    }
+}
+
+-- The XP a kill gave, rising from where it fell.
+client remote fn xp_gained(from: Vector3, xp: int) {
+    let spot = Attachment(WorldPosition: from + Vector3(0, 3, 0), Parent: workspace.Terrain)
+
+    let board = BillboardGui(Size: UDim2(0, 100, 0, 30), Adornee: spot, AlwaysOnTop: true, Parent: spot) {
+        TextLabel(
+            Text: "+{xp} XP",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(162, 155, 254),
+            TextStrokeTransparency: 0,
+            TextScaled: true,
+            Font: .GothamBlack,
+        )
+    }
+
+    TweenService.Create(spot, TweenInfo.new(1), ["WorldPosition": from + Vector3(0, 6, 0)])?.Play()
+
+    after(1) {
+        board.Destroy()
+        spot.Destroy()
+    }
+}

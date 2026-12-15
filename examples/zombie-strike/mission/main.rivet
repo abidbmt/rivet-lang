@@ -1,5 +1,2 @@
-use items.{GunType, Rarity}
-
-for kind in GunType.cases {
-    print(kind.base_stats(10, .Rare))
-}
+-- Zombie Strike's mission: a run of rooms to clear, then a boss. Each part is its own file.
+Folder(Name: "Effects", Parent: workspace)
