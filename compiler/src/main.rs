@@ -107,6 +107,9 @@ usage:
                                     Roblox under luau --profile
   rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
                                     one layout; with --check, list the ones it would change
+  rivet fix <path>...               rewrite each form Rivet has changed as Rivet writes it
+                                    now, in a game, a file, or every game and file in a
+                                    folder; then list the errors left, as `rivet check` does
   rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
@@ -272,6 +275,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["doc", name] => return doc(Path::new("."), Some(name)),
         ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
+        ["fix", paths @ ..] if !paths.is_empty() => return fix(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
         ["repl"] => return repl(),
@@ -559,6 +563,46 @@ fn fmt(args: &[&str]) -> ExitCode {
                 failed = true;
             }
         }
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// `rivet fix <path>...`: each rewrite, then the errors left.
+fn fix(paths: &[&str]) -> ExitCode {
+    let mut fixed = Vec::new();
+    let mut failed = false;
+    for p in paths {
+        match rivet::fix::fix(Path::new(p), &mut log) {
+            Ok(r) => {
+                for f in &r.fixed {
+                    println!("{}:{}:{}: {}", shown(&f.path), f.line, f.col, f.what);
+                }
+                fixed.extend(r.fixed);
+                if !r.errors.is_empty() {
+                    print!("{}", r.errors);
+                    failed = true;
+                }
+            }
+            Err(e) => {
+                eprintln!("{}", e.trim_end());
+                failed = true;
+            }
+        }
+    }
+    let mut files: Vec<&Path> = fixed.iter().map(|f| f.path.as_path()).collect();
+    files.sort();
+    files.dedup();
+    match (fixed.len(), files.len()) {
+        (0, _) => println!("no old forms: nothing to rewrite"),
+        (n, k) => println!(
+            "rewrote {n} old form{} in {k} file{}",
+            if n == 1 { "" } else { "s" },
+            if k == 1 { "" } else { "s" }
+        ),
     }
     if failed {
         ExitCode::FAILURE

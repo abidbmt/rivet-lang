@@ -2,7 +2,7 @@
 //! when the person picks a quick fix. Spans here are bytes of one file.
 
 use crate::diag::Fix;
-use crate::source::Span;
+use crate::source::{SourceFile, Span};
 
 /// The edits that make `fix` in `text`, for a diagnostic at `at`; `None`
 /// when the text around it isn't as the fix expects, so no fix is offered
@@ -23,7 +23,99 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
         Fix::RemoveLine { span, .. } => remove_line(text, span.start),
         Fix::Unname(span) => unname(text, *span),
         Fix::Use(name) => Some(vec![add_use(text, name)]),
+        Fix::Is { name, what, .. } => is(text, *name, what),
     }
+}
+
+/// The edits that make `fix` in a program of several files joined, for a
+/// diagnostic at `at`, each with the part (file) it changes and its span
+/// in that file's bytes. A fix changes its diagnostic's file, but for
+/// `Fix::Is`, which changes the file that declares the struct.
+pub fn in_parts(file: &SourceFile, at: Span, fix: &Fix) -> Option<Vec<(usize, Span, String)>> {
+    let anchor = match fix {
+        Fix::Replace { span, .. }
+        | Fix::RemoveLine { span, .. }
+        | Fix::Unname(span)
+        | Fix::Is { name: span, .. } => *span,
+        Fix::Arms(_) | Fix::Use(_) => at,
+    };
+    let part = file.part_at(anchor.start);
+    let base = file.parts[part].start;
+    let end = file
+        .parts
+        .get(part + 1)
+        .map_or(file.text.len(), |p| p.start as usize);
+    let text = &file.text[base as usize..end];
+    let local = Span {
+        start: at.start.saturating_sub(base),
+        end: at.end.max(at.start).saturating_sub(base),
+    };
+    let edits = edits(text, local, &shift(fix, base))?;
+    Some(edits.into_iter().map(|(s, t)| (part, s, t)).collect())
+}
+
+/// A fix with its spans moved from the joined text into its own file's.
+fn shift(fix: &Fix, base: u32) -> Fix {
+    let by = |s: Span| Span {
+        start: s.start.saturating_sub(base),
+        end: s.end.saturating_sub(base),
+    };
+    match fix.clone() {
+        Fix::Replace { title, span, text } => Fix::Replace {
+            title,
+            span: by(span),
+            text,
+        },
+        Fix::RemoveLine { title, span } => Fix::RemoveLine {
+            title,
+            span: by(span),
+        },
+        Fix::Unname(span) => Fix::Unname(by(span)),
+        Fix::Is { title, name, what } => Fix::Is {
+            title,
+            name: by(name),
+            what,
+        },
+        other => other,
+    }
+}
+
+/// `struct Countdown {` becomes `struct Countdown: Iterator {`, and
+/// `struct Ware: Priced {`, `struct Ware: Priced + Iterator {`; the head
+/// must be on one line, and not say it already.
+fn is(text: &str, name: Span, what: &str) -> Option<Vec<(Span, String)>> {
+    let from = name.end as usize;
+    let rest = text.get(from..)?;
+    let mut depth = 0;
+    let mut said = false;
+    let mut brace = None;
+    for (i, c) in rest.char_indices() {
+        match c {
+            '[' | '(' => depth += 1,
+            ']' | ')' => depth -= 1,
+            ':' if depth == 0 => said = true,
+            '{' if depth == 0 => {
+                brace = Some(i);
+                break;
+            }
+            '\n' => return None,
+            _ => {}
+        }
+    }
+    let head = rest[..brace?].trim_end();
+    if head
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|w| w == what)
+    {
+        return None;
+    }
+    let at = (from + head.len()) as u32;
+    let new = if said {
+        format!(" + {what}")
+    } else {
+        format!(": {what}")
+    };
+    Some(vec![(Span { start: at, end: at }, new)])
 }
 
 fn is_name(s: &str) -> bool {
@@ -267,6 +359,33 @@ mod tests {
         let t = "-- A game.\n\nfn f() {}\n";
         let e = edits(t, Span::default(), &Fix::Use("signal".into())).unwrap();
         assert_eq!(apply(t, e), "-- A game.\n\nuse signal\n\nfn f() {}\n");
+    }
+
+    #[test]
+    fn a_struct_says_what_it_is() {
+        let is = |t: &str, name: &str| {
+            let fix = Fix::Is {
+                title: String::new(),
+                name: span_of(t, name),
+                what: "Iterator".into(),
+            };
+            edits(t, Span::default(), &fix).map(|e| apply(t, e))
+        };
+        assert_eq!(
+            is("struct Countdown {\n    left: int\n}\n", "Countdown").as_deref(),
+            Some("struct Countdown: Iterator {\n    left: int\n}\n")
+        );
+        assert_eq!(
+            is("pub struct Query2[A, B: Priced] {}\n", "Query2").as_deref(),
+            Some("pub struct Query2[A, B: Priced]: Iterator {}\n")
+        );
+        assert_eq!(
+            is("struct Ware: Priced {}\n", "Ware").as_deref(),
+            Some("struct Ware: Priced + Iterator {}\n")
+        );
+        // Said already, or a head over several lines: no fix.
+        assert_eq!(is("struct Ware: Iterator {}\n", "Ware"), None);
+        assert_eq!(is("struct Ware\n{}\n", "Ware"), None);
     }
 
     #[test]

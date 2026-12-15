@@ -1,0 +1,41 @@
+use moves.{Heavy, Countdown}
+
+saved struct Garden {
+    coins: int = 0
+}
+
+on Garden.loaded |player, garden| {
+    print("{player.Name} has {garden.coins} coins")
+}
+
+@product("250 coins", robux: 25)
+server remote fn coin_pack(player: Player, garden: Garden) {
+    garden.coins += 250
+    print("{player.Name} bought 250 coins")
+}
+
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded |body| {
+        Heavy.animate(body)
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        let pack = TextButton(Text: "250 coins")
+
+        on pack.Activated {
+            coin_pack()
+        }
+    }
+}
+
+for n in Countdown(left: 3) {
+    print(n)
+}
+
+for n in Countdown(left: 2) {
+    print(n)
+}
