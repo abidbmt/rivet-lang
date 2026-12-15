@@ -1,7 +1,8 @@
--- What a client may send a server remote: how often (`@limit(per_second:)`),
--- and how long a string is, 200 characters unless `@limit` names it, and
--- only valid UTF-8. A call past any of them is dropped before the remote
--- runs. tests/roblox/run.py builds tests/cases/limit.rivet and runs it.
+-- What a client may send a server remote: how often (`@limit(per_second:)`,
+-- which an input struct's press takes too), and how long a string is, 200
+-- characters unless `@limit` names it, and only valid UTF-8. A call past any
+-- of them is dropped before the remote runs. tests/roblox/run.py builds
+-- tests/cases/limit.rivet and runs it.
 local real = game
 local printed = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
@@ -56,6 +57,24 @@ check("the default holds where only per_second is given", ran("report", ava, str
 task.wait(2.1)
 check("past it, the call is dropped", not ran("report", ava, string.rep("r", 201)))
 check("and a dropped call spends the player's turn", not ran("report", ava, "hello"))
+-- A press past an action's own `@limit` is dropped as a remote's call is.
+local function waves(n)
+	local before = #printed
+	for _ = 1, n do
+		A.fire_raw("input Hands.wave", ava)
+	end
+	task.wait(0.2)
+	local heard = 0
+	for i = before + 1, #printed do
+		if printed[i] == "Ava waves" then
+			heard += 1
+		end
+	end
+	return heard
+end
+check("two presses a second are heard, and a third is dropped", waves(3) == 2)
+task.wait(1)
+check("a second later the next is heard", waves(1) == 1)
 listening:Disconnect()
 local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
 if remotes then

@@ -2,10 +2,10 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from input.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 311 17 312 18 314 20 315 21 316 22 319 25 320 26 323 0", {"input.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 419 17 420 18 422 20 423 21 424 22 427 25 428 26 431 0", {"input.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -75,6 +75,77 @@ do
 		return table.concat(out, "\n")
 	end
 
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+
+	do
+		local first = table.create(3, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(3, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
+	end
+
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
+		if v == nil then
+			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
+		end
+
+		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
+	end
+
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
+		end
+
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
+	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -135,6 +206,27 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
+
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
+				end
+
+				local rows, row, now = {}, rivet_ring, os.clock()
+
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 3))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
+					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
+				end
+
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -211,7 +303,9 @@ local function rivet_heard(actions: { any })
 
 	local calls = {}
 
-	local function allowed(player): boolean
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -222,11 +316,18 @@ local function rivet_heard(actions: { any })
 		end
 
 		c[2] += 1
-		return c[2] <= 60
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
 	end
 
 	for _, a in actions do
-		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
 		if remote == nil then
 			continue
@@ -238,7 +339,8 @@ local function rivet_heard(actions: { any })
 
 		if hears == "presses" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				end
 			end)
@@ -246,7 +348,8 @@ local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "releases" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end)
@@ -276,7 +379,7 @@ local function rivet_heard(actions: { any })
 				heard.states[player] = state
 			end
 
-			if state[n] == v then
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
 				return
 			end
 
@@ -284,8 +387,10 @@ local function rivet_heard(actions: { any })
 
 			if kind == "Bool" then
 				if v then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				else
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end
@@ -303,21 +408,24 @@ local function rivet_heard(actions: { any })
 end
 
 local input_Net = rivet_heard({
-	{ "swing", "Bool", "presses", remote_input_Net_swing },
+	{ "swing", "Bool", "presses", remote_input_Net_swing, nil, 1 },
 	{ "jar", "Direction1D", "changes", remote_input_Net_jar },
 	{ "lean", "Direction2D", "changes", remote_input_Net_lean },
 })
 
+rivet_said[1] = {"Net.swing.Pressed", false}
+rivet_said[2] = {"Net.jar.StateChanged", false, "v"}
+rivet_said[3] = {"Net.lean.StateChanged", false, "v"}
 local swings: number = 0
 local jars: {any} = {}
 
 input_Net.swing.Pressed:Connect(rivet_thread("`on` at input.rivet:20", function(player)
 	swings += 1
 	print(`{player.Name} swings, leaning {input_Net.of(player).lean.X}`)
-end, true))
+end, true, nil, 1))
 
 input_Net.jar.StateChanged:Connect(rivet_thread("`on` at input.rivet:25", function(player, step: number)
 	table.insert(jars, step)
-end, true))
+end, true, nil, 2))
 
 return nil

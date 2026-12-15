@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 401 11 420 12 423 11 426 15 427 16 430 15 438 19 439 20 442 23 443 24 446 27 447 28 448 29 449 30 452 31 453 32 454 34 455 35 456 36 457 37 458 0", {"lints-roblox.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 407 11 426 12 429 11 432 15 433 16 436 15 444 19 445 20 448 23 449 24 452 27 453 28 454 29 455 30 458 31 459 32 460 34 461 35 462 36 463 37 464 0", {"lints-roblox.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -81,7 +81,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -110,8 +112,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)

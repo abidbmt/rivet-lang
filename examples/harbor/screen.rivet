@@ -3,7 +3,6 @@ use look.{PANEL, LIGHT, GOLD, GREY, fish_color, short}
 use angler.{Angler, buy_rod}
 use rivet.note.{note}
 use market.{sell}
-use fishing.{cast}
 
 client fn heaviest() -> string {
     let top = best(Angler.mine.bucket, |c| c.weight) ?? return "nothing yet"
@@ -40,11 +39,6 @@ client fn rod_text() -> string {
 client fn rod_ready() -> bool {
     let rod = Angler.mine.rod
     rod < MAX_ROD and Angler.mine.coins >= rod_price(rod + 1)
-}
-
-client input struct Fishing {
-    @keys(.MouseLeftButton, .ButtonR2)
-    cast: Aim
 }
 
 client {
@@ -160,9 +154,5 @@ client {
         ) {
             UICorner(CornerRadius: UDim(0, 8))
         }
-    }
-
-    on Fishing.cast.Pressed |aim| {
-        cast(aim.at)
     }
 }

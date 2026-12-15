@@ -13,9 +13,69 @@ player struct Fisher {
     line: Line? = nil
 }
 
+input struct Fishing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 4)
+    cast: Aim
+}
+
+fn end_line(player: Player) {
+    let fisher = Fisher.of(player) ?? return
+    let line = fisher.line ?? return
+    fisher.line = nil
+    line.float.Destroy()
+}
+
+fn reel(player: Player, angler: Angler, line: Line) {
+    end_line(player)
+
+    if not line.biting {
+        tell(player, "Too soon: wait for the float to dip")
+        return
+    }
+
+    let fish = pick(Fish.all(), |f| f.chance(angler.rod), math.random()) ?? .Sardine
+    let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
+    angler.bucket.push(caught)
+    angler.caught[fish] += 1
+    angler.landed += 1
+    let record = angler.record
+
+    if record == nil or worth(caught, 100) > worth(record ?? caught, 100) {
+        angler.record = caught
+    }
+
+    tell(player, "A {caught.weight} kg {fish}!")
+    splash(line.float.Position, fish)
+}
+
+fn splash(at: Vector3, fish: Fish) {
+    let drop = Part(
+        Name: "Splash",
+        Shape: .Ball,
+        Size: Vector3(2.4, 2.4, 2.4),
+        CFrame: CFrame(at + Vector3(0, 0.6, 0)),
+        Color: fish_color(fish),
+        Material: .Neon,
+        Transparency: 0.35,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    after(0.6) {
+        drop.Destroy()
+    }
+}
+
+on Players.PlayerRemoving |player| {
+    end_line(player)
+}
+
 -- One button for the whole of fishing: cast when no line is out, reel when one is.
-@limit(per_second: 4)
-pub server remote fn cast(player: Player, at: Vector3) {
+on Fishing.cast.Pressed |player, aim| {
+    let at = aim.at
     let angler = Angler.of(player) ?? return
     let fisher = Fisher.of(player) ?? return
 
@@ -73,56 +133,29 @@ pub server remote fn cast(player: Player, at: Vector3) {
     }
 }
 
-fn end_line(player: Player) {
-    let fisher = Fisher.of(player) ?? return
-    let line = fisher.line ?? return
-    fisher.line = nil
-    line.float.Destroy()
+test("a click on the sea casts a float there, and a click before it dips loses the fish") {
+    let ana = await join("Ana", at: Vector3(0, 6, -70))
+    press(ana, .MouseLeftButton, at: Vector3(0, 0.5, 20))
+    expect(tell.last(ana) == "Click the sea to cast")
+    press(ana, .ButtonR2, at: Vector3(12, 0.5, -90))
+    let float = Fisher.of(ana)!.line!.float
+    expect(float.Position == Vector3(12, 0.7, -90))
+    press(ana, .MouseLeftButton, at: Vector3(12, 0.5, -90))
+    expect(tell.last(ana) == "Too soon: wait for the float to dip")
+    expect(float.Parent == nil)
 }
 
-fn reel(player: Player, angler: Angler, line: Line) {
-    end_line(player)
+test("a fifth click in a second is dropped") {
+    let bo = await join("Bo", at: Vector3(0, 6, -70))
 
-    if not line.biting {
-        tell(player, "Too soon: wait for the float to dip")
-        return
+    for _ in 1..5 {
+        press(bo, .MouseLeftButton, at: Vector3(0, 0.5, 20))
     }
 
-    let fish = pick(Fish.all(), |f| f.chance(angler.rod), math.random()) ?? .Sardine
-    let caught = Catch(fish: fish, weight: weigh(fish, math.random()))
-    angler.bucket.push(caught)
-    angler.caught[fish] += 1
-    angler.landed += 1
-    let record = angler.record
-
-    if record == nil or worth(caught, 100) > worth(record ?? caught, 100) {
-        angler.record = caught
-    }
-
-    tell(player, "A {caught.weight} kg {fish}!")
-    splash(line.float.Position, fish)
-}
-
-fn splash(at: Vector3, fish: Fish) {
-    let drop = Part(
-        Name: "Splash",
-        Shape: .Ball,
-        Size: Vector3(2.4, 2.4, 2.4),
-        CFrame: CFrame(at + Vector3(0, 0.6, 0)),
-        Color: fish_color(fish),
-        Material: .Neon,
-        Transparency: 0.35,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        Parent: workspace,
-    )
-
-    after(0.6) {
-        drop.Destroy()
-    }
-}
-
-on Players.PlayerRemoving |player| {
-    end_line(player)
+    expect(tell.last(bo) == "Click the sea to cast")
+    press(bo, .MouseLeftButton, at: Vector3(12, 0.5, -90))
+    expect(Fisher.of(bo)?.line == nil)
+    await task.wait(1)
+    press(bo, .MouseLeftButton, at: Vector3(12, 0.5, -90))
+    expect(Fisher.of(bo)?.line != nil)
 }

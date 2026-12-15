@@ -1,0 +1,72 @@
+input struct Fishing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 2)
+    cast: Aim
+
+    @keys(.E, .ButtonX, touch: "Reel")
+    @limit(per_second: 1)
+    reel: bool
+
+    @keys(.F, .ButtonL1, touch: "Net")
+    net: bool
+}
+
+var casts: [Vector3] = []
+var reeled: [string] = []
+var nets = 0
+
+on Fishing.cast.Pressed |_, aim| {
+    casts.push(aim.at)
+}
+
+on Fishing.reel.Pressed {
+    reeled.push("in")
+}
+
+on Fishing.reel.Released {
+    reeled.push("out")
+}
+
+on Fishing.net.Pressed {
+    nets += 1
+}
+
+test("a cast past two a second is dropped, and heard again once a second has passed") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton, at: Vector3(0, 0, 10))
+    press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))
+    press(ana, .ButtonR2, at: Vector3(0, 0, 30))
+    expect(casts.len() == 2)
+    await task.wait(1)
+    press(ana, .ButtonR2, at: Vector3(0, 0, 40))
+    expect(casts.len() == 3)
+    expect(casts[3] == Vector3(0, 0, 40))
+}
+
+test("a press past the limit is dropped with its release, so the reel stays out") {
+    let bo = await join("Bo")
+    press(bo, .E)
+    hold(bo, .ButtonX)
+    expect(not Fishing.of(bo).reel)
+    release(bo, .ButtonX)
+    expect(reeled.join(" ") == "in out")
+    await task.wait(1)
+    hold(bo, .E)
+    expect(Fishing.of(bo).reel)
+    expect(reeled.join(" ") == "in out in")
+}
+
+test("each player has a limit of their own, and an action without one shares only the struct's") {
+    let cy = await join("Cy")
+    let di = await join("Di")
+    press(cy, .MouseLeftButton, at: Vector3(1, 0, 0))
+    press(cy, .MouseLeftButton, at: Vector3(2, 0, 0))
+    press(di, .MouseLeftButton, at: Vector3(3, 0, 0))
+    expect(casts.len() == 3)
+
+    for _ in 1..10 {
+        press(cy, .F)
+    }
+
+    expect(nets == 10)
+}

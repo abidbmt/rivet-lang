@@ -9,10 +9,10 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_trace
+local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1133 262 1137 0 1239 10 1240 16 1244 17 1245 16 1247 18 1248 16 1249 19 1250 16 1251 10 1254 24 1258 25 1259 24 1261 26 1262 24 1263 27 1264 24 1265 10 1268 33 1272 34 1273 33 1275 35 1276 33 1277 36 1278 33 1279 10 1281 42 1282 43 1285 44 1286 43 1287 45 1288 43 1289 46 1290 43 1291 47 1292 43 1293 42 1295 52 1296 53 1297 54 1300 57 1301 54 1303 61 1304 62 1305 61 1307 86 1308 87 1309 88 1310 89 1311 90 1312 91 1313 92 1314 93 1315 94 1316 103 1318 106 1319 107 1320 108 1321 109 1322 110 1323 111 1324 112 1325 113 1326 114 1328 116 1329 117 1331 118 1332 119 1333 120 1334 121 1335 122 1336 123 1337 117 1341 107 1342 127 1343 107 1345 131 1346 132 1347 133 1349 134 1352 137 1353 138 1354 139 1357 143 1358 144 1359 145 1361 147 1362 148 1363 149 1365 151 1366 152 1367 153 1371 157 1372 153 1374 161 1375 162 1381 163 1382 165 1386 166 1388 167 1389 168 1390 169 1391 170 1392 171 1393 172 1394 166 1397 175 1399 176 1400 177 1401 178 1402 179 1403 180 1404 181 1405 182 1406 175 1409 185 1411 186 1412 187 1413 188 1414 189 1415 190 1416 191 1417 192 1418 185 1422 165 1424 196 1425 197 1426 198 1427 199 1428 200 1429 201 1432 204 1433 201 1435 235 1438 237 1439 238 1450 237 1452 241 1453 242 1455 243 1458 246 1459 247 1480 259 1483 266 1484 267 1490 268 1491 269 1493 271 1496 272 1499 275 1500 276 1502 277 1504 278 1506 280 1507 281 1520 283 1521 284 1525 288 1526 289 1529 332 1530 333 1536 334 1542 335 1543 336 1544 338 1547 339 1548 340 1550 341 1551 342 1554 345 1560 346 1563 348 1564 349 1567 352 1568 353 1570 354 1573 381 1574 382 1575 383 1578 386 1580 388 1581 389 1582 390 1587 396 1588 397 1589 398 1593 421 1594 422 1596 424 1597 425 1600 428 1601 429 1607 430 1608 431 1610 432 1614 436 1615 437 1621 438 1623 439 1626 448 1627 449 1633 450 1634 451 1635 452 1636 453 1638 454 1641 456 1642 457 1647 459 1648 460 1651 463 1652 464 1654 466 1655 467 1659 471 1662 473 1663 474 1664 475 1668 480 1669 481 1670 482 1674 487 1675 488 1676 489 1678 491 1679 492 1686 500 1687 501 1690 672 1692 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1239 262 1243 0 1345 10 1346 16 1350 17 1351 16 1353 18 1354 16 1355 19 1356 16 1357 10 1360 24 1364 25 1365 24 1367 26 1368 24 1369 27 1370 24 1371 10 1374 33 1378 34 1379 33 1381 35 1382 33 1383 36 1384 33 1385 10 1387 42 1388 43 1391 44 1392 43 1393 45 1394 43 1395 46 1396 43 1397 47 1398 43 1399 42 1401 52 1402 53 1403 54 1406 57 1407 54 1409 61 1410 62 1411 61 1413 86 1414 87 1415 88 1416 89 1417 90 1418 91 1419 92 1420 93 1421 94 1422 103 1424 106 1425 107 1426 108 1427 109 1428 110 1429 111 1430 112 1431 113 1432 114 1434 116 1435 117 1437 118 1438 119 1439 120 1440 121 1441 122 1442 123 1443 117 1447 107 1448 127 1449 107 1451 131 1452 132 1453 133 1455 134 1458 137 1459 138 1460 139 1463 143 1464 144 1465 145 1467 147 1468 148 1469 149 1471 151 1472 152 1473 153 1477 157 1478 153 1480 161 1481 162 1487 163 1488 165 1492 166 1494 167 1495 168 1496 169 1497 170 1498 171 1499 172 1500 166 1503 175 1505 176 1506 177 1507 178 1508 179 1509 180 1510 181 1511 182 1512 175 1515 185 1517 186 1518 187 1519 188 1520 189 1521 190 1522 191 1523 192 1524 185 1528 165 1530 196 1531 197 1532 198 1533 199 1534 200 1535 201 1538 204 1539 201 1541 235 1544 237 1545 238 1556 237 1558 241 1559 242 1561 243 1564 246 1565 247 1586 259 1589 266 1590 267 1596 268 1597 269 1599 271 1602 272 1605 275 1606 276 1608 277 1610 278 1612 280 1613 281 1626 283 1627 284 1631 288 1632 289 1635 332 1636 333 1642 334 1648 335 1649 336 1650 338 1653 339 1654 340 1656 341 1657 342 1660 345 1666 346 1669 348 1670 349 1673 352 1674 353 1676 354 1679 381 1680 382 1681 383 1684 386 1686 388 1687 389 1688 390 1693 396 1694 397 1695 398 1699 421 1700 422 1702 424 1703 425 1706 428 1707 429 1713 430 1714 431 1716 432 1720 436 1721 437 1727 438 1729 439 1732 448 1733 449 1739 450 1740 451 1741 452 1742 453 1744 454 1747 456 1748 457 1753 459 1754 460 1757 463 1758 464 1760 466 1761 467 1765 471 1768 473 1769 474 1770 475 1774 480 1775 481 1776 482 1780 487 1781 488 1782 489 1784 491 1785 492 1792 500 1793 501 1796 672 1798 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -84,6 +84,77 @@ do
 
 	rivet_trace = trace
 
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+
+	do
+		local first = table.create(3, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(3, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
+	end
+
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
+		if v == nil then
+			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
+		end
+
+		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
+	end
+
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
+		end
+
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
+	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -144,6 +215,27 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
+
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
+				end
+
+				local rows, row, now = {}, rivet_ring, os.clock()
+
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 3))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
+					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
+				end
+
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -949,7 +1041,9 @@ local function rivet_heard(actions: { any })
 
 	local calls = {}
 
-	local function allowed(player): boolean
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -960,11 +1054,18 @@ local function rivet_heard(actions: { any })
 		end
 
 		c[2] += 1
-		return c[2] <= 60
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
 	end
 
 	for _, a in actions do
-		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
 		if remote == nil then
 			continue
@@ -976,7 +1077,8 @@ local function rivet_heard(actions: { any })
 
 		if hears == "presses" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				end
 			end)
@@ -984,7 +1086,8 @@ local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "releases" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end)
@@ -1014,7 +1117,7 @@ local function rivet_heard(actions: { any })
 				heard.states[player] = state
 			end
 
-			if state[n] == v then
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
 				return
 			end
 
@@ -1022,8 +1125,10 @@ local function rivet_heard(actions: { any })
 
 			if kind == "Bool" then
 				if v then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				else
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end
@@ -1041,9 +1146,10 @@ local function rivet_heard(actions: { any })
 end
 
 local input_Bee = rivet_heard({
-	{ "gather", "Bool", "presses", remote_input_Bee_gather },
+	{ "gather", "Bool", "presses", remote_input_Bee_gather, nil, 1 },
 })
 
+rivet_said[1] = {"Bee.gather.Pressed", false}
 local rivet_joined = {}
 local rivet_per_players = {}
 
@@ -1568,7 +1674,7 @@ input_Bee.gather.Pressed:Connect(rivet_thread("`on` at bees.rivet:15", function(
 	row.pouch += sip
 	rivet_synced(1)
 	rivet_fire(gathered, player, flower, sip)
-end, true))
+end, true, nil, 1))
 
 rivet_event_on(gathered, "`on` at meadow.rivet:6", function(_, flower)
 	if rivet_Flower_nectar(flower) > 0 then

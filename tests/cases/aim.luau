@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 462 22 463 23 464 24 466 26 467 27 469 29 472 30 475 33 478 36 479 37 482 40 483 41 486 44 487 46 488 47 491 45 510 0", {"aim.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 486 22 487 23 488 24 490 26 491 27 493 29 496 30 499 33 502 36 503 37 506 40 507 41 510 44 511 46 512 47 515 45 534 0", {"aim.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -80,7 +80,9 @@ do
 	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
-	-- quotes (`s`), a case with values by its name (`c`).
+	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
+	-- point and part (`a`). An input struct's press, release or change
+	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
 	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
@@ -109,8 +111,12 @@ do
 			return v:GetFullName()
 		elseif how == "s" then
 			return string.format("%q", v)
+		elseif how == "a" and type(v) == "table" then
+			return `at: {said(v.at)}, part: {said(v.part, "i")}`
 		elseif typeof(v) == "Vector3" then
 			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		elseif typeof(v) == "Vector2" then
+			return `Vector2({v.X}, {v.Y})`
 		end
 
 		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
@@ -341,7 +347,9 @@ local function rivet_heard(actions: { any })
 
 	local calls = {}
 
-	local function allowed(player): boolean
+	-- At most 60 calls a second from one player over the whole struct, and
+	-- as many as an action's own limit lets through.
+	local function allowed(player, limit): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -352,11 +360,18 @@ local function rivet_heard(actions: { any })
 		end
 
 		c[2] += 1
-		return c[2] <= 60
+		return c[2] <= 60 and (limit == nil or limit(player))
+	end
+
+	-- A press or release goes among the last calls the server heard, which
+	-- a stop names: `n` is its event's number there, `aim` where it aimed.
+	local function noted(player, n, aim)
+		local r = rivet_ring
+		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
 	end
 
 	for _, a in actions do
-		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+		local n, kind, hears, remote, limit, pressed, released = a[1], a[2], a[3], a[4], a[5], a[6], a[7]
 
 		if remote == nil then
 			continue
@@ -370,7 +385,8 @@ local function rivet_heard(actions: { any })
 			remote.OnServerEvent:Connect(function(player, at, part)
 				local aim = aimed(at, part)
 
-				if allowed(player) and aim ~= nil then
+				if allowed(player, limit) and aim ~= nil then
+					noted(player, pressed, aim)
 					s.Pressed.fire(player, aim)
 				end
 			end)
@@ -378,7 +394,8 @@ local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "presses" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, pressed)
 					s.Pressed.fire(player)
 				end
 			end)
@@ -386,7 +403,8 @@ local function rivet_heard(actions: { any })
 			continue
 		elseif hears == "releases" then
 			remote.OnServerEvent:Connect(function(player)
-				if allowed(player) then
+				if allowed(player, limit) then
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end)
@@ -424,7 +442,7 @@ local function rivet_heard(actions: { any })
 				heard.states[player] = state
 			end
 
-			if state[n] == v then
+			if state[n] == v or (v == true and limit ~= nil and not limit(player)) then
 				return
 			end
 
@@ -432,8 +450,10 @@ local function rivet_heard(actions: { any })
 
 			if kind == "Bool" or kind == "Aim" then
 				if v then
+					noted(player, pressed, aim)
 					s.Pressed.fire(player, aim)
 				else
+					noted(player, released)
 					s.Released.fire(player)
 				end
 			end
@@ -451,14 +471,18 @@ local function rivet_heard(actions: { any })
 end
 
 local input_Throwing = rivet_heard({
-	{ "throw", "Aim", "presses", remote_input_Throwing_throw },
+	{ "throw", "Aim", "presses", remote_input_Throwing_throw, nil, 2 },
 	{ "duck", "Bool", nil, nil },
 })
 
 local input_Holding = rivet_heard({
-	{ "beam", "Aim", "changes", remote_input_Holding_beam },
+	{ "beam", "Aim", "changes", remote_input_Holding_beam, nil, 3, 4 },
 })
 
+rivet_said[2] = {"Throwing.throw.Pressed", false, "a"}
+rivet_said[3] = {"Holding.beam.Pressed", false, "a"}
+rivet_said[4] = {"Holding.beam.Released", false}
+rivet_said[5] = {"Holding.beam.StateChanged", false, "v"}
 local thrown: {any} = {}
 local beams: {any} = {}
 local met: {any} = {}
@@ -473,15 +497,15 @@ input_Throwing.throw.Pressed:Connect(rivet_thread("`on` at aim.rivet:26", functi
 	end
 
 	print(`{player.Name} throws at {aim_at.X}, {aim_at.Z}`)
-end, true))
+end, true, nil, 2))
 
 input_Holding.beam.Pressed:Connect(rivet_thread("`on` at aim.rivet:36", function(_, aim: {any})
 	table.insert(beams, aim.at)
-end, true))
+end, true, nil, 3))
 
 input_Holding.beam.Released:Connect(rivet_thread("`on` at aim.rivet:40", function(player)
 	print(player.Name .. " stops the beam")
-end, true))
+end, true, nil, 4))
 
 local function build(player, at: vector, tall: boolean)
 	local height: number = if tall then 8 else 3

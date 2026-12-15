@@ -1,0 +1,332 @@
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9130.53 us
+probe | by hand: a box in front | a swing of 12 frames: of the five in front, hit | 5
+probe | by hand: a box in front | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | by hand: a box in front | a swing of 12 frames: the most hits on one body | 1
+probe | by hand: a box in front | a swing of 3 frames: of the five in front, hit | 5
+probe | by hand: a box in front | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | by hand: a box in front | a swing of 3 frames: the most hits on one body | 1
+probe | by hand: a box in front | two swings: hits on the one ahead | 2
+probe | by hand: a box in front | one that steps into the swing's path as it comes, hit | no
+trace | all | by hand: a box in front | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8822.63 us
+probe | by hand: a box in front | a swing of 12 frames: of the five in front, hit | 5
+probe | by hand: a box in front | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | by hand: a box in front | a swing of 12 frames: the most hits on one body | 1
+probe | by hand: a box in front | a swing of 3 frames: of the five in front, hit | 5
+probe | by hand: a box in front | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | by hand: a box in front | a swing of 3 frames: the most hits on one body | 1
+probe | by hand: a box in front | two swings: hits on the one ahead | 2
+probe | by hand: a box in front | one that steps into the swing's path as it comes, hit | no
+trace | all | by hand: a box in front | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9403.13 us
+probe | Rivet | a swing of 12 frames: of the five in front, hit | 5
+probe | Rivet | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Rivet | a swing of 12 frames: the most hits on one body | 1
+probe | Rivet | a swing of 3 frames: of the five in front, hit | 5
+probe | Rivet | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Rivet | a swing of 3 frames: the most hits on one body | 1
+probe | Rivet | two swings: hits on the one ahead | 2
+probe | Rivet | one that steps into the swing's path as it comes, hit | no
+trace | all | Rivet | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8752.70 us
+probe | Rivet | a swing of 12 frames: of the five in front, hit | 5
+probe | Rivet | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Rivet | a swing of 12 frames: the most hits on one body | 1
+probe | Rivet | a swing of 3 frames: of the five in front, hit | 5
+probe | Rivet | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Rivet | a swing of 3 frames: the most hits on one body | 1
+probe | Rivet | two swings: hits on the one ahead | 2
+probe | Rivet | one that steps into the swing's path as it comes, hit | no
+trace | all | Rivet | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8813.53 us
+probe | RaycastHitbox | a swing of 12 frames: of the five in front, hit | 5
+probe | RaycastHitbox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | RaycastHitbox | a swing of 12 frames: the most hits on one body | 1
+probe | RaycastHitbox | a swing of 3 frames: of the five in front, hit | 1
+probe | RaycastHitbox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | RaycastHitbox | a swing of 3 frames: the most hits on one body | 1
+probe | RaycastHitbox | two swings: hits on the one ahead | 2
+probe | RaycastHitbox | one that steps into the swing's path as it comes, hit | yes
+trace | all | RaycastHitbox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9526.09 us
+probe | RaycastHitbox | a swing of 12 frames: of the five in front, hit | 5
+probe | RaycastHitbox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | RaycastHitbox | a swing of 12 frames: the most hits on one body | 1
+probe | RaycastHitbox | a swing of 3 frames: of the five in front, hit | 1
+probe | RaycastHitbox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | RaycastHitbox | a swing of 3 frames: the most hits on one body | 1
+probe | RaycastHitbox | two swings: hits on the one ahead | 2
+probe | RaycastHitbox | one that steps into the swing's path as it comes, hit | yes
+trace | all | RaycastHitbox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8873.68 us
+probe | ShapecastHitbox | a swing of 12 frames: of the five in front, hit | 5
+probe | ShapecastHitbox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ShapecastHitbox | a swing of 12 frames: the most hits on one body | 5
+probe | ShapecastHitbox | a swing of 3 frames: of the five in front, hit | 3
+probe | ShapecastHitbox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ShapecastHitbox | a swing of 3 frames: the most hits on one body | 2
+probe | ShapecastHitbox | two swings: hits on the one ahead | 3
+probe | ShapecastHitbox | one that steps into the swing's path as it comes, hit | yes
+trace | all | ShapecastHitbox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8752.11 us
+probe | ShapecastHitbox | a swing of 12 frames: of the five in front, hit | 5
+probe | ShapecastHitbox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ShapecastHitbox | a swing of 12 frames: the most hits on one body | 4
+probe | ShapecastHitbox | a swing of 3 frames: of the five in front, hit | 3
+probe | ShapecastHitbox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ShapecastHitbox | a swing of 3 frames: the most hits on one body | 2
+probe | ShapecastHitbox | two swings: hits on the one ahead | 4
+probe | ShapecastHitbox | one that steps into the swing's path as it comes, hit | yes
+trace | all | ShapecastHitbox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8855.89 us
+probe | ClientCast | a swing of 12 frames: of the five in front, hit | 5
+probe | ClientCast | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ClientCast | a swing of 12 frames: the most hits on one body | 5
+probe | ClientCast | a swing of 3 frames: of the five in front, hit | 3
+probe | ClientCast | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ClientCast | a swing of 3 frames: the most hits on one body | 2
+probe | ClientCast | two swings: hits on the one ahead | 4
+probe | ClientCast | one that steps into the swing's path as it comes, hit | yes
+trace | all | ClientCast | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8922.06 us
+probe | ClientCast | a swing of 12 frames: of the five in front, hit | 5
+probe | ClientCast | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ClientCast | a swing of 12 frames: the most hits on one body | 5
+probe | ClientCast | a swing of 3 frames: of the five in front, hit | 3
+probe | ClientCast | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | ClientCast | a swing of 3 frames: the most hits on one body | 2
+probe | ClientCast | two swings: hits on the one ahead | 4
+probe | ClientCast | one that steps into the swing's path as it comes, hit | yes
+trace | all | ClientCast | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9928.87 us
+probe | Lunox | a swing of 12 frames: of the five in front, hit | 5
+probe | Lunox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Lunox | a swing of 12 frames: the most hits on one body | 1
+probe | Lunox | a swing of 3 frames: of the five in front, hit | 4
+probe | Lunox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Lunox | a swing of 3 frames: the most hits on one body | 1
+probe | Lunox | two swings: hits on the one ahead | 2
+probe | Lunox | one that steps into the swing's path as it comes, hit | yes
+trace | all | Lunox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9226.39 us
+probe | Lunox | a swing of 12 frames: of the five in front, hit | 5
+probe | Lunox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Lunox | a swing of 12 frames: the most hits on one body | 1
+probe | Lunox | a swing of 3 frames: of the five in front, hit | 4
+probe | Lunox | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Lunox | a swing of 3 frames: the most hits on one body | 1
+probe | Lunox | two swings: hits on the one ahead | 2
+probe | Lunox | one that steps into the swing's path as it comes, hit | yes
+trace | all | Lunox | 1.6 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9641.97 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: middle | 0.2121 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: mean | 0.6063 us
+time | by hand: a box in front | a swing's start | 162.4089 us
+time | by hand: a box in front | a swing's stop | 0.9602 us
+probe | by hand: a box in front | cost: hits in 5 swings | 65
+trace | all | by hand: a box in front | 2.2 s
+time | Rivet | a swing's frame, 24 bodies around: middle | 0.0175 us
+time | Rivet | a swing's frame, 24 bodies around: mean | 0.3804 us
+time | Rivet | a swing's start | 157.5891 us
+time | Rivet | a swing's stop | 1.1800 us
+probe | Rivet | cost: hits in 5 swings | 45
+trace | all | Rivet | 4.4 s
+time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 62.7346 us
+time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 82.0264 us
+time | RaycastHitbox | a swing's start | 2.6701 us
+time | RaycastHitbox | a swing's stop | 3.0899 us
+probe | RaycastHitbox | cost: hits in 5 swings | 70
+trace | all | RaycastHitbox | 6.6 s
+time | ShapecastHitbox | a swing's frame, 24 bodies around: middle | 56.2894 us
+time | ShapecastHitbox | a swing's frame, 24 bodies around: mean | 43.5483 us
+time | ShapecastHitbox | a swing's start | 13.8402 us
+time | ShapecastHitbox | a swing's stop | 2.4501 us
+probe | ShapecastHitbox | cost: hits in 5 swings | 83
+trace | all | ShapecastHitbox | 8.8 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8835.42 us
+time | ClientCast | a swing's frame, 24 bodies around: middle | 32.8290 us
+time | ClientCast | a swing's frame, 24 bodies around: mean | 39.3823 us
+time | ClientCast | a swing's start | 4.1100 us
+time | ClientCast | a swing's stop | 8.9200 us
+probe | ClientCast | cost: hits in 5 swings | 125
+trace | all | ClientCast | 2.2 s
+time | Lunox | a swing's frame, 24 bodies around: middle | 69.5665 us
+time | Lunox | a swing's frame, 24 bodies around: mean | 61.1171 us
+time | Lunox | a swing's start | 28.9390 us
+time | Lunox | a swing's stop | 6.3200 us
+probe | Lunox | cost: hits in 5 swings | 80
+trace | all | Lunox | 4.4 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8871.51 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: middle | -0.1551 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: mean | 0.4918 us
+time | by hand: a box in front | a swing's start | 172.6290 us
+time | by hand: a box in front | a swing's stop | 1.0200 us
+probe | by hand: a box in front | cost: hits in 5 swings | 65
+trace | all | by hand: a box in front | 2.2 s
+time | Rivet | a swing's frame, 24 bodies around: middle | 0.0475 us
+time | Rivet | a swing's frame, 24 bodies around: mean | 0.2539 us
+time | Rivet | a swing's start | 164.9579 us
+time | Rivet | a swing's stop | 1.2198 us
+probe | Rivet | cost: hits in 5 swings | 45
+trace | all | Rivet | 4.4 s
+time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 58.8844 us
+time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 79.1313 us
+time | RaycastHitbox | a swing's start | 2.6901 us
+time | RaycastHitbox | a swing's stop | 3.3900 us
+probe | RaycastHitbox | cost: hits in 5 swings | 70
+trace | all | RaycastHitbox | 6.6 s
+time | ShapecastHitbox | a swing's frame, 24 bodies around: middle | 55.9196 us
+time | ShapecastHitbox | a swing's frame, 24 bodies around: mean | 44.3031 us
+time | ShapecastHitbox | a swing's start | 15.2192 us
+time | ShapecastHitbox | a swing's stop | 2.4000 us
+probe | ShapecastHitbox | cost: hits in 5 swings | 83
+trace | all | ShapecastHitbox | 8.8 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8915.09 us
+time | ClientCast | a swing's frame, 24 bodies around: middle | 52.2966 us
+time | ClientCast | a swing's frame, 24 bodies around: mean | 59.8450 us
+time | ClientCast | a swing's start | 5.4901 us
+time | ClientCast | a swing's stop | 11.0101 us
+probe | ClientCast | cost: hits in 5 swings | 125
+trace | all | ClientCast | 2.2 s
+time | Lunox | a swing's frame, 24 bodies around: middle | 58.2793 us
+time | Lunox | a swing's frame, 24 bodies around: mean | 69.7864 us
+time | Lunox | a swing's start | 34.8301 us
+time | Lunox | a swing's stop | 8.9102 us
+probe | Lunox | cost: hits in 5 swings | 80
+trace | all | Lunox | 4.4 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9016.24 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: middle | 0.4992 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: mean | 1.4896 us
+time | by hand: a box in front | a swing's start | 173.0178 us
+time | by hand: a box in front | a swing's stop | 0.9800 us
+probe | by hand: a box in front | cost: hits in 5 swings | 65
+trace | all | by hand: a box in front | 2.2 s
+time | Rivet | a swing's frame, 24 bodies around: middle | 0.8975 us
+time | Rivet | a swing's frame, 24 bodies around: mean | 1.8838 us
+time | Rivet | a swing's start | 169.4770 us
+time | Rivet | a swing's stop | 1.2000 us
+probe | Rivet | cost: hits in 5 swings | 45
+trace | all | Rivet | 4.4 s
+time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 59.1565 us
+time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 78.8382 us
+time | RaycastHitbox | a swing's start | 2.7302 us
+time | RaycastHitbox | a swing's stop | 3.1500 us
+probe | RaycastHitbox | cost: hits in 5 swings | 70
+trace | all | RaycastHitbox | 6.6 s
+time | ShapecastHitbox | a swing's frame, 24 bodies around: middle | 58.4964 us
+time | ShapecastHitbox | a swing's frame, 24 bodies around: mean | 44.2061 us
+time | ShapecastHitbox | a swing's start | 14.2190 us
+time | ShapecastHitbox | a swing's stop | 2.9700 us
+probe | ShapecastHitbox | cost: hits in 5 swings | 81
+trace | all | ShapecastHitbox | 8.8 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8854.57 us
+time | ClientCast | a swing's frame, 24 bodies around: middle | 49.0040 us
+time | ClientCast | a swing's frame, 24 bodies around: mean | 56.3211 us
+time | ClientCast | a swing's start | 5.0900 us
+time | ClientCast | a swing's stop | 9.6500 us
+probe | ClientCast | cost: hits in 5 swings | 125
+trace | all | ClientCast | 2.2 s
+time | Lunox | a swing's frame, 24 bodies around: middle | 56.2040 us
+time | Lunox | a swing's frame, 24 bodies around: mean | 67.5544 us
+time | Lunox | a swing's start | 33.1000 us
+time | Lunox | a swing's stop | 8.8100 us
+probe | Lunox | cost: hits in 5 swings | 80
+trace | all | Lunox | 4.4 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9051.15 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: middle | -1.5476 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: mean | -1.2208 us
+time | by hand: a box in front | a swing's start | 173.0782 us
+time | by hand: a box in front | a swing's stop | 0.9499 us
+probe | by hand: a box in front | cost: hits in 5 swings | 65
+trace | all | by hand: a box in front | 2.2 s
+time | Rivet | a swing's frame, 24 bodies around: middle | -0.2472 us
+time | Rivet | a swing's frame, 24 bodies around: mean | -0.1590 us
+time | Rivet | a swing's start | 166.8381 us
+time | Rivet | a swing's stop | 1.1199 us
+probe | Rivet | cost: hits in 5 swings | 45
+trace | all | Rivet | 4.4 s
+time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 67.4664 us
+time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 93.6757 us
+time | RaycastHitbox | a swing's start | 2.3900 us
+time | RaycastHitbox | a swing's stop | 3.3099 us
+probe | RaycastHitbox | cost: hits in 5 swings | 70
+trace | all | RaycastHitbox | 6.6 s
+time | ShapecastHitbox | a swing's frame, 24 bodies around: middle | 59.8322 us
+time | ShapecastHitbox | a swing's frame, 24 bodies around: mean | 50.6306 us
+time | ShapecastHitbox | a swing's start | 14.2499 us
+time | ShapecastHitbox | a swing's stop | 3.3900 us
+probe | ShapecastHitbox | cost: hits in 5 swings | 89
+trace | all | ShapecastHitbox | 8.8 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 8914.78 us
+time | ClientCast | a swing's frame, 24 bodies around: middle | 38.4625 us
+time | ClientCast | a swing's frame, 24 bodies around: mean | 45.8641 us
+time | ClientCast | a swing's start | 4.9000 us
+time | ClientCast | a swing's stop | 8.3900 us
+probe | ClientCast | cost: hits in 5 swings | 125
+trace | all | ClientCast | 2.2 s
+time | Lunox | a swing's frame, 24 bodies around: middle | 50.9960 us
+time | Lunox | a swing's frame, 24 bodies around: mean | 62.0426 us
+time | Lunox | a swing's start | 31.8090 us
+time | Lunox | a swing's stop | 7.9200 us
+probe | Lunox | cost: hits in 5 swings | 80
+trace | all | Lunox | 4.4 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9012.85 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: middle | 1.2303 us
+time | by hand: a box in front | a swing's frame, 24 bodies around: mean | 1.9715 us
+time | by hand: a box in front | a swing's start | 230.6770 us
+time | by hand: a box in front | a swing's stop | 1.0999 us
+probe | by hand: a box in front | cost: hits in 5 swings | 65
+trace | all | by hand: a box in front | 2.2 s
+time | Rivet | a swing's frame, 24 bodies around: middle | -1.6075 us
+time | Rivet | a swing's frame, 24 bodies around: mean | -1.6140 us
+time | Rivet | a swing's start | 191.0680 us
+time | Rivet | a swing's stop | 1.2100 us
+probe | Rivet | cost: hits in 5 swings | 45
+trace | all | Rivet | 4.4 s
+time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 67.6145 us
+time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 92.0754 us
+time | RaycastHitbox | a swing's start | 2.8501 us
+time | RaycastHitbox | a swing's stop | 3.5302 us
+probe | RaycastHitbox | cost: hits in 5 swings | 70
+trace | all | RaycastHitbox | 6.6 s
+time | ShapecastHitbox | a swing's frame, 24 bodies around: middle | 64.5341 us
+time | ShapecastHitbox | a swing's frame, 24 bodies around: mean | 49.9698 us
+time | ShapecastHitbox | a swing's start | 14.3000 us
+time | ShapecastHitbox | a swing's stop | 3.3099 us
+probe | ShapecastHitbox | cost: hits in 5 swings | 83
+trace | all | ShapecastHitbox | 8.8 s
+trace | all | loading | 0.0 s
+server | all | a fixed loop | 9220.52 us
+time | ClientCast | a swing's frame, 24 bodies around: middle | 53.2843 us
+time | ClientCast | a swing's frame, 24 bodies around: mean | 57.8681 us
+time | ClientCast | a swing's start | 5.0500 us
+time | ClientCast | a swing's stop | 10.3000 us
+probe | ClientCast | cost: hits in 5 swings | 125
+trace | all | ClientCast | 2.2 s
+time | Lunox | a swing's frame, 24 bodies around: middle | 62.0768 us
+time | Lunox | a swing's frame, 24 bodies around: mean | 69.3204 us
+time | Lunox | a swing's start | 36.4999 us
+time | Lunox | a swing's stop | 8.6999 us
+probe | Lunox | cost: hits in 5 swings | 80
+trace | all | Lunox | 4.4 s

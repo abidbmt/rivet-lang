@@ -1,0 +1,82 @@
+== on Roblox: the checks, one version a task, 2 tasks each; the costs, 4 versions a task, 5 tasks each
+probe | by hand: a loop over the players | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
+probe | by hand: a loop over the players | root 4.2 out, an arm within 3.5: found | nobody
+probe | by hand: a loop over the players | Health 0 within reach: found | nobody
+probe | by hand: a loop over the players | character destroyed since the index moved: found | nobody
+probe | by hand: GetPartBoundsInRadius | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At2, At6
+probe | by hand: GetPartBoundsInRadius | root 4.2 out, an arm within 3.5: found | SideOn
+probe | by hand: GetPartBoundsInRadius | Health 0 within reach: found | Dead
+probe | by hand: GetPartBoundsInRadius | character destroyed since the index moved: found | nobody
+probe | Rivet | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
+probe | Rivet | root 4.2 out, an arm within 3.5: found | nobody
+probe | Rivet | Health 0 within reach: found | nobody
+probe | Rivet | character destroyed since the index moved: found | nobody
+probe | OctoTree | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At2, At6
+probe | OctoTree | root 4.2 out, an arm within 3.5: found | nobody
+probe | OctoTree | Health 0 within reach: found | Dead
+probe | OctoTree | character destroyed since the index moved: found | Gone
+probe | Nevermore Octree | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At6, At2
+probe | Nevermore Octree | root 4.2 out, an arm within 3.5: found | nobody
+probe | Nevermore Octree | Health 0 within reach: found | Dead
+probe | Nevermore Octree | character destroyed since the index moved: found | Gone
+probe | octree | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At2, At6
+probe | octree | root 4.2 out, an arm within 3.5: found | nobody
+probe | octree | Health 0 within reach: found | Dead
+probe | octree | character destroyed since the index moved: found | Gone
+probe | HashGrid | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
+probe | HashGrid | root 4.2 out, an arm within 3.5: found | nobody
+probe | HashGrid | Health 0 within reach: found | Dead
+probe | HashGrid | character destroyed since the index moved: found | Gone
+probe | Bolt | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
+probe | Bolt | root 4.2 out, an arm within 3.5: found | nobody
+probe | Bolt | Health 0 within reach: found | Dead
+probe | Bolt | character destroyed since the index moved: found | nobody
+probe | citrate | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At2, At6
+probe | citrate | root 4.2 out, an arm within 3.5: found | nobody
+probe | citrate | Health 0 within reach: found | Dead
+probe | citrate | character destroyed since the index moved: found | Gone
+time | by hand: a loop over the players | a frame: the index moved, 50 asks, 50 players: middle | 1098.92 us
+time | by hand: a loop over the players | a frame: the index moved, 50 asks, 50 players: mean | 1174.58 us
+time | by hand: a loop over the players | one ask, 50 players | 18.95 us
+probe | by hand: a loop over the players | cost: found in all | 8922
+server | by hand: a loop over the players | runs on the faster servers | 5 of 5
+time | by hand: GetPartBoundsInRadius | a frame: the index moved, 50 asks, 50 players: middle | 1436.72 us
+time | by hand: GetPartBoundsInRadius | a frame: the index moved, 50 asks, 50 players: mean | 1451.87 us
+time | by hand: GetPartBoundsInRadius | one ask, 50 players | 7.01 us
+probe | by hand: GetPartBoundsInRadius | cost: found in all | 11407
+server | by hand: GetPartBoundsInRadius | runs on the faster servers | 5 of 5
+time | Rivet | a frame: the index moved, 50 asks, 50 players: middle | 2131.21 us
+time | Rivet | a frame: the index moved, 50 asks, 50 players: mean | 2204.45 us
+time | Rivet | one ask, 50 players | 38.53 us
+probe | Rivet | cost: found in all | 8922
+server | Rivet | runs on the faster servers | 5 of 5
+time | OctoTree | a frame: the index moved, 50 asks, 50 players: middle | 423.56 us
+time | OctoTree | a frame: the index moved, 50 asks, 50 players: mean | 441.41 us
+time | OctoTree | one ask, 50 players | 5.41 us
+probe | OctoTree | cost: found in all | 8922
+server | OctoTree | runs on the faster servers | 5 of 5
+time | Nevermore Octree | a frame: the index moved, 50 asks, 50 players: middle | 270.80 us
+time | Nevermore Octree | a frame: the index moved, 50 asks, 50 players: mean | 276.75 us
+time | Nevermore Octree | one ask, 50 players | 2.72 us
+probe | Nevermore Octree | cost: found in all | 8922
+server | Nevermore Octree | runs on the faster servers | 5 of 5
+time | octree | a frame: the index moved, 50 asks, 50 players: middle | 276.93 us
+time | octree | a frame: the index moved, 50 asks, 50 players: mean | 286.21 us
+time | octree | one ask, 50 players | 2.91 us
+probe | octree | cost: found in all | 8922
+server | octree | runs on the faster servers | 5 of 5
+time | HashGrid | a frame: the index moved, 50 asks, 50 players: middle | 203.74 us
+time | HashGrid | a frame: the index moved, 50 asks, 50 players: mean | 208.84 us
+time | HashGrid | one ask, 50 players | 1.09 us
+probe | HashGrid | cost: found in all | 8922
+server | HashGrid | runs on the faster servers | 5 of 5
+time | Bolt | a frame: the index moved, 50 asks, 50 players: middle | 326.63 us
+time | Bolt | a frame: the index moved, 50 asks, 50 players: mean | 337.57 us
+time | Bolt | one ask, 50 players | 1.69 us
+probe | Bolt | cost: found in all | 8922
+server | Bolt | runs on the faster servers | 5 of 5
+time | citrate | a frame: the index moved, 50 asks, 50 players: middle | 173.47 us
+time | citrate | a frame: the index moved, 50 asks, 50 players: mean | 179.52 us
+time | citrate | one ask, 50 players | 0.88 us
+probe | citrate | cost: found in all | 8922
+server | citrate | runs on the faster servers | 5 of 5
