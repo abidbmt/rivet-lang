@@ -401,16 +401,23 @@ Written 15 December. Rivet's games are about 800 lines each, and the largest, Be
 
 One large game isn't enough either. You, 15 December: "Vesteria is something completely different from a high fidelity flight simulator and that is also completely different from a shooter." Each kind of game leans on different parts of Rivet: where its state lives, what runs every frame, how much it saves, how it is split into files.
 
-**22. The large games.** Several, each the size of a real game, each a different genre, built on a different architecture. Where the collection has a licensed game of that kind, it is ported whole with `rivet convert` and rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. Where none exists, Claude writes one, and its list of features is written first, from what real games of its kind do, before any Rivet, so the game isn't picked to fit the forms. The first set, each its own thread:
+The kinds come from the games you plan to make with Rivet (your list, 15 December, about 90 games), sorted by what each needs from it, and from your aim: very many players in one server, and one day a combined-arms game at very large scale, "like DCS + Squad + Arma + Warthunder + Sea Power + Escape from Tarkov".
 
-| Game | Kind | Leans on | From |
+**22. The large games.** Several, each the size of a real game, each a different kind, built on a different architecture. Where the collection has a licensed game of that kind, it is ported whole with `rivet convert` and rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. Where none exists, Claude writes one, and its list of features is written first, from what real games of its kind do, before any Rivet, so the game isn't picked to fit the forms. Each is its own thread:
+
+| Kind | Your games like it | Leans on | From |
 |---|---|---|---|
-| Vesteria | Fantasy MMORPG | saved data, many systems and files, screens | ported, Apache-2.0, about 54,000 lines |
-| Traitor! | Round-based hidden roles, after Trouble in Terrorist Town, six modes | rounds, teams, remotes, native code | ported, MPL-2.0, about 39,000 lines |
-| Zombie Strike | Co-op shooter against zombies | enemies on a step, a store and screens built on it | ported, MPL-2.0, about 37,000 lines |
-| Miner's Haven | Tycoon | placing on a grid, saved layouts | ported, Apache-2.0, about 19,000 lines |
-| A flight simulator | High fidelity: flight model, instruments, joysticks | physics and arithmetic every frame on the client, what the server trusts | written |
-| A real-time strategy game | Thousands of units fighting | entities by the thousand, pathfinding, sending many units' state | written |
+| Combined arms at scale | DCS, Squad, Arma, War Thunder, Sea Power, Tarkov, PlanetSide 2, Foxhole | as many players as one server holds, a huge map streamed in, vehicles on land, sea and air, ballistics, work spread over cores | written, and grown in stages: each other large game hands it the part it built |
+| Tactical shooter | Counter-Strike, Rainbow Six Siege, Call of Duty, Insurgency, Redliner | a client that predicts, the server judging hits as the shooter saw them, rounds | Traitor! ported (round-based hidden roles, MPL-2.0, about 39,000 lines), then a competitive mode written |
+| Vehicle simulation | DCS, VTOL VR, Flyout, iRacing, Assetto Corsa, Kerbal Space Program | physics and arithmetic every frame on the client, what the server trusts, joysticks and wheels | written: a flight simulator first |
+| Strategy | Age of Empires 2, StarCraft 2, Total War, Empire at War, Crusader Kings 3 | thousands of units, pathfinding, sending many units' state, a simulation that stays the same everywhere | written |
+| Automation and building | Factorio, Industrialist, Minecraft, Cities Skylines | huge numbers of placed machines stepped together, big saved worlds | Miner's Haven ported (a tycoon of placed machines, Apache-2.0, about 19,000 lines), then grown |
+| Survival and co-op | The Forest, Subnautica, DayZ, Left 4 Dead, Deep Rock Galactic, Helldivers 2, Lethal Company | hordes of enemies, crafting, inventories, a world that keeps what players did | Zombie Strike ported (co-op shooter, MPL-2.0, about 37,000 lines) |
+| Melee and action combat | Chivalry 2, Mount & Blade 2, Elden Ring, Deepwoken, The Strongest Battlegrounds, Brawlhalla | hitboxes timed to animations, combos, many fighters near each other | written |
+| VR | Boneworks, Blade and Sorcery, Pavlov, Onward, Into the Radius | hands driven by physics, headset and controller input, comfort | written |
+| MMO and RPG | World of Warcraft, RuneScape, Star Wars: The Old Republic, Kingdom Come, Fallout | saved data, many systems and files, quests, screens, many places of one game | Vesteria ported (fantasy MMORPG, Apache-2.0, about 54,000 lines) |
+
+Social places built by their players, like VRChat and Rec Room, can join later. Today Rivet has no form for several things these need: work spread over cores (Roblox's Actors), a world streamed in around each player, moving players between servers and places, and VR. Each comes in when the first large game needs it, as any form does.
 
 A new form lands in every large game that does its job, in the same pull request or the next. Each large game's compile time, `rivet check` time and the editor's response on it are measured beside its speed. Done when, for each: it builds into its places, plays as the original does (or as its feature list says) on real Roblox, its tests pass, and no Luau is left in it that Rivet can write. A kind of game none of them covers can join the list later, with the reason.
 
