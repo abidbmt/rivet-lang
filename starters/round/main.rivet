@@ -1,0 +1,149 @@
+use rivet.note.{tell, note}
+use rivet.round.{count_down, wait_for_players}
+
+let PLAYERS = 1             -- one, so a round runs with you alone
+let BREAK = 10              -- seconds between rounds
+let ROUND = 45              -- seconds
+let COINS = 25
+let FIELD = 40              -- coins land at most this far from the middle, in studs
+
+SpawnLocation(
+    Size: Vector3(8, 1, 8),
+    Position: Vector3(0, 0.5, 0),
+    Anchored: true,
+    Parent: workspace,
+)
+
+-- What every screen shows at the top.
+synced var status = "Waiting for players"
+
+-- Rounds won, kept between visits.
+saved struct Record {
+    @leaderboard
+    wins: int = 0
+}
+
+-- Coins taken this round.
+player struct Score {
+    @leaderboard
+    coins: int = 0
+}
+
+fn drop_coin(field: Folder) {
+    let coin = Part(
+        Name: "Coin",
+        Shape: .Cylinder,
+        Size: Vector3(0.4, 3, 3),
+        Position: Vector3(math.random(-FIELD, FIELD), 2, math.random(-FIELD, FIELD)),
+        Color: Color3.fromRGB(255, 200, 40),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: field,
+    )
+
+    on coin.Touched |hit| {
+        let character = hit.Parent as? Model ?? return
+        let player = Players.GetPlayerFromCharacter(character) ?? return
+        let score = Score.of(player) ?? return
+        score.coins += 1
+        coin.Destroy()
+    }
+}
+
+-- The most coins anyone took, and a win for each player who took that many.
+fn finish_round() {
+    var most = 0
+
+    for player in Players.GetPlayers() {
+        most = math.max(most, Score.of(player)?.coins ?? 0)
+    }
+
+    if most == 0 {
+        tell.all("Nobody took a coin")
+        return
+    }
+
+    let winners: [string] = []
+
+    for player in Players.GetPlayers() {
+        if (Score.of(player)?.coins ?? 0) < most {
+            continue
+        }
+
+        let record = Record.of(player) ?? continue
+        record.wins += 1
+        winners.push(player.Name)
+    }
+
+    tell.all("{winners.join(" and ")} won with {most} coins!")
+}
+
+fn play_round() {
+    Score.reset()
+    let field = Folder(Name: "Coins", Parent: workspace)
+
+    for _ in 1..COINS {
+        drop_coin(field)
+    }
+
+    tell.all("Take the most coins!")
+    await count_down(ROUND, |left| { status = "{left} s left" })
+    field.Destroy()
+    finish_round()
+}
+
+-- Each player's screen: the round's clock, and what just happened.
+client {
+    let player = Players.LocalPlayer ?? return
+    let gui = await player.PlayerGui ?? return
+
+    ScreenGui(Name: "Round", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 420, 0, 36),
+            Position: UDim2(0.5, -210, 0, 12),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: status,
+        )
+
+        TextLabel(
+            Size: UDim2(0, 600, 0, 60),
+            Position: UDim2(0.5, -300, 0.3, 0),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+            Text: note,
+        )
+    }
+}
+
+spawn {
+    loop {
+        status = "Waiting for players"
+        await wait_for_players(PLAYERS)
+        await count_down(BREAK, |left| { status = "Next round in {left}" })
+        await play_round()
+    }
+}
+
+test("the most coins wins, and a tie wins for both") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    Score.of(ana)!.coins = 4
+    Score.of(bo)!.coins = 4
+    Score.of(cy)!.coins = 1
+    finish_round()
+    expect(Record.of(ana)!.wins == 1)
+    expect(Record.of(bo)!.wins == 1)
+    expect(Record.of(cy)!.wins == 0)
+    expect(tell.last(cy) == "Ana and Bo won with 4 coins!")
+}
+
+test("a round with no coins taken has no winner") {
+    let ana = await join("Ana")
+    finish_round()
+    expect(Record.of(ana)!.wins == 0)
+}

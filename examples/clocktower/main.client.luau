@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1215 677 1223 15 1234 81 1235 82 1236 83 1239 86 1242 87 1243 86 1244 88 1245 86 1246 89 1247 86 1248 90 1249 86 1250 83 1252 95 1253 96 1254 97 1255 96 1257 102 1258 103 1259 104 1260 103 1262 109 1263 110 1264 111 1267 114 1268 116 1269 114 1271 124 1272 125 1273 124 1275 129 1276 130 1277 129 1279 200 1290 316 1292 318 1293 319 1296 318 1297 409 1298 410 1299 411 1300 413 1301 414 1302 415 1303 416 1304 417 1305 425 1314 541 1315 542 1316 543 1317 544 1320 545 1323 548 1326 550 1327 548 1329 559 1330 560 1331 561 1334 560 1336 565 1337 566 1338 565 1340 575 1341 576 1342 575 1344 580 1345 581 1349 582 1350 581 1352 583 1353 581 1355 584 1356 581 1357 580 1359 588 1360 589 1365 590 1366 589 1367 591 1368 589 1369 588 1371 598 1372 599 1376 600 1378 601 1386 605 1388 606 1389 607 1390 608 1391 609 1392 610 1393 611 1394 612 1407 613 1420 605 1425 618 1427 619 1428 620 1429 621 1442 622 1443 623 1444 624 1445 618 1453 599 1455 631 1456 632 1458 633 1460 634 1465 635 1478 636 1479 637 1480 638 1481 639 1482 640 1483 632 1485 643 1490 644 1492 645 1505 646 1506 647 1507 648 1508 649 1509 650 1510 651 1511 644 1515 643 1519 656 1520 657 1522 659 1523 660 1525 661 1526 662 1528 664 1529 665 1530 666 1536 659 1538 762 1539 763 1552 764 1563 763 1565 767 1566 768 1570 769 1571 768 1573 770 1574 768 1576 772 1577 773 1578 772 1579 767 1581 779 1582 780 1591 781 1600 782 1601 781 1603 785 1604 786 1605 785 1607 793 1608 794 1614 796 1615 794 1617 804 1618 805 1619 804 1621 808 1622 809 1623 810 1624 811 1625 812 1626 813 1627 814 1628 815 1629 809 1630 808 1632 819 1633 820 1644 821 1652 823 1654 824 1655 825 1656 826 1657 827 1658 828 1659 829 1660 830 1661 823 1665 820 1666 823 1668 835 1670 836 1671 837 1677 839 1682 840 1683 841 1696 842 1697 843 1698 844 1699 845 1700 846 1701 847 1702 848 1703 849 1705 850 1706 851 1712 852 1720 840 1721 855 1722 856 1723 857 1724 858 1725 859 1726 860 1728 861 1729 862 1735 863 1743 864 1749 865 1759 866 1760 867 1761 868 1762 870 1763 871 1776 872 1777 873 1778 874 1779 875 1780 876 1782 877 1783 878 1790 870 1792 881 1793 882 1797 855 1798 886 1799 887 1800 888 1801 889 1802 890 1803 891 1805 892 1806 893 1812 894 1820 895 1826 896 1828 898 1830 899 1837 886 1838 903 1840 904 1846 905 1851 906 1852 907 1853 908 1854 909 1855 910 1856 911 1857 912 1859 913 1860 914 1867 903 1870 839 1876 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1225 677 1233 15 1244 81 1245 82 1246 83 1249 86 1252 87 1253 86 1254 88 1255 86 1256 89 1257 86 1258 90 1259 86 1260 83 1262 95 1263 96 1264 97 1265 96 1267 102 1268 103 1269 104 1270 103 1272 109 1273 110 1274 111 1277 114 1278 116 1279 114 1281 124 1282 125 1283 124 1285 129 1286 130 1287 129 1289 200 1300 316 1302 318 1303 319 1306 318 1307 409 1308 410 1309 411 1310 413 1311 414 1312 415 1313 416 1314 417 1315 425 1324 541 1325 542 1326 543 1327 544 1330 545 1333 548 1336 550 1337 548 1339 559 1340 560 1341 561 1344 560 1346 565 1347 566 1348 565 1350 575 1351 576 1352 575 1354 580 1355 581 1359 582 1360 581 1362 583 1363 581 1365 584 1366 581 1367 580 1369 588 1370 589 1375 590 1376 589 1377 591 1378 589 1379 588 1381 598 1382 599 1386 600 1388 601 1396 605 1398 606 1399 607 1400 608 1401 609 1402 610 1403 611 1404 612 1417 613 1430 605 1435 618 1437 619 1438 620 1439 621 1452 622 1453 623 1454 624 1455 618 1463 599 1465 631 1466 632 1468 633 1470 634 1475 635 1488 636 1489 637 1490 638 1491 639 1492 640 1493 632 1495 643 1500 644 1502 645 1515 646 1516 647 1517 648 1518 649 1519 650 1520 651 1521 644 1525 643 1529 656 1530 657 1532 659 1533 660 1535 661 1536 662 1538 664 1539 665 1540 666 1546 659 1548 762 1549 763 1562 764 1573 763 1575 767 1576 768 1580 769 1581 768 1583 770 1584 768 1586 772 1587 773 1588 772 1589 767 1591 779 1592 780 1601 781 1610 782 1611 781 1613 785 1614 786 1615 785 1617 793 1618 794 1624 796 1625 794 1627 804 1628 805 1629 804 1631 808 1632 809 1633 810 1634 811 1635 812 1636 813 1637 814 1638 815 1639 809 1640 808 1642 819 1643 820 1654 821 1662 823 1664 824 1665 825 1666 826 1667 827 1668 828 1669 829 1670 830 1671 823 1675 820 1676 823 1678 835 1680 836 1681 837 1687 839 1692 840 1693 841 1706 842 1707 843 1708 844 1709 845 1710 846 1711 847 1712 848 1713 849 1715 850 1716 851 1722 852 1730 840 1731 855 1732 856 1733 857 1734 858 1735 859 1736 860 1738 861 1739 862 1745 863 1753 864 1759 865 1769 866 1770 867 1771 868 1772 870 1773 871 1786 872 1787 873 1788 874 1789 875 1790 876 1792 877 1793 878 1800 870 1802 881 1803 882 1807 855 1808 886 1809 887 1810 888 1811 889 1812 890 1813 891 1815 892 1816 893 1822 894 1830 895 1836 896 1838 898 1840 899 1847 886 1848 903 1850 904 1856 905 1861 906 1862 907 1863 908 1864 909 1865 910 1866 911 1867 912 1869 913 1870 914 1877 903 1880 839 1886 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -609,7 +609,8 @@ local remote_open_gift = rivet_remotes:WaitForChild("open_gift")
 local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
 local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
 local remote_synced_wound_at = rivet_remotes:WaitForChild("synced_wound_at")
-local remote_input_Tower = rivet_remotes:WaitForChild("input Tower")
+local remote_input_Tower_ring = rivet_remotes:WaitForChild("input Tower.ring")
+local remote_input_Tower_wind = rivet_remotes:WaitForChild("input Tower.wind")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -883,13 +884,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -913,13 +914,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -927,7 +937,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -953,9 +963,9 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 end
 
 local input_Tower, input_Tower_actions = rivet_input("Tower", {
-	{ "ring", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Ring" },
-	{ "wind", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonY } }, "Wind" },
-}, remote_input_Tower)
+	{ "ring", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Ring", "presses", remote_input_Tower_ring },
+	{ "wind", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonY } }, "Wind", "presses", remote_input_Tower_wind },
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its

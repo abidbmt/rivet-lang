@@ -297,6 +297,54 @@ pub struct ActionDef {
     pub keys: Vec<Keys>,
     /// The text of the touch button Rivet makes for it, if any.
     pub touch: Option<String>,
+    /// What the game's server hears of it, and so what each client sends:
+    /// worked out from the whole game but its tests.
+    pub hears: Hears,
+}
+
+/// What a server hears of an action of an `input struct`, from what the
+/// game, its tests aside, reads of it on the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Hears {
+    /// Nothing: its client sends nothing.
+    #[default]
+    Nothing,
+    /// Only `Pressed`: its client sends each press, with no state.
+    Presses,
+    /// Only `Released`: its client sends each release, with no state.
+    Releases,
+    /// Its state, `StateChanged`, or both `Pressed` and `Released`: its
+    /// client sends each change, with the state.
+    Changes,
+}
+
+impl Hears {
+    /// What a server that hears this and an `InputSignal` of `which` (0
+    /// `Pressed`, 1 `Released`, 2 `StateChanged`), or the state when
+    /// `which` is 3, hears in all.
+    pub fn and(self, which: u8) -> Hears {
+        match (self, which) {
+            (Hears::Nothing | Hears::Presses, 0) => Hears::Presses,
+            (Hears::Nothing | Hears::Releases, 1) => Hears::Releases,
+            _ => Hears::Changes,
+        }
+    }
+
+    /// Whether a server that hears this hears `which`, as `and` takes it.
+    pub fn covers(self, which: u8) -> bool {
+        self.and(which) == self
+    }
+
+    /// Its name in the Luau Rivet writes: `rivet_heard` and `rivet_input`
+    /// read it.
+    pub fn luau(self) -> &'static str {
+        match self {
+            Hears::Nothing => "nil",
+            Hears::Presses => "\"presses\"",
+            Hears::Releases => "\"releases\"",
+            Hears::Changes => "\"changes\"",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1001,6 +1049,9 @@ pub struct Program {
     /// The `bench`es: functions with a `test` name, which `rivet bench`
     /// times and `rivet test` runs once.
     pub benches: Vec<FnId>,
+    /// The `story`s: client functions with a `test` name, which `rivet
+    /// story` shows and `rivet test` makes once.
+    pub stories: Vec<FnId>,
 }
 
 impl Program {

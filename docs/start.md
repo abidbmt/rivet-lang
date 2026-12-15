@@ -35,8 +35,13 @@ Not on Windows? Build it from the repository: `cargo build --release` in `compil
 
 ```text
 $ rivet new my-game
-made my-game/main.rivet
+made my-game, from the starting point `pad`: the smallest game: a pad that changes colour as you step on it
 next: rivet dev my-game, which makes my-game/build/place.rbxl: open it in Studio
+.github/workflows/rivet.yml checks and tests the game on GitHub: while Rivet is private, give the repository a secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang
+other starting points, as `rivet new <folder> <start>`:
+  obby   an obstacle course whose checkpoints are kept between visits
+  round  rounds: wait for players, count down, take the most coins, wins kept
+  lobby  a lobby and a match, two places of one game sharing code
 ```
 
 A game is a folder with a `main.rivet` in it. Here is the one `rivet new` writes:
@@ -135,6 +140,14 @@ Now change `GOAL = 10` to `GOAL = 3` and save. The terminal builds and tests aga
 ```
 
 Press Play and step on the blue pad.
+
+Change `GOAL` again while the playtest runs, and save. The game starts again in the playtest with the new code, and you stay in it, where you stood:
+
+```text
+[Rivet] build 3: the game restarted, players kept (1 ms)
+```
+
+What the game made, its parts and screens, is made again; what the place holds stays.
 
 Rivet's scripts are in a folder named `Rivet` in `ServerScriptService`, and, once your game has code for players' screens, another in `StarterPlayer.StarterPlayerScripts`. Rivet owns those folders and nothing else in the place. `rivet place my-game` makes the place again on its own, without watching.
 

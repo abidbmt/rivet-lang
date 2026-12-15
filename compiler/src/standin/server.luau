@@ -780,8 +780,12 @@ end
 local UDim, UD = record_type("UDim", { "Scale", "Offset" }, function(s, o)
 	return { Scale = f32(s or 0), Offset = math.floor(o or 0) }
 end)
+-- Roblox shows a 32-bit scale to 9 digits.
+local function scale_shown(x: number): string
+	return string.format("%.9g", x)
+end
 UD.__tostring = function(u)
-	return `{u.Scale}, {u.Offset}`
+	return `{scale_shown(u.Scale)}, {u.Offset}`
 end
 local UDim2, UD2 = record_type("UDim2", { "X", "Y" }, function(xs, xo, ys, yo)
 	if type(xs) == "table" then
@@ -798,7 +802,7 @@ UD2.__index = function(u, k)
 	gap(`has no \`UDim2.{k}\``)
 end
 UD2.__tostring = function(u)
-	return `\{{u.X.Scale}, {u.X.Offset}}, \{{u.Y.Scale}, {u.Y.Offset}}`
+	return `\{{scale_shown(u.X.Scale)}, {u.X.Offset}}, \{{scale_shown(u.Y.Scale)}, {u.Y.Offset}}`
 end
 UD2.__add = function(a, b)
 	return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)
@@ -1069,7 +1073,68 @@ local defaults = {
 	["AnimationTrack.Speed"] = 1,
 	["AnimationTrack.TimePosition"] = 0,
 	["AnimationTrack.WeightTarget"] = 0,
+	["GuiObject.Visible"] = true,
+	["GuiObject.Position"] = function()
+		return UDim2.new(0, 0, 0, 0)
+	end,
+	["GuiObject.Size"] = function()
+		return UDim2.new(0, 0, 0, 0)
+	end,
+	["GuiObject.AnchorPoint"] = function()
+		return Vector2.new(0, 0)
+	end,
+	["GuiObject.BackgroundTransparency"] = 0,
+	["GuiObject.BackgroundColor3"] = function()
+		return Color3.fromRGB(163, 162, 165)
+	end,
+	["GuiObject.BorderSizePixel"] = 1,
+	["GuiObject.LayoutOrder"] = 0,
+	["GuiObject.ZIndex"] = 1,
+	["GuiObject.Rotation"] = 0,
+	["TextLabel.Text"] = "Label",
+	["TextButton.Text"] = "Button",
+	["TextBox.Text"] = "TextBox",
+	["TextLabel.TextColor3"] = function()
+		return Color3.fromRGB(27, 42, 53)
+	end,
+	["TextButton.TextColor3"] = function()
+		return Color3.fromRGB(27, 42, 53)
+	end,
+	["TextBox.TextColor3"] = function()
+		return Color3.fromRGB(27, 42, 53)
+	end,
 }
+for _, class in { "TextLabel", "TextButton", "TextBox" } do
+	defaults[class .. ".TextScaled"] = false
+	defaults[class .. ".TextSize"] = 8
+	defaults[class .. ".TextTransparency"] = 0
+	defaults[class .. ".TextStrokeTransparency"] = 1
+	defaults[class .. ".TextWrapped"] = false
+	defaults[class .. ".RichText"] = false
+	defaults[class .. ".TextXAlignment"] = function()
+		return Enum.TextXAlignment.Center
+	end
+	defaults[class .. ".TextYAlignment"] = function()
+		return Enum.TextYAlignment.Center
+	end
+end
+for _, class in { "ImageLabel", "ImageButton" } do
+	defaults[class .. ".Image"] = ""
+	defaults[class .. ".ImageTransparency"] = 0
+	defaults[class .. ".ImageColor3"] = function()
+		return Color3.new(1, 1, 1)
+	end
+end
+defaults["ScreenGui.Enabled"] = true
+defaults["ScreenGui.ResetOnSpawn"] = true
+defaults["ScreenGui.DisplayOrder"] = 0
+defaults["ScreenGui.IgnoreGuiInset"] = false
+defaults["UICorner.CornerRadius"] = function()
+	return UDim.new(0, 8)
+end
+defaults["UIListLayout.Padding"] = function()
+	return UDim.new(0, 0)
+end
 -- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
 local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
 
@@ -2105,6 +2170,18 @@ function S.run(main: () -> ())
 end
 
 S.game = game
+-- The player whose client a story shows (`rivet story`): Players.LocalPlayer,
+-- named You, with a PlayerGui.
+S.story_player = function()
+	local player = make("Player", nil, true)
+	rec[player].props.Name = "You"
+	rec[player].props.DisplayName = "You"
+	rec[player].props.UserId = 1
+	make("PlayerGui", player, true)
+	set_parent(player, services.Players)
+	rec[services.Players].props.LocalPlayer = player
+	return player
+end
 S.Instance = Instance
 S.workspace = workspace
 S.task = task

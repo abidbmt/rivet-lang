@@ -31,6 +31,9 @@ pub struct Reach {
     /// The tests off Roblox, with a line before each statement where
     /// `rivet debug` can stop (`crate::debug`).
     pub debug: bool,
+    /// This module is the client's, with its stories and none of its own
+    /// starting lines, for `rivet story` (`runtime::STORIES`).
+    pub stories: bool,
 }
 
 /// Luau's own libraries, which its runtime has off Roblox too. A Vector3 is
@@ -78,7 +81,7 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         ..Reach::default()
     };
     for (f, def) in p.fns.iter().enumerate() {
-        if def.test.is_none() {
+        if def.test.is_none() || p.stories.contains(&(f as FnId)) {
             continue;
         }
         let mut w = Walk {
@@ -421,6 +424,9 @@ pub fn merge(
     let mut out = Vec::new();
     for (f, def) in p.fns.iter().enumerate() {
         let Some(name) = &def.test else { continue };
+        if p.stories.contains(&(f as FnId)) {
+            continue;
+        }
         let why = r
             .roblox
             .iter()

@@ -1,0 +1,8 @@
+-- Kept between visits, and the same in every place of the game.
+pub saved struct Record {
+    @leaderboard
+    wins: int = 0
+
+    @leaderboard
+    played: int = 0
+}

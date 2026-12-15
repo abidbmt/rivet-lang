@@ -250,6 +250,15 @@ fn dev_sends_each_build_to_studio() {
         main,
         std::fs::read_to_string(tmp.join("build/luau/main.luau")).unwrap()
     );
+    // The start scripts sent are those that let the plugin restart a playtest.
+    assert_eq!(
+        source(&model, &["1", "Rivet", "start"]),
+        rivet::sync::LIVE_START
+    );
+    assert_eq!(
+        source(&model, &["2", "Rivet", "start"]),
+        rivet::sync::LIVE_CLIENT_START
+    );
     let client = source(&model, &["2", "Rivet", "client"]);
     assert_eq!(
         client,

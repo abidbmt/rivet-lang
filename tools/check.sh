@@ -50,6 +50,18 @@ for p in examples/*/; do
 done
 cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive > /dev/null
 
+say "Each starting point's workflow, as GitHub runs it, with this rivet"
+cargo build -q --manifest-path compiler/Cargo.toml
+bin=$(mktemp -d)
+cp compiler/target/debug/rivet "$bin/"
+for s in starters/*/; do
+  start=$(basename "$s")
+  game="$(mktemp -d)/$start"
+  "$bin/rivet" new "$game" "$start" > /dev/null
+  python3 tools/run-workflow.py "$game" --rivet "$bin" > "$game.log" 2>&1 || { cat "$game.log"; exit 1; }
+  tail -1 "$game.log"
+done
+
 if git diff --name-only origin/main...HEAD | grep -qE '^(editors/|compiler/src/editor/)'; then
   editors=yes
 fi

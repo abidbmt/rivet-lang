@@ -143,6 +143,43 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     })
 }
 
+/// The client's module with the program's stories (`luau::write_stories`),
+/// and their names in order; `None` when it has none.
+pub fn compile_stories(
+    file: &SourceFile,
+    level: Level,
+) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            if program.stories.is_empty() {
+                return Ok(None);
+            }
+            let program = optimize::optimize(program, level);
+            let storage = match level {
+                Level::O0 => storage::Storage::default(),
+                Level::O1 => storage::storage(&program),
+            };
+            let header = format!(
+                "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
+                file.name,
+                level.name()
+            );
+            let mut module = luau::write_stories(&program, &storage, file, &header);
+            if let Some(p) = &file.packages {
+                module.beside = p.layout.test_files.clone();
+            }
+            past_limits(std::iter::once(&mut module))?;
+            let names = program
+                .stories
+                .iter()
+                .filter_map(|&f| program.fns[f as usize].test.clone())
+                .collect();
+            Ok(Some((module, names)))
+        })
+    })
+}
+
 /// A REPL session's program at `-O0`, the Rivet as written, and its
 /// server's Luau (`repl.rs`): its warnings are left out, since a session is
 /// lines tried, not a game.
@@ -249,7 +286,10 @@ fn plan_tests_now(
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
     let (program, warnings) = checked(file)?;
-    if !program.fns.iter().any(|f| f.test.is_some()) {
+    let tested = |(i, f): (usize, &typed::Function)| {
+        f.test.is_some() && !program.stories.contains(&(i as typed::FnId))
+    };
+    if !program.fns.iter().enumerate().any(tested) {
         return Ok(None);
     }
     let program = optimize::optimize(program, level);
@@ -261,7 +301,12 @@ fn plan_tests_now(
     if coverage {
         tests::testable(&program, &mut reach);
     }
-    let all = program.fns.iter().filter(|f| f.test.is_some()).count();
+    let all = program
+        .fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.test.is_some() && !program.stories.contains(&(*i as typed::FnId)))
+        .count();
     let off = (all > reach.roblox.len()).then(|| {
         let header = format!(
             "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",

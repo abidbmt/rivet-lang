@@ -52,6 +52,15 @@ pub const PLUGIN_SOURCE: &str = include_str!("sync/plugin.luau");
 /// What the plugin and `rivet dev` speak; the plugin's `PROTOCOL` is the same.
 pub const PROTOCOL: u32 = 1;
 
+/// The start scripts of a build `rivet dev` sends: as `rivet place` writes
+/// them, and they also let the plugin restart the game in a playtest. Each
+/// run notes what the place held before the first; a later run takes out what
+/// the runs before it made, keeping players and their characters, then counts
+/// itself in `ReplicatedStorage`'s `RivetRun`, which tells each client's
+/// plugin to restart its client (`plugin.luau`, `live`).
+pub const LIVE_START: &str = include_str!("sync/start.server.luau");
+pub const LIVE_CLIENT_START: &str = include_str!("sync/start.client.luau");
+
 /// The ports `rivet dev` tries, first free first; the plugin asks each.
 /// Rojo's 34872 and the window other sync tools scan, 34872 to 34881, are
 /// left alone.
@@ -99,20 +108,31 @@ pub fn kept_hash(kept: &project::Kept) -> Result<String, String> {
 /// The build's instances for a place: each instance of `OWNS` the game has,
 /// in a Folder named for its place in `OWNS`, counted from 1.
 pub fn model(layout: &Layout) -> Result<Model, String> {
+    let live = |scripts: &[project::Script], start: &str| -> Vec<project::Script> {
+        scripts
+            .iter()
+            .map(|s| project::Script {
+                name: s.name.clone(),
+                kind: s.kind,
+                source: if s.name == "start" && s.kind != project::ScriptKind::Module {
+                    start.to_string()
+                } else {
+                    s.source.clone()
+                },
+            })
+            .collect()
+    };
+    let scripts = live(&layout.scripts, LIVE_START);
+    let client_scripts = live(&layout.client_scripts, LIVE_CLIENT_START);
     let mut dom = Dom::default();
     let first = dom.add(Instance::new("Folder", "1"), None);
-    let server = project::folder(
-        &mut dom,
-        &layout.scripts,
-        layout.packages.as_ref(),
-        Some(first),
-    );
+    let server = project::folder(&mut dom, &scripts, layout.packages.as_ref(), Some(first));
     project::mark(&mut dom, server, &layout.name);
-    if !layout.client_scripts.is_empty() {
+    if !client_scripts.is_empty() {
         let second = dom.add(Instance::new("Folder", "2"), None);
         project::folder(
             &mut dom,
-            &layout.client_scripts,
+            &client_scripts,
             layout.client_packages.as_ref(),
             Some(second),
         );
@@ -488,8 +508,9 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             }
             let deadline = std::time::Instant::now() + WAIT;
             // A playtest asked for goes to the first place that asks after
-            // it, once.
-            let wants_play = |s: &State| s.play > s.played && s.good > 0;
+            // it, once; never to a playtest's own server (`live`).
+            let playtest = request.query("playtest").is_some();
+            let wants_play = |s: &State| !playtest && s.play > s.played && s.good > 0;
             while state.version <= after && !wants_play(&state) {
                 let left = deadline.saturating_duration_since(std::time::Instant::now());
                 if left.is_zero() {
