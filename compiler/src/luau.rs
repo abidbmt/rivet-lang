@@ -730,6 +730,9 @@ fn write_with(
         "rivet_template",
         "rivet_animator",
         "rivet_held",
+        "rivet_voices",
+        "rivet_sound_play",
+        "rivet_sound_stop",
         "rivet_animate",
         "rivet_animates",
         "rivet_moving",
@@ -884,6 +887,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
         debug: tests
@@ -902,6 +906,7 @@ fn write_with(
         own_shows: HashMap::new(),
         input_watches: Vec::new(),
         frames: Vec::new(),
+        given: HashMap::new(),
         functions: Vec::new(),
         native: native_fns(program),
         widths: wire::int_widths(program),
@@ -3230,7 +3235,7 @@ struct Writer<'a> {
     /// statements the ticks' loops go.
     at_top: bool,
     /// Which functions can wait, so a thread that can't is timed.
-    waiting: Vec<bool>,
+    waiting: crate::waits::Waits,
     /// The next `for` written is a keyed remake's: each row made by one
     /// function, `rivet_row(item, make)`; with the owner when its rows name
     /// what they put in it themselves (`rivet_made`).
@@ -3252,6 +3257,10 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// This side reads an asset struct's sound, so `Play` and `Stop` on a
+    /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
+    /// (`runtime::VOICES`).
+    voices: bool,
     /// Writing the client with its stories (`write_stories`): no remote is
     /// heard, since no server sends.
     story: bool,
@@ -3333,6 +3342,10 @@ struct Writer<'a> {
     /// The blocks being written, innermost last, with the `defer`s each has
     /// reached so far, and where a function or a loop begins.
     frames: Vec<Frame>,
+    /// Values already worked out into a name, which a second use of the
+    /// same expression reads: the list and index of `list[i] += v`, read
+    /// again for the value.
+    given: HashMap<TExprId, String>,
 }
 
 /// A block being written, for `defer`: a jump out of it runs what it
@@ -3500,6 +3513,14 @@ impl Writer<'_> {
             return;
         }
         self.lines(crate::runtime::ASSETS);
+        let sound = crate::roblox::api().class("Sound").map(|c| c as u32);
+        self.voices = used.iter().any(|&e| {
+            matches!(self.p.expr(e).kind, TExprKind::AssetOf(..))
+                && self.p.types.class_of(self.p.expr(e).ty) == sound
+        });
+        if self.voices {
+            self.lines(crate::runtime::VOICES);
+        }
         if used.iter().any(|&e| {
             matches!(
                 self.p.expr(e).kind,
@@ -5236,6 +5257,9 @@ impl Writer<'_> {
 
     /// Whether writing `e` takes statements before the line that uses it.
     fn needs_stmts(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return false;
+        }
         let x = self.p.expr(e);
         match &x.kind {
             TExprKind::NewInstance(..)
@@ -5363,6 +5387,141 @@ impl Writer<'_> {
         same.then_some((op, *rhs))
     }
 
+    /// `list[i] += v` or `map[k] += v`: the list or map and the index the
+    /// place names and the value reads again, as the checker made it, in an
+    /// operator or a struct's operator method.
+    fn index_compound(&self, place: &Place, value: TExprId) -> Option<(TExprId, TExprId)> {
+        let (Place::ListIndex(o, k) | Place::Index(o, k)) = place else {
+            return None;
+        };
+        let mut found = false;
+        self.p.each_expr(value, &mut |x| {
+            if let TExprKind::ListIndex(p, q) | TExprKind::Index(p, q) = &self.p.expr(x).kind
+                && p == o
+                && q == k
+            {
+                found = true;
+            }
+        });
+        found.then_some((*o, *k))
+    }
+
+    /// `list[i] += v` and `map[k] += v`, with the list or map and the index
+    /// worked out once. A list's place is tested once, and changed with
+    /// Luau's `+=`, when nothing in `v` can change the list or the index; a
+    /// map's missing entry is 0.
+    fn assign_index_compound(&mut self, place: &Place, o: TExprId, k: TExprId, value: TExprId) {
+        // An operator on numbers, or else a struct's operator method.
+        let binary = match &self.p.expr(value).kind {
+            TExprKind::Binary(op, current, rhs) => Some((*op, *current, *rhs)),
+            _ => None,
+        };
+        let list = matches!(place, Place::ListIndex(..));
+        let quiet =
+            binary.is_some_and(|(_, _, rhs)| self.reads_only(rhs) && !self.needs_stmts(rhs));
+        let vs = self.values(&[o, k]);
+        let mut it = vs.into_iter();
+        let (ov, kv) = (it.next().unwrap(), it.next().unwrap());
+        // Read again as written when nothing between can change it: a name,
+        // a struct's field, a case, a sum of ints.
+        let again = |w: &Self, e: TExprId| {
+            w.stable(e)
+                || (quiet && w.rereadable(e))
+                || matches!(&w.p.expr(e).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())
+        };
+        let ot = if again(self, o) {
+            ov.at(P_ATOM)
+        } else {
+            self.held(o, ov)
+        };
+        let kt = if again(self, k) {
+            kv.text
+        } else {
+            self.held(k, kv)
+        };
+        let target = format!("{ot}[{kt}]");
+        let tested = !list
+            || self.tested_place(o, k)
+            || self.p.proven.in_range_set.contains(&k)
+            || binary
+                .is_some_and(|(_, current, _)| quiet && self.p.proven.in_range.contains(&current));
+        let luau_op = binary.and_then(|(op, _, rhs)| {
+            let sign = match op {
+                BinOp::Add => "+",
+                BinOp::Sub => "-",
+                BinOp::Mul => "*",
+                BinOp::Div => "/",
+                BinOp::FloorDiv => "//",
+                BinOp::Mod => "%",
+                BinOp::Pow => "^",
+                _ => return None,
+            };
+            Some((sign, rhs))
+        });
+        if list
+            && quiet
+            && !checked_division(self.p, value)
+            && let Some((sign, rhs)) = luau_op
+        {
+            if !tested {
+                self.line(&format!(
+                    "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+                ));
+            }
+            let v = self.value(rhs);
+            self.line(&format!("{target} {sign}= {}", v.text));
+            return;
+        }
+        self.given.insert(o, ot.clone());
+        self.given.insert(k, kt.clone());
+        let v = self.value(value);
+        self.given.remove(&o);
+        self.given.remove(&k);
+        let v = if list && !tested && !quiet {
+            let t = self.temp();
+            self.line(&format!("local {t} = {}", v.text));
+            Val::atom(t)
+        } else {
+            v
+        };
+        if !tested {
+            self.line(&format!(
+                "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+            ));
+        }
+        self.line(&format!("{target} = {}", v.text));
+    }
+
+    /// Whether working out `e` only reads values and does arithmetic on
+    /// them, so it changes no list, map or name, and lets nothing else run.
+    fn reads_only(&self, e: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(e, &mut |x| {
+            if !matches!(
+                self.p.expr(x).kind,
+                TExprKind::Number(_)
+                    | TExprKind::String(_)
+                    | TExprKind::Bool(_)
+                    | TExprKind::Nil
+                    | TExprKind::Local(_)
+                    | TExprKind::Global(_)
+                    | TExprKind::Service(_)
+                    | TExprKind::EnumItem(..)
+                    | TExprKind::Field(..)
+                    | TExprKind::Index(..)
+                    | TExprKind::ListIndex(..)
+                    | TExprKind::ListLen(_)
+                    | TExprKind::Binary(..)
+                    | TExprKind::Neg(_)
+                    | TExprKind::Not(_)
+                    | TExprKind::Coalesce(..)
+            ) {
+                found = true;
+            }
+        });
+        !found
+    }
+
     fn place_name(&self, place: &Place) -> String {
         match place {
             Place::Local(l) => self.names[*l as usize].clone(),
@@ -5402,6 +5561,9 @@ impl Writer<'_> {
     /// An expression whose value statements written before it cannot change,
     /// and which is cheap to read twice.
     fn stable(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return true;
+        }
         match &self.p.expr(e).kind {
             TExprKind::Number(_)
             | TExprKind::String(_)
@@ -5420,6 +5582,9 @@ impl Writer<'_> {
     /// error, and gives the same value: it has no effects and nothing runs
     /// between the two.
     fn rereadable(&self, e: TExprId) -> bool {
+        if self.given.contains_key(&e) {
+            return true;
+        }
         match &self.p.expr(e).kind {
             TExprKind::Number(_) | TExprKind::Local(_) => true,
             TExprKind::Field(o, _) => {
@@ -5693,6 +5858,10 @@ impl Writer<'_> {
                 if let Place::Field(o, f) = place
                     && self.ent_key_write(*o, f, *value)
                 {
+                    return;
+                }
+                if let Some((o, k)) = self.index_compound(place, *value) {
+                    self.assign_index_compound(place, o, k, *value);
                     return;
                 }
                 if let Some((op, rhs)) = self.compound(place, *value) {
@@ -6603,10 +6772,16 @@ impl Writer<'_> {
                 }
                 self.heard_row_line(f, &params[0], &raw);
                 if asks {
+                    // Several values go back as one list.
+                    let call = format!("{name}({})", params.join(", "));
+                    let call = if matches!(self.p.types.get(func.ret), Ty::Tuple(_)) {
+                        format!("{{{call}}}")
+                    } else {
+                        call
+                    };
                     self.line(&format!(
-                        "rivet_answer({}, rivet_n, true, {name}({}))",
-                        params[0],
-                        params.join(", ")
+                        "rivet_answer({}, rivet_n, true, {call})",
+                        params[0]
                     ));
                 } else {
                     self.line(&format!("{name}({})", params.join(", ")));
@@ -8844,6 +9019,9 @@ impl Writer<'_> {
     /// so they go into a table; one that gives an optional tuple gives
     /// several or one `nil`, and `rivet_tuple` tells them apart.
     fn value(&mut self, e: TExprId) -> Val {
+        if let Some(name) = self.given.get(&e) {
+            return Val::atom(name.clone());
+        }
         if self.is_many(e) {
             let v = self.value_raw(e);
             return Val::atom(format!("{{{}}}", v.text));
@@ -9343,7 +9521,13 @@ impl Writer<'_> {
                     // The client waits for the value the server gives back.
                     let name = &self.p.fns[fid as usize].name;
                     args.insert(0, format!("{r}, \"{name}\""));
-                    return Val::atom(format!("rivet_ask({})", args.join(", ")));
+                    let asked = format!("rivet_ask({})", args.join(", "));
+                    // Several values come as one list, given out as Luau's
+                    // several values.
+                    if let Ty::Tuple(ts) = self.p.types.get(self.p.fns[fid as usize].ret) {
+                        return Val::atom(format!("table.unpack({asked}, 1, {})", ts.len()));
+                    }
+                    return Val::atom(asked);
                 }
                 if self.p.fns[fid as usize].latest {
                     return Val::atom(format!("{r}_latest({})", args.join(", ")));
@@ -9382,6 +9566,20 @@ impl Writer<'_> {
                 if let Some(twin) = self.vector_twin(*o, name) {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
+                if self.voices
+                    && args.is_empty()
+                    && (name == "Play" || name == "Stop")
+                    && self.p.types.class_of(self.p.expr(*o).ty)
+                        == crate::roblox::api().class("Sound").map(|c| c as u32)
+                {
+                    let s = it.next().unwrap().text;
+                    let f = if name == "Play" {
+                        "rivet_sound_play"
+                    } else {
+                        "rivet_sound_stop"
+                    };
+                    return Val::atom(format!("{f}({s})"));
                 }
                 let stand_in =
                     matches!(&self.p.expr(*o).kind, TExprKind::Service(s) if s == "Players");
@@ -9767,7 +9965,16 @@ impl Writer<'_> {
                         if self.asks(*f) {
                             let name = &self.p.fns[*f as usize].name;
                             let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
-                            format!("rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})")
+                            let asked = format!(
+                                "rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})"
+                            );
+                            // Several values come as one list.
+                            match self.p.types.get(self.p.fns[*f as usize].ret) {
+                                Ty::Tuple(ts) => {
+                                    format!("table.unpack({asked}, 1, {})", ts.len())
+                                }
+                                _ => asked,
+                            }
                         } else {
                             format!("rivet_play.from({player}, {r}):FireServer({sent})")
                         }

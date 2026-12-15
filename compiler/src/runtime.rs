@@ -4018,7 +4018,8 @@ end"#;
 /// time it is used, so a program that never plays one makes none, and off
 /// Roblox no Instance is needed. `rivet_asset(item, x)` is `Axe.of(x).chop`:
 /// on the first read for that Instance, an `AnimationTrack` loaded on its
-/// `Animator`, or a `Sound` put inside it; after that, the same one. What
+/// `Animator`, or a `Sound` put inside it, whose copies `rivet_voices` keeps
+/// (`VOICES`); after that, the same one. What
 /// it holds for an Instance goes when the Instance is destroyed. A server
 /// makes an `Animator` a rig lacks, as Roblox's docs ask, so every client
 /// sees what it plays; a client waits for the server's. The `...` keeps Luau
@@ -4062,6 +4063,7 @@ local function rivet_animator(x: Instance, ...): Animator
 	return a
 end
 local rivet_held = setmetatable({}, { __mode = "k" })
+local rivet_voices = setmetatable({}, { __mode = "k" })
 local function rivet_asset(item: any, x: Instance, ...): any
 	local held = rivet_held[x]
 	if held == nil then
@@ -4081,10 +4083,46 @@ local function rivet_asset(item: any, x: Instance, ...): any
 		else
 			v = rivet_template(item):Clone()
 			v.Parent = x
+			rivet_voices[v] = {}
 		end
 		held[item] = v
 	end
 	return v
+end"#;
+
+/// An asset struct's sound played again while it plays:
+/// `rivet_sound_play(s)` is `s.Play()` on any `Sound`. One `Sound` is one
+/// voice, and Roblox's `Play` starts it over, so a sound the asset struct
+/// holds that is still playing plays a copy of itself beside it, as it is
+/// now (a speed the game set stays), which goes when it ends. A looped
+/// sound starts over, as Roblox's does, since two loops would never end.
+/// `rivet_sound_stop(s)` stops the sound and ends its copies. A play after
+/// the last has ended copies nothing, and costs what Roblox's `Play` does.
+pub const VOICES: &str = r#"local function rivet_sound_play(s: Sound)
+	local copies = rivet_voices[s]
+	if copies == nil or not s.IsPlaying or s.Looped then
+		s:Play()
+		return
+	end
+	local copy = s:Clone()
+	copy.TimePosition = 0
+	copy.Parent = s.Parent
+	copies[copy] = true
+	copy.Ended:Once(function()
+		copies[copy] = nil
+		copy:Destroy()
+	end)
+	copy:Play()
+end
+local function rivet_sound_stop(s: Sound)
+	s:Stop()
+	local copies = rivet_voices[s]
+	if copies ~= nil then
+		for copy in copies do
+			copy:Destroy()
+		end
+		table.clear(copies)
+	end
 end"#;
 
 /// `Heavy.animate(body)`: each character keeps a list of the asset structs

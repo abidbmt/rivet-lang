@@ -1063,6 +1063,9 @@ pub struct Program {
     /// code there reads, in the struct's order: only these are sent.
     pub mine_fields: Vec<(StructId, Vec<String>)>,
     pub locals: Vec<Local>,
+    /// Each `fn` written inside a block, by the local that holds it: it may
+    /// wait, as a top-level `fn` may, when it is only ever called.
+    pub inner_fns: HashSet<LocalId>,
     pub exprs: Vec<TExpr>,
     pub fns: Vec<Function>,
     /// Each `type X = ...` without children: its name and the type it names,

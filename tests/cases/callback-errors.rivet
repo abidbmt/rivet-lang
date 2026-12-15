@@ -1,0 +1,10 @@
+fn buy(player: Player, item: string) -> bool {
+    true
+}
+
+let remote = RemoteFunction(Name: "BuyItem", Parent: ReplicatedStorage)
+remote.OnServerInvoke = buy
+let bind = BindableFunction(OnInvoke: buy)
+MarketplaceService.ProcessReceipt = buy
+remote.OnClientInvoke = buy
+TextChatService.OnIncomingMessage = buy

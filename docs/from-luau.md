@@ -31,6 +31,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
 | `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
+| `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |
+| `list[i] = list[i] + x`, `list[i] += x` | `list[i] += x`, which stops past either end |
 | `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
 | `setmetatable(t, { __add = add })` | `fn +(self, other: Money) -> Money` inside the struct |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
@@ -256,7 +258,7 @@ client {
 }
 ```
 
-One program for both sides. Rivet makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
+One program for both sides. Rivet makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. A RemoteFunction's `OnServerInvoke` is a server remote that gives back a value, or several, `-> (bool, string)`, which the client waits for with `await`. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
 
 ## ProfileStore
 

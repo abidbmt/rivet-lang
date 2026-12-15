@@ -1,0 +1,28 @@
+client {
+    let local_player = Players.LocalPlayer!
+
+    print("====================================")
+    print("Welcome to the game, {local_player.Name}!")
+    print("Look for glowing yellow spheres to collect coins.")
+    print("====================================")
+
+    -- Example of tracking score changes on the client (e.g., for UI updates)
+    fn on_leaderstats_added(leaderstats: Instance) {
+        let coins_value = await leaderstats.WaitForChild("Coins") as? IntValue
+
+        on coins_value!.Changed |new_value| {
+            print("Ding! You now have {new_value} coins")
+        }
+    }
+
+    -- Check if leaderstats already exist, or wait for them to appear
+    if let leaderstats = local_player.FindFirstChild("leaderstats") {
+        await on_leaderstats_added(leaderstats)
+    } else {
+        on local_player.ChildAdded |child| {
+            if child.Name == "leaderstats" {
+                await on_leaderstats_added(child)
+            }
+        }
+    }
+}
