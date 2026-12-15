@@ -4,6 +4,7 @@ use fighter.{Fighter}
 use arena.{Turret, Soldier}
 use combat.{body_of}
 use shots.{launch}
+use rivet.hits.{players_near}
 
 pub var fighting = false
 
@@ -162,17 +163,13 @@ fn shield(soldier: Soldier, root: BasePart) {
 
 -- Heals you and your side near you.
 fn mend(root: BasePart, side: Side) {
-    for player in Players.GetPlayers() {
+    for player in players_near(root.Position, MEND_REACH) {
         if Soldier.of(player)?.side != side {
             continue
         }
 
-        let body = body_of(player) ?? continue
-
-        if (body.HumanoidRootPart.Position - root.Position).Magnitude <= MEND_REACH {
-            let humanoid = body.Humanoid
-            humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + MEND)
-        }
+        let humanoid = body_of(player)?.Humanoid ?? continue
+        humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + MEND)
     }
 
     ring.all(root.Position, ability_color(.Mend), MEND_REACH * 2)
@@ -223,24 +220,8 @@ fn set_turret(player: Player, root: BasePart, side: Side) {
 
 -- The nearest enemy in a turret's reach.
 fn nearest(from: Vector3, enemy: Side) -> Vector3? {
-    var best: Vector3? = nil
-    var near = TURRET_REACH * 1.0
-
-    for player in Players.GetPlayers() {
-        if Soldier.of(player)?.side != enemy {
-            continue
-        }
-
-        let at = body_of(player)?.HumanoidRootPart?.Position ?? continue
-        let d = (at - from).Magnitude
-
-        if d < near {
-            near = d
-            best = at
-        }
-    }
-
-    best
+    let player = players_near(from, TURRET_REACH).find(|p| Soldier.of(p)?.side == enemy) ?? return nil
+    body_of(player)?.HumanoidRootPart?.Position
 }
 
 pub fn clear_turrets() {

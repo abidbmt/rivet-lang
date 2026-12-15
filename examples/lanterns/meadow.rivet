@@ -91,16 +91,37 @@ fn spark(at: Vector3, meadow: Folder) {
         PointLight(Color: GOLD, Range: 6, Brightness: 2)
     }
 
-    on mote.Touched |hit| {
-        let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
+    var lit = true
+
+    on mote.entered |player| {
         let keeper = Keeper.of(player) ?? return
+
+        if not lit {
+            return
+        }
+
+        lit = false
         keeper.sparks += 1
         mote.Transparency = 1
-        mote.CanTouch = false
 
         after(SPARK_BACK) {
+            lit = true
             mote.Transparency = 0
-            mote.CanTouch = true
         }
     }
+}
+
+test("walking into a spark gives one more, once, and it comes back") {
+    let meadow = (workspace.FindFirstChild("Meadow") as? Folder)!
+    let mote = (meadow.FindFirstChild("Spark") as? Part)!
+    let ana = await join("Ana", at: mote.Position)
+    await task.wait(0.1)
+    expect(Keeper.of(ana)!.sparks == 21)
+    expect(mote.Transparency == 1)
+    let bo = await join("Bo", at: mote.Position)
+    await task.wait(0.1)
+    expect(Keeper.of(bo)!.sparks == 20)
+    await task.wait(SPARK_BACK)
+    expect(mote.Transparency == 0)
+    expect(Keeper.of(ana)!.sparks == 21)
 }

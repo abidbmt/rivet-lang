@@ -1,6 +1,6 @@
 use rules.{SIZE, CELL, MIDDLE, Cell, is_open, dead_ends, spot_of}
 use look.{HEDGE, LAWN, STONE, WATER, FIREFLY}
-use keeper.{catch_firefly, bank}
+use keeper.{Keeper, catch_firefly, bank}
 
 let FIREFLY_BACK = 15   -- seconds before a caught firefly's place glows again
 pub let GATE = Cell(x: MIDDLE, y: SIZE + 3)
@@ -90,8 +90,7 @@ fn fountain(garden: Folder) {
         PointLight(Color: WATER, Range: 16, Brightness: 1)
     }
 
-    on water.Touched |hit| {
-        let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
+    on water.entered |player| {
         bank(player)
     }
 }
@@ -112,19 +111,46 @@ fn firefly(cell: Cell, garden: Folder) {
         PointLight(Color: FIREFLY, Range: 12, Brightness: 2)
     }
 
-    on fly.Touched |hit| {
-        let player = Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return) ?? return
+    var lit = true
 
-        if not catch_firefly(player) {
+    on fly.entered |player| {
+        if not lit or not catch_firefly(player) {
             return
         }
 
+        lit = false
         fly.Transparency = 1
-        fly.CanTouch = false
 
         after(FIREFLY_BACK) {
+            lit = true
             fly.Transparency = 0
-            fly.CanTouch = true
         }
     }
+}
+
+test("walking into a firefly jars it, and the fountain sets it free") {
+    let garden = (workspace.FindFirstChild("Garden") as? Folder)!
+    let fly = (garden.FindFirstChild("Firefly") as? Part)!
+    let ana = await join("Ana", at: fly.Position)
+    await task.wait(0.1)
+    let keeper = Keeper.of(ana)!
+    expect(keeper.jar == 1)
+    expect(fly.Transparency == 1)
+    ana.Character!.PivotTo(CFrame(spot_of(Cell(x: MIDDLE, y: MIDDLE), 3)))
+    await task.wait(0.1)
+    expect(keeper.jar == 0)
+    expect(keeper.banked == 1)
+}
+
+test("a caught firefly glows again later, and a dark one can't be caught") {
+    let garden = (workspace.FindFirstChild("Garden") as? Folder)!
+    let fly = (garden.FindFirstChild("Firefly") as? Part)!
+    let ana = await join("Ana", at: fly.Position)
+    await task.wait(0.1)
+    let bo = await join("Bo", at: fly.Position)
+    await task.wait(0.1)
+    expect(Keeper.of(bo)!.jar == 0)
+    await task.wait(FIREFLY_BACK)
+    expect(fly.Transparency == 0)
+    expect(Keeper.of(ana)!.jar == 1)
 }

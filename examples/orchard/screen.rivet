@@ -3,6 +3,7 @@ use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
 use orchard.{Tree, Stall}
 use grower.{Grower}
 use rivet.note.{note}
+use rivet.hits.{players_near}
 use picking.{pick, sell}
 use trading.{offer, accept, decline, offered}
 
@@ -34,24 +35,8 @@ client fn asking(fruit: Fruit) -> int {
 -- The other player standing nearest, if any.
 client fn nearest(me: Player) -> Player? {
     let mine = me.Character?.HumanoidRootPart ?? return nil
-    var best: Player? = nil
-    var best_distance = 60.0
-
-    for other in Players.GetPlayers() {
-        if other == me {
-            continue
-        }
-
-        let root = other.Character?.HumanoidRootPart ?? continue
-        let distance = (root.Position - mine.Position).Magnitude
-
-        if distance < best_distance {
-            best = other
-            best_distance = distance
-        }
-    }
-
-    best
+    let near = players_near(mine.Position, 60, except: [me])
+    if near.len() > 0 { near[1] } else { nil }
 }
 
 client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
