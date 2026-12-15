@@ -61,6 +61,13 @@ local function gap(what: string): never
 	}), 0)
 end
 
+-- A gap a Luau execution task has too: it runs no physics (`RunState` is
+-- `Stopped`), so `rivet test --roblox` doesn't run the test there either.
+-- `doing` is what physics would do, as "fire `Part.Touched`".
+local function needs_physics(doing: string): never
+	gap(`needs physics to {doing}`)
+end
+
 -- An error Roblox gives, at the line of the test's task that caused it.
 local function fail(message: string): never
 	local level = 2
@@ -1163,11 +1170,31 @@ local ends = { Sound = true }
 local driven = {
 	Destroying = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true,
 	DescendantRemoving = true, AncestryChanged = true, Changed = true, AttributeChanged = true,
-	Heartbeat = true, Stepped = true, PreSimulation = true, PostSimulation = true, Error = true,
+	Heartbeat = true, Error = true,
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
 	PlayerAdded = true, PlayerRemoving = true, Stopped = true,
+}
+-- Events only Roblox's physics fires, by class: neither this server nor a
+-- Luau execution task, whose `RunState` is `Stopped`, ever does. On a task
+-- (Roblox 0.751, 2026-12-15, research/bench/studio-skips.luau): parts moved
+-- into each other touch nothing, a Humanoid set to 0 health or damaged past
+-- it neither dies nor changes state, `MoveTo` moves nothing, an Explosion
+-- hits nothing, a track neither loops nor ends, and only `Heartbeat` of
+-- RunService's frame events fires. A Humanoid's `HealthChanged` and a
+-- track's `Stopped` do fire there.
+local physics_events = {
+	BasePart = { Touched = true, TouchEnded = true },
+	Humanoid = {
+		Died = true, StateChanged = true, Running = true, Jumping = true, FreeFalling = true,
+		Climbing = true, GettingUp = true, FallingDown = true, Ragdoll = true, Seated = true,
+		PlatformStanding = true, Swimming = true, Strafing = true, MoveToFinished = true,
+		Touched = true,
+	},
+	Explosion = { Hit = true },
+	RunService = { Stepped = true, PreSimulation = true, PostSimulation = true },
+	AnimationTrack = { Ended = true, DidLoop = true, KeyframeReached = true },
 }
 
 ---------------------------------------------------------------------------
@@ -1331,7 +1358,7 @@ local function where_part(i, r, prop: string)
 		local p = i
 		while p ~= nil and p ~= game do
 			if rec[p].class.name == "Workspace" then
-				gap(`can't say where a loose part is (\`{r.class.name}.{prop}\`): Roblox's physics moves it`)
+				needs_physics(`move a loose part (\`{r.class.name}.{prop}\`)`)
 			end
 			p = rec[p].parent
 		end
@@ -1483,6 +1510,12 @@ instance_meta.__index = function(i, key)
 		end
 		return m
 	elseif kind == "e" then
+		for _, n in c.chain do
+			local own = physics_events[n]
+			if own and own[key] then
+				needs_physics(`fire \`{c.name}.{key}\``)
+			end
+		end
 		if not driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
