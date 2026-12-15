@@ -443,3 +443,24 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Traitor!'s shape that overflowed the stack: a type alias read through a
+/// call that gives it. The alias is `any` there, and the game converts.
+#[test]
+fn a_type_alias_that_reads_itself_converts() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-alias-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Alias", "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Point.luau"),
+        "local Point = {}\ntype Point = typeof(Point.new(0))\nfunction Point.new(x: number): Point\n\treturn { x = x }\nend\nfunction Point.copy(p: Point): Point\n\treturn Point.new(p.x)\nend\nreturn Point\n",
+    )
+    .unwrap();
+    rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

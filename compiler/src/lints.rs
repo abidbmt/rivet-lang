@@ -88,6 +88,9 @@ pub enum Lint {
     TaskCall,
     /// `spawn { loop { await task.wait(n) ... } }`, which `every(n)` says.
     RepeatByHand,
+    /// `on round.ended { glow.Destroy() }` for an Instance made in the
+    /// same block, which `let glow = Highlight(...) until round` says.
+    DestroyedByHand,
     /// `table.insert(list, x)` and the rest of Luau's `table` functions a
     /// list or map has as methods: `list.push(x)`.
     TableCall,
@@ -173,6 +176,7 @@ impl Lint {
             Lint::LerpByHand => "lerp_by_hand",
             Lint::TaskCall => "task_call",
             Lint::RepeatByHand => "repeat_by_hand",
+            Lint::DestroyedByHand => "destroyed_by_hand",
             Lint::TableCall => "table_call",
             Lint::WaitForChild => "wait_for_child",
             Lint::TagByHand => "tag_by_hand",
@@ -406,6 +410,7 @@ impl<'a> Linter<'a> {
             self.half_swap(w[0], w[1]);
         }
         self.tree_by_hand(stmts);
+        self.destroyed_by_hand(stmts);
         for &s in stmts {
             self.stmt(s);
         }
@@ -583,9 +588,15 @@ impl<'a> Linter<'a> {
     fn decl(&mut self, decl: &DeclKind) {
         match decl {
             DeclKind::Let {
-                value, children, ..
+                value,
+                children,
+                until,
+                ..
             } => {
                 self.expr(*value);
+                if let Some(u) = until {
+                    self.expr(u.owner);
+                }
                 if let Some(b) = children {
                     self.block(b);
                 }

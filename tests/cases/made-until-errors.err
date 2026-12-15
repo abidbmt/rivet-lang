@@ -1,0 +1,18 @@
+made-until-errors.rivet:3:15: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, or an asset struct's `animate`
+  3 |     let n = 5 until round
+    |               ^^^^^
+   help: `let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
+made-until-errors.rivet:8:44: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, or an asset struct's `animate`
+  8 |     let twin = part.FindFirstChild("Twin") until round
+    |                                            ^^^^^
+   help: `let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
+made-until-errors.rivet:13:35: error[lifetime]: `until` after a value goes with an Instance made there, named whole: `let glow = Highlight(...) until round`
+  13 |     let (a, b) = (Part(), Part()) until round
+     |                                   ^^^^^
+made-until-errors.rivet:19:17: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, or an asset struct's `animate`
+  19 |     print("hi") until round
+     |                 ^^^^^
+    help: `let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
+made-until-errors.rivet:20:32: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is int
+  20 |     Part(Anchored: true) until 5
+     |                                ^

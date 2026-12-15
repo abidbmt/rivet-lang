@@ -85,7 +85,7 @@ cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its a
 ```
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
-- **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff. After a merge they are written again, not merged: `tools/catch-up.py` does it.
+- **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff. After a merge they are written again, not merged: `tools/catch-up.py` does it, and the lander as it lands.
 - **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
