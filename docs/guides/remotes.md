@@ -108,17 +108,20 @@ enum Opening {
     Wait(seconds: int)
 }
 
-var opened_at: [Player: number] = [:]
+player struct Chest {
+    opened_at: number = -60
+}
 
 @limit(per_second: 2)
 server remote fn open_chest(player: Player) -> Opening {
-    let last = opened_at[player] ?? 0
+    let chest = Chest.of(player) ?? return .Wait(60)
+    let last = chest.opened_at
 
     if os.clock() - last < 60 {
         return .Wait(math.ceil(60 - (os.clock() - last)))
     }
 
-    opened_at[player] = os.clock()
+    chest.opened_at = os.clock()
     Opening.Rewarded(coins: 25)
 }
 
