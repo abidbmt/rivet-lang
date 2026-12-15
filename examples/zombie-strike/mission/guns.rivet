@@ -1,0 +1,488 @@
+use items.{Gun, GunStats, GunType}
+use profile.{Profile}
+use zombies.{Zombie, ZombieBody, walker_of, hurt_zombie, damage_number}
+use powerups.{powerup}
+use rivet.hits.{ray}
+
+-- A gun as a player holds it: its handle, with the point its shots leave from.
+type GunModel = Model {
+    Handle: BasePart {
+        Muzzle: Attachment
+        Grip: Attachment
+    }
+}
+
+-- What each player's gun holds now, on the server.
+pub player struct Arms {
+    ammo: int = 0
+    magazine: int = 0
+    reloading: bool = false
+    reloads: int = 0          -- counts reloads, so a shot can cancel one under way
+    hand: Held? = nil         -- the gun they hold while alive
+    dealt: [Dealt] = []       -- the damage they dealt this frame, by zombie
+}
+
+-- The gun a player holds, with its numbers, while they are alive.
+struct Held {
+    gun: Gun
+    stats: GunStats
+    model: GunModel
+}
+
+let HEAD_DAMAGE = 1.2
+let MIN_FALLOFF = 0.3
+let RAGE = 2
+let BULLETSTORM = 1.25
+let NEAR_ENOUGH = 15
+
+-- The gun a player holds, put in their right hand as they spawn.
+on Players.spawned |player, character, life| {
+    let profile = Profile.of(player) ?? return
+    let arms = Arms.of(player) ?? return
+    let gun = profile.held()
+    let stats = gun.stats()
+    let items = ReplicatedStorage.FindFirstChild("Items")
+    let model = items?.FindFirstChild("{gun.kind}{gun.model}")?.Clone() as? GunModel ?? return
+    model.Name = "Gun"
+
+    for thing in model.GetDescendants() {
+        if let part = thing as? BasePart {
+            if part != model.Handle {
+                Weld(Part0: model.Handle, Part1: part, C0: model.Handle.CFrame.ToObjectSpace(part.CFrame), Parent: part)
+            }
+
+            part.Massless = true
+            part.Anchored = false
+            part.CanCollide = false
+        }
+    }
+
+    -- The gun is held in the right hand, or the right arm of a blocky body.
+    if let hand = (character.FindFirstChild("RightHand") ?? character.FindFirstChild("Right Arm")) as? BasePart {
+        Motor6D(
+            Name: "GripMotor",
+            Part0: hand,
+            Part1: model.Handle,
+            C0: CFrame.Angles(-math.pi / 2, 0, 0),
+            C1: model.Handle.Grip.CFrame,
+            Parent: model.Handle,
+        )
+    }
+
+    model.Parent = character
+    arms.hand = Held(gun: gun, stats: stats, model: model)
+    arms.ammo = stats.magazine
+    arms.magazine = stats.magazine
+    arms.reloading = false
+
+    on life.ended {
+        arms.hand = nil
+    }
+}
+
+-- A shot's damage at a part, from a point: more to the head, less far away, never under 30%.
+pub fn damage_at(stats: GunStats, part: BasePart, from: Vector3) -> int {
+    var damage = stats.damage
+
+    if part.Name == "Head" {
+        damage *= HEAD_DAMAGE
+    }
+
+    let distance = (from - part.Position).Magnitude
+    let falloff = math.clamp(1 - (distance / stats.range) ^ 3, 0, 1)
+    math.ceil(math.max(damage * falloff, damage * MIN_FALLOFF))
+}
+
+-- The zombie a part belongs to, however deep.
+fn zombie_of(part: BasePart) -> ZombieBody? {
+    var at: Instance? = part
+
+    while let thing = at {
+        if let zombie = thing as? Zombie {
+            return zombie as? ZombieBody
+        }
+
+        at = thing.Parent
+    }
+
+    nil
+}
+
+-- A player fires: the client says where from, where at, and which parts each pellet hit. The
+-- server checks they are near where they say, have a bullet, and hit no more than the gun
+-- fires, then hurts what was in range.
+@limit(per_second: 30, hits: 12)
+pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
+    let arms = Arms.of(player) ?? return
+    let hand = arms.hand ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    if (root.Position - from).Magnitude >= NEAR_ENOUGH or hits.len() > hand.stats.shot_size or arms.ammo <= 0 {
+        return
+    }
+
+    if not powerup.storming() and hand.gun.kind != .Crystal {
+        arms.ammo -= 1
+    }
+
+    arms.reloads += 1
+    shot_seen.all(player)
+
+    for part in hits {
+        let body = zombie_of(part) ?? continue
+        let walker = walker_of(body) ?? continue
+
+        if body.Humanoid.Health <= 0 or (part.Position - from).Magnitude > hand.stats.range {
+            continue
+        }
+
+        var damage: number = damage_at(hand.stats, part, from)
+        let crit = math.random() <= hand.stats.crit_chance
+
+        if crit {
+            damage *= hand.stats.crit_damage
+        }
+
+        damage *= match powerup {
+            Rage(_) => RAGE
+            Bulletstorm(_) => BULLETSTORM
+            _ => 1
+        }
+
+        hurt_zombie(walker, damage, player)
+        show_damage(player, body, damage, crit)
+
+        if let profile = Profile.of(player) {
+            profile.damage_dealt += damage
+
+            if body.Humanoid.Health <= 0 {
+                profile.zombies_killed += 1
+
+                if part.Name == "Head" {
+                    body.Head.Transparency = 1
+                }
+            }
+        }
+    }
+}
+
+-- A player reloads: after the gun's reload time their magazine is full, unless they fired
+-- first.
+@limit(per_second: 4)
+server remote fn reload(player: Player) {
+    let arms = Arms.of(player) ?? return
+    let hand = arms.hand ?? return
+
+    if arms.reloading or arms.ammo >= arms.magazine {
+        return
+    }
+
+    arms.reloading = true
+    arms.reloads += 1
+    let mine = arms.reloads
+    await task.wait(hand.stats.reload_time)
+
+    if arms.reloads == mine and arms.hand != nil {
+        arms.ammo = arms.magazine
+    }
+
+    arms.reloading = false
+}
+
+-- The damage each player dealt each zombie this frame, sent once the frame is done: a shotgun's
+-- pellets would each be a remote call.
+struct Dealt {
+    body: Model
+    damage: number
+    crit: bool
+}
+
+fn show_damage(player: Player, body: Model, damage: number, crit: bool) {
+    let arms = Arms.of(player) ?? return
+
+    if let same = arms.dealt.find(|d| d.body == body) {
+        same.damage += damage
+        same.crit = same.crit or crit
+    } else {
+        arms.dealt.push(Dealt(body: body, damage: damage, crit: crit))
+    }
+}
+
+on RunService.Heartbeat {
+    for player in Players.playing {
+        let arms = Arms.of(player) ?? continue
+
+        for d in arms.dealt {
+            damage_number(player, d.body, d.damage, d.crit)
+
+            for other in Players.playing {
+                if other != player {
+                    damage_number(other, d.body, d.damage, false)
+                }
+            }
+        }
+
+        arms.dealt.clear()
+    }
+}
+
+-- On each client: the gun in hand, its shots and the numbers over what they hit.
+
+client input struct Shooting {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Shoot")
+    fire: bool
+
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+    aim: bool
+}
+
+pub client var ammo = 0
+pub client var magazine = 0
+pub client var reloading = false
+pub client var aiming = false
+client var cooling = false
+pub client var recoil = Vector3(0, 0, 0)
+
+-- STAND-IN: the gun a client holds is the one the server put in its hand, read from its
+-- profile, as the original reads it from the gun's values.
+client fn stats_now() -> GunStats? {
+    Profile.mine.held().stats()
+}
+
+-- A character with a gun in hand.
+type Armed = Model {
+    Gun: GunModel
+}
+
+client fn my_gun() -> GunModel? {
+    let body = Players.LocalPlayer?.Character ?? return nil
+    body.FindFirstChild("Gun") as? GunModel
+}
+
+client fn can_shoot() -> bool {
+    let body = Players.LocalPlayer?.Character ?? return false
+    not cooling and ammo > 0 and Arms.mine.ammo > 0 and body.Humanoid.Health > 0 and my_gun() != nil
+}
+
+-- Each shot: a ray for each pellet from the muzzle toward where the camera looks, helped onto
+-- the nearest zombie in a box ahead when it misses.
+client fn fire_once(stats: GunStats) {
+    let gun = my_gun() ?? return
+    let me = Players.LocalPlayer ?? return
+    let body = me.Character ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let from = gun.Handle.Muzzle.WorldPosition
+    let target = ray(camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 1000, except: [body])
+    let aim_at = target?.at ?? camera.CFrame.Position + camera.CFrame.LookVector * 1000
+    let toward = CFrame.lookAt(from, aim_at)
+    let hits: [BasePart] = []
+    let ends: [Vector3] = []
+
+    if not powerup.storming() and Profile.mine.held().kind != .Crystal {
+        ammo = math.max(0, ammo - 1)
+    }
+
+    for direction in spray(toward, stats) {
+        let hit = ray(from, from + direction * stats.range, except: [body])
+        ends.push(hit?.at ?? from + direction * stats.range)
+
+        if let part = hit?.part {
+            if let zombie = zombie_of(part) {
+                if zombie.Humanoid.Health > 0 {
+                    hits.push(part)
+                    continue
+                }
+            }
+        }
+
+        if let helped = aim_assist(toward, stats.range) {
+            hits.push(helped)
+        }
+    }
+
+    tracers(from, ends)
+    shoot(from, hits)
+    let kick = math.floor(stats.recoil)
+    recoil += Vector3(math.random(-kick, kick) / 4, 0, math.random(kick // 2, kick))
+}
+
+-- Each pellet's way, spread around where the gun points.
+client fn spray(toward: CFrame, stats: GunStats) -> [Vector3] {
+    let spread = math.floor(stats.spread * 10)
+    let ways: [Vector3] = []
+
+    for _ in 1..stats.shot_size {
+        let turned = toward * CFrame.Angles(math.rad(math.random(-spread, spread) / 50), math.rad(math.random(-spread, spread) / 50), 0)
+        ways.push(turned.LookVector)
+    }
+
+    ways
+}
+
+-- The nearest living zombie in a box ahead, that the gun can see: its head when it stands
+-- above the box's middle on screen, else its root.
+client fn aim_assist(toward: CFrame, range: number) -> BasePart? {
+    let folder = workspace.FindFirstChild("Zombies") ?? return nil
+    let camera = workspace.CurrentCamera ?? return nil
+    let middle = toward + toward.LookVector * range / 2
+    let params = OverlapParams.new()
+    params.FilterType = .Include
+    params.FilterDescendantsInstances = [folder]
+    var best: ZombieBody? = nil
+    var best_distance = math.huge
+
+    for part in workspace.GetPartBoundsInBox(middle, Vector3(3, 5, range), params) {
+        let zombie = zombie_of(part) ?? continue
+
+        if zombie.Humanoid.Health <= 0 {
+            continue
+        }
+
+        let distance = (zombie.HumanoidRootPart.Position - toward.Position).Magnitude
+
+        let seen = ray(toward.Position, zombie.HumanoidRootPart.Position, except: [folder])
+
+        if distance < best_distance and (seen == nil or (seen?.part.IsDescendantOf(zombie) ?? false)) {
+            best = zombie
+            best_distance = distance
+        }
+    }
+
+    let zombie = best ?? return nil
+
+    if screen_y(camera, zombie.HumanoidRootPart.Position) / screen_y(camera, middle.Position) >= 1.1 {
+        zombie.Head
+    } else {
+        zombie.HumanoidRootPart
+    }
+}
+
+-- How far down the screen a point is, in pixels.
+client fn screen_y(camera: Camera, at: Vector3) -> number {
+    let seen = camera.CFrame.Inverse() * at
+    let half = camera.ViewportSize.Y / 2
+    half - half * (seen.Y / -seen.Z) / math.tan(math.rad(camera.FieldOfView / 2))
+}
+
+client fn start_reload() {
+    let stats = stats_now() ?? return
+
+    if reloading or ammo >= stats.magazine or my_gun() == nil {
+        return
+    }
+
+    reloading = true
+    reload()
+
+    spawn {
+        let started = os.clock()
+
+        while os.clock() - started < stats.reload_time {
+            if my_gun() == nil {
+                reloading = false
+                return
+            }
+
+            await task.wait()
+        }
+
+        ammo = stats.magazine
+        reloading = false
+    }
+}
+
+-- Holding fire fires at the gun's rate until the magazine is empty, then reloads.
+client fn hold_fire() {
+    let stats = stats_now() ?? return
+
+    spawn {
+        while Shooting.fire.GetState() and can_shoot() {
+            cooling = true
+            fire_once(stats)
+            await task.wait(1 / stats.fire_rate)
+            cooling = false
+        }
+
+        if ammo == 0 {
+            start_reload()
+        }
+    }
+}
+
+-- A beam along each pellet's way, fading in a fifth of a second.
+client fn tracers(from: Vector3, ends: [Vector3]) {
+    let effects = workspace.FindFirstChild("Effects") ?? workspace
+
+    for to in ends {
+        let start = Attachment(WorldPosition: from, Parent: workspace.Terrain)
+        let finish = Attachment(WorldPosition: to, Parent: workspace.Terrain)
+
+        let beam = Beam(
+            Attachment0: start,
+            Attachment1: finish,
+            Width0: 0.1,
+            Width1: 0.1,
+            FaceCamera: true,
+            Color: ColorSequence.new(Color3.fromRGB(255, 230, 150)),
+            LightEmission: 1,
+            Parent: effects,
+        )
+
+        let fade = TweenInfo.new(0.2)
+        TweenService.Create(beam, fade, ["Width0": 0, "Width1": 0])?.Play()
+
+        after(0.2) {
+            beam.Destroy()
+            start.Destroy()
+            finish.Destroy()
+        }
+    }
+}
+
+-- Another player's shot: a flash at their muzzle.
+client remote fn shot_seen(shooter: Player) {
+    if shooter == Players.LocalPlayer {
+        return
+    }
+
+    let gun = shooter.Character?.FindFirstChild("Gun") as? GunModel ?? return
+    let flash = PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 6, Range: 8, Parent: gun.Handle)
+
+    after(0.05) {
+        flash.Destroy()
+    }
+}
+
+client {
+    on Shooting.fire.Pressed {
+        if not reloading {
+            hold_fire()
+        }
+    }
+
+    on Shooting.reload.Pressed {
+        start_reload()
+    }
+
+    on Shooting.aim.Pressed {
+        aiming = true
+    }
+
+    on Shooting.aim.Released {
+        aiming = false
+    }
+
+    let me = Players.LocalPlayer!
+
+    on me.CharacterAdded |body| {
+        await body as? Armed ?? return
+        let stats = stats_now() ?? return
+        magazine = stats.magazine
+        ammo = stats.magazine
+        reloading = false
+        cooling = false
+    }
+}
