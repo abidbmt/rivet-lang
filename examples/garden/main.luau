@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1415 77 1426 0 1428 28 1429 29 1430 30 1431 29 1432 31 1433 29 1434 32 1435 29 1436 28 1438 37 1439 38 1440 39 1441 38 1442 40 1443 38 1444 41 1445 38 1446 37 1448 45 1449 46 1450 47 1451 46 1452 48 1453 46 1454 49 1455 46 1456 45 1458 53 1459 54 1460 55 1461 54 1462 56 1463 54 1464 57 1465 54 1466 53 1468 61 1469 62 1470 63 1471 62 1472 64 1473 62 1474 65 1475 62 1476 61 1478 77 1488 83 1501 90 1503 91 1504 92 1505 93 1506 94 1507 95 1508 96 1509 97 1510 90 1512 100 1514 101 1515 102 1516 103 1517 104 1518 100 1520 107 1521 108 1522 109 1523 108 1525 119 1526 120 1528 122 1529 123 1530 122 1532 128 1533 129 1539 130 1540 131 1541 132 1542 133 1543 134 1546 137 1547 138 1549 139 1554 140 1555 141 1556 142 1557 143 1558 144 1559 147 1560 148 1563 152 1564 154 1570 155 1576 156 1578 158 1579 159 1580 160 1583 163 1590 165 1591 166 1593 168 1594 169 1595 170 1598 173 1599 174 1600 175 1604 179 1605 180 1607 182 1608 183 1609 184 1612 187 1614 188 1615 189 1617 190 1620 153 1636 193 1637 194 1640 196 1641 197 1642 198 1645 201 1664 202 1670 203 1671 204 1672 205 1674 206 1678 209 1679 210 1686 214 1704 215 1710 216 1714 214 1717 219 1718 221 1724 222 1726 224 1729 225 1730 226 1733 229 1735 230 1741 220 1753 233 1754 235 1760 236 1766 237 1769 238 1772 234 1784 242 1785 243 1786 244 1788 246 1789 247 1795 248 1801 250 1802 251 1808 258 1809 259 1810 260 1811 261 1814 264 1816 265 1833 266 1834 268 1835 269 1836 270 1837 271 1839 272 1844 273 1845 274 1846 275 1847 278 1848 279 1850 281 1851 282 1854 285 1857 286 1861 290 1862 291 1868 292 1869 293 1870 294 1873 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1514 77 1525 0 1611 119 1615 0 1618 28 1619 29 1620 30 1621 29 1622 31 1623 29 1624 32 1625 29 1626 28 1628 37 1629 38 1630 39 1631 38 1632 40 1633 38 1634 41 1635 38 1636 37 1638 45 1639 46 1640 47 1641 46 1642 48 1643 46 1644 49 1645 46 1646 45 1648 53 1649 54 1650 55 1651 54 1652 56 1653 54 1654 57 1655 54 1656 53 1658 61 1659 62 1660 63 1661 62 1662 64 1663 62 1664 65 1665 62 1666 61 1668 77 1678 83 1691 90 1693 91 1694 92 1695 93 1696 94 1697 95 1698 96 1699 97 1700 90 1702 100 1704 101 1705 102 1706 103 1707 104 1708 100 1710 107 1711 108 1712 109 1713 108 1715 123 1717 125 1718 126 1719 125 1721 131 1722 132 1728 133 1729 134 1730 135 1731 136 1732 137 1735 140 1736 141 1738 142 1743 143 1744 144 1745 145 1746 146 1747 147 1748 150 1749 151 1752 155 1753 157 1759 158 1772 159 1774 161 1775 162 1776 163 1779 166 1786 168 1787 169 1789 171 1790 172 1791 173 1794 176 1795 177 1796 178 1800 182 1801 183 1803 185 1804 186 1805 187 1808 190 1810 191 1811 192 1813 193 1816 156 1832 196 1833 197 1836 199 1837 200 1838 201 1841 204 1860 205 1866 206 1867 207 1868 208 1870 209 1874 212 1875 213 1882 217 1900 218 1906 219 1910 217 1913 222 1914 224 1920 225 1922 227 1925 228 1926 229 1929 232 1931 233 1937 223 1949 236 1950 238 1956 239 1969 240 1972 241 1975 237 1987 245 1988 246 1989 247 1991 249 1992 250 1998 251 2011 253 2012 254 2018 261 2019 262 2025 264 2026 265 2027 266 2030 269 2032 270 2049 271 2050 273 2051 274 2052 275 2053 276 2055 277 2060 278 2061 279 2062 280 2063 283 2064 284 2065 285 2067 287 2068 288 2069 289 2072 292 2073 293 2076 296 2079 297 2083 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -269,6 +269,105 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1423,6 +1522,97 @@ end, {
 	{"color", "Color3", nil},
 }, rivet_dirty)
 
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Gardener = rivet_per_player(function()
+	return {plot = nil}
+end, { "plot" })
+
+rivet_per_player_start()
 local harvest
 
 local function seed_name(seed: number)
@@ -1522,7 +1712,6 @@ local function slot_center(slot: number)
 	return Vector3.new(math.cos(angle) * 70, 0, math.sin(angle) * 70)
 end
 
-local plots: {any} = {}
 local free: {any} = {1, 2, 3, 4, 5, 6}
 
 local function ripeness(plant: {any})
@@ -1567,7 +1756,14 @@ end
 		return
 	end
 
-	local plot: {any} = plots[player]
+	local plot: {any}
+	local it: {any}? = Gardener.of[player]
+
+	if it ~= nil then
+		plot = it.plot
+	else
+		plot = nil
+	end
 
 	if plot == nil then
 		return
@@ -1757,7 +1953,14 @@ local function paint(player)
 		return
 	end
 
-	local plot: {any} = plots[player]
+	local plot: {any}
+	local it_: {any}? = Gardener.of[player]
+
+	if it_ ~= nil then
+		plot = it_.plot
+	else
+		plot = nil
+	end
 
 	if plot == nil then
 		return
@@ -1781,7 +1984,7 @@ end, true, nil, 4))
 
 rivet_said[4] = {"paint", false}
 
-task.spawn(rivet_thread("`spawn` at main.rivet:228", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:231", @native function()
 	while true do
 		task.wait(1)
 
@@ -1792,7 +1995,14 @@ task.spawn(rivet_thread("`spawn` at main.rivet:228", @native function()
 				continue
 			end
 
-			local plot: {any} = plots[player]
+			local plot: {any}
+			local it__: {any}? = Gardener.of[player]
+
+			if it__ ~= nil then
+				plot = it__.plot
+			else
+				plot = nil
+			end
 
 			if plot == nil then
 				continue
@@ -1805,7 +2015,13 @@ task.spawn(rivet_thread("`spawn` at main.rivet:228", @native function()
 	end
 end))
 
-Garden.loaded:Connect(rivet_thread("`on` at main.rivet:244", @native function(player, garden: {any})
+Garden.loaded:Connect(rivet_thread("`on` at main.rivet:247", @native function(player, garden: {any})
+	local gardener: {any} = Gardener.of[player]
+
+	if gardener == nil then
+		return
+	end
+
 	if #free == 0 then
 		remote_tell:FireClient(player, "Every plot is taken: your garden waits for you")
 		return
@@ -1845,7 +2061,13 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:244", @native function(pl
 	ground.Anchored = true
 	ground.Parent = workspace
 	local plot: {any} = {slot = slot, center = center, ground = ground, shown = {}}
-	plots[player] = plot
+	gardener.plot = plot
+	local here = rivet_life(player)
+
+	here:Connect(rivet_thread("`on` at main.rivet:273", function()
+		ground:Destroy()
+		table.insert(free, slot)
+	end, true))
 
 	for _, plant: {any} in garden.plants do
 		show_plant(plot, plant)
@@ -1856,18 +2078,6 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:244", @native function(pl
 	if character ~= nil then
 		character:PivotTo(CFrame.new(center + Vector3.new(0, 4, 21)))
 	end
-end, true))
-
-Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:276", function(player)
-	local plot: {any} = plots[player]
-
-	if plot == nil then
-		return
-	end
-
-	plot.ground:Destroy()
-	plots[player] = nil
-	table.insert(free, plot.slot)
 end, true))
 
 rivet_saved_start({Garden})

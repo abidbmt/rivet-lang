@@ -1,10 +1,10 @@
 # Rivet for VS Code
 
-Rivet in your editor, from Rivet's own compiler: colours, errors as you type, completion, go to definition, find every use, rename, hover and format. The extension only starts `rivet lsp`; everything it shows comes from the compiler (compiler/src/editor/).
+Rivet in your editor, from Rivet's own compiler: colours, errors as you type, quick fixes, completion, signature help, type hints, the outline, go to definition, find every use, rename, hover and format. The same server runs in Neovim (`editors/nvim`). The extension only starts `rivet lsp`; everything it shows comes from the compiler (compiler/src/editor/).
 
 ## Install
 
-Every merge to main builds `rivet-windows.zip` and puts it on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest) (`.github/workflows/windows.yml`). Unzip it and run `rivet.exe setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. The `.vsix` is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet.exe`. Then open a game's folder, such as `examples/beacons`.
+Every merge to main builds `rivet-windows.zip` and puts it on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest) (`.github/workflows/windows.yml`). Unzip it and run `rivet.exe setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. After that, `rivet update` gets each newer build. The `.vsix` is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet.exe`. Then open a game's folder, such as `examples/beacons`.
 
 To use another `rivet`, set `rivet.path`. Without the setting, the extension uses the one inside it, then `rivet` on the PATH.
 
@@ -15,6 +15,10 @@ To use another `rivet`, set `rivet.path`. Without the setting, the extension use
 - **Completion**: after `.`, the fields, cases, properties and methods of that value; elsewhere, the names in scope there, then Rivet's and Roblox's.
 - **Go to definition** and **find all references**, across files.
 - **Rename** across files. A saved field keeps loading old saves: renaming `coins` to `gold` adds `@was(coins)`. A saved struct, a tag struct and a case a save holds are not renamed, since their names are in players' saves or in the place.
+- **Quick fixes**: an error or warning whose help names one edit offers it on the light bulb, or `Ctrl+.`: a name mistyped (`lft` to `left`), a `match` missing a case (its arm added, giving `error("not written yet")` until written), a package not brought in (`use` added), a name never read (its line taken out, or `_`), a `var` never set again (`let`), a name a `use` brings in for nothing.
+- **Signature help** while a call is written: its values, the one being written marked, by its name too (`Kind(size: `). For the game's own functions it works while the line doesn't parse yet.
+- **Type hints** after a name declared without a type: `let full: int = 10 + level * 3`. None where the value names the type, as `let shop = Shop(...)`.
+- **Outline**: what each file declares, in the Outline view and the breadcrumbs, even while it doesn't parse.
 - **Hover** shows what a name is, with its type.
 - **Format** is `rivet fmt`, and runs on save.
 

@@ -1,0 +1,93 @@
+-- The game's own events: `event fn`, heard with `on`, waited for with `await`.
+event fn scored(name: string, points: int)
+event fn rang()
+
+var total = 0
+
+on scored |name, points| {
+    total += points
+    print("first: {name} +{points}, {total} in all")
+}
+
+on scored |name| {
+    print("second: {name}")
+}
+
+fn listen_once(life: Lifetime) {
+    on scored until life |name| {
+        print("once: {name}")
+        life.end()
+    }
+}
+
+listen_once(Lifetime())
+
+on rang {
+    print("rang, and a handler that begins now hears the next ring")
+
+    on rang until workspace {
+        print("late")
+    }
+}
+
+on rang {
+    await task.wait(1)
+    print("a second after the ring")
+}
+
+scored("Ana", 3)
+scored("Bo", points: 2)
+rang()
+print("the ring went on at once")
+
+spawn {
+    let (name, points) = await scored
+    print("waited for {name}, {points}")
+    await rang
+    print("waited for a ring")
+}
+
+scored("Cy", 5)
+rang()
+print(total)
+
+-- A stop in one handler ends that handler alone.
+event fn fell(height: int)
+
+on fell |height| {
+    if height > 10 {
+        error("too high: {height}")
+    }
+
+    print("fell {height}")
+}
+
+on fell |height| {
+    print("still heard: {height}")
+}
+
+fell(3)
+fell(12)
+print("the call went on")
+
+-- A call of an event changes what its handlers change, so a field read
+-- before it is read again after.
+struct Hive {
+    nectar: int = 0
+}
+
+event fn brought(amount: int)
+
+let hive = Hive()
+
+on brought |amount| {
+    hive.nectar += amount
+}
+
+fn bring() {
+    let before = hive.nectar
+    brought(5)
+    print("the hive went from {before} to {hive.nectar}")
+}
+
+bring()

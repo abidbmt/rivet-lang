@@ -1,0 +1,48 @@
+measure {
+    print("once")
+}
+
+bench(name) {
+    print("x")
+}
+
+bench("twice") {
+    measure {
+        print("a")
+    }
+
+    measure {
+        print("b")
+    }
+}
+
+test("same") {
+    expect(true)
+}
+
+bench("same") {
+    print("c")
+}
+
+bench("") {
+}
+
+bench("a measure inside an if") {
+    if true {
+        measure {
+            print("d")
+        }
+    }
+}
+
+fn inner() {
+    bench("inside") {
+        print("e")
+    }
+}
+
+bench("a break") {
+    measure {
+        break
+    }
+}

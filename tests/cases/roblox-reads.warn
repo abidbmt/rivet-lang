@@ -22,6 +22,10 @@ roblox-reads.rivet:36:9: warning: `found` is never read
   36 |     let found = await workspace.WaitForChild("Base", 5)
      |         ^^^^^
     help: keep the value on a line of its own, without the `let`
+roblox-reads.rivet:36:17: warning: `WaitForChild` waits for a child by a name nothing checks
+  36 |     let found = await workspace.WaitForChild("Base", 5)
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 roblox-reads.rivet:40:4: warning: `place` is never called
   40 | fn place() {
      |    ^^^^^
@@ -34,3 +38,7 @@ roblox-reads.rivet:48:13: warning: `found` is never read
   48 |         let found = await workspace.WaitForChild("Base", 5)
      |             ^^^^^
     help: keep the value on a line of its own, without the `let`
+roblox-reads.rivet:48:21: warning: `WaitForChild` waits for a child by a name nothing checks
+  48 |         let found = await workspace.WaitForChild("Base", 5)
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`

@@ -389,7 +389,9 @@ impl Spill {
                 TStmt::Let { local, .. } if !storage.columns.contains_key(local) => {
                     all.push((uses_local[*local as usize], usize::MAX - i, Ok(*local)))
                 }
-                TStmt::Fn { f, .. } if p.fns[*f as usize].remote == Remote::No => {
+                TStmt::Fn { f, .. }
+                    if p.fns[*f as usize].remote == Remote::No && !p.fns[*f as usize].event =>
+                {
                     all.push((uses_fn[*f as usize], usize::MAX - i, Err(*f)))
                 }
                 _ => {}
@@ -610,6 +612,8 @@ fn write_with(
         "rivet_owned",
         "rivet_life",
         "rivet_life_end",
+        "rivet_now",
+        "rivet_clock",
         "rivet_lives",
         "rivet_tie",
         "rivet_tied",
@@ -781,6 +785,7 @@ fn write_with(
         storage,
         cols,
         followed: HashSet::new(),
+        clock_follows: false,
         waiting: crate::waits::waiting_fns(program),
         row_each: None,
         row: None,
@@ -843,9 +848,15 @@ fn write_with(
     }
     if testing {
         w.lines(crate::runtime::EXPECT);
+        if !program.benches.is_empty() {
+            w.lines(crate::runtime::BENCH);
+        }
         w.lines(crate::runtime::TESTS);
     } else if w.play {
         w.lines(crate::runtime::EXPECT);
+        if !program.benches.is_empty() {
+            w.lines(crate::runtime::BENCH_ONCE);
+        }
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -910,7 +921,11 @@ fn write_with(
     if threads {
         own_line = Some(w.text.lines().count() + 3);
         w.heard_row = w.heard_row();
-        w.lines(&crate::runtime::threads(defer, w.heard_row));
+        let events = body
+            .stmts
+            .iter()
+            .any(|s| matches!(s, TStmt::Fn { f, .. } if program.fns[*f as usize].event));
+        w.lines(&crate::runtime::threads(defer, w.heard_row, events));
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
@@ -939,6 +954,7 @@ fn write_with(
     for (b, text) in [
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
+        (Builtin::Quote, crate::runtime::QUOTE),
     ] {
         if used
             .iter()
@@ -1046,6 +1062,9 @@ fn write_with(
         }
     }
     w.followed = followed.clone();
+    w.clock_follows = followed
+        .iter()
+        .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     w.patch_rows = patch_rows;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
@@ -1082,6 +1101,11 @@ fn write_with(
         });
     if until {
         w.lines(&crate::runtime::until(defer && threads));
+    }
+    // `Moment.now()` reads the frame's moment while what follows the clock
+    // is worked out, and Roblox's server time at any other time.
+    if w.clock_follows {
+        w.line("local rivet_clock: number? = nil");
     }
     if used
         .iter()
@@ -1130,6 +1154,7 @@ fn write_with(
                     }
                     ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
                     ShowKey::Prop(service, prop) => format!("{service}.{prop}"),
+                    ShowKey::Clock => "the clock".into(),
                     ShowKey::Input(s, f) => {
                         let def = &program.structs[*s as usize];
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
@@ -1167,6 +1192,13 @@ fn write_with(
                     i + 1
                 )),
                 ShowKey::Input(s, a) => w.input_watches.push((*s, *a, i + 1)),
+                // The clock moves every frame: on a client before it is
+                // drawn, on the server after its physics.
+                ShowKey::Clock => w.line(&format!(
+                    "game:GetService(\"RunService\").{}:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
+                    if side == Side::Client { "PreRender" } else { "Heartbeat" },
+                    i + 1
+                )),
                 _ => {}
             }
         }
@@ -1383,11 +1415,31 @@ fn write_with(
     // which Luau can inline and calls faster. The rest are named first, so the
     // file's functions can call each other in any order.
     w.early = named_early(program, &body);
+    // The game's own events, made before any line can call one or listen.
+    let events: Vec<FnId> = body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Fn { f, .. } if program.fns[*f as usize].event => Some(*f),
+            _ => None,
+        })
+        .collect();
+    if !events.is_empty() {
+        w.lines(crate::runtime::EVENTS);
+    }
+    for &f in &events {
+        let name = w.fn_names[f as usize].clone();
+        w.line(&format!("local {name} = rivet_event()"));
+    }
     let top_fns: Vec<String> = body
         .stmts
         .iter()
         .filter_map(|s| match s {
-            TStmt::Fn { f, .. } if w.early.contains(f) && !spill.fns.contains(f) => {
+            TStmt::Fn { f, .. }
+                if w.early.contains(f)
+                    && !spill.fns.contains(f)
+                    && !program.fns[*f as usize].event =>
+            {
                 Some(w.fn_names[*f as usize].clone())
             }
             _ => None,
@@ -1401,23 +1453,30 @@ fn write_with(
     if testing {
         // Run the test the first value names, or with none, list them.
         // In the order they are written, file by file.
-        let tests: Vec<(&str, String)> = body
+        let tests: Vec<(&str, String, bool)> = body
             .stmts
             .iter()
             .filter_map(|s| match s {
-                TStmt::Fn { f, .. } => program.fns[*f as usize]
-                    .test
-                    .as_deref()
-                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                TStmt::Fn { f, .. } => program.fns[*f as usize].test.as_deref().map(|n| {
+                    (
+                        n,
+                        w.fn_names[*f as usize].clone(),
+                        program.benches.contains(f),
+                    )
+                }),
                 _ => None,
             })
             .collect();
         w.line("local rivet_tests = {");
         w.indent += 1;
-        for (name, f) in tests {
+        for (name, f, bench) in tests {
             let mut n = String::new();
             string(&mut n, name);
-            w.line(&format!("{{{n}, {f}}},"));
+            if bench {
+                w.line(&format!("{{{n}, {f}, true}},"));
+            } else {
+                w.line(&format!("{{{n}, {f}}},"));
+            }
         }
         w.indent -= 1;
         w.line("}");
@@ -1800,6 +1859,26 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
 /// Whether a block runs a loop, in its own lines: not in a function value,
 /// handler, timer or `spawn` block inside it, which are functions of their
 /// own in the Luau.
+/// Whether a block holds a `defer` in its own lines or blocks inside them,
+/// not in a handler, timer or `spawn` block of its own.
+fn has_defer(p: &Program, b: &Block) -> bool {
+    b.stmts.iter().any(|s| match s {
+        TStmt::Defer { .. } => true,
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            has_defer(p, body)
+        }
+        _ => {
+            let mut found = false;
+            for e in crate::effects::stmt_roots(s) {
+                for inner in p.inner_blocks(e) {
+                    found |= has_defer(p, inner);
+                }
+            }
+            found
+        }
+    })
+}
+
 /// `e` without the `await` marks around it.
 fn unawaited(p: &Program, mut e: TExprId) -> TExprId {
     while let TExprKind::Await(a) = p.expr(e).kind {
@@ -1813,7 +1892,10 @@ fn unawaited(p: &Program, mut e: TExprId) -> TExprId {
 fn is_call(p: &Program, e: TExprId) -> bool {
     matches!(
         p.expr(unawaited(p, e)).kind,
-        TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+        TExprKind::Call(..)
+            | TExprKind::Method(..)
+            | TExprKind::Static(..)
+            | TExprKind::EventWait(..)
     )
 }
 
@@ -2537,6 +2619,11 @@ fn uses_roblox(p: &Program) -> bool {
         "buffer",
         "vector",
     ];
+    // The game's own events run a stop's report and a handler that waits on
+    // `task`.
+    if p.fns.iter().any(|f| f.event) {
+        return true;
+    }
     p.exprs.iter().any(|e| match &e.kind {
         TExprKind::Service(_)
         | TExprKind::NewInstance(..)
@@ -2816,6 +2903,9 @@ struct Writer<'a> {
     /// The sets of what follows a change (`crate::follow`) that this side's
     /// code reads: a change to anything else runs nothing here.
     followed: HashSet<u32>,
+    /// Whether this side follows the clock, so `Moment.now()` reads the
+    /// frame's moment while that is worked out.
+    clock_follows: bool,
     /// Which functions can wait, so a thread that can't is timed.
     waiting: Vec<bool>,
     /// The next `for` written is a keyed remake's: each row made by one
@@ -3525,7 +3615,7 @@ impl Writer<'_> {
         let api = crate::roblox::api();
         match self.p.types.get(ty) {
             Ty::Int => "\"int\"".into(),
-            Ty::Number => "\"number\"".into(),
+            Ty::Number | Ty::Moment => "\"number\"".into(),
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d, _) => format!("\"{}\"", api.datatypes[*d as usize].name),
@@ -3545,7 +3635,7 @@ impl Writer<'_> {
         let api = crate::roblox::api();
         match self.p.types.get(ty) {
             Ty::Int => format!("type({v}) == \"number\" and {v} // 1 == {v} and {v} * 0 == 0"),
-            Ty::Number => format!("type({v}) == \"number\" and {v} * 0 == 0"),
+            Ty::Number | Ty::Moment => format!("type({v}) == \"number\" and {v} * 0 == 0"),
             Ty::String => format!("type({v}) == \"string\""),
             Ty::Bool => format!("type({v}) == \"boolean\""),
             Ty::Data(d, _) => {
@@ -3883,6 +3973,8 @@ impl Writer<'_> {
                     | TExprKind::PlayerReset(_)
                     | TExprKind::Retain(..)
                     | TExprKind::Sort(..)
+                    | TExprKind::ListFn(..)
+                    | TExprKind::Pop(_)
                     | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
                     | TExprKind::SetAdd(..)
@@ -4728,7 +4820,8 @@ impl Writer<'_> {
             | TExprKind::Clear(_)
             | TExprKind::PlayerReset(_)
             | TExprKind::Retain(..)
-            | TExprKind::Sort(..) => true,
+            | TExprKind::Sort(..)
+            | TExprKind::ListFn(..) => true,
             TExprKind::Closure { .. } => false,
             TExprKind::If {
                 cond,
@@ -5348,6 +5441,8 @@ impl Writer<'_> {
                 self.line("end");
                 self.unpromote(promoted);
             }
+            // Made at the top of the module (`write_side`).
+            TStmt::Fn { f, .. } if self.p.fns[*f as usize].event => {}
             TStmt::Fn { f, .. } if self.fuses.contains_key(f) => self.fused_fn(*f),
             TStmt::Fn { f, .. } if self.hears.contains_key(f) => self.heard_fn(*f),
             TStmt::Fn { f, .. } => {
@@ -5445,12 +5540,33 @@ impl Writer<'_> {
                     TExprKind::Field(o, name) if matches!(&self.p.expr(*o).kind, TExprKind::Service(svc) if svc == "RunService")
                         && matches!(name.as_str(), "Heartbeat" | "Stepped" | "RenderStepped" | "PreSimulation" | "PostSimulation" | "PreAnimation" | "PreRender"));
                 let native = self.native_head(body, frame);
-                let head = format!(
-                    "{}:Connect(rivet_thread({started}, {native}function({})",
-                    s.at(P_ATOM),
-                    params.join(", ")
-                );
-                let close = self.thread_close(body);
+                // A handler of the game's own event runs inside the call,
+                // which is timed itself, unless it can wait or holds a
+                // `defer`: then on a thread of its own.
+                let event = matches!(self.p.expr(*signal).kind,
+                    TExprKind::Fn(f) if self.p.fns[f as usize].event);
+                let inside = event && !self.can_wait(body) && !has_defer(self.p, body);
+                let head = if inside {
+                    format!(
+                        "{}:Connect({started}, {native}function({})",
+                        s.at(P_ATOM),
+                        params.join(", ")
+                    )
+                } else {
+                    format!(
+                        "{}:{}(rivet_thread({started}, {native}function({})",
+                        s.at(P_ATOM),
+                        if event { "ConnectThread" } else { "Connect" },
+                        params.join(", ")
+                    )
+                };
+                let close = if inside {
+                    "end)".to_string()
+                } else if event {
+                    "end))".to_string()
+                } else {
+                    self.thread_close(body)
+                };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
             }
@@ -6302,8 +6418,18 @@ impl Writer<'_> {
             let target = format!("{name}{}", field_access(prop));
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
                 let (shows, f) = (shows.clone(), *f);
+                // One that follows the clock runs every frame, and mostly
+                // works out what it set last: it tells Roblox only a change.
+                let clock = shows
+                    .iter()
+                    .any(|&i| matches!(self.p.shows[i as usize], ShowKey::Clock));
+                let last = clock.then(|| {
+                    let last = self.temp();
+                    self.line(&format!("local {last}"));
+                    last
+                });
                 let set = self.temp();
-                self.setter(&set, f, &target);
+                self.setter(&set, f, &target, last.as_deref());
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
@@ -6316,7 +6442,7 @@ impl Writer<'_> {
                 let item = self.names[params[0] as usize].clone();
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
-                self.setter(&set, f, &target);
+                self.setter(&set, f, &target, None);
                 self.line(&format!("{set}({item})"));
                 let row = match &self.row {
                     Some((r, _)) => r.clone(),
@@ -6372,7 +6498,9 @@ impl Writer<'_> {
     /// `local function name(...) target = <value> end`, for a property that
     /// follows what it reads: the function value `f` gives the value, and the
     /// function written sets it, so a change runs one function, not two.
-    fn setter(&mut self, name: &str, f: TExprId, target: &str) {
+    /// With `last`, a local that holds the value set last, the value is
+    /// set only when it differs.
+    fn setter(&mut self, name: &str, f: TExprId, target: &str, last: Option<&str>) {
         let x = self.p.expr(f);
         let TExprKind::Closure { params, body } = &x.kind else {
             unreachable!("a following property's value is a function value")
@@ -6398,6 +6526,16 @@ impl Writer<'_> {
             self.line(&format!("local {t}"));
             self.fn_block(body, &Tail::Assign(t.clone()));
             self.line(&format!("{target} = rivet_play.real({t})"));
+        } else if let Some(last) = last {
+            let t = self.temp();
+            self.line(&format!("local {t}"));
+            self.fn_block(body, &Tail::Assign(t.clone()));
+            self.line(&format!("if {t} ~= {last} then"));
+            self.indent += 1;
+            self.line(&format!("{last} = {t}"));
+            self.line(&format!("{target} = {t}"));
+            self.indent -= 1;
+            self.line("end");
         } else {
             self.fn_block(body, &Tail::Assign(target.to_string()));
         }
@@ -6464,6 +6602,7 @@ impl Writer<'_> {
             Ty::Bool
             | Ty::Int
             | Ty::Number
+            | Ty::Moment
             | Ty::String
             | Ty::Nil
             | Ty::Unit
@@ -6547,6 +6686,10 @@ impl Writer<'_> {
                 self.line(&format!("rivet_reset({name})"));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
+            TExprKind::Pop(l) => {
+                let v = self.value(*l);
+                self.line(&format!("table.remove({})", v.text));
+            }
             TExprKind::Sort(l, before) => {
                 let vs = self.values(&[*l, *before]);
                 self.line(&format!("rivet_sort({}, {})", vs[0].text, vs[1].text));
@@ -6795,6 +6938,7 @@ impl Writer<'_> {
             | TExprKind::ListRemove(..)
             | TExprKind::AssetOf(..)
             | TExprKind::Animate(..)
+            | TExprKind::EventWait(..)
             | TExprKind::Play(..) => match &x.kind {
                 TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
                     let values = values.clone();
@@ -6888,7 +7032,7 @@ impl Writer<'_> {
     /// helps: functions, Instances, Roblox enums, Results.
     fn luau_type(&self, ty: crate::types::TypeId) -> Option<String> {
         Some(match self.p.types.get(ty) {
-            Ty::Int | Ty::Number => "number".into(),
+            Ty::Int | Ty::Number | Ty::Moment => "number".into(),
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
             Ty::Buffer => "buffer".into(),
@@ -7478,7 +7622,10 @@ impl Writer<'_> {
             };
             let reads = &reads;
             let any = arm.pats.iter().any(|p| matches!(p, Pattern::Any));
-            if arm.guard.is_none() && (any || (i + 1 == n && total)) {
+            // A guard that tests only cases named among the case's values
+            // holds for the last arm, as the checker found them covered.
+            let covers = arm.guard.is_none() || arm.within.as_ref().is_some_and(|w| !w.guarded);
+            if (arm.guard.is_none() && any) || (covers && i + 1 == n && total) {
                 if chain {
                     self.line("else");
                 } else {
@@ -7750,6 +7897,85 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// `list.find(test)`, `list.filter(keep)` or `list.map(f)`: a loop over
+    /// the list into a local, which is the value. A function value written
+    /// in place, of one line that needs no statements, is written into the
+    /// loop, as `retain`'s is.
+    fn list_fn(&mut self, which: ListFn, list: TExprId, f: TExprId) -> Val {
+        let inline = match &self.p.expr(f).kind {
+            TExprKind::Closure { params, body }
+                if params.len() == 1
+                    && body.stmts.is_empty()
+                    && body.tail.is_some_and(|t| !self.needs_stmts(t)) =>
+            {
+                Some((params[0], body.tail.unwrap()))
+            }
+            _ => None,
+        };
+        let lv = self.value(list);
+        let l = self.held(list, lv);
+        let call = match inline {
+            Some(_) => String::new(),
+            None => {
+                let fv = self.value(f);
+                self.held(f, fv)
+            }
+        };
+        let out = self.temp();
+        match which {
+            ListFn::Find => self.line(&format!("local {out} = nil")),
+            ListFn::Filter => self.line(&format!("local {out} = {{}}")),
+            ListFn::Map => self.line(&format!("local {out} = table.create(#{l})")),
+        }
+        let n = match which {
+            ListFn::Filter => {
+                let n = self.temp();
+                self.line(&format!("local {n} = 0"));
+                n
+            }
+            _ => String::new(),
+        };
+        let i = match which {
+            ListFn::Map => self.temp(),
+            _ => "_".to_string(),
+        };
+        let (head, item) = match inline {
+            Some((param, _)) => (self.typed_name(param), self.names[param as usize].clone()),
+            None => {
+                let t = self.temp();
+                (t.clone(), t)
+            }
+        };
+        self.line(&format!("for {i}, {head} in {l} do"));
+        self.indent += 1;
+        let c = match inline {
+            Some((_, body)) => self.value(body),
+            None => Val::atom(format!("{call}({item})")),
+        };
+        match which {
+            ListFn::Find => {
+                self.line(&format!("if {} then", c.text));
+                self.indent += 1;
+                self.line(&format!("{out} = {item}"));
+                self.line("break");
+                self.indent -= 1;
+                self.line("end");
+            }
+            ListFn::Filter => {
+                self.line(&format!("if {} then", c.text));
+                self.indent += 1;
+                self.line(&format!("{n} += 1"));
+                self.line(&format!("{out}[{n}] = {item}"));
+                self.indent -= 1;
+                self.line("end");
+            }
+            ListFn::Map => self.line(&format!("{out}[{i}] = {}", c.text)),
+        }
+        self.indent -= 1;
+        self.line("end");
+        Val::atom(out)
     }
 
     // ---- Expressions ----
@@ -8380,6 +8606,16 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
+            TExprKind::Call(f, args)
+                if let TExprKind::Fn(fid) = self.p.expr(*f).kind
+                    && self.p.fns[fid as usize].event =>
+            {
+                let mut all = vec![*f];
+                all.extend(args);
+                let vs = self.values(&all);
+                let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(format!("rivet_fire({})", args.join(", ")))
+            }
             TExprKind::Call(f, args) => {
                 let slots = match self.p.expr(*f).kind {
                     TExprKind::Fn(fid) => self.passed_slots(fid, args),
@@ -8432,6 +8668,17 @@ impl Writer<'_> {
                     text: format!("{} // {}", va.at(P_MUL), vb.at(P_MUL + 1)),
                     prec: P_MUL,
                 }
+            }
+            // `Moment.now()`: Roblox's server time, the same on every side.
+            // Off Roblox, the tests' own clock.
+            // While what follows the clock is worked out, every read is the
+            // frame's one moment, read once.
+            TExprKind::Static(path, _) if path == "rivet_now" && !self.testing => {
+                Val::atom(if self.clock_follows {
+                    "(rivet_clock or workspace:GetServerTimeNow())".into()
+                } else {
+                    "workspace:GetServerTimeNow()".into()
+                })
             }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
@@ -8511,6 +8758,18 @@ impl Writer<'_> {
             | TExprKind::Sort(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::ListFn(which, l, f) => self.list_fn(*which, *l, *f),
+            TExprKind::Contains(l, v) => {
+                let vs = self.values(&[*l, *v]);
+                Val {
+                    text: format!("table.find({}, {}) ~= nil", vs[0].text, vs[1].text),
+                    prec: P_CMP,
+                }
+            }
+            TExprKind::Pop(l) => {
+                let v = self.value(*l);
+                Val::atom(format!("table.remove({})", v.text))
             }
             TExprKind::NewSet(l) => match &self.p.expr(*l).kind {
                 TExprKind::NewList(items) => {
@@ -8972,6 +9231,10 @@ impl Writer<'_> {
                 let kids = self.kids_name(*s);
                 let at = self.place_of(x.span);
                 Val::atom(format!("rivet_wait_kids({}, nil, {kids}, {at})", v.text))
+            }
+            TExprKind::EventWait(e) => {
+                let e = self.value(*e);
+                Val::atom(format!("rivet_wait_event({})", e.text))
             }
             TExprKind::ChildWait(o, s, i) => {
                 let o = self.value(*o);

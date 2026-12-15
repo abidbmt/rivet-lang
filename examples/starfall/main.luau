@@ -1700,10 +1700,10 @@ end
 				Mote_age_[_20] += dt
 
 				if Mote_age_[_20] > 30 then
-					local it__ = Mote_part_[_20]
+					local it_ = Mote_part_[_20]
 
-					if it__ ~= nil then
-						it__:Destroy()
+					if it_ ~= nil then
+						it_:Destroy()
 					end
 
 					rivet_remove(Mote, mote)
@@ -1726,10 +1726,10 @@ end
 
 				if best > 0 and near < 2.6 then
 					gather(walkers[best] or rivet_past_end(walkers, best))
-					local it___ = Mote_part[rivet_slot(Mote, mote)]
+					local it__ = Mote_part[rivet_slot(Mote, mote)]
 
-					if it___ ~= nil then
-						it___:Destroy()
+					if it__ ~= nil then
+						it__:Destroy()
 					end
 
 					rivet_remove(Mote, mote)
@@ -1771,10 +1771,10 @@ end
 
 	for _, player in Players:GetPlayers() do
 		local root
-		local it____ = rivet_as_kids(player.Character, rivet_kids_Character, false)
+		local it___ = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
-		if it____ ~= nil then
-			root = rivet_child_sure(it____, "HumanoidRootPart")
+		if it___ ~= nil then
+			root = rivet_child_sure(it___, "HumanoidRootPart")
 		else
 			root = nil
 		end

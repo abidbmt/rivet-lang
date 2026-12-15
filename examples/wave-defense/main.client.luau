@@ -3,11 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 611 1 612 2 614 4 615 5 617 6 618 7 620 9 621 10 622 11 628 4 630 413 632 414 638 415 644 417 649 418 651 419 652 420 653 421 654 422 656 423 665 418 669 417 670 427 676 429 677 430 678 431 681 434 682 435 690 437 704 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 752 1 753 2 755 4 756 5 758 6 759 7 761 9 762 10 763 11 769 4 771 427 773 428 774 429 780 431 785 432 787 433 788 434 789 435 790 436 792 437 801 432 805 431 806 441 812 443 813 444 822 447 823 448 836 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 31}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -608,6 +607,148 @@ do
 	end
 end
 
+local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end
+
+local input_Placing, input_Placing_actions = rivet_input("Placing", {
+	{ "turret", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Turret" },
+	{ "wall", "Bool", { { KeyCode = Enum.KeyCode.R }, { KeyCode = Enum.KeyCode.ButtonL2 } }, "Wall" },
+}, nil)
+
 local note: string = ""
 local notes: number = 0
 
@@ -629,13 +770,8 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 do
 	local function _1()
-		local player = Players.LocalPlayer
-
-		if player == nil then
-			return
-		end
-
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:401")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:398")
 
 		if gui == nil then
 			return
@@ -667,34 +803,30 @@ do
 		end
 
 		screengui.Parent = gui
-		local mouse = player:GetMouse()
+		local mouse = me:GetMouse()
 
 		if mouse == nil then
 			return
 		end
 
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at main.rivet:415", function(input, typing: boolean)
-			if typing then
-				return
-			end
+		input_Placing_actions.turret.Pressed:Connect(rivet_thread("`on` at main.rivet:412", function()
+			local _4 = buffer.create(13)
+			buffer.writeu8(_4, 0, 0)
+			local _5 = mouse.Hit.Position
+			buffer.writef32(_4, 1, _5.X)
+			buffer.writef32(_4, 5, _5.Y)
+			buffer.writef32(_4, 9, _5.Z)
+			remote_build:FireServer(_4)
+		end, true))
 
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				local _4 = buffer.create(13)
-				buffer.writeu8(_4, 0, 0)
-				local _5 = mouse.Hit.Position
-				buffer.writef32(_4, 1, _5.X)
-				buffer.writef32(_4, 5, _5.Y)
-				buffer.writef32(_4, 9, _5.Z)
-				remote_build:FireServer(_4)
-			elseif input.KeyCode == Enum.KeyCode.R then
-				local _6 = buffer.create(13)
-				buffer.writeu8(_6, 0, 1)
-				local _7 = mouse.Hit.Position
-				buffer.writef32(_6, 1, _7.X)
-				buffer.writef32(_6, 5, _7.Y)
-				buffer.writef32(_6, 9, _7.Z)
-				remote_build:FireServer(_6)
-			end
+		input_Placing_actions.wall.Pressed:Connect(rivet_thread("`on` at main.rivet:416", function()
+			local _6 = buffer.create(13)
+			buffer.writeu8(_6, 0, 1)
+			local _7 = mouse.Hit.Position
+			buffer.writef32(_6, 1, _7.X)
+			buffer.writef32(_6, 5, _7.Y)
+			buffer.writef32(_6, 9, _7.Z)
+			remote_build:FireServer(_6)
 		end, true))
 	end
 

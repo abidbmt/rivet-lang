@@ -1,0 +1,9 @@
+pub let GRASS = Color3.fromRGB(96, 150, 70)
+pub let STEM = Color3.fromRGB(60, 120, 50)
+pub let WAX = Color3.fromRGB(232, 176, 52)
+pub let WILTED = Color3.fromRGB(128, 104, 74)
+pub let PETALS = [Color3.fromRGB(240, 96, 140), Color3.fromRGB(250, 220, 90), Color3.fromRGB(170, 120, 240), Color3.fromRGB(250, 250, 250)]
+pub let PANEL = Color3.fromRGB(40, 30, 14)
+pub let LIGHT = Color3.fromRGB(252, 244, 226)
+pub let DIM = Color3.fromRGB(196, 176, 140)
+pub let HONEY = Color3.fromRGB(255, 190, 40)

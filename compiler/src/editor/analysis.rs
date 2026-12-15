@@ -146,13 +146,14 @@ pub enum Meaning {
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "player",
+    "event", "player",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
-    "spawn", "after", "defer", "test", "client", "Ok", "Err", "time", "require", "Lifetime",
+    "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
+    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "client", "Ok", "Err", "time",
+    "require", "Lifetime", "Moment",
 ];
 
 impl Analysis {
@@ -591,12 +592,14 @@ impl Analysis {
                 };
                 (kind, if local.mutable { 0 } else { READONLY })
             }
+            Sym::Fn(f) if p.fns[f as usize].event => (Kind::Event, 0),
             Sym::Fn(_) => (Kind::Function, 0),
             Sym::Struct(_) => (Kind::Struct, 0),
             Sym::Enum(_) => (Kind::Enum, 0),
             Sym::Field(..) => (Kind::Property, 0),
             Sym::Case(..) => (Kind::EnumMember, 0),
             Sym::TypeParam(_) => (Kind::TypeParameter, 0),
+            Sym::Alias(_) => (Kind::Type, 0),
         }
     }
 
@@ -737,6 +740,13 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if prev == Some(&Tok::Dot)
+                        && i >= 2
+                        && name == "now"
+                        && matches!(&tokens[i - 2].tok, Tok::Name(m) if m == "Moment")
+                    {
+                        // `Moment.now()`, the clock every side shares.
+                        Some((Kind::Function, LIBRARY))
                     } else if prev == Some(&Tok::Dot)
                         && i >= 2
                         && matches!(&tokens[i - 2].tok, Tok::Name(e) if e == "Enum")
@@ -892,6 +902,7 @@ impl Analysis {
                 Sym::Fn(f) => {
                     let f = &p.fns[f as usize];
                     let words = match (f.side, f.remote) {
+                        _ if f.event => "event ",
                         (_, crate::typed::Remote::Server) => "server remote ",
                         (_, crate::typed::Remote::Client) => "client remote ",
                         (crate::typed::Side::Server, _) => "server ",
@@ -969,6 +980,10 @@ impl Analysis {
                     format!("{}.{}", d.name, self.case_text(&d.cases[i as usize]))
                 }
                 Sym::TypeParam(t) => format!("type parameter {}", ty(t)),
+                Sym::Alias(a) => {
+                    let (name, t) = &p.aliases[a as usize];
+                    format!("type {name} = {}", ty(*t))
+                }
             },
         }
     }
@@ -1040,7 +1055,8 @@ impl Analysis {
                 }
                 Ty::List(_) => {
                     names = [
-                        "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
+                        "find", "contains", "filter", "map",
                     ]
                     .map(String::from)
                     .to_vec()
@@ -1261,6 +1277,11 @@ fn list_method(name: &str) -> Option<&'static str> {
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
         "copy" => "list.copy() -> list, a new list of the same items",
+        "pop" => "list.pop() -> value?, the last one taken out, or nil",
+        "find" => "list.find(|value| wanted) -> value?, the first one, or nil",
+        "contains" => "list.contains(value) -> bool",
+        "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
+        "map" => "list.map(|value| made) -> list, a new list of what each made",
         _ => return None,
     })
 }

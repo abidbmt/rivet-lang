@@ -86,6 +86,11 @@ client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
     button
 }
 
+client input struct Hands {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Reach")
+    reach: bool
+}
+
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -202,7 +207,15 @@ client {
             MaxDistance: 80,
             Parent: tree,
         ) {
-            TextLabel(Text: if tree.ripe { "{fruit_name(tree.fruit, 1)}s, ripe" } else { "growing" }, TextColor3: if tree.ripe { fruit_color(tree.fruit) } else { GREY }, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+            TextLabel(
+                Text: if tree.ripe { "{fruit_name(tree.fruit, 1)}s, ripe" } else { "growing" },
+                TextColor3: if tree.ripe { fruit_color(tree.fruit) } else { GREY },
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
 
@@ -213,17 +226,21 @@ client {
             MaxDistance: 140,
             Parent: stall,
         ) {
-            TextLabel(Text: "Pies {PIE}   Apples {price(.Apple)}   Pears {price(.Pear)}   Plums {price(.Plum)}", TextColor3: GOLD, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+            TextLabel(
+                Text: "Pies {PIE}   Apples {price(.Apple)}   Pears {price(.Pear)}   Plums {price(.Plum)}",
+                TextColor3: GOLD,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
 
     let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Hands.reach.Pressed {
         let target = mouse.Target ?? return
 
         if let tree = target as? Tree {

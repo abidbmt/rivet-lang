@@ -1,0 +1,3 @@
+# GitHub colours .rivet files as Luau, whose comments, strings and numbers are
+# Rivet's, until Linguist takes Rivet itself (decisions.md, 2026-12-15).
+*.rivet linguist-language=Luau

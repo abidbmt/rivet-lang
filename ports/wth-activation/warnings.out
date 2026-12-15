@@ -1,0 +1,20 @@
+activation.rivet:38:13: warning: this sets `fake.Name` from itself: `fake.Name += ...` says it
+  38 |             fake.Name = fake.Name + "_FAKE"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `fake.Name +=` and the value after the operator
+activation.rivet:38:25: warning: a string joined with `+`: one string with `{ }` says it
+  38 |             fake.Name = fake.Name + "_FAKE"
+     |                         ^^^^^^^^^^^^^^^^^^^
+    help: write the values inside the string, as `"{name} has {coins} coins"`
+activation.rivet:75:13: warning: this sets `fake.Name` from itself: `fake.Name += ...` says it
+  75 |             fake.Name = fake.Name + "_FAKE"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `fake.Name +=` and the value after the operator
+activation.rivet:75:25: warning: a string joined with `+`: one string with `{ }` says it
+  75 |             fake.Name = fake.Name + "_FAKE"
+     |                         ^^^^^^^^^^^^^^^^^^^
+    help: write the values inside the string, as `"{name} has {coins} coins"`
+activation.rivet:137:16: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  137 |             on UserInputService.InputBegan until life |input, processed| {
+      |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button

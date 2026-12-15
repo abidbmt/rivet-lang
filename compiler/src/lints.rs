@@ -12,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Sym};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree::{
@@ -21,6 +21,8 @@ use crate::syntax::tree::{
 };
 use crate::typed::*;
 use crate::types::Ty;
+
+mod older;
 
 /// Every lint, each with its own name, which the editor shows beside the
 /// warning.
@@ -58,6 +60,35 @@ pub enum Lint {
     Dropped,
     /// `Color3.new(255, 0, 0)`: a part past 1.
     ColorRange,
+    // Code a form of Rivet says better: each names the form, as
+    // docs/style.md does.
+    /// `x = x + v`, which `x += v` says.
+    Compound,
+    /// `"a" + b`, which `"a{b}"` says.
+    Joined,
+    /// `x == true`, `x != false`: a bool compared with one.
+    BoolCompare,
+    /// An `if` chain comparing one value with a written one in each branch,
+    /// which `match` says.
+    IfChain,
+    /// `x!` where a test just said `x` is there, which `if let` says.
+    TestThenForce,
+    /// `math.floor(a / b)` of two ints, which `a // b` says.
+    WholeDivision,
+    /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
+    TaskCall,
+    /// `WaitForChild`, which `await x as? T` says.
+    WaitForChild,
+    /// A file's map keyed by `Player`, which a `player struct` says.
+    PlayerMap,
+    /// A `leaderstats` folder made by hand, which `@leaderboard` says.
+    Leaderstats,
+    /// A `SoundId` or `AnimationId` written where it plays, which an
+    /// `asset struct` says.
+    AssetId,
+    /// Controls read from `InputBegan` or a mouse's buttons, which an
+    /// `input struct` says.
+    InputByHand,
 }
 
 impl Lint {
@@ -78,6 +109,18 @@ impl Lint {
             Lint::Backward => "backward",
             Lint::Dropped => "dropped",
             Lint::ColorRange => "color_range",
+            Lint::Compound => "compound",
+            Lint::Joined => "joined_string",
+            Lint::BoolCompare => "bool_compare",
+            Lint::IfChain => "if_chain",
+            Lint::TestThenForce => "test_then_force",
+            Lint::WholeDivision => "whole_division",
+            Lint::TaskCall => "task_call",
+            Lint::WaitForChild => "wait_for_child",
+            Lint::PlayerMap => "player_map",
+            Lint::Leaderstats => "leaderstats",
+            Lint::AssetId => "asset_id",
+            Lint::InputByHand => "input_by_hand",
         }
     }
 
@@ -102,6 +145,8 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         uses: HashMap::new(),
         sets: HashSet::new(),
         matches: HashMap::new(),
+        else_ifs: HashSet::new(),
+        joined: HashSet::new(),
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -138,6 +183,11 @@ struct Linter<'a> {
     sets: HashSet<(u32, u32)>,
     /// Each `match` of the tree, by its span.
     matches: HashMap<(u32, u32), ExprId>,
+    /// The `if`s that are another's `else if`, which their chain's first
+    /// `if` looks at.
+    else_ifs: HashSet<ExprId>,
+    /// The strings joined with `+` already said, by span.
+    joined: HashSet<(u32, u32)>,
 }
 
 impl<'a> Linter<'a> {
@@ -158,11 +208,70 @@ impl<'a> Linter<'a> {
         self.out.push(d);
     }
 
+    /// A warning whose help is one edit, offered as a quick fix.
+    fn warn_fix(&mut self, lint: Lint, span: Span, message: String, help: &str, fix: Fix) {
+        let mut d = Diagnostic::warning(lint, span, message).fix(fix);
+        if !help.is_empty() {
+            d = d.help(help);
+        }
+        self.out.push(d);
+    }
+
+    /// The `var` that declares the names from `at`, on the same line.
+    fn var_before(&self, at: u32) -> Option<Span> {
+        let text = &self.file.text[..at as usize];
+        let line = text.rfind('\n').map_or(0, |i| i + 1);
+        let i = text[line..].rfind("var")? + line;
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+        if word(text[..i].chars().next_back()) || word(text[i + 3..].chars().next()) {
+            return None;
+        }
+        Some(Span {
+            start: i as u32,
+            end: i as u32 + 3,
+        })
+    }
+
+    /// Takes a name out of a `use`'s braces, with its comma; the whole line
+    /// when it is the only one.
+    fn unuse_fix(&self, span: Span, name: &str) -> Fix {
+        let text = &self.file.text;
+        let (s, e) = (span.start as usize, span.end as usize);
+        let title = format!("Take `{name}` out of the `use`");
+        let after = &text[e..];
+        let after_trim = after.trim_start_matches([' ', '\t']);
+        if let Some(rest) = after_trim.strip_prefix(',') {
+            let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+            let end = text.len() - rest.len() + gap;
+            return Fix::Replace {
+                title,
+                span: Span {
+                    start: span.start,
+                    end: end as u32,
+                },
+                text: String::new(),
+            };
+        }
+        let before = text[..s].trim_end_matches([' ', '\t']);
+        if let Some(b) = before.strip_suffix(',') {
+            return Fix::Replace {
+                title,
+                span: Span {
+                    start: b.len() as u32,
+                    end: span.end,
+                },
+                text: String::new(),
+            };
+        }
+        Fix::RemoveLine { title, span }
+    }
+
     // ---- The syntax tree: lints on how the code is written. ----
 
     fn tree_lints(&mut self) {
         let top = self.tree.top.clone();
         self.stmts(&top);
+        self.player_maps();
     }
 
     /// A block's lines: what never runs after a leave, and swaps that lose a
@@ -275,16 +384,21 @@ impl<'a> Linter<'a> {
                     let t = self.tree.expr(*target).span;
                     self.sets.insert((t.start, t.end));
                 }
+                self.compound(span, *op, *target, *value);
                 if *op == tree::AssignOp::Set
                     && self.tree.sexp_expr(*target) == self.tree.sexp_expr(*value)
                     && self.is_place(*target)
                 {
                     let what = self.text(self.tree.expr(*target).span).to_string();
-                    self.warn(
+                    self.warn_fix(
                         Lint::SelfSet,
                         span,
                         format!("this sets `{what}` to itself, which changes nothing"),
                         "remove the line, or set it to the value meant",
+                        Fix::RemoveLine {
+                            title: "Remove the line".to_string(),
+                            span,
+                        },
                     );
                 }
                 self.expr(*target);
@@ -451,6 +565,13 @@ impl<'a> Linter<'a> {
             }
             ExprKind::If { cond, then, els } => {
                 self.if_chain(e);
+                if !self.else_ifs.contains(&e) {
+                    self.if_to_match(e);
+                }
+                if let Some(Else::If(next)) = els {
+                    self.else_ifs.insert(*next);
+                }
+                self.tested_then_forced(e);
                 self.cond(cond);
                 self.block(then);
                 match els {
@@ -486,6 +607,9 @@ impl<'a> Linter<'a> {
                 }
             }
             ExprKind::Binary(_, a, b) => {
+                let mut said = std::mem::take(&mut self.joined);
+                self.joined(e, &mut said);
+                self.joined = said;
                 self.expr(*a);
                 self.expr(*b);
             }
@@ -892,7 +1016,28 @@ impl<'a> Linter<'a> {
                 } else {
                     format!("`{name}` is never read")
                 };
-                self.warn(Lint::Unused, span, message, &help);
+                let fix = match &kind {
+                    Kind::Param(_) => Some(Fix::Replace {
+                        title: format!("Call it `_{name}`"),
+                        span,
+                        text: format!("_{name}"),
+                    }),
+                    Kind::Handler(None) | Kind::Name => Some(Fix::Replace {
+                        title: "Write `_` in its place".to_string(),
+                        span,
+                        text: "_".to_string(),
+                    }),
+                    Kind::Let(true) if !set => Some(Fix::Unname(span)),
+                    Kind::Let(_) if !set => Some(Fix::RemoveLine {
+                        title: format!("Remove `{name}`"),
+                        span,
+                    }),
+                    _ => None,
+                };
+                match fix {
+                    Some(fix) => self.warn_fix(Lint::Unused, span, message, &help, fix),
+                    None => self.warn(Lint::Unused, span, message, &help),
+                }
                 continue;
             }
             if !local.mutable
@@ -921,23 +1066,42 @@ impl<'a> Linter<'a> {
                     .collect();
                 let first = group[0];
                 let last = group[group.len() - 1];
-                self.warn(
-                    Lint::NeverSet,
-                    Span {
-                        start: first.0,
-                        end: last.1,
-                    },
-                    format!("these are `var`s, and nothing sets {} again", join_or(&all)),
-                    "declare them with `let`",
-                );
+                let span = Span {
+                    start: first.0,
+                    end: last.1,
+                };
+                let message = format!("these are `var`s, and nothing sets {} again", join_or(&all));
+                match self.var_before(first.0) {
+                    Some(var) => self.warn_fix(
+                        Lint::NeverSet,
+                        span,
+                        message,
+                        "declare them with `let`",
+                        Fix::Replace {
+                            title: "Declare them with `let`".to_string(),
+                            span: var,
+                            text: "let".to_string(),
+                        },
+                    ),
+                    None => self.warn(Lint::NeverSet, span, message, "declare them with `let`"),
+                }
                 continue;
             }
-            self.warn(
-                Lint::NeverSet,
-                span,
-                format!("`{name}` is a `var`, and nothing sets it again"),
-                "declare it with `let`",
-            );
+            let message = format!("`{name}` is a `var`, and nothing sets it again");
+            match self.var_before(span.start) {
+                Some(var) => self.warn_fix(
+                    Lint::NeverSet,
+                    span,
+                    message,
+                    "declare it with `let`",
+                    Fix::Replace {
+                        title: "Declare it with `let`".to_string(),
+                        span: var,
+                        text: "let".to_string(),
+                    },
+                ),
+                None => self.warn(Lint::NeverSet, span, message, "declare it with `let`"),
+            }
         }
     }
 
@@ -950,6 +1114,7 @@ impl<'a> Linter<'a> {
             Ty::Bool
             | Ty::Int
             | Ty::Number
+            | Ty::Moment
             | Ty::String
             | Ty::Class(_)
             | Ty::Tag(_)
@@ -1166,11 +1331,13 @@ impl<'a> Linter<'a> {
             }
         }
         for (span, name) in found {
-            self.warn(
+            let fix = self.unuse_fix(span, &name);
+            self.warn_fix(
                 Lint::UnusedUse,
                 span,
                 format!("`{name}` is brought in, and this file never uses it"),
                 &format!("take `{name}` out of the `use`"),
+                fix,
             );
         }
     }
@@ -1201,15 +1368,27 @@ impl<'a> Linter<'a> {
                 if let TStmt::Expr { expr, .. } = s {
                     self.dropped(*expr);
                 }
+                self.older_in_stmt(s);
                 for e in stmt_exprs(s) {
                     self.matches_in(e);
+                    self.older_walk(e);
                 }
             }
             if let Some(t) = b.tail {
                 self.matches_in(t);
+                self.older_walk(t);
             }
         }
         let _ = p;
+    }
+
+    /// The older forms in an expression, but not in the blocks inside it,
+    /// which `blocks` gives on their own.
+    fn older_walk(&mut self, e: TExprId) {
+        self.older_in_expr(e);
+        for c in self.p.children(e) {
+            self.older_walk(c);
+        }
     }
 
     /// The `match`es in an expression, but not in the blocks inside it,
@@ -1284,8 +1463,32 @@ impl<'a> Linter<'a> {
             )),
             _ => None,
         };
-        // What the arms above take, each with the line of the arm.
-        let mut taken_cases: HashMap<u32, u32> = HashMap::new();
+        // The name of a case of the value.
+        let case_name = |c: u32| -> String {
+            match &sty {
+                Ty::OwnEnum(e, _) => p.enums[*e as usize].cases[c as usize].name.clone(),
+                Ty::Result(..) => ["Ok", "Err"][c as usize].to_string(),
+                _ => String::new(),
+            }
+        };
+        let case_values = |c: u32| -> usize {
+            match &sty {
+                Ty::OwnEnum(e, _) => p.enums[*e as usize].cases[c as usize].fields.len(),
+                _ => 1,
+            }
+        };
+        // A case named among a case's values: `Err(TooPoor)`, `Hitting(_, Bow)`.
+        let inner_name = |c: u32, w: &Within, k: u32| -> String {
+            let named = &p.enums[w.of as usize].cases[k as usize].name;
+            let values: Vec<&str> = (0..case_values(c))
+                .map(|i| if i == w.slot { named.as_str() } else { "_" })
+                .collect();
+            format!("{}({})", case_name(c), values.join(", "))
+        };
+        // What the arms above take, each with the line of the arm; a case
+        // all of whose cases in one value the arms above name has none.
+        let mut taken_cases: HashMap<u32, Option<u32>> = HashMap::new();
+        let mut taken_inner: HashMap<(u32, usize, u32), u32> = HashMap::new();
         let mut taken_values: Vec<(TExprKind, u32)> = Vec::new();
         let mut any: Option<u32> = None;
         let mut found: Vec<(Span, String, &'static str)> = Vec::new();
@@ -1319,17 +1522,50 @@ impl<'a> Linter<'a> {
                         }
                     }
                     Pattern::Case(c, _) => {
+                        let case = case_name(*c);
                         if let Some(&at) = taken_cases.get(c) {
-                            let case = match &sty {
-                                Ty::OwnEnum(e, _) => {
-                                    p.enums[*e as usize].cases[*c as usize].name.clone()
-                                }
-                                _ => String::new(),
-                            };
-                            said = Some(format!(
-                                "this arm never runs: `{case}` is taken by the arm on line {at}"
-                            ));
+                            said = Some(match at {
+                                Some(at) => format!(
+                                    "this arm never runs: `{case}` is taken by the arm on line {at}"
+                                ),
+                                None => format!(
+                                    "this arm never runs: the arms above take every `{case}`"
+                                ),
+                            });
                             dead_parts += 1;
+                        } else if let Some(w) = &arm.within {
+                            let lines: Vec<(String, u32)> = w
+                                .cases
+                                .iter()
+                                .filter_map(|k| {
+                                    let at = taken_inner.get(&(*c, w.slot, *k))?;
+                                    Some((inner_name(*c, w, *k), *at))
+                                })
+                                .collect();
+                            if lines.len() == w.cases.len() {
+                                let (named, at) = &lines[0];
+                                said = Some(if lines.iter().all(|(_, l)| l == at) {
+                                    let all = lines
+                                        .iter()
+                                        .map(|(n, _)| format!("`{n}`"))
+                                        .collect::<Vec<_>>()
+                                        .join(" and ");
+                                    let verb = if lines.len() == 1 { "is" } else { "are" };
+                                    format!(
+                                        "this arm never runs: {all} {verb} taken by the arm on line {at}"
+                                    )
+                                } else {
+                                    let rest: Vec<String> = lines[1..]
+                                        .iter()
+                                        .map(|(n, l)| format!(", `{n}` by the arm on line {l}"))
+                                        .collect();
+                                    format!(
+                                        "this arm never runs: `{named}` is taken by the arm on line {at}{}",
+                                        rest.concat()
+                                    )
+                                });
+                                dead_parts += 1;
+                            }
                         }
                     }
                     Pattern::Value(v) => {
@@ -1359,9 +1595,24 @@ impl<'a> Linter<'a> {
                     match pat {
                         Pattern::Any => any = any.or(Some(line)),
                         Pattern::Case(c, _) => {
-                            taken_cases.entry(*c).or_insert(line);
+                            taken_cases.entry(*c).or_insert(Some(line));
                         }
                         Pattern::Value(v) => taken_values.push((p.expr(*v).kind.clone(), line)),
+                    }
+                }
+            } else if let Some(w) = &arm.within
+                && !w.guarded
+            {
+                for pat in &arm.pats {
+                    if let Pattern::Case(c, _) = pat {
+                        for k in &w.cases {
+                            taken_inner.entry((*c, w.slot, *k)).or_insert(line);
+                        }
+                        let all = (0..p.enums[w.of as usize].cases.len() as u32)
+                            .all(|k| taken_inner.contains_key(&(*c, w.slot, k)));
+                        if all {
+                            taken_cases.entry(*c).or_insert(None);
+                        }
                     }
                 }
             }

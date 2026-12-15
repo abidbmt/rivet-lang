@@ -40,8 +40,8 @@ client fn hue_button(hue: Hue, x: number) -> TextButton {
 }
 
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Lanterns", ResetOnSpawn: false, Parent: gui) {
         -- Sparks and light, top left.

@@ -425,7 +425,9 @@ impl Scan<'_> {
                 let b = *b;
                 self.branches(&[&|s: &mut Self| s.expr(b)], true);
             }
-            TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
+            TExprKind::Retain(l, keep)
+            | TExprKind::Sort(l, keep)
+            | TExprKind::ListFn(_, l, keep) => {
                 self.expr(*l);
                 match &p.expr(*keep).kind {
                     TExprKind::Closure { body, .. } => {
@@ -472,6 +474,8 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Clear(_)
         | TExprKind::Retain(..)
         | TExprKind::Sort(..)
+        | TExprKind::ListFn(..)
+        | TExprKind::Pop(_)
         | TExprKind::ListRemove(..)
         | TExprKind::Remove(..)
         | TExprKind::SetAdd(..)
@@ -485,6 +489,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::Child(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
+        | TExprKind::EventWait(..)
         | TExprKind::Return(_)
         | TExprKind::Try(_)
         | TExprKind::TryCall(_)
@@ -498,7 +503,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         },
         TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
             p.types.get(p.expr(e).ty),
-            Ty::Int | Ty::Number | Ty::Bool | Ty::String
+            Ty::Int | Ty::Number | Ty::Moment | Ty::Bool | Ty::String
         ),
         _ => false,
     }
@@ -862,9 +867,7 @@ fn post_order(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
             }
         }
     }
-    if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
-        && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
-    {
+    if let Some(body) = p.in_place_fn(e) {
         block_nodes(p, body, out);
     }
     out.push(e);

@@ -1,0 +1,4 @@
+ok    a clock shows minutes and seconds, hours past an hour, and places as asked
+ok    a moment and seconds make a moment; two moments, the seconds between
+ok    a moment goes in a save, a remote and a synced name
+3 tests: 3 passed, 0 failed

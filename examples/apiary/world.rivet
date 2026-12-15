@@ -1,0 +1,111 @@
+use look.{GRASS, STEM, WAX, WILTED, PETALS}
+
+-- A flower's bloom, with the nectar it holds; it wilts when that is gone.
+pub tag struct Flower: Part {
+    nectar: int = 3
+    most: int = 3
+}
+
+pub let HIVE_AT = Vector3(0, 0, 0)
+
+-- A flower of this many sips of nectar, at this spot.
+pub fn plant(at: Vector3, most: int, colour: Color3, meadow: Instance) -> Flower {
+    let bloom = Part(
+        Name: "Flower",
+        Shape: .Ball,
+        Size: Vector3(1.4 + most * 0.4, 1.4 + most * 0.4, 1.4 + most * 0.4),
+        Position: at + Vector3(0, 3, 0),
+        Color: colour,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        Parent: meadow,
+    ) {
+        Part(
+            Name: "Stem",
+            Size: Vector3(0.3, 3, 0.3),
+            Position: at + Vector3(0, 1.5, 0),
+            Color: STEM,
+            Anchored: true,
+            CanCollide: false,
+        )
+    }
+
+    Flower.add(bloom, nectar: most, most: most)
+}
+
+-- Full of nectar again, in its own colour.
+pub fn bloom(flower: Flower) {
+    flower.nectar = flower.most
+    flower.Color = PETALS[1 + flower.most % PETALS.len()]
+    flower.Transparency = 0
+}
+
+pub fn wilt(flower: Flower) {
+    flower.Color = WILTED
+    flower.Transparency = 0.3
+}
+
+-- The flower nearest to a spot, within `reach`, that has nectar.
+pub fn nearest_flower(at: Vector3, reach: number) -> Flower? {
+    var best: Flower? = nil
+    var studs = reach
+
+    for flower in Flower {
+        let gap = flower.Position - at
+        let away = Vector3(gap.X, 0, gap.Z).Magnitude
+
+        if flower.nectar > 0 and away <= studs {
+            best = flower
+            studs = away
+        }
+    }
+
+    best
+}
+
+-- A meadow of flowers in rings around the hive.
+pub fn build_meadow() -> Folder {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    Lighting.ClockTime = 13
+
+    let meadow = Folder(Name: "Meadow", Parent: workspace) {
+        Part(
+            Name: "Grass",
+            Size: Vector3(220, 2, 220),
+            CFrame: CFrame(0, -1, 0),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Name: "Start",
+            Size: Vector3(8, 1, 8),
+            CFrame: CFrame(0, 0.5, 16),
+            Color: WAX,
+            Material: .SmoothPlastic,
+            Anchored: true,
+            Neutral: true,
+        )
+
+        Part(
+            Name: "Hive",
+            Shape: .Cylinder,
+            Size: Vector3(8, 9, 9),
+            CFrame: CFrame(HIVE_AT + Vector3(0, 4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: WAX,
+            Material: .SmoothPlastic,
+            Anchored: true,
+        )
+    }
+
+    for i in 0..23 {
+        let turn = math.rad(i * 15 + 4)
+        let most = 1 + i % 3
+        let far = 26 + (i % 4) * 11
+        let flower = plant(Vector3(math.cos(turn) * far, 0, math.sin(turn) * far), most, PETALS[1], meadow)
+        bloom(flower)
+    }
+
+    meadow
+}

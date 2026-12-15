@@ -1,0 +1,17 @@
+assert-errors.rivet:1:1: error: `assert` takes what must be true, and a message if you like
+  1 | assert()
+    | ^^^^^^^^
+   help: `assert(hp >= 0)` or `assert(hp >= 0, "hp went below 0")`
+assert-errors.rivet:2:8: error: expected bool, and this is int
+  2 | assert(1)
+    |        ^
+assert-errors.rivet:3:14: error: expected string, and this is int
+  3 | assert(true, 5)
+    |              ^
+assert-errors.rivet:4:1: error: `assert` takes what must be true, and a message if you like
+  4 | assert(true, "a", "b")
+    | ^^^^^^^^^^^^^^^^^^^^^^
+   help: `assert(hp >= 0)` or `assert(hp >= 0, "hp went below 0")`
+assert-errors.rivet:5:9: error: `assert` is a built-in function: call it
+  5 | let a = assert
+    |         ^^^^^^

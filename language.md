@@ -18,6 +18,10 @@ let total = 1 +
 
 let ok = total > 2
     and not false     -- a comment runs to the end of the line
+
+let loud = ["Ana", "Bo", "Cy"]
+    .filter(|name| name != "Bo")
+    .map(|name| string.upper(name))
 ```
 
 ### Values and names
@@ -43,10 +47,20 @@ let label = "coins:\t\"gold\"\n"
 let yes = true and not false
 ```
 
-A string with `{ }` holds values: ints, numbers, strings and bools. `\{` writes a brace.
+A string with `{ }` holds values, each written as `print` shows it. A value that may be `nil` says what to show for `nil` first, since a string is often shown to players. `\{` writes a brace.
 
 ```rivet
 let greeting = "{label} has {coins * 2} coins, \{literally}"
+let listed = "primes: {[2, 3, 5]}"
+```
+
+A string of several lines starts with `"""` and a line break, and ends with `"""` on a line of its own; the closing line's indent is taken off every line.
+
+```rivet
+let poem = """
+    first line
+    second line, {coins}
+    """
 ```
 
 ### Operators
@@ -60,22 +74,31 @@ let share = -(coins + 2) * 3 / 4
 let floor = 7 // 2
 let left = 7 % 2
 let cube = 2 ^ 3
-let full = "Ana" + " " + "Bo"
+let full = greeting + label
 let near = coins <= 50 and score != 0 or not yes
 let each = coins // 3
 let price: int = math.round(coins * 1.5)
 let most: int = math.max(coins, 10)
 ```
 
-`print` shows one number, string or bool. `error` stops with a message, and gives no value, so it fits where any value goes: `x ?? error("…")` is `x`, or a stop.
+`print` shows any value as Rivet writes it: a list `[1, 2]`, a map `["Ana": 9]`, a set `Set(["a"])`, a tuple `(1, "one")`, a struct `Row(name: "Ana", points: 3)`, an enum's case `Hitting(wall: Wall(health: 40), next_swing: 3)`, `nil`, and a string inside any of them in quotes. A map's keys and a set's values come in order, by number when they are numbers and else by their text, so the same value always prints the same. An Instance shows its name and a Roblox value shows as Roblox writes it. A generic function's `T` is shown where its type is known, where the function is called. `error` stops with a message, and gives no value, so it fits where any value goes: `x ?? error("…")` is `x`, or a stop.
 
 ```rivet
 print(share)
 print(full)
+print([share, 2])
+print(["Ana": 9, "Bo": 4])
 
 if coins < 0 {
     error("out of coins")
 }
+```
+
+`assert(ok)` stops, naming the line, when `ok` is false: with the message given after it, or else with the check as written, `` `coins >= 0` is false ``. A test checks with `expect`, which goes on to report.
+
+```rivet
+assert(coins >= 0)
+assert(share < 0, "the share is never more than nothing: {share}")
 ```
 
 ### Types
@@ -90,6 +113,20 @@ let d: bool = true
 let e: Part? = nil
 let g: [Player: int] = [:]
 let h: buffer = buffer.create(16)
+```
+
+`type` gives a type a second name. It is the same type wherever it is written, so a value of one fits where the other is wanted. A name may take type parameters, as a struct does.
+
+```rivet
+type PlayerId = int
+type Tally = [PlayerId: int]
+type Pair[T] = (T, T)
+
+let tally: Tally = [:]
+tally[7] = 30
+let span: Pair[number] = (0.5, 2)
+let id: PlayerId = 7
+let same: int = id
 ```
 
 `string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
@@ -128,7 +165,7 @@ fn sign(x: number) -> int {
 let doubled = add(2, 3) * 2
 ```
 
-A function value is written `|x| ...`, and its type `fn(T) -> U`. A function given a name can be passed as one.
+A function value is written `|x| ...`, and its type `fn(T) -> U`. Where the place doesn't say its values' types, they are written, `|x: int|`, and what it gives back after `->` when it has a block. A function given a name can be passed as one.
 
 ```rivet
 fn sum_of(items: [int], value: fn(int) -> int) -> int {
@@ -143,6 +180,10 @@ fn sum_of(items: [int], value: fn(int) -> int) -> int {
 
 let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
+let double = |x: int| x * 2
+let shout = |text: string| -> string { string.upper(text) + "!" }
+let positive: fn(int) -> bool = |n| n > 0
+let on_hit: (fn(Part) -> ())? = nil
 ```
 
 A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
@@ -383,7 +424,9 @@ for n in Countdown(left: 3) {
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+
+`find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
 
 ```rivet
 let primes = [2, 3, 5, 7]
@@ -407,11 +450,16 @@ let names = ["Ana", "Bo"]
 print(names.join(", "))
 spots.clear()
 let prices = ["wall": 5, "turret": 20]
+let big = kept.find(|p| p > 5) ?? 0
+let has_bo = names.contains("Bo")
+let odd = kept.filter(|p| p % 2 == 1)
+let shouts = names.map(|name| "{name}!")
+let newest = kept.pop() ?? 0
 ```
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. `match` gives a value.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value.
 
 ```rivet
 enum Tool {
@@ -665,6 +713,34 @@ on hits.Event |who, at| {
 hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
 ```
 
+A game's own event is `event fn`, with its values and no body, at the top of a file. Calling it runs every `on` block that hears it, oldest first, before the call returns; `await` waits for its next call and gives its values. A stop in one block ends that block alone, and the call goes on to the next. A block that can wait runs on its own thread, so the call never waits. A block that starts during a call hears the next one. An event never ends, so `on` inside a function says `until` what it lasts.
+
+```rivet
+pub event fn scored(player: Player, points: int)
+
+var points_in_all = 0
+
+on scored |player, points| {
+    print("{player.Name} +{points}")
+}
+
+on scored |_, points| {
+    points_in_all += points
+}
+
+on Players.PlayerAdded |player| {
+    scored(player, 3)
+    let (who, points) = await scored
+    print("{who.Name} scored {points} next")
+}
+
+fn watch(player: Player) {
+    on scored until player |who, points| {
+        print("{who.Name} scored {points} while {player.Name} watched")
+    }
+}
+```
+
 ### Waiting and lifetimes
 
 A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.
@@ -816,6 +892,28 @@ fn shield(character: Model, arena: Folder) {
 ```
 
 When the thread stops, what it deferred runs before the stop is shown; a `defer` that stops too is shown after it, as `then, cleaning up: ...`. One that stops as `until` ends its thread is shown on its own, and the rest still run.
+
+### The clock
+
+A `Moment` is a point on the clock that every side shares: the server and each client read the same `Moment.now()`, which Roblox keeps in step, so a moment the server sends, syncs or saves means the same time on a client and in a later server. It is Roblox's `workspace:GetServerTimeNow()`, seconds since 1970. A number of seconds added to or taken from a moment gives a moment; a moment taken from another gives the seconds between them; two moments compare with `<` and `==`. A moment plus a moment, a moment times a number, and a moment beside a number or `os.clock()` are errors. A moment is shown as the time to it or since it, through `rivet.time` (see "Rivet's framework"), never as its own number. `Moment.now()` moves on as code runs, within a frame too, so two reads that must agree read it once, into a `let`. `os.clock()` still measures how long something takes on one side; `os.time()` is the whole seconds of the wall clock.
+
+```rivet
+use rivet.time.{clock_to, clock_since}
+
+synced var ends = Moment.now()
+
+server remote fn start(player: Player) {
+    ends = Moment.now() + 180
+}
+
+client {
+    TextLabel(Text: "{clock_to(ends)} left", Visible: Moment.now() < ends)
+}
+
+fn took(started: Moment) -> string {
+    "{clock_since(started, places: 1)} s"
+}
+```
 
 ### Server and client
 
@@ -1170,7 +1268,7 @@ client {
 
 An Instance's children go in a block after it. A line or `let` there whose value is an Instance made there, or given by a function, goes in it, and the whole tree goes into its parent at once, after its children. A function whose last line makes an Instance with a block gives it. A call of a function that gives an Instance takes a block of children too: they go in after the function's own.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, and a `for i in a..b` each row whose `i` is still in the range. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. A property that holds an Instance, such as `Players.LocalPlayer`, is not. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock is an error, since it would be made again every frame: read the clock in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 ```rivet
 var round = 1
@@ -1521,6 +1619,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` waits one second at a time, giving `shown` what is left, 0 last; `wait_for_players(count)` waits until that many players are here |
+| `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
 ```rivet
 -- start.rivet
@@ -1691,9 +1790,74 @@ coverage: 103 of 163 lines ran
   rules.rivet:64-68     match weapon {
 ```
 
+### Benches
+
+`bench("what it times") { ... }` at the top level of a file is a bench: the game never runs it, `rivet bench` times it off Roblox, and `rivet test` runs it once, as a test, so it never stops working unseen. The lines before its `measure` block run once, to set up; the `measure` block runs as often as the timing takes; the lines after it run once. A bench with no `measure` block times all of it. It sees what a test sees, and `expect` works in it; use what the timed lines give, so the timing is of work the game does.
+
+```rivet
+struct Mote {
+    at: Vector3
+    speed: Vector3
+}
+
+let motes: [Mote] = []
+
+fn drift(dt: number) {
+    for m in motes {
+        m.at += m.speed * dt
+    }
+}
+
+fn highest() -> number {
+    var top = 0.0
+
+    for m in motes {
+        top = math.max(top, m.at.Y)
+    }
+
+    top
+}
+
+bench("a step of 1,000 motes") {
+    for i in 1..1000 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    measure {
+        drift(1 / 60)
+    }
+
+    expect(highest() > 0)
+}
+
+bench("ten motes made") {
+    motes.clear()
+
+    for i in 1..10 {
+        motes.push(Mote(at: Vector3(i, 0, 0), speed: Vector3(0, 1, 0)))
+    }
+
+    expect(motes.len() == 10)
+}
+```
+
+`rivet bench` runs each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function Rivet marks `@native`. Each way takes a second, or `--seconds`: the timed lines run in batches long enough for the clock, and the time a run is the middle batch's, `±` half the spread of the middle half. A bench that reaches Roblox runs once in `rivet test`, on the stand-in server, and is not timed.
+
+```text
+$ rivet bench examples/hedge
+carving a maze
+      interpreted   49.6 µs a run   ±0.4%   20,223 runs
+      native        29.6 µs a run   ±0.4%   33,919 runs
+the gardener's way across a maze
+      interpreted   51.5 µs a run   ±0.5%   19,391 runs
+      native        38.3 µs a run   ±0.7%   26,111 runs
+```
+
 ### Warnings
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), `WaitForChild` (`await x as? T`), and `task.spawn` or `task.delay` (`spawn`, `after`).
 
 ```rivet
 fn struck(target: Model, _power: int) {
@@ -1727,24 +1891,20 @@ $ rivet check examples/arena
 examples/arena: no errors, no warnings
 ```
 
-## Planned
-
-### Lines
-
-```rivet
-let names = players
-    .filter(|p| p.Team == red)
-    .map(|p| p.Name)
+```text
+$ rivet check examples/arena
+main.rivet:465:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  465 |     on mouse.Button1Down {
+      |        ^^^^^^^^^^^^^^^^^
+     help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
+1 warning
 ```
+
+## Planned
 
 ### Values
 
 ```rivet
-let poem = """
-    first line
-    second line, {coins}
-    """
-
 let steps = 1..10
 ```
 
@@ -1756,18 +1916,9 @@ let steps = 1..10
 let whole = 3.0 as int
 ```
 
-### Optional values
-
-```rivet
-let next = queue.pop() ?? break
-```
-
 ### Functions
 
 ```rivet
-let double = |x: int| x * 2
-let shout = |text: string| -> string { text.upper() + "!" }
-
 fn first[T](items: [T]) -> T? {
     items[1]
 }
@@ -1819,16 +1970,12 @@ impl Priced for Item {
 fn cheapest[T: Priced](items: [T]) -> T? {
     nil
 }
-
-type PlayerId = int
 ```
 
 ### Types
 
 ```rivet
-let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
-let on_hit: (fn(Part) -> ())? = nil
 ```
 
 ### Modules

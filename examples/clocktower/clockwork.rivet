@@ -1,0 +1,88 @@
+use rules.{STEPS, ROUND, Step, step_kind, step_at, standing, step_look, lift, sweep}
+use look.{BEAT_ODD, BEAT_EVEN, IRON, FACE}
+use tower.{ClockFace, wound_at}
+use round.{Round, round}
+use rivet.time.{clock_to}
+
+-- Seconds since the tower was wound, by the clock every side shares.
+client fn since() -> number {
+    Moment.now() - wound_at
+}
+
+-- The time left on the tower's face.
+client fn face_text() -> string {
+    match round {
+        Waiting => "--:--"
+        Climbing(ends) => clock_to(ends)
+        Resting(next, _, _) => clock_to(next)
+    }
+}
+
+client fn left() -> number {
+    match round {
+        Climbing(ends) => ends - Moment.now()
+        _ => ROUND
+    }
+}
+
+-- Each client moves the tower's clockwork itself, from the clock the server and every client
+-- share, so the steps stand and the pistons rise at the same moment on every screen, and the
+-- server sends nothing while they move.
+client {
+    Folder(Name: "Clockwork", Parent: workspace) {
+        for n in 1..STEPS {
+            match step_kind(n) {
+                Stone => {}
+
+                Beat(odd) => {
+                    Part(
+                        Name: "Beat {n}",
+                        Size: Vector3(7, 1, 6),
+                        CFrame: step_at(n),
+                        Color: if odd { BEAT_ODD } else { BEAT_EVEN },
+                        Material: .Neon,
+                        Anchored: true,
+                        Transparency: step_look(odd, since()),
+                        CanCollide: standing(odd, since()),
+                    )
+                }
+
+                Piston(phase) => {
+                    Part(
+                        Name: "Piston {n}",
+                        Size: Vector3(7, 1, 6),
+                        CFrame: step_at(n) + Vector3(0, lift(phase, since()), 0),
+                        Color: IRON,
+                        Material: .DiamondPlate,
+                        Anchored: true,
+                    )
+                }
+            }
+        }
+    }
+
+    on ClockFace.added |face| {
+        Part(
+            Name: "Hand",
+            Size: Vector3(0.6, face.size * 0.4, 0.4),
+            CFrame: face.CFrame * CFrame(0, 0, -0.7) * CFrame.Angles(0, 0, -sweep(left())) * CFrame(0, face.size * 0.2, 0),
+            Color: IRON,
+            Material: .Metal,
+            Anchored: true,
+            CanCollide: false,
+            Parent: face,
+        )
+
+        SurfaceGui(Name: "Time", Face: .Front, Parent: face) {
+            TextLabel(
+                Text: face_text(),
+                Position: UDim2(0, 0, 0.62, 0),
+                Size: UDim2(1, 0, 0.3, 0),
+                BackgroundTransparency: 1,
+                TextColor3: FACE,
+                TextScaled: true,
+                Font: .Fantasy,
+            )
+        }
+    }
+}
