@@ -119,6 +119,17 @@ check("with a thunk inside the tree", thunk ~= nil and loaded(thunk))
 local before = #humanoid.Animator:GetPlayingAnimationTracks()
 task.wait(0.8)
 press("chop")
+-- No sound ends on a Luau execution task's server, so the first swish still
+-- plays: the second is a copy beside it, as when swings come faster than a
+-- swish lasts.
+local swishes = {}
+for _, s in body:GetChildren() do
+	if s.Name == "swish" and s:IsA("Sound") and s.IsPlaying then
+		table.insert(swishes, s)
+	end
+end
+check("a second swish plays beside the first, both heard", #swishes == 2 and swishes[1] ~= swishes[2])
+check("the copy loads from Roblox's library, as loud and as far", swishes[2] ~= nil and loaded(swishes[2]) and loaded(swishes[1]) and math.abs(swishes[2].Volume - 0.6) < 1e-6 and swishes[2].RollOffMaxDistance == 60)
 task.wait(0.8)
 press("chop")
 task.wait(0.4)
