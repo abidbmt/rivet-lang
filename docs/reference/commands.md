@@ -61,6 +61,10 @@ Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four space
 
 Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree. It fails if any test fails. See [Testing](../guides/testing.md).
 
+### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
+
+Times the program's `bench` blocks off Roblox, each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function marked `@native`. Each way takes a second, or `--seconds`. A bench is written like a test, and `rivet test` runs each one once, so it never stops working unseen. See [language.md](../../language.md#benches).
+
 ### `rivet run <file.rivet> [-O0|-O1]`
 
 Compiles one file and runs it on Luau's own runtime, off Roblox, printing what it prints, with errors named by Rivet line. For code that doesn't need Roblox, such as the tour's first chapters.
