@@ -194,8 +194,7 @@ pub fn new_game(dir: &Path, start: Option<&str>) -> Result<String, String> {
         if made.len() == 1 { "it" } else { "each" },
     ));
     out.push_str(
-        ".github/workflows/rivet.yml checks and tests the game on GitHub: while Rivet is private, \
-         give the repository a secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang\n",
+        ".github/workflows/rivet.yml checks and tests the game on GitHub on every push and pull request\n",
     );
     if start.name == STARTS[0].name {
         out.push_str(&format!(
@@ -270,7 +269,13 @@ pub fn setup() -> Result<String, String> {
     let extension = extension();
     let vsix = from.join(&extension);
     if vsix.is_file() {
-        out.push_str(&install_extension(&vsix));
+        // Kept beside the installed rivet, so the file a by-hand install names
+        // is still there once `rivet update` or install.sh deletes its download.
+        let kept = to.join(&extension);
+        if !same_file(&vsix, &kept) {
+            std::fs::copy(&vsix, &kept).map_err(|e| format!("{}: {e}", kept.display()))?;
+        }
+        out.push_str(&install_extension(&kept));
     } else {
         out.push_str(&format!(
             "no {extension} beside rivet, so the VS Code extension was left as it is\n"
@@ -408,7 +413,25 @@ fn install_extension(vsix: &Path) -> String {
         Ok(o) if o.status.success() => {
             "installed the VS Code extension; reload any open VS Code window\n".to_string()
         }
-        _ => format!(
+        Ok(o) => {
+            let said = format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stderr),
+                String::from_utf8_lossy(&o.stdout)
+            );
+            let said: String = said
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| format!("  {}\n", l.trim_end()))
+                .collect();
+            format!(
+                "VS Code's `code --install-extension` failed ({}), so install the extension by hand: \
+                 Extensions, ..., Install from VSIX, and pick {}\n{said}",
+                o.status,
+                vsix.display()
+            )
+        }
+        Err(_) => format!(
             "VS Code's `code` command wasn't found, so install the extension by hand: \
              Extensions, ..., Install from VSIX, and pick {}\n",
             vsix.display()
