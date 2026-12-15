@@ -1,0 +1,7 @@
+saved struct Yard {
+    coins: int = 40
+}
+
+on Yard.added |player, yard| {
+    print("{player.Name} has {yard.coins} coins")
+}
