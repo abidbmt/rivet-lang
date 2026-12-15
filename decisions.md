@@ -3194,3 +3194,39 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
 
            How each is written instead is step 20's choice, one entry each.
   undo:    easy: plan.md's section "The part after"
+
+2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
+  before:  -- a timing written by hand in a script, read off Studio's output, and lost:
+           local started = os.clock()
+
+           for i = 1, 1000 do
+               carve(i)
+           end
+
+           print((os.clock() - started) / 1000)
+  after:   bench("carving a maze") {
+               var seed = 1
+
+               measure {
+                   expect(carve(seed).len() == SIZE * SIZE)
+                   seed += 1
+               }
+           }
+
+           $ rivet bench examples/hedge
+           carving a maze
+                 interpreted   49.6 µs a run   ±0.4%   20,223 runs
+                 native        29.6 µs a run   ±0.4%   33,919 runs
+  why:     item P18 of research/product. Of the ten toolchains read, Rust, Go and Deno write a bench beside the tests and
+           run it with one command (research/product/ranking.md); Go's `for b.Loop() { ... }` and Rust's `b.iter(|| ...)`
+           both keep setup out of the timing, which is what a game's bench needs most: making 1,000 enemies is not the
+           step being timed. `measure { ... }` is that loop as a block, the shape `spawn`, `defer` and `client` already
+           have, so it takes no new syntax; a bench without one times its whole block, the common short case. It is
+           checked as `while rivet_measuring() { ... }`, so the optimizer and every pass see an ordinary loop: the timed
+           lines are optimized exactly as the game's are, and hard limit 1 holds. `rivet test` runs each bench once, as
+           Rust's `cargo test` does, so a bench that stops working fails in CI. Each bench is timed interpreted and
+           native, since a Roblox server runs `@native` functions natively and a client doesn't; the clock is read once
+           a batch, not once a run, so a 300 ns body still times true. The value the timed lines give must be used (a
+           call whose value nothing keeps is a warning), so no bench times work the optimizer could drop.
+           Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
+  undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
