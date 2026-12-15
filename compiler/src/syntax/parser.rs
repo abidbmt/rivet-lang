@@ -174,8 +174,9 @@ impl Parser {
     /// `Frame(...) { ... } until round`: `until` goes before the block, as
     /// it does in `after(5) until arena { ... }`.
     fn until_after_block(&self) -> Diagnostic {
-        Diagnostic::new(self.span(), "`until` goes before the block, not after it")
-            .help("write `Frame(...) until round { ... }`, as `after(5) until arena { ... }` is written")
+        Diagnostic::new(self.span(), "`until` goes before the block, not after it").help(
+            "write `Frame(...) until round { ... }`, as `after(5) until arena { ... }` is written",
+        )
     }
 
     fn expect(&mut self, t: &Tok, what: &str) -> R<Span> {

@@ -1279,9 +1279,8 @@ fn write_with(
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
     let used_static = |name: &str| {
-        used.iter().any(|&e| {
-            matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name)
-        })
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
     };
     if used_static("rivet_made") {
         w.lines(crate::runtime::MADE);

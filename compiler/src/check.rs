@@ -6706,8 +6706,14 @@ impl<'a> Checker<'a> {
                             "an Instance made here has the type of its class: leave out the type",
                         );
                     }
-                    let made =
-                        self.with_children(*value, block, Some((&name, name_span)), client, span, out);
+                    let made = self.with_children(
+                        *value,
+                        block,
+                        Some((&name, name_span)),
+                        client,
+                        span,
+                        out,
+                    );
                     if let (Some(u), Some(local)) = (until, made) {
                         self.lasts(local, u, client, span, out);
                     }
@@ -9065,7 +9071,14 @@ impl<'a> Checker<'a> {
     /// `Disconnect` destroys it (`runtime::MADE`), held by a `Lifetime`
     /// through `rivet_tie` and by an Instance through `rivet_until`, as a
     /// handler is. One tied to what has ended already is destroyed at once.
-    fn lasts(&mut self, local: LocalId, u: &tree::Until, client: bool, span: Span, out: &mut Block) {
+    fn lasts(
+        &mut self,
+        local: LocalId,
+        u: &tree::Until,
+        client: bool,
+        span: Span,
+        out: &mut Block,
+    ) {
         let owner = self.until(u);
         let ty = self.p.locals[local as usize].ty;
         if ty == ERROR || self.p.expr(owner).ty == ERROR {
@@ -9079,7 +9092,11 @@ impl<'a> Checker<'a> {
         let item = self.p.add(TExprKind::Local(local), ty, span);
         let inner = self.p.types.strip_optional(ty);
         let expr = if inner == ty {
-            let made = self.p.add(TExprKind::Static("rivet_made".into(), vec![item]), ANY, span);
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![item]),
+                ANY,
+                span,
+            );
             self.p
                 .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span)
         } else {
@@ -9094,7 +9111,11 @@ impl<'a> Checker<'a> {
                 made: Made::Read,
             });
             let read = self.p.add(TExprKind::Local(there), inner, span);
-            let made = self.p.add(TExprKind::Static("rivet_made".into(), vec![read]), ANY, span);
+            let made = self.p.add(
+                TExprKind::Static("rivet_made".into(), vec![read]),
+                ANY,
+                span,
+            );
             let then = self
                 .p
                 .add(TExprKind::Static(tie.into(), vec![made, owner]), UNIT, span);
@@ -9131,7 +9152,11 @@ impl<'a> Checker<'a> {
             ty,
             mutable: false,
             span,
-            side: if self.at_top() { Side::Server } else { Side::Both },
+            side: if self.at_top() {
+                Side::Server
+            } else {
+                Side::Both
+            },
             made: Made::Read,
         });
         out.stmts.push(TStmt::Let {
@@ -9158,7 +9183,10 @@ impl<'a> Checker<'a> {
     fn cloned(&self, v: TExprId) -> bool {
         let x = self.p.expr(v);
         matches!(&x.kind, TExprKind::Method(_, m, _) if m == "Clone")
-            && matches!(self.p.types.get(self.p.types.strip_optional(x.ty)), Ty::Class(_))
+            && matches!(
+                self.p.types.get(self.p.types.strip_optional(x.ty)),
+                Ty::Class(_)
+            )
     }
 
     /// `until` after a value that is no Instance made there.
