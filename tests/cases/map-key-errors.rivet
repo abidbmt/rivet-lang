@@ -1,0 +1,14 @@
+let prices = ["sword": 10, "shield": 8, "sword": 12]
+
+enum Gem {
+    Ruby
+    Opal
+}
+
+let worth: [Gem: int] = [.Ruby: 1, .Opal: 2, .Ruby: 3]
+
+let by_number = [1: "one", 2: "two", 1: "uno"]
+
+print(prices["sword"] ?? 0)
+print(worth[.Ruby] ?? 0)
+print(by_number[1] ?? "")

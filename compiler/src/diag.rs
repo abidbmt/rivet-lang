@@ -1,6 +1,7 @@
-//! Compile errors. Each names the Rivet line and column, shows the line, and
-//! marks the span under it.
+//! Compile errors and warnings. Each names the Rivet line and column, shows
+//! the line, and marks the span under it.
 
+use crate::lints::Lint;
 use crate::source::{SourceFile, Span};
 
 #[derive(Debug, Clone)]
@@ -8,6 +9,9 @@ pub struct Diagnostic {
     pub span: Span,
     pub message: String,
     pub help: Option<String>,
+    /// For a warning, the lint that gave it (`crate::lints`); `None` for an
+    /// error, which stops the build.
+    pub lint: Option<Lint>,
 }
 
 impl Diagnostic {
@@ -16,7 +20,20 @@ impl Diagnostic {
             span,
             message: message.into(),
             help: None,
+            lint: None,
         }
+    }
+
+    /// A warning: code that checks, and is likely a mistake.
+    pub fn warning(lint: Lint, span: Span, message: impl Into<String>) -> Diagnostic {
+        Diagnostic {
+            lint: Some(lint),
+            ..Diagnostic::new(span, message)
+        }
+    }
+
+    pub fn is_warning(&self) -> bool {
+        self.lint.is_some()
     }
 
     pub fn help(mut self, help: impl Into<String>) -> Diagnostic {
@@ -47,10 +64,15 @@ impl Diagnostic {
         };
         let gutter = line.to_string().len();
         let mut out = format!(
-            "{}:{}:{}: error: {}\n{:>g$} | {}\n{:>g$} | {}{}\n",
+            "{}:{}:{}: {}: {}\n{:>g$} | {}\n{:>g$} | {}{}\n",
             file.parts[file.part_at(self.span.start)].name,
             line,
             col,
+            if self.is_warning() {
+                "warning"
+            } else {
+                "error"
+            },
             self.message,
             line,
             text,

@@ -465,7 +465,7 @@ let lost: Outcome[string] = .Failed("busy")
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map.
+`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `len` counts its keys, one by one, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -1587,9 +1587,45 @@ skip  a pad counts each touch
 ```text
 $ rivet test examples/beacons --coverage
 ...
-coverage: 105 of 166 lines ran
-  rules.rivet:57-59  match side {
-  shots.rivet:195    shots.len()
+coverage: 103 of 163 lines ran
+  rules.rivet:57-59     match side {
+  rules.rivet:64-68     match weapon {
+```
+
+### Warnings
+
+Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
+
+```rivet
+fn struck(target: Model, _power: int) {
+    print(target.Name)
+}
+
+on workspace.ChildAdded |child| {
+    if let target = child as? Model {
+        struck(target, 5)
+    }
+}
+
+on Players.PlayerAdded {
+    print("someone joined")
+}
+
+for _ in 1..3 {
+    print("tick")
+}
+```
+
+```text
+$ rivet check examples/arena
+main.rivet:487:34: warning: `dt` is never read
+  487 |     on RunService.RenderStepped |dt| {
+      |                                  ^^
+     help: leave out `|dt|`: a handler may take no values
+1 warning
+
+$ rivet check examples/arena
+examples/arena: no errors, no warnings
 ```
 
 ## Planned

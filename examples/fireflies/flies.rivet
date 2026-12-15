@@ -39,10 +39,6 @@ pub fn let_fly(glow: Glow, at: Vector3) {
     flies.push(Fly(part: part, glow: glow, home: at, phase: math.random() * 6))
 }
 
-pub fn fly_count() -> int {
-    flies.len()
-}
-
 -- The firefly nearest to a spot, within a net's reach: it leaves the meadow, and its glow is
 -- what was caught.
 pub fn catch_near(at: Vector3) -> Glow? {

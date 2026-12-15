@@ -136,6 +136,7 @@ fn answer(input: &str) -> Json {
                 "client".into(),
                 sides.client.as_ref().map_or(Json::Null, module),
             ),
+            ("warnings".into(), listed(&sides.warnings, &file)),
         ]),
         Err(diags) => errors(&diags, &file),
     }
@@ -158,6 +159,14 @@ fn module(luau: &rivet::luau::Luau) -> Json {
 }
 
 fn errors(diags: &[rivet::diag::Diagnostic], file: &SourceFile) -> Json {
+    Json::Obj(vec![
+        ("ok".into(), Json::Bool(false)),
+        ("errors".into(), listed(diags, file)),
+    ])
+}
+
+/// Errors or warnings, each where it is and as the `rivet` command prints it.
+fn listed(diags: &[rivet::diag::Diagnostic], file: &SourceFile) -> Json {
     let num = |n: u32| Json::Num(n.to_string());
     let list = diags
         .iter()
@@ -179,8 +188,5 @@ fn errors(diags: &[rivet::diag::Diagnostic], file: &SourceFile) -> Json {
             ])
         })
         .collect();
-    Json::Obj(vec![
-        ("ok".into(), Json::Bool(false)),
-        ("errors".into(), Json::Arr(list)),
-    ])
+    Json::Arr(list)
 }

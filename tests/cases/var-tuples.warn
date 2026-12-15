@@ -1,0 +1,12 @@
+var-tuples.rivet:1:13: warning: `items` is never read
+  1 | fn low_high(items: [int]) -> (int, int) {
+    |             ^^^^^
+   help: take it out of `low_high` and its calls, or call it `_items` if `low_high` must take it
+var-tuples.rivet:15:10: warning: `c` is never read
+  15 |     let (c, d) = (1, 2)
+     |          ^
+    help: write `_` in its place
+var-tuples.rivet:15:13: warning: `d` is never read
+  15 |     let (c, d) = (1, 2)
+     |             ^
+    help: write `_` in its place

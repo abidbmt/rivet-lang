@@ -634,7 +634,12 @@ impl Server {
             edits.push((part, at, format!("{indent}@was({old})\n")));
         }
         // The program after the rename must check as well as before.
-        let before: HashSet<String> = a.diags.iter().map(|d| d.message.clone()).collect();
+        let before: HashSet<String> = a
+            .diags
+            .iter()
+            .filter(|d| !d.is_warning())
+            .map(|d| d.message.clone())
+            .collect();
         let mut texts: HashMap<usize, String> = HashMap::new();
         let mut sorted = edits.clone();
         sorted.sort_by_key(|x| std::cmp::Reverse(x.1.start));
@@ -655,7 +660,11 @@ impl Server {
         }
         if let Ok((file, _)) = copy.load(&key, None) {
             let after = analysis::analyze(file, None);
-            if let Some(d) = after.diags.iter().find(|d| !before.contains(&d.message)) {
+            if let Some(d) = after
+                .diags
+                .iter()
+                .find(|d| !d.is_warning() && !before.contains(&d.message))
+            {
                 return Err(Failed(format!(
                     "renamed to `{new}`, the program would not check: {}",
                     d.message
@@ -980,12 +989,29 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         message.push_str("\nhelp: ");
         message.push_str(h);
     }
-    obj![
+    let Some(lint) = d.lint else {
+        return obj![
+            ("range", span_range(text, span)),
+            ("severity", 1u32),
+            ("source", "rivet"),
+            ("message", message),
+        ];
+    };
+    // A warning, named by its lint; code that does nothing is shown faded
+    // (the tag Unnecessary), as editors show unused code.
+    let mut d = obj![
         ("range", span_range(text, span)),
-        ("severity", 1u32),
+        ("severity", 2u32),
         ("source", "rivet"),
+        ("code", lint.name()),
         ("message", message),
-    ]
+    ];
+    if lint.unnecessary()
+        && let Json::Obj(fields) = &mut d
+    {
+        fields.push(("tags".to_string(), Json::Arr(vec![Json::from(1u32)])));
+    }
+    d
 }
 
 /// Line starts of a text, for turning bytes into the editor's positions:
