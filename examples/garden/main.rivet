@@ -9,46 +9,46 @@ enum Seed {
     Carrot
     Pumpkin
     Sunflower
-}
 
-fn seed_name(seed: Seed) -> string {
-    match seed {
-        Carrot => "Carrot"
-        Pumpkin => "Pumpkin"
-        Sunflower => "Sunflower"
+    fn name(self) -> string {
+        match self {
+            Carrot => "Carrot"
+            Pumpkin => "Pumpkin"
+            Sunflower => "Sunflower"
+        }
     }
-}
 
--- Seconds to ripen, what a seed costs, what a ripe one sells for.
-fn grow_time(seed: Seed) -> int {
-    match seed {
-        Carrot => 20
-        Pumpkin => 60
-        Sunflower => 180
+    -- Seconds to ripen, what a seed costs, what a ripe one sells for.
+    fn grow_time(self) -> int {
+        match self {
+            Carrot => 20
+            Pumpkin => 60
+            Sunflower => 180
+        }
     }
-}
 
-fn price(seed: Seed) -> int {
-    match seed {
-        Carrot => 2
-        Pumpkin => 8
-        Sunflower => 20
+    fn price(self) -> int {
+        match self {
+            Carrot => 2
+            Pumpkin => 8
+            Sunflower => 20
+        }
     }
-}
 
-fn worth(seed: Seed) -> int {
-    match seed {
-        Carrot => 5
-        Pumpkin => 25
-        Sunflower => 70
+    fn worth(self) -> int {
+        match self {
+            Carrot => 5
+            Pumpkin => 25
+            Sunflower => 70
+        }
     }
-}
 
-fn ripe_color(seed: Seed) -> Color3 {
-    match seed {
-        Carrot => Color3.fromRGB(240, 130, 30)
-        Pumpkin => Color3.fromRGB(230, 100, 20)
-        Sunflower => Color3.fromRGB(250, 210, 40)
+    fn ripe_color(self) -> Color3 {
+        match self {
+            Carrot => Color3.fromRGB(240, 130, 30)
+            Pumpkin => Color3.fromRGB(230, 100, 20)
+            Sunflower => Color3.fromRGB(250, 210, 40)
+        }
     }
 }
 
@@ -109,7 +109,7 @@ player struct Gardener {
 let free: [int] = [1, 2, 3, 4, 5, 6]
 
 fn ripeness(plant: Plant) -> number {
-    math.clamp((os.time() - plant.planted) / grow_time(plant.seed), 0, 1)
+    math.clamp((os.time() - plant.planted) / plant.seed.grow_time(), 0, 1)
 }
 
 -- A plant grows from a seedling to its full size, and turns its own color
@@ -120,12 +120,12 @@ fn draw(plot: Plot, plant: Plant) {
     let size = 0.6 + r * 2.4
     part.Size = Vector3(size, size, size)
     part.Position = plot.center + plant.spot + Vector3(0, size / 2 + 0.5, 0)
-    part.Color = if r >= 1 { ripe_color(plant.seed) } else { Color3.fromRGB(80, 170, 60) }
+    part.Color = if r >= 1 { plant.seed.ripe_color() } else { Color3.fromRGB(80, 170, 60) }
 }
 
 fn show_plant(plot: Plot, plant: Plant) {
     let part = Part(
-        Name: seed_name(plant.seed),
+        Name: plant.seed.name(),
         Shape: .Ball,
         Anchored: true,
         CanCollide: false,
@@ -169,7 +169,7 @@ server remote fn tap(player: Player, at: Vector3) {
     let have = garden.seeds[seed] ?? 0
 
     if have == 0 {
-        tell(player, "No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins")
+        tell(player, "No {seed.name()} seeds: press B to buy one for {seed.price()} coins")
         return
     }
 
@@ -180,10 +180,10 @@ server remote fn tap(player: Player, at: Vector3) {
 }
 
 fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
-    let left = grow_time(plant.seed) - (os.time() - plant.planted)
+    let left = plant.seed.grow_time() - (os.time() - plant.planted)
 
     if left > 0 {
-        tell(player, "This {seed_name(plant.seed)} is ripe in {left} s")
+        tell(player, "This {plant.seed.name()} is ripe in {left} s")
         return
     }
 
@@ -191,7 +191,7 @@ fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
     let part = plot.shown[plant] ?? return
     part.Destroy()
     plot.shown.remove(plant)
-    garden.coins += worth(plant.seed)
+    garden.coins += plant.seed.worth()
     garden.harvested += 1
 
     -- Now and then a harvest gives its seed back.
@@ -208,10 +208,10 @@ server remote fn pick(player: Player, seed: Seed) {
 @limit(per_second: 4)
 server remote fn buy(player: Player) {
     let garden = Garden.of(player) ?? return
-    let cost = price(garden.chosen)
+    let cost = garden.chosen.price()
 
     if garden.coins < cost {
-        tell(player, "A {seed_name(garden.chosen)} seed costs {cost} coins, and you have {garden.coins}")
+        tell(player, "A {garden.chosen.name()} seed costs {cost} coins, and you have {garden.coins}")
         return
     }
 
@@ -244,7 +244,7 @@ spawn {
 }
 
 -- A player's plot is made once their garden loads, and goes when they leave.
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     let gardener = Gardener.of(player) ?? return
 
     if free.len() == 0 {
@@ -289,7 +289,7 @@ client fn line_of(garden: Garden) -> string {
     let carrots = garden.seeds[.Carrot] ?? 0
     let pumpkins = garden.seeds[.Pumpkin] ?? 0
     let sunflowers = garden.seeds[.Sunflower] ?? 0
-    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}"
+    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {garden.chosen.name()}"
 }
 
 client input struct Gardening {

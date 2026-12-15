@@ -3,6 +3,26 @@ pub enum Gem {
     Ruby
     Sapphire
     Emerald
+
+    fn all() -> [Gem] {
+        [.Ruby, .Sapphire, .Emerald]
+    }
+
+    fn name(self, count: int) -> string {
+        if count == 1 {
+            return match self {
+                Ruby => "a Ruby"
+                Sapphire => "a Sapphire"
+                Emerald => "an Emerald"
+            }
+        }
+
+        match self {
+            Ruby => "{count} Rubies"
+            Sapphire => "{count} Sapphires"
+            Emerald => "{count} Emeralds"
+        }
+    }
 }
 
 pub let DIG_EVERY = 2           -- seconds standing in your own vein for a gem
@@ -12,32 +32,12 @@ pub let BARTER = 3              -- of your own gem the merchant takes for one of
 pub let REACH = 16              -- studs: how near another player stands to be offered a swap
 pub let START = Vector3(0, 3, 30)
 
-pub fn gems() -> [Gem] {
-    [.Ruby, .Sapphire, .Emerald]
-}
-
-pub fn gem_name(gem: Gem, count: int) -> string {
-    if count == 1 {
-        return match gem {
-            Ruby => "a Ruby"
-            Sapphire => "a Sapphire"
-            Emerald => "an Emerald"
-        }
-    }
-
-    match gem {
-        Ruby => "{count} Rubies"
-        Sapphire => "{count} Sapphires"
-        Emerald => "{count} Emeralds"
-    }
-}
-
 pub fn held(bag: [Gem: int], gem: Gem) -> int {
     bag[gem] ?? 0
 }
 
 pub fn can_make(bag: [Gem: int]) -> bool {
-    gems().find(|gem| held(bag, gem) < NECKLACE) == nil
+    Gem.all().find(|gem| held(bag, gem) < NECKLACE) == nil
 }
 
 -- The gem a newcomer digs: the one fewest players here dig, the first of them on a tie.
@@ -45,7 +45,7 @@ pub fn least_dug(digging: [Gem]) -> Gem {
     var best = Gem.Ruby
     var fewest = digging.len() + 1
 
-    for gem in gems() {
+    for gem in Gem.all() {
         let count = digging.filter(|g| g == gem).len()
 
         if count < fewest {
@@ -62,7 +62,7 @@ pub fn wanted(bag: [Gem: int], own: Gem) -> Gem {
     var best = own
     var fewest = 0
 
-    for gem in gems() {
+    for gem in Gem.all() {
         if gem != own and (best == own or held(bag, gem) < fewest) {
             best = gem
             fewest = held(bag, gem)
@@ -86,6 +86,6 @@ test("a newcomer digs the gem fewest players dig") {
 test("the merchant gives the other gem you hold fewest of") {
     expect(wanted([.Ruby: 6], .Ruby) == .Sapphire)
     expect(wanted([.Ruby: 6, .Sapphire: 2, .Emerald: 1], .Ruby) == .Emerald)
-    expect(gem_name(.Ruby, 3) == "3 Rubies")
-    expect(gem_name(.Emerald, 1) == "an Emerald")
+    expect(Gem.Ruby.name(3) == "3 Rubies")
+    expect(Gem.Emerald.name(1) == "an Emerald")
 }

@@ -83,10 +83,10 @@ client {
 
 ## A character's walk, run and idle
 
-A character moves with Roblox's own `Animate` script, which plays the animations it holds. An asset struct whose fields are named after moves (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`) gives them to a character:
+A character moves with Roblox's own `Animate` script, which plays the animations it holds. An asset struct that says it is `Moves` holds a character's moves, each an animation named as `Animate` names it (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`), and gives them to a character:
 
 ```rivet
-asset struct Heavy {
+asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
 

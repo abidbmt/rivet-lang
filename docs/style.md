@@ -137,28 +137,28 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`.
 
 ```rivet
 enum Weapon {
     Blaster
     Scatter
     Lance
-}
 
-fn damage(weapon: Weapon, close: bool) -> int {
-    match weapon {
-        Blaster => 12
-        Scatter => if close { 30 } else { 8 }
-        Lance => 40
+    fn damage(self, close: bool) -> int {
+        match self {
+            Blaster => 12
+            Scatter => if close { 30 } else { 8 }
+            Lance => 40
+        }
     }
-}
 
-fn weapon_name(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Blaster"
-        Scatter => "Scatter"
-        Lance => "Lance"
+    fn name(self) -> string {
+        match self {
+            Blaster => "Blaster"
+            Scatter => "Scatter"
+            Lance => "Lance"
+        }
     }
 }
 ```
@@ -183,7 +183,15 @@ fn damage(weapon: string, close: bool) -> int {
 }
 ```
 
-A function that names each case, as `weapon_name` does, sits beside its enum until enums have methods of their own.
+```rivet,avoid
+fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+    }
+}
+```
 
 ## Functions
 
@@ -349,9 +357,63 @@ for c in hauls {
 }
 ```
 
+To leave two loops at once, name the outer one, `rows: for ...`, and write `break rows` or `continue rows` in the inner, never a flag the outer loop tests after it.
+
+```rivet
+let crates = [[3, 1], [0, 2]]
+
+crates: for row in crates {
+    for apples in row {
+        if apples == 0 {
+            print("a crate is empty")
+            break crates
+        }
+    }
+}
+```
+
+```rivet,avoid
+var empty = false
+
+for row in crates {
+    for apples in row {
+        if apples == 0 {
+            empty = true
+            break
+        }
+    }
+
+    if empty {
+        break
+    }
+}
+```
+
+Take part of a list with `list[a..b]`, the items at `a` to `b` in a new list, never a loop that pushes each one into an empty list.
+
+```rivet
+var feed = ["Ana fell", "Bo fell", "Cy fell", "Di fell"]
+
+if feed.len() > 3 {
+    feed = feed[feed.len() - 2..feed.len()]
+}
+```
+
+```rivet,avoid
+if feed.len() > 3 {
+    let last: [string] = []
+
+    for i in (feed.len() - 2)..feed.len() {
+        last.push(feed[i])
+    }
+
+    feed = last
+}
+```
+
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
 ## Building the world
 
@@ -709,7 +771,7 @@ fn sling(player: Player) {
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`.
 
 ```rivet
 player struct Runner {
@@ -731,9 +793,23 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
+on Racer.added |player, racer| {
+    racer.coins += 5
+}
+
 @product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
+}
+
+client fn shop_button() -> TextButton {
+    let buy = TextButton(Text: "500 coins")
+
+    on buy.Activated {
+        coin_pack.buy()
+    }
+
+    buy
 }
 ```
 
@@ -968,6 +1044,22 @@ ding.Play()
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
+A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
+
+```rivet
+asset struct Heavy: Moves {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+}
+
+fn carry(body: Character, log: Part) {
+    Heavy.animate(body) until log
+}
+```
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
@@ -985,7 +1077,7 @@ client fn stage_text() -> string {
 
 client fn weapon_button(weapon: Weapon) -> TextButton {
     let button = TextButton(
-        Text: weapon_name(weapon),
+        Text: weapon.name(),
         Size: UDim2(0, 120, 0, 40),
         BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
     )
@@ -1036,6 +1128,13 @@ A step that can fail in a way the caller should handle gives a `Result`, with an
 enum BuyError {
     TooPoor
     SoldOut
+
+    fn why(self) -> string {
+        match self {
+            TooPoor => "not enough coins"
+            SoldOut => "none left"
+        }
+    }
 }
 
 fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
@@ -1050,16 +1149,9 @@ fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
     Ok(coins - price)
 }
 
-fn why(e: BuyError) -> string {
-    match e {
-        TooPoor => "not enough coins"
-        SoldOut => "none left"
-    }
-}
-
 match buy(30, 40, 2) {
     Ok(change) => print("bought, {change} left")
-    Err(e) => print("not bought: {why(e)}")
+    Err(e) => print("not bought: {e.why()}")
 }
 
 fn shown_name(id: User) -> string {

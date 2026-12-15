@@ -1,4 +1,4 @@
-use rules.{Glow, clock, glow_name}
+use rules.{Glow, clock}
 use look.{PANEL, LIGHT, DIM}
 use flies.{color_of}
 use round.{Net, Row, round, board}
@@ -14,14 +14,7 @@ client var showing = false
 
 client fn mine() -> Row? {
     let me = Players.LocalPlayer!.Name
-
-    for row in board {
-        if row.name == me {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == me)
 }
 
 client fn jar() -> Glow {
@@ -102,7 +95,7 @@ client {
             )
 
             TextLabel(
-                Text: "{mine()?.caught ?? 0} caught, {glow_name(jar())} jar",
+                Text: "{mine()?.caught ?? 0} caught, {jar().name()} jar",
                 Position: UDim2(0, 12, 0, 44),
                 Size: UDim2(1, -24, 0, 24),
                 BackgroundTransparency: 1,

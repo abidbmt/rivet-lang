@@ -86,6 +86,9 @@ pub enum Builtin {
     /// The test of a `bench`'s `measure` loop: true while the runner wants
     /// another run (`runtime::BENCH`).
     Measuring,
+    /// `list[a..b]`: a new list of the items at `a` to `b`, as `for i in
+    /// a..b` counts them (`runtime::SUB_LIST`).
+    SubList,
 }
 
 impl Builtin {
@@ -106,6 +109,7 @@ impl Builtin {
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
+            Builtin::SubList => "rivet_sub_list",
         }
     }
 }
@@ -429,6 +433,9 @@ pub struct EnumDef {
     pub cases: Vec<CaseDef>,
     /// A generic enum's type parameters, as a struct's.
     pub params: Vec<TypeId>,
+    /// Its functions by name: a method, `ore.worth()`, or one called on
+    /// the enum's name, `Ore.all()`.
+    pub methods: Vec<(String, FnId)>,
 }
 
 impl EnumDef {
@@ -763,7 +770,7 @@ pub enum TExprKind {
     /// by the function, kept whole or not at all. Waits; gives whether it was
     /// kept.
     SavedTrade(StructId, TExprId, TExprId, TExprId),
-    /// `Progress.loaded`: fires when a player's saved struct has loaded.
+    /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
     /// the game.
@@ -802,7 +809,10 @@ pub enum TExprKind {
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
-    Break,
+    /// `break`; with a local, it is set true first: a `break outer` or
+    /// `continue outer` leaving a loop inside `outer`, which the lines
+    /// after each loop it leaves read (check.rs, `a_loop`).
+    Break(Option<LocalId>),
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil. From
     /// `any`, the class is `type:int`, `type:number`, `type:string`,
@@ -1203,7 +1213,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Error => Vec::new(),
             TExprKind::Binary(_, a, b)
@@ -1300,7 +1310,7 @@ impl Program {
             | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)

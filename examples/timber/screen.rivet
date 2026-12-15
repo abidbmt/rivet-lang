@@ -6,14 +6,7 @@ use assets.{Forest}
 
 client fn mine() -> Row? {
     let me = Players.LocalPlayer!.Name
-
-    for row in board {
-        if row.name == me {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == me)
 }
 
 client fn headline() -> string {

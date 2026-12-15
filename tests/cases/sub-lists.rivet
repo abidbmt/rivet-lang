@@ -1,0 +1,43 @@
+let primes = [2, 3, 5, 7, 11]
+print(primes[2..4])
+print(primes[1..primes.len()])
+print(primes[3..2])
+print(primes[5..5])
+print(primes[2..3].map(|p| p * 10))
+
+fn without_last[T](list: [T]) -> [T] {
+    list[1..list.len() - 1]
+}
+
+fn nobody() -> [string] {
+    []
+}
+
+print(without_last(["Ana", "Bo", "Cy"]))
+print(without_last(["Ana"]))
+print(without_last(nobody()))
+
+struct Line {
+    text: string
+    ends: number
+}
+
+var feed: [Line] = []
+
+for i in 1..7 {
+    feed.push(Line(text: "line {i}", ends: i * 2))
+
+    if feed.len() > 5 {
+        feed = feed[feed.len() - 4..feed.len()]
+    }
+}
+
+print(feed.map(|line| line.text))
+let first = feed[1..2]
+first[1].text = "changed"
+first.push(Line(text: "new", ends: 0))
+print(feed[1].text)
+print(feed.len())
+let top = feed[1..math.min(3, feed.len())]
+print(top.len())
+print(primes[4..6])

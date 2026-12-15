@@ -24,7 +24,7 @@
           "before": "Material: .Neon,",
           "after": "Material: .Neom,",
           "note": "In Luau, `Enum.Material.Neom` stops the script when the first coin is made, in the middle of a play test.",
-          "error": "main.rivet:43:20: error: `Enum.Material` has no `Neom`\n  43 |         Material: .Neom,\n     |                    ^^^^\n    help: did you mean `Neon`?\n"
+          "error": "main.rivet:43:20: error[no-member]: `Enum.Material` has no `Neom`\n  43 |         Material: .Neom,\n     |                    ^^^^\n    help: did you mean `Neon`?\n"
         },
         {
           "title": "A player who might not be there",
@@ -33,7 +33,7 @@
           "before": "let player = Players.GetPlayerFromCharacter(character) ?? return",
           "after": "let player = Players.GetPlayerFromCharacter(character)",
           "note": "In Luau, a part that is no one's character gives `nil`, and `counters[nil]` reads nothing without a word.",
-          "error": "main.rivet:55:38: error: expected Player, and this is Player?\n  55 |         let collector = Collector.of(player) ?? return\n     |                                      ^^^^^^\n    help: handle the nil where `player` is made: `let player = Players.GetPlayerFromCharacter(character) ?? return`\n"
+          "error": "main.rivet:55:38: error[maybe-nil]: expected Player, and this is Player?\n  55 |         let collector = Collector.of(player) ?? return\n     |                                      ^^^^^^\n    help: handle the nil where `player` is made: `let player = Players.GetPlayerFromCharacter(character) ?? return`\n"
         },
         {
           "title": "A typo in a field",
@@ -42,7 +42,7 @@
           "before": "collector.coins += kind.value",
           "after": "collector.coins += kind.valeu",
           "note": "In Luau, `kind.valeu` is `nil`, and the script stops the first time a player touches a coin.",
-          "error": "main.rivet:57:33: error: `Kind` has no field `valeu`\n  57 |         collector.coins += kind.valeu\n     |                                 ^^^^^\n    help: did you mean `value`?\n"
+          "error": "main.rivet:57:33: error[no-member]: `Kind` has no field `valeu`\n  57 |         collector.coins += kind.valeu\n     |                                 ^^^^^\n    help: did you mean `value`?\n"
         }
       ]
     },
@@ -56,8 +56,8 @@
           "file": "main.rivet",
           "line": 150,
           "note": "The client calls `build(.Turret, mouse.Hit.Position)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.",
-          "rivet": "server remote fn build(player: Player, kind: Kind, at: Vector3) {\n    let progress = Progress.of(player) ?? return\n    let cost = price(kind)\n\n    if progress.coins < cost {\n        tell(player, \"A {name(kind)} costs {cost} coins, and you have {progress.coins}\")\n        return\n    }\n\n    let key = key_of(at)\n\n    if grid[key] != nil or at.Magnitude > 120 {\n        tell(player, \"You can't build there\")\n        return\n    }\n\n    let spot = Vector3(\n        math.floor(at.X / CELL + 0.5) * CELL,\n        0,\n        math.floor(at.Z / CELL + 0.5) * CELL,\n    )\n\n    let height = if kind == .Turret { 5 } else { 3 }\n\n    let part = Part(\n        Name: name(kind),\n        Size: Vector3(CELL, height, CELL),\n        CFrame: CFrame(spot + Vector3(0, height / 2, 0)),\n        Color: if kind == .Turret { Color3.fromRGB(60, 120, 230) } else { Color3.fromRGB(130, 130, 130) },\n        Anchored: true,\n        Parent: workspace,\n    )\n\n    let building = Building(kind: kind, owner: player, key: key, center: spot, part: part)\n    buildings.push(building)\n    grid[key] = building\n    pay(player, -cost)\n}\n",
-          "server": "local function build(player, rivet_b)\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal kind = buffer.readu8(rivet_b, rivet_at)\n\n\tif kind > 1 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal progress: {any} = Progress.saves[player]\n\n\tif progress == nil then\n\t\treturn\n\tend\n\n\tlocal cost: number = price(kind)\n\tlocal progress_coins: number = progress.coins\n\n\tif progress_coins < cost then\n\t\tremote_tell:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)\n\t\treturn\n\tend\n\n\tlocal key: number = key_of(at)\n\n\tif grid[key] ~= nil or vector.magnitude(at) > 120 then\n\t\tremote_tell:FireClient(player, \"You can't build there\")\n\t\treturn\n\tend\n\n\tlocal spot: vector = Vector3.new(math.floor(at.X / 4 + 0.5) * 4, 0, math.floor(at.Z / 4 + 0.5) * 4)\n\tlocal height: number = if kind == 0 then 5 else 3\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = name(kind)\n\tpart.Size = Vector3.new(4, height, 4)\n\tpart.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))\n\tpart.Color = if kind == 0 then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)\n\tpart.Anchored = true\n\tpart.Parent = workspace\n\tlocal building: {any} = {kind = kind, owner = player, key = key, center = spot, part = part, health = 40, next_shot = 0}\n\ttable.insert(buildings, building)\n\tgrid[key] = building\n\tpay(player, -cost)\nend\n\nremote_build.OnServerEvent:Connect(rivet_thread(\"remote `build`\", build, true, nil, 1))\nrivet_said[1] = {\"build\", rivet_unpack.build, {\"Turret\", \"Wall\"}, \"v\"}\n\n",
+          "rivet": "server remote fn build(player: Player, kind: Kind, at: Vector3) {\n    let progress = Progress.of(player) ?? return\n    let cost = kind.price()\n\n    if progress.coins < cost {\n        tell(player, \"A {kind.name()} costs {cost} coins, and you have {progress.coins}\")\n        return\n    }\n\n    let key = key_of(at)\n\n    if grid[key] != nil or at.Magnitude > 120 {\n        tell(player, \"You can't build there\")\n        return\n    }\n\n    let spot = Vector3(\n        math.floor(at.X / CELL + 0.5) * CELL,\n        0,\n        math.floor(at.Z / CELL + 0.5) * CELL,\n    )\n\n    let height = if kind == .Turret { 5 } else { 3 }\n\n    let part = Part(\n        Name: kind.name(),\n        Size: Vector3(CELL, height, CELL),\n        CFrame: CFrame(spot + Vector3(0, height / 2, 0)),\n        Color: if kind == .Turret { Color3.fromRGB(60, 120, 230) } else { Color3.fromRGB(130, 130, 130) },\n        Anchored: true,\n        Parent: workspace,\n    )\n\n    let building = Building(kind: kind, owner: player, key: key, center: spot, part: part)\n    buildings.push(building)\n    grid[key] = building\n    pay(player, -cost)\n}\n",
+          "server": "local function build(player, rivet_b)\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal kind = buffer.readu8(rivet_b, rivet_at)\n\n\tif kind > 1 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal progress: {any} = Progress.saves[player]\n\n\tif progress == nil then\n\t\treturn\n\tend\n\n\tlocal cost: number = Kind_price(kind)\n\tlocal progress_coins: number = progress.coins\n\n\tif progress_coins < cost then\n\t\tremote_tell:FireClient(player, `A {Kind_name(kind)} costs {cost} coins, and you have {progress_coins}`)\n\t\treturn\n\tend\n\n\tlocal key: number = key_of(at)\n\n\tif grid[key] ~= nil or vector.magnitude(at) > 120 then\n\t\tremote_tell:FireClient(player, \"You can't build there\")\n\t\treturn\n\tend\n\n\tlocal spot: vector = Vector3.new(math.floor(at.X / 4 + 0.5) * 4, 0, math.floor(at.Z / 4 + 0.5) * 4)\n\tlocal height: number = if kind == 0 then 5 else 3\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = Kind_name(kind)\n\tpart.Size = Vector3.new(4, height, 4)\n\tpart.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))\n\tpart.Color = if kind == 0 then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)\n\tpart.Anchored = true\n\tpart.Parent = workspace\n\tlocal building: {any} = {kind = kind, owner = player, key = key, center = spot, part = part, health = 40, next_shot = 0}\n\ttable.insert(buildings, building)\n\tgrid[key] = building\n\tpay(player, -cost)\nend\n\nremote_build.OnServerEvent:Connect(rivet_thread(\"remote `build`\", build, true, nil, 1))\nrivet_said[1] = {\"build\", rivet_unpack.build, {\"Turret\", \"Wall\"}, \"v\"}\n\n",
           "client": null,
           "by_hand": "local buildRemote = Instance.new(\"RemoteEvent\")\nbuildRemote.Name = \"Build\"\nbuildRemote.Parent = ReplicatedStorage\n\nlocal KINDS = { Turret = true, Wall = true }\n\nbuildRemote.OnServerEvent:Connect(function(player, kind, at)\n\t-- A client can send anything: check every value by hand.\n\tif type(kind) ~= \"string\" or not KINDS[kind] then\n\t\treturn\n\tend\n\n\tif typeof(at) ~= \"Vector3\" or at ~= at then\n\t\treturn\n\tend\n\n\tlocal progress = profiles[player]\n\n\tif progress == nil then\n\t\treturn\n\tend\n\n\tlocal data = progress.Data\n\tlocal cost = price(kind)\n\n\tif data.coins < cost then\n\t\tsayRemote:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {data.coins}`)\n\t\treturn\n\tend\n\n\tlocal key = keyOf(at)\n\n\tif grid[key] ~= nil or at.Magnitude > 120 then\n\t\tsayRemote:FireClient(player, \"You can't build there\")\n\t\treturn\n\tend\n\n\tlocal spot = Vector3.new(math.floor(at.X / CELL + 0.5) * CELL, 0, math.floor(at.Z / CELL + 0.5) * CELL)\n\tlocal height = if kind == \"Turret\" then 5 else 3\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = name(kind)\n\tpart.Size = Vector3.new(CELL, height, CELL)\n\tpart.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))\n\tpart.Color = if kind == \"Turret\" then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)\n\tpart.Anchored = true\n\tpart.Parent = workspace\n\tlocal building = { kind = kind, owner = player, key = key, center = spot, part = part, health = 40, nextShot = 0 }\n\ttable.insert(buildings, building)\n\tgrid[key] = building\n\tpay(player, -cost)\nend)\n"
         },
@@ -76,11 +76,11 @@
         {
           "title": "A case left out of a match",
           "file": "main.rivet",
-          "line": 45,
+          "line": 44,
           "before": "Wall => \"wall\"",
           "after": "",
           "note": "In Luau, a wall's name is `nil`, and the part is named \"Part\" without a word.",
-          "error": "main.rivet:43:5: error: this `match` misses `Wall`\n  43 |     match kind {\n     |     ^^^^^^^^^^^^\n    help: add `Wall => ...`, or `_ => ...` for the rest\n"
+          "error": "main.rivet:42:9: error[match]: this `match` misses `Wall`\n  42 |         match self {\n     |         ^^^^^^^^^^^^\n    help: add `Wall => ...`, or `_ => ...` for the rest\n"
         },
         {
           "title": "The wrong kind of value sent to the server",
@@ -89,7 +89,7 @@
           "before": "build(.Turret, mouse.Hit.Position)",
           "after": "build(.Turret, mouse.Hit)",
           "note": "In Luau, the server gets a CFrame where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.",
-          "error": "main.rivet:413:24: error: expected Vector3, and this is CFrame\n  413 |         build(.Turret, mouse.Hit)\n      |                        ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
+          "error": "main.rivet:413:24: error[wrong-type]: expected Vector3, and this is CFrame\n  413 |         build(.Turret, mouse.Hit)\n      |                        ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
         },
         {
           "title": "Server code called from the client",
@@ -98,7 +98,7 @@
           "before": "build(.Wall, mouse.Hit.Position)",
           "after": "pay(player, 1000)",
           "note": "In Luau, a client can't reach the server's functions, and the line stops with \"attempt to call a nil value\" when a player presses R.",
-          "error": "main.rivet:417:13: error: no name `player` here\n  417 |         pay(player, 1000)\n      |             ^^^^^^\n     help: `Player` is a type: a value of it is named first, as a function's value `player: Player` or with `let player = ...`\n"
+          "error": "main.rivet:417:13: error[no-name]: no name `player` here\n  417 |         pay(player, 1000)\n      |             ^^^^^^\n     help: `Player` is a type: a value of it is named first, as a function's value `player: Player` or with `let player = ...`\n"
         }
       ]
     },
@@ -112,8 +112,8 @@
           "file": "main.rivet",
           "line": 365,
           "note": "`@limit` drops a player's seventh call in a second. The `Ability` a client sends must be one of the three, and the `match` handles each.",
-          "rivet": "@limit(per_second: 6)\nserver remote fn cast(player: Player, ability: Ability, at: Vector3) {\n    let fighter = Fighter.of(player) ?? return\n    let body = body_of(player) ?? return\n    let now = os.clock()\n\n    if now < (fighter.ready[ability] ?? 0) {\n        return\n    }\n\n    fighter.ready[ability] = now + cooldown(ability)\n    cooled(player, ability, cooldown(ability))\n\n    match ability {\n        Sword => swing(player, body)\n        Fireball => throw(player, body, at)\n        Heal => heal(body)\n    }\n}\n",
-          "server": "local function cast(player, rivet_b)\n\tif not remote_cast_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal ability = buffer.readu8(rivet_b, rivet_at)\n\n\tif ability > 2 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal fighter: {any} = Fighter.of[player]\n\n\tif fighter == nil then\n\t\treturn\n\tend\n\n\tlocal body: {any} = body_of(player)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tlocal now: number = os.clock()\n\tlocal fighter_ready: {any} = fighter.ready\n\n\tif now < (fighter_ready[ability] or 0) then\n\t\treturn\n\tend\n\n\tfighter_ready[ability] = now + cooldown(ability)\n\tlocal _11 = buffer.create(9)\n\tbuffer.writeu8(_11, 0, ability)\n\tbuffer.writef64(_11, 1, cooldown(ability))\n\tremote_cooled:FireClient(player, _11)\n\n\tif ability == 0 then\n\t\tswing(player, body)\n\telseif ability == 1 then\n\t\tthrow(player, body, at)\n\telse\n\t\theal(body)\n\tend\nend\n\nremote_cast.OnServerEvent:Connect(rivet_thread(\"remote `cast`\", cast, true, nil, 1))\nrivet_said[1] = {\"cast\", rivet_unpack.cast, {\"Sword\", \"Fireball\", \"Heal\"}, \"v\"}\n\n",
+          "rivet": "@limit(per_second: 6)\nserver remote fn cast(player: Player, ability: Ability, at: Vector3) {\n    let fighter = Fighter.of(player) ?? return\n    let body = body_of(player) ?? return\n    let now = os.clock()\n\n    if now < (fighter.ready[ability] ?? 0) {\n        return\n    }\n\n    fighter.ready[ability] = now + ability.cooldown()\n    cooled(player, ability, ability.cooldown())\n\n    match ability {\n        Sword => swing(player, body)\n        Fireball => throw(player, body, at)\n        Heal => heal(body)\n    }\n}\n",
+          "server": "local function cast(player, rivet_b)\n\tif not remote_cast_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal ability = buffer.readu8(rivet_b, rivet_at)\n\n\tif ability > 2 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal fighter: {any} = Fighter.of[player]\n\n\tif fighter == nil then\n\t\treturn\n\tend\n\n\tlocal body: {any} = body_of(player)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tlocal now: number = os.clock()\n\tlocal fighter_ready: {any} = fighter.ready\n\n\tif now < (fighter_ready[ability] or 0) then\n\t\treturn\n\tend\n\n\tfighter_ready[ability] = now + Ability_cooldown(ability)\n\tlocal _11 = buffer.create(9)\n\tbuffer.writeu8(_11, 0, ability)\n\tbuffer.writef64(_11, 1, Ability_cooldown(ability))\n\tremote_cooled:FireClient(player, _11)\n\n\tif ability == 0 then\n\t\tswing(player, body)\n\telseif ability == 1 then\n\t\tthrow(player, body, at)\n\telse\n\t\theal(body)\n\tend\nend\n\nremote_cast.OnServerEvent:Connect(rivet_thread(\"remote `cast`\", cast, true, nil, 1))\nrivet_said[1] = {\"cast\", rivet_unpack.cast, {\"Sword\", \"Fireball\", \"Heal\"}, \"v\"}\n\n",
           "client": null,
           "by_hand": "local ABILITIES = { Sword = true, Fireball = true, Heal = true }\nlocal calls: { [Player]: { at: number, count: number } } = {}\n\ncastRemote.OnServerEvent:Connect(function(player, ability, at)\n\t-- At most 6 calls a second for each player.\n\tlocal now = os.clock()\n\tlocal window = calls[player]\n\n\tif window == nil or now - window.at >= 1 then\n\t\twindow = { at = now, count = 0 }\n\t\tcalls[player] = window\n\tend\n\n\twindow.count += 1\n\n\tif window.count > 6 then\n\t\treturn\n\tend\n\n\tif type(ability) ~= \"string\" or not ABILITIES[ability] then\n\t\treturn\n\tend\n\n\tif typeof(at) ~= \"Vector3\" or at ~= at then\n\t\treturn\n\tend\n\n\tlocal fighter = fighters[player]\n\n\tif fighter == nil then\n\t\treturn\n\tend\n\n\tlocal body = bodyOf(player)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif now < (fighter.ready[ability] or 0) then\n\t\treturn\n\tend\n\n\tfighter.ready[ability] = now + cooldown(ability)\n\tcooledRemote:FireClient(player, ability, cooldown(ability))\n\n\tif ability == \"Sword\" then\n\t\tswing(player, body)\n\telseif ability == \"Fireball\" then\n\t\tthrow(player, body, at)\n\telseif ability == \"Heal\" then\n\t\theal(body)\n\tend\nend)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\tcalls[player] = nil\nend)\n"
         },
@@ -122,9 +122,9 @@
           "file": "main.rivet",
           "line": 433,
           "note": "`client` puts a function, a value or a remote on each player's side. The server calls `cooled(player, ability, seconds)` and the client's remote runs there.",
-          "rivet": "client fn waiting(ability: Ability) -> string {\n    let left = (ready_at[ability] ?? 0) - now\n    if left <= 0 { \"{label(ability)} ready\" } else { \"{label(ability)} {math.ceil(left)}\" }\n}\n",
+          "rivet": "client fn waiting(ability: Ability) -> string {\n    let left = (ready_at[ability] ?? 0) - now\n    if left <= 0 { \"{ability.label()} ready\" } else { \"{ability.label()} {math.ceil(left)}\" }\n}\n",
           "server": null,
-          "client": "local function waiting(ability: number)\n\tlocal left: number = (ready_at[ability] or 0) - now\n\n\tif left <= 0 then\n\t\treturn `{label(ability)} ready`\n\telse\n\t\tlocal _1 = label(ability)\n\t\tlocal _2 = math.ceil(left)\n\t\tif _2 * 0 ~= 0 then rivet_whole(\"math.ceil\") end\n\t\treturn `{_1} {_2}`\n\tend\nend\n\n",
+          "client": "local function waiting(ability: number)\n\tlocal left: number = (ready_at[ability] or 0) - now\n\n\tif left <= 0 then\n\t\treturn `{Ability_label(ability)} ready`\n\telse\n\t\tlocal _1 = Ability_label(ability)\n\t\tlocal _2 = math.ceil(left)\n\t\tif _2 * 0 ~= 0 then rivet_whole(\"math.ceil\") end\n\t\treturn `{_1} {_2}`\n\tend\nend\n\n",
           "by_hand": "-- In a LocalScript, beside the server's Script.\nlocal readyAt: { [string]: number } = {}\n\ncooledRemote.OnClientEvent:Connect(function(ability: string, seconds: number)\n\treadyAt[ability] = os.clock() + seconds\nend)\n\nlocal function waiting(ability: string, now: number): string\n\tlocal left = (readyAt[ability] or 0) - now\n\treturn if left <= 0 then `{ability} ready` else `{ability} {math.ceil(left)}`\nend\n"
         }
       ],
@@ -133,10 +133,10 @@
           "title": "A remote to a client that names no player",
           "file": "main.rivet",
           "line": 376,
-          "before": "cooled(player, ability, cooldown(ability))",
-          "after": "cooled(ability, cooldown(ability))",
+          "before": "cooled(player, ability, ability.cooldown())",
+          "after": "cooled(ability, ability.cooldown())",
           "note": "In Luau, `FireClient(ability, ...)` stops with \"FireClient: player argument must be a Player object\" the first time anyone casts.",
-          "error": "main.rivet:376:5: error: `cooled` runs on one player's client: name the player first\n  376 |     cooled(ability, cooldown(ability))\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: `cooled(player, ability, cooldown(ability))`, or `cooled.all(ability, cooldown(ability))` for every player\n"
+          "error": "main.rivet:376:5: error[side]: `cooled` runs on one player's client: name the player first\n  376 |     cooled(ability, ability.cooldown())\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: `cooled(player, ability, ability.cooldown())`, or `cooled.all(ability, ability.cooldown())` for every player\n"
         },
         {
           "title": "The client's screen used on the server",
@@ -145,7 +145,7 @@
           "before": "flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)",
           "after": "ready_at.clear()",
           "note": "In Luau, the server's script has no `ready_at`: it is a global that reads `nil`, and the heal stops there.",
-          "error": "main.rivet:362:5: error: `ready_at` lives on the client, and this runs on the server\n  362 |     ready_at.clear()\n      |     ^^^^^^^^\n     help: the server changes what a client has through a `client remote fn`, which runs there\n"
+          "error": "main.rivet:362:5: error[side]: `ready_at` lives on the client, and this runs on the server\n  362 |     ready_at.clear()\n      |     ^^^^^^^^\n     help: the server changes what a client has through a `client remote fn`, which runs there\n"
         },
         {
           "title": "A player where a body is wanted",
@@ -154,7 +154,7 @@
           "before": "Heal => heal(body)",
           "after": "Heal => heal(player)",
           "note": "In Luau, `player.humanoid` is `nil`, and a heal stops the cast with \"attempt to index nil\".",
-          "error": "main.rivet:381:22: error: expected Body, and this is Player\n  381 |         Heal => heal(player)\n      |                      ^^^^^^\n"
+          "error": "main.rivet:381:22: error[wrong-type]: expected Body, and this is Player\n  381 |         Heal => heal(player)\n      |                      ^^^^^^\n"
         }
       ]
     },
@@ -192,7 +192,7 @@
           "before": "await task.wait(1)",
           "after": "task.wait(1)",
           "note": "In Luau, nothing marks a call that waits, so code after it can read a world that changed while it waited: a player gone, an arena destroyed.",
-          "error": "main.rivet:243:9: error: `task.wait` can wait, and other code runs meanwhile: write `await` before the call\n  243 |         task.wait(1)\n      |         ^^^^^^^^^^^^\n"
+          "error": "main.rivet:243:9: error[await]: `task.wait` can wait, and other code runs meanwhile: write `await` before the call\n  243 |         task.wait(1)\n      |         ^^^^^^^^^^^^\n"
         },
         {
           "title": "A body that might be gone",
@@ -201,7 +201,7 @@
           "before": "let root = root_of(player) ?? return false",
           "after": "let root = root_of(player)",
           "note": "In Luau, a player who left or died mid-match makes `root.Position` stop the match loop, and the lobby's clock with it.",
-          "error": "main.rivet:220:8: error: `root` may be nil (BasePart?), so it has no `Position`\n  220 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`\n"
+          "error": "main.rivet:220:8: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`\n  220 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`\n"
         },
         {
           "title": "A message to one player, with no player named",
@@ -210,7 +210,7 @@
           "before": "tell.all(\"Go! Don't fall\")",
           "after": "tell(\"Go! Don't fall\")",
           "note": "In Luau, `FireClient` with a string where the player goes stops the match the moment it starts.",
-          "error": "main.rivet:176:5: error: `tell` runs on one player's client: name the player first\n  176 |     tell(\"Go! Don't fall\")\n      |     ^^^^^^^^^^^^^^^^^^^^^^\n     help: `tell(player, \"Go! Don't fall\")`, or `tell.all(\"Go! Don't fall\")` for every player\n"
+          "error": "main.rivet:176:5: error[side]: `tell` runs on one player's client: name the player first\n  176 |     tell(\"Go! Don't fall\")\n      |     ^^^^^^^^^^^^^^^^^^^^^^\n     help: `tell(player, \"Go! Don't fall\")`, or `tell.all(\"Go! Don't fall\")` for every player\n"
         }
       ]
     },
@@ -225,7 +225,7 @@
           "line": 63,
           "note": "A data store holds JSON, which has no Vector3, Color3 or enum. Rivet knows every field's type, so it turns each to JSON and back, checks what it loads, and gives a field that doesn't fit its default. By hand, each type is converted both ways, and every value loaded is checked.",
           "rivet": "saved struct Garden {\n    coins: int = 10\n    seeds: [Seed: int] = [.Carrot: 5]\n    chosen: Seed = .Carrot\n    plants: [Plant] = []\n\n    @leaderboard\n    harvested: int = 0\n\n    color: Color3 = Color3.fromRGB(110, 75, 45)\n}\n",
-          "server": "local Garden = rivet_saved(\"Garden\", function()\n\treturn {coins = 10, seeds = {[0] = 5}, chosen = 0, plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}\nend, {\n\t{\"coins\", \"int\", nil},\n\t{\"seeds\", {key = {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, map = \"int\"}, nil},\n\t{\"chosen\", {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, nil},\n\t{\"plants\", {list = rivet_shape_Plant}, nil},\n\t{\"harvested\", \"int\", nil},\n\t{\"color\", \"Color3\", nil},\n}, rivet_dirty)\n\nlocal rivet_joined = {}\nlocal rivet_per_players = {}\n\nlocal function rivet_per_player(fresh: () -> any, keys: { string })\n\tlocal handlers = {}\n\tlocal kind = { of = {}, fresh = fresh, keys = keys }\n\n\tkind.added = {\n\t\tConnect = function(_, f)\n\t\t\ttable.insert(handlers, f)\n\n\t\t\tfor _, p in rivet_joined do\n\t\t\t\tlocal x = kind.of[p]\n\n\t\t\t\tif x ~= nil then\n\t\t\t\t\ttask.spawn(f, p, x)\n\t\t\t\tend\n\t\t\tend\n\n\t\t\treturn {\n\t\t\t\tDisconnect = function()\n\t\t\t\t\tlocal i = table.find(handlers, f)\n\n\t\t\t\t\tif i ~= nil then\n\t\t\t\t\t\ttable.remove(handlers, i)\n\t\t\t\t\tend\n\t\t\t\tend,\n\t\t\t}\n\t\tend,\n\t}\n\n\tkind.handlers = handlers\n\ttable.insert(rivet_per_players, kind)\n\treturn kind\nend\n\nlocal function rivet_join(p: Player)\n\tif table.find(rivet_joined, p) ~= nil then\n\t\treturn\n\tend\n\n\ttable.insert(rivet_joined, p)\n\n\tfor _, kind in rivet_per_players do\n\t\tlocal x = kind.fresh()\n\t\tkind.of[p] = x\n\n\t\tfor _, f in kind.handlers do\n\t\t\ttask.spawn(f, p, x)\n\t\tend\n\tend\nend\n\nlocal function rivet_per_player_start()\n\tlocal Players = game:GetService(\"Players\")\n\tPlayers.PlayerAdded:Connect(rivet_join)\n\n\tPlayers.PlayerRemoving:Connect(function(p)\n\t\ttask.defer(function()\n\t\t\tlocal i = table.find(rivet_joined, p)\n\n\t\t\tif i ~= nil then\n\t\t\t\ttable.remove(rivet_joined, i)\n\t\t\tend\n\n\t\t\tfor _, kind in rivet_per_players do\n\t\t\t\tkind.of[p] = nil\n\t\t\tend\n\t\tend)\n\tend)\n\n\tfor _, p in Players:GetPlayers() do\n\t\trivet_join(p)\n\tend\nend\n\nlocal function rivet_reset(kind: any)\n\tfor _, x in kind.of do\n\t\tlocal fresh = kind.fresh()\n\n\t\tfor _, k in kind.keys do\n\t\t\tx[k] = fresh[k]\n\t\tend\n\tend\nend\n\nlocal Gardener = rivet_per_player(function()\n\treturn {plot = nil}\nend, { \"plot\" })\n\nrivet_per_player_start()\nlocal harvest\n\nlocal function seed_name(seed: number)\n\tif seed == 0 then\n\t\treturn \"Carrot\"\n\telseif seed == 1 then\n\t\treturn \"Pumpkin\"\n\telse\n\t\treturn \"Sunflower\"\n\tend\nend\n\nlocal function grow_time(seed: number)\n\tif seed == 0 then\n\t\treturn 20\n\telseif seed == 1 then\n\t\treturn 60\n\telse\n\t\treturn 180\n\tend\nend\n\nlocal function price(seed: number)\n\tif seed == 0 then\n\t\treturn 2\n\telseif seed == 1 then\n\t\treturn 8\n\telse\n\t\treturn 20\n\tend\nend\n\nlocal function worth(seed: number)\n\tif seed == 0 then\n\t\treturn 5\n\telseif seed == 1 then\n\t\treturn 25\n\telse\n\t\treturn 70\n\tend\nend\n\nlocal function ripe_color(seed: number)\n\tif seed == 0 then\n\t\treturn Color3.fromRGB(240, 130, 30)\n\telseif seed == 1 then\n\t\treturn Color3.fromRGB(230, 100, 20)\n\telse\n\t\treturn Color3.fromRGB(250, 210, 40)\n\tend\nend\n\nGarden.loaded:Connect(rivet_thread(\"`on` at main.rivet:63\", function(rivet_player, rivet_it: {any})\n\tlocal rivet_board = rivet_player:FindFirstChild(\"leaderstats\")\n\n\tif rivet_board == nil then\n\t\tlocal _1 = Instance.new(\"Folder\")\n\t\t_1.Name = \"leaderstats\"\n\t\t_1.Parent = rivet_player\n\t\trivet_board = _1\n\tend\n\n\tdo\n\t\tlocal _2 = Instance.new(\"IntValue\")\n\t\t_2.Name = \"Harvested\"\n\n\t\tlocal function _3()\n\t\t\t_2.Value = rivet_it.harvested\n\t\tend\n\n\t\trivet_follow(_2, _3, rivet_shows[6])\n\t\t_2.Parent = rivet_board\n\tend\nend, true))\n\n",
+          "server": "local Garden = rivet_saved(\"Garden\", function()\n\treturn {coins = 10, seeds = {[0] = 5}, chosen = 0, plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}\nend, {\n\t{\"coins\", \"int\", nil},\n\t{\"seeds\", {key = {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, map = \"int\"}, nil},\n\t{\"chosen\", {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, nil},\n\t{\"plants\", {list = rivet_shape_Plant}, nil},\n\t{\"harvested\", \"int\", nil},\n\t{\"color\", \"Color3\", nil},\n}, rivet_dirty)\n\nlocal rivet_joined = {}\nlocal rivet_per_players = {}\n\nlocal function rivet_per_player(fresh: () -> any, keys: { string })\n\tlocal handlers = {}\n\tlocal kind = { of = {}, fresh = fresh, keys = keys }\n\n\tkind.added = {\n\t\tConnect = function(_, f)\n\t\t\ttable.insert(handlers, f)\n\n\t\t\tfor _, p in rivet_joined do\n\t\t\t\tlocal x = kind.of[p]\n\n\t\t\t\tif x ~= nil then\n\t\t\t\t\ttask.spawn(f, p, x)\n\t\t\t\tend\n\t\t\tend\n\n\t\t\treturn {\n\t\t\t\tDisconnect = function()\n\t\t\t\t\tlocal i = table.find(handlers, f)\n\n\t\t\t\t\tif i ~= nil then\n\t\t\t\t\t\ttable.remove(handlers, i)\n\t\t\t\t\tend\n\t\t\t\tend,\n\t\t\t}\n\t\tend,\n\t}\n\n\tkind.handlers = handlers\n\ttable.insert(rivet_per_players, kind)\n\treturn kind\nend\n\nlocal function rivet_join(p: Player)\n\tif table.find(rivet_joined, p) ~= nil then\n\t\treturn\n\tend\n\n\ttable.insert(rivet_joined, p)\n\n\tfor _, kind in rivet_per_players do\n\t\tlocal x = kind.fresh()\n\t\tkind.of[p] = x\n\n\t\tfor _, f in kind.handlers do\n\t\t\ttask.spawn(f, p, x)\n\t\tend\n\tend\nend\n\nlocal function rivet_per_player_start()\n\tlocal Players = game:GetService(\"Players\")\n\tPlayers.PlayerAdded:Connect(rivet_join)\n\n\tPlayers.PlayerRemoving:Connect(function(p)\n\t\ttask.defer(function()\n\t\t\tlocal i = table.find(rivet_joined, p)\n\n\t\t\tif i ~= nil then\n\t\t\t\ttable.remove(rivet_joined, i)\n\t\t\tend\n\n\t\t\tfor _, kind in rivet_per_players do\n\t\t\t\tkind.of[p] = nil\n\t\t\tend\n\t\tend)\n\tend)\n\n\tfor _, p in Players:GetPlayers() do\n\t\trivet_join(p)\n\tend\nend\n\nlocal function rivet_reset(kind: any)\n\tfor _, x in kind.of do\n\t\tlocal fresh = kind.fresh()\n\n\t\tfor _, k in kind.keys do\n\t\t\tx[k] = fresh[k]\n\t\tend\n\tend\nend\n\nlocal Gardener = rivet_per_player(function()\n\treturn {plot = nil}\nend, { \"plot\" })\n\nrivet_per_player_start()\nlocal harvest\n\nlocal function Seed_name(self: number)\n\tif self == 0 then\n\t\treturn \"Carrot\"\n\telseif self == 1 then\n\t\treturn \"Pumpkin\"\n\telse\n\t\treturn \"Sunflower\"\n\tend\nend\n\nlocal function Seed_grow_time(self: number)\n\tif self == 0 then\n\t\treturn 20\n\telseif self == 1 then\n\t\treturn 60\n\telse\n\t\treturn 180\n\tend\nend\n\nlocal function Seed_price(self: number)\n\tif self == 0 then\n\t\treturn 2\n\telseif self == 1 then\n\t\treturn 8\n\telse\n\t\treturn 20\n\tend\nend\n\nlocal function Seed_worth(self: number)\n\tif self == 0 then\n\t\treturn 5\n\telseif self == 1 then\n\t\treturn 25\n\telse\n\t\treturn 70\n\tend\nend\n\nlocal function Seed_ripe_color(self: number)\n\tif self == 0 then\n\t\treturn Color3.fromRGB(240, 130, 30)\n\telseif self == 1 then\n\t\treturn Color3.fromRGB(230, 100, 20)\n\telse\n\t\treturn Color3.fromRGB(250, 210, 40)\n\tend\nend\n\nGarden.loaded:Connect(rivet_thread(\"`on` at main.rivet:63\", function(rivet_player, rivet_it: {any})\n\tlocal rivet_board = rivet_player:FindFirstChild(\"leaderstats\")\n\n\tif rivet_board == nil then\n\t\tlocal _1 = Instance.new(\"Folder\")\n\t\t_1.Name = \"leaderstats\"\n\t\t_1.Parent = rivet_player\n\t\trivet_board = _1\n\tend\n\n\tdo\n\t\tlocal _2 = Instance.new(\"IntValue\")\n\t\t_2.Name = \"Harvested\"\n\n\t\tlocal function _3()\n\t\t\t_2.Value = rivet_it.harvested\n\t\tend\n\n\t\trivet_follow(_2, _3, rivet_shows[6])\n\t\t_2.Parent = rivet_board\n\tend\nend, true))\n\n",
           "client": "local Garden = rivet_mine(\"Garden\", function()\n\treturn {coins = 10, seeds = {[0] = 5}, chosen = 0, plants = {}, harvested = 0, color = Color3.fromRGB(110, 75, 45)}\nend, {\n\t{\"coins\", \"int\", nil},\n\t{\"seeds\", {key = {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, map = \"int\"}, nil},\n\t{\"chosen\", {cases = {\"Carrot\", \"Pumpkin\", \"Sunflower\"}}, nil},\n\t{\"plants\", {list = rivet_shape_Plant}, nil},\n\t{\"harvested\", \"int\", nil},\n\t{\"color\", \"Color3\", nil},\n}, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8])\n\n",
           "by_hand": "local SEEDS = { Carrot = true, Pumpkin = true, Sunflower = true }\n\nlocal TEMPLATE = {\n\tcoins = 10,\n\tseeds = { Carrot = 5 },\n\tchosen = \"Carrot\",\n\tplants = {},\n\tharvested = 0,\n\tcolor = { 110, 75, 45 },\n}\n\nlocal function isNumbers(t, n: number): boolean\n\tif type(t) ~= \"table\" then\n\t\treturn false\n\tend\n\n\tfor i = 1, n do\n\t\tif type(t[i]) ~= \"number\" or t[i] ~= t[i] then\n\t\t\treturn false\n\t\tend\n\tend\n\n\treturn true\nend\n\nlocal function encode(garden)\n\tlocal plants = {}\n\n\tfor _, plant in garden.plants do\n\t\tlocal s = plant.spot\n\t\ttable.insert(plants, { seed = plant.seed, spot = { s.X, s.Y, s.Z }, planted = plant.planted })\n\tend\n\n\tlocal c = garden.color\n\n\treturn {\n\t\tcoins = garden.coins,\n\t\tseeds = garden.seeds,\n\t\tchosen = garden.chosen,\n\t\tplants = plants,\n\t\tharvested = garden.harvested,\n\t\tcolor = { math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255) },\n\t}\nend\n\nlocal function decode(data)\n\tlocal garden = {\n\t\tcoins = if type(data.coins) == \"number\" then data.coins else TEMPLATE.coins,\n\t\tseeds = {},\n\t\tchosen = if SEEDS[data.chosen] then data.chosen else TEMPLATE.chosen,\n\t\tplants = {},\n\t\tharvested = if type(data.harvested) == \"number\" then data.harvested else 0,\n\t\tcolor = Color3.fromRGB(110, 75, 45),\n\t}\n\n\tif type(data.seeds) == \"table\" then\n\t\tfor seed, count in data.seeds do\n\t\t\tif SEEDS[seed] and type(count) == \"number\" then\n\t\t\t\tgarden.seeds[seed] = count\n\t\t\tend\n\t\tend\n\tend\n\n\tif type(data.plants) == \"table\" then\n\t\tfor _, p in data.plants do\n\t\t\tif type(p) == \"table\" and SEEDS[p.seed] and isNumbers(p.spot, 3) and type(p.planted) == \"number\" then\n\t\t\t\ttable.insert(garden.plants, { seed = p.seed, spot = Vector3.new(p.spot[1], p.spot[2], p.spot[3]), planted = p.planted })\n\t\t\tend\n\t\tend\n\tend\n\n\tif isNumbers(data.color, 3) then\n\t\tgarden.color = Color3.fromRGB(data.color[1], data.color[2], data.color[3])\n\tend\n\n\treturn garden\nend\n\n-- ... and the session lock, retries and saves around them, as in game 4.\n"
         }
@@ -238,25 +238,25 @@
           "before": "seeds: [Seed: int] = [.Carrot: 5]",
           "after": "seeds: [Seed: int] = [.Carot: 5]",
           "note": "In Luau, the key is a string, `\"Carot\"`, and every new player starts with five seeds they can never plant.",
-          "error": "main.rivet:65:28: error: `Seed` has no case `Carot`\n  65 |     seeds: [Seed: int] = [.Carot: 5]\n     |                            ^^^^^\n    help: did you mean `Carrot`?\n"
+          "error": "main.rivet:65:28: error[no-member]: `Seed` has no case `Carot`\n  65 |     seeds: [Seed: int] = [.Carot: 5]\n     |                            ^^^^^\n    help: did you mean `Carrot`?\n"
         },
         {
           "title": "A case left out",
           "file": "main.rivet",
-          "line": 43,
+          "line": 42,
           "before": "Sunflower => 70",
           "after": "",
           "note": "In Luau, a ripe sunflower sells for `nil`, and `coins += nil` stops the harvest.",
-          "error": "main.rivet:40:5: error: this `match` misses `Sunflower`\n  40 |     match seed {\n     |     ^^^^^^^^^^^^\n    help: add `Sunflower => ...`, or `_ => ...` for the rest\n"
+          "error": "main.rivet:39:9: error[match]: this `match` misses `Sunflower`\n  39 |         match self {\n     |         ^^^^^^^^^^^^\n    help: add `Sunflower => ...`, or `_ => ...` for the rest\n"
         },
         {
           "title": "A number where a whole number is saved",
           "file": "main.rivet",
           "line": 194,
-          "before": "garden.coins += worth(plant.seed)",
-          "after": "garden.coins += worth(plant.seed) * 1.5",
+          "before": "garden.coins += plant.seed.worth()",
+          "after": "garden.coins += plant.seed.worth() * 1.5",
           "note": "In Luau, coins become 7.5, and the half coin is saved and shown with no word.",
-          "error": "main.rivet:194:5: error: `garden.coins` is an int, and this change makes it a number\n  194 |     garden.coins += worth(plant.seed) * 1.5\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: make the change whole: `garden.coins += math.round(worth(plant.seed) * 1.5)`\n"
+          "error": "main.rivet:194:5: error[numbers]: `garden.coins` is an int, and this change makes it a number\n  194 |     garden.coins += plant.seed.worth() * 1.5\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: make the change whole: `garden.coins += math.round(plant.seed.worth() * 1.5)`\n"
         }
       ]
     },
@@ -270,9 +270,9 @@
           "file": "main.rivet",
           "line": 289,
           "note": "An Instance's children go in a block after it. A property that reads something that changes, such as `have(helper)` or `Workshop.mine.gears`, follows it: when the server sends the workshop, the row's count, price and colour change with it. By hand, the row is built in one place and set again in another, after every change.",
-          "rivet": "client fn shop_row(helper: Helper) -> Frame {\n    Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL, LayoutOrder: gives(helper)) {\n        UICorner(CornerRadius: UDim(0, 8))\n\n        TextLabel(\n            Text: \"{helper_name(helper)}  x{have(helper)}\",\n            Position: UDim2(0, 12, 0, 6),\n            Size: UDim2(1, -128, 0, 30),\n            BackgroundTransparency: 1,\n            TextColor3: LIGHT,\n            TextScaled: true,\n            TextXAlignment: .Left,\n            Font: .BuilderSansBold,\n        )\n\n        TextLabel(\n            Text: \"+{gives(helper)} gears a second\",\n            Position: UDim2(0, 12, 0, 36),\n            Size: UDim2(1, -128, 0, 20),\n            BackgroundTransparency: 1,\n            TextColor3: BRASS,\n            TextScaled: true,\n            TextXAlignment: .Left,\n        )\n\n        let buy = TextButton(\n            Text: short(cost(helper)),\n            Position: UDim2(1, -104, 0.5, -20),\n            Size: UDim2(0, 92, 0, 40),\n            BackgroundColor3: pay_color(cost(helper)),\n            TextColor3: LIGHT,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        ) {\n            UICorner(CornerRadius: UDim(0, 6))\n        }\n\n        on buy.Activated {\n            hire(helper)\n        }\n    }\n}\n",
+          "rivet": "client fn shop_row(helper: Helper) -> Frame {\n    Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL, LayoutOrder: helper.gives()) {\n        UICorner(CornerRadius: UDim(0, 8))\n\n        TextLabel(\n            Text: \"{helper.name()}  x{have(helper)}\",\n            Position: UDim2(0, 12, 0, 6),\n            Size: UDim2(1, -128, 0, 30),\n            BackgroundTransparency: 1,\n            TextColor3: LIGHT,\n            TextScaled: true,\n            TextXAlignment: .Left,\n            Font: .BuilderSansBold,\n        )\n\n        TextLabel(\n            Text: \"+{helper.gives()} gears a second\",\n            Position: UDim2(0, 12, 0, 36),\n            Size: UDim2(1, -128, 0, 20),\n            BackgroundTransparency: 1,\n            TextColor3: BRASS,\n            TextScaled: true,\n            TextXAlignment: .Left,\n        )\n\n        let buy = TextButton(\n            Text: short(cost(helper)),\n            Position: UDim2(1, -104, 0.5, -20),\n            Size: UDim2(0, 92, 0, 40),\n            BackgroundColor3: pay_color(cost(helper)),\n            TextColor3: LIGHT,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        ) {\n            UICorner(CornerRadius: UDim(0, 6))\n        }\n\n        on buy.Activated {\n            hire(helper)\n        }\n    }\n}\n",
           "server": null,
-          "client": "local function shop_row(helper: number)\n\tlocal frame = Instance.new(\"Frame\")\n\tframe.Size = UDim2.new(1, 0, 0, 64)\n\tframe.BackgroundColor3 = PANEL\n\tframe.LayoutOrder = gives(helper)\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"UICorner\")\n\t\t\t_1.CornerRadius = UDim.new(0, 8)\n\t\t\t_1.Parent = frame\n\t\tend\n\n\t\tdo\n\t\t\tlocal _2 = Instance.new(\"TextLabel\")\n\n\t\t\tlocal function _3()\n\t\t\t\t_2.Text = `{helper_name(helper)}  x{have(helper)}`\n\t\t\tend\n\n\t\t\trivet_follow(_2, _3, rivet_shows[7], rivet_shows[10])\n\t\t\t_2.Position = UDim2.new(0, 12, 0, 6)\n\t\t\t_2.Size = UDim2.new(1, -128, 0, 30)\n\t\t\t_2.BackgroundTransparency = 1\n\t\t\t_2.TextColor3 = LIGHT\n\t\t\t_2.TextScaled = true\n\t\t\t_2.TextXAlignment = Enum.TextXAlignment.Left\n\t\t\t_2.Font = Enum.Font.BuilderSansBold\n\t\t\t_2.Parent = frame\n\t\tend\n\n\t\tdo\n\t\t\tlocal _4 = Instance.new(\"TextLabel\")\n\t\t\t_4.Text = `+{gives(helper)} gears a second`\n\t\t\t_4.Position = UDim2.new(0, 12, 0, 36)\n\t\t\t_4.Size = UDim2.new(1, -128, 0, 20)\n\t\t\t_4.BackgroundTransparency = 1\n\t\t\t_4.TextColor3 = BRASS\n\t\t\t_4.TextScaled = true\n\t\t\t_4.TextXAlignment = Enum.TextXAlignment.Left\n\t\t\t_4.Parent = frame\n\t\tend\n\n\t\tlocal buy = Instance.new(\"TextButton\")\n\n\t\tlocal function _5()\n\t\t\tbuy.Text = short(cost(helper))\n\t\tend\n\n\t\trivet_follow(buy, _5, rivet_shows[7], rivet_shows[10])\n\t\tbuy.Position = UDim2.new(1, -104, 0.5, -20)\n\t\tbuy.Size = UDim2.new(0, 92, 0, 40)\n\n\t\tlocal function _6()\n\t\t\tbuy.BackgroundColor3 = pay_color(cost(helper))\n\t\tend\n\n\t\trivet_follow(buy, _6, rivet_shows[5], rivet_shows[7], rivet_shows[10])\n\t\tbuy.TextColor3 = LIGHT\n\t\tbuy.TextScaled = true\n\t\tbuy.Font = Enum.Font.BuilderSansBold\n\n\t\tdo\n\t\t\tdo\n\t\t\t\tlocal _7 = Instance.new(\"UICorner\")\n\t\t\t\t_7.CornerRadius = UDim.new(0, 6)\n\t\t\t\t_7.Parent = buy\n\t\t\tend\n\t\tend\n\n\t\tbuy.Parent = frame\n\n\t\tbuy.Activated:Connect(rivet_thread(\"`on` at main.rivet:326\", function()\n\t\t\tlocal _8 = buffer.create(1)\n\t\t\tbuffer.writeu8(_8, 0, helper)\n\t\t\tremote_hire:FireServer(_8)\n\t\tend, true))\n\tend\n\n\treturn frame\nend\n\n",
+          "client": "local function shop_row(helper: number)\n\tlocal frame = Instance.new(\"Frame\")\n\tframe.Size = UDim2.new(1, 0, 0, 64)\n\tframe.BackgroundColor3 = PANEL\n\tframe.LayoutOrder = Helper_gives(helper)\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"UICorner\")\n\t\t\t_1.CornerRadius = UDim.new(0, 8)\n\t\t\t_1.Parent = frame\n\t\tend\n\n\t\tdo\n\t\t\tlocal _2 = Instance.new(\"TextLabel\")\n\n\t\t\tlocal function _3()\n\t\t\t\t_2.Text = `{Helper_name(helper)}  x{have(helper)}`\n\t\t\tend\n\n\t\t\trivet_follow(_2, _3, rivet_shows[7], rivet_shows[10])\n\t\t\t_2.Position = UDim2.new(0, 12, 0, 6)\n\t\t\t_2.Size = UDim2.new(1, -128, 0, 30)\n\t\t\t_2.BackgroundTransparency = 1\n\t\t\t_2.TextColor3 = LIGHT\n\t\t\t_2.TextScaled = true\n\t\t\t_2.TextXAlignment = Enum.TextXAlignment.Left\n\t\t\t_2.Font = Enum.Font.BuilderSansBold\n\t\t\t_2.Parent = frame\n\t\tend\n\n\t\tdo\n\t\t\tlocal _4 = Instance.new(\"TextLabel\")\n\t\t\t_4.Text = `+{Helper_gives(helper)} gears a second`\n\t\t\t_4.Position = UDim2.new(0, 12, 0, 36)\n\t\t\t_4.Size = UDim2.new(1, -128, 0, 20)\n\t\t\t_4.BackgroundTransparency = 1\n\t\t\t_4.TextColor3 = BRASS\n\t\t\t_4.TextScaled = true\n\t\t\t_4.TextXAlignment = Enum.TextXAlignment.Left\n\t\t\t_4.Parent = frame\n\t\tend\n\n\t\tlocal buy = Instance.new(\"TextButton\")\n\n\t\tlocal function _5()\n\t\t\tbuy.Text = short(cost(helper))\n\t\tend\n\n\t\trivet_follow(buy, _5, rivet_shows[7], rivet_shows[10])\n\t\tbuy.Position = UDim2.new(1, -104, 0.5, -20)\n\t\tbuy.Size = UDim2.new(0, 92, 0, 40)\n\n\t\tlocal function _6()\n\t\t\tbuy.BackgroundColor3 = pay_color(cost(helper))\n\t\tend\n\n\t\trivet_follow(buy, _6, rivet_shows[5], rivet_shows[7], rivet_shows[10])\n\t\tbuy.TextColor3 = LIGHT\n\t\tbuy.TextScaled = true\n\t\tbuy.Font = Enum.Font.BuilderSansBold\n\n\t\tdo\n\t\t\tdo\n\t\t\t\tlocal _7 = Instance.new(\"UICorner\")\n\t\t\t\t_7.CornerRadius = UDim.new(0, 6)\n\t\t\t\t_7.Parent = buy\n\t\t\tend\n\t\tend\n\n\t\tbuy.Parent = frame\n\n\t\tbuy.Activated:Connect(rivet_thread(\"`on` at main.rivet:326\", function()\n\t\t\tlocal _8 = buffer.create(1)\n\t\t\tbuffer.writeu8(_8, 0, helper)\n\t\t\tremote_hire:FireServer(_8)\n\t\tend, true))\n\tend\n\n\treturn frame\nend\n\n",
           "by_hand": "local function shopRow(helper: string): Frame\n\tlocal row = Instance.new(\"Frame\")\n\trow.Size = UDim2.new(1, 0, 0, 64)\n\trow.BackgroundColor3 = PANEL\n\trow.LayoutOrder = gives(helper)\n\tlocal corner = Instance.new(\"UICorner\")\n\tcorner.CornerRadius = UDim.new(0, 8)\n\tcorner.Parent = row\n\tlocal title = Instance.new(\"TextLabel\")\n\ttitle.Position = UDim2.new(0, 12, 0, 6)\n\ttitle.Size = UDim2.new(1, -128, 0, 30)\n\ttitle.BackgroundTransparency = 1\n\ttitle.TextColor3 = LIGHT\n\ttitle.TextScaled = true\n\ttitle.TextXAlignment = Enum.TextXAlignment.Left\n\ttitle.Font = Enum.Font.BuilderSansBold\n\ttitle.Parent = row\n\tlocal rate = Instance.new(\"TextLabel\")\n\trate.Text = `+{gives(helper)} gears a second`\n\trate.Position = UDim2.new(0, 12, 0, 36)\n\trate.Size = UDim2.new(1, -128, 0, 20)\n\trate.BackgroundTransparency = 1\n\trate.TextColor3 = BRASS\n\trate.TextScaled = true\n\trate.TextXAlignment = Enum.TextXAlignment.Left\n\trate.Parent = row\n\tlocal buy = Instance.new(\"TextButton\")\n\tbuy.Position = UDim2.new(1, -104, 0.5, -20)\n\tbuy.Size = UDim2.new(0, 92, 0, 40)\n\tbuy.TextColor3 = LIGHT\n\tbuy.TextScaled = true\n\tbuy.Font = Enum.Font.BuilderSansBold\n\tbuy.Parent = row\n\tlocal buyCorner = Instance.new(\"UICorner\")\n\tbuyCorner.CornerRadius = UDim.new(0, 6)\n\tbuyCorner.Parent = buy\n\n\tbuy.Activated:Connect(function()\n\t\thireRemote:FireServer(helper)\n\tend)\n\n\t-- Set again whenever the server sends the workshop.\n\tlocal function update()\n\t\tlocal cost = cost(helper)\n\t\ttitle.Text = `{helperName(helper)}  x{have(helper)}`\n\t\tbuy.Text = short(cost)\n\t\tbuy.BackgroundColor3 = if mine.gears >= cost then GREEN else GREY\n\tend\n\n\tupdate()\n\ttable.insert(updaters, update)\n\treturn row\nend\n\nworkshopRemote.OnClientEvent:Connect(function(workshop)\n\tmine = workshop\n\n\tfor _, update in updaters do\n\t\tupdate()\n\tend\nend)\n"
         }
       ],
@@ -284,25 +284,25 @@
           "before": "hire(helper)",
           "after": "Workshop.mine.gears -= cost(helper)",
           "note": "In Luau, the client's copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send.",
-          "error": "main.rivet:327:13: error: `Workshop` is the server's, sent to this client: a change here would be lost\n  327 |             Workshop.mine.gears -= cost(helper)\n      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: change it on the server, from a server remote\n"
+          "error": "main.rivet:327:13: error[side]: `Workshop` is the server's, sent to this client: a change here would be lost\n  327 |             Workshop.mine.gears -= cost(helper)\n      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: change it on the server, from a server remote\n"
         },
         {
           "title": "A typo in a name",
           "file": "main.rivet",
           "line": 305,
-          "before": "Text: \"+{gives(helper)} gears a second\",",
-          "after": "Text: \"+{gives(helpr)} gears a second\",",
+          "before": "Text: \"+{helper.gives()} gears a second\",",
+          "after": "Text: \"+{helpr.gives()} gears a second\",",
           "note": "In Luau, `helpr` is a global that reads `nil`, and the shop stops when it is first drawn.",
-          "error": "main.rivet:305:28: error: no name `helpr` here\n  305 |             Text: \"+{gives(helpr)} gears a second\",\n      |                            ^^^^^\n     help: did you mean `helper`?\n"
+          "error": "main.rivet:305:22: error[no-name]: no name `helpr` here\n  305 |             Text: \"+{helpr.gives()} gears a second\",\n      |                      ^^^^^\n     help: did you mean `helper`?\n"
         },
         {
           "title": "A helper's name sent where a helper is wanted",
           "file": "main.rivet",
           "line": 327,
           "before": "hire(helper)",
-          "after": "hire(helper_name(helper))",
+          "after": "hire(helper.name())",
           "note": "In Luau, the server gets \"Steam engine\" where it checks for \"Engine\", and drops that hire with no word.",
-          "error": "main.rivet:327:18: error: expected Helper, and this is string\n  327 |             hire(helper_name(helper))\n      |                  ^^^^^^^^^^^^^^^^^^^\n"
+          "error": "main.rivet:327:18: error[wrong-type]: expected Helper, and this is string\n  327 |             hire(helper.name())\n      |                  ^^^^^^^^^^^^^\n"
         }
       ]
     },
@@ -316,8 +316,8 @@
           "file": "hero.rivet",
           "line": 79,
           "note": "hero.rivet says `use look.{short}`, and other files `use hero.{...}`: Rivet orders the files and writes one module, so no `require` path or load order is written by hand. `Hero.mine`, the client's copy of its hero, follows each change with no line that sends it.",
-          "rivet": "@limit(per_second: 6)\npub server remote fn buy(player: Player, power: Power) {\n    let hero = Hero.of(player) ?? return\n    let now = level(hero, power)\n    let cost = price(power, now + 1)\n\n    if hero.coins < cost {\n        tell(player, \"{power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}\")\n        return\n    }\n\n    hero.coins -= cost\n    hero.levels[power] = now + 1\n    tell(player, \"{power_name(power)} {now + 1}: {power_says(power, now + 1)}\")\n}\n",
-          "server": "local function buy(player, rivet_b)\n\tif not remote_buy_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 1 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal power = buffer.readu8(rivet_b, rivet_at)\n\n\tif power > 2 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal hero: {any} = Hero.saves[player]\n\n\tif hero == nil then\n\t\treturn\n\tend\n\n\tlocal now: number = level(hero, power)\n\tlocal cost: number = price(power, now + 1)\n\tlocal hero_coins: number = hero.coins\n\n\tif hero_coins < cost then\n\t\tremote_tell:FireClient(player, `{power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero_coins)}`)\n\t\treturn\n\tend\n\n\thero.coins -= cost\n\trivet_dirty(Hero, hero)\n\thero.levels[power] = now + 1\n\trivet_dirty(Hero, hero)\n\tremote_tell:FireClient(player, `{power_name(power)} {now + 1}: {power_says(power, now + 1)}`)\nend\n\nremote_buy.OnServerEvent:Connect(rivet_thread(\"remote `buy`\", buy, true, nil, 1))\nrivet_said[1] = {\"buy\", rivet_unpack.buy, {\"Bolt\", \"Nova\", \"Haste\"}}\n\n",
+          "rivet": "@limit(per_second: 6)\npub server remote fn buy(player: Player, power: Power) {\n    let hero = Hero.of(player) ?? return\n    let now = level(hero, power)\n    let cost = power.price(now + 1)\n\n    if hero.coins < cost {\n        tell(player, \"{power.name()} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}\")\n        return\n    }\n\n    hero.coins -= cost\n    hero.levels[power] = now + 1\n    tell(player, \"{power.name()} {now + 1}: {power.says(now + 1)}\")\n}\n",
+          "server": "local function buy(player, rivet_b)\n\tif not remote_buy_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 1 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal power = buffer.readu8(rivet_b, rivet_at)\n\n\tif power > 2 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal hero: {any} = Hero.saves[player]\n\n\tif hero == nil then\n\t\treturn\n\tend\n\n\tlocal now: number = level(hero, power)\n\tlocal cost: number = Power_price(power, now + 1)\n\tlocal hero_coins: number = hero.coins\n\n\tif hero_coins < cost then\n\t\tremote_tell:FireClient(player, `{Power_name(power)} {now + 1}: {short(cost)} coins, and you have {short(hero_coins)}`)\n\t\treturn\n\tend\n\n\thero.coins -= cost\n\trivet_dirty(Hero, hero)\n\thero.levels[power] = now + 1\n\trivet_dirty(Hero, hero)\n\tremote_tell:FireClient(player, `{Power_name(power)} {now + 1}: {Power_says(power, now + 1)}`)\nend\n\nremote_buy.OnServerEvent:Connect(rivet_thread(\"remote `buy`\", buy, true, nil, 1))\nrivet_said[1] = {\"buy\", rivet_unpack.buy, {\"Bolt\", \"Nova\", \"Haste\"}}\n\n",
           "client": null,
           "by_hand": "-- ServerScriptService/Keep/Hero.server.luau\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Shared = require(ReplicatedStorage.Keep.Shared) -- prices and names, for both sides\nlocal Look = require(ReplicatedStorage.Keep.Look)\nlocal Profiles = require(script.Parent.Profiles) -- the ProfileStore sessions, as in game 4\nlocal Remotes = ReplicatedStorage.Keep.Remotes\n\nlocal POWERS = { Bolt = true, Nova = true, Haste = true }\nlocal calls: { [Player]: { at: number, count: number } } = {}\n\nRemotes.Buy.OnServerEvent:Connect(function(player, power)\n\tlocal clock = os.clock()\n\tlocal window = calls[player]\n\n\tif window == nil or clock - window.at >= 1 then\n\t\twindow = { at = clock, count = 0 }\n\t\tcalls[player] = window\n\tend\n\n\twindow.count += 1\n\n\tif window.count > 6 then\n\t\treturn\n\tend\n\n\tif type(power) ~= \"string\" or not POWERS[power] then\n\t\treturn\n\tend\n\n\tlocal hero = Profiles.dataOf(player)\n\n\tif hero == nil then\n\t\treturn\n\tend\n\n\tlocal now = hero.levels[power] or 1\n\tlocal cost = Shared.price(power, now + 1)\n\n\tif hero.coins < cost then\n\t\tRemotes.Tell:FireClient(player, `{Shared.powerName(power)} {now + 1}: {Look.short(cost)} coins, and you have {Look.short(hero.coins)}`)\n\t\treturn\n\tend\n\n\thero.coins -= cost\n\thero.levels[power] = now + 1\n\tRemotes.Hero:FireClient(player, { coins = hero.coins, levels = hero.levels }) -- the client's copy, by hand\n\tRemotes.Tell:FireClient(player, `{Shared.powerName(power)} {now + 1}: {Shared.powerSays(power, now + 1)}`)\nend)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\tcalls[player] = nil\nend)\n"
         }
@@ -330,16 +330,16 @@
           "before": "use monsters.{GATES, HEART_MAX, heart}",
           "after": "use monsters.{GATES, HEART_MAX, hearts}",
           "note": "In Luau, `Monsters.hearts` is `nil`, and the heart's colour stops the script when it is first drawn.",
-          "error": "main.rivet:2:33: error: monsters.rivet has no `hearts`\n  2 | use monsters.{GATES, HEART_MAX, hearts}\n    |                                 ^^^^^^\n   help: did you mean `heart`?\n"
+          "error": "main.rivet:2:33: error[files]: monsters.rivet has no `hearts`\n  2 | use monsters.{GATES, HEART_MAX, hearts}\n    |                                 ^^^^^^\n   help: did you mean `heart`?\n"
         },
         {
           "title": "A function another file uses, made private",
           "file": "hero.rivet",
-          "line": 15,
-          "before": "pub fn power_name(power: Power) -> string {",
-          "after": "fn power_name(power: Power) -> string {",
+          "line": 42,
+          "before": "pub fn powers() -> [Power] {",
+          "after": "fn powers() -> [Power] {",
           "note": "In Luau, a local function left out of the module's table reads `nil` in the screen's script, and the shop stops when it opens.",
-          "error": "screen.rivet:2:32: error: `power_name` is not `pub` in hero.rivet\n  2 | use hero.{Hero, Power, powers, power_name, power_says, price, level, buy}\n    |                                ^^^^^^^^^^\n   help: mark it `pub` there for other files to use it\n"
+          "error": "screen.rivet:2:24: error[files]: `powers` is not `pub` in hero.rivet\n  2 | use hero.{Hero, Power, powers, level, buy}\n    |                        ^^^^^^\n   help: mark it `pub` there for other files to use it\n"
         },
         {
           "title": "A file that uses main.rivet",
@@ -348,7 +348,7 @@
           "before": "pub let GOLD = Color3.fromRGB(240, 196, 80)",
           "after": "use main.{heart_color}",
           "note": "In Luau, two modules that require each other stop with \"Requested module was required recursively\", once Studio gets that far.",
-          "error": "look.rivet:1:5: error: main.rivet runs last, after every file, so no file can use it\n  1 | use main.{heart_color}\n    |     ^^^^\n   help: move what this file needs from main.rivet into a file of its own\n"
+          "error": "look.rivet:1:5: error[order]: main.rivet runs last, after every file, so no file can use it\n  1 | use main.{heart_color}\n    |     ^^^^\n   help: move what this file needs from main.rivet into a file of its own\n"
         }
       ]
     },
@@ -361,7 +361,7 @@
           "title": "A Robux purchase given exactly once",
           "file": "fighter.rivet",
           "line": 100,
-          "note": "`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack()` to open Roblox's prompt.",
+          "note": "`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack.buy()` to open Roblox's prompt.",
           "rivet": "@product(\"250 coins\", robux: 25)\npub server remote fn coin_pack(player: Player, fighter: Fighter) {\n    fighter.coins += PACK_COINS\n    fighter.packs += 1\n    tell(player, \"Thank you! +{PACK_COINS} coins\")\n}\n",
           "server": "local function coin_pack(player, fighter: {any})\n\tfighter.coins += 250\n\trivet_dirty(Fighter, fighter)\n\tfighter.packs += 1\n\trivet_dirty(Fighter, fighter)\n\tremote_tell:FireClient(player, `Thank you! +{250} coins`)\nend\n\n",
           "client": null,
@@ -386,7 +386,7 @@
           "before": "expect(pick_side(.Blue, 0, 0) == .Blue)",
           "after": "expect(pick_side(.Blue, 0, 0) == \"Blue\")",
           "note": "In Luau, if sides are tables or numbers, the test fails with nothing pointing at the comparison; if they are strings, a typo such as `\"blue\"` fails the same way.",
-          "error": "rules.rivet:302:12: error: Side and string are never equal\n  302 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a case of Side is written with a dot: `.Blue`\n"
+          "error": "rules.rivet:302:12: error[wrong-type]: Side and string are never equal\n  302 |     expect(pick_side(.Blue, 0, 0) == \"Blue\")\n      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a case of Side is written with a dot: `.Blue`\n"
         },
         {
           "title": "A purchase with nowhere to record it",
@@ -395,7 +395,7 @@
           "before": "pub server remote fn coin_pack(player: Player, fighter: Fighter) {",
           "after": "pub server remote fn coin_pack(player: Player) {",
           "note": "In Luau, a grant that isn't saved with its purchase id is given again when Roblox retries the receipt, or lost when the server stops.",
-          "error": "fighter.rivet:101:22: error: a product's values are the player who paid, and their saved struct, which records the purchase\n  101 | pub server remote fn coin_pack(player: Player) {\n      |                      ^^^^^^^^^\n     help: `server remote fn coin_pack(player: Player, fighter: Fighter)`\n"
+          "error": "fighter.rivet:101:22: error[product]: a product's values are the player who paid, and their saved struct, which records the purchase\n  101 | pub server remote fn coin_pack(player: Player) {\n      |                      ^^^^^^^^^\n     help: `server remote fn coin_pack(player: Player, fighter: Fighter)`\n"
         },
         {
           "title": "A wait between the grant and the save",
@@ -404,7 +404,7 @@
           "before": "fighter.packs += 1",
           "after": "await task.wait(1)",
           "note": "In Luau, a player who leaves during the wait can be charged with nothing saved.",
-          "error": "fighter.rivet:103:5: error: `coin_pack` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once\n  103 |     await task.wait(1)\n      |     ^^^^^^^^^^^^^^^^^^\n     help: wait in a `spawn { }`, which runs on after the save\n"
+          "error": "fighter.rivet:103:5: error[await]: `coin_pack` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once\n  103 |     await task.wait(1)\n      |     ^^^^^^^^^^^^^^^^^^\n     help: wait in a `spawn { }`, which runs on after the save\n"
         }
       ]
     },
@@ -426,7 +426,7 @@
         {
           "title": "The wish's own rules, as a Result",
           "file": "rules.rivet",
-          "line": 37,
+          "line": 87,
           "note": "What can go wrong is an enum, `WishError`, so `why(e)` must say something for every case. By hand, errors are strings, and a new one is easy to leave out of the message.",
           "rivet": "pub fn check_wish(text: string, sparks: int, since_last: number) -> Result[string, WishError] {\n    let wish = string.match(text, \"^%s*(.-)%s*$\")\n\n    if wish == \"\" {\n        return Err(.Empty)\n    }\n\n    if string.len(wish) > WISH_LIMIT {\n        return Err(.TooLong)\n    }\n\n    if sparks < LANTERN_COST {\n        return Err(.TooPoor)\n    }\n\n    if since_last < WAIT {\n        return Err(.TooSoon)\n    }\n\n    Ok(wish)\n}\n",
           "server": "local function check_wish(text: string, sparks: number, since_last: number)\n\tlocal wish: string = string.match(text, \"^%s*(.-)%s*$\")\n\n\tif wish == \"\" then\n\t\treturn {rivet_err, 0}\n\tend\n\n\tif string.len(wish) > 60 then\n\t\treturn {rivet_err, 1}\n\tend\n\n\tif sparks < 10 then\n\t\treturn {rivet_err, 2}\n\tend\n\n\tif since_last < 5 then\n\t\treturn {rivet_err, 3}\n\tend\n\n\treturn wish\nend\n\n",
@@ -442,7 +442,7 @@
           "before": "Err(problem) => print(\"No region for {player.Name}: {problem}\")",
           "after": "",
           "note": "In Luau, `pcall`'s `false` is easy to skip: the next line reads the error message as if it were the region.",
-          "error": "lanterns.rivet:39:5: error: this `match` misses `Err`\n  39 |     match await region_of(player) {\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: add `Err(_) => ...`\n"
+          "error": "lanterns.rivet:39:5: error[match]: this `match` misses `Err`\n  39 |     match await region_of(player) {\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: add `Err(_) => ...`\n"
         },
         {
           "title": "A character that may not be there",
@@ -451,16 +451,16 @@
           "before": "let head = player.Character?.Head",
           "after": "let head = player.Character.Head",
           "note": "In Luau, a player who is respawning has no character, and the lantern never launches.",
-          "error": "lanterns.rivet:68:24: error: `player.Character` may be nil (Character?), so it has no `Head`\n  68 |             let head = player.Character.Head\n     |                        ^^^^^^^^^^^^^^^^\n    help: read through the nil with `?.`: `player.Character?.Head`\n"
+          "error": "lanterns.rivet:68:24: error[maybe-nil]: `player.Character` may be nil (Character?), so it has no `Head`\n  68 |             let head = player.Character.Head\n     |                        ^^^^^^^^^^^^^^^^\n    help: read through the nil with `?.`: `player.Character?.Head`\n"
         },
         {
           "title": "An error with no message",
           "file": "rules.rivet",
-          "line": 64,
+          "line": 57,
           "before": "TooSoon => \"Your last lantern is still lifting off\"",
           "after": "",
           "note": "In Luau, the player is told `nil`, or nothing.",
-          "error": "rules.rivet:60:5: error: this `match` misses `TooSoon`\n  60 |     match e {\n     |     ^^^^^^^^^\n    help: add `TooSoon => ...`, or `_ => ...` for the rest\n"
+          "error": "rules.rivet:53:9: error[match]: this `match` misses `TooSoon`\n  53 |         match self {\n     |         ^^^^^^^^^^^^\n    help: add `TooSoon => ...`, or `_ => ...` for the rest\n"
         }
       ]
     },
@@ -498,7 +498,7 @@
           "before": "Share(each: chest // people, left: chest % people)",
           "after": "Share(each: chest / people, left: chest % people)",
           "note": "In Luau, 100 coins for 3 people pays 33.333 each, saved and shown that way.",
-          "error": "rules.rivet:131:17: error: expected int, and this is number\n  131 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n     help: `/` always gives a number; `//` divides ints into an int: `chest // people`\n"
+          "error": "rules.rivet:131:17: error[numbers]: expected int, and this is number\n  131 |     Share(each: chest / people, left: chest % people)\n      |                 ^^^^^^^^^^^^^^\n     help: `/` always gives a number; `//` divides ints into an int: `chest // people`\n"
         },
         {
           "title": "A weight added up as coins",
@@ -507,7 +507,7 @@
           "before": "let sale = total(angler.bucket, |c| worth(c, want(c.fish)))",
           "after": "let sale = total(angler.bucket, |c| c.weight)",
           "note": "In Luau, the sale pays kilograms as coins, 12.75 of them, and nothing says so.",
-          "error": "market.rivet:64:41: error: expected int, and this is number\n  64 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n    help: a number may have a fraction: make it whole with `math.round(c.weight)`, `math.floor` or `math.ceil`\n"
+          "error": "market.rivet:64:41: error[numbers]: expected int, and this is number\n  64 |     let sale = total(angler.bucket, |c| c.weight)\n     |                                         ^^^^^^^^\n    help: a number may have a fraction: make it whole with `math.round(c.weight)`, `math.floor` or `math.ceil`\n"
         },
         {
           "title": "A typo in a field, inside a closure",
@@ -516,7 +516,7 @@
           "before": "let top = best(Angler.mine.bucket, |c| c.weight) ?? return \"nothing yet\"",
           "after": "let top = best(Angler.mine.bucket, |c| c.wieght) ?? return \"nothing yet\"",
           "note": "In Luau, `c.wieght` is `nil`, and `nil > high` stops the screen when the first fish is landed.",
-          "error": "screen.rivet:9:46: error: `Catch` has no field `wieght`\n  9 |     let top = best(Angler.mine.bucket, |c| c.wieght) ?? return \"nothing yet\"\n    |                                              ^^^^^^\n   help: did you mean `weight`?\n"
+          "error": "screen.rivet:9:46: error[no-member]: `Catch` has no field `wieght`\n  9 |     let top = best(Angler.mine.bucket, |c| c.wieght) ?? return \"nothing yet\"\n    |                                              ^^^^^^\n   help: did you mean `weight`?\n"
         }
       ]
     },
@@ -540,8 +540,8 @@
           "file": "quarry.rivet",
           "line": 37,
           "note": "`until rock` cancels the timer if the rock is destroyed first. By hand, the timer runs on and writes to a part that is gone.",
-          "rivet": "pub fn regrow(rock: Rock) {\n    paint(rock)\n\n    after(REGROW) until rock {\n        let ore = grow(rock.zone, math.random())\n        rock.ore = ore\n        rock.hits = toughness(ore)\n        paint(rock)\n    }\n}\n",
-          "server": "local function regrow(rock_)\n\tpaint(rock_)\n\n\trivet_until(task.delay(12, rivet_thread(\"`after` at quarry.rivet:40\", function()\n\t\tlocal ore: number = grow(rivet_Rock_zone(rock_), math.random())\n\t\trock_:SetAttribute(\"ore\", rivet_names_Ore[ore + 1])\n\t\trock_:SetAttribute(\"hits\", toughness(ore))\n\t\tpaint(rock_)\n\tend, true)), rock_)\nend\n\n",
+          "rivet": "pub fn regrow(rock: Rock) {\n    paint(rock)\n\n    after(REGROW) until rock {\n        let ore = grow(rock.zone, math.random())\n        rock.ore = ore\n        rock.hits = ore.toughness()\n        paint(rock)\n    }\n}\n",
+          "server": "local function regrow(rock_)\n\tpaint(rock_)\n\n\trivet_until(task.delay(12, rivet_thread(\"`after` at quarry.rivet:40\", function()\n\t\tlocal ore: number = grow(rivet_Rock_zone(rock_), math.random())\n\t\trock_:SetAttribute(\"ore\", rivet_names_Ore[ore + 1])\n\t\trock_:SetAttribute(\"hits\", Ore_toughness(ore))\n\t\tpaint(rock_)\n\tend, true)), rock_)\nend\n\n",
           "client": null,
           "by_hand": "local function regrow(rock: BasePart)\n\tpaint(rock)\n\n\ttask.delay(REGROW, function()\n\t\tif rock.Parent == nil or not rock:HasTag(\"Rock\") then\n\t\t\treturn\n\t\tend\n\n\t\tlocal zone = rock:GetAttribute(\"zone\")\n\t\tlocal ore = grow(if type(zone) == \"number\" then zone else 1, math.random())\n\t\trock:SetAttribute(\"ore\", ore)\n\t\trock:SetAttribute(\"hits\", toughness(ore))\n\t\tpaint(rock)\n\tend)\nend\n"
         }
@@ -554,16 +554,16 @@
           "before": "rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }",
           "after": "rock.Transparency = if rock.hit > 0 { 0 } else { 0.8 }",
           "note": "In Luau, `GetAttribute(\"hit\")` is `nil`, and `nil > 0` stops every rock's painting.",
-          "error": "quarry.rivet:27:33: error: `Rock` has no field `hit`, and BasePart has no `hit`\n  27 |     rock.Transparency = if rock.hit > 0 { 0 } else { 0.8 }\n     |                                 ^^^\n    help: did you mean `hits`?\n"
+          "error": "quarry.rivet:27:33: error[no-member]: `Rock` has no field `hit`, and BasePart has no `hit`\n  27 |     rock.Transparency = if rock.hit > 0 { 0 } else { 0.8 }\n     |                                 ^^^\n    help: did you mean `hits`?\n"
         },
         {
           "title": "An ore written as a string",
           "file": "quarry.rivet",
           "line": 162,
-          "before": "Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)",
-          "after": "Rock.add(part, ore: \"Iorn\", hits: toughness(ore), zone: zone, behind: behind)",
+          "before": "Rock.add(part, ore: ore, hits: ore.toughness(), zone: zone, behind: behind)",
+          "after": "Rock.add(part, ore: \"Iorn\", hits: ore.toughness(), zone: zone, behind: behind)",
           "note": "In Luau, the attribute holds \"Iorn\", and the rock is painted and priced as something no one checks.",
-          "error": "quarry.rivet:162:25: error: expected Ore, and this is string\n  162 |     Rock.add(part, ore: \"Iorn\", hits: toughness(ore), zone: zone, behind: behind)\n      |                         ^^^^^^\n     help: a case of Ore is written with a dot: `.Iron`\n"
+          "error": "quarry.rivet:162:25: error[wrong-type]: expected Ore, and this is string\n  162 |     Rock.add(part, ore: \"Iorn\", hits: ore.toughness(), zone: zone, behind: behind)\n      |                         ^^^^^^\n     help: a case of Ore is written with a dot: `.Iron`\n"
         },
         {
           "title": "A gate that may not be there",
@@ -572,7 +572,7 @@
           "before": "let gate = rock.behind ?? return nil",
           "after": "let gate = rock.behind",
           "note": "In Luau, a rock in the open quarry has no gate, and `gate.paid` stops the strike.",
-          "error": "quarry.rivet:51:8: error: `gate` may be nil (Gate?), so it has no `paid`\n  51 |     if gate.paid < gate.cost { gate } else { nil }\n     |        ^^^^\n    help: handle the nil where `gate` is made: `let gate = rock.behind ?? return nil`\n"
+          "error": "quarry.rivet:51:8: error[maybe-nil]: `gate` may be nil (Gate?), so it has no `paid`\n  51 |     if gate.paid < gate.cost { gate } else { nil }\n     |        ^^^^\n    help: handle the nil where `gate` is made: `let gate = rock.behind ?? return nil`\n"
         }
       ]
     },
@@ -600,7 +600,7 @@
           "before": "Star.remove(star)",
           "after": "Mote.remove(star)",
           "note": "In Luau, with a list per field, removing index `i` from the wrong lists moves another mote's data under this one, and the bug shows up frames later as dust in the wrong place.",
-          "error": "sky.rivet:151:21: error: expected Mote, and this is Star\n  151 |         Mote.remove(star)\n      |                     ^^^^\n"
+          "error": "sky.rivet:151:21: error[wrong-type]: expected Mote, and this is Star\n  151 |         Mote.remove(star)\n      |                     ^^^^\n"
         },
         {
           "title": "A field left out",
@@ -609,7 +609,7 @@
           "before": "Mote.add(at: at, speed: speed, part: part)",
           "after": "Mote.add(at: at, part: part)",
           "note": "In Luau, the speed list gets a hole, and `#moteSpeed` is no longer the count of motes.",
-          "error": "sky.rivet:76:5: error: `Mote.add` needs `speed`, which has no default\n  76 |     Mote.add(at: at, part: part)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "sky.rivet:76:5: error[values]: `Mote.add` needs `speed`, which has no default\n  76 |     Mote.add(at: at, part: part)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
         },
         {
           "title": "A part that may not be there",
@@ -618,7 +618,7 @@
           "before": "let part = mote.part ?? continue",
           "after": "let part = mote.part",
           "note": "In Luau, a mote past the limit of parts has none, and `part.Position` stops the step for everyone.",
-          "error": "sky.rivet:201:13: error: `part` may be nil (Part?), so it has no `Position` to set\n  201 |             part.Position = mote.at\n      |             ^^^^\n     help: handle the nil where `part` is made: `let part = mote.part ?? continue`\n"
+          "error": "sky.rivet:201:13: error[maybe-nil]: `part` may be nil (Part?), so it has no `Position` to set\n  201 |             part.Position = mote.at\n      |             ^^^^\n     help: handle the nil where `part` is made: `let part = mote.part ?? continue`\n"
         }
       ]
     },
@@ -630,10 +630,10 @@
         {
           "title": "A Luau package, typed from its own source",
           "file": "rules.rivet",
-          "line": 116,
+          "line": 112,
           "note": "`rivet add ../examples/hedge daemon6109/astar-pathfinding as astar` fetches the package, locks its version and hash, and `use astar` reads its Luau types: `astar.Grid(width: ...)` is checked against the package's own `GridProps`. By hand, the package comes through wally.toml, `wally install`, a Rojo project that maps `Packages`, and a `require` path.",
           "rivet": "pub fn grid_of(open: [bool]) -> astar.Grid {\n    let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)\n\n    for y in 1..SIZE {\n        for x in 1..SIZE {\n            let node = grid.getNode(x, y) ?? continue\n            node.walkable = open[index(x, y)]\n        }\n    }\n\n    grid\n}\n",
-          "server": "@native local function grid_of(open: {any})\n\tlocal grid: {any} = astar.Grid({[\"width\"] = 13, [\"height\"] = 13, [\"blockProbability\"] = 0})\n\n\tfor y = 1, 13 do\n\t\tfor x = 1, 13 do\n\t\t\tlocal node: {any} = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tlocal _13 = index(x, y)\n\t\t\tlocal _14 = open[_13]\n\t\t\tif _14 == nil then rivet_past_end(open, _13) end\n\t\t\tnode.walkable = _14\n\t\tend\n\tend\n\n\treturn grid\nend\n\n",
+          "server": "@native local function grid_of(open: {any})\n\tlocal grid: {any} = astar.Grid({[\"width\"] = 13, [\"height\"] = 13, [\"blockProbability\"] = 0})\n\n\tfor y = 1, 13 do\n\t\tfor x = 1, 13 do\n\t\t\tlocal node: {any} = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tlocal _19 = index(x, y)\n\t\t\tlocal _20 = open[_19]\n\t\t\tif _20 == nil then rivet_past_end(open, _19) end\n\t\t\tnode.walkable = _20\n\t\tend\n\tend\n\n\treturn grid\nend\n\n",
           "client": null,
           "by_hand": "-- wally.toml: [dependencies] astar = \"daemon6109/astar-pathfinding@1.1.8\"; then `wally install`,\n-- and Packages mapped into ReplicatedStorage by the Rojo project.\nlocal AStar = require(ReplicatedStorage.Packages.astar)\n\nlocal function gridOf(open: { boolean }): AStar.Grid\n\tlocal grid = AStar.Grid({ width = SIZE, height = SIZE, blockProbability = 0 })\n\n\tfor y = 1, SIZE do\n\t\tfor x = 1, SIZE do\n\t\t\tlocal node = grid:getNode(x, y)\n\n\t\t\tif node == nil then\n\t\t\t\tcontinue\n\t\t\tend\n\n\t\t\tnode.walkable = open[index(x, y)]\n\t\tend\n\tend\n\n\treturn grid\nend\n"
         }
@@ -642,29 +642,29 @@
         {
           "title": "A typo in a package's field",
           "file": "rules.rivet",
-          "line": 117,
+          "line": 113,
           "before": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbability: 0)",
           "after": "let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)",
           "note": "In Luau, the package reads `props.blockProbability` as `nil`; what that does is up to the package's code.",
-          "error": "rules.rivet:117:54: error: `astar.Grid` takes no field `blockProbabilty`\n  117 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
+          "error": "rules.rivet:113:54: error[no-member]: `astar.Grid` takes no field `blockProbabilty`\n  113 |     let grid = astar.Grid(width: SIZE, height: SIZE, blockProbabilty: 0)\n      |                                                      ^^^^^^^^^^^^^^^\n     help: did you mean `blockProbability`?\n"
         },
         {
           "title": "A node the package may not have",
           "file": "rules.rivet",
-          "line": 121,
+          "line": 117,
           "before": "let node = grid.getNode(x, y) ?? continue",
           "after": "let node = grid.getNode(x, y)",
           "note": "In Luau, the package's `getNode` gives `Node | nil`, and only luau-lsp in strict mode says so, in the editor.",
-          "error": "rules.rivet:122:13: error: `node` may be nil (astar.Node?), so it has no `walkable` to set\n  122 |             node.walkable = open[index(x, y)]\n      |             ^^^^\n     help: handle the nil where `node` is made: `let node = grid.getNode(x, y) ?? continue`\n"
+          "error": "rules.rivet:118:13: error[maybe-nil]: `node` may be nil (astar.Node?), so it has no `walkable` to set\n  118 |             node.walkable = open[index(x, y)]\n      |             ^^^^\n     help: handle the nil where `node` is made: `let node = grid.getNode(x, y) ?? continue`\n"
         },
         {
           "title": "The wrong type for a package's field",
           "file": "rules.rivet",
-          "line": 122,
+          "line": 118,
           "before": "node.walkable = open[index(x, y)]",
           "after": "node.walkable = 1",
           "note": "In Luau, `1` is truthy, and the gardener walks through hedges.",
-          "error": "rules.rivet:122:29: error: expected bool, and this is int\n  122 |             node.walkable = 1\n      |                             ^\n"
+          "error": "rules.rivet:118:29: error[wrong-type]: expected bool, and this is int\n  118 |             node.walkable = 1\n      |                             ^\n"
         }
       ]
     },
@@ -676,7 +676,7 @@
         {
           "title": "A test with two players, on a real server",
           "file": "trading.rivet",
-          "line": 117,
+          "line": 111,
           "note": "`join(\"Ana\")` brings a test player into a fresh server of the test place, with a saved struct of its own; `tell.last(ana)` reads what a client remote last sent them. `rivet test ../examples/orchard --roblox` runs it through Open Cloud. The game's Luau leaves tests out, so Rivet writes none here. By hand, a test can't make a Player, so the code under test takes stand-in tables, and the real thing is two clients in Studio's Test tab, played by hand.",
           "rivet": "test(\"a trade moves the fruit and the coins once, however often it is accepted\") {\n    let ana = await join(\"Ana\")\n    let bo = await join(\"Bo\")\n    Grower.of(ana)!.basket = [.Plum: 2]\n    Grower.of(bo)!.coins = 30\n    offer(ana, bo, .Plum, 2, 12)\n    expect(show_offer.last(bo) == \"Ana offers 2 Plums for 12 coins\")\n    accept(bo)\n    accept(bo)\n    expect(Grower.of(ana)!.coins == 12)\n    expect(Grower.of(bo)!.coins == 18)\n    expect(held(Grower.of(ana)!.basket, .Plum) == 0)\n    expect(held(Grower.of(bo)!.basket, .Plum) == 2)\n    expect(Grower.of(ana)!.trades == 1)\n    expect(tell.last(ana) == \"Bo paid 12 coins for 2 Plums\")\n}\n",
           "server": null,
@@ -692,7 +692,7 @@
           "before": "let grower = Grower.of(cy)!",
           "after": "let grower = Grower.of(cy)",
           "note": "In Luau, a test that reads a save not yet loaded stops with \"attempt to index nil\", far from the line that forgot to wait for it.",
-          "error": "picking.rivet:111:5: error: `grower` may be nil (Grower?), so it has no `basket` to set\n  111 |     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]\n      |     ^^^^^^\n     help: handle the nil where `grower` is made: `let grower = Grower.of(cy)!`\n"
+          "error": "picking.rivet:111:5: error[maybe-nil]: `grower` may be nil (Grower?), so it has no `basket` to set\n  111 |     grower.basket = [.Apple: 4, .Pear: 2, .Plum: 2]\n      |     ^^^^^^\n     help: handle the nil where `grower` is made: `let grower = Grower.of(cy)!`\n"
         },
         {
           "title": "A join that doesn't wait",
@@ -701,7 +701,7 @@
           "before": "let bo = await join(\"Bo\", at: tree.Position + Vector3(0, -8, 5))",
           "after": "let bo = join(\"Bo\", at: tree.Position + Vector3(0, -8, 5))",
           "note": "In Luau, the test goes on before the player is in, and fails some runs and passes others.",
-          "error": "picking.rivet:100:14: error: `join` can wait, and other code runs meanwhile: write `await` before the call\n  100 |     let bo = join(\"Bo\", at: tree.Position + Vector3(0, -8, 5))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "picking.rivet:100:14: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call\n  100 |     let bo = join(\"Bo\", at: tree.Position + Vector3(0, -8, 5))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
         },
         {
           "title": "A coin count compared with a string",
@@ -710,7 +710,7 @@
           "before": "expect(grower.coins == 47)",
           "after": "expect(grower.coins == \"47\")",
           "note": "In Luau, the test fails, and the report says only that `47` is not `\"47\"`.",
-          "error": "picking.rivet:114:12: error: int and string are never equal\n  114 |     expect(grower.coins == \"47\")\n      |            ^^^^^^^^^^^^^^^^^^^^\n     help: an int is written without quotes: `47`\n"
+          "error": "picking.rivet:114:12: error[wrong-type]: int and string are never equal\n  114 |     expect(grower.coins == \"47\")\n      |            ^^^^^^^^^^^^^^^^^^^^\n     help: an int is written without quotes: `47`\n"
         }
       ]
     },
@@ -724,8 +724,8 @@
           "file": "race.rivet",
           "line": 37,
           "note": "`design: Design` is a struct whose `fittings` is a list of `Fitting`, an enum whose cases carry an `int` or a `Color3`. Rivet checks every value a client sends against those types, and drops a call that doesn't fit before a line runs. By hand, each level of the table is checked, or one bad value stops the server's handler.",
-          "rivet": "@limit(per_second: 1)\npub server remote fn launch(player: Player, design: Design) {\n    let captain = Captain.of(player) ?? return\n\n    if not open {\n        tell(player, \"The race is on: launch for the next one\")\n        return\n    }\n\n    for entry in entries {\n        if entry.player == player {\n            tell(player, \"{entry.name} is already at the dock\")\n            return\n        }\n    }\n\n    if entries.len() >= LANES {\n        tell(player, \"The dock is full: launch for the next race\")\n        return\n    }\n\n    match check(design, captain.coins) {\n        Ok(price) => {\n            captain.coins -= price\n            let lane = entries.len() + 1\n            let name = design.name ?? \"{player.Name}'s {hull_name(design.hull)}\"\n            let boat = build_boat(design, name, lane)\n\n            entries.push(Entry(\n                player: player,\n                boat: boat,\n                name: name,\n                lane: lane,\n                speed: speed(design, wind),\n            ))\n\n            tell(player, \"{name} waits in lane {lane}, for {price} coins\")\n        }\n        Err(why) => tell(player, why)\n    }\n}\n",
-          "server": "@native local function launch(player, rivet_b)\n\tif not remote_launch_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tlocal rivet_len, rivet_at = buffer.len(rivet_b), 0\n\tlocal design\n\n\tdo\n\t\tif rivet_at + 1 > rivet_len then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v1\n\t\tlocal rivet_t2 = buffer.readu8(rivet_b, rivet_at)\n\t\trivet_at += 1\n\n\t\tif rivet_t2 == 1 then\n\t\t\tlocal rivet_n4\n\t\t\trivet_n4, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)\n\n\t\t\tif rivet_n4 == nil or rivet_n4 > 800 or rivet_at + rivet_n4 > rivet_len then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\tlocal rivet_v3 = buffer.readstring(rivet_b, rivet_at, rivet_n4)\n\t\t\trivet_at += rivet_n4\n\n\t\t\tif (utf8.len(rivet_v3) or 201) > 200 then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\trivet_v1 = rivet_v3\n\t\telseif rivet_t2 ~= 0 then\n\t\t\treturn false\n\t\tend\n\n\t\tif rivet_at + 1 > rivet_len then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v5 = buffer.readu8(rivet_b, rivet_at)\n\n\t\tif rivet_v5 > 2 then\n\t\t\treturn\n\t\tend\n\n\t\trivet_at += 1\n\t\tlocal rivet_n7\n\t\trivet_n7, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)\n\n\t\tif rivet_n7 == nil or rivet_n7 > 200 or rivet_n7 > rivet_len - rivet_at then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v6 = table.create(rivet_n7)\n\n\t\tfor rivet_i8 = 1, rivet_n7 do\n\t\t\tif rivet_at + 1 > rivet_len then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\tlocal rivet_c10 = buffer.readu8(rivet_b, rivet_at)\n\n\t\t\tif rivet_c10 > 3 then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\trivet_at += 1\n\t\t\tlocal rivet_v9\n\n\t\t\tif rivet_c10 == 0 then\n\t\t\t\tlocal rivet_v11\n\t\t\t\trivet_v11, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)\n\n\t\t\t\tif rivet_v11 == nil then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Sail\", rivet_v11}\n\t\t\telseif rivet_c10 == 1 then\n\t\t\t\tlocal rivet_v12\n\t\t\t\trivet_v12, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)\n\n\t\t\t\tif rivet_v12 == nil then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Oars\", rivet_v12}\n\t\t\telseif rivet_c10 == 2 then\n\t\t\t\tif rivet_at + 12 > rivet_len then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\tlocal rivet_v13 = Color3.new(buffer.readf32(rivet_b, rivet_at), buffer.readf32(rivet_b, rivet_at + 4), buffer.readf32(rivet_b, rivet_at + 8))\n\n\t\t\t\tif (rivet_v13.R + rivet_v13.G + rivet_v13.B) * 0 ~= 0 then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Flag\", rivet_v13}\n\t\t\t\trivet_at += 12\n\t\t\telse\n\t\t\t\trivet_v9 = {\"Lantern\"}\n\t\t\tend\n\n\t\t\trivet_v6[rivet_i8] = rivet_v9\n\t\tend\n\n\t\tdesign = {name = rivet_v1, hull = rivet_v5, fittings = rivet_v6}\n\tend\n\n\tif rivet_at ~= rivet_len then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal captain: {any} = Captain.saves[player]\n\n\tif captain == nil then\n\t\treturn\n\tend\n\n\tif not open then\n\t\tremote_tell:FireClient(player, \"The race is on: launch for the next one\")\n\t\treturn\n\tend\n\n\tfor _, entry: {any} in entries do\n\t\tif entry.player == player then\n\t\t\tremote_tell:FireClient(player, `{entry.name} is already at the dock`)\n\t\t\treturn\n\t\tend\n\tend\n\n\tif #entries >= 8 then\n\t\tremote_tell:FireClient(player, \"The dock is full: launch for the next race\")\n\t\treturn\n\tend\n\n\tlocal captain_coins: number = captain.coins\n\tlocal _20 = check(design, captain_coins)\n\n\tif type(_20) ~= \"table\" then\n\t\tlocal price = _20\n\t\tcaptain.coins = captain_coins - price\n\t\trivet_show(rivet_shows[5])\n\t\trivet_dirty(Captain, captain)\n\t\tlocal lane: number = #entries + 1\n\t\tlocal name: string = design.name or `{player.Name}'s {hull_name(design.hull)}`\n\t\tlocal boat_ = build_boat(design, name, lane)\n\t\ttable.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})\n\t\tremote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)\n\telse\n\t\tlocal why = _20[2]\n\t\tremote_tell:FireClient(player, why)\n\tend\nend\n\nremote_launch.OnServerEvent:Connect(rivet_thread(\"remote `launch`\", launch, true, nil, 1))\nrivet_said[1] = {\"launch\", rivet_unpack.launch, \"v\"}\n\n",
+          "rivet": "@limit(per_second: 1)\npub server remote fn launch(player: Player, design: Design) {\n    let captain = Captain.of(player) ?? return\n\n    if not open {\n        tell(player, \"The race is on: launch for the next one\")\n        return\n    }\n\n    if let entry = entries.find(|entry| entry.player == player) {\n        tell(player, \"{entry.name} is already at the dock\")\n        return\n    }\n\n    if entries.len() >= LANES {\n        tell(player, \"The dock is full: launch for the next race\")\n        return\n    }\n\n    match check(design, captain.coins) {\n        Ok(price) => {\n            captain.coins -= price\n            let lane = entries.len() + 1\n            let name = design.name ?? \"{player.Name}'s {design.hull.name()}\"\n            let boat = build_boat(design, name, lane)\n\n            entries.push(Entry(\n                player: player,\n                boat: boat,\n                name: name,\n                lane: lane,\n                speed: speed(design, wind),\n            ))\n\n            tell(player, \"{name} waits in lane {lane}, for {price} coins\")\n        }\n        Err(why) => tell(player, why)\n    }\n}\n",
+          "server": "local function launch(player, rivet_b)\n\tif not remote_launch_limit(player) then\n\t\treturn\n\tend\n\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tlocal rivet_len, rivet_at = buffer.len(rivet_b), 0\n\tlocal design\n\n\tdo\n\t\tif rivet_at + 1 > rivet_len then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v1\n\t\tlocal rivet_t2 = buffer.readu8(rivet_b, rivet_at)\n\t\trivet_at += 1\n\n\t\tif rivet_t2 == 1 then\n\t\t\tlocal rivet_n4\n\t\t\trivet_n4, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)\n\n\t\t\tif rivet_n4 == nil or rivet_n4 > 800 or rivet_at + rivet_n4 > rivet_len then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\tlocal rivet_v3 = buffer.readstring(rivet_b, rivet_at, rivet_n4)\n\t\t\trivet_at += rivet_n4\n\n\t\t\tif (utf8.len(rivet_v3) or 201) > 200 then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\trivet_v1 = rivet_v3\n\t\telseif rivet_t2 ~= 0 then\n\t\t\treturn false\n\t\tend\n\n\t\tif rivet_at + 1 > rivet_len then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v5 = buffer.readu8(rivet_b, rivet_at)\n\n\t\tif rivet_v5 > 2 then\n\t\t\treturn\n\t\tend\n\n\t\trivet_at += 1\n\t\tlocal rivet_n7\n\t\trivet_n7, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)\n\n\t\tif rivet_n7 == nil or rivet_n7 > 200 or rivet_n7 > rivet_len - rivet_at then\n\t\t\treturn\n\t\tend\n\n\t\tlocal rivet_v6 = table.create(rivet_n7)\n\n\t\tfor rivet_i8 = 1, rivet_n7 do\n\t\t\tif rivet_at + 1 > rivet_len then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\tlocal rivet_c10 = buffer.readu8(rivet_b, rivet_at)\n\n\t\t\tif rivet_c10 > 3 then\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\trivet_at += 1\n\t\t\tlocal rivet_v9\n\n\t\t\tif rivet_c10 == 0 then\n\t\t\t\tlocal rivet_v11\n\t\t\t\trivet_v11, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)\n\n\t\t\t\tif rivet_v11 == nil then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Sail\", rivet_v11}\n\t\t\telseif rivet_c10 == 1 then\n\t\t\t\tlocal rivet_v12\n\t\t\t\trivet_v12, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)\n\n\t\t\t\tif rivet_v12 == nil then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Oars\", rivet_v12}\n\t\t\telseif rivet_c10 == 2 then\n\t\t\t\tif rivet_at + 12 > rivet_len then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\tlocal rivet_v13 = Color3.new(buffer.readf32(rivet_b, rivet_at), buffer.readf32(rivet_b, rivet_at + 4), buffer.readf32(rivet_b, rivet_at + 8))\n\n\t\t\t\tif (rivet_v13.R + rivet_v13.G + rivet_v13.B) * 0 ~= 0 then\n\t\t\t\t\treturn\n\t\t\t\tend\n\n\t\t\t\trivet_v9 = {\"Flag\", rivet_v13}\n\t\t\t\trivet_at += 12\n\t\t\telse\n\t\t\t\trivet_v9 = {\"Lantern\"}\n\t\t\tend\n\n\t\t\trivet_v6[rivet_i8] = rivet_v9\n\t\tend\n\n\t\tdesign = {name = rivet_v1, hull = rivet_v5, fittings = rivet_v6}\n\tend\n\n\tif rivet_at ~= rivet_len then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal captain: {any} = Captain.saves[player]\n\n\tif captain == nil then\n\t\treturn\n\tend\n\n\tif not open then\n\t\tremote_tell:FireClient(player, \"The race is on: launch for the next one\")\n\t\treturn\n\tend\n\n\tlocal _20 = entries\n\tlocal _21 = nil\n\n\tfor _, entry: {any} in _20 do\n\t\tif entry.player == player then\n\t\t\t_21 = entry\n\t\t\tbreak\n\t\tend\n\tend\n\n\tlocal entry: {any}? = _21\n\n\tif entry ~= nil then\n\t\tremote_tell:FireClient(player, `{entry.name} is already at the dock`)\n\t\treturn\n\tend\n\n\tif #entries >= 8 then\n\t\tremote_tell:FireClient(player, \"The dock is full: launch for the next race\")\n\t\treturn\n\tend\n\n\tlocal captain_coins: number = captain.coins\n\tlocal _22 = check(design, captain_coins)\n\n\tif type(_22) ~= \"table\" then\n\t\tlocal price = _22\n\t\tcaptain.coins = captain_coins - price\n\t\trivet_show(rivet_shows[5])\n\t\trivet_dirty(Captain, captain)\n\t\tlocal lane: number = #entries + 1\n\t\tlocal name: string = design.name or `{player.Name}'s {Hull_name(design.hull)}`\n\t\tlocal boat_ = build_boat(design, name, lane)\n\t\ttable.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})\n\t\tremote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)\n\telse\n\t\tlocal why = _22[2]\n\t\tremote_tell:FireClient(player, why)\n\tend\nend\n\nremote_launch.OnServerEvent:Connect(rivet_thread(\"remote `launch`\", launch, true, nil, 1))\nrivet_said[1] = {\"launch\", rivet_unpack.launch, \"v\"}\n\n",
           "client": null,
           "by_hand": "local HULLS = { Raft = true, Sloop = true, Clipper = true }\n\nlocal function isInt(n): boolean\n\treturn type(n) == \"number\" and n % 1 == 0 and math.abs(n) <= 2 ^ 53\nend\n\nlocal function isFitting(f): boolean\n\tif type(f) ~= \"table\" then\n\t\treturn false\n\tend\n\n\tif f.kind == \"Sail\" then\n\t\treturn isInt(f.height)\n\telseif f.kind == \"Oars\" then\n\t\treturn isInt(f.pairs)\n\telseif f.kind == \"Flag\" then\n\t\treturn typeof(f.color) == \"Color3\"\n\tend\n\n\treturn f.kind == \"Lantern\"\nend\n\nlocal function isDesign(d): boolean\n\tif type(d) ~= \"table\" or not HULLS[d.hull] then\n\t\treturn false\n\tend\n\n\tif d.name ~= nil and (type(d.name) ~= \"string\" or #d.name > 800 or (utf8.len(d.name) or 201) > 200) then\n\t\treturn false\n\tend\n\n\tif type(d.fittings) ~= \"table\" then\n\t\treturn false\n\tend\n\n\tlocal count = 0\n\n\tfor i, f in d.fittings do\n\t\tcount += 1\n\n\t\tif type(i) ~= \"number\" or not isFitting(f) then\n\t\t\treturn false\n\t\tend\n\tend\n\n\treturn count == #d.fittings\nend\n\nlocal lastLaunch: { [Player]: number } = {}\n\nlaunchRemote.OnServerEvent:Connect(function(player, design)\n\tlocal now = os.clock()\n\n\tif now - (lastLaunch[player] or -1) < 1 then\n\t\treturn\n\tend\n\n\tlastLaunch[player] = now\n\n\tif not isDesign(design) then\n\t\treturn\n\tend\n\n\tlocal captain = Profiles.dataOf(player)\n\n\tif captain == nil then\n\t\treturn\n\tend\n\n\tif not open then\n\t\ttell(player, \"The race is on: launch for the next one\")\n\t\treturn\n\tend\n\n\tfor _, entry in entries do\n\t\tif entry.player == player then\n\t\t\ttell(player, `{entry.name} is already at the dock`)\n\t\t\treturn\n\t\tend\n\tend\n\n\tif #entries >= LANES then\n\t\ttell(player, \"The dock is full: launch for the next race\")\n\t\treturn\n\tend\n\n\tlocal price, why = check(design, captain.coins)\n\n\tif price == nil then\n\t\ttell(player, why)\n\t\treturn\n\tend\n\n\tcaptain.coins -= price\n\tlocal lane = #entries + 1\n\tlocal name = design.name or `{player.Name}'s {hullName(design.hull)}`\n\tlocal boat = buildBoat(design, name, lane)\n\ttable.insert(entries, { player = player, boat = boat, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0 })\n\ttell(player, `{name} waits in lane {lane}, for {price} coins`)\nend)\n"
         }
@@ -738,16 +738,16 @@
           "before": "launch(Design(name: named(name.Text), hull: hull, fittings: fittings))",
           "after": "launch(Design(name: named(name.Text), hull: hull, fittings: [.Sail]))",
           "note": "In Luau, `{ kind = \"Sail\" }` goes out with no height, and the server's speed sum reads `nil`.",
-          "error": "screen.rivet:224:78: error: `Sail` holds values: `Fitting.Sail(height)`\n  224 |                 launch(Design(name: named(name.Text), hull: hull, fittings: [.Sail]))\n      |                                                                              ^^^^^\n"
+          "error": "screen.rivet:224:78: error[values]: `Sail` holds values: `Fitting.Sail(height)`\n  224 |                 launch(Design(name: named(name.Text), hull: hull, fittings: [.Sail]))\n      |                                                                              ^^^^^\n"
         },
         {
           "title": "A name that may be missing",
           "file": "race.rivet",
-          "line": 62,
-          "before": "let name = design.name ?? \"{player.Name}'s {hull_name(design.hull)}\"",
+          "line": 60,
+          "before": "let name = design.name ?? \"{player.Name}'s {design.hull.name()}\"",
           "after": "let name = design.name",
           "note": "In Luau, an unnamed boat is named `nil`, and the dock's sign stops the launch.",
-          "error": "race.rivet:63:43: error: expected string, and this is string?\n  63 |             let boat = build_boat(design, name, lane)\n     |                                           ^^^^\n    help: handle the nil where `name` is made: `let name = design.name ?? return`\n"
+          "error": "race.rivet:61:43: error[maybe-nil]: expected string, and this is string?\n  61 |             let boat = build_boat(design, name, lane)\n     |                                           ^^^^\n    help: handle the nil where `name` is made: `let name = design.name ?? return`\n"
         },
         {
           "title": "The design sent with the player",
@@ -756,7 +756,7 @@
           "before": "launch(Design(name: named(name.Text), hull: hull, fittings: fittings))",
           "after": "launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))",
           "note": "In Luau, `FireServer(player, design)` sends the player as the design, and the server's check drops every launch with no word.",
-          "error": "screen.rivet:224:24: error: a client calls `launch` without the player: Roblox tells the server who called\n  224 |                 launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))\n      |                        ^^^^^^^^^^^^^^^^^^^\n     help: `launch(Design(name: named(name.Text), hull: hull, fittings: fittings))`\n"
+          "error": "screen.rivet:224:24: error[remote]: a client calls `launch` without the player: Roblox tells the server who called\n  224 |                 launch(Players.LocalPlayer, Design(name: named(name.Text), hull: hull, fittings: fittings))\n      |                        ^^^^^^^^^^^^^^^^^^^\n     help: `launch(Design(name: named(name.Text), hull: hull, fittings: fittings))`\n"
         }
       ]
     },
@@ -770,9 +770,9 @@
           "file": "treasure.rivet",
           "line": 176,
           "note": "`type Chest = Model { Base: BasePart { Glow: PointLight } ... }` declares what a chest holds. `await chest as? Chest` waits until every child is there, with the right class, and then `whole.Base.Glow` reads with no string and no `nil` check. By hand, each child is a `WaitForChild` with a timeout and a class check.",
-          "rivet": "client remote fn unearthed(chest: Model, find: Find) {\n    let whole = await chest as? Chest ?? return\n    let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)\n    whole.Base.Glow.Brightness = 3\n\n    BillboardGui(\n        Size: UDim2(0, 160, 0, 40),\n        StudsOffset: Vector3(0, 4, 0),\n        AlwaysOnTop: true,\n        Parent: whole.Prize,\n    ) {\n        TextLabel(\n            Text: \"+{worth(find)}\",\n            Size: UDim2(1, 0, 1, 0),\n            BackgroundTransparency: 1,\n            TextColor3: find_color(find),\n            TextStrokeTransparency: 0.3,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        )\n    }\n\n    for step in 1..12 {\n        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n        whole.Prize.CFrame *= CFrame(0, 0.12, 0)\n        await task.wait(0.03)\n    }\n}\n",
+          "rivet": "client remote fn unearthed(chest: Model, find: Find) {\n    let whole = await chest as? Chest ?? return\n    let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)\n    whole.Base.Glow.Brightness = 3\n\n    BillboardGui(\n        Size: UDim2(0, 160, 0, 40),\n        StudsOffset: Vector3(0, 4, 0),\n        AlwaysOnTop: true,\n        Parent: whole.Prize,\n    ) {\n        TextLabel(\n            Text: \"+{find.worth()}\",\n            Size: UDim2(1, 0, 1, 0),\n            BackgroundTransparency: 1,\n            TextColor3: find_color(find),\n            TextStrokeTransparency: 0.3,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        )\n    }\n\n    for step in 1..12 {\n        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n        whole.Prize.CFrame *= CFrame(0, 0.12, 0)\n        await task.wait(0.03)\n    }\n}\n",
           "server": null,
-          "client": "@native local function unearthed(chest, find: number)\n\tlocal whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, \"treasure.rivet:177\")\n\n\tif whole == nil then\n\t\treturn\n\tend\n\n\tlocal whole_Base = rivet_child_sure(whole, \"Base\")\n\tlocal hinge: CFrame = whole_Base.CFrame * CFrame.new(0, 0.8, 1)\n\trivet_child_sure(whole_Base, \"Glow\").Brightness = 3\n\tlocal billboardgui = Instance.new(\"BillboardGui\")\n\tbillboardgui.Size = UDim2.new(0, 160, 0, 40)\n\tbillboardgui.StudsOffset = Vector3.new(0, 4, 0)\n\tbillboardgui.AlwaysOnTop = true\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"TextLabel\")\n\t\t\t_1.Text = `+{worth(find)}`\n\t\t\t_1.Size = UDim2.new(1, 0, 1, 0)\n\t\t\t_1.BackgroundTransparency = 1\n\t\t\t_1.TextColor3 = find_color(find)\n\t\t\t_1.TextStrokeTransparency = 0.3\n\t\t\t_1.TextScaled = true\n\t\t\t_1.Font = Enum.Font.BuilderSansBold\n\t\t\t_1.Parent = billboardgui\n\t\tend\n\tend\n\n\tbillboardgui.Parent = rivet_child_sure(whole, \"Prize\")\n\n\tfor step = 1, 12 do\n\t\trivet_child_sure(whole, \"Lid\").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tlocal whole_Prize = rivet_child_sure(whole, \"Prize\")\n\t\twhole_Prize.CFrame *= CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend\n\nremote_unearthed.OnClientEvent:Connect(rivet_thread(\"remote `unearthed`\", function(...)\n\tunearthed(rivet_unpack.unearthed(...))\nend))\n\n",
+          "client": "@native local function unearthed(chest, find: number)\n\tlocal whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, \"treasure.rivet:177\")\n\n\tif whole == nil then\n\t\treturn\n\tend\n\n\tlocal whole_Base = rivet_child_sure(whole, \"Base\")\n\tlocal hinge: CFrame = whole_Base.CFrame * CFrame.new(0, 0.8, 1)\n\trivet_child_sure(whole_Base, \"Glow\").Brightness = 3\n\tlocal billboardgui = Instance.new(\"BillboardGui\")\n\tbillboardgui.Size = UDim2.new(0, 160, 0, 40)\n\tbillboardgui.StudsOffset = Vector3.new(0, 4, 0)\n\tbillboardgui.AlwaysOnTop = true\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"TextLabel\")\n\t\t\t_1.Text = `+{Find_worth(find)}`\n\t\t\t_1.Size = UDim2.new(1, 0, 1, 0)\n\t\t\t_1.BackgroundTransparency = 1\n\t\t\t_1.TextColor3 = find_color(find)\n\t\t\t_1.TextStrokeTransparency = 0.3\n\t\t\t_1.TextScaled = true\n\t\t\t_1.Font = Enum.Font.BuilderSansBold\n\t\t\t_1.Parent = billboardgui\n\t\tend\n\tend\n\n\tbillboardgui.Parent = rivet_child_sure(whole, \"Prize\")\n\n\tfor step = 1, 12 do\n\t\trivet_child_sure(whole, \"Lid\").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tlocal whole_Prize = rivet_child_sure(whole, \"Prize\")\n\t\twhole_Prize.CFrame *= CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend\n\nremote_unearthed.OnClientEvent:Connect(rivet_thread(\"remote `unearthed`\", function(...)\n\tunearthed(rivet_unpack.unearthed(...))\nend))\n\n",
           "by_hand": "unearthedRemote.OnClientEvent:Connect(function(chest: Instance?, find: string)\n\tif chest == nil or not chest:IsA(\"Model\") then\n\t\treturn\n\tend\n\n\t-- The model can arrive before its parts: wait for each, but not forever.\n\tlocal base = chest:WaitForChild(\"Base\", 5)\n\tlocal lid = chest:WaitForChild(\"Lid\", 5)\n\tlocal prize = chest:WaitForChild(\"Prize\", 5)\n\n\tif not (base and base:IsA(\"BasePart\") and lid and lid:IsA(\"BasePart\") and prize and prize:IsA(\"BasePart\")) then\n\t\treturn\n\tend\n\n\tlocal glow = base:WaitForChild(\"Glow\", 5)\n\n\tif not (glow and glow:IsA(\"PointLight\")) then\n\t\treturn\n\tend\n\n\tlocal hinge = base.CFrame * CFrame.new(0, 0.8, 1)\n\tglow.Brightness = 3\n\tlocal sign = Instance.new(\"BillboardGui\")\n\tsign.Size = UDim2.new(0, 160, 0, 40)\n\tsign.StudsOffset = Vector3.new(0, 4, 0)\n\tsign.AlwaysOnTop = true\n\tlocal label = Instance.new(\"TextLabel\")\n\tlabel.Text = `+{worth(find)}`\n\tlabel.Size = UDim2.new(1, 0, 1, 0)\n\tlabel.BackgroundTransparency = 1\n\tlabel.TextColor3 = findColor(find)\n\tlabel.TextStrokeTransparency = 0.3\n\tlabel.TextScaled = true\n\tlabel.Font = Enum.Font.BuilderSansBold\n\tlabel.Parent = sign\n\tsign.Parent = prize\n\n\tfor step = 1, 12 do\n\t\tlid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tprize.CFrame = prize.CFrame * CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend)\n"
         }
       ],
@@ -784,7 +784,7 @@
           "before": "whole.Base.Glow.Brightness = 3",
           "after": "whole.Base.Light.Brightness = 3",
           "note": "In Luau, `Base.Light` stops the client's handler with \"Light is not a valid member of Part\", only when a chest is dug up.",
-          "error": "treasure.rivet:179:16: error: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  179 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n     help: `Chest.Base` holds `Glow`\n"
+          "error": "treasure.rivet:179:16: error[no-member]: `Chest.Base` has no child `Light`, and BasePart has no `Light`\n  179 |     whole.Base.Light.Brightness = 3\n      |                ^^^^^\n     help: `Chest.Base` holds `Glow`\n"
         },
         {
           "title": "A child that may be missing",
@@ -793,7 +793,7 @@
           "before": "Lid: BasePart",
           "after": "Lid: BasePart?",
           "note": "In Luau, nothing tells the code a child might not be there until a player sees the error.",
-          "error": "treasure.rivet:164:13: error: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  164 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:199:9: error: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  199 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
+          "error": "treasure.rivet:164:13: error[maybe-nil]: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  164 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:199:9: error[maybe-nil]: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  199 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
         },
         {
           "title": "A backpack read as always there",
@@ -802,7 +802,7 @@
           "before": "let pack = await player.Backpack ?? return",
           "after": "let pack = player.Backpack",
           "note": "In Luau, `player.Backpack` is a child that comes after the player does, and reading it too early stops the script.",
-          "error": "detector.rivet:58:31: error: expected Backpack, and this is Backpack?\n  58 |         make_detector(player, pack)\n     |                               ^^^^\n    help: handle the nil where `pack` is made: `let pack = player.Backpack ?? return`\n"
+          "error": "detector.rivet:58:31: error[maybe-nil]: expected Backpack, and this is Backpack?\n  58 |         make_detector(player, pack)\n     |                               ^^^^\n    help: handle the nil where `pack` is made: `let pack = player.Backpack ?? return`\n"
         }
       ]
     },
@@ -840,16 +840,16 @@
           "before": "bid(raise)",
           "after": "lot.bid += raise",
           "note": "In Luau the client's copy changes, its own screen shows the bid, and nobody else sees it until the server's next send puts it back.",
-          "error": "screen.rivet:58:9: error: `lot` is synced from the server to every client: a change here would be lost at its next send\n  58 |         lot.bid += raise\n     |         ^^^^^^^^^^^^^^^^\n    help: change it on the server, from a server remote\n"
+          "error": "screen.rivet:58:9: error[synced]: `lot` is synced from the server to every client: a change here would be lost at its next send\n  58 |         lot.bid += raise\n     |         ^^^^^^^^^^^^^^^^\n    help: change it on the server, from a server remote\n"
         },
         {
           "title": "A stage the headline forgets",
           "file": "screen.rivet",
           "line": 12,
-          "before": "Unsold => \"No sale: the {curio_name(lot.curio)} goes back\"",
+          "before": "Unsold => \"No sale: the {lot.curio.name()} goes back\"",
           "after": "",
           "note": "In Luau an `if` chain over the stage's name falls through, and the headline goes blank when a lot goes unsold.",
-          "error": "screen.rivet:8:5: error: this `match` misses `Unsold`\n  8 |     match lot.stage {\n    |     ^^^^^^^^^^^^^^^^^\n   help: add `Unsold => ...`, or `_ => ...` for the rest\n"
+          "error": "screen.rivet:8:5: error[match]: this `match` misses `Unsold`\n  8 |     match lot.stage {\n    |     ^^^^^^^^^^^^^^^^^\n   help: add `Unsold => ...`, or `_ => ...` for the rest\n"
         },
         {
           "title": "A list of sales with no type",
@@ -858,7 +858,7 @@
           "before": "pub synced var sales: [Sale] = []",
           "after": "pub synced var sales = []",
           "note": "In Luau the table holds anything, and a sale missing its price shows `nil` on every screen.",
-          "error": "auction.rivet:40:24: error: an empty list needs its type: `var sales: [string] = []`\n  40 | pub synced var sales = []\n     |                        ^^\n"
+          "error": "auction.rivet:40:24: error[needs-type]: an empty list needs its type: `var sales: [string] = []`\n  40 | pub synced var sales = []\n     |                        ^^\n"
         }
       ]
     },
@@ -870,7 +870,7 @@
         {
           "title": "A test with three players, off Roblox",
           "file": "round.rivet",
-          "line": 382,
+          "line": 360,
           "note": "`rivet test ../examples/cinder` runs it on the stand-in server, a Roblox server Rivet writes in Luau: the players join, the clock jumps by frames, and the saves stay in memory. `--roblox` runs it on a real server too, and fails if the two disagree. The game's Luau leaves tests out, so Rivet writes none here. By hand, a test that needs players runs only in Studio or on a live server, so the round's timing is checked by playing it with three clients and a stopwatch, or the code under test takes stand-in tables.",
           "rivet": "test(\"when the fuse burns out the holder is singed, and the rest play on\") {\n    let ana = await join(\"Ana\", at: Vector3(0, 3, 0))\n    let bo = await join(\"Bo\", at: Vector3(5, 3, 0))\n    let cy = await join(\"Cy\", at: Vector3(0, 3, 5))\n    begin([ana, bo, cy])\n    light(ana, 5)\n    await task.wait(3)\n    expect(round.flaring)\n    expect(round.holder == \"Ana\")\n    await task.wait(2.5)\n    expect(headline() == \"Ana is singed!\")\n    expect(round.out.len() == 1 and round.out[1] == \"Ana\")\n    expect(round.playing.len() == 2)\n    expect(tell.last(ana) == \"The cinder flared in your hands!\")\n    expect(Keeper.of(ana)!.singed == 1)\n    expect(Keeper.of(bo)!.coins == SURVIVED)\n    expect(Keeper.of(cy)!.flares == 1)\n    await task.wait(BREATHER + 0.5)\n    expect(round.stage == .Burning)\n    expect(round.holder == \"Bo\" or round.holder == \"Cy\")\n}\n",
           "server": null,
@@ -880,10 +880,10 @@
         {
           "title": "Where a pass goes",
           "file": "rules.rivet",
-          "line": 28,
+          "line": 37,
           "note": "Plain values in, an enum out, so its tests run with no server at all. Each answer carries what the holder is told.",
           "rivet": "pub fn pass_to(near: [Near], gave: string?) -> Pass {\n    var best: Near? = nil\n    var back: Near? = nil\n\n    for n in near {\n        if n.name == gave {\n            back = n\n            continue\n        }\n\n        if n.studs < (best?.studs ?? math.huge) {\n            best = n\n        }\n    }\n\n    if let b = best {\n        if b.studs <= REACH {\n            return .To(name: b.name)\n        }\n    }\n\n    if let g = back {\n        if g.studs <= REACH {\n            return .OnlyBack(name: g.name)\n        }\n    }\n\n    let nearest = best ?? back ?? return Pass.Nobody\n    Pass.TooFar(name: nearest.name, studs: math.round(nearest.studs))\n}\n",
-          "server": "@native local function pass_to(near: {any}, gave: string?)\n\tlocal best: {any}? = nil\n\tlocal back: {any}? = nil\n\n\tfor _, n: {any} in near do\n\t\tif n.name == gave then\n\t\t\tback = n\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal _18 = n.studs\n\t\tlocal _20\n\t\tlocal it_: {any}? = best\n\n\t\tif it_ ~= nil then\n\t\t\t_20 = it_.studs\n\t\telse\n\t\t\t_20 = nil\n\t\tend\n\n\t\tlocal _19 = _20\n\n\t\tif _19 == nil then\n\t\t\t_19 = math.huge\n\t\tend\n\n\t\tif _18 < _19 then\n\t\t\tbest = n\n\t\tend\n\tend\n\n\tlocal b: {any}? = best\n\n\tif b ~= nil then\n\t\tif b.studs <= 12 then\n\t\t\treturn {\"To\", b.name}\n\t\tend\n\tend\n\n\tlocal g: {any}? = back\n\n\tif g ~= nil then\n\t\tif g.studs <= 12 then\n\t\t\treturn {\"OnlyBack\", g.name}\n\t\tend\n\tend\n\n\tlocal nearest: {any} = best\n\n\tif nearest == nil then\n\t\tlocal _21 = back\n\n\t\tif _21 == nil then\n\t\t\treturn Pass_Nobody\n\t\tend\n\n\t\tnearest = _21\n\tend\n\n\tlocal _22 = nearest.name\n\tlocal _23 = math.round(nearest.studs)\n\tif _23 * 0 ~= 0 then rivet_whole(\"math.round\") end\n\treturn {\"TooFar\", _22, _23}\nend\n\n",
+          "server": "@native local function pass_to(near: {any}, gave: string?)\n\tlocal best: {any}? = nil\n\tlocal back: {any}? = nil\n\n\tfor _, n: {any} in near do\n\t\tif n.name == gave then\n\t\t\tback = n\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal _19 = n.studs\n\t\tlocal _21\n\t\tlocal it_: {any}? = best\n\n\t\tif it_ ~= nil then\n\t\t\t_21 = it_.studs\n\t\telse\n\t\t\t_21 = nil\n\t\tend\n\n\t\tlocal _20 = _21\n\n\t\tif _20 == nil then\n\t\t\t_20 = math.huge\n\t\tend\n\n\t\tif _19 < _20 then\n\t\t\tbest = n\n\t\tend\n\tend\n\n\tlocal b: {any}? = best\n\n\tif b ~= nil then\n\t\tif b.studs <= 12 then\n\t\t\treturn {\"To\", b.name}\n\t\tend\n\tend\n\n\tlocal g: {any}? = back\n\n\tif g ~= nil then\n\t\tif g.studs <= 12 then\n\t\t\treturn {\"OnlyBack\", g.name}\n\t\tend\n\tend\n\n\tlocal nearest: {any} = best\n\n\tif nearest == nil then\n\t\tlocal _22 = back\n\n\t\tif _22 == nil then\n\t\t\treturn Pass_Nobody\n\t\tend\n\n\t\tnearest = _22\n\tend\n\n\tlocal _23 = nearest.name\n\tlocal _24 = math.round(nearest.studs)\n\tif _24 * 0 ~= 0 then rivet_whole(\"math.round\") end\n\treturn {\"TooFar\", _23, _24}\nend\n\n",
           "client": null,
           "by_hand": "local function passTo(near: { { name: string, studs: number } }, gave: string?)\n\tlocal best, back\n\n\tfor _, n in near do\n\t\tif n.name == gave then\n\t\t\tback = n\n\t\t\tcontinue\n\t\tend\n\n\t\tif best == nil or n.studs < best.studs then\n\t\t\tbest = n\n\t\tend\n\tend\n\n\tif best and best.studs <= REACH then\n\t\treturn { kind = \"To\", name = best.name }\n\tend\n\n\tif back and back.studs <= REACH then\n\t\treturn { kind = \"OnlyBack\", name = back.name }\n\tend\n\n\tlocal nearest = best or back\n\n\tif nearest == nil then\n\t\treturn { kind = \"Nobody\" }\n\tend\n\n\treturn { kind = \"TooFar\", name = nearest.name, studs = math.round(nearest.studs) }\nend\n"
         }
@@ -892,29 +892,29 @@
         {
           "title": "A save that may not be loaded",
           "file": "round.rivet",
-          "line": 396,
+          "line": 374,
           "before": "expect(Keeper.of(ana)!.singed == 1)",
           "after": "expect(Keeper.of(ana).singed == 1)",
           "note": "In Luau, a test that reads a save not yet loaded stops with \"attempt to index nil\", and on a live server the same line stops a round.",
-          "error": "round.rivet:396:12: error: `Keeper.of(ana)` may be nil (Keeper?), so it has no `singed`\n  396 |     expect(Keeper.of(ana).singed == 1)\n      |            ^^^^^^^^^^^^^^\n     help: a test stops on a nil with `!`: `Keeper.of(ana)!.singed`\n"
+          "error": "round.rivet:374:12: error[maybe-nil]: `Keeper.of(ana)` may be nil (Keeper?), so it has no `singed`\n  374 |     expect(Keeper.of(ana).singed == 1)\n      |            ^^^^^^^^^^^^^^\n     help: a test stops on a nil with `!`: `Keeper.of(ana)!.singed`\n"
         },
         {
           "title": "A pass the message forgets",
           "file": "rules.rivet",
-          "line": 62,
+          "line": 29,
           "before": "Nobody => \"Nobody else is in the ring\"",
           "after": "",
           "note": "In Luau an `if` chain over `kind` falls through, and the holder is told nothing when they are alone.",
-          "error": "rules.rivet:60:5: error: this `match` misses `Nobody`\n  60 |     match pass {\n     |     ^^^^^^^^^^^^\n    help: add `Nobody => ...`, or `_ => ...` for the rest\n"
+          "error": "rules.rivet:27:9: error[match]: this `match` misses `Nobody`\n  27 |         match self {\n     |         ^^^^^^^^^^^^\n    help: add `Nobody => ...`, or `_ => ...` for the rest\n"
         },
         {
           "title": "A join that doesn't wait",
           "file": "round.rivet",
-          "line": 359,
+          "line": 337,
           "before": "let cy = await join(\"Cy\", at: Vector3(30, 3, 0))",
           "after": "let cy = join(\"Cy\", at: Vector3(30, 3, 0))",
           "note": "In Luau, the test goes on before the player is in, and fails some runs and passes others.",
-          "error": "round.rivet:359:14: error: `join` can wait, and other code runs meanwhile: write `await` before the call\n  359 |     let cy = join(\"Cy\", at: Vector3(30, 3, 0))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "round.rivet:337:14: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call\n  337 |     let cy = join(\"Cy\", at: Vector3(30, 3, 0))\n      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
         }
       ]
     },
@@ -936,17 +936,17 @@
         {
           "title": "A screen that fits the device",
           "file": "screen.rivet",
-          "line": 37,
+          "line": 30,
           "note": "The scale follows the display: Rivet sets it again when Roblox's `ViewportDisplaySize` changes, as it does when a `var` changes. By hand, each property that reads it needs its own signal:",
           "rivet": "client fn scale() -> number {\n    match GuiService.ViewportDisplaySize {\n        Small => 0.8\n        Large => 1.6\n        _ => 1\n    }\n}\n",
           "server": null,
-          "client": "local function scale()\n\tlocal _3 = GuiService.ViewportDisplaySize\n\n\tif _3 == Enum.DisplaySize.Small then\n\t\treturn 0.8\n\telseif _3 == Enum.DisplaySize.Large then\n\t\treturn 1.6\n\telse\n\t\treturn 1\n\tend\nend\n\n",
+          "client": "local function scale()\n\tlocal _5 = GuiService.ViewportDisplaySize\n\n\tif _5 == Enum.DisplaySize.Small then\n\t\treturn 0.8\n\telseif _5 == Enum.DisplaySize.Large then\n\t\treturn 1.6\n\telse\n\t\treturn 1\n\tend\nend\n\n",
           "by_hand": "local GuiService = game:GetService(\"GuiService\")\n\nlocal function scale(): number\n\tlocal size = GuiService.ViewportDisplaySize\n\n\tif size == Enum.DisplaySize.Small then\n\t\treturn 0.8\n\telseif size == Enum.DisplaySize.Large then\n\t\treturn 1.6\n\tend\n\n\treturn 1\nend\n\nlocal uiScale = Instance.new(\"UIScale\")\nuiScale.Scale = scale()\nuiScale.Parent = screenGui\n\nGuiService:GetPropertyChangedSignal(\"ViewportDisplaySize\"):Connect(function()\n\tuiScale.Scale = scale()\nend)\n"
         },
         {
           "title": "A test that presses with every device",
           "file": "round.rivet",
-          "line": 119,
+          "line": 101,
           "note": "The test runs off Roblox on Rivet's stand-in server: `press` sets each action bound to that key as Roblox would, and sends it as the player's client does, through the server's checks. By hand, input runs only with a player at the keys, so it is tested by playing, once per device.",
           "rivet": "test(\"a swing catches the nearest firefly, with a mouse, a gamepad and a finger\") {\n    let ana = await join(\"Ana\", at: Vector3(200, 3, 0))\n    let_fly(.Amber, Vector3(203, 4, 0))\n    press(ana, .MouseLeftButton)\n    expect(caught_by(\"Ana\") == 2)\n    let_fly(.Green, Vector3(198, 3, 2))\n    press(ana, .ButtonR2)\n    expect(caught_by(\"Ana\") == 3)\n    let_fly(.Blue, Vector3(200, 5, -3))\n    press(ana, \"Swing\")\n    expect(caught_by(\"Ana\") == 4)\n}\n",
           "server": null,
@@ -962,16 +962,16 @@
           "before": "@keys(.Q, .ButtonY, touch: \"Jar\")",
           "after": "@keys(.Q, touch: \"Jar\")",
           "note": "In Luau, the jar is missing on a gamepad and on a console, and nothing says so until a player there tries.",
-          "error": "round.rivet:12:5: error: `jar` has no gamepad button, so a player with a gamepad or on a console can't use it\n  12 |     jar: bool\n     |     ^^^\n    help: give it one too, such as `.ButtonX`\nround.rivet:136:15: error: no action the server hears is bound to `.ButtonY`\n  136 |     press(bo, .ButtonY)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+          "error": "round.rivet:12:5: error[input]: `jar` has no gamepad button, so a player with a gamepad or on a console can't use it\n  12 |     jar: bool\n     |     ^^^\n    help: give it one too, such as `.ButtonX`\nround.rivet:118:15: error[input]: no action the server hears is bound to `.ButtonY`\n  118 |     press(bo, .ButtonY)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
         },
         {
           "title": "A test that presses a key the server doesn't hear",
           "file": "round.rivet",
-          "line": 136,
+          "line": 118,
           "before": "press(bo, .ButtonY)",
           "after": "press(bo, .ButtonX)",
           "note": "In Luau, a test standing in for input names a key with nothing bound to it, does nothing, and fails on what it expected, or passes by chance.",
-          "error": "round.rivet:136:15: error: no action the server hears is bound to `.ButtonX`\n  136 |     press(bo, .ButtonX)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+          "error": "round.rivet:118:15: error[input]: no action the server hears is bound to `.ButtonX`\n  118 |     press(bo, .ButtonX)\n      |               ^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
         },
         {
           "title": "A stick read as a button",
@@ -980,7 +980,7 @@
           "before": "swing: bool",
           "after": "swing: Vector2",
           "note": "In Luau, a Direction2D action bound to a single key or trigger never moves, and the net never swings.",
-          "error": "round.rivet:8:11: error: `swing` is a `Vector2`\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |           ^^^^^^^^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:8:29: error: `swing` is a `Vector2`\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                             ^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:8:47: error: a `Vector2` has no touch button: a stick on the screen is planned\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                                               ^^^^^^^\n   help: write `touch: nil`; Roblox's own stick still moves the character\nround.rivet:52:14: error: `swing` is a `Vector2`: only a `bool` is pressed and released\n  52 | on Net.swing.Pressed |player| {\n     |              ^^^^^^^\n    help: `on Net.swing.StateChanged` runs on each change\nround.rivet:122:16: error: no action the server hears is bound to `.MouseLeftButton`\n  122 |     press(ana, .MouseLeftButton)\n      |                ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:125:16: error: no action the server hears is bound to `.ButtonR2`\n  125 |     press(ana, .ButtonR2)\n      |                ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:143:15: error: no action the server hears is bound to `.ButtonR2`\n  143 |     press(bo, .ButtonR2)\n      |               ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:150:14: error: no action the server hears is bound to `.ButtonR2`\n  150 |     hold(cy, .ButtonR2)\n      |              ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:154:17: error: no action the server hears is bound to `.ButtonR2`\n  154 |     release(cy, .ButtonR2)\n      |                 ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:155:15: error: no action the server hears is bound to `.MouseLeftButton`\n  155 |     press(cy, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:175:15: error: no action the server hears is bound to `.MouseLeftButton`\n  175 |     press(bo, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
+          "error": "round.rivet:8:11: error[input]: `swing` is a `Vector2`\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |           ^^^^^^^^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:8:29: error[input]: `swing` is a `Vector2`\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                             ^^^^^^^^^\n   help: a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`\nround.rivet:8:47: error[planned]: a `Vector2` has no touch button: a stick on the screen is planned\n  8 |     @keys(.MouseLeftButton, .ButtonR2, touch: \"Swing\")\n    |                                               ^^^^^^^\n   help: write `touch: nil`; Roblox's own stick still moves the character\nround.rivet:46:14: error[input]: `swing` is a `Vector2`: only a `bool` is pressed and released\n  46 | on Net.swing.Pressed |player| {\n     |              ^^^^^^^\n    help: `on Net.swing.StateChanged` runs on each change\nround.rivet:104:16: error[input]: no action the server hears is bound to `.MouseLeftButton`\n  104 |     press(ana, .MouseLeftButton)\n      |                ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:107:16: error[input]: no action the server hears is bound to `.ButtonR2`\n  107 |     press(ana, .ButtonR2)\n      |                ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:125:15: error[input]: no action the server hears is bound to `.ButtonR2`\n  125 |     press(bo, .ButtonR2)\n      |               ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:132:14: error[input]: no action the server hears is bound to `.ButtonR2`\n  132 |     hold(cy, .ButtonR2)\n      |              ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:136:17: error[input]: no action the server hears is bound to `.ButtonR2`\n  136 |     release(cy, .ButtonR2)\n      |                 ^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:137:15: error[input]: no action the server hears is bound to `.MouseLeftButton`\n  137 |     press(cy, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\nround.rivet:157:15: error[input]: no action the server hears is bound to `.MouseLeftButton`\n  157 |     press(bo, .MouseLeftButton)\n      |               ^^^^^^^^^^^^^^^^\n     help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run\n"
         }
       ]
     },
@@ -994,7 +994,7 @@
           "file": "assets.rivet",
           "line": 4,
           "note": "Ids are numbers, checked when the game builds, with each sound's volume and range beside it. By hand, each id is a string somewhere in the code, each `Animation` and `Sound` is made by hand, and a typo plays nothing:",
-          "rivet": "pub asset struct Axe {\n    @id(522635514, priority: .Action)\n    chop: Animation\n\n    @id(9120972444, volume: 0.6, range: 60)\n    swish: Sound\n}\n\n-- How a woodcutter holds a log, and how they walk under it.\npub asset struct Load {\n    @id(507768375, priority: .Action, looped: true)\n    hold: Animation\n\n    @id(9120871244, volume: 0.8, range: 80)\n    drop: Sound\n}\n\npub asset struct Heavy {\n    @id(616168032)\n    walk: Animation\n\n    @id(616163682)\n    run: Animation\n\n    @id(616158929)\n    idle: Animation\n}\n",
+          "rivet": "pub asset struct Axe {\n    @id(522635514, priority: .Action)\n    chop: Animation\n\n    @id(9120972444, volume: 0.6, range: 60)\n    swish: Sound\n}\n\n-- How a woodcutter holds a log, and how they walk under it.\npub asset struct Load {\n    @id(507768375, priority: .Action, looped: true)\n    hold: Animation\n\n    @id(9120871244, volume: 0.8, range: 80)\n    drop: Sound\n}\n\npub asset struct Heavy: Moves {\n    @id(616168032)\n    walk: Animation\n\n    @id(616163682)\n    run: Animation\n\n    @id(616158929)\n    idle: Animation\n}\n",
           "server": null,
           "client": null,
           "by_hand": "-- Assets.luau\nlocal Assets = {}\n\nAssets.Chop = Instance.new(\"Animation\")\nAssets.Chop.AnimationId = \"rbxassetid://522635514\"\n\nAssets.Hold = Instance.new(\"Animation\")\nAssets.Hold.AnimationId = \"rbxassetid://507768375\"\n\nAssets.Swish = Instance.new(\"Sound\")\nAssets.Swish.SoundId = \"rbxassetid://9120972444\"\nAssets.Swish.Volume = 0.6\nAssets.Swish.RollOffMaxDistance = 60\n\nAssets.Drop = Instance.new(\"Sound\")\nAssets.Drop.SoundId = \"rbxassetid://9120871244\"\nAssets.Drop.Volume = 0.8\nAssets.Drop.RollOffMaxDistance = 80\n\nreturn Assets\n"
@@ -1002,27 +1002,27 @@
         {
           "title": "A swing: an animation from the body, sounds from the body and the tree",
           "file": "round.rivet",
-          "line": 76,
+          "line": 70,
           "note": "`Axe.of(body).chop` loads the chop on that body's Animator the first time and gives the same track after, and a sound is put inside what it plays from, once, so it goes when that goes. By hand, the Animator is found or made, each track is cached by hand so a swing doesn't load a new one, and each sound is cloned in and cleaned up:",
           "rivet": "on Net.chop.Pressed |player| {\n    let cutter = Cutter.of(player) ?? return\n    let body = player.Character ?? return\n\n    if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {\n        return\n    }\n\n    cutter.swung = os.clock()\n    Axe.of(body).chop.Play()\n    Axe.of(body).swish.Play()\n\n    after(BITE) until body {\n        let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return\n        strike(tree)\n    }\n}\n",
-          "server": "input_Net.chop.Pressed:Connect(rivet_thread(\"`on` at round.rivet:76\", function(player)\n\tlocal cutter: {any} = Cutter.of[player]\n\n\tif cutter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif round.stage ~= Stage_Chopping or cutter.carrying ~= nil or not ready(cutter.swung, os.clock()) then\n\t\treturn\n\tend\n\n\tcutter.swung = os.clock()\n\trivet_asset(asset_Axe.chop, body):Play()\n\trivet_asset(asset_Axe.swish, body):Play()\n\n\trivet_until(task.delay(0.25, rivet_thread(\"`after` at round.rivet:88\", function()\n\t\tlocal tree = nearest_tree(rivet_child_sure(body, \"HumanoidRootPart\").Position, 8)\n\n\t\tif tree == nil then\n\t\t\treturn\n\t\tend\n\n\t\tstrike(tree)\n\tend, true)), body)\nend, true))\n\n",
+          "server": "input_Net.chop.Pressed:Connect(rivet_thread(\"`on` at round.rivet:70\", function(player)\n\tlocal cutter: {any} = Cutter.of[player]\n\n\tif cutter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tif round.stage ~= Stage_Chopping or cutter.carrying ~= nil or not ready(cutter.swung, os.clock()) then\n\t\treturn\n\tend\n\n\tcutter.swung = os.clock()\n\trivet_asset(asset_Axe.chop, body):Play()\n\trivet_asset(asset_Axe.swish, body):Play()\n\n\trivet_until(task.delay(0.25, rivet_thread(\"`after` at round.rivet:82\", function()\n\t\tlocal tree = nearest_tree(rivet_child_sure(body, \"HumanoidRootPart\").Position, 8)\n\n\t\tif tree == nil then\n\t\t\treturn\n\t\tend\n\n\t\tstrike(tree)\n\tend, true)), body)\nend, true))\n\n",
           "client": null,
           "by_hand": "local tracks = setmetatable({}, { __mode = \"k\" })\n\nlocal function trackOf(body: Model, animation: Animation, priority: Enum.AnimationPriority): AnimationTrack\n\tlocal humanoid = body:FindFirstChildOfClass(\"Humanoid\")\n\tlocal animator = humanoid:FindFirstChildOfClass(\"Animator\")\n\n\tif animator == nil then\n\t\tanimator = Instance.new(\"Animator\")\n\t\tanimator.Parent = humanoid\n\tend\n\n\ttracks[body] = tracks[body] or {}\n\tlocal track = tracks[body][animation]\n\n\tif track == nil then\n\t\ttrack = animator:LoadAnimation(animation)\n\t\ttrack.Priority = priority\n\t\ttracks[body][animation] = track\n\tend\n\n\treturn track\nend\n\nlocal function soundIn(x: Instance, sound: Sound): Sound\n\tlocal copy = x:FindFirstChild(sound.Name)\n\n\tif copy == nil then\n\t\tcopy = sound:Clone()\n\t\tcopy.Parent = x\n\tend\n\n\treturn copy\nend\n\ntrackOf(body, Assets.Chop, Enum.AnimationPriority.Action):Play()\nsoundIn(body, Assets.Swish):Play()\n"
         },
         {
           "title": "A heavy walk, while the log is on the shoulder",
           "file": "round.rivet",
-          "line": 96,
+          "line": 90,
           "note": "`Heavy.animate(body) until carrying` swaps the walk, run and idle in the character's own Animate script, and puts the character's own back when the log is sawn, put down or gone. Roblox's Animate is not forked, so its fixes still come. By hand, each value is changed, the old one remembered, and put back on every way the carrying can end:",
           "rivet": "fn lift(cutter: Cutter, body: Character, log: Log) {\n    let root = body.HumanoidRootPart\n    log.Anchored = false\n    log.CanCollide = false\n    log.Massless = true\n    log.CFrame = root.CFrame * CFrame(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)\n    let weld = WeldConstraint(Part0: root, Part1: log, Parent: log)\n    let carrying = Lifetime(within: body)\n    cutter.log = log\n    cutter.carrying = carrying\n    let hold = Load.of(body).hold\n    hold.Play()\n    Heavy.animate(body) until carrying\n    body.Humanoid.WalkSpeed = LADEN\n\n    on log.Destroying until carrying {\n        carrying.end()\n    }\n\n    on carrying.ended {\n        weld.Destroy()\n        hold.Stop()\n        cutter.log = nil\n        cutter.carrying = nil\n\n        if let humanoid = body.FindFirstChild(\"Humanoid\") as? Humanoid {\n            humanoid.WalkSpeed = WALK\n        }\n\n        if log.Parent != nil {\n            log.Anchored = true\n            log.CanCollide = true\n            log.CFrame = CFrame(log.Position.X, log.Size.Y / 2, log.Position.Z)\n        }\n    }\n}\n",
-          "server": "local function lift(cutter: {any}, body, log)\n\tlocal root = rivet_child_sure(body, \"HumanoidRootPart\")\n\tlog.Anchored = false\n\tlog.CanCollide = false\n\tlog.Massless = true\n\tlog.CFrame = root.CFrame * CFrame.new(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)\n\tlocal weld = Instance.new(\"WeldConstraint\")\n\tweld.Part0 = root\n\tweld.Part1 = log\n\tweld.Parent = log\n\tlocal carrying = rivet_life(body)\n\tcutter.log = log\n\tcutter.carrying = carrying\n\tlocal hold = rivet_asset(asset_Load.hold, body)\n\thold:Play()\n\trivet_tie(rivet_animate(asset_Heavy, body), carrying)\n\trivet_child_sure(body, \"Humanoid\").WalkSpeed = 9\n\n\trivet_tie(log.Destroying:Connect(rivet_thread(\"`on` at round.rivet:111\", function()\n\t\trivet_life_end(carrying)\n\tend, true)), carrying)\n\n\tcarrying:Connect(rivet_thread(\"`on` at round.rivet:115\", function()\n\t\tweld:Destroy()\n\t\thold:Stop()\n\t\tcutter.log = nil\n\t\tcutter.carrying = nil\n\t\tlocal humanoid = body:FindFirstChild(\"Humanoid\")\n\n\t\tif humanoid ~= nil and not humanoid:IsA(\"Humanoid\") then\n\t\t\thumanoid = nil\n\t\tend\n\n\t\tif humanoid ~= nil then\n\t\t\thumanoid.WalkSpeed = 16\n\t\tend\n\n\t\tif log.Parent ~= nil then\n\t\t\tlog.Anchored = true\n\t\t\tlog.CanCollide = true\n\t\t\tlog.CFrame = CFrame.new(log.Position.X, log.Size.Y / 2, log.Position.Z)\n\t\tend\n\tend, true))\nend\n\n",
+          "server": "local function lift(cutter: {any}, body, log)\n\tlocal root = rivet_child_sure(body, \"HumanoidRootPart\")\n\tlog.Anchored = false\n\tlog.CanCollide = false\n\tlog.Massless = true\n\tlog.CFrame = root.CFrame * CFrame.new(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)\n\tlocal weld = Instance.new(\"WeldConstraint\")\n\tweld.Part0 = root\n\tweld.Part1 = log\n\tweld.Parent = log\n\tlocal carrying = rivet_life(body)\n\tcutter.log = log\n\tcutter.carrying = carrying\n\tlocal hold = rivet_asset(asset_Load.hold, body)\n\thold:Play()\n\trivet_tie(rivet_animate(asset_Heavy, body), carrying)\n\trivet_child_sure(body, \"Humanoid\").WalkSpeed = 9\n\n\trivet_tie(log.Destroying:Connect(rivet_thread(\"`on` at round.rivet:105\", function()\n\t\trivet_life_end(carrying)\n\tend, true)), carrying)\n\n\tcarrying:Connect(rivet_thread(\"`on` at round.rivet:109\", function()\n\t\tweld:Destroy()\n\t\thold:Stop()\n\t\tcutter.log = nil\n\t\tcutter.carrying = nil\n\t\tlocal humanoid = body:FindFirstChild(\"Humanoid\")\n\n\t\tif humanoid ~= nil and not humanoid:IsA(\"Humanoid\") then\n\t\t\thumanoid = nil\n\t\tend\n\n\t\tif humanoid ~= nil then\n\t\t\thumanoid.WalkSpeed = 16\n\t\tend\n\n\t\tif log.Parent ~= nil then\n\t\t\tlog.Anchored = true\n\t\t\tlog.CanCollide = true\n\t\t\tlog.CFrame = CFrame.new(log.Position.X, log.Size.Y / 2, log.Position.Z)\n\t\tend\n\tend, true))\nend\n\n",
           "client": null,
           "by_hand": "local function giveHeavyMoves(body: Model): () -> ()\n\tlocal animate = body:FindFirstChild(\"Animate\")\n\tlocal old = {}\n\n\tfor _, move in { { \"walk\", \"WalkAnim\", \"616168032\" }, { \"run\", \"RunAnim\", \"616163682\" }, { \"idle\", \"Animation1\", \"616158929\" } } do\n\t\tlocal value = animate:FindFirstChild(move[1])\n\t\told[move[1]] = {}\n\n\t\tfor _, a in value:GetChildren() do\n\t\t\ttable.insert(old[move[1]], a)\n\t\t\ta.Parent = nil\n\t\tend\n\n\t\tlocal heavy = Instance.new(\"Animation\")\n\t\theavy.Name = move[2]\n\t\theavy.AnimationId = \"rbxassetid://\" .. move[3]\n\t\theavy.Parent = value\n\tend\n\n\treturn function()\n\t\tfor name, animations in old do\n\t\t\tlocal value = animate:FindFirstChild(name)\n\t\t\tvalue:ClearAllChildren()\n\n\t\t\tfor _, a in animations do\n\t\t\t\ta.Parent = value\n\t\t\tend\n\t\tend\n\tend\nend\n"
         },
         {
           "title": "A test that lifts, walks and saws",
           "file": "round.rivet",
-          "line": 255,
+          "line": 243,
           "note": "The test runs off Roblox on Rivet's stand-in server, which loads animations and plays sounds as Roblox does: what it reads is what a player would see and hear. By hand, animations and sounds are checked by playing.",
           "rivet": "test(\"a log on the shoulder is held, walked under slowly, and sawn at the mill\") {\n    let bo = await join(\"Bo\", at: Vector3(-300, 3, 0))\n    let body = bo.Character!\n    let log = a_log(Vector3(-302, 1, 0), 2)\n    press(bo, .E)\n    expect(not log.Anchored)\n    expect(Load.of(body).hold.IsPlaying)\n    expect(Heavy.animates(body))\n    expect(body.Humanoid.WalkSpeed == LADEN)\n    press(bo, .MouseLeftButton)\n    expect(not Axe.of(body).chop.IsPlaying)\n    body.HumanoidRootPart.Position = MILL_AT + Vector3(3, 3, 2)\n    press(bo, .ButtonX)\n    await task.wait(0.1)\n    expect(log.Parent == nil)\n    expect(score_of(\"Bo\") == 4)\n    expect(not Heavy.animates(body))\n    expect(not Load.of(body).hold.IsPlaying)\n    expect(body.Humanoid.WalkSpeed == WALK)\n}\n",
           "server": null,
@@ -1038,7 +1038,7 @@
           "before": "@id(9120811299, volume: 0.9, range: 90)",
           "after": "@id(\"rbxassetid://9120811299\", volume: 0.9, range: 90)",
           "note": "In Luau, every id is a string like this one, and one with a letter missing loads nothing, with a warning in the output once the sound is played.",
-          "error": "assets.rivet:33:9: error: an asset id is written as its number\n  33 |     @id(\"rbxassetid://9120811299\", volume: 0.9, range: 90)\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: `@id(9120811299)`\n"
+          "error": "assets.rivet:33:9: error[asset]: an asset id is written as its number\n  33 |     @id(\"rbxassetid://9120811299\", volume: 0.9, range: 90)\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: `@id(9120811299)`\n"
         },
         {
           "title": "A misspelt sound",
@@ -1047,7 +1047,7 @@
           "before": "Wood.of(tree).thunk.Play()",
           "after": "Wood.of(tree).thunck.Play()",
           "note": "In Luau, `Assets.Thunck` is nil, and the swing stops with \"attempt to index nil\" when it lands.",
-          "error": "forest.rivet:86:19: error: `Wood` has no asset `thunck`\n  86 |     Wood.of(tree).thunck.Play()\n     |                   ^^^^^^\n    help: did you mean `thunk`?\n"
+          "error": "forest.rivet:86:19: error[asset]: `Wood` has no asset `thunck`\n  86 |     Wood.of(tree).thunck.Play()\n     |                   ^^^^^^\n    help: did you mean `thunk`?\n"
         },
         {
           "title": "A walk given on a client",
@@ -1056,7 +1056,7 @@
           "before": "Forest.of(SoundService).ding.Play()",
           "after": "Heavy.animate(Players.LocalPlayer!.Character!)",
           "note": "In Luau, a client that changes its own Animate script walks heavily on its own screen alone; every other player sees it walk as before.",
-          "error": "round.rivet:39:5: error: `Heavy.animate` is about a character's moves, which the server gives, so it runs on the server\n  39 |     Heavy.animate(Players.LocalPlayer!.Character!)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: call it from the server; a client plays its own with `Axe.of(x).chop.Play()`\n"
+          "error": "round.rivet:39:5: error[side]: `Heavy.animate` is about a character's moves, which the server gives, so it runs on the server\n  39 |     Heavy.animate(Players.LocalPlayer!.Character!)\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: call it from the server; a client plays its own with `Axe.of(x).chop.Play()`\n"
         }
       ]
     },
@@ -1091,7 +1091,7 @@
           "line": 31,
           "note": "`until life` lets go of each handler when the quest ends, and `await honey_made` waits for the next jar. By hand, each connection is kept and disconnected when the quest is done or its bee leaves:",
           "rivet": "match quest {\n    Gather(_) => {\n        on gathered until life |who, _, nectar| {\n            if who == player {\n                count(nectar)\n            }\n        }\n    }\n    Bring(_) => {\n        on brought until life |who, nectar| {\n            if who == player {\n                count(nectar)\n            }\n        }\n    }\n    Jar => {\n        spawn until life {\n            loop {\n                let (_, shares) = await honey_made\n\n                if shares[player] != nil {\n                    count(1)\n                }\n            }\n        }\n    }\n}\n",
-          "server": "local _13 = quest[1]\n\nif _13 == \"Gather\" then\n\trivet_tie(gathered:Connect(\"`on` at quests.rivet:33\", function(who, _, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelseif _13 == \"Bring\" then\n\trivet_tie(brought:Connect(\"`on` at quests.rivet:40\", function(who, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelse\n\ttask.spawn(rivet_tie(coroutine.create(rivet_thread(\"`spawn` at quests.rivet:47\", @native function()\n\t\twhile true do\n\t\t\tlocal _, shares: {any} = rivet_wait_event(honey_made)\n\n\t\t\tif shares[player] ~= nil then\n\t\t\t\tcount(1)\n\t\t\tend\n\t\tend\n\tend)), life))\nend\n",
+          "server": "local _15 = quest[1]\n\nif _15 == \"Gather\" then\n\trivet_tie(gathered:Connect(\"`on` at quests.rivet:33\", function(who, _, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelseif _15 == \"Bring\" then\n\trivet_tie(brought:Connect(\"`on` at quests.rivet:40\", function(who, nectar: number)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend), life)\nelse\n\ttask.spawn(rivet_tie(coroutine.create(rivet_thread(\"`spawn` at quests.rivet:47\", @native function()\n\t\twhile true do\n\t\t\tlocal _, shares: {any} = rivet_wait_event(honey_made)\n\n\t\t\tif shares[player] ~= nil then\n\t\t\t\tcount(1)\n\t\t\tend\n\t\tend\n\tend)), life))\nend\n",
           "client": null,
           "by_hand": "local connections = {}\n\nlocal function finish()\n\tfor _, connection in connections do\n\t\tconnection:Disconnect()\n\tend\n\n\ttable.clear(connections)\nend\n\nif quest.kind == \"Gather\" then\n\ttable.insert(connections, Events.Gathered:Connect(function(who, _, nectar)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend))\nelseif quest.kind == \"Bring\" then\n\ttable.insert(connections, Events.Brought:Connect(function(who, nectar)\n\t\tif who == player then\n\t\t\tcount(nectar)\n\t\tend\n\tend))\nend\n\ntable.insert(connections, player.AncestryChanged:Connect(function(_, parent)\n\tif parent == nil then\n\t\tfinish()\n\tend\nend))\n"
         },
@@ -1114,7 +1114,7 @@
           "before": "honey_made(jars, paid)",
           "after": "honey_made(paid, jars)",
           "note": "In Luau, `HoneyMade:Fire(paid, jars)` runs, and the purse stops with \"attempt to iterate over a number\" when it pays.",
-          "error": "hive.rivet:41:16: error: expected int, and this is [Player: int]\n  41 |     honey_made(paid, jars)\n     |                ^^^^\nhive.rivet:41:22: error: expected [Player: int], and this is int\n  41 |     honey_made(paid, jars)\n     |                      ^^^^\n"
+          "error": "hive.rivet:41:16: error[wrong-type]: expected int, and this is [Player: int]\n  41 |     honey_made(paid, jars)\n     |                ^^^^\nhive.rivet:41:22: error[wrong-type]: expected [Player: int], and this is int\n  41 |     honey_made(paid, jars)\n     |                      ^^^^\n"
         },
         {
           "title": "A handler that names one value too many",
@@ -1123,7 +1123,7 @@
           "before": "on gathered |_, flower| {",
           "after": "on gathered |_, flower, nectar, more| {",
           "note": "In Luau, the extra name is nil, and nothing says so until it is used.",
-          "error": "meadow.rivet:6:33: error: this event gives 3 values\n  6 | on gathered |_, flower, nectar, more| {\n    |                                 ^^^^\n"
+          "error": "meadow.rivet:6:33: error[event]: this event gives 3 values\n  6 | on gathered |_, flower, nectar, more| {\n    |                                 ^^^^\n"
         },
         {
           "title": "A quest that hears forever",
@@ -1132,7 +1132,7 @@
           "before": "on brought until life |who, nectar| {",
           "after": "on brought |who, nectar| {",
           "note": "In Luau, the forgotten connection keeps counting after the quest is done, and a bee that leaves and comes back counts twice.",
-          "error": "quests.rivet:40:16: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed\n  40 |             on brought |who, nectar| {\n     |                ^^^^^^^\n    help: say when it ends, as in `on brought until arena |...| { }`, or move it to the top level\n"
+          "error": "quests.rivet:40:16: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed\n  40 |             on brought |who, nectar| {\n     |                ^^^^^^^\n    help: say when it ends, as in `on brought until arena |...| { }`, or move it to the top level\n"
         }
       ]
     },
@@ -1190,7 +1190,7 @@
           "before": "let took = Moment.now() - started",
           "after": "let took = os.clock() - started",
           "note": "In Luau, `os.clock() - started` is a number like -1797300000, and the board shows a climb of minus fifty-seven years.",
-          "error": "climbers.rivet:38:16: error: `-` does not work on number and Moment\n  38 |     let took = os.clock() - started\n     |                ^^^^^^^^^^^^^^^^^^^^\n    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`\n"
+          "error": "climbers.rivet:38:16: error[wrong-type]: `-` does not work on number and Moment\n  38 |     let took = os.clock() - started\n     |                ^^^^^^^^^^^^^^^^^^^^\n    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`\n"
         },
         {
           "title": "A moment shown as its number",
@@ -1199,7 +1199,7 @@
           "before": "Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"",
           "after": "Climbing(ends) => \"Ring the bell at the top: {ends} left\"",
           "note": "In Luau, the label reads \"Ring the bell at the top: 1797302940.2 left\".",
-          "error": "screen.rivet:18:55: error: a `{value}` in a string is never a moment's own number\n  18 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
+          "error": "screen.rivet:18:55: error[wrong-type]: a `{value}` in a string is never a moment's own number\n  18 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
         },
         {
           "title": "Seconds where a moment goes",
@@ -1208,7 +1208,7 @@
           "before": "round = .Resting(next: Moment.now() + REST, winner: top?.name, took: top?.best ?? 0)",
           "after": "round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)",
           "note": "In Luau, the next climb is due in 1970, so the countdown reads 0:00 for the whole rest.",
-          "error": "round.rivet:48:28: error: expected Moment, and this is int\n  48 |     round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)\n     |                            ^^^^\n"
+          "error": "round.rivet:48:28: error[wrong-type]: expected Moment, and this is int\n  48 |     round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)\n     |                            ^^^^\n"
         }
       ]
     },
@@ -1256,7 +1256,7 @@
           "before": "on lava.entered |player, stay| {",
           "after": "on lava.entered |player, stay, part| {",
           "note": "In Luau, `part` is `nil`, and the handler stops at its first use, on a server, with nobody watching.",
-          "error": "hill.rivet:118:36: error: this event gives 2 values\n  118 |     on lava.entered |player, stay, part| {\n      |                                    ^^^^\n"
+          "error": "hill.rivet:118:36: error[event]: this event gives 2 values\n  118 |     on lava.entered |player, stay, part| {\n      |                                    ^^^^\n"
         },
         {
           "title": "A pebble that may have hit nobody",
@@ -1265,7 +1265,7 @@
           "before": "if let other = hit?.player {",
           "after": "if let other = hit.player {",
           "note": "In Luau, a pebble that meets nothing stops the script with \"attempt to index nil with 'player'\".",
-          "error": "moves.rivet:86:20: error: `hit` may be nil (Hit?), so it has no `player`\n  86 |     if let other = hit.player {\n     |                    ^^^\n    help: handle the nil where `hit` is made: `let hit = ray(from, to, except: [body]) ?? return`\n"
+          "error": "moves.rivet:86:20: error[maybe-nil]: `hit` may be nil (Hit?), so it has no `player`\n  86 |     if let other = hit.player {\n     |                    ^^^\n    help: handle the nil where `hit` is made: `let hit = ray(from, to, except: [body]) ?? return`\n"
         }
       ]
     },
@@ -1289,7 +1289,7 @@
           "file": "hoard.rivet",
           "line": 25,
           "note": "A newcomer is given the gem fewest players dig, saved for later visits, and every screen shows who digs what. By hand, a remote sends the list on each change, and one more to each player who joins:",
-          "rivet": "on Hoard.loaded |player, hoard| {\n    let gem = hoard.gem ?? least_dug(diggers.map(|d| d.gem))\n    hoard.gem = gem\n    diggers.push(Digger(name: player.Name, gem: gem))\n}\n\non Players.PlayerRemoving |player| {\n    diggers.retain(|d| d.name != player.Name)\n}\n\npub fn add(hoard: Hoard, gem: Gem, count: int) {\n    hoard.gems[gem] = held(hoard.gems, gem) + count\n}\n",
+          "rivet": "on Hoard.added |player, hoard| {\n    let gem = hoard.gem ?? least_dug(diggers.map(|d| d.gem))\n    hoard.gem = gem\n    diggers.push(Digger(name: player.Name, gem: gem))\n}\n\non Players.PlayerRemoving |player| {\n    diggers.retain(|d| d.name != player.Name)\n}\n\npub fn add(hoard: Hoard, gem: Gem, count: int) {\n    hoard.gems[gem] = held(hoard.gems, gem) + count\n}\n",
           "server": "Hoard.loaded:Connect(rivet_thread(\"`on` at hoard.rivet:25\", function(player, hoard: {any})\n\tlocal gem: number = hoard.gem\n\n\tif gem == nil then\n\t\tlocal _11 = diggers\n\t\tlocal _12 = table.create(#_11)\n\n\t\tfor _13, d: {any} in _11 do\n\t\t\t_12[_13] = d.gem\n\t\tend\n\n\t\tgem = least_dug(_12)\n\tend\n\n\thoard.gem = gem\n\trivet_dirty(Hoard, hoard)\n\ttable.insert(diggers, {name = player.Name, gem = gem})\n\trivet_synced(1)\nend, true))\n\nPlayers.PlayerRemoving:Connect(rivet_thread(\"`on` at hoard.rivet:31\", @native function(player)\n\tdo\n\t\tlocal _14 = diggers\n\t\tlocal _15 = 0\n\n\t\tfor _16 = 1, #_14 do\n\t\t\tlocal d = _14[_16]\n\n\t\t\tif d.name ~= player.Name then\n\t\t\t\t_15 += 1\n\t\t\t\t_14[_15] = d\n\t\t\tend\n\t\tend\n\n\t\tfor _16 = #_14, _15 + 1, -1 do\n\t\t\t_14[_16] = nil\n\t\tend\n\tend\n\n\trivet_synced(1)\nend, true))\n\n@native local function add(hoard: {any}, gem: number, count: number)\n\tlocal hoard_gems: {any} = hoard.gems\n\thoard_gems[gem] = held(hoard_gems, gem) + count\n\trivet_dirty(Hoard, hoard)\nend\n\n",
           "client": null,
           "by_hand": "local Players = game:GetService(\"Players\")\n\nlocal diggers = {}\n\nlocal function send()\n\tDiggersChanged:FireAllClients(diggers)\nend\n\nLoaded.Event:Connect(function(player: Player, profile)\n\tif not profile.Data.gem then\n\t\tprofile.Data.gem = leastDug(diggers)\n\tend\n\ttable.insert(diggers, { name = player.Name, gem = profile.Data.gem })\n\tsend()\nend)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\tfor i, digger in diggers do\n\t\tif digger.name == player.Name then\n\t\t\ttable.remove(diggers, i)\n\t\t\tbreak\n\t\tend\n\tend\n\tsend()\nend)\n"
@@ -1303,7 +1303,7 @@
           "before": "let swapped = await Hoard.trade(o.from, player, |giver, taker| {",
           "after": "await Hoard.trade(o.from, player, |giver, taker| {",
           "note": "In Luau, a swap that wasn't kept is never told to the players: they think they swapped, and the gems come back.",
-          "error": "trading.rivet:67:11: error: this value is not used\n  67 |     await Hoard.trade(o.from, player, |giver, taker| {\n     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: a trade gives whether it was kept: `if not await ... { tell(player, \"...\") }`\ntrading.rivet:83:8: error: no name `swapped` here\n  83 |     if swapped {\n     |        ^^^^^^^\n"
+          "error": "trading.rivet:67:11: error[flow]: this value is not used\n  67 |     await Hoard.trade(o.from, player, |giver, taker| {\n     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    help: a trade gives whether it was kept: `if not await ... { tell(player, \"...\") }`\ntrading.rivet:83:8: error[no-name]: no name `swapped` here\n  83 |     if swapped {\n     |        ^^^^^^^\n"
         },
         {
           "title": "A swap that waits inside",
@@ -1312,7 +1312,7 @@
           "before": "add(giver, give, -1)",
           "after": "await task.wait(1)",
           "note": "In Luau, the other player could leave or trade again during the wait, and the swap runs on what is no longer true.",
-          "error": "trading.rivet:75:9: error: a function value can't wait: it may run where nothing can\n  75 |         await task.wait(1)\n     |         ^^^^^^^^^^^^^^^^^^\n    help: write a named `fn`, or wait outside the `|...|`\n"
+          "error": "trading.rivet:75:9: error[await]: a function value can't wait: it may run where nothing can\n  75 |         await task.wait(1)\n     |         ^^^^^^^^^^^^^^^^^^\n    help: write a named `fn`, or wait outside the `|...|`\n"
         }
       ]
     }

@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1618 77 1629 0 1715 119 1719 0 1722 28 1723 29 1724 30 1725 29 1726 31 1727 29 1728 32 1729 29 1730 28 1732 37 1733 38 1734 39 1735 38 1736 40 1737 38 1738 41 1739 38 1740 37 1742 45 1743 46 1744 47 1745 46 1746 48 1747 46 1748 49 1749 46 1750 45 1752 53 1753 54 1754 55 1755 54 1756 56 1757 54 1758 57 1759 54 1760 53 1762 61 1763 62 1764 63 1765 62 1766 64 1767 62 1768 65 1769 62 1770 61 1772 77 1782 83 1795 90 1797 91 1798 92 1799 93 1800 94 1801 95 1802 96 1803 97 1804 90 1806 100 1808 101 1809 102 1810 103 1811 104 1812 100 1814 107 1815 108 1816 109 1817 108 1819 123 1821 125 1822 126 1823 125 1825 131 1826 132 1832 133 1833 134 1834 135 1835 136 1836 137 1839 140 1840 141 1842 142 1847 143 1848 144 1849 145 1850 146 1851 147 1852 150 1853 151 1856 155 1857 157 1863 158 1876 159 1878 161 1879 162 1880 163 1883 166 1890 168 1891 169 1893 171 1894 172 1895 173 1898 176 1899 177 1900 178 1904 182 1905 183 1907 185 1908 186 1909 187 1912 190 1914 191 1915 192 1917 193 1920 156 1936 196 1937 197 1940 199 1941 200 1942 201 1945 204 1964 205 1970 206 1971 207 1972 208 1974 209 1978 212 1979 213 1986 217 2004 218 2010 219 2014 217 2017 222 2018 224 2024 225 2026 227 2029 228 2030 229 2033 232 2035 233 2041 223 2053 236 2054 238 2060 239 2073 240 2076 241 2079 237 2091 245 2092 246 2093 247 2095 249 2096 250 2102 251 2115 253 2116 254 2122 261 2123 262 2129 264 2130 265 2131 266 2134 269 2136 270 2153 271 2154 273 2155 274 2156 275 2157 276 2159 277 2164 278 2165 279 2166 280 2167 283 2168 284 2169 285 2171 287 2172 288 2173 289 2176 292 2177 293 2180 296 2183 297 2187 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1618 77 1629 0 1715 119 1719 0 1722 22 1723 28 1724 29 1725 28 1726 30 1727 28 1728 31 1729 28 1730 22 1733 37 1734 38 1735 37 1736 39 1737 37 1738 40 1739 37 1740 22 1743 45 1744 46 1745 45 1746 47 1747 45 1748 48 1749 45 1750 22 1753 53 1754 54 1755 53 1756 55 1757 53 1758 56 1759 53 1760 22 1763 61 1764 62 1765 61 1766 63 1767 61 1768 64 1769 61 1770 22 1772 77 1782 83 1795 90 1797 91 1798 92 1799 93 1800 94 1801 95 1802 96 1803 97 1804 90 1806 100 1808 101 1809 102 1810 103 1811 104 1812 100 1814 107 1815 108 1816 109 1817 108 1819 123 1821 125 1822 126 1823 125 1825 131 1826 132 1832 133 1833 134 1834 135 1835 136 1836 137 1839 140 1840 141 1842 142 1847 143 1848 144 1849 145 1850 146 1851 147 1852 150 1853 151 1856 155 1857 157 1863 158 1876 159 1878 161 1879 162 1880 163 1883 166 1890 168 1891 169 1893 171 1894 172 1895 173 1898 176 1899 177 1900 178 1904 182 1905 183 1907 185 1908 186 1909 187 1912 190 1914 191 1915 192 1917 193 1920 156 1936 196 1937 197 1940 199 1941 200 1942 201 1945 204 1964 205 1970 206 1971 207 1972 208 1974 209 1978 212 1979 213 1986 217 2004 218 2010 219 2014 217 2017 222 2018 224 2024 225 2026 227 2029 228 2030 229 2033 232 2035 233 2041 223 2053 236 2054 238 2060 239 2073 240 2076 241 2079 237 2091 245 2092 246 2093 247 2095 249 2096 250 2102 251 2115 253 2116 254 2122 261 2123 262 2129 264 2130 265 2131 266 2134 269 2136 270 2153 271 2154 273 2155 274 2156 275 2157 276 2159 277 2164 278 2165 279 2166 280 2167 283 2168 284 2169 285 2171 287 2172 288 2173 289 2176 292 2177 293 2180 296 2183 297 2187 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1719,50 +1719,50 @@ end, { "plot" })
 rivet_per_player_start()
 local harvest
 
-local function seed_name(seed: number)
-	if seed == 0 then
+local function Seed_name(self: number)
+	if self == 0 then
 		return "Carrot"
-	elseif seed == 1 then
+	elseif self == 1 then
 		return "Pumpkin"
 	else
 		return "Sunflower"
 	end
 end
 
-local function grow_time(seed: number)
-	if seed == 0 then
+local function Seed_grow_time(self: number)
+	if self == 0 then
 		return 20
-	elseif seed == 1 then
+	elseif self == 1 then
 		return 60
 	else
 		return 180
 	end
 end
 
-local function price(seed: number)
-	if seed == 0 then
+local function Seed_price(self: number)
+	if self == 0 then
 		return 2
-	elseif seed == 1 then
+	elseif self == 1 then
 		return 8
 	else
 		return 20
 	end
 end
 
-local function worth(seed: number)
-	if seed == 0 then
+local function Seed_worth(self: number)
+	if self == 0 then
 		return 5
-	elseif seed == 1 then
+	elseif self == 1 then
 		return 25
 	else
 		return 70
 	end
 end
 
-local function ripe_color(seed: number)
-	if seed == 0 then
+local function Seed_ripe_color(self: number)
+	if self == 0 then
 		return Color3.fromRGB(240, 130, 30)
-	elseif seed == 1 then
+	elseif self == 1 then
 		return Color3.fromRGB(230, 100, 20)
 	else
 		return Color3.fromRGB(250, 210, 40)
@@ -1819,7 +1819,7 @@ end
 local free: {any} = {1, 2, 3, 4, 5, 6}
 
 local function ripeness(plant: {any})
-	return math.clamp((os.time() - plant.planted) / grow_time(plant.seed), 0, 1)
+	return math.clamp((os.time() - plant.planted) / Seed_grow_time(plant.seed), 0, 1)
 end
 
 local function draw(plot: {any}, plant: {any})
@@ -1833,14 +1833,14 @@ local function draw(plot: {any}, plant: {any})
 	local size: number = 0.6 + r * 2.4
 	part.Size = Vector3.new(size, size, size)
 	part.Position = plot.center + plant.spot + Vector3.new(0, size / 2 + 0.5, 0)
-	part.Color = if r >= 1 then ripe_color(plant.seed) else Color3.fromRGB(80, 170, 60)
+	part.Color = if r >= 1 then Seed_ripe_color(plant.seed) else Color3.fromRGB(80, 170, 60)
 end
 
 local function show_plant(plot: {any}, plant: {any})
 	local part = Instance.new("Part")
 
 	local function _6()
-		part.Name = seed_name(plant.seed)
+		part.Name = Seed_name(plant.seed)
 	end
 
 	rivet_follow(part, _6, rivet_shows[2])
@@ -1905,7 +1905,7 @@ end
 	local have: number = garden.seeds[seed] or 0
 
 	if have == 0 then
-		remote_tell:FireClient(player, `No {seed_name(seed)} seeds: press B to buy one for {price(seed)} coins`)
+		remote_tell:FireClient(player, `No {Seed_name(seed)} seeds: press B to buy one for {Seed_price(seed)} coins`)
 		return
 	end
 
@@ -1935,10 +1935,10 @@ rivet_said[1] = {"tap", false, "v"}
 
 @native function harvest(player, garden: {any}, plot: {any}, plant: {any})
 	local plant_seed: number = plant.seed
-	local left: number = grow_time(plant_seed) - (os.time() - plant.planted)
+	local left: number = Seed_grow_time(plant_seed) - (os.time() - plant.planted)
 
 	if left > 0 then
-		remote_tell:FireClient(player, `This {seed_name(plant_seed)} is ripe in {left} s`)
+		remote_tell:FireClient(player, `This {Seed_name(plant_seed)} is ripe in {left} s`)
 		return
 	end
 
@@ -1969,7 +1969,7 @@ rivet_said[1] = {"tap", false, "v"}
 
 	part:Destroy()
 	plot.shown[plant] = nil
-	garden.coins += worth(plant.seed)
+	garden.coins += Seed_worth(plant.seed)
 	rivet_dirty(Garden, garden)
 	garden.harvested += 1
 	rivet_show(rivet_shows[6])
@@ -2022,11 +2022,11 @@ local function buy(player)
 	end
 
 	local garden_chosen: number = garden.chosen
-	local cost: number = price(garden_chosen)
+	local cost: number = Seed_price(garden_chosen)
 	local garden_coins: number = garden.coins
 
 	if garden_coins < cost then
-		remote_tell:FireClient(player, `A {seed_name(garden_chosen)} seed costs {cost} coins, and you have {garden_coins}`)
+		remote_tell:FireClient(player, `A {Seed_name(garden_chosen)} seed costs {cost} coins, and you have {garden_coins}`)
 		return
 	end
 

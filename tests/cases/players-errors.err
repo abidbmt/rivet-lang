@@ -1,36 +1,36 @@
-players-errors.rivet:3:5: error: `count` needs a default: each player's starts with it as they join
+players-errors.rivet:3:5: error[player]: `count` needs a default: each player's starts with it as they join
   3 |     count: int
     |     ^^^^^
    help: `count: int = 0`
-players-errors.rivet:5:5: error: `@leaderboard` takes the column's name, or none to name it after the field
+players-errors.rivet:5:5: error[leaderboard]: `@leaderboard` takes the column's name, or none to name it after the field
   5 |     @leaderboard(1)
     |     ^^^^^^^^^^^^^^^
    help: `@leaderboard("Fish")`
-players-errors.rivet:9:5: error: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
+players-errors.rivet:9:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
   9 |     seen: [string] = []
     |     ^^^^
    help: show a number worked out from it, with a method: `@leaderboard fn worth(self) -> int`
-players-errors.rivet:11:5: error: a method on the leaderboard takes `self` alone: the leaderboard shows what it gives
+players-errors.rivet:11:5: error[leaderboard]: a method on the leaderboard takes `self` alone: the leaderboard shows what it gives
   11 |     @leaderboard
      |     ^^^^^^^^^^^^
     help: `fn twice(self) -> int`
-players-errors.rivet:18:5: error: `@leaderboard` shows a player's own value: it goes in a `saved struct` or a `player struct`
+players-errors.rivet:18:5: error[leaderboard]: `@leaderboard` shows a player's own value: it goes in a `saved struct` or a `player struct`
   18 |     @leaderboard
      |     ^^^^^^^^^^^^
     help: `player struct Plain { ... }`
-players-errors.rivet:22:15: error: `Kept` is each player's own, made as they join, so it has no types to be given
+players-errors.rivet:22:15: error[player]: `Kept` is each player's own, made as they join, so it has no types to be given
   22 | player struct Kept[T] {
      |               ^^^^
-players-errors.rivet:26:12: error: a `Ready` is each player's own: Rivet makes one as each joins, and `Ready.of(player)` reads it
+players-errors.rivet:26:12: error[player]: a `Ready` is each player's own: Rivet makes one as each joins, and `Ready.of(player)` reads it
   26 | let made = Ready(bolts: 1)
      |            ^^^^^^^^^^^^^^^
-players-errors.rivet:28:23: error: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `ready` is Ready
+players-errors.rivet:28:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `ready` is Ready
   28 | client remote fn show(ready: Ready) {
      |                       ^^^^^
-players-errors.rivet:33:17: error: a player struct has `Ready.of(player)`, `Ready.added` and `Ready.reset()`
+players-errors.rivet:33:17: error[player]: a player struct has `Ready.of(player)`, `Ready.added` and `Ready.reset()`
   33 |     print(Ready.count)
      |                 ^^^^^
-players-errors.rivet:37:8: error: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+players-errors.rivet:37:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   37 |     on Ready.added |player, ready| {
      |        ^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level

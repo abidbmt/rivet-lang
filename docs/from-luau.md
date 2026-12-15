@@ -24,6 +24,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `nil` | `nil`, but only where a type has `?` |
 | `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
+| `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 
 A block's last line is its value, so most functions have no `return`.
@@ -141,18 +142,18 @@ enum Goal {
     Walking
     Hitting(target: Model)
     Stunned(until_time: number)
-}
 
-fn speed_of(goal: Goal) -> number {
-    match goal {
-        Walking => 16
-        Hitting(_) => 0
-        Stunned(_) => 4
+    fn speed(self) -> number {
+        match self {
+            Walking => 16
+            Hitting(_) => 0
+            Stunned(_) => 4
+        }
     }
 }
 ```
 
-A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
+A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. What each case does goes inside the enum, as a method: `goal.speed()`. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
 
 ## pcall
 

@@ -17,6 +17,19 @@ pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any },
 	return table.remove(list, i)
 end"#;
 
+/// `list[a..b]`: the items at `a` to `b`, as `for i in a..b` counts them,
+/// in a new list. A range that counts nothing gives an empty list; past
+/// either end it stops as a read there does, naming the caller's line.
+pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: number, b: number): { any }
+	if b < a then
+		return {}
+	end
+	if a < 1 or b > #list then
+		error(`no place {if a < 1 then a else b} in a list of {#list}`, 2)
+	end
+	return table.move(list, a, b, 1, table.create(b - a + 1))
+end"#;
+
 /// `list.sort(before)`: runs of 16 put in order one by one, then merged
 /// two by two. A value moves ahead of another only when `before` says so,
 /// so values neither is before keep their order, as Luau's `table.sort`

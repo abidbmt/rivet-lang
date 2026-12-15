@@ -77,11 +77,11 @@ main.rivet: `            hire(helper)` → `            Workshop.mine.gears -= c
 In Luau, the client's copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send.
 
 ## slip: A typo in a name
-main.rivet: `Text: "+{gives(helper)} gears a second",` → `Text: "+{gives(helpr)} gears a second",`
+main.rivet: `Text: "+{helper.gives()} gears a second",` → `Text: "+{helpr.gives()} gears a second",`
 
 In Luau, `helpr` is a global that reads `nil`, and the shop stops when it is first drawn.
 
 ## slip: A helper's name sent where a helper is wanted
-main.rivet: `            hire(helper)` → `            hire(helper_name(helper))`
+main.rivet: `            hire(helper)` → `            hire(helper.name())`
 
 In Luau, the server gets "Steam engine" where it checks for "Engine", and drops that hire with no word.

@@ -41,7 +41,7 @@ client {
 ```
 
 ```text
-main.rivet:4:11: error: `round` lives on the server, and this runs on the client
+main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
    help: give the client its own with `client let`, or send it in a client remote

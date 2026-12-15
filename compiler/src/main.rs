@@ -37,6 +37,9 @@ usage:
                                     through Open Cloud: a saved version, or with --live a
                                     published one; --restart then moves players on older
                                     versions to it. The key is $ROBLOX_API_KEY
+  rivet publish <package>           check a Rivet package and put this version of it in the
+                                    registry its rivet.toml names, where games add it as
+                                    `rivet:scope/name`
   rivet products <project> <place id>
                                     make the game's developer products, each `@product`, in
                                     the place's game through Open Cloud, or change them to
@@ -57,8 +60,9 @@ usage:
                                     server of the game, which would save over the change
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
-                                    `@1.2` for a version, for a Luau package; a folder or a
-                                    git address (`#tag` for a tag) for a Rivet one. Its code
+                                    `@1.2` for a version, for a Luau package; for a Rivet
+                                    one, `rivet:scope/name` from the game's registry, a
+                                    folder, or a git address (`#tag` for a tag). Its code
                                     then writes `use <name>`, by default the package's own
                                     name. rivet.toml asks for it, rivet.lock pins it
   rivet remove [<project>] <name>   take a package out of the game
@@ -102,6 +106,12 @@ usage:
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
+  rivet doc [<project>] [<name>]    the game's structs, enums and functions with their doc
+                                    comments; with a name, that one whole: the game's, Roblox's
+                                    (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
+                                    Rivet's (`list.sort`)
+  rivet explain [<code>]            what an error's code means, the code that gives it, and
+                                    the fix: `rivet explain no-name`; with none, every code
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet debug                       Rivet's debugger, for an editor, on stdin and stdout: a
                                     program's tests stop at breakpoints on Rivet lines
@@ -189,6 +199,9 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             None => Err(USAGE.to_string()),
         },
+        ["publish", dir] => {
+            rivet::packages::registry::publish(Path::new(dir), &mut log).map(|r| println!("{r}"))
+        }
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
         ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),
@@ -246,6 +259,12 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["lsp"] => rivet::editor::server::run(),
         ["debug"] => rivet::debug::serve(luau_binary()),
         ["check", path] => return check(Path::new(path)),
+        ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
+        ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
+        ["doc"] => return doc(Path::new("."), None),
+        ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
+        ["doc", name] => return doc(Path::new("."), Some(name)),
+        ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
@@ -549,6 +568,40 @@ fn read(path: &Path) -> Result<SourceFile, String> {
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on
 /// either, for CI.
+/// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
+/// says. With no game in the folder, a name is looked up in Roblox's API
+/// and Rivet's own alone.
+fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
+    let file = if dir.join("main.rivet").is_file() {
+        match rivet::packages::install(dir, &mut log).and_then(|_| rivet::project::load(dir)) {
+            Ok(f) => f,
+            Err(e) => {
+                eprint!("{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else if name.is_some() {
+        SourceFile::new("main.rivet", String::new())
+    } else {
+        eprintln!("{}: no main.rivet here", dir.display());
+        return ExitCode::FAILURE;
+    };
+    let said = rivet::deep(|| {
+        let a = rivet::editor::analysis::analyze(file, None);
+        rivet::doc::doc(&a, name)
+    });
+    match said {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn check(path: &Path) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::root_of(path)

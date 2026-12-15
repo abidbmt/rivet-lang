@@ -68,7 +68,7 @@ end
 ```
 
 ## beside: Who digs what
-rivet: hoard.rivet "on Hoard.loaded" to "pub fn add"
+rivet: hoard.rivet "on Hoard.added" to "pub fn add"
 
 A newcomer is given the gem fewest players dig, saved for later visits, and every screen shows who digs what. By hand, a remote sends the list on each change, and one more to each player who joins:
 

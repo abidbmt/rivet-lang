@@ -26,7 +26,7 @@ let spots = []
 ```
 
 ```text
-main.rivet:1:13: error: an empty list needs its type: `let spots: [string] = []`
+main.rivet:1:13: error[needs-type]: an empty list needs its type: `let spots: [string] = []`
   1 | let spots = []
     |             ^^
 ```
@@ -84,6 +84,14 @@ let big = primes.find(|p| p > 4) ?? 0
 let odd = primes.filter(|p| p % 2 == 1)
 let labels = primes.map(|p| "#{p}")
 print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
+```
+
+`list[a..b]` is a new list of the items at `a` to `b`, counted as `for i in a..b` counts. A range that counts nothing gives an empty list; a place past either end stops, as `list[i]` does:
+
+```rivet
+let middle = primes[2..3]
+let all_but_last = primes[1..primes.len() - 1]
+print("{middle}, {all_but_last}")
 ```
 
 ## Maps
@@ -153,6 +161,7 @@ Ana, then Bo
 best 75
 17
 5, [3, 5, 7], ["#2", "#3", "#5", "#7"], has 5: true
+[3, 5], [2, 3, 5]
 20
 turret costs 20
 mine costs 12

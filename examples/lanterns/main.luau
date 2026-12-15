@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1529 243 1539 0 1625 416 1629 0 1632 37 1633 38 1635 40 1636 41 1639 44 1640 45 1643 48 1644 49 1647 52 1648 53 1651 56 1652 53 1654 59 1655 60 1656 61 1657 60 1658 62 1659 60 1660 63 1661 60 1662 64 1663 60 1664 59 1666 68 1667 69 1668 70 1669 69 1670 71 1671 69 1672 72 1673 69 1674 73 1675 69 1676 68 1678 77 1679 78 1680 79 1681 78 1682 80 1683 78 1684 81 1685 78 1686 82 1687 78 1688 77 1690 87 1691 88 1692 89 1693 88 1694 90 1695 88 1696 91 1697 88 1698 87 1700 96 1701 97 1702 98 1705 101 1706 102 1709 105 1710 106 1711 105 1713 109 1714 110 1715 111 1716 110 1717 112 1718 110 1719 109 1721 116 1722 117 1723 118 1726 121 1727 118 1729 124 1730 125 1731 126 1732 125 1733 127 1734 125 1735 124 1737 131 1738 132 1739 131 1741 145 1742 146 1743 147 1744 149 1745 147 1747 157 1748 158 1749 159 1750 160 1751 159 1753 243 1763 248 1775 251 1788 256 1810 258 1816 260 1827 262 1829 263 1831 264 1833 265 1836 267 1840 257 1842 272 1843 273 1844 274 1845 275 1846 276 1847 277 1848 278 1850 280 1851 281 1852 282 1853 281 1854 283 1855 281 1856 284 1857 281 1858 285 1859 281 1860 280 1862 293 1864 295 1865 296 1866 297 1867 299 1871 300 1873 301 1874 302 1875 303 1876 304 1877 305 1878 306 1879 300 1882 309 1884 310 1885 311 1886 312 1887 313 1888 314 1889 315 1890 316 1891 309 1894 319 1896 320 1897 321 1898 322 1899 323 1900 324 1901 325 1902 319 1906 299 1908 329 1909 330 1912 333 1913 334 1917 338 1918 339 1920 341 1922 342 1923 343 1924 344 1925 345 1926 346 1927 347 1928 341 1930 350 1931 351 1932 352 1933 353 1934 354 1935 355 1936 356 1937 357 1938 358 1940 360 1941 361 1950 350 1953 366 1954 367 1955 368 1956 369 1957 370 1958 371 1959 372 1960 373 1961 374 1962 375 1964 377 1965 378 1974 367 1976 381 1977 382 1991 383 1997 384 1999 385 2000 386 2002 388 2003 389 2004 390 2009 413 2011 422 2012 423 2019 424 2022 423 2024 427 2025 428 2028 427 2030 431 2031 432 2035 433 2038 434 2042 438 2043 440 2049 441 2055 442 2056 444 2061 445 2062 444 2064 447 2065 448 2066 447 2069 452 2070 453 2072 455 2077 457 2078 458 2081 461 2090 462 2091 463 2094 464 2097 467 2098 468 2099 469 2101 470 2105 439 2121 475 2122 476 2135 477 2136 479 2137 480 2138 481 2139 482 2140 483 2141 484 2142 485 2143 486 2144 487 2146 489 2147 490 2153 491 2155 492 2156 493 2157 494 2158 495 2159 496 2160 497 2161 491 2164 500 2166 501 2167 502 2168 503 2169 504 2170 505 2171 506 2172 500 2176 490 2179 479 2180 511 2185 513 2186 523 2190 525 2191 526 2194 529 2196 531 2197 532 2199 533 2219 539 2220 540 2232 542 2233 543 2235 544 2237 546 2240 547 2244 550 2245 552 2248 553 2251 554 2255 557 2259 562 2260 563 2262 565 2263 566 2264 567 2266 569 2267 570 2270 573 2271 574 2275 578 2294 717 2295 0", {"rules.rivet", 0, "rivet/note.rivet", 224, "keeper.rivet", 238, "look.rivet", 269, "meadow.rivet", 287, "lanterns.rivet", 393, "screen.rivet", 579, "main.rivet", 714}, debug.info(1, "l") - 13
+	local map, files, shift = "1 0 1529 243 1539 0 1625 416 1629 0 1632 12 1633 19 1634 20 1635 19 1636 21 1637 19 1638 22 1639 19 1640 23 1641 19 1642 12 1645 28 1646 29 1647 28 1648 30 1649 28 1650 31 1651 28 1652 32 1653 28 1654 12 1657 38 1658 39 1659 38 1660 40 1661 38 1662 41 1663 38 1664 12 1666 46 1667 53 1668 54 1669 53 1670 55 1671 53 1672 56 1673 53 1674 57 1675 53 1676 46 1678 62 1679 67 1680 68 1681 67 1682 69 1683 67 1684 62 1686 74 1687 79 1688 80 1689 79 1690 81 1691 79 1692 74 1694 87 1695 88 1697 90 1698 91 1701 94 1702 95 1705 98 1706 99 1709 102 1710 103 1713 106 1714 103 1716 110 1717 111 1718 112 1721 115 1722 116 1725 119 1726 120 1727 119 1729 123 1730 124 1731 125 1734 128 1735 125 1737 131 1738 132 1739 131 1741 145 1742 146 1743 147 1744 149 1745 147 1747 157 1748 158 1749 159 1750 160 1751 159 1753 243 1763 248 1775 251 1788 256 1810 258 1816 260 1827 262 1829 263 1831 264 1833 265 1836 267 1840 257 1842 272 1843 273 1844 274 1845 275 1846 276 1847 277 1848 278 1850 280 1851 281 1852 282 1853 281 1854 283 1855 281 1856 284 1857 281 1858 285 1859 281 1860 280 1862 293 1864 295 1865 296 1866 297 1867 299 1871 300 1873 301 1874 302 1875 303 1876 304 1877 305 1878 306 1879 300 1882 309 1884 310 1885 311 1886 312 1887 313 1888 314 1889 315 1890 316 1891 309 1894 319 1896 320 1897 321 1898 322 1899 323 1900 324 1901 325 1902 319 1906 299 1908 329 1909 330 1912 333 1913 334 1917 338 1918 339 1920 341 1922 342 1923 343 1924 344 1925 345 1926 346 1927 347 1928 341 1930 350 1931 351 1932 352 1933 353 1934 354 1935 355 1936 356 1937 357 1938 358 1940 360 1941 361 1950 350 1953 366 1954 367 1955 368 1956 369 1957 370 1958 371 1959 372 1960 373 1961 374 1962 375 1964 377 1965 378 1974 367 1976 381 1977 382 1991 383 1997 384 1999 385 2000 386 2002 388 2003 389 2004 390 2009 413 2011 422 2012 423 2019 424 2022 423 2024 427 2025 428 2028 427 2030 431 2031 432 2035 433 2038 434 2042 438 2043 440 2049 441 2055 442 2056 444 2061 445 2062 444 2064 447 2065 448 2066 447 2069 452 2070 453 2072 455 2077 457 2078 458 2081 461 2090 462 2091 463 2094 464 2097 467 2098 468 2099 469 2101 470 2105 439 2121 475 2122 476 2135 477 2136 479 2137 480 2138 481 2139 482 2140 483 2141 484 2142 485 2143 486 2144 487 2146 489 2147 490 2153 491 2155 492 2156 493 2157 494 2158 495 2159 496 2160 497 2161 491 2164 500 2166 501 2167 502 2168 503 2169 504 2170 505 2171 506 2172 500 2176 490 2179 479 2180 511 2185 513 2186 523 2190 525 2191 526 2194 529 2196 531 2197 532 2199 533 2219 539 2220 540 2232 542 2233 543 2235 544 2237 546 2240 547 2244 550 2245 552 2248 553 2251 554 2255 557 2259 562 2260 563 2262 565 2263 566 2264 567 2266 569 2267 570 2270 573 2271 574 2275 578 2294 717 2295 0", {"rules.rivet", 0, "rivet/note.rivet", 224, "keeper.rivet", 238, "look.rivet", 269, "meadow.rivet", 287, "lanterns.rivet", 393, "screen.rivet", 579, "main.rivet", 714}, debug.info(1, "l") - 13
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1629,6 +1629,68 @@ end, { "region", "last_release" })
 rivet_per_player_start()
 local lamp, spark, launch, light
 
+local function Hue_name(self: number)
+	if self == 0 then
+		return "Gold"
+	elseif self == 1 then
+		return "Rose"
+	elseif self == 2 then
+		return "Jade"
+	else
+		return "Sky"
+	end
+end
+
+local function Hue_price(self: number)
+	if self == 0 then
+		return 0
+	elseif self == 1 then
+		return 20
+	elseif self == 2 then
+		return 40
+	else
+		return 80
+	end
+end
+
+local function Hue_needs(self: number)
+	if self == 0 or self == 1 then
+		return 0
+	elseif self == 2 then
+		return 2
+	else
+		return 5
+	end
+end
+
+local function WishError_why(self: number)
+	if self == 0 then
+		return "Write a wish first"
+	elseif self == 1 then
+		return `A wish fits in {60} letters`
+	elseif self == 2 then
+		return `A lantern costs {10} sparks: gather them in the meadow`
+	else
+		return "Your last lantern is still lifting off"
+	end
+end
+
+local function BuyError_why(self: number, hue: number)
+	if self == 0 then
+		return `{Hue_name(hue)} lanterns open after {Hue_needs(hue)} lanterns`
+	else
+		return `{Hue_name(hue)} lanterns cost {Hue_price(hue)} sparks`
+	end
+end
+
+local function LightError_why(self: number)
+	if self == 0 then
+		return "That one is yours: the others light it"
+	else
+		return "You lit that one already"
+	end
+end
+
 local function check_wish(text: string, sparks: number, since_last: number)
 	local wish: string = string.match(text, "^%s*(.-)%s*$")
 
@@ -1651,71 +1713,17 @@ local function check_wish(text: string, sparks: number, since_last: number)
 	return wish
 end
 
-local function why(e: number)
-	if e == 0 then
-		return "Write a wish first"
-	elseif e == 1 then
-		return `A wish fits in {60} letters`
-	elseif e == 2 then
-		return `A lantern costs {10} sparks: gather them in the meadow`
-	else
-		return "Your last lantern is still lifting off"
-	end
-end
-
-local function hue_name(hue: number)
-	if hue == 0 then
-		return "Gold"
-	elseif hue == 1 then
-		return "Rose"
-	elseif hue == 2 then
-		return "Jade"
-	else
-		return "Sky"
-	end
-end
-
-local function hue_price(hue: number)
-	if hue == 0 then
-		return 0
-	elseif hue == 1 then
-		return 20
-	elseif hue == 2 then
-		return 40
-	else
-		return 80
-	end
-end
-
-local function hue_needs(hue: number)
-	if hue == 0 or hue == 1 then
-		return 0
-	elseif hue == 2 then
-		return 2
-	else
-		return 5
-	end
-end
-
 local function buy_hue(hue: number, owned: boolean, sparks: number, released: number)
 	if owned then
 		return 0
 	end
 
-	if released < hue_needs(hue) then
+	if released < Hue_needs(hue) then
 		return {rivet_err, 0}
 	end
 
-	local price: number = hue_price(hue)
+	local price: number = Hue_price(hue)
 	return if sparks < price then {rivet_err, 1} else price
-end
-
-local function buy_why(e: number, hue: number)
-	if e == 0 then
-		return `{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns`
-	else
-		return `{hue_name(hue)} lanterns cost {hue_price(hue)} sparks`
-	end
 end
 
 local function may_light(owner: number, by: number, already: boolean)
@@ -1724,14 +1732,6 @@ local function may_light(owner: number, by: number, already: boolean)
 	end
 
 	return if already then {rivet_err, 1} else nil
-end
-
-local function light_why(e: number)
-	if e == 0 then
-		return "That one is yours: the others light it"
-	else
-		return "You lit that one already"
-	end
 end
 
 local function glow_title(lit: number)
@@ -1830,10 +1830,10 @@ local function pick_hue(player, rivet_b)
 		rivet_dirty(Keeper, keeper)
 		keeper.hue = hue
 		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, if price > 0 then `{hue_name(hue)} lanterns are yours` else `Your next lantern is {hue_name(hue)}`)
+		remote_tell:FireClient(player, if price > 0 then `{Hue_name(hue)} lanterns are yours` else `Your next lantern is {Hue_name(hue)}`)
 	else
 		local e = _7[2]
-		remote_tell:FireClient(player, buy_why(e, hue))
+		remote_tell:FireClient(player, BuyError_why(e, hue))
 	end
 end
 
@@ -2061,7 +2061,7 @@ local function release(player, text: string)
 		_22 = wish
 	else
 		local e = _23[2]
-		remote_tell:FireClient(player, why(e))
+		remote_tell:FireClient(player, WishError_why(e))
 		return
 	end
 
@@ -2252,7 +2252,7 @@ function light(lantern: {any}, by)
 		end
 	else
 		local e = _33[2]
-		remote_tell:FireClient(by, light_why(e))
+		remote_tell:FireClient(by, LightError_why(e))
 	end
 end
 

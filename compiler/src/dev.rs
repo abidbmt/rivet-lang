@@ -279,8 +279,8 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     for (i, watched) in places.iter().enumerate() {
         let dir = watched.dir.as_path();
         let (text, outcome) = step(dir, level);
-        let _ = write!(stdout, "{text}");
         send(&watched.server, dir, &outcome);
+        let _ = write!(stdout, "{text}");
         if outcome.is_ok() {
             let _ = write!(stdout, "{}", tests(dir, level, luau));
         }
@@ -351,9 +351,10 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
         for watched in &places {
             let dir = watched.dir.as_path();
             let (text, outcome) = step(dir, level);
+            // The build is the plugin's before the line saying so is printed.
+            send(&watched.server, dir, &outcome);
             let _ = write!(stdout, "{text}");
             let _ = stdout.flush();
-            send(&watched.server, dir, &outcome);
             if outcome.is_ok() {
                 let _ = write!(stdout, "{}", tests(dir, level, luau));
             }

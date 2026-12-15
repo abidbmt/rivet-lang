@@ -1,4 +1,4 @@
-trade-side-errors.rivet:8:22: error: `Purse` is saved on the server, and this runs on the client
+trade-side-errors.rivet:8:22: error[side]: `Purse` is saved on the server, and this runs on the client
   8 |     let mine = await Purse.trade(me, me, |a, b| {
     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: a client reads its own player's as `Purse.mine`

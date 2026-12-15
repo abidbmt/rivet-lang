@@ -1,4 +1,4 @@
-use rules.{Gem, REACH, START, gem_name, held}
+use rules.{Gem, REACH, START, held}
 use hoard.{Hoard, add}
 use market.{Hands}
 use rivet.hits.{players_near}
@@ -19,7 +19,7 @@ client remote fn show_offer(text: string) {
 }
 
 fn swap_text(give: Gem, get: Gem) -> string {
-    "{gem_name(give, 1)} for {gem_name(get, 1)}"
+    "{give.name(1)} for {get.name(1)}"
 }
 
 -- A swap is offered to the nearest other player; one offer waits for each of them.
@@ -39,12 +39,12 @@ on Hands.swap.Pressed |player| {
     let get = theirs.gem ?? return
 
     if give == get {
-        tell(player, "{to.Name} digs {gem_name(get, 2)} too")
+        tell(player, "{to.Name} digs {get.name(2)} too")
         return
     }
 
     if held(mine.gems, give) < 1 {
-        tell(player, "Dig {gem_name(give, 1)} to offer first")
+        tell(player, "Dig {give.name(1)} to offer first")
         return
     }
 
@@ -189,6 +189,6 @@ test("nobody swaps alone, or offers a gem they haven't dug") {
     expect(tell.last(ana) == "Stand near someone to offer a swap")
     let bo = await join("Bo", at: START + Vector3(4, 0, 0))
     press(ana, .Q)
-    expect(tell.last(ana) == "Dig {gem_name(Hoard.of(ana)!.gem!, 1)} to offer first")
+    expect(tell.last(ana) == "Dig {Hoard.of(ana)!.gem!.name(1)} to offer first")
     expect(show_offer.last(bo) == nil)
 }

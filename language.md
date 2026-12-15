@@ -10,7 +10,7 @@ Everything in this section compiles today, as one program: a test reads these bl
 
 ### Lines
 
-A line is a statement. A line continues when it ends in an operator, a comma or an open bracket, when it starts with `.`, `?.`, `and`, `or`, `??` or `else`, and anywhere inside `( )` and `[ ]`. `--` starts a comment.
+A line is a statement. A line continues when it ends in an operator, a comma or an open bracket, when it starts with `.`, `?.`, `and`, `or`, `??` or `else`, and anywhere inside `( )` and `[ ]`. `--` starts a comment. The `--` lines right above a declaration, with no blank line between, are its doc comment, and a declaration with none above may have one at the end of its line: the editor shows it on hover, and `rivet doc` lists them.
 
 ```rivet
 let total = 1 +
@@ -289,7 +289,7 @@ let stars = spread(8, label: "star")
 
 ### Control flow
 
-`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time.
+`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
 
 ```rivet
 if coins > 10 {
@@ -331,6 +331,18 @@ for i in 1..10 {
 
 for _ in 1..3 {
     print("again")
+}
+
+rows: for row in [[1, 2], [3, 0]] {
+    for cell in row {
+        if cell == 0 {
+            break rows
+        }
+
+        if cell > 2 {
+            continue rows
+        }
+    }
 }
 ```
 
@@ -401,27 +413,6 @@ clicks.listeners.push(|n| print(n))
 clicks.fire(2)
 ```
 
-`for` walks a struct that has `fn next(self) -> T?`: it calls `next` for each value, until `next` gives `nil`. Each `for` goes on from where the struct is, so a walk that ended gives no more.
-
-```rivet
-struct Countdown {
-    left: int
-
-    fn next(self) -> int? {
-        if self.left == 0 {
-            return nil
-        }
-
-        self.left -= 1
-        self.left + 1
-    }
-}
-
-for n in Countdown(left: 3) {
-    print(n)
-}
-```
-
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
 
 ```rivet
@@ -482,9 +473,30 @@ print(cheapest([Crate(wares: wares), Crate(wares: [])])?.label() ?? "")
 print(wares[1].label())
 ```
 
+`for` walks a struct that is an `Iterator`, a trait of Rivet's own: it names `fn next(self) -> T?`, and `for` calls it for each value, until it gives `nil`. A struct that doesn't say so is never walked, whatever its methods are named. Each `for` goes on from where the struct is, so a walk that ended gives no more. `Iterator` can't bound a type parameter yet.
+
+```rivet
+struct Countdown: Iterator {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+
+        self.left -= 1
+        self.left + 1
+    }
+}
+
+for n in Countdown(left: 3) {
+    print(n)
+}
+```
+
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items, and `list[a..b]` a new list of the items at `a` to `b`, as `for i in a..b` counts them: a range that counts nothing gives an empty list, and past either end it stops as `list[i]` does. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
 
 `find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
 
@@ -515,16 +527,41 @@ let has_bo = names.contains("Bo")
 let odd = kept.filter(|p| p % 2 == 1)
 let shouts = names.map(|name| "{name}!")
 let newest = kept.pop() ?? 0
+let middle = kept[2..3]
+let all_but_last = names[1..names.len() - 1]
 ```
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
     Sword
     Bow
+
+    fn reach(self) -> int {
+        match self {
+            Sword => 4
+            Bow => 30
+        }
+    }
+
+    fn all() -> [Tool] {
+        [.Sword, .Bow]
+    }
+}
+
+enum Rank: Priced {
+    Common
+    Rare
+
+    fn price(self) -> int {
+        match self {
+            Common => 1
+            Rare => 9
+        }
+    }
 }
 
 struct Wall {
@@ -552,10 +589,9 @@ match goal {
     Stunned(ends) => print(ends)
 }
 
-let reach = match Tool.Bow {
-    Sword => 4
-    Bow => 30
-}
+let reach = Tool.Bow.reach()
+let reaches = Tool.all().map(|tool| tool.reach())
+let dear = cheapest([Rank.Rare, Rank.Common])
 
 let size = match score {
     0 => "none"
@@ -1105,7 +1141,7 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
@@ -1124,7 +1160,7 @@ saved struct Garden {
     seeds: [Tool: int] = [.Sword: 1]
 }
 
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     print(garden.coins)
 }
 
@@ -1138,7 +1174,7 @@ on game.ServerRestartScheduled |at, source, attributes| {
 }
 ```
 
-`@product("250 seeds", robux: 25)` before a `server remote fn` makes it a developer product: the name players see in the purchase prompt, its price, and a `description:` if it has one, each written out, and no two products of a game named alike. `rivet products <game> <place>` makes each product in the place's game through Open Cloud, or changes the one there to match the code, and keeps its id in products.lock, where every build reads it; `rivet publish` does it first. A product already made by hand with the same name is taken up, not made again, and one the code no longer declares is taken off sale. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
+`@product("250 seeds", robux: 25)` before a `server remote fn` makes it a developer product: the name players see in the purchase prompt, its price, and a `description:` if it has one, each written out, and no two products of a game named alike. `rivet products <game> <place>` makes each product in the place's game through Open Cloud, or changes the one there to match the code, and keeps its id in products.lock, where every build reads it; `rivet publish` does it first. A product already made by hand with the same name is taken up, not made again, and one the code no longer declares is taken off sale. On a client, `seed_pack.buy()` opens Roblox's purchase prompt; a plain call is an error, since it runs nothing until the player pays. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
 
 ```rivet
 @product("250 seeds", robux: 25)
@@ -1147,7 +1183,7 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 }
 
 client {
-    seed_pack()
+    seed_pack.buy()
 }
 ```
 
@@ -1549,7 +1585,7 @@ An `asset struct` names a game's animations, sounds and images once, each by its
 
 `Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
 
-A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct whose fields are named after moves (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`) gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
+A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct that says it is `Moves`, `asset struct Heavy: Moves`, holds a character's moves, each an `Animation` named as `Animate` names it (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`); any other field is an error. It gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
 
 ```rivet
 asset struct Axe {
@@ -1563,7 +1599,7 @@ asset struct Axe {
     slash: Sound
 }
 
-asset struct Heavy {
+asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
 
@@ -1670,7 +1706,7 @@ place/ReplicatedStorage/Tree.rbxmx -- the Tree a game clones
 
 ### Packages
 
-`rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder or a git address. `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+`rivet add` puts a package in a game with one command: a Luau one from Wally's registry or pesde's (`pesde:scope/name`), or a Rivet one from a folder, a git address, or a Rivet registry (`rivet:scope/name`). `rivet.toml` names each by the name the game's code gives it, `rivet.lock` holds the exact version and a hash of its files, and `packages/` holds the files, so a build needs no network and the same lock always builds the same game. A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
 
 ```text
 $ rivet add examples/hedge daemon6109/astar-pathfinding as astar
@@ -1746,10 +1782,10 @@ my-game/
 ```text
 $ rivet convert simple-game simple-game-rivet
 wrote coin_manager.rivet, 95 lines
-wrote game_logic.rivet, 81 lines
+wrote game_logic.rivet, 79 lines
 kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
-by hand game_logic.rivet:81: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+by hand game_logic.rivet:78: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 ```
 
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
@@ -1797,6 +1833,30 @@ pub fn share(total: number, parts: int) -> number {
 pub fn counter() -> events.Signal[int] {
     events.new()
 }
+```
+
+`rivet publish <package>` puts a Rivet package in the Rivet registry its `rivet.toml` names: a git repository, or a folder, of plain files. A version, once published, never changes, and a published package names its own packages by registry. A game names the same registry and adds from it.
+
+```toml
+# dice/rivet.toml
+[package]
+name = "you/dice"
+version = "0.2.0"
+
+[registry]
+rivet = "https://github.com/you/rivet-packages.git"
+```
+
+```text
+$ rivet publish dice
+fetching the registry https://github.com/you/rivet-packages.git
+published you/dice 0.2.0 to https://github.com/you/rivet-packages.git
+a game with `[registry] rivet = "https://github.com/you/rivet-packages.git"` adds it: rivet add rivet:you/dice
+$ rivet add my-game rivet:you/dice
+fetching the registry https://github.com/you/rivet-packages.git
+fetching rivet:you/dice@0.2.0
+added dice = "rivet:you/dice@0.2.0" to rivet.toml
+a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 ```
 
 ### Rivet's framework
@@ -1953,7 +2013,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `crash()` stops the server's saves at once, as if Roblox lost the server, and `crash(after_writes: 2)` just after its next two writes to a data store: nothing more is written, its locks stay held, and its players' saves are gone from it, so a player who joins again waits for the lock and loads what the stores hold. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {
@@ -2222,18 +2282,6 @@ let size = match score {
 ### Structs, enums and traits
 
 ```rivet
-enum Gear {
-    Sword
-    Bow
-
-    fn reach(self) -> int {
-        match self {
-            Sword => 4
-            Bow => 30
-        }
-    }
-}
-
 impl Priced for Part {
     fn price(self) -> int {
         1

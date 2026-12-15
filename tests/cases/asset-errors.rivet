@@ -25,12 +25,29 @@ asset struct Axe {
     coin: Image
 }
 
-asset struct Moves {
+asset struct Strides: Moves {
     @id(616168032)
     walk: Animation
 
     @id(522635514)
     chop: Animation
+
+    @id(9120972444)
+    step: Sound
+}
+
+asset struct Swing {
+    @id(522635514)
+    chop: Animation
+}
+
+asset struct Carry: Priced {
+    @id(507768375)
+    hold: Animation
+}
+
+fn swing(body: Model) {
+    Swing.animate(body)
 }
 
 let tree = Part(Name: "Tree", Parent: workspace)
@@ -40,6 +57,6 @@ Axe.of(tree).chopp.Play()
 Axe.thunk.Play()
 Axe.of(tree)
 let axe = Axe
-Moves.animate(workspace.FindFirstChild("Ana"))
+Strides.animate(workspace.FindFirstChild("Ana"))
 print("x") until tree
 Axe.of(tree).coin

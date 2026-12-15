@@ -1,4 +1,4 @@
-use rules.{REACH, power, bag_size, bag_count, sale, toll, ore_name}
+use rules.{REACH, power, bag_size, bag_count, sale, toll}
 use quarry.{Rock, Gate, Cart, regrow, shut_by, swing_open}
 use miner.{Miner}
 use rivet.note.{tell}
@@ -41,7 +41,7 @@ pub server remote fn strike(player: Player, rock: Rock) {
 
     miner.bag[rock.ore] = (miner.bag[rock.ore] ?? 0) + 1
     miner.mined += 1
-    tell(player, "+1 {ore_name(rock.ore)}")
+    tell(player, "+1 {rock.ore.name()}")
     regrow(rock)
 }
 

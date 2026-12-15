@@ -1,4 +1,4 @@
-use rules.{Quest, REST, quest_at, describe, goal}
+use rules.{Quest, REST, quest_at}
 use look.{PETALS}
 use world.{plant}
 use board.{row_of}
@@ -9,9 +9,9 @@ fn ask(player: Player, n: int) {
     let row = row_of(player) ?? return
     let quest = quest_at(n)
     let life = Lifetime(within: player)
-    row.quest = describe(quest)
+    row.quest = quest.describe()
     row.done = 0
-    row.goal = goal(quest)
+    row.goal = quest.goal()
 
     fn count(by: int) {
         row.done = math.min(row.goal, row.done + by)

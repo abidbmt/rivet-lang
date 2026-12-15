@@ -1,6 +1,6 @@
 # Packages and Luau
 
-Code by others comes in three ways: a Luau package from Wally's or pesde's registry, a Rivet package from a folder or a git address, and Luau that is already in your place. `rivet` takes each without Rojo, Wally or pesde installed.
+Code by others comes in three ways: a Luau package from Wally's or pesde's registry, a Rivet package from a folder, a git address or a Rivet registry, and Luau that is already in your place. `rivet` takes each without Rojo, Wally or pesde installed.
 
 ## Adding a package
 
@@ -19,6 +19,7 @@ sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.ne
 | `rivet add my-game pesde:dancodesrbx/math as numbers` | a pesde package, named `numbers` in the code |
 | `rivet add my-game ../shapes` | a Rivet package from a folder |
 | `rivet add my-game https://github.com/you/shapes#v1.2` | a Rivet package from git, at a tag |
+| `rivet add my-game rivet:you/dice` | a Rivet package from the game's Rivet registry, its newest version |
 | `rivet remove my-game numbers` | takes it out |
 
 Three files keep them:
@@ -74,6 +75,40 @@ print(area(3, 4))
 ```
 
 A Rivet package may name packages of its own in its own `rivet.toml`. They install beside the game's; one the game names the same way, at the same version, is shared.
+
+## Publishing a Rivet package
+
+A Rivet registry is a git repository, or a folder, that `rivet publish` puts packages in. A package names itself, its version and the registry in its `rivet.toml`:
+
+```toml
+[package]
+name = "you/dice"
+version = "0.2.0"
+
+[registry]
+rivet = "https://github.com/you/rivet-packages.git"
+```
+
+```text
+$ rivet publish dice
+fetching the registry https://github.com/you/rivet-packages.git
+published you/dice 0.2.0 to https://github.com/you/rivet-packages.git
+a game with `[registry] rivet = "https://github.com/you/rivet-packages.git"` adds it: rivet add rivet:you/dice
+```
+
+It checks the package first, and a version once published never changes: raise `version` to publish again. A package that names a folder or a git address in its `[packages]` isn't published, since nobody else has that folder; name packages by registry. A git registry is pushed to with your own git sign-in, so a private repository is a private registry.
+
+A game names the same `[registry]` in its `rivet.toml`, then adds from it with `rivet:`:
+
+```text
+$ rivet add my-game rivet:you/dice
+fetching the registry https://github.com/you/rivet-packages.git
+fetching rivet:you/dice@0.2.0
+added dice = "rivet:you/dice@0.2.0" to rivet.toml
+a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
+```
+
+`rivet.lock` keeps the version and a hash of its files, so the game builds without the registry, and a file changed in the registry is refused.
 
 ## Luau already in the place
 

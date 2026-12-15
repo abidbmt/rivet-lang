@@ -90,7 +90,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:6:5: error: `cooled` runs on one player's client: name the player first
+main.rivet:6:5: error[side]: `cooled` runs on one player's client: name the player first
   6 |     cooled(3)
     |     ^^^^^^^^^
    help: `cooled(player, 3)`, or `cooled.all(3)` for every player

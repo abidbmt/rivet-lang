@@ -68,7 +68,7 @@ client {
 ```
 
 ```text
-main.rivet:4:5: error: `round_left` is synced from the server to every client: a change here would be lost at its next send
+main.rivet:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
   4 |     round_left = 0
     |     ^^^^^^^^^^^^^^
    help: change it on the server, from a server remote

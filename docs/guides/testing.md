@@ -72,7 +72,7 @@ Only in a test:
 
 | | |
 |---|---|
-| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded` and `.loaded` handlers run |
+| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded` and `.added` handlers run |
 | `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |

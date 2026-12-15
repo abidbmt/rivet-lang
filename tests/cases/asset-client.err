@@ -1,4 +1,4 @@
-asset-client.rivet:9:11: error: `Moves.animates` is about a character's moves, which the server gives, so it runs on the server
-  9 |     print(Moves.animates(body))
-    |           ^^^^^^^^^^^^^^^^^^^^
+asset-client.rivet:9:11: error[side]: `Strides.animates` is about a character's moves, which the server gives, so it runs on the server
+  9 |     print(Strides.animates(body))
+    |           ^^^^^^^^^^^^^^^^^^^^^^
    help: call it from the server; a client plays its own with `Axe.of(x).chop.Play()`

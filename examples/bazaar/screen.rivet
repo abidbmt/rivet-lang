@@ -1,4 +1,4 @@
-use rules.{Gem, NECKLACE, BARTER, gems, gem_name, held}
+use rules.{Gem, NECKLACE, BARTER, held}
 use look.{PANEL, LIGHT, DIM, GOLD, gem_colour}
 use hoard.{Hoard, Digger, diggers}
 use market.{Hands}
@@ -6,12 +6,12 @@ use trading.{offered}
 use rivet.note.{note}
 
 client fn digger_text(digger: Digger) -> string {
-    "{digger.name} digs {gem_name(digger.gem, 2)}"
+    "{digger.name} digs {digger.gem.name(2)}"
 }
 
 client fn own_text() -> string {
     if let gem = Hoard.mine.gem {
-        "You dig {gem_name(gem, 2)}. A necklace takes {NECKLACE} of each; the merchant takes {BARTER} of yours for one"
+        "You dig {gem.name(2)}. A necklace takes {NECKLACE} of each; the merchant takes {BARTER} of yours for one"
     } else {
         "Finding you a vein"
     }
@@ -82,7 +82,7 @@ client {
         ) {
             UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Padding: UDim(0, 10))
 
-            for gem in gems() {
+            for gem in Gem.all() {
                 gem_box(gem)
             }
         }

@@ -31,7 +31,7 @@ lives -= 1
 ```
 
 ```text
-main.rivet:2:1: error: `lives` is a `let`, which never changes
+main.rivet:2:1: error[read-only]: `lives` is a `let`, which never changes
   2 | lives -= 1
     | ^^^^^
    help: declare it with `var lives` to change it

@@ -1,4 +1,4 @@
-use rules.{Gem, DIG_EVERY, BARTER, START, gems, gem_name, held, wanted}
+use rules.{Gem, DIG_EVERY, BARTER, START, held, wanted}
 use look.{STONE, SAND, WOOD, CLOTH, gem_colour}
 use hoard.{Hoard, add, make_necklace}
 use rivet.note.{tell}
@@ -109,9 +109,9 @@ pub fn build_market() {
         )
     }
 
-    for gem in gems() {
+    for gem in Gem.all() {
         Vein.add(Part(
-            Name: "{gem_name(gem, 2)} vein",
+            Name: "{gem.name(2)} vein",
             Size: Vector3(16, 1, 16),
             CFrame: CFrame(vein_at(gem)),
             Color: gem_colour(gem),
@@ -156,7 +156,7 @@ on Vein.added |vein| {
 
         if hoard.gem != vein.gem {
             let own = hoard.gem ?? return
-            tell(player, "You dig {gem_name(own, 2)}, in their vein")
+            tell(player, "You dig {own.name(2)}, in their vein")
             return
         }
 
@@ -174,14 +174,14 @@ fn barter(player: Player, hoard: Hoard) {
     let own = hoard.gem ?? return
 
     if held(hoard.gems, own) < BARTER {
-        tell(player, "The merchant takes {gem_name(own, BARTER)} for one of another")
+        tell(player, "The merchant takes {own.name(BARTER)} for one of another")
         return
     }
 
     let gem = wanted(hoard.gems, own)
     add(hoard, own, -BARTER)
     add(hoard, gem, 1)
-    tell(player, "The merchant gave you {gem_name(gem, 1)} for {gem_name(own, BARTER)}")
+    tell(player, "The merchant gave you {gem.name(1)} for {own.name(BARTER)}")
 }
 
 fn stands_in(player: Player, area: Part) -> bool {
@@ -228,7 +228,7 @@ test("standing in your own vein digs a gem every two seconds, and another's digs
     await task.wait(5)
     expect(held(Hoard.of(ana)!.gems, gem) == 2)
     expect(held(Hoard.of(bo)!.gems, gem) == 0)
-    expect(tell.last(bo) == "You dig {gem_name(other, 2)}, in their vein")
+    expect(tell.last(bo) == "You dig {other.name(2)}, in their vein")
     put(ana, START)
     await task.wait(4)
     expect(held(Hoard.of(ana)!.gems, gem) == 2)
@@ -244,7 +244,7 @@ test("the bench makes a necklace from two of every gem, and the merchant barters
     await task.wait(0.1)
     press(ana, .E)
     expect(held(hoard.gems, own) == 2)
-    expect(tell.last(ana) == "The merchant gave you {gem_name(wanted([own: 5], own), 1)} for {gem_name(own, 3)}")
+    expect(tell.last(ana) == "The merchant gave you {wanted([own: 5], own).name(1)} for {own.name(3)}")
     put(ana, BENCH_AT)
     await task.wait(0.1)
     press(ana, "Use")

@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1647 2 1655 0 1657 2 1667 3 1679 8 1692 11 1693 12 1694 13 1695 14 1696 15 1697 16 1698 17 1699 18 1700 19 1701 20 1703 23 1704 24 1705 23 1707 62 1708 63 1709 64 1710 63 1711 65 1712 63 1713 66 1714 63 1715 62 1717 70 1718 71 1719 72 1720 71 1721 73 1722 71 1723 74 1724 71 1725 70 1727 78 1728 79 1729 80 1730 79 1731 81 1732 79 1733 82 1734 79 1735 78 1737 87 1738 88 1739 89 1740 88 1741 90 1742 88 1743 91 1744 88 1745 87 1747 95 1748 96 1752 97 1753 96 1755 98 1756 96 1757 99 1758 96 1759 100 1760 96 1761 95 1763 104 1764 105 1768 106 1769 105 1771 107 1772 105 1773 108 1774 105 1775 109 1776 105 1777 104 1779 113 1780 114 1782 116 1783 117 1786 120 1787 117 1789 124 1790 125 1794 126 1797 129 1798 130 1801 131 1803 132 1808 137 1811 138 1812 139 1816 143 1818 145 1819 146 1822 149 1823 146 1825 154 1826 155 1827 157 1830 158 1834 159 1837 160 1842 165 1843 160 1845 169 1846 170 1847 171 1848 170 1849 172 1850 170 1851 173 1852 170 1853 174 1854 170 1855 169 1857 178 1858 179 1859 180 1860 179 1861 181 1862 179 1863 182 1864 179 1865 183 1866 179 1867 178 1869 188 1870 189 1872 191 1873 192 1876 195 1877 192 1879 198 1880 199 1881 198 1883 258 1884 259 1885 258 1887 263 1888 264 1889 263 1891 267 1892 268 1893 270 1897 271 1899 272 1900 273 1901 274 1902 275 1903 276 1904 277 1905 278 1906 271 1909 281 1911 282 1912 283 1913 284 1914 285 1915 286 1916 287 1917 281 1920 290 1922 291 1923 292 1924 293 1925 294 1926 295 1927 296 1928 290 1931 299 1933 300 1934 301 1935 302 1936 303 1937 304 1938 305 1939 299 1943 270 1945 309 1946 310 1947 311 1948 312 1951 315 1953 316 1954 317 1955 318 1956 319 1957 320 1958 321 1959 322 1960 323 1961 315 1964 327 1965 328 1967 329 1968 330 1969 331 1970 332 1971 333 1972 334 1973 335 1974 328 1977 339 1978 340 1979 341 1980 340 1981 342 1982 340 1983 343 1984 340 1985 339 1987 348 1988 349 1989 350 1991 352 1992 353 1993 354 1994 355 1995 356 1996 357 1997 358 1998 359 2000 361 2001 362 2007 363 2009 364 2010 365 2011 366 2012 367 2013 368 2014 369 2015 370 2016 363 2020 362 2023 352 2024 375 2025 378 2027 379 2029 381 2030 382 2031 383 2033 384 2034 385 2037 388 2038 389 2039 388 2041 392 2042 393 2043 394 2044 395 2045 396 2046 397 2047 398 2048 399 2049 400 2050 401 2051 394 2052 393 2054 405 2058 407 2059 408 2060 410 2061 417 2065 420 2066 421 2067 423 2068 430 2072 439 2073 440 2075 443 2076 444 2078 445 2088 478 2089 479 2090 480 2091 481 2093 485 2215 487 2221 489 2222 490 2223 491 2226 494 2227 495 2228 496 2229 497 2233 501 2234 502 2235 503 2238 506 2243 508 2246 509 2247 510 2248 511 2249 513 2250 521 2253 523 2257 486 2260 527 2261 528 2262 529 2268 530 2271 531 2274 533 2275 534 2280 537 2283 540 2284 541 2285 542 2286 541 2287 543 2288 541 2289 544 2290 541 2291 545 2292 541 2293 540 2295 550 2296 551 2297 552 2300 555 2301 556 2302 557 2305 560 2307 561 2309 563 2310 564 2311 565 2312 566 2317 571 2318 572 2319 573 2320 574 2324 578 2325 574 2327 582 2328 583 2329 584 2330 585 2331 586 2333 588 2334 589 2335 595 2338 598 2339 599 2342 602 2343 603 2344 604 2346 606 2347 607 2348 608 2351 611 2352 618 2353 619 2356 622 2358 624 2359 625 2360 626 2364 630 2365 631 2367 633 2368 634 2371 637 2376 644 2377 645 2378 644 2380 935 2381 936 2382 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 690, "main.rivet", 931}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1647 2 1655 0 1657 2 1667 3 1679 8 1692 11 1693 12 1694 13 1695 14 1696 15 1697 16 1698 17 1699 18 1700 19 1701 20 1703 23 1704 24 1705 23 1707 34 1708 40 1709 41 1710 40 1711 42 1712 40 1713 43 1714 40 1715 34 1718 48 1719 49 1720 48 1721 50 1722 48 1723 51 1724 48 1725 34 1728 56 1729 57 1730 56 1731 58 1732 56 1733 59 1734 56 1735 34 1738 65 1739 66 1740 65 1741 67 1742 65 1743 68 1744 65 1745 34 1747 74 1748 81 1752 82 1753 81 1755 83 1756 81 1757 84 1758 81 1759 85 1760 81 1761 74 1764 90 1768 91 1769 90 1771 92 1772 90 1773 93 1774 90 1775 94 1776 90 1777 74 1779 113 1780 114 1782 116 1783 117 1786 120 1787 117 1789 124 1790 125 1794 126 1797 129 1798 130 1801 131 1803 132 1808 137 1811 138 1812 139 1816 143 1818 145 1819 146 1822 149 1823 146 1825 154 1826 155 1827 157 1830 158 1834 159 1837 160 1842 165 1843 160 1845 169 1846 170 1847 171 1848 170 1849 172 1850 170 1851 173 1852 170 1853 174 1854 170 1855 169 1857 178 1858 179 1859 180 1860 179 1861 181 1862 179 1863 182 1864 179 1865 183 1866 179 1867 178 1869 188 1870 189 1872 191 1873 192 1876 195 1877 192 1879 198 1880 199 1881 198 1883 258 1884 259 1885 258 1887 263 1888 264 1889 263 1891 267 1892 268 1893 270 1897 271 1899 272 1900 273 1901 274 1902 275 1903 276 1904 277 1905 278 1906 271 1909 281 1911 282 1912 283 1913 284 1914 285 1915 286 1916 287 1917 281 1920 290 1922 291 1923 292 1924 293 1925 294 1926 295 1927 296 1928 290 1931 299 1933 300 1934 301 1935 302 1936 303 1937 304 1938 305 1939 299 1943 270 1945 309 1946 310 1947 311 1948 312 1951 315 1953 316 1954 317 1955 318 1956 319 1957 320 1958 321 1959 322 1960 323 1961 315 1964 327 1965 328 1967 329 1968 330 1969 331 1970 332 1971 333 1972 334 1973 335 1974 328 1977 339 1978 340 1979 341 1980 340 1981 342 1982 340 1983 343 1984 340 1985 339 1987 348 1988 349 1989 350 1991 352 1992 353 1993 354 1994 355 1995 356 1996 357 1997 358 1998 359 2000 361 2001 362 2007 363 2009 364 2010 365 2011 366 2012 367 2013 368 2014 369 2015 370 2016 363 2020 362 2023 352 2024 375 2025 378 2027 379 2029 381 2030 382 2031 383 2033 384 2034 385 2037 388 2038 389 2039 388 2041 392 2042 393 2043 394 2044 395 2045 396 2046 397 2047 398 2048 399 2049 400 2050 401 2051 394 2052 393 2054 405 2058 407 2059 408 2060 410 2061 417 2065 420 2066 421 2067 423 2068 430 2072 439 2073 440 2075 443 2076 444 2078 445 2088 478 2089 479 2090 480 2091 481 2093 485 2215 487 2221 489 2222 490 2223 491 2226 494 2239 495 2240 496 2243 499 2244 500 2245 501 2248 504 2253 506 2256 507 2257 508 2258 509 2259 511 2260 519 2263 521 2267 486 2270 525 2271 526 2272 527 2278 528 2281 529 2284 531 2285 532 2290 535 2293 538 2294 539 2295 540 2296 539 2297 541 2298 539 2299 542 2300 539 2301 543 2302 539 2303 538 2305 548 2306 549 2307 550 2310 553 2311 554 2312 555 2315 558 2317 559 2319 561 2320 562 2321 563 2322 564 2327 569 2328 570 2345 569 2347 574 2348 575 2349 576 2350 577 2351 578 2353 580 2354 581 2355 587 2358 590 2359 591 2362 594 2363 595 2364 596 2366 598 2367 599 2368 600 2371 603 2372 610 2373 611 2376 614 2378 616 2379 617 2380 618 2384 622 2385 623 2387 625 2388 626 2391 629 2396 636 2397 637 2398 636 2400 927 2401 928 2402 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 682, "main.rivet", 923}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1704,54 +1704,54 @@ local function flag_colors()
 	return {Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 180, 90), Color3.fromRGB(150, 70, 200)}
 end
 
-local function hull_name(hull: number)
-	if hull == 0 then
+local function Hull_name(self: number)
+	if self == 0 then
 		return "Raft"
-	elseif hull == 1 then
+	elseif self == 1 then
 		return "Sloop"
 	else
 		return "Clipper"
 	end
 end
 
-local function slots(hull: number)
-	if hull == 0 then
+local function Hull_slots(self: number)
+	if self == 0 then
 		return 3
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 5
 	else
 		return 7
 	end
 end
 
-local function hull_cost(hull: number)
-	if hull == 0 then
+local function Hull_cost(self: number)
+	if self == 0 then
 		return 0
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 20
 	else
 		return 60
 	end
 end
 
-local function hull_speed(hull: number)
-	if hull == 0 then
+local function Hull_speed(self: number)
+	if self == 0 then
 		return 2
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 3
 	else
 		return 4
 	end
 end
 
-@native local function fitting_name(fitting: {any})
-	local _6 = fitting[1]
+@native local function Fitting_name(self: {any})
+	local _6 = self[1]
 
 	if _6 == "Sail" then
-		local height = fitting[2]
+		local height = self[2]
 		return `Sail {height}`
 	elseif _6 == "Oars" then
-		local pairs = fitting[2]
+		local pairs = self[2]
 		return `Oars {pairs}`
 	elseif _6 == "Flag" then
 		return "Flag"
@@ -1760,14 +1760,14 @@ end
 	end
 end
 
-@native local function fitting_cost(fitting: {any})
-	local _7 = fitting[1]
+@native local function Fitting_cost(self: {any})
+	local _7 = self[1]
 
 	if _7 == "Sail" then
-		local height = fitting[2]
+		local height = self[2]
 		return 8 * height
 	elseif _7 == "Oars" then
-		local pairs = fitting[2]
+		local pairs = self[2]
 		return 12 * pairs
 	elseif _7 == "Flag" then
 		return 3
@@ -1777,10 +1777,10 @@ end
 end
 
 @native local function cost(design: {any})
-	local sum: number = hull_cost(design.hull)
+	local sum: number = Hull_cost(design.hull)
 
 	for _, fitting: {any} in design.fittings do
-		sum = sum + fitting_cost(fitting)
+		sum = sum + Fitting_cost(fitting)
 	end
 
 	return sum
@@ -1790,8 +1790,8 @@ end
 	local design_fittings: {any} = design.fittings
 	local design_hull: number = design.hull
 
-	if #design_fittings > slots(design_hull) then
-		return {rivet_err, `A {hull_name(design_hull)} holds {slots(design_hull)} fittings`}
+	if #design_fittings > Hull_slots(design_hull) then
+		return {rivet_err, `A {Hull_name(design_hull)} holds {Hull_slots(design_hull)} fittings`}
 	end
 
 	for _, fitting: {any} in design_fittings do
@@ -1823,7 +1823,7 @@ end
 end
 
 @native local function speed(design: {any}, wind: number)
-	local push: number = hull_speed(design.hull)
+	local push: number = Hull_speed(design.hull)
 	local design_fittings_: {any} = design.fittings
 
 	for _, fitting: {any} in design_fittings_ do
@@ -2090,7 +2090,7 @@ local wind: number = 1
 local open: boolean = true
 local finished: number = 0
 
-@native local function launch(player, rivet_b)
+local function launch(player, rivet_b)
 	if not remote_launch_limit(player) then
 		return
 	end
@@ -2223,11 +2223,21 @@ local finished: number = 0
 		return
 	end
 
-	for _, entry: {any} in entries do
+	local _20 = entries
+	local _21 = nil
+
+	for _, entry: {any} in _20 do
 		if entry.player == player then
-			remote_tell:FireClient(player, `{entry.name} is already at the dock`)
-			return
+			_21 = entry
+			break
 		end
+	end
+
+	local entry: {any}? = _21
+
+	if entry ~= nil then
+		remote_tell:FireClient(player, `{entry.name} is already at the dock`)
+		return
 	end
 
 	if #entries >= 8 then
@@ -2236,20 +2246,20 @@ local finished: number = 0
 	end
 
 	local captain_coins: number = captain.coins
-	local _20 = check(design, captain_coins)
+	local _22 = check(design, captain_coins)
 
-	if type(_20) ~= "table" then
-		local price = _20
+	if type(_22) ~= "table" then
+		local price = _22
 		captain.coins = captain_coins - price
 		rivet_show(rivet_shows[5])
 		rivet_dirty(Captain, captain)
 		local lane: number = #entries + 1
-		local name: string = design.name or `{player.Name}'s {hull_name(design.hull)}`
+		local name: string = design.name or `{player.Name}'s {Hull_name(design.hull)}`
 		local boat_ = build_boat(design, name, lane)
 		table.insert(entries, {player = player, boat = boat_, name = name, lane = lane, speed = speed(design, wind), gust = 1, along = 0, place = 0})
 		remote_tell:FireClient(player, `{name} waits in lane {lane}, for {price} coins`)
 	else
-		local why = _20[2]
+		local why = _22[2]
 		remote_tell:FireClient(player, why)
 	end
 end
@@ -2292,7 +2302,7 @@ function place_name(place: number)
 	end
 end
 
-RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:102", @native function(dt: number)
+RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:100", @native function(dt: number)
 	if open then
 		return
 	end
@@ -2314,18 +2324,28 @@ RunService.Heartbeat:Connect(rivet_thread("`on` at race.rivet:102", @native func
 	end
 end, true))
 
-@native local function winner()
-	for _, entry: {any} in entries do
+local function winner()
+	local _23 = entries
+	local _24 = nil
+
+	for _, entry: {any} in _23 do
 		if entry.place == 1 then
-			return entry.name
+			_24 = entry
+			break
 		end
 	end
 
-	return nil
+	local it: {any}? = _24
+
+	if it ~= nil then
+		return it.name
+	else
+		return nil
+	end
 end
 
 local function run_races()
-	task.spawn(rivet_thread("`spawn` at race.rivet:135", @native function()
+	task.spawn(rivet_thread("`spawn` at race.rivet:127", @native function()
 		while true do
 			wind = math.random(0, 3)
 			open = true

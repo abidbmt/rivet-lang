@@ -22,6 +22,7 @@
 @rbxts/cascade 0.0.2
 @rbxts/clack 3.1.1
 @rbxts/class-validator 1.0.1
+@rbxts/cmove-wrapper 1.0.0
 @rbxts/component 1.2.0
 @rbxts/conf 0.0.1
 @rbxts/config 0.0.1

@@ -668,6 +668,7 @@ fn write_with(
         "rivet_scope",
         "rivet_set",
         "rivet_set_of",
+        "rivet_sub_list",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -1010,6 +1011,7 @@ fn write_with(
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
         (Builtin::Quote, crate::runtime::QUOTE),
+        (Builtin::SubList, crate::runtime::SUB_LIST),
     ] {
         if used
             .iter()
@@ -1622,7 +1624,7 @@ fn write_with(
     }
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
-        // Progress.loaded` hears each of them.
+        // Progress.added` hears each of them.
         let kinds: Vec<String> = saved
             .iter()
             .map(|&s| w.saved_names[s as usize].clone())
@@ -4984,7 +4986,7 @@ impl Writer<'_> {
         match &x.kind {
             TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Match { .. }
             | TExprKind::Push(..)
@@ -5226,7 +5228,7 @@ impl Writer<'_> {
         let jumps = final_expr.is_some_and(|e| {
             matches!(
                 self.p.expr(e).kind,
-                TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
             )
         });
         self.frames.push(Frame::Block(Vec::new()));
@@ -5296,7 +5298,7 @@ impl Writer<'_> {
                 let jumps = b.stmts.last().is_some_and(|s| {
                     matches!(s, TStmt::Expr { expr, .. } if matches!(
                         self.p.expr(*expr).kind,
-                        TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                        TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
                     ))
                 });
                 if !jumps {
@@ -6100,7 +6102,7 @@ impl Writer<'_> {
                 | TExprKind::Not(_)
                 | TExprKind::Neg(_)
                 | TExprKind::If { .. }
-                | TExprKind::Break
+                | TExprKind::Break(_)
                 | TExprKind::Continue => true,
                 TExprKind::Local(l) => {
                     if !seen.contains(l) {
@@ -6855,7 +6857,7 @@ impl Writer<'_> {
     fn expr_stmt(&mut self, e: TExprId, last: bool) {
         let x = self.p.expr(e);
         match &x.kind {
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, last);
             }
             TExprKind::If {
@@ -7456,7 +7458,7 @@ impl Writer<'_> {
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
         let kind = self.p.expr(e).kind.clone();
-        let to_loop = matches!(kind, TExprKind::Break | TExprKind::Continue);
+        let to_loop = matches!(kind, TExprKind::Break(_) | TExprKind::Continue);
         let done = self.leaving(to_loop);
         // The turns of the things in groups it leaves end first.
         let ends = self.ent_jump_lines(&kind);
@@ -7478,7 +7480,11 @@ impl Writer<'_> {
                 let v = self.returned(*v);
                 format!("return {v}")
             }
-            TExprKind::Break => "break".to_string(),
+            TExprKind::Break(None) => "break".to_string(),
+            TExprKind::Break(Some(flag)) => {
+                before.push(format!("{} = true", self.names[*flag as usize]));
+                "break".to_string()
+            }
             TExprKind::Continue => "continue".to_string(),
             _ => {
                 // Something that never gives a value, such as `x ?? return`.
@@ -9601,7 +9607,7 @@ impl Writer<'_> {
                     }
                 }
             }
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, false);
                 Val::atom("nil".into())
             }

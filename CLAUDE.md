@@ -38,7 +38,7 @@ A new rule has to earn its place here.
 | `editors/vscode/` | The VS Code extension: it starts `rivet lsp`, the language server in `compiler/src/editor/`. `xvfb-run -a npm test` there runs VS Code itself on a copy of `compiler/tests/editor/game`. `editors/nvim/` is the same server in Neovim, which `rivet setup` installs; `editors/nvim/test/run.sh` runs Neovim headless on the same game. |
 | [site/](site/README.md) | The owner's pages: the playground (Rivet to Luau in the browser) and each game's page, Rivet beside Luau and its slips, from `site/games/<game>.md`; and language.md mirrored into a doc they comment on. A new game adds its `site/games/` page; a change to language.md is mirrored. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar; [bench/targets](bench/targets/README.md) is the target for each kind of work (plan step 11), with every library in the collection that does it; `bench/mote-step` is 50,000 entities coming and going; [bench/wire](bench/wire/README.md) weighs game 7's round and board as remotes send them. |
-| `tools/` | `check.sh` (every check a pull request needs, here, on the branch merged with main), `catch-up.py` (main merged into the branch, the files the compiler writes written again), `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
+| `tools/` | `check.sh` (every check a pull request needs, here, on the branch merged with main), `release-build.sh` (the zips for Windows, macOS and Linux, built on Linux), `catch-up.py` (main merged into the branch, the files the compiler writes written again), `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `platform-age.py` (the log's age, at session start). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the daily watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
@@ -59,11 +59,13 @@ cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; 
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- check ../examples/beacons   # errors, or else warnings; a game gives none, and cargo test checks
+cargo run -- doc ../examples/beacons     # the game's names, each with its doc comment; `doc ../examples/beacons Part.Touched` looks one up
+cargo run -- explain flow                # an error code's page, from docs/errors.md
 cargo run -- dev ../examples/beacons  # build and test on every save; Rivet's Studio plugin puts each build in the open place
 cargo run -- play ../examples/beacons # `rivet dev`, then Studio opened on the place and a playtest; its output here in Rivet lines
 cargo run -- lsp                      # the language server an editor starts; editors/vscode is the extension
 cargo run -- debug                    # the debugger an editor starts: a program's tests stopped at breakpoints on Rivet lines
-cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a Wally package, or a Rivet one from a folder or git; `remove` takes it out
+cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a Wally package, or a Rivet one from a folder, git or a Rivet registry (`rivet:scope/name`, which `rivet publish <package>` fills); `remove` takes it out
 cargo run -- convert ../tests/convert/simple-game /tmp/simple   # a Luau game into Rivet; what Rivet can't write stays Luau in place/
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself
 python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives
@@ -90,12 +92,12 @@ cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its a
 
 ## Pull requests
 
-Work on your thread's branch. Open a pull request, run `sh tools/check.sh`, and merge it yourself (squash) once it passes. A pull request that changes how Rivet looks says so first, with the code before and after. After merging, update the state file.
+Work on your thread's branch. Open a pull request, run `sh tools/check.sh`, push, and merge it yourself (squash) once it passes and the pull request's checks are green. A pull request that changes how Rivet looks says so first, with the code before and after. After merging, update the state file.
 
-**Nothing waits on GitHub Actions.** Its minutes run out, and the work must not stop when they do. The workflows run only by hand (`tests` and `release`, from the Actions tab); never start one, or add a workflow that runs on pushes or pull requests, unless the owner asks.
+**GitHub Actions is free only while the repository is public.** The checks (`tests`, and `release` on Windows, macOS and Linux) run on every pull request and merge. If the repository is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `tools/check.sh` alone is the check, and `tools/release-build.sh` builds the zips for all three systems in a container.
 
 Main moves every few minutes. Catch up only when you must:
 
-- **`sh tools/check.sh` is the check.** It merges main first (`tools/catch-up.py`), then runs everything the old CI ran, in your container: format, lint, `cargo test`, every example's tests and places, and the editors' own tests when the branch changes them. When it passes, push, and merge at once if GitHub says the pull request merges cleanly, even if main moved since.
-- **When GitHub says it conflicts, run `sh tools/check.sh` again,** push, and merge. `catch-up.py` settles the files the compiler writes by writing them again and moves a decision written into decisions.md to its own file; it stops only on conflicts a person must read, and lists them.
+- **`sh tools/check.sh` first.** It merges main (`tools/catch-up.py`), then runs what the `tests` check runs, in your container: format, lint, `cargo test`, every example's tests and places, and the editors' own tests when the branch changes them. When it passes, push; when the checks are green, merge at once if GitHub says the pull request merges cleanly, even if main moved since: the checks test the branch merged with main.
+- **When GitHub says it conflicts, run `sh tools/check.sh` again,** push, and merge on green. `catch-up.py` settles the files the compiler writes by writing them again and moves a decision written into decisions.md to its own file; it stops only on conflicts a person must read, and lists them.
 - **Write so others don't conflict with you:** a decision is a new file in decisions/; a list in a README or table gains its line in order, not always at the end; never rewrite a line you don't need to change.

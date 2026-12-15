@@ -1,6 +1,6 @@
 //! Packages: `rivet add` puts a community Luau package, from Wally's
-//! registry or pesde's (`pesde.rs`), or a Rivet one, from a folder or a git
-//! repository, into a game.
+//! registry or pesde's (`pesde.rs`), or a Rivet one, from a folder, a git
+//! repository or a Rivet registry (`registry.rs`), into a game.
 //!
 //! ```text
 //! rivet.toml        what the game asks for, by the name its code uses:
@@ -8,6 +8,10 @@
 //!                     astar = "daemon6109/astar-pathfinding@1.1.8"
 //!                     fmt = "pesde:outerfaith/format_number@0.1.0"
 //!                     shapes = "../shapes"
+//!                     dice = "rivet:abid/dice@0.2"
+//!                   the Rivet registry it adds from, and publishes to:
+//!                     [registry]
+//!                     rivet = "https://github.com/abid/rivet-packages.git"
 //!                   and how its place is set up (`project::place_settings`):
 //!                     [place]
 //!                     authority = "server"
@@ -30,6 +34,7 @@
 pub mod inflate;
 pub mod luau;
 pub mod pesde;
+pub mod registry;
 pub mod semver;
 pub mod toml;
 pub mod tree;
@@ -76,6 +81,9 @@ pub enum Source {
     /// `https://github.com/owner/shapes#v1.0`: a Rivet package in a git
     /// repository, at a tag, branch or commit.
     Git { url: String, rev: Option<String> },
+    /// `rivet:scope/name@1.2`: a Rivet package in the Rivet registry the
+    /// project names (`registry.rs`).
+    Rivet { name: String, req: Req },
 }
 
 impl Source {
@@ -88,6 +96,15 @@ impl Source {
             || text.get(1..3) == Some(":/")
         {
             return Ok(Source::Path(text.to_string()));
+        }
+        if let Some(rest) = text.strip_prefix(registry::PREFIX) {
+            let (name, req) = match rest.split_once('@') {
+                Some((n, r)) => (n, Req::parse(r)?),
+                None => (rest, Req::parse("*")?),
+            };
+            let name = name.to_lowercase();
+            registry::check_name(&name)?;
+            return Ok(Source::Rivet { name, req });
         }
         if text.contains("://") || text.starts_with("git@") {
             let (url, rev) = match text.rsplit_once('#') {
@@ -116,7 +133,7 @@ impl Source {
                 req,
             }),
             _ => Err(format!(
-                "`{text}` is not a package: give Wally's `scope/name`, pesde's `pesde:scope/name`, a folder such as `../shapes`, or a git address"
+                "`{text}` is not a package: give Wally's `scope/name`, pesde's `pesde:scope/name`, a Rivet registry's `rivet:scope/name`, a folder such as `../shapes`, or a git address"
             )),
         }
     }
@@ -128,6 +145,10 @@ impl Source {
             Source::Path(p) => p.clone(),
             Source::Git { url, rev: Some(r) } => format!("{url}#{r}"),
             Source::Git { url, rev: None } => url.clone(),
+            Source::Rivet { name, req } if req.to_string() == "*" => {
+                format!("{}{name}", registry::PREFIX)
+            }
+            Source::Rivet { name, req } => format!("{}{name}@{req}", registry::PREFIX),
         }
     }
 }
@@ -166,7 +187,7 @@ pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
                     });
                 }
             }
-            "" | "package" | "place" | "plugin" if !t.array => {}
+            "" | "package" | "place" | "plugin" | "registry" if !t.array => {}
             other => {
                 return Err(at(format!(
                     "line {}: `[{other}]` is not a table rivet.toml has",
@@ -328,6 +349,8 @@ pub struct LockedRivet {
     /// For a git repository, the commit; for a folder, nothing, since its
     /// files are copied again on every build.
     pub commit: Option<String>,
+    /// For a Rivet registry's package, the version and its files' BLAKE3.
+    pub release: Option<(Version, String)>,
     /// The packages its own `rivet.toml` names, by its own name for each:
     /// `scope/name@1.2.3` for a Luau package, `rivet:<folder>` for a Rivet
     /// one.
@@ -408,6 +431,10 @@ impl Lock {
                     alias: need("name")?,
                     source: need("source")?,
                     commit: t.str("commit").map(str::to_string),
+                    release: match (t.str("version"), t.str("blake3")) {
+                        (Some(v), Some(h)) => Some((Version::parse(v).map_err(at)?, h.to_string())),
+                        _ => None,
+                    },
                     uses: pairs(t.get("uses"), &at)?,
                 }),
                 (name, _) => {
@@ -448,6 +475,10 @@ impl Lock {
             out.push_str(&format!("source = {}\n", toml::quote(&r.source)));
             if let Some(c) = &r.commit {
                 out.push_str(&format!("commit = {}\n", toml::quote(c)));
+            }
+            if let Some((v, h)) = &r.release {
+                out.push_str(&format!("version = {}\n", toml::quote(&v.to_string())));
+                out.push_str(&format!("blake3 = {}\n", toml::quote(h)));
             }
             write_pairs("uses", &r.uses, &mut out);
         }
@@ -925,6 +956,8 @@ struct Pending {
     alias: String,
     source: Source,
     base: Option<PathBuf>,
+    /// The Rivet registry its owner names, where a `rivet:` package is.
+    registry: Option<String>,
 }
 
 /// Puts every Rivet package the game reaches into `packages/`: the game's
@@ -938,6 +971,7 @@ fn install_rivet(
     log: &mut dyn FnMut(&str),
 ) -> Result<(Vec<LockedRivet>, Vec<OwnedWant>), String> {
     let root = dir.join(FOLDER);
+    let game_registry = registry::named(dir)?;
     let mut queue: std::collections::VecDeque<Pending> = wants
         .iter()
         .filter(|w| !matches!(w.source, Source::Registry { .. }))
@@ -946,8 +980,11 @@ fn install_rivet(
             alias: w.alias.clone(),
             source: w.source.clone(),
             base: Some(dir.to_path_buf()),
+            registry: game_registry.clone(),
         })
         .collect();
+    // Each Rivet registry this install opened, fetched once.
+    let mut opened: HashMap<String, registry::Registry> = HashMap::new();
     // The game's names are its packages' folders, so keep them first.
     let game_names: Vec<String> = queue.iter().map(|p| p.alias.clone()).collect();
     let mut out: Vec<LockedRivet> = Vec::new();
@@ -966,9 +1003,46 @@ fn install_rivet(
             let at = resolve_path(b, path);
             Ok(at.canonicalize().unwrap_or(at))
         };
+        // A registry's package: the version the lock holds while it still
+        // fits, else the newest that fits, from the registry.
+        let pick = match &p.source {
+            Source::Rivet { name, req } => {
+                let address = p.registry.clone().ok_or_else(|| {
+                    format!(
+                        "`{}` is in a Rivet registry, and {} names none: add\n\n[registry]\nrivet = \"<the registry's git address or folder>\"",
+                        p.source.write(),
+                        p.owner
+                            .clone()
+                            .map_or_else(|| MANIFEST.to_string(), |o| format!("{o}'s {MANIFEST}"))
+                    )
+                })?;
+                let src = p.source.write();
+                let held = old
+                    .rivet
+                    .iter()
+                    .filter(|r| r.source == src)
+                    .find_map(|r| r.release.clone())
+                    .filter(|(v, _)| req.matches(v));
+                let release = match held {
+                    Some((version, blake3)) => registry::Release { version, blake3 },
+                    None => {
+                        let reg = open_registry(&mut opened, &address, log)?;
+                        newest_release(&reg.releases(name)?, req).ok_or_else(|| {
+                            format!("{address} has no version of {name} that fits `{req}`")
+                        })?
+                    }
+                };
+                Some((address, name.clone(), release))
+            }
+            _ => None,
+        };
         let key = match &p.source {
             Source::Path(path) => from_path(&p.base, path)?.display().to_string(),
             Source::Git { url, rev } => format!("{url}#{}", rev.clone().unwrap_or_default()),
+            Source::Rivet { .. } => {
+                let (address, name, release) = pick.as_ref().unwrap();
+                format!("{address} {name}@{}", release.version)
+            }
             Source::Registry { .. } => unreachable!(),
         };
         let folder = match seen.get(&key) {
@@ -987,11 +1061,34 @@ fn install_rivet(
                 }
                 let src = p.source.write();
                 let to = root.join(&folder);
+                let mut release = None;
+                let mut its_registry = p.registry.clone();
                 let (commit, base) = match &p.source {
                     Source::Path(path) => {
                         let from = from_path(&p.base, path)?;
                         copy_rivet(&from, &to)?;
+                        its_registry = registry::named(&from)?.or(its_registry);
                         (None, Some(from))
+                    }
+                    Source::Rivet { .. } => {
+                        let (address, name, r) = pick.clone().unwrap();
+                        let stamp = format!("{name}@{} {}", r.version, r.blake3);
+                        let current = std::fs::read_to_string(to.join(".rivet-release")).ok();
+                        if current.as_deref() != Some(stamp.as_str()) {
+                            log(&format!(
+                                "fetching {}{name}@{}",
+                                registry::PREFIX,
+                                r.version
+                            ));
+                            let reg = open_registry(&mut opened, &address, log)?;
+                            reg.fetch(&name, &r, &to)?;
+                            std::fs::write(to.join(".rivet-release"), &stamp)
+                                .map_err(|e| e.to_string())?;
+                        }
+                        // Its own `rivet:` packages are in the same registry.
+                        its_registry = Some(address);
+                        release = Some((r.version, r.blake3));
+                        (None, None)
                     }
                     Source::Git { url, rev } => {
                         let held = old
@@ -1004,6 +1101,7 @@ fn install_rivet(
                             Some(h) if current.as_ref() == Some(&h) => h,
                             _ => fetch_git(url, held.as_deref().or(rev.as_deref()), &to, log)?,
                         };
+                        its_registry = registry::named(&to)?.or(its_registry);
                         (Some(commit), None)
                     }
                     Source::Registry { .. } => unreachable!(),
@@ -1014,6 +1112,7 @@ fn install_rivet(
                     alias: folder.clone(),
                     source: src,
                     commit,
+                    release,
                     uses: Vec::new(),
                 });
                 for w in read_manifest(&to)? {
@@ -1024,6 +1123,7 @@ fn install_rivet(
                             alias: w.alias.clone(),
                             source: w.source.clone(),
                             base: base.clone(),
+                            registry: its_registry.clone(),
                         }),
                     }
                 }
@@ -1039,6 +1139,31 @@ fn install_rivet(
     }
     out.sort_by(|a, b| a.alias.cmp(&b.alias));
     Ok((out, theirs))
+}
+
+/// The registry at `address`, opened and fetched the first time an install
+/// needs it.
+fn open_registry<'r>(
+    opened: &'r mut HashMap<String, registry::Registry>,
+    address: &str,
+    log: &mut dyn FnMut(&str),
+) -> Result<&'r registry::Registry, String> {
+    if !opened.contains_key(address) {
+        let reg = registry::open(address, true, false, log)?;
+        opened.insert(address.to_string(), reg);
+    }
+    Ok(&opened[address])
+}
+
+/// The newest release that fits `req`; a pre-release only when nothing
+/// else does.
+fn newest_release(list: &[registry::Release], req: &Req) -> Option<registry::Release> {
+    let fits: Vec<&registry::Release> = list.iter().filter(|r| req.matches(&r.version)).collect();
+    fits.iter()
+        .filter(|r| r.version.pre.is_empty())
+        .max_by(|a, b| a.version.cmp(&b.version))
+        .or_else(|| fits.iter().max_by(|a, b| a.version.cmp(&b.version)))
+        .map(|r| (*r).clone())
 }
 
 /// Makes `packages/` hold what `rivet.toml` asks for, and what the Rivet
@@ -1408,6 +1533,7 @@ pub fn default_alias(source: &Source) -> String {
             .next()
             .unwrap_or(url)
             .to_string(),
+        Source::Rivet { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
     };
     let mut out: String = base
         .chars()
@@ -1461,6 +1587,24 @@ pub fn add(
         source = Source::Registry {
             name: name.clone(),
             req: Req::caret(newest),
+        };
+    }
+    // So does a Rivet registry's.
+    if let Source::Rivet { name, req } = &source
+        && req.to_string() == "*"
+    {
+        let address = registry::named(dir)?.ok_or_else(|| {
+            format!(
+                "{} names no Rivet registry to add `{spec}` from: add\n\n[registry]\nrivet = \"<the registry's git address or folder>\"",
+                dir.join(MANIFEST).display()
+            )
+        })?;
+        let reg = registry::open(&address, true, false, log)?;
+        let newest = newest_release(&reg.releases(name)?, req)
+            .ok_or_else(|| format!("{address} lists no version of {name}"))?;
+        source = Source::Rivet {
+            name: name.clone(),
+            req: Req::caret(&newest.version),
         };
     }
     if let Source::Path(p) = &source {

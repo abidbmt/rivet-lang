@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 975 2 983 11 984 12 985 13 986 14 987 20 989 23 990 24 991 23 993 62 994 63 995 64 996 63 997 65 998 63 999 66 1000 63 1001 62 1003 70 1004 71 1005 72 1006 71 1007 73 1008 71 1009 74 1010 71 1011 70 1013 78 1014 79 1015 80 1016 79 1017 81 1018 79 1019 82 1020 79 1021 78 1023 87 1024 88 1025 89 1026 88 1027 90 1028 88 1029 91 1030 88 1031 87 1033 95 1034 96 1038 97 1039 96 1041 98 1042 96 1043 99 1044 96 1045 100 1046 96 1047 95 1049 104 1050 105 1054 106 1055 105 1057 107 1058 105 1059 108 1060 105 1061 109 1062 105 1063 104 1065 113 1066 114 1068 116 1069 117 1072 120 1073 117 1075 154 1076 155 1077 157 1080 158 1084 159 1087 160 1092 165 1093 160 1095 178 1096 179 1097 180 1098 179 1099 181 1100 179 1101 182 1102 179 1103 183 1104 179 1105 178 1107 188 1108 189 1110 191 1111 192 1114 195 1115 192 1117 237 1118 238 1120 240 1121 241 1123 242 1124 243 1126 245 1127 246 1128 247 1134 240 1135 461 1137 463 1138 464 1142 463 1146 697 1147 698 1148 699 1150 701 1151 702 1156 703 1157 702 1159 704 1160 702 1162 705 1163 702 1164 701 1166 709 1167 710 1172 711 1173 710 1175 712 1176 710 1178 713 1179 710 1180 709 1182 717 1183 718 1185 720 1186 721 1189 724 1190 725 1193 728 1194 725 1196 731 1197 732 1198 733 1201 734 1202 733 1204 737 1205 738 1206 739 1208 740 1211 743 1215 746 1216 747 1217 748 1218 749 1219 750 1220 751 1221 752 1222 753 1223 754 1225 755 1226 756 1233 747 1234 756 1236 760 1237 761 1239 763 1240 764 1243 766 1244 767 1249 771 1250 767 1252 774 1253 775 1255 777 1256 778 1259 781 1260 778 1262 784 1263 785 1264 786 1267 789 1268 786 1270 792 1272 793 1273 794 1279 796 1284 797 1287 798 1292 799 1293 800 1294 801 1295 802 1296 803 1297 804 1298 805 1299 806 1300 797 1303 809 1306 810 1311 811 1312 812 1313 813 1314 814 1315 815 1316 816 1317 817 1318 809 1321 820 1322 821 1323 822 1324 823 1325 824 1327 825 1328 826 1334 828 1336 829 1337 830 1338 831 1339 832 1340 833 1341 834 1342 835 1343 836 1344 828 1347 839 1350 840 1355 841 1356 842 1357 843 1358 844 1359 845 1360 846 1361 839 1364 849 1367 850 1372 851 1373 852 1374 853 1375 854 1376 855 1377 856 1378 849 1381 859 1382 860 1383 861 1384 862 1385 863 1386 864 1387 865 1388 866 1389 867 1390 868 1391 869 1396 871 1397 872 1400 873 1403 876 1406 878 1407 879 1411 882 1414 884 1415 885 1419 888 1420 889 1421 890 1422 891 1423 892 1424 893 1425 894 1426 895 1427 896 1429 897 1430 898 1437 888 1438 901 1439 902 1440 903 1441 904 1442 905 1443 906 1444 907 1445 908 1447 909 1448 910 1455 901 1457 913 1458 914 1462 820 1463 918 1465 919 1471 920 1476 921 1477 922 1478 923 1479 924 1480 925 1481 926 1483 927 1484 928 1491 918 1494 796 1500 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 690, "main.rivet", 931}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 975 2 983 11 984 12 985 13 986 14 987 20 989 23 990 24 991 23 993 34 994 40 995 41 996 40 997 42 998 40 999 43 1000 40 1001 34 1004 48 1005 49 1006 48 1007 50 1008 48 1009 51 1010 48 1011 34 1014 56 1015 57 1016 56 1017 58 1018 56 1019 59 1020 56 1021 34 1024 65 1025 66 1026 65 1027 67 1028 65 1029 68 1030 65 1031 34 1033 74 1034 81 1038 82 1039 81 1041 83 1042 81 1043 84 1044 81 1045 85 1046 81 1047 74 1050 90 1054 91 1055 90 1057 92 1058 90 1059 93 1060 90 1061 94 1062 90 1063 74 1065 113 1066 114 1068 116 1069 117 1072 120 1073 117 1075 154 1076 155 1077 157 1080 158 1084 159 1087 160 1092 165 1093 160 1095 178 1096 179 1097 180 1098 179 1099 181 1100 179 1101 182 1102 179 1103 183 1104 179 1105 178 1107 188 1108 189 1110 191 1111 192 1114 195 1115 192 1117 237 1118 238 1120 240 1121 241 1123 242 1124 243 1126 245 1127 246 1128 247 1134 240 1135 461 1137 463 1138 464 1142 463 1146 689 1147 690 1148 691 1150 693 1151 694 1156 695 1157 694 1159 696 1160 694 1162 697 1163 694 1164 693 1166 701 1167 702 1172 703 1173 702 1175 704 1176 702 1178 705 1179 702 1180 701 1182 709 1183 710 1185 712 1186 713 1189 716 1190 717 1193 720 1194 717 1196 723 1197 724 1198 725 1201 726 1202 725 1204 729 1205 730 1206 731 1208 732 1211 735 1215 738 1216 739 1217 740 1218 741 1219 742 1220 743 1221 744 1222 745 1223 746 1225 747 1226 748 1233 739 1234 748 1236 752 1237 753 1239 755 1240 756 1243 758 1244 759 1249 763 1250 759 1252 766 1253 767 1255 769 1256 770 1259 773 1260 770 1262 776 1263 777 1264 778 1267 781 1268 778 1270 784 1272 785 1273 786 1279 788 1284 789 1287 790 1292 791 1293 792 1294 793 1295 794 1296 795 1297 796 1298 797 1299 798 1300 789 1303 801 1306 802 1311 803 1312 804 1313 805 1314 806 1315 807 1316 808 1317 809 1318 801 1321 812 1322 813 1323 814 1324 815 1325 816 1327 817 1328 818 1334 820 1336 821 1337 822 1338 823 1339 824 1340 825 1341 826 1342 827 1343 828 1344 820 1347 831 1350 832 1355 833 1356 834 1357 835 1358 836 1359 837 1360 838 1361 831 1364 841 1367 842 1372 843 1373 844 1374 845 1375 846 1376 847 1377 848 1378 841 1381 851 1382 852 1383 853 1384 854 1385 855 1386 856 1387 857 1388 858 1389 859 1390 860 1391 861 1396 863 1397 864 1400 865 1403 868 1406 870 1407 871 1411 874 1414 876 1415 877 1419 880 1420 881 1421 882 1422 883 1423 884 1424 885 1425 886 1426 887 1427 888 1429 889 1430 890 1437 880 1438 893 1439 894 1440 895 1441 896 1442 897 1443 898 1444 899 1445 900 1447 901 1448 902 1455 893 1457 905 1458 906 1462 812 1463 910 1465 911 1471 912 1476 913 1477 914 1478 915 1479 916 1480 917 1481 918 1483 919 1484 920 1491 910 1494 788 1500 0", {"captain.rivet", 0, "look.rivet", 10, "rules.rivet", 31, "rivet/note.rivet", 236, "water.rivet", 250, "race.rivet", 448, "screen.rivet", 682, "main.rivet", 923}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -990,54 +990,54 @@ local function flag_colors()
 	return {Color3.fromRGB(220, 60, 60), Color3.fromRGB(60, 120, 220), Color3.fromRGB(240, 200, 60), Color3.fromRGB(60, 180, 90), Color3.fromRGB(150, 70, 200)}
 end
 
-local function hull_name(hull: number)
-	if hull == 0 then
+local function Hull_name(self: number)
+	if self == 0 then
 		return "Raft"
-	elseif hull == 1 then
+	elseif self == 1 then
 		return "Sloop"
 	else
 		return "Clipper"
 	end
 end
 
-local function slots(hull: number)
-	if hull == 0 then
+local function Hull_slots(self: number)
+	if self == 0 then
 		return 3
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 5
 	else
 		return 7
 	end
 end
 
-local function hull_cost(hull: number)
-	if hull == 0 then
+local function Hull_cost(self: number)
+	if self == 0 then
 		return 0
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 20
 	else
 		return 60
 	end
 end
 
-local function hull_speed(hull: number)
-	if hull == 0 then
+local function Hull_speed(self: number)
+	if self == 0 then
 		return 2
-	elseif hull == 1 then
+	elseif self == 1 then
 		return 3
 	else
 		return 4
 	end
 end
 
-@native local function fitting_name(fitting: {any})
-	local _1 = fitting[1]
+@native local function Fitting_name(self: {any})
+	local _1 = self[1]
 
 	if _1 == "Sail" then
-		local height = fitting[2]
+		local height = self[2]
 		return `Sail {height}`
 	elseif _1 == "Oars" then
-		local pairs = fitting[2]
+		local pairs = self[2]
 		return `Oars {pairs}`
 	elseif _1 == "Flag" then
 		return "Flag"
@@ -1046,14 +1046,14 @@ end
 	end
 end
 
-@native local function fitting_cost(fitting: {any})
-	local _2 = fitting[1]
+@native local function Fitting_cost(self: {any})
+	local _2 = self[1]
 
 	if _2 == "Sail" then
-		local height = fitting[2]
+		local height = self[2]
 		return 8 * height
 	elseif _2 == "Oars" then
-		local pairs = fitting[2]
+		local pairs = self[2]
 		return 12 * pairs
 	elseif _2 == "Flag" then
 		return 3
@@ -1063,17 +1063,17 @@ end
 end
 
 @native local function cost(design: {any})
-	local sum: number = hull_cost(design.hull)
+	local sum: number = Hull_cost(design.hull)
 
 	for _, fitting: {any} in design.fittings do
-		sum = sum + fitting_cost(fitting)
+		sum = sum + Fitting_cost(fitting)
 	end
 
 	return sum
 end
 
 @native local function speed(design: {any}, wind: number)
-	local push: number = hull_speed(design.hull)
+	local push: number = Hull_speed(design.hull)
 	local design_fittings_: {any} = design.fittings
 
 	for _, fitting: {any} in design_fittings_ do
@@ -1117,7 +1117,7 @@ end
 local note: string = ""
 local notes: number = 0
 
-@native local function tell(text: string)
+local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[1])
 	notes += 1
@@ -1183,14 +1183,14 @@ end
 	local parts: string = ""
 
 	for _, fitting: {any} in fittings do
-		parts = if parts == "" then fitting_name(fitting) else `{parts}, {fitting_name(fitting)}`
+		parts = if parts == "" then Fitting_name(fitting) else `{parts}, {Fitting_name(fitting)}`
 	end
 
 	if parts == "" then
 		parts = "bare"
 	end
 
-	return `{hull_name(hull)}: {parts}`
+	return `{Hull_name(hull)}: {parts}`
 end
 
 local function sums_text()
@@ -1198,12 +1198,12 @@ local function sums_text()
 	local _8 = math.round(speed(design, wind_now()) * 10)
 	if _8 * 0 ~= 0 then rivet_whole("math.round") end
 	local knots: number = _8 / 10
-	return `{#fittings} of {slots(hull)} slots    {cost(design)} coins    {knots} studs a second in this wind`
+	return `{#fittings} of {Hull_slots(hull)} slots    {cost(design)} coins    {knots} studs a second in this wind`
 end
 
 local function add(fitting: {any})
-	if #fittings >= slots(hull) then
-		note = `A {hull_name(hull)} holds {slots(hull)} fittings`
+	if #fittings >= Hull_slots(hull) then
+		note = `A {Hull_name(hull)} holds {Hull_slots(hull)} fittings`
 		rivet_show(rivet_shows[1])
 		return
 	end
@@ -1234,13 +1234,13 @@ local function chip(text: string, column: number, row: number, color: Color3)
 end
 
 local function hull_chip(kind: number, column: number)
-	local button = chip(`{hull_name(kind)} {hull_cost(kind)}`, column, 92, if hull == kind then PICKED else GREY)
+	local button = chip(`{Hull_name(kind)} {Hull_cost(kind)}`, column, 92, if hull == kind then PICKED else GREY)
 
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:73", @native function()
 		hull = kind
 		rivet_show(rivet_shows[3])
 
-		while #fittings > slots(kind) do
+		while #fittings > Hull_slots(kind) do
 			fittings = without_last(fittings)
 			rivet_show(rivet_shows[4])
 		end
@@ -1250,7 +1250,7 @@ local function hull_chip(kind: number, column: number)
 end
 
 local function fitting_chip(fitting: {any}, column: number, row: number)
-	local button = chip(fitting_name(fitting), column, row, GREY)
+	local button = chip(Fitting_name(fitting), column, row, GREY)
 
 	button.Activated:Connect(rivet_thread("`on` at screen.rivet:87", function()
 		add(fitting)
