@@ -37,5 +37,5 @@
            with a client's `.mine` of a player struct and no saved struct had no `rivet_same`, so
            the copy stopped at its second send ("attempt to call a nil value"); now written.
            Beacons' shield, fire and ability waits are `until life`. Checked: tests/cases/
-           players-life (5 tests: a death, a removal, the leaderboard, a reset) and Beacons' test.
+           players-life (6 tests: a death, a reload, a removal, the leaderboard, a reset) and Beacons' test.
   undo:    easy: check.rs `field_until` and `life_handlers`, runtime.rs PER_PLAYER's life lines

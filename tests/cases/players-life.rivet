@@ -53,6 +53,22 @@ test("the leaderboard follows a life's field back") {
     expect(kills.Value == 1)
 }
 
+test("a reload sets the life's fields back, and the new life keeps its own") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    disguise(ana)
+    let guise = Guise.of(ana)!
+
+    await ana.LoadCharacterAsync()
+    await task.wait(0.1)
+    expect(not guise.disguised)
+    expect(guise.kills == 1)
+
+    disguise(ana)
+    await task.wait(0.1)
+    expect(guise.disguised)
+    expect(guise.combo == 3)
+}
+
 test("a character removed ends its life once") {
     let ana = await join("Ana", at: Vector3(0, 10, 0))
     let bo = await join("Bo", at: Vector3(5, 10, 0))
