@@ -1052,6 +1052,13 @@ fn write_with(
             "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
+    // A Luau module the game runs for what it does, as the game starts,
+    // in the order written; tests run without them.
+    if side == Side::Server && tests.is_none() {
+        for path in &program.runs {
+            w.line(&format!("require(\"{path}\")"));
+        }
+    }
     let past_end = used.iter().any(|&e| {
         matches!(program.expr(e).kind, TExprKind::ListIndex(..))
             && !program.proven.in_range.contains(&e)
@@ -4335,6 +4342,9 @@ impl Writer<'_> {
             self.line("if typeof(v) == \"InstanceHandle\" then");
             self.indent += 1;
             self.line(if wait { "v = v:Wait()" } else { "v = v:Get()" });
+            if self.play && self.is_player(inner) {
+                self.line("v = rivet_play.player_of(v)");
+            }
             let mut test = "v ~= nil and v.Parent ~= nil".to_string();
             match self.p.types.get(inner) {
                 Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Instance" => {}
@@ -4574,6 +4584,11 @@ impl Writer<'_> {
 
     /// A tag field's value as its attribute keeps it: a case by its name.
     fn attr_value(&mut self, ty: crate::types::TypeId, v: Val) -> String {
+        // In a test on Roblox a test player is a table: its attribute holds
+        // the Instance that stands in for it, read back as the player.
+        if self.play && self.is_player(ty) {
+            return format!("rivet_play.real({})", v.text);
+        }
         let Some(en) = self.plain_enum(ty) else {
             return v.text;
         };
@@ -8467,6 +8482,12 @@ impl Writer<'_> {
             Ty::Struct(s, _) => self.storage.flat.contains_key(&(*s, field.to_string())),
             _ => true,
         }
+    }
+
+    /// Whether a type is `Player` or `Player?`.
+    fn is_player(&self, ty: crate::types::TypeId) -> bool {
+        let t = self.p.types.strip_optional(ty);
+        matches!(self.p.types.get(t), Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player")
     }
 
     /// A value given to Roblox: in a test on Roblox, a test player is a

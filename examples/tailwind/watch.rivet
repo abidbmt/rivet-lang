@@ -1,0 +1,315 @@
+use airframes.{Airframe, Plane}
+use airports.{Airport, airports}
+use units.{metres, feet_per_minute, FeetPerMinute}
+
+-- The server trusts no aircraft's client: it watches each one from where Roblox says it
+-- is, against what that aircraft can do, and follows its flight from the same.
+
+-- What the server sees of an aircraft at a moment: studs, and metres a second.
+pub struct Sample {
+    at: Vector3
+    velocity: Vector3
+    wheels_up: number         -- metres between its wheels and the ground below
+    now: number
+}
+
+-- Travel no speed explains, in metres, leaking away as the aircraft flies on.
+pub struct Watch {
+    seen_at: Vector3? = nil
+    seen_when: number = 0
+    last: number = 0
+    owed: number = 0
+    phase: Phase = .Parked
+}
+
+pub let FORGIVEN = 30         -- m/s of unexplained travel that lag alone can make
+pub let TOO_MUCH = 400        -- metres owed before the aircraft is put back
+
+-- The fastest an aircraft can be seen to go: past its limit speed is a wreck, so a
+-- little past that, with a wind behind it.
+pub fn fastest(frame: Airframe, wind: number) -> number {
+    frame.limit_speed * 1.25 + wind + 15
+}
+
+-- Takes a sample: true once the aircraft has moved further or faster than it can.
+pub fn observe(watch: Watch, frame: Airframe, sample: Sample, wind: number) -> bool {
+    let most = fastest(frame, wind)
+    let dt = if watch.last == 0 { 0.0 } else { sample.now - watch.last }
+    watch.last = sample.now
+    let speed = sample.velocity.Magnitude
+
+    if speed > most {
+        watch.owed += (speed - most) * dt
+    }
+
+    if let seen = watch.seen_at {
+        if seen != sample.at {
+            let went = metres((sample.at - seen).Magnitude)
+            let could = most * (sample.now - watch.seen_when)
+            watch.owed += math.max(0, went - could)
+            watch.seen_at = sample.at
+            watch.seen_when = sample.now
+        }
+    } else {
+        watch.seen_at = sample.at
+        watch.seen_when = sample.now
+    }
+
+    watch.owed = math.max(0, watch.owed - FORGIVEN * dt)
+    watch.owed > TOO_MUCH
+}
+
+-- A flight, as the server follows it.
+pub enum Phase {
+    Parked -> Parked | Taxiing | Wrecked
+    Taxiing(from: Vector3) -> Taxiing | Parked | Flying | Wrecked
+    Flying(since: number, took_off: Vector3, sink: number) -> Flying | Landing | Wrecked
+    Landing(down: Sample, sink: number, bounces: int) -> Landing | Taxiing | Flying | Wrecked
+    Wrecked
+}
+
+-- What happened at a step of a flight.
+pub enum Happened {
+    Nothing
+    TookOff(at: Vector3)
+    Landed(at: Sample, sink: number, bounces: int)
+    Stopped(at: Vector3)
+}
+
+let AIRBORNE = 1.5            -- metres of air under the wheels
+let ROLLING = 1.0             -- m/s
+let SLOWED = 15.0             -- m/s, a landing done
+
+-- Follows a flight one sample on, and says what happened.
+pub fn follow(watch: Watch, sample: Sample) -> Happened {
+    let speed = Vector3(sample.velocity.X, 0, sample.velocity.Z).Magnitude
+    let aloft = sample.wheels_up > AIRBORNE
+    let sinking = -sample.velocity.Y
+
+    match watch.phase {
+        Parked => {
+            if speed > ROLLING {
+                watch.phase = .Taxiing(from: sample.at)
+            }
+        }
+        Taxiing(from) => {
+            if aloft {
+                watch.phase = .Flying(since: sample.now, took_off: sample.at, sink: sinking)
+                return .TookOff(from)
+            }
+
+            if speed < ROLLING {
+                watch.phase = .Parked
+                return .Stopped(sample.at)
+            }
+        }
+        Flying(since, took_off, sink) => {
+            if aloft {
+                watch.phase = .Flying(since, took_off, sink: sinking)
+            } else {
+                watch.phase = .Landing(down: sample, sink: math.max(sink, sinking), bounces: 0)
+            }
+        }
+        Landing(down, sink, bounces) => {
+            if aloft {
+                watch.phase = .Landing(down, sink, bounces: bounces + 1)
+            } else if speed < SLOWED {
+                watch.phase = .Taxiing(from: sample.at)
+                return .Landed(at: down, sink, bounces)
+            }
+        }
+        Wrecked => {}
+    }
+
+    Happened.Nothing
+}
+
+-- A landing, judged.
+pub struct Landing {
+    airport: string
+    runway: string
+    grade: string
+    sink: FeetPerMinute
+    off_centre: number        -- metres from the centre line
+    down: number              -- metres past the threshold
+    bounces: int
+    on_runway: bool
+}
+
+pub fn judge(airport: Airport, touched: Sample, sink: number, bounces: int) -> Landing {
+    let way = if touched.velocity.Dot(airport.along(1)) >= 0 { 1 } else { -1 }
+    let (down, off) = airport.place_of(touched.at, way)
+    let fpm = feet_per_minute(sink)
+    let landed_on = airport.on_runway(touched.at)
+    var score = 100.0
+
+    let rate: number = fpm
+    score -= math.max(0, rate - 150) * 0.1
+    score -= math.max(0, math.abs(off) - 1.5) * 3
+    score -= bounces * 15
+
+    if down < 0 {
+        score -= 50
+    } else if down > 600 {
+        score -= (down - 600) * 0.05
+    }
+
+    if not landed_on {
+        score = 0
+    }
+
+    Landing(
+        airport: airport.name,
+        runway: airport.number(way),
+        grade: grade_of(score),
+        sink: fpm,
+        off_centre: off,
+        down: down,
+        bounces: bounces,
+        on_runway: landed_on,
+    )
+}
+
+pub fn grade_of(score: number) -> string {
+    if score >= 90 {
+        "A"
+    } else if score >= 75 {
+        "B"
+    } else if score >= 60 {
+        "C"
+    } else if score >= 45 {
+        "D"
+    } else {
+        "F"
+    }
+}
+
+-- How much of a job's pay a grade earns.
+pub fn grade_pays(grade: string) -> number {
+    match grade {
+        "A" => 1.25
+        "B" => 1.1
+        "C" => 1.0
+        "D" => 0.8
+        _ => 0.5
+    }
+}
+
+test("a steady flight at its top speed owes nothing") {
+    let frame = Plane.Jet.frame()
+    let watch = Watch()
+    var at = Vector3(0, 400, 0)
+
+    for i in 0..600 {
+        let velocity = Vector3(frame.limit_speed, 0, 0)
+        expect(not observe(watch, frame, Sample(at: at, velocity: velocity, wheels_up: 300, now: i / 60), 10))
+        at += velocity * (1 / 60) / 0.5
+    }
+
+    expect(watch.owed == 0)
+}
+
+test("updates that come in bursts, as over a slow link, owe nothing") {
+    let frame = Plane.Trainer.frame()
+    let watch = Watch()
+    var at = Vector3(0, 400, 0)
+    var shown = at
+
+    for i in 0..600 {
+        at += Vector3(60, 0, 0) * (1 / 60) / 0.5
+
+        if i % 20 == 0 {
+            shown = at
+        }
+
+        expect(not observe(watch, frame, Sample(at: shown, velocity: Vector3(60, 0, 0), wheels_up: 300, now: i / 60), 0))
+    }
+}
+
+test("a jump across the map, or a speed no trainer has, is caught") {
+    let frame = Plane.Trainer.frame()
+    let jumped = Watch()
+    expect(not observe(jumped, frame, Sample(at: Vector3(0, 400, 0), velocity: Vector3(50, 0, 0), wheels_up: 300, now: 1), 0))
+    expect(observe(jumped, frame, Sample(at: Vector3(5000, 400, 0), velocity: Vector3(50, 0, 0), wheels_up: 300, now: 1.1), 0))
+
+    let fast = Watch()
+    var caught = false
+    var at = Vector3(0, 400, 0)
+
+    for i in 0..1200 {
+        at += Vector3(300, 0, 0) * (1 / 60) / 0.5
+        caught = caught or observe(fast, frame, Sample(at: at, velocity: Vector3(300, 0, 0), wheels_up: 300, now: i / 60), 0)
+    }
+
+    expect(caught)
+}
+
+-- A flight from rest, up, round and down, at a sample a second.
+fn sample(x: number, speed: number, up: number, climb: number, now: number) -> Sample {
+    Sample(at: Vector3(x, 12, 0), velocity: Vector3(speed, climb, 0), wheels_up: up, now: now)
+}
+
+test("a flight goes parked, taxiing, flying, landing and taxiing again") {
+    let watch = Watch()
+    var moments: [string] = []
+
+    let flight = [
+        sample(0, 0, 0, 0, 1),
+        sample(10, 5, 0, 0, 2),
+        sample(200, 30, 0, 0, 3),
+        sample(400, 40, 4, 3, 4),
+        sample(900, 50, 300, 0, 5),
+        sample(1400, 45, 20, -3, 6),
+        sample(1500, 40, 0, -2.5, 7),
+        sample(1600, 30, 0, 0, 8),
+        sample(1650, 10, 0, 0, 9),
+        sample(1660, 0.5, 0, 0, 10),
+    ]
+
+    for s in flight {
+        match follow(watch, s) {
+            Nothing => {}
+            TookOff(_) => moments.push("took off")
+            Landed(_, sink, _) => moments.push("landed at {sink}")
+            Stopped(_) => moments.push("stopped")
+        }
+    }
+
+    expect(moments.join(", ") == "took off, landed at 3, stopped")
+    expect(watch.phase == .Parked)
+}
+
+test("a bounce counts against the landing") {
+    let watch = Watch(phase: .Flying(since: 0, took_off: Vector3(0, 0, 0), sink: 1))
+    follow(watch, sample(0, 40, 0, -1, 1))
+    follow(watch, sample(50, 40, 2, 1, 2))
+
+    match watch.phase {
+        Landing(_, _, bounces) => expect(bounces == 1)
+        _ => expect(false)
+    }
+}
+
+test("landings are graded by sink, centre line and touchdown zone") {
+    let gull = airports()[1]
+    let along = gull.along(1)
+    let good = gull.threshold(1) + along * 600 + Vector3(0, 0, 1)
+    let soft = judge(gull, Sample(at: good, velocity: along * 60, wheels_up: 0, now: 0), 0.6, 0)
+    expect(soft.grade == "A")
+    expect(soft.runway == "09")
+    expect(soft.on_runway)
+
+    let hard = judge(gull, Sample(at: good, velocity: along * 60, wheels_up: 0, now: 0), 4, 0)
+    expect(hard.grade == "F")
+
+    let short = judge(gull, Sample(at: gull.threshold(1) - along * 40, velocity: along * 60, wheels_up: 0, now: 0), 0.6, 0)
+    expect(short.grade == "D" or short.grade == "F")
+
+    let grass = judge(gull, Sample(at: good + gull.across() * 200, velocity: along * 60, wheels_up: 0, now: 0), 0.6, 0)
+    expect(not grass.on_runway)
+    expect(grass.grade == "F")
+
+    let other_way = judge(gull, Sample(at: gull.threshold(-1) - along * 600, velocity: along * -60, wheels_up: 0, now: 0), 0.6, 1)
+    expect(other_way.runway == "27")
+    expect(other_way.grade == "B")
+}
