@@ -19,9 +19,6 @@ event-errors.rivet:17:8: error: expected Part, and this is Workspace
 event-errors.rivet:19:12: error: this event gives Part, not string
   19 | on picked |flower: string| {
      |            ^^^^^^
-event-errors.rivet:20:13: error: a `{value}` in a string is a number, a string or a bool, and this is Part
-  20 |     print("{flower}")
-     |             ^^^^^^
 event-errors.rivet:23:20: error: this event gives 1 value
   23 | on picked |flower, extra| {
      |                    ^^^^^

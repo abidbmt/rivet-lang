@@ -109,6 +109,7 @@ impl Checker<'_> {
             caps: Vec::new(),
             product: None,
             latest: false,
+            event: false,
             test: None,
         });
         self.show_fns.insert(ty, fid);
