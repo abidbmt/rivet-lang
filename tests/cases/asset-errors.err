@@ -38,7 +38,7 @@ asset-errors.rivet:33:5: error[asset]: `Strides` is `Moves`, and `chop` isn't on
   33 |     chop: Animation
      |     ^^^^
     help: a character's moves are `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`; put `chop` in an asset struct of its own
-asset-errors.rivet:36:5: error: `Strides` is `Moves`, a character's moves, and `step` is a sound
+asset-errors.rivet:36:5: error[asset]: `Strides` is `Moves`, a character's moves, and `step` is a sound
   36 |     step: Sound
      |     ^^^^
     help: put `step` in an asset struct of its own
@@ -46,7 +46,7 @@ asset-errors.rivet:44:21: error[asset]: an asset struct is `Moves`, or nothing a
   44 | asset struct Carry: Priced {
      |                     ^^^^^^
     help: `asset struct Heavy: Moves` gives a character its walk, run and idle; a trait names what a plain `struct` has
-asset-errors.rivet:50:11: error[side]: `Swing.animate` is about a character's moves, and `Swing` isn't `Moves`
+asset-errors.rivet:50:11: error[asset]: `Swing.animate` gives a character its moves, and `Swing` isn't `Moves`
   50 |     Swing.animate(body)
      |           ^^^^^^^
     help: `asset struct Swing: Moves`, each of its fields one of `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`

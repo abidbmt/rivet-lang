@@ -41,3 +41,7 @@ saved-errors.rivet:41:5: error[save]: a data store can't keep `inner`: it holds 
   41 |     inner: Inner? = nil
      |     ^^^^^
     help: a saved struct is kept on its own, one for each player
+saved-errors.rivet:44:8: error[save]: a saved struct's handler is `on Bad.added`, as a player or tag struct's is
+  44 | on Bad.loaded |_, bad| {
+     |        ^^^^^^
+    help: `on Bad.added |player, bad|` runs once each player's save has loaded

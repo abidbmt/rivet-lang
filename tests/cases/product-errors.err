@@ -34,7 +34,7 @@ product-errors.rivet:47:28: error[product]: `@product` takes the name players se
   47 | @product("Wind", robux: 5, colour: "blue")
      |                            ^^^^^^
     help: `@product("250 coins", robux: 25)`: the name players see, and its price
-product-errors.rivet:54:5: error: `waits` is a developer product: it runs once its player pays, so a call doesn't run it
+product-errors.rivet:54:5: error[product]: `waits` is a developer product: it runs once its player pays, so a call doesn't run it
   54 |     waits(1)
      |     ^^^^^^^^
     help: `waits.buy()` opens Roblox's purchase prompt on a client
@@ -42,6 +42,6 @@ product-errors.rivet:55:5: error[values]: `limited.buy()` takes no values
   55 |     limited.buy(2)
      |     ^^^^^^^^^^^^^^
     help: the player who buys is the client's own, and the server is given their saved struct once they pay
-product-errors.rivet:56:11: error: a developer product is bought, `waits.buy()`, which opens Roblox's purchase prompt
+product-errors.rivet:56:11: error[product]: a developer product is bought, `waits.buy()`, which opens Roblox's purchase prompt
   56 |     waits.pay()
      |           ^^^

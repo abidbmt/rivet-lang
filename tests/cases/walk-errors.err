@@ -6,7 +6,7 @@ walk-errors.rivet:13:8: error[no-member]: `Missing` is an `Iterator`, and has no
   13 | struct Missing: Iterator {
      |        ^^^^^^^
     help: `Iterator` names `fn next(self) -> T?`: it gives each value, then nil when there are no more
-walk-errors.rivet:25:13: error: `Iterator` can't bound a type parameter yet
+walk-errors.rivet:25:13: error[generic]: `Iterator` can't bound a type parameter yet
   25 | fn count[T: Iterator](walk: T) -> int {
      |             ^^^^^^^^
     help: `for` walks the struct itself: take it as its own type
