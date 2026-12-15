@@ -18,19 +18,19 @@ asset-errors.rivet:13:5: error[asset]: `swish` doesn't say which sound it is
   13 |     swish: Sound
      |     ^^^^^
     help: `@id(...)` before it, with the id Creator Hub shows for a sound
-asset-errors.rivet:15:11: error: `../sounds/thunk.ogg` is not a path inside the game's folder
+asset-errors.rivet:15:11: error[asset]: `../sounds/thunk.ogg` is not a path inside the game's folder
   15 |     @file("../sounds/thunk.ogg")
      |           ^^^^^^^^^^^^^^^^^^^^^
     help: a path from the folder that holds rivet.toml, with `/` between folders: `@file("sounds/thunk.ogg")`
-asset-errors.rivet:18:11: error: Roblox can't take `sounds/thunk.mp4` as a sound
+asset-errors.rivet:18:11: error[asset]: Roblox can't take `sounds/thunk.mp4` as a sound
   18 |     @file("sounds/thunk.mp4")
      |           ^^^^^^^^^^^^^^^^^^
     help: a sound is a .mp3, .ogg, .wav or .flac file
-asset-errors.rivet:21:11: error: an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`
+asset-errors.rivet:21:11: error[asset]: an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`
   21 |     @file("anims/chop.rbxm")
      |           ^^^^^^^^^^^^^^^^^
     help: `@id(522635514)`, the id Studio gives it when it is saved to Roblox
-asset-errors.rivet:24:11: error: `@file` takes the file's path in the game's folder, in quotes
+asset-errors.rivet:24:11: error[asset]: `@file` takes the file's path in the game's folder, in quotes
   24 |     @file(9114725984)
      |           ^^^^^^^^^^
     help: `@file("images/coin.png")`
@@ -60,7 +60,7 @@ asset-errors.rivet:44:12: error[asset]: `until` after a call goes with an asset 
   44 | print("x") until tree
      |            ^^^^^
     help: a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
-asset-errors.rivet:45:1: error: `Axe.coin` is an image's id, the same for every Instance
+asset-errors.rivet:45:1: error[asset]: `Axe.coin` is an image's id, the same for every Instance
   45 | Axe.of(tree).coin
      | ^^^^^^^^^^^^^^^^^
     help: `label.Image = Axe.coin`
