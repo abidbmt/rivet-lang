@@ -1,0 +1,11 @@
+<roblox version="4">
+  <Item class="Sound" referent="RBX0">
+    <Properties>
+      <string name="Name">Explosion</string>
+      <float name="RollOffMaxDistance">50</float>
+      <float name="RollOffMinDistance">30</float>
+      <string name="SoundId">rbxassetid://1060191237</string>
+      <float name="Volume">0.75</float>
+    </Properties>
+  </Item>
+</roblox>

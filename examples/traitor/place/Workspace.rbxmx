@@ -1,0 +1,28 @@
+<roblox version="4">
+  <Item class="Workspace" referent="RBX0">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="StreamingEnabled">false</bool>
+      <token name="ClientAnimatorThrottling">2</token>
+      <BinaryString name="CollisionGroupData">AQ0ABP/5//8HRGVmYXVsdAEEefj//xRQbGF5ZXJDaGFyYWN0ZXJQYXJ0cwIEffn//wdDb3Jwc2VzAwQX8f//BkJvdW5kcwQE//f//xBTdHVkaW9TZWxlY3RhYmxlBQR38P//EFdlYXBvbkhpdFRhcmdldHMGBHf5//8MRHJvcHBlZEl0ZW1zBwSR4P//DlNoYXR0ZXJlZEdsYXNzCARd8f//CEdyZW5hZGVzCQQQ4P//ClJhZGFyUG9pbnQKBBDg//8RUGxheWVyQWNjZXNzb3JpZXMLBEfw//8MTW91c2VJbmZvUmF5DAR/+f//DUludGVyYWN0YWJsZXM=</BinaryString>
+      <float name="FallenPartsDestroyHeight">-500</float>
+      <float name="Gravity">50</float>
+      <token name="ImprovedPhysicsReplication">2</token>
+      <token name="LayeredClothingCacheOptimizations">2</token>
+      <token name="MeshPartHeadsAndAccessories">2</token>
+      <token name="MeshStreamingAndImprovedLods">2</token>
+      <token name="NextGenerationReplication">2</token>
+      <token name="PathfindingUseImprovedSearch">2</token>
+      <token name="PhysicsSteppingMethod">2</token>
+      <token name="PlayerCharacterDestroyBehavior">2</token>
+      <token name="PlayerScriptsUseInputActionSystem">1</token>
+      <token name="RejectCharacterDeletions">2</token>
+      <token name="RenderingCacheOptimizations">2</token>
+      <token name="Retargeting">1</token>
+      <token name="SignalBehavior2">2</token>
+      <bool name="TouchesUseCollisionGroups">true</bool>
+      <token name="UseFixedSimulation">2</token>
+      <token name="ValidateEnabledProximityPrompt">2</token>
+    </Properties>
+  </Item>
+</roblox>

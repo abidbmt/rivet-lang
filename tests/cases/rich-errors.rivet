@@ -26,6 +26,10 @@ fn named_colour() -> Rich {
     "<font color='gold'>x</font>"
 }
 
+fn hashed_colour(colour: Color3) -> Rich {
+    "<font color='#{colour}'>x</font>"
+}
+
 fn too_clear() -> Rich {
     "<font transparency='2'>x</font>"
 }

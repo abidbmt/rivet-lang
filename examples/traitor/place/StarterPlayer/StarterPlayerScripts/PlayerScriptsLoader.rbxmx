@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="LocalScript" referent="RBX0">
+    <Properties>
+      <string name="Name">PlayerScriptsLoader</string>
+      <bool name="Disabled">true</bool>
+      <string name="Source">return nil</string>
+    </Properties>
+  </Item>
+</roblox>

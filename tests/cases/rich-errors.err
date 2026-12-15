@@ -25,42 +25,46 @@ rich-errors.rivet:22:5: error[rich]: `<font>` takes no `colour` in rich text
 rich-errors.rivet:26:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
   26 |     "<font color='gold'>x</font>"
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-rich-errors.rivet:30:5: error[rich]: a transparency in rich text is from 0 to 1: `transparency='0.5'`
-  30 |     "<font transparency='2'>x</font>"
+rich-errors.rivet:30:21: error[rich]: a `Color3` in rich text's `color` is written `#ffd700` by itself, so its quotes hold nothing else
+  30 |     "<font color='#{colour}'>x</font>"
+     |                     ^^^^^^
+    help: `color={colour}`
+rich-errors.rivet:34:5: error[rich]: a transparency in rich text is from 0 to 1: `transparency='0.5'`
+  34 |     "<font transparency='2'>x</font>"
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-rich-errors.rivet:34:5: error[rich]: `&` starts an escape in rich text
-  34 |     "salt & pepper"
+rich-errors.rivet:38:5: error[rich]: `&` starts an escape in rich text
+  38 |     "salt & pepper"
      |     ^^^^^^^^^^^^^^^
     help: `&amp;` writes `&`; `&lt;` and `&gt;` write `<` and `>`
-rich-errors.rivet:38:5: error[rich]: `<` starts a tag in rich text
-  38 |     "1 < 2"
+rich-errors.rivet:42:5: error[rich]: `<` starts a tag in rich text
+  42 |     "1 < 2"
      |     ^^^^^^^
     help: `&lt;` writes `<`: `"10 &lt; 100"`
-rich-errors.rivet:42:5: error[rich]: rich text has no escape `&nbsp;`
-  42 |     "a&nbsp;b"
+rich-errors.rivet:46:5: error[rich]: rich text has no escape `&nbsp;`
+  46 |     "a&nbsp;b"
      |     ^^^^^^^^^^
     help: its escapes are `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` and a character's number, `&#65;`
-rich-errors.rivet:46:7: error[rich]: a `Rich` in a plain string would show its tags as written
-  46 |     "{unclosed()} {name}"
+rich-errors.rivet:50:7: error[rich]: a `Rich` in a plain string would show its tags as written
+  50 |     "{unclosed()} {name}"
      |       ^^^^^^^^^^
     help: make the string a `Rich` too, where it is given to one: `let line: Rich = "..."`
-rich-errors.rivet:49:40: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `text` is Rich
-  49 | server remote fn shout(player: Player, text: Rich) {
+rich-errors.rivet:53:40: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `text` is Rich
+  53 | server remote fn shout(player: Player, text: Rich) {
      |                                        ^^^^
     help: a player's text is a `string`: the server can't trust a client's tags, so it puts the text into a `Rich` where it is shown, `"<b>{name}</b>"`
-rich-errors.rivet:53:44: error[rich]: a `Rich` shows its tags only with `RichText` on
-  53 | let off = TextLabel(RichText: false, Text: unclosed())
+rich-errors.rivet:57:44: error[rich]: a `Rich` shows its tags only with `RichText` on
+  57 | let off = TextLabel(RichText: false, Text: unclosed())
      |                                            ^^^^^^^^^^
     help: leave `RichText` out: a label given a `Rich` turns it on
-rich-errors.rivet:56:25: error[wrong-type]: expected string, and this is Rich
-  56 |     let words: string = message.Text
+rich-errors.rivet:60:25: error[wrong-type]: expected string, and this is Rich
+  60 |     let words: string = message.Text
      |                         ^^^^^^^^^^^^
     help: a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`
-rich-errors.rivet:57:29: error[wrong-type]: expected string, and this is Rich
-  57 |     await channel.SendAsync(message.Text)
+rich-errors.rivet:61:29: error[wrong-type]: expected string, and this is Rich
+  61 |     await channel.SendAsync(message.Text)
      |                             ^^^^^^^^^^^^
     help: a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`
-rich-errors.rivet:58:34: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
-  58 |     channel.DisplaySystemMessage("<b>{words}")
+rich-errors.rivet:62:34: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
+  62 |     channel.DisplaySystemMessage("<b>{words}")
      |                                  ^^^^^^^^^^^^
     help: close it where it ends: `</b>`

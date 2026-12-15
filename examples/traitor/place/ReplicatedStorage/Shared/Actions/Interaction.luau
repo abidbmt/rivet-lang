@@ -1,0 +1,223 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local GetMapObject = require(ReplicatedStorage.API.GetMapObject)
+local ActionNodeClient = require(script.Parent.ActionNodeClient)
+local LocalCharacter = require(ReplicatedStorage.Shared.Character.LocalCharacter)
+local ControlManager = require(ReplicatedStorage.Shared.Controls.ControlManager)
+local Mouse = require(ReplicatedStorage.Shared.Interface.GameState.Mouse)
+local ShowAlert = require(ReplicatedStorage.Shared.Interface.Util.ShowAlert)
+local LocalParticipantInfo = require(ReplicatedStorage.Shared.LocalState.LocalParticipantInfo)
+local LocalRoundInfo = require(ReplicatedStorage.Shared.LocalState.LocalRoundInfo)
+local Types = require(ReplicatedStorage.API.Types)
+local ClimbLadder = require(script.Parent.ClimbLadder)
+local PossessProp = require(script.Parent.PossessProp)
+local ViewCorpse = require(script.Parent.ViewCorpse)
+
+local participant = LocalParticipantInfo.GetParticipant()
+
+local module = {}
+
+local lastId = {
+	Id = nil :: Model?,
+	At = 0,
+}
+
+function module.GetLastId()
+	return lastId
+end
+
+local interactProp: Types.MapObject?
+local interactPart: BasePart?
+local actionNode: ActionNodeClient.ClientNodeData?
+
+local function distanceCheck(target: Vector3, maxDistance: number): boolean
+	local distance = Players.LocalPlayer:DistanceFromCharacter(target)
+	return distance ~= 0 and distance <= maxDistance
+end
+
+local function interactCorpse(corpse: Model): boolean
+	local status = participant.Status()
+	if status == "Alive" then
+		if not distanceCheck(corpse:GetPivot().Position, Mouse.GetCorpseInteractDistance()) then
+			return false
+		end
+	end
+
+	if corpse:HasTag("Burning") then
+		ShowAlert("Ouch! This corpse is on fire!")
+		return true
+	end
+
+	ViewCorpse(corpse)
+
+	return true
+end
+
+local function interactInteractable(prop: Types.Prop): ()
+	local interactable = prop.Interactable
+	if interactable and interactable.OnInteractClient then
+		interactable.OnInteractClient(prop)
+	end
+	ReplicatedStorage.Remotes.ClientServer.InteractInteractable:FireServer(prop.Model)
+end
+
+local function tryInteractInteractable(mapObject: Types.MapObject, part: BasePart, input: InputObject?): boolean
+	local prop = LocalRoundInfo.Interactables()[mapObject]
+	if not prop or not prop.Interactable then
+		return false
+	end
+
+	local definition = prop.Interactable
+
+	if not distanceCheck(part.Position, definition.InteractionRange) then
+		return false
+	end
+
+	if definition.IsContinuousInteraction then
+		while input and input.UserInputState ~= Enum.UserInputState.End and distanceCheck(part.Position, definition.InteractionRange) and interactProp == mapObject do
+			interactInteractable(prop)
+			task.wait()
+		end
+	else
+		if not input or input.UserInputState == Enum.UserInputState.End then
+			interactInteractable(prop)
+		end
+	end
+
+	return true
+end
+
+local function tryClimbLadder(map: Types.Map): boolean
+	local root = LocalCharacter.RootPart()
+	if not root then
+		return false
+	end
+
+	for _, v in root:GetTouchingParts() do
+		if v:HasTag("Ladder") then
+			ClimbLadder.Climb(v)
+			return true
+		end
+	end
+
+	return false
+end
+
+function module.TryInteract(prop: Types.MapObject?, part: BasePart?, input: InputObject?, actionNode: ActionNodeClient.ClientNodeData?): boolean
+	local map = LocalRoundInfo.Map()
+	if not map then
+		return false
+	end
+
+	if not prop or not part then
+		if actionNode then
+			ActionNodeClient.Activate(actionNode)
+			return true
+		end
+
+		return tryClimbLadder(map)
+	end
+
+	if prop:IsDescendantOf(workspace.Characters) and prop:HasTag("Corpse") then
+		assert(prop:IsA("Model"), "Corpses must be Models")
+		return interactCorpse(prop)
+	end
+
+	if not prop:HasTag("Interactable") and LocalParticipantInfo.GetParticipant().Status() ~= "Alive" then
+		PossessProp.TryPossess(part)
+		return true
+	end
+
+	local char = LocalCharacter.Character()
+	if not char then
+		return false
+	end
+
+	if prop:HasTag("Interactable") then
+		return tryInteractInteractable(prop, part, input)
+	end
+
+	return false
+end
+
+local function interactAction(action: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
+	return if module.TryInteract(interactProp, interactPart, input, actionNode) then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
+end
+
+ControlManager.Register("Interact", interactAction, Enum.ContextActionPriority.High.Value + 1)
+
+local params = RaycastParams.new()
+params.IgnoreWater = true
+params.CollisionGroup = "MouseInfoRay"
+
+RunService.PostSimulation:Connect(function()
+	local camera = workspace.CurrentCamera
+	local cameraSubject = camera.CameraSubject
+	if cameraSubject and cameraSubject.Parent and cameraSubject:IsA("Humanoid") then
+		params.ExcludeInstances = {cameraSubject.Parent}
+	else
+		params.ExcludeInstances = {}
+	end
+
+	Mouse.Reset()
+
+	actionNode = nil
+	interactProp = nil
+	interactPart = nil
+
+	local activeNode = ActionNodeClient.GetActiveNode()
+	if activeNode then
+		actionNode = activeNode
+		return
+	end
+
+    local result = workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * 10000, params)
+	-- 10000 distance because we should still be able to see players. Corpses can be viewed from distance 10, so we include that as a check there.
+
+	if not result then
+		return
+	end
+
+	local target = result.Instance
+
+	local prop = GetMapObject(target, "Prop")
+
+	if prop then
+		interactPart = target
+		interactProp = prop
+		local ret = false
+		if prop:HasTag("Item") or prop:HasTag("AmmoBox") then
+			Mouse.ShowItemHint(prop)
+			ret = true
+		end
+		if prop:HasTag("Interactable") or (LocalParticipantInfo.GetParticipant().Status() ~= "Alive" and not PossessProp.IsPossessed(prop) and not prop:HasTag("Corpse")) then
+			Mouse.ShowInteractableHint(prop, target)
+			ret = true
+		end
+		if ret then
+			return
+		end
+	end
+
+	local char = GetMapObject(target, {"Character", "Corpse"}) :: Model?
+	if not char then
+		return
+	end
+
+	if char:HasTag("Corpse") then
+		lastId = {
+			Id = char,
+			At = os.clock(),
+		}
+		return Mouse.ShowCorpseHint(char)
+	elseif char:IsDescendantOf(workspace.Characters) then
+		lastId = {
+			Id = char,
+			At = os.clock(),
+		}
+		return Mouse.ShowPlayerInfo(char)
+	end
+end)
+
+return table.freeze(module)

@@ -1833,7 +1833,7 @@ client fn pages(count: int) -> Frame {
 
 ### Text for players
 
-A `Rich` is text with Roblox's rich text tags: `<b>`, `<i>`, `<u>`, `<s>`, `<br/>`, `<font>`, `<stroke>`, `<mark>`, `<uppercase>` (`<uc>`) and `<smallcaps>` (`<sc>`). A string written where a `Rich` is wanted is read as one as Rivet compiles: each tag must be one Roblox has, in lower case, closed in the order it was opened, with its attributes in quotes, `size='24'`, and each `&` an escape, `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` or `&#65;`. A slip is an error, since Roblox shows every tag of a text that leaves one open as written, and leaves out a tag it doesn't know with nothing said. A `{value}` in it is shown as itself: a string's `<` and `&` are escaped as the game runs, so a player's name can't change the text; a `Rich` goes in as it is; a number as it is. An attribute takes a `{value}` too: `color={GOLD}` writes a `Color3` as `#ffd700`. A string given where a `Rich` is wanted is escaped the same way, and a string joined to a `Rich` with `+` too. A label given a `Rich`, as its `Text` or by `label.Text = line`, has `RichText` turned on; `RichText: true` written reads its `Text` as a `Rich`. A `Rich` in a plain string is an error, since its tags would show; a client can't send one, since the server can't trust a client's tags. Roblox's chat shows rich text, so `DisplaySystemMessage` and `DisplayBubble` take a `Rich`, and a chat message's `Text` and `PrefixText` are one (a player's `<` is `&lt;` in it); `SendAsync` takes a string, which Roblox escapes. In Luau a `Rich` is a string.
+A `Rich` is text with Roblox's rich text tags: `<b>`, `<i>`, `<u>`, `<s>`, `<br/>`, `<font>`, `<stroke>`, `<mark>`, `<uppercase>` (`<uc>`) and `<smallcaps>` (`<sc>`). A string written where a `Rich` is wanted is read as one as Rivet compiles: each tag must be one Roblox has, in lower case, closed in the order it was opened, with its attributes in quotes, `size='24'`, and each `&` an escape, `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` or `&#65;`. A slip is an error, since Roblox shows every tag of a text that leaves one open as written, and leaves out a tag it doesn't know with nothing said. A `{value}` in it is shown as itself: a string's `<` and `&` are escaped as the game runs, so a player's name can't change the text; a `Rich` goes in as it is; a number as it is. An attribute takes a `{value}` too: `color={GOLD}` writes a `Color3` as `#ffd700`, and so does `color='{GOLD}'`, in quotes as Luau writes it; a `Color3` beside other text in the quotes, `color='#{GOLD}'`, is an error. A string given where a `Rich` is wanted is escaped the same way, and a string joined to a `Rich` with `+` too. A label given a `Rich`, as its `Text` or by `label.Text = line`, has `RichText` turned on; `RichText: true` written reads its `Text` as a `Rich`. A `Rich` in a plain string is an error, since its tags would show; a client can't send one, since the server can't trust a client's tags. Roblox's chat shows rich text, so `DisplaySystemMessage` and `DisplayBubble` take a `Rich`, and a chat message's `Text` and `PrefixText` are one (a player's `<` is `&lt;` in it); `SendAsync` takes a string, which Roblox escapes. In Luau a `Rich` is a string.
 
 `rivet.text` writes numbers and counts as players read them (see "Rivet's framework"): `grouped(12345)` is `"12,345"`, `short(45600000)` is `"45.6M"`, `count(eggs, "egg")` is `"1 egg"` or `"3 eggs"`, `ordinal(2)` is `"2nd"`, and `listed(names)` is `"Ana, Bo and Cy"`.
 
@@ -1852,10 +1852,6 @@ fn price_line(price: int) -> Rich {
 
 client fn basket(eggs: int) -> TextLabel {
     TextLabel(Text: "<i>{count(eggs, "egg")}</i>", RichText: true)
-}
-
-client fn leveled(chat: TextChannel, name: string) {
-    chat.DisplaySystemMessage("<font color={GOLD}><b>{name}</b> has levelled up</font>")
 }
 
 let sign = TextLabel(Text: price_line(64_800), Parent: workspace)
@@ -2201,7 +2197,14 @@ shop.init()
 print(shop.VERSION)
 ```
 
-A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+A module the game only starts, and calls nothing of, is named by its path alone: the server requires each as the game starts, in the order written, before the game's own lines run. A Luau game's server script that is a list of `require`s is this list. A test runs without them.
+
+```rivet
+use "@game/ServerScriptService/RoundHandler"
+use "@game/ServerScriptService/Chat/FilterDead"
+```
+
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there. A ModuleScript with children is `Name/init.luau` beside them. A service's own settings, such as `Workspace.Gravity`, are kept as `place/Workspace.rbxmx`, the service with its properties and no children.
 
 ```text
 my-game/

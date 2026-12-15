@@ -1,7 +1,7 @@
 planned-forms.rivet:1:1: error[planned]: a Luau module read with its own types is planned: say what the game uses of `Trove`
   1 | use "@game/ReplicatedStorage/Packages/Trove" as Trove
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   help: in a block after it: `use "@game/ReplicatedStorage/Packages/Trove" as Trove { fn init() }`
+   help: in a block after it: `use "@game/ReplicatedStorage/Packages/Trove" as Trove { fn init() }`; or, to run it as the game starts and call nothing of it, `use "@game/ReplicatedStorage/Packages/Trove"`
 planned-forms.rivet:9:5: error[planned]: a saved value struct is planned, not built yet
   9 |     door: Tile = Tile(x: 0, y: 0)
     |     ^^^^

@@ -1244,6 +1244,9 @@ pub struct Program {
     /// braces: on Roblox the line is structured, the template and the
     /// values apart, with these as the keys (`runtime::LOGS`).
     pub logged: HashMap<TExprId, Vec<String>>,
+    /// Each Luau module of the place a `use "@game/..."` with no name runs,
+    /// in the order written: the server requires each as the game starts.
+    pub runs: Vec<String>,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside

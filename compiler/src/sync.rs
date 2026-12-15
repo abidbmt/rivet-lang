@@ -150,7 +150,14 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
         .iter()
         .map(|p| p.iter().map(|n| n.to_string()).collect())
         .collect();
+    let api = crate::roblox::base_for(true);
     for k in &layout.kept {
+        // A service's settings and an instance only Roblox makes go into the
+        // place `rivet place` writes; Studio can't make a second of either.
+        let class = &k.dom.instances[k.dom.roots[0]].class;
+        if k.path.len() == 1 || api.class(class).is_some_and(|c| !api.classes[c].creatable) {
+            continue;
+        }
         owns.push(k.path.clone());
         let wrapper = dom.add(Instance::new("Folder", &owns.len().to_string()), None);
         dom.graft(&k.dom, k.dom.roots[0], Some(wrapper));

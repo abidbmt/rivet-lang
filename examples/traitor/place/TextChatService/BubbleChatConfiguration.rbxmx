@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="BubbleChatConfiguration" referent="RBX0">
+    <Properties>
+      <string name="Name">BubbleChatConfiguration</string>
+      <bool name="Enabled">false</bool>
+    </Properties>
+  </Item>
+</roblox>

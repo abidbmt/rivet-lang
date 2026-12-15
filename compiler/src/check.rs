@@ -880,7 +880,7 @@ fn decl_name(d: &DeclKind) -> &'static str {
         DeclKind::Impl { .. } => "`impl`",
         DeclKind::TypeAlias { .. } => "`type`",
         DeclKind::Text { .. } => "`text`",
-        DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
+        DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. } => "`use`",
     }
 }
 
@@ -1324,12 +1324,10 @@ impl<'a> Checker<'a> {
                         name.text
                     ),
                 )
-                .help(
-                    format!(
-                        "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
-                        name.text
-                    ),
-                ),
+                .help(format!(
+                    "in a block after it: `use \"{path}\" as {} {{ fn init() }}`; or, to run it as the game starts and call nothing of it, `use \"{path}\"`",
+                    name.text
+                )),
             );
             return;
         }
@@ -1459,6 +1457,27 @@ impl<'a> Checker<'a> {
         let span = self.tree.stmt(id).span;
         let (path, kind) = match decl {
             DeclKind::Use { path, kind } => (path, kind),
+            DeclKind::RunLuau { path } => {
+                if stage == Stage::Values {
+                    if !mods.is_empty() {
+                        self.error(mods[0].span, "`use` takes no words before it");
+                    }
+                    if !path.starts_with("@game/") {
+                        self.diags.push(
+                            Diagnostic::new(
+                                span,
+                                "a Luau module of the place is named by its path from `@game/`",
+                            )
+                            .help("as in `use \"@game/ServerScriptService/RoundHandler\"`"),
+                        );
+                    } else if self.p.runs.contains(path) {
+                        self.error(span, format!("`{path}` is already run above"));
+                    } else {
+                        self.p.runs.push(path.clone());
+                    }
+                }
+                return;
+            }
             DeclKind::UseLuau { path, name, items } => {
                 self.pkg_uses[self.cur].insert(name.text.clone());
                 if stage == Stage::Values {
@@ -6593,7 +6612,10 @@ impl<'a> Checker<'a> {
             return;
         }
         if let StmtKind::Decl { mods, decl, .. } = &stmt.kind {
-            if matches!(decl, DeclKind::Use { .. } | DeclKind::UseLuau { .. }) {
+            if matches!(
+                decl,
+                DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. }
+            ) {
                 if !self.at_top() || self.owner.is_some() {
                     self.error(span, "`use` goes at the top of a file");
                 } else {

@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="Players" referent="RBX0">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+      <int name="MaxPlayersInternal">16</int>
+      <int name="PreferredPlayersInternal">16</int>
+    </Properties>
+  </Item>
+</roblox>
