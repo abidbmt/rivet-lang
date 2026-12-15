@@ -293,6 +293,42 @@ fn pay(player: Player, amount: int) {
 
 The session lock, retries, autosaves, the save on leaving and on shutdown, defaults for new fields and `@was` for renamed ones are part of `saved struct`. A field that can't be saved, such as an Instance, is a compile error. [Saving](guides/saving.md).
 
+## leaderstats
+
+```luau
+local Players = game:GetService("Players")
+
+Players.PlayerAdded:Connect(function(player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+
+	local wins = Instance.new("IntValue")
+	wins.Name = "Wins"
+	wins.Parent = stats
+
+	stats.Parent = player
+end)
+
+local function win(player: Player)
+	local wins = player.leaderstats.Wins
+	wins.Value += 1
+end
+```
+
+```rivet,new
+saved struct Racer {
+    @leaderboard
+    wins: int = 0
+}
+
+fn win(player: Player) {
+    let racer = Racer.of(player) ?? return
+    racer.wins += 1
+}
+```
+
+The column follows the field; nothing keeps a folder of values in step by hand. A `player struct` field can be a column too, for what isn't kept between visits. [Players](guides/players.md).
+
 ## Maid, Janitor and Trove
 
 ```luau

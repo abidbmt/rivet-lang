@@ -2,7 +2,7 @@
 
 This chapter builds Coin rush, a whole game, in steps. Rounds of a minute; coins fall on the floor; whoever picks up the most wins the round. Coins are saved between visits and buy speed. Each step adds to the one before, and the program compiles after each, so you can build it alongside in `my-game/main.rivet` and play each step in Studio with `rivet dev`.
 
-It uses most of the tour: Instances and events, enums and `match`, optional values, Results, server and client, saving, a screen, controls for every device, and tests.
+It uses most of the tour: Instances and events, enums and `match`, optional values, Results, server and client, saving, the leaderboard, a screen, controls for every device, Rivet's framework, and tests.
 
 ## Step 1: the world
 
@@ -34,12 +34,23 @@ SpawnLocation(
 
 ## Step 2: what a player keeps, and what everyone sees
 
-A `saved struct` is kept for each player between visits. It loads when they join and saves when they leave, every minute, and when the server shuts down, with the retries and session lock a data store needs. `Purse.of(player)` gives it once loaded.
+A `saved struct` is kept for each player between visits. It loads when they join and saves when they leave, every minute, and when the server shuts down, with the retries and session lock a data store needs. `Purse.of(player)` gives it once loaded. `@leaderboard` puts a field on Roblox's leaderboard, in a column that follows it.
 
 ```rivet
 saved struct Purse {
+    @leaderboard
     coins: int = 0
+
+    @leaderboard("Best round")
     best_round: int = 0
+}
+```
+
+A `player struct` is what a player has only while here: the coins picked this round. `Runner.reset()` puts everyone's back to its defaults when a round starts.
+
+```rivet
+player struct Runner {
+    picked: int = 0
 }
 ```
 
@@ -60,8 +71,6 @@ synced var stage = Stage.Waiting
 A coin pays once. Two touches can arrive in the same moment, so it notes that it was taken before it pays. Each coin ends with the round it belongs to: `round` is a `Lifetime`, which the round ends, and `on round.ended` clears the coin away if nobody took it.
 
 ```rivet
-var picked: [Player: int] = [:]
-
 fn random_spot() -> Vector3 {
     let half = FLOOR_SIZE // 2 - 4
     Vector3(math.random(-half, half), 2, math.random(-half, half))
@@ -94,15 +103,16 @@ fn drop_coin(round: Lifetime) {
         let character = hit.Parent as? Model ?? return
         let player = Players.GetPlayerFromCharacter(character) ?? return
         let purse = Purse.of(player) ?? return
+        let runner = Runner.of(player) ?? return
         taken = true
         coin.Destroy()
         purse.coins += 1
-        picked[player] = (picked[player] ?? 0) + 1
+        runner.picked += 1
     }
 }
 ```
 
-`?? return` three times: the toucher may not be a model, the model may not be a player's, and the player's purse may not have loaded yet. After those lines, the code has all three.
+`?? return` four times: the toucher may not be a model, the model may not be a player's, and the player's purse may not have loaded yet, or the player may have just left. After those lines, the code has all of them.
 
 ## Step 4: rounds
 
@@ -113,10 +123,12 @@ fn winner() -> Player? {
     var top: Player? = nil
     var most = 0
 
-    for (player, count) in picked {
-        if count > most {
+    for player in Players.GetPlayers() {
+        let runner = Runner.of(player) ?? continue
+
+        if runner.picked > most {
             top = player
-            most = count
+            most = runner.picked
         }
     }
 
@@ -124,30 +136,26 @@ fn winner() -> Player? {
 }
 ```
 
-A round drops its coins, counts down, ends its `Lifetime` so every coin left goes, and keeps each player's best:
+A round drops its coins, counts down, ends its `Lifetime` so every coin left goes, and keeps each player's best. `count_down` and `wait_for_players` come with Rivet, in its framework:
 
 ```rivet
+use rivet.round.{count_down, wait_for_players}
+
 fn play_round() {
     let round = Lifetime()
-    picked.clear()
+    Runner.reset()
 
     for _ in 1..COINS_PER_ROUND {
         drop_coin(round)
     }
 
-    var left = ROUND_SECONDS
-
-    while left > 0 {
-        stage = .Playing(left)
-        await task.wait(1)
-        left -= 1
-    }
-
+    await count_down(ROUND_SECONDS, |left| { stage = .Playing(left) })
     round.end()
 
-    for (player, count) in picked {
+    for player in Players.GetPlayers() {
+        let runner = Runner.of(player) ?? continue
         let purse = Purse.of(player) ?? continue
-        purse.best_round = math.max(purse.best_round, count)
+        purse.best_round = math.max(purse.best_round, runner.picked)
     }
 
     stage = .Over(winner()?.Name)
@@ -156,11 +164,7 @@ fn play_round() {
 spawn {
     loop {
         stage = .Waiting
-
-        while Players.GetPlayers().len() == 0 {
-            await task.wait(1)
-        }
-
+        await wait_for_players(1)
         await task.wait(5)
         await play_round()
         await task.wait(5)
@@ -172,14 +176,10 @@ spawn {
 
 ## Step 5: the screen
 
-A message for one player is a moment, not state, so it goes through a client remote. The screen reads `stage`, the player's own `Purse.mine` and the message, and follows each: when one changes, the text is set again.
+A message for one player is a moment, not state: Rivet's framework has `tell(player, text)`, which shows a player a line for 4 seconds, and `note`, the client's line now. The screen reads `stage`, the player's own `Purse.mine` and `note`, and follows each: when one changes, the text is set again.
 
 ```rivet
-client var message = ""
-
-client remote fn tell(text: string) {
-    message = text
-}
+use rivet.note.{tell, note}
 
 client fn stage_text() -> string {
     match stage {
@@ -208,10 +208,10 @@ client {
         )
 
         TextLabel(
-            Text: message,
+            Text: note,
             Size: UDim2(0, 320, 0, 30),
             Position: UDim2(0.5, -160, 1, -40),
-            Visible: message != "",
+            Visible: note != "",
         )
     }
 }
@@ -306,7 +306,7 @@ Open `my-game/build/place.rbxl` in Studio, sync the two Rivet folders once as `r
 
 ## Where to go from here
 
-The game is about 230 lines. Some ways to grow it, each with its guide:
+The game is about 200 lines. Some ways to grow it, each with its guide:
 
 - Split it into files: `rules.rivet` for `pay` and the numbers, `round.rivet`, `screen.rivet` ([chapter 13](13-files.md)).
 - A coin pack for Robux, granted exactly once with `@product` ([saving](../guides/saving.md)).

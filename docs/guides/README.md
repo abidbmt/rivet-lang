@@ -4,6 +4,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 
 | Guide | The job | Luau's way, which it replaces |
 |---|---|---|
+| [Players](players.md) | what each player has, keeps and sees: their own state, the leaderboard, messages | tables keyed by player, `leaderstats` folders, a remote per message |
 | [Remotes](remotes.md) | the client asks, the server checks and answers | RemoteEvents named by strings, every value checked by hand |
 | [State every client sees](synced.md) | a round, a scoreboard, a lot on sale, on every screen | a remote per change, or ReplicaService, Replion |
 | [Saving](saving.md) | coins and progress kept between visits; Robux purchases | ProfileStore, DataStore retries, `ProcessReceipt` |

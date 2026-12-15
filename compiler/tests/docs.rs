@@ -190,18 +190,17 @@ impl Program {
         file
     }
 
+    /// As a game's folder is read, so `use rivet.note` reads Rivet's
+    /// framework.
     fn files(&self) -> SourceFile {
-        if self.files.len() == 1 {
-            let (n, t) = &self.files[0];
-            return SourceFile::new(n.clone(), t.clone());
-        }
         // A page may show a file before main.rivet, which is then empty.
         let mut files = self.files.clone();
         if !files.iter().any(|(n, _)| n == "main.rivet") {
             files.push(("main.rivet".to_string(), String::new()));
         }
-        // A Rivet package's files are read as language.md's are, in order.
-        if files.iter().any(|(n, _)| n.starts_with("packages/")) {
+        // A Rivet package's files, and Luau packages, are read as
+        // language.md's are, in order.
+        if self.kits || files.iter().any(|(n, _)| n.starts_with("packages/")) {
             return SourceFile::join(files);
         }
         match rivet::project::load_files(files) {

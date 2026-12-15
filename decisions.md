@@ -3143,3 +3143,20 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            on Casting.cast.Pressed { ... }
   why:     the owner, 2026-12-15: the games, ports and code Claude writes aren't ideal Rivet. Each form Rivet added after a game was written (typed children, `until`, `Lifetime`, `defer`, `synced var`, `input struct`, `asset struct`, `player struct`) left the games before it in the older way, and nothing said which form is the one. The guide names one form per job, judged on the sheet's "one idea, one form", with the habit to leave beside it; its code compiles as one program in `cargo test` (compiler/tests/style.rs) and gives no warning. Two calls it makes: `Players.LocalPlayer!` on a client, since Roblox always sets it there and `?? return` reads as if it might not be; `os.clock()` for time spans, which tests' clock reads, and `os.time()` for the wall clock a save keeps.
   undo:    easy: docs/style.md
+
+2026-12-15  docs/: the documentation, every sample checked by cargo test
+  before:  language.md, every form as short code, and each game's page; nothing that teaches,
+           nothing that says what an error means, and samples that nobody runs
+  after:   docs/start.md            install, `rivet setup`, `rivet new`, `rivet dev`, updating
+           docs/tour/               15 chapters, a first script to a whole game, each sample built on the last
+           docs/guides/             13 jobs: players, remotes, synced, saving, screens, input, assets, tags,
+                                    lifetimes, entities, testing, packages, shipping
+           docs/reference/          every command and rivet.toml
+           docs/from-luau.md        each Luau habit beside its Rivet
+           docs/errors.md           each error, warning and stop, the code that gives it and the fix
+
+           ```rivet                       -- appends to the page's program, which must build at -O0 and -O1
+           ```rivet,new / ,fails / ,warns -- starts again / must give exactly the errors or warnings below
+           ```text  $ rivet test my-game  -- run, and must print exactly this
+  why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
+  undo:    easy: docs/ but style.md, compiler/tests/docs.rs

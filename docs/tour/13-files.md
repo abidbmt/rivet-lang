@@ -35,6 +35,27 @@ There is no `require` and no load order to manage. A file runs after the files i
 
 A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 7, [the keep](../../examples/keep), is seven files.
 
+## Rivet's framework
+
+What every game would write again comes with Rivet, written in Rivet: `use rivet.note.{tell}` reads it as `use` reads a file of the game. Only the files a game uses go into its Luau.
+
+| `use` | What it gives |
+|---|---|
+| `rivet.note.{tell, note}` | `tell(player, text)`, a line on a player's screen for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line now |
+| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)`, a second at a time to 0; `wait_for_players(count)` |
+
+```rivet
+use rivet.note.{tell}
+use rivet.round.{wait_for_players}
+
+fn start() {
+    await wait_for_players(2)
+    tell.all("Two players are here: go!")
+}
+```
+
+So no file or folder of a game is named `rivet`. The framework's files are in [framework/](../../framework/README.md).
+
 ## Packages
 
 `rivet add` puts a package in the game with one command: a Luau package from Wally's registry or pesde's, or a Rivet package from a folder or a git address.

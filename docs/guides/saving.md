@@ -61,6 +61,8 @@ client {
 }
 ```
 
+A field marked `@leaderboard` is shown on Roblox's leaderboard as well: [Players](players.md#the-leaderboard).
+
 ## What a field can hold
 
 Ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:

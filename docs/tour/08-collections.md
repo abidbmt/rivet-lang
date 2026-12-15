@@ -51,12 +51,17 @@ The methods:
 | `len()` | counts the items |
 | `join(sep)` | joins a list of strings |
 | `copy()` | a new list of the same items |
+| `sort(f)` | puts it in order: `a` before `b` where `f(a, b)` says yes |
 | `clear()` | empties it |
 
 ```rivet
 let first = names.remove(1)
 names.retain(|n| n != "Cy")
 print("{first}, then {names.join(", ")}")
+
+let scores = [40, 75, 10]
+scores.sort(|a, b| a > b)
+print("best {scores[1]}")
 
 var sum = 0
 
@@ -131,6 +136,7 @@ $ rivet run tour/main.rivet
 4
 Ana, Bo, Cy
 Ana, then Bo
+best 75
 17
 20
 turret costs 20
