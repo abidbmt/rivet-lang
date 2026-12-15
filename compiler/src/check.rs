@@ -11903,10 +11903,7 @@ impl<'a> Checker<'a> {
                     return None;
                 };
                 let (args, ret) = self.sig_args(name, &[sig], args, span);
-                Some(
-                    self.p
-                        .add(TExprKind::Static(name.into(), args), ret, span),
-                )
+                Some(self.p.add(TExprKind::Static(name.into(), args), ret, span))
             }
             "tick" => {
                 for a in args {
