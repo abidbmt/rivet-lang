@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 757 155 765 65 766 66 767 65 769 79 770 80 771 79 773 137 774 138 776 140 777 141 779 142 780 143 782 145 783 146 784 147 790 140 792 166 793 167 806 168 807 169 808 170 809 171 812 166 813 214 814 217 815 218 816 365 818 367 819 368 823 367 825 620 827 621 828 622 834 624 839 625 842 626 847 627 848 628 849 629 850 630 851 631 852 632 853 633 854 634 855 625 858 637 861 638 866 639 867 640 868 641 869 642 870 643 871 644 872 645 873 637 876 648 878 649 879 650 880 651 881 652 882 653 883 654 884 655 885 656 886 648 889 659 894 660 900 661 905 662 906 663 907 664 908 665 909 666 910 667 911 668 912 659 915 671 917 672 919 673 924 674 925 675 926 676 927 677 928 678 929 679 930 680 931 681 932 671 936 624 942 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 770 155 778 65 779 66 780 65 782 79 783 80 784 79 786 137 787 138 789 140 790 141 792 142 793 143 795 145 796 146 797 147 803 140 805 166 806 167 819 168 820 169 821 170 822 171 825 166 826 214 827 217 828 218 829 365 831 367 832 368 836 367 838 620 840 621 841 622 847 624 852 625 855 626 860 627 861 628 862 629 863 630 864 631 865 632 866 633 867 634 868 625 871 637 874 638 879 639 880 640 881 641 882 642 883 643 884 644 885 645 886 637 889 648 891 649 892 650 893 651 894 652 895 653 896 654 897 655 898 656 899 648 902 659 907 660 913 661 918 662 919 663 920 664 921 665 922 666 923 667 924 668 925 659 928 671 930 672 932 673 937 674 938 675 939 676 940 677 941 678 942 679 943 680 944 681 945 671 949 624 955 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

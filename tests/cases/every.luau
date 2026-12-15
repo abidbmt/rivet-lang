@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 465 2 466 4 470 6 471 7 472 8 474 10 475 11 479 15 480 16 481 17 482 18 486 22 487 23 488 24 489 25 490 26 491 27 492 28 493 29 496 0", {"every.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 432 7 433 8 434 9 437 12 438 13 439 14 441 16 442 17 443 18 444 19 449 24 450 26 454 28 455 29 456 30 458 32 459 33 465 37 466 38 467 39 468 40 474 44 475 45 476 46 477 47 478 48 479 49 480 50 481 51 484 0", {"rivet/prelude.rivet", 0, "every.rivet", 22}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -158,24 +171,11 @@ do
 	end
 end
 
-local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-	return function()
-		local start, n = os.clock(), 1
-
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -227,39 +227,6 @@ if rivet_logs == nil then
 			warn(fill(template, values))
 		end,
 	}
-end
-
-local rivet_owned = setmetatable({}, { __mode = "k" })
-
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
-
-	if bag == nil then
-		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
-
-		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
-
-			for _, connection in bag.connections do
-				connection:Disconnect()
-			end
-
-			for thread in bag.threads do
-				if not pcall(task.cancel, thread) then
-					task.defer(task.cancel, thread)
-				end
-			end
-		end)
-	end
-
-	if type(item) == "thread" then
-		bag.threads[item] = true
-	else
-		table.insert(bag.connections, item)
-	end
-
-	return item
 end
 
 local rivet_tied = 0
@@ -462,25 +429,46 @@ local function rivet_life(within: any?): any
 	return life
 end
 
+local function every(seconds: number, turn, life)
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
+	end
+
+	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+		local start: number = os.clock()
+		local n: number = 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			rivet_run(turn)
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end)), life))
+end
+
 local turns: number = 0
 local arena = Instance.new("Folder")
 arena.Name = "Arena"
 arena.Parent = workspace
 
-task.spawn(rivet_until(coroutine.create(rivet_every(0.25, rivet_thread("`every` at every.rivet:6", function()
+local _1 = rivet_thread("`every` at every.rivet:6", function()
 	turns += 1
 	rivet_logs:Output("turn {turns} at {os.clock()}", { turns = turns, ["os.clock()"] = os.clock() })
 
 	if turns == 2 then
 		error("the second turn stops")
 	end
-end, true))), arena))
+end, true)
+
+every(0.25, _1, rivet_life(arena))
 
 local function hold(life)
-	task.spawn(rivet_tie(coroutine.create(rivet_every(0.1, rivet_thread("`every` at every.rivet:16", function()
+	local _2 = rivet_thread("`every` at every.rivet:16", function()
 		rivet_logs:Output("a turn that waits, at {os.clock()}", { ["os.clock()"] = os.clock() })
 		task.wait(0.25)
-	end))), life))
+	end)
+
+	every(0.1, _2, life)
 end
 
 task.spawn(rivet_thread("`spawn` at every.rivet:22", function()

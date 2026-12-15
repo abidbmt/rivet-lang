@@ -9,7 +9,7 @@ end
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 514 6 515 7 517 9 518 10 519 11 523 15 526 18 527 19 528 20 529 24 530 25 532 27 533 28 536 31 537 32 540 35 542 37 543 38 546 41 548 44 549 45 552 48 554 50 555 51 557 53 558 54 561 57 564 60 565 61 566 62 567 63 568 64 569 66 571 68 572 69 575 72 576 73 577 74 578 75 579 76 580 77 581 80 583 82 584 83 585 84 586 85 590 89 591 90 594 93 595 94 596 0", {"lifetime-ties.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 527 6 528 7 530 9 531 10 532 11 536 15 539 18 540 19 541 20 542 24 543 25 545 27 546 28 549 31 550 32 553 35 555 37 556 38 559 41 561 44 562 45 565 48 567 50 568 51 570 53 571 54 574 57 577 60 578 61 579 62 580 63 581 64 582 66 584 68 585 69 588 72 589 73 590 74 591 75 592 76 593 77 594 80 596 82 597 83 598 84 599 85 603 89 604 90 607 93 608 94 609 0", {"lifetime-ties.rivet", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -51,13 +51,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -69,13 +70,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

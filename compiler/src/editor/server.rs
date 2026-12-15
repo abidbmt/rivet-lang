@@ -293,7 +293,21 @@ impl Server {
                     _ => self.docs.get(uri).cloned().unwrap_or_default(),
                 };
                 let name = uri.rsplit('/').next().unwrap_or("main.rivet").to_string();
-                Ok((SourceFile::new(name, text), vec![uri.clone()]))
+                let file = SourceFile::alone(name, text);
+                // The framework's prelude, when the file names it, as if beside it.
+                let dir = uri.rsplit_once('/').map_or("", |(d, _)| d);
+                let uris = file
+                    .parts
+                    .iter()
+                    .map(|p| {
+                        if crate::framework::owns(&p.name) {
+                            format!("{dir}/{}", p.name)
+                        } else {
+                            uri.clone()
+                        }
+                    })
+                    .collect();
+                Ok((file, uris))
             }
             UnitKey::Project(dir) => {
                 // Files are named by their path in the game's folder, which
