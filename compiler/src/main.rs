@@ -67,6 +67,10 @@ usage:
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
+  rivet doc [<project>] [<name>]    the game's structs, enums and functions with their doc
+                                    comments; with a name, that one whole: the game's, Roblox's
+                                    (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
+                                    Rivet's (`list.sort`)
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
   rivet tree <file.rivet>           print the syntax tree, without places
   rivet tokens <file.rivet>         print the tokens by their names in
@@ -133,6 +137,10 @@ fn command() -> ExitCode {
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["check", path] => return check(Path::new(path)),
+        ["doc"] => return doc(Path::new("."), None),
+        ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
+        ["doc", name] => return doc(Path::new("."), Some(name)),
+        ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
@@ -361,6 +369,40 @@ fn read(path: &Path) -> Result<SourceFile, String> {
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on
 /// either, for CI.
+/// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
+/// says. With no game in the folder, a name is looked up in Roblox's API
+/// and Rivet's own alone.
+fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
+    let file = if dir.join("main.rivet").is_file() {
+        match rivet::packages::install(dir, &mut log).and_then(|_| rivet::project::load(dir)) {
+            Ok(f) => f,
+            Err(e) => {
+                eprint!("{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else if name.is_some() {
+        SourceFile::new("main.rivet", String::new())
+    } else {
+        eprintln!("{}: no main.rivet here", dir.display());
+        return ExitCode::FAILURE;
+    };
+    let said = rivet::deep(|| {
+        let a = rivet::editor::analysis::analyze(file, None);
+        rivet::doc::doc(&a, name)
+    });
+    match said {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn check(path: &Path) -> ExitCode {
     let file = if path.is_dir() {
         rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))

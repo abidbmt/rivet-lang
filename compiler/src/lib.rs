@@ -13,6 +13,7 @@ pub mod check;
 pub mod cloud;
 pub mod dev;
 pub mod diag;
+pub mod doc;
 pub mod editor;
 pub mod effects;
 pub mod entities;

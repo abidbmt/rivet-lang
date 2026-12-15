@@ -701,7 +701,7 @@ fn hover_shows_what_a_name_is() {
     };
     assert_eq!(
         show("rules.rivet", "orb_damage", 0, 1),
-        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```"
+        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
     );
     assert_eq!(
         show("rules.rivet", "let full", 0, 5),
@@ -710,6 +710,11 @@ fn hover_shows_what_a_name_is() {
     assert_eq!(
         show("rules.rivet", "math.min", 0, 6),
         "```rivet\nmath.min(x: number, ...: any) -> number\n```"
+    );
+    // The comment at the end of its line.
+    assert_eq!(
+        show("rules.rivet", "FULL_REACH", 0, 1),
+        "```rivet\nlet FULL_REACH: int\n```\n\nan orb hits for full damage this far, then less"
     );
     assert!(
         show("rules.rivet", "Side {", 0, 1)

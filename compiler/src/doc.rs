@@ -1,0 +1,410 @@
+//! Doc comments, and `rivet doc`.
+//!
+//! A declaration's doc comment is the `--` lines right above it, with no
+//! blank line between, as Go has it: no mark of its own, so a comment
+//! written above a function for a reader is already its doc. Decorators
+//! between the comment and the declaration (`@limit(...)`, `@leaderboard`)
+//! are passed over. A declaration with none above may have one at the end
+//! of its own line, as a field or a `let` often does:
+//!
+//! ```text
+//! -- An orb's damage: full for the first stretch, then less.
+//! pub fn orb_damage(level: int, flown: number) -> int {
+//!
+//! laps: int = 0    -- laps run this round
+//! ```
+
+use crate::editor::analysis::{Analysis, Kind, Meaning, class_member};
+use crate::names::{Recv, Sym};
+
+/// The doc comment of the declaration whose name starts at byte `at` of
+/// `text`, one file's text: its lines with `-- ` taken off, a line of `--`
+/// alone a paragraph break.
+pub fn comment_at(text: &str, at: usize) -> Option<String> {
+    let at = at.min(text.len());
+    let line_start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let mut above: Vec<&str> = Vec::new();
+    let mut end = line_start;
+    while end > 0 {
+        let start = text[..end - 1].rfind('\n').map_or(0, |i| i + 1);
+        let line = text[start..end - 1].trim();
+        if let Some(words) = comment(line) {
+            above.push(words);
+        } else if !(line.starts_with('@') && above.is_empty()) {
+            break;
+        }
+        end = start;
+    }
+    if !above.is_empty() {
+        above.reverse();
+        return Some(paragraphs(&above));
+    }
+    // At the end of its own line, after the code.
+    let line_end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+    let line = &text[line_start..line_end];
+    trailing(line).map(|c| c.to_string())
+}
+
+/// A whole line that is a comment, without its `--`.
+fn comment(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("--")?;
+    Some(rest.strip_prefix(' ').unwrap_or(rest).trim_end())
+}
+
+/// The comment at the end of a line of code, outside any string.
+fn trailing(line: &str) -> Option<&str> {
+    let b = line.as_bytes();
+    let mut quote = false;
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'\\' if quote => i += 1,
+            b'"' => quote = !quote,
+            b'-' if !quote && b.get(i + 1) == Some(&b'-') => {
+                if line[..i].trim().is_empty() {
+                    return None;
+                }
+                let words = line[i + 2..].trim();
+                return (!words.is_empty()).then_some(words);
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Lines joined into paragraphs: a line's words run on into the next, and
+/// an empty line starts a new paragraph. A line that starts with a space
+/// more, or a `-` of a list, keeps its own line.
+fn paragraphs(lines: &[&str]) -> String {
+    let mut out = String::new();
+    let mut fresh = true;
+    for line in lines {
+        if line.is_empty() {
+            out.push_str("\n\n");
+            fresh = true;
+            continue;
+        }
+        let own_line = line.starts_with(' ') || line.starts_with("- ") || line.starts_with('|');
+        if !fresh {
+            out.push(if own_line { '\n' } else { ' ' });
+        }
+        out.push_str(line);
+        fresh = false;
+    }
+    out.trim().to_string()
+}
+
+/// The first sentence of a doc, for a list.
+pub fn summary(doc: &str) -> &str {
+    let first = doc.split("\n\n").next().unwrap_or("");
+    match first.find(". ") {
+        Some(i) => &first[..=i],
+        None => first,
+    }
+}
+
+/// `rivet doc`: with no name, the game's own declarations, file by file,
+/// each with the first sentence of its doc; with a name, that one whole, from
+/// the game, Roblox's API as Rivet types it, or Rivet's lists, maps and sets.
+pub fn doc(a: &Analysis, name: Option<&str>) -> Result<String, String> {
+    match name {
+        None => Ok(list(a)),
+        Some(name) => one(a, name).ok_or_else(|| {
+            format!("no `{name}` in the game, in Roblox's API or among Rivet's lists, maps and sets")
+        }),
+    }
+}
+
+/// What a game declares, in its own files: structs and enums with their
+/// methods, then functions, in the order the file has them.
+fn list(a: &Analysis) -> String {
+    let p = &a.program;
+    let mut by_file: Vec<(usize, u32, Sym)> = Vec::new();
+    for (i, s) in p.structs.iter().enumerate() {
+        if let Some(sp) = a.def_span(Sym::Struct(i as u32)) {
+            let _ = s;
+            by_file.push((a.part_of(sp.start), sp.start, Sym::Struct(i as u32)));
+        }
+    }
+    for i in 0..p.enums.len() {
+        if let Some(sp) = a.def_span(Sym::Enum(i as u32)) {
+            by_file.push((a.part_of(sp.start), sp.start, Sym::Enum(i as u32)));
+        }
+    }
+    for (i, f) in p.fns.iter().enumerate() {
+        if f.test.is_some() || f.name.contains('.') || f.span.start == f.span.end {
+            continue;
+        }
+        by_file.push((a.part_of(f.span.start), f.span.start, Sym::Fn(i as u32)));
+    }
+    by_file.sort_by_key(|&(part, at, _)| (part, at));
+    let mut out = String::new();
+    let mut last = usize::MAX;
+    for (part, _, sym) in by_file {
+        let file = &a.file.parts[part].name;
+        // Rivet's framework is documented on its own pages.
+        if file.starts_with("rivet/") || file.starts_with("packages/") {
+            continue;
+        }
+        if part != last {
+            if last != usize::MAX {
+                out.push('\n');
+            }
+            out.push_str(&format!("{file}\n"));
+            last = part;
+        }
+        let head = a.describe(&Meaning::Own(sym));
+        let head = head.lines().next().unwrap_or("").trim_end_matches(" {");
+        out.push_str(&format!("    {head}\n"));
+        if let Some(d) = a.doc(sym) {
+            out.push_str(&format!("        {}\n", summary(&d)));
+        }
+    }
+    if out.is_empty() {
+        out.push_str("the game declares no struct, enum or function\n");
+    }
+    out
+}
+
+/// One name, whole: the game's, then Roblox's, then Rivet's own.
+fn one(a: &Analysis, name: &str) -> Option<String> {
+    own(a, name).or_else(|| roblox(a, name)).or_else(|| builtin(name))
+}
+
+fn own(a: &Analysis, name: &str) -> Option<String> {
+    let p = &a.program;
+    let found = |sym: Sym| -> Option<String> {
+        let sp = a.def_span(sym)?;
+        let part = a.part_of(sp.start);
+        let (line, _) = a.file.line_col(sp.start);
+        let mut out = format!("{}:{line}\n{}\n", a.file.parts[part].name, a.describe(&Meaning::Own(sym)));
+        if let Some(d) = a.doc(sym) {
+            out.push('\n');
+            for l in d.lines() {
+                out.push_str(&format!("    {l}").trim_end().to_string());
+                out.push('\n');
+            }
+        }
+        Some(out)
+    };
+    if let Some(i) = p.fns.iter().position(|f| f.name == name && f.test.is_none()) {
+        let mut out = found(Sym::Fn(i as u32))?;
+        let _ = &mut out;
+        return Some(out);
+    }
+    if let Some(i) = p.structs.iter().position(|s| s.name == name) {
+        let mut out = found(Sym::Struct(i as u32))?;
+        let methods: Vec<String> = p
+            .fns
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.name.strip_prefix(name).is_some_and(|m| m.starts_with('.')))
+            .map(|(i, _)| {
+                let d = a.describe(&Meaning::Own(Sym::Fn(i as u32)));
+                let line = match a.doc(Sym::Fn(i as u32)) {
+                    Some(doc) => format!("    {d}\n        {}\n", summary(&doc)),
+                    None => format!("    {d}\n"),
+                };
+                line
+            })
+            .collect();
+        if !methods.is_empty() {
+            out.push_str("\nmethods\n");
+            out.push_str(&methods.concat());
+        }
+        return Some(out);
+    }
+    if let Some(i) = p.enums.iter().position(|e| e.name == name) {
+        return found(Sym::Enum(i as u32));
+    }
+    let (owner, member) = name.rsplit_once('.')?;
+    if let Some(s) = p.structs.iter().position(|s| s.name == owner) {
+        let f = p.structs[s].fields.iter().position(|(n, _, _)| n == member)?;
+        return found(Sym::Field(s as u32, f as u32));
+    }
+    let e = p.enums.iter().position(|e| e.name == owner)?;
+    let c = p.enums[e].cases.iter().position(|c| c.name == member)?;
+    found(Sym::Case(e as u32, c as u32))
+}
+
+fn roblox(a: &Analysis, name: &str) -> Option<String> {
+    let api = crate::roblox::api();
+    let (head, rest) = match name.split_once('.') {
+        Some((h, r)) => (h, Some(r)),
+        None => (name, None),
+    };
+    let listed = |title: String, mut items: Vec<(String, Kind, String)>| -> String {
+        items.sort_by(|x, y| x.0.cmp(&y.0));
+        items.dedup_by(|x, y| x.0 == y.0);
+        let mut out = format!("{title}\n");
+        for (_, _, d) in items {
+            for l in d.lines() {
+                out.push_str(&format!("    {l}\n"));
+            }
+        }
+        out
+    };
+    if head == "Enum" {
+        let Some(rest) = rest else {
+            return Some(format!("Enum: Roblox's enums, {} of them, such as Enum.Material\n", api.enums.len()));
+        };
+        let (e, item) = match rest.split_once('.') {
+            Some((e, i)) => (e, Some(i)),
+            None => (rest, None),
+        };
+        let ix = *api.enum_index.get(e)?;
+        let en = &api.enums[ix];
+        return match item {
+            Some(i) => en.items.iter().find(|(n, _)| n == i).map(|(n, v)| format!("Enum.{e}.{n}, {v}\n")),
+            None => Some(format!(
+                "Enum.{e}\n{}",
+                en.items.iter().map(|(n, _)| format!("    .{n}\n")).collect::<String>()
+            )),
+        };
+    }
+    if let Some(&c) = api.class_index.get(head) {
+        let class = &api.classes[c];
+        return match rest {
+            Some(m) => class_member(c, m).map(|(_, d)| format!("{d}\n")),
+            None => {
+                let mut title = format!("class {}", class.name);
+                if let Some(sup) = class.superclass {
+                    title.push_str(&format!(", a kind of {}", api.classes[sup].name));
+                }
+                if class.service {
+                    title.push_str(", a service");
+                } else if class.creatable {
+                    title.push_str(&format!(": {}(Name: ...) makes one", class.name));
+                }
+                // Its own members; those it inherits are named by class.
+                let own: Vec<(String, Kind, String)> = class
+                    .members
+                    .keys()
+                    .filter_map(|m| class_member(c, m).map(|(k, d)| (m.clone(), k, d)))
+                    .collect();
+                let mut out = listed(title, own);
+                let mut sup = class.superclass;
+                let mut more = Vec::new();
+                while let Some(s) = sup {
+                    more.push(api.classes[s].name.clone());
+                    sup = api.classes[s].superclass;
+                }
+                if !more.is_empty() {
+                    out.push_str(&format!("and what it has as a {}: `rivet doc {}`\n", more.join(", a "), more[0]));
+                }
+                Some(out)
+            }
+        };
+    }
+    let recv = if let Some(&l) = api.library_index.get(head) {
+        Recv::Library(l)
+    } else if let Some(&d) = api.datatype_index.get(head) {
+        Recv::DataType(d)
+    } else {
+        return None;
+    };
+    match rest {
+        Some(m) => {
+            if let Some((_, d)) = a.member_roblox(recv, m) {
+                return Some(format!("{d}\n"));
+            }
+            // A data type's own fields and methods are on its values.
+            let Recv::DataType(d) = recv else { return None };
+            let dt = &api.datatypes[d];
+            if let Some(t) = dt.fields.get(m) {
+                return Some(format!("{}.{m}: {}\n", dt.name, crate::editor::analysis::api_ty(t)));
+            }
+            let forms = dt.methods.get(m)?;
+            Some(
+                forms
+                    .iter()
+                    .map(|s| format!("{}:{m}{}\n", dt.name, crate::editor::analysis::sig_text(s)))
+                    .collect(),
+            )
+        }
+        None => {
+            let mut items = a.members_of(recv);
+            let title = match recv {
+                Recv::Library(l) => format!("library {}", api.libraries[l].name),
+                Recv::DataType(d) => {
+                    let dt = &api.datatypes[d];
+                    for (m, t) in &dt.fields {
+                        items.push((m.clone(), Kind::Property, format!("{}.{m}: {}", dt.name, crate::editor::analysis::api_ty(t))));
+                    }
+                    for (m, forms) in &dt.methods {
+                        for s in forms {
+                            items.push((m.clone(), Kind::Method, format!("{}:{m}{}", dt.name, crate::editor::analysis::sig_text(s))));
+                        }
+                    }
+                    format!("data type {}", dt.name)
+                }
+                _ => unreachable!(),
+            };
+            Some(listed(title, items))
+        }
+    }
+}
+
+/// Rivet's lists, maps and sets, whose methods Rivet gives.
+fn builtin(name: &str) -> Option<String> {
+    use crate::editor::analysis::{list_method, map_method, set_method};
+    let (kind, method): (&str, Option<&str>) = match name.split_once('.') {
+        Some((k, m)) => (k, Some(m)),
+        None => (name, None),
+    };
+    let (look, all): (fn(&str) -> Option<&'static str>, &[&str]) = match kind {
+        "list" => (list_method, &["len", "push", "clear", "retain", "sort", "remove", "join", "copy"]),
+        "map" => (map_method, &["len", "remove", "clear", "copy"]),
+        "set" => (set_method, &["add", "remove", "has", "len", "clear", "copy"]),
+        _ => return None,
+    };
+    match method {
+        Some(m) => look(m).map(|d| format!("{d}\n")),
+        None => Some(format!(
+            "{kind}\n{}",
+            all.iter().filter_map(|m| look(m)).map(|d| format!("    {d}\n")).collect::<String>()
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn doc(text: &str, name: &str) -> Option<String> {
+        comment_at(text, text.find(name).unwrap())
+    }
+
+    #[test]
+    fn the_lines_right_above() {
+        let text = "-- Not this.\n\n-- An orb's damage:\n-- full, then less.\npub fn orb() {}\n";
+        assert_eq!(doc(text, "orb()"), Some("An orb's damage: full, then less.".into()));
+    }
+
+    #[test]
+    fn past_decorators() {
+        let text = "-- Asks for a boost.\n@limit(per_second: 4)\nserver remote fn boost() {}\n";
+        assert_eq!(doc(text, "boost()"), Some("Asks for a boost.".into()));
+    }
+
+    #[test]
+    fn at_the_end_of_its_line() {
+        let text = "struct A {\n    laps: int = 0    -- laps run\n    name: string = \"a -- b\"\n}\n";
+        assert_eq!(doc(text, "laps"), Some("laps run".into()));
+        assert_eq!(doc(text, "name"), None);
+    }
+
+    #[test]
+    fn paragraphs_and_lists() {
+        let text = "-- One\n-- two.\n--\n-- - a\n-- - b\nfn f() {}\n";
+        assert_eq!(doc(text, "f()"), Some("One two.\n\n- a\n- b".into()));
+        assert_eq!(summary("One two. Three.\n\nMore"), "One two.");
+    }
+
+    #[test]
+    fn none() {
+        assert_eq!(doc("let x = 1\nfn f() {}\n", "f()"), None);
+    }
+}

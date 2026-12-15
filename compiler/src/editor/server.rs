@@ -512,7 +512,16 @@ impl Server {
                 "contents",
                 obj![
                     ("kind", "markdown"),
-                    ("value", format!("```rivet\n{}\n```", a.describe(&meaning))),
+                    ("value", {
+                        let code = format!("```rivet\n{}\n```", a.describe(&meaning));
+                        match &meaning {
+                            Meaning::Own(sym) => match a.doc(*sym) {
+                                Some(doc) => format!("{code}\n\n{doc}"),
+                                None => code,
+                            },
+                            Meaning::Roblox(..) => code,
+                        }
+                    }),
                 ]
             ),
             ("range", range_in(a, span)),
