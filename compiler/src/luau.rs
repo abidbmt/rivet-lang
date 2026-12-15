@@ -11,7 +11,7 @@
 //! line works out before it, and that the statements could change, is put in
 //! a local first, so everything still runs in the order written.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::linemap::LineMap;
@@ -607,6 +607,12 @@ fn write_with(
             reserved.insert(format!("rivet_add_{}", def.name));
         }
     }
+    for def in &program.structs {
+        if def.value {
+            reserved.insert(format!("rivet_make_{}", def.name));
+            reserved.insert(format!("rivet_pool_{}", def.name));
+        }
+    }
     let kept = program.kept();
     for (s, def) in program.structs.iter().enumerate() {
         if kept[s] && !def.saved {
@@ -669,6 +675,9 @@ fn write_with(
         "rivet_set",
         "rivet_set_of",
         "rivet_sub_list",
+        "rivet_id",
+        "rivet_ids",
+        "rivet_last_id",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -1018,6 +1027,22 @@ fn write_with(
             .any(|&e| matches!(program.expr(e).kind, TExprKind::Builtin(x, _) if x == b))
         {
             w.lines(text);
+        }
+    }
+    let made: BTreeSet<StructId> = used
+        .iter()
+        .filter_map(|&e| match program.expr(e).kind {
+            TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        })
+        .collect();
+    if !made.is_empty() {
+        let pools: Vec<String> = made.iter().map(|&s| value_pool(program, s)).collect();
+        if pools.iter().any(|p| p.contains("rivet_id(")) {
+            w.lines(crate::runtime::VALUE_ID);
+        }
+        for p in pools {
+            w.lines(&p);
         }
     }
     if used.iter().any(|&e| {
@@ -9323,6 +9348,33 @@ impl Writer<'_> {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
             }
+            TExprKind::NewStruct(s, fields) if self.p.structs[*s as usize].value => {
+                // A value struct is made by its pool, which gives the one
+                // table for its values: its fields go in the order declared,
+                // worked out in the order written.
+                let (s, fields) = (*s, fields.clone());
+                let parts = self.struct_parts(s, &fields);
+                let order: Vec<String> = self.p.structs[s as usize]
+                    .fields
+                    .iter()
+                    .map(|(n, _, _)| n.clone())
+                    .collect();
+                let written: Vec<&String> = parts.iter().map(|(n, _)| n).collect();
+                let in_order = written.iter().zip(&order).all(|(a, b)| *a == b);
+                let mut held = HashMap::new();
+                for (n, text) in parts {
+                    if in_order || is_plain_text(&text) {
+                        held.insert(n, text);
+                    } else {
+                        let t = self.temp();
+                        self.line(&format!("local {t} = {text}"));
+                        held.insert(n, t);
+                    }
+                }
+                let args: Vec<String> = order.iter().map(|n| held.remove(n).unwrap()).collect();
+                let name = &self.p.structs[s as usize].name;
+                Val::atom(format!("rivet_make_{name}({})", args.join(", ")))
+            }
             TExprKind::NewStruct(s, fields) => {
                 let (s, fields) = (*s, fields.clone());
                 let parts: Vec<String> = self
@@ -9702,6 +9754,86 @@ fn string(out: &mut String, s: &str) {
         }
     }
     out.push('"');
+}
+
+/// A value struct's pool and the function that makes one: each value is
+/// made once, kept while anything holds it, so two made with the same
+/// values are the same table, and `==`, a map's keys and a set's values go
+/// by value with no work of their own. The pool's key is the values packed
+/// into a string (`value_key`).
+fn value_pool(p: &Program, s: StructId) -> String {
+    let def = &p.structs[s as usize];
+    let name = &def.name;
+    let params: Vec<String> = (1..=def.fields.len()).map(|i| format!("v{i}")).collect();
+    let mut fmt = String::from("<");
+    let mut args = Vec::new();
+    for ((_, ty, _), v) in def.fields.iter().zip(&params) {
+        for (f, a) in value_key(p, *ty, v) {
+            fmt.push_str(&f);
+            args.push(a);
+        }
+    }
+    let fields: Vec<String> = def
+        .fields
+        .iter()
+        .zip(&params)
+        .map(|((n, _, _), v)| {
+            if is_luau_name(n) {
+                format!("{n} = {v}")
+            } else {
+                format!("[\"{n}\"] = {v}")
+            }
+        })
+        .collect();
+    let typed: Vec<String> = params.iter().map(|v| format!("{v}: any")).collect();
+    let key = if args.is_empty() {
+        "\"\"".to_string()
+    } else {
+        format!("string.pack(\"{fmt}\", {})", args.join(", "))
+    };
+    format!(
+        "local rivet_pool_{name} = setmetatable({{}}, {{__mode = \"v\"}})\n\
+         local function rivet_make_{name}({}): any\n\
+         \tlocal key = {key}\n\
+         \tlocal made = rivet_pool_{name}[key]\n\
+         \tif made == nil then\n\
+         \t\tmade = {{{}}}\n\
+         \t\trivet_pool_{name}[key] = made\n\
+         \tend\n\
+         \treturn made\n\
+         end",
+        typed.join(", "),
+        fields.join(", ")
+    )
+}
+
+/// The pieces of a value struct's key for a field holding `v` of type `ty`:
+/// each a `string.pack` format and the value it packs. A number is packed
+/// whole, `-0` as `0`; a string with its length; an Instance, an enum item
+/// or a value struct by its own number (`runtime::VALUE_ID`), as each is one
+/// thing; a `nil` by a byte before the value.
+fn value_key(p: &Program, ty: crate::types::TypeId, v: &str) -> Vec<(String, String)> {
+    let num = |a: String| ("d".to_string(), a);
+    match p.types.get(ty) {
+        Ty::Int | Ty::Number | Ty::Moment => vec![num(format!("{v} + 0"))],
+        Ty::String => vec![("s4".to_string(), v.to_string())],
+        Ty::Bool => vec![("B".to_string(), format!("if {v} then 1 else 0"))],
+        Ty::OwnEnum(..) => vec![num(v.to_string())],
+        Ty::Data(..) => vec![
+            num(format!("{v}.X + 0")),
+            num(format!("{v}.Y + 0")),
+            num(format!("{v}.Z + 0")),
+        ],
+        Ty::Optional(t) => {
+            let mut out = vec![("B".to_string(), format!("if {v} == nil then 0 else 1"))];
+            for (f, a) in value_key(p, *t, v) {
+                let none = if f == "s4" { "\"\"" } else { "0" };
+                out.push((f, format!("if {v} == nil then {none} else {a}")));
+            }
+            out
+        }
+        _ => vec![num(format!("rivet_id({v})"))],
+    }
 }
 
 /// Luau text that reads nothing that can change: a number, a string, a

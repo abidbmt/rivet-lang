@@ -178,6 +178,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`@was*",
             "* can't be copied: a saved struct*",
             "a saved struct's handler is *",
+            "saving a value struct is planned*",
         ],
     ),
     (
@@ -509,6 +510,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "read-only",
         &[
             "`list[a..b]` is a new list, so it can't be set",
+            "* is a value struct, so its fields are fixed once it is made",
+            "* can't be copied: a value struct*",
             "* cannot be changed",
             "this cannot be changed",
             "* is a `let`, which never changes",
@@ -611,6 +614,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "a value struct holds *",
             "* compares two moments, and these are *",
             "expected *, and this is *",
             "this is *, and the value is *",

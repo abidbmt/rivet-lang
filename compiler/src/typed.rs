@@ -235,6 +235,9 @@ pub struct StructDef {
     /// `Animation`s and `Sound`s, whose ids and settings are in
     /// `Program::assets`.
     pub asset: bool,
+    /// `value struct`: its fields are fixed once it is made, and each value
+    /// is made once, so `==`, a map's keys and a set's values go by value.
+    pub value: bool,
 }
 
 /// An `asset struct`'s fields, each an animation or a sound with its id and

@@ -117,7 +117,24 @@ impl Reader<'_> {
         }
         let mut words = Vec::new();
         while let Some(n) = self.name_at(self.at) {
-            if !MODIFIERS.contains(&n) {
+            // A word is a modifier only before a declaration, a block or
+            // another word: `value: int` is a field named `value`.
+            let declares = matches!(
+                self.tok(self.at + 1),
+                Some(
+                    Tok::Fn
+                        | Tok::Struct
+                        | Tok::Enum
+                        | Tok::Let
+                        | Tok::Var
+                        | Tok::Type
+                        | Tok::Trait
+                        | Tok::On
+                        | Tok::LBrace
+                        | Tok::Name(_)
+                )
+            );
+            if !MODIFIERS.contains(&n) || !declares {
                 break;
             }
             words.push(n.to_string());

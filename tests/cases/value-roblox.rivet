@@ -1,0 +1,31 @@
+value struct Mark {
+    part: Part
+    at: Vector3
+    look: Enum.Material = .Plastic
+}
+
+let marks: [Mark: int] = [:]
+
+fn mark(part: Part, at: Vector3) {
+    let here = Mark(part: part, at: at)
+    marks[here] = (marks[here] ?? 0) + 1
+}
+
+test("a mark is its part, its place and its look") {
+    let one = Part(Name: "One", Parent: workspace)
+    let two = Part(Name: "Two", Parent: workspace)
+    let first = Mark(part: one, at: Vector3(1, 2, 3))
+    expect(first == Mark(part: one, at: Vector3(1, 2, 3)))
+    expect(first != Mark(part: two, at: Vector3(1, 2, 3)))
+    expect(first != Mark(part: one, at: Vector3(1, 2, 4)))
+    expect(first != Mark(part: one, at: Vector3(1, 2, 3), look: .Neon))
+}
+
+test("marks count by value") {
+    let one = Part(Name: "One", Parent: workspace)
+    mark(one, Vector3(0, 1, 0))
+    mark(one, Vector3(0, 1, 0))
+    mark(one, Vector3(0, 2, 0))
+    expect(marks.len() == 2)
+    expect(marks[Mark(part: one, at: Vector3(0, 1, 0))] == 2)
+}
