@@ -1,7 +1,7 @@
 use rules.{Side, Weapon, HIT, TURRET_DAMAGE, other, gun, damage, blast, fly, fall, blocked, covers, weapon_name}
 use look.{side_color, shot_size, GOLD}
 use arena.{Beacon, Relay, Turret, sides}
-use combat.{hurt, hit_beacon, hit_relay, body_of, shielded, board_changed}
+use combat.{hurt, hit_beacon, hit_relay, body_of, shielded}
 
 -- Every shot in flight is the server's: it moves them, and decides what they hit. Each client draws
 -- them from what the server sends, once a frame, for all the shots that left or landed.
@@ -232,10 +232,6 @@ pub fn step_shots(dt: number) {
         shots_landed.all(landed)
         landed = []
     }
-}
-
-pub fn shots_flying() -> int {
-    shots.len()
 }
 
 pub fn clear_shots() {

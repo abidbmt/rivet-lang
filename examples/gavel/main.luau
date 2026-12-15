@@ -2073,7 +2073,7 @@ end
 	rivet_synced(3)
 end
 
-Collector.loaded:Connect(rivet_thread("`on` at auction.rivet:145", function(player, collector: {any})
+Collector.loaded:Connect(rivet_thread("`on` at auction.rivet:145", function()
 	refresh_board(nil)
 end, true))
 

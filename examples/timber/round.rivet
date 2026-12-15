@@ -95,7 +95,7 @@ on Net.chop.Pressed |player| {
 
 -- A log on the shoulder: held with both arms, walked under slowly, until it is put down, sold
 -- or its woodcutter is gone.
-fn lift(player: Player, cutter: Cutter, body: Character, log: Log) {
+fn lift(cutter: Cutter, body: Character, log: Log) {
     let root = body.HumanoidRootPart
     log.Anchored = false
     log.CanCollide = false
@@ -162,7 +162,7 @@ on Net.lift.Pressed |player| {
         put_down(player, cutter, body, log)
     } else if round.stage == .Chopping {
         let log = nearest_log(body.HumanoidRootPart.Position, REACH) ?? return
-        lift(player, cutter, body, log)
+        lift(cutter, body, log)
     }
 }
 

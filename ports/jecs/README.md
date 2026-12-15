@@ -1,6 +1,6 @@
 # Port: jecs's archetype table and query walk
 
-[jecs](https://github.com/Ukendio/jecs) at `6a5ef656fb` (MIT, [original/LICENSE](original/LICENSE)) is an entity component system for Roblox built on archetypes: entities with the same components share a table, a column per component. [original/jecs.luau](original/jecs.luau) is the whole library, unchanged. The port is the piece a game's step uses: entities, adding a component (the archetype graph's edges and moving a row), setting and getting, and a query over one or two components, with `without`.
+[jecs](https://github.com/Ukendio/jecs) at `6a5ef656fb` (MIT, [original/LICENSE](original/LICENSE)) is an entity component system for Roblox built on archetypes: entities with the same components share a table, a column per component. [original/jecs.luau](original/jecs.luau) is the whole library, unchanged. The port is the piece a game's step uses: entities, adding a component (the archetype graph's edges and moving a row), setting and getting, and a query over one or two components, with `without`. The drive reads through queries alone, so nothing calls the port's `get`, and `rivet check` says so ([warnings.out](warnings.out)).
 
 **Result, 2026-12-14.** [jecs.rivet](jecs.rivet), 253 lines of code, prints what jecs prints at every level. Interpreted, jecs is 1.1 times as fast; natively, 1.4 times.
 
