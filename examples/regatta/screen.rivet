@@ -1,4 +1,4 @@
-use rules.{Design, Fitting, Hull, TALLEST, cost, speed, wind_name, without_last}
+use rules.{Design, Fitting, Hull, TALLEST, cost, speed, wind_name}
 use look.{PANEL, LIGHT, GOLD, GREY, PICKED, flag_colors}
 use captain.{Captain}
 use rivet.note.{note}
@@ -74,8 +74,8 @@ client fn hull_chip(kind: Hull, column: int) -> TextButton {
     on button.Activated {
         hull = kind
 
-        while fittings.len() > kind.slots() {
-            fittings = without_last(fittings)
+        if fittings.len() > kind.slots() {
+            fittings = fittings[1..kind.slots()]
         }
     }
 
@@ -187,7 +187,7 @@ client {
             let undo = chip("Undo", 0, 208, GREY)
 
             on undo.Activated {
-                fittings = without_last(fittings)
+                fittings.pop()
             }
 
             let clear = chip("Clear", 1, 208, GREY)

@@ -74,17 +74,6 @@ local function client_part(expose_client)
 end
 
 local A = server()
--- What a script can't fire: a Part's touch.
-local touches = {}
-A.fakes_for = function(class, inst)
-	if class == "Part" then
-		-- Roblox fires no touch on a part with CanTouch off.
-		return { Touched = { Connect = function(_, f)
-			touches[inst] = function(hit) if inst.CanTouch then f(hit) end end
-		end } }
-	end
-	return nil
-end
 local K
 program(A.game, A.Instance, function(k) K = k end)
 
@@ -201,6 +190,13 @@ check("with an empty jar", a.jar == 0 and a.banked == 0)
 local stats = ava.root:FindFirstChild("leaderstats")
 check("the leaderboard shows fireflies", stats ~= nil and stats:FindFirstChild("Fireflies") ~= nil)
 
+-- Ava steps to a spot, and what she walks into hears her within a few frames.
+local OUT = Vector3.new(200, 0, 200)
+local function step_to(at)
+	root.CFrame = CFrame.new(at.X, 3, at.Z)
+	task.wait(0.1)
+end
+
 -- Ava walks to the firefly farthest from the gardener and catches it.
 table.sort(flies, function(x, y)
 	return (x.Position - gardener.Position).Magnitude > (y.Position - gardener.Position).Magnitude
@@ -209,11 +205,11 @@ local fly = flies[1]
 local start = gardener.Position
 task.wait(1)
 check("the gardener waits by the fountain while nobody carries light", gardener.Position == start)
-root.CFrame = CFrame.new(fly.Position.X, 3, fly.Position.Z)
-touches[fly](root)
-check("a firefly goes in the jar", a.jar == 1 and fly.Transparency == 1 and fly.CanTouch == false)
+step_to(fly.Position)
+check("a firefly goes in the jar", a.jar == 1 and fly.Transparency == 1)
 check("and the gardener sees it", A.last("tell", ava) == "The gardener has seen your light")
-touches[fly](root)
+step_to(OUT)
+step_to(fly.Position)
 check("it is gone until it comes back", a.jar == 1)
 local walked, last = 0, gardener.Position
 for _ = 1, 30 do
@@ -224,22 +220,24 @@ end
 print(`the gardener walked {math.round(walked)} studs in 3 s`)
 check("the gardener walks after the light, a cell of 8 studs in 0.55 s", walked >= 34 and walked <= 48)
 local stray = RealInstance.new("Part")
-touches[flies[2]](stray)
+stray.Anchored = true
+stray.CFrame = flies[2].CFrame
+stray.Parent = workspace
+task.wait(0.1)
 check("a part that is nobody's catches nothing", a.jar == 1 and flies[2].Transparency == 0)
 stray:Destroy()
 
 -- The fountain sets the jar free.
-root.CFrame = CFrame.new(fountain.Position.X, 3, fountain.Position.Z)
-touches[fountain](root)
+step_to(fountain.Position)
 check("the fountain sets the jar free", a.jar == 0 and a.banked == 1 and stats.Fireflies.Value == 1)
 check("and says so", A.last("tell", ava) == "1 fireflies set free at the fountain")
 a.banked = 14
 a.jar = 1
-touches[fountain](root)
+step_to(OUT)
+step_to(fountain.Position)
 check("15 set free make a Moth Friend", a.banked == 15 and A.last("tell", ava) == "You are now a Moth Friend")
 a.jar = 5
-root.CFrame = CFrame.new(flies[2].Position.X, 3, flies[2].Position.Z)
-touches[flies[2]](root)
+step_to(flies[2].Position)
 check("a full jar takes no more", a.jar == 5 and flies[2].Transparency == 0 and A.last("tell", ava) == "Your jar is full: bring it to the fountain")
 
 -- The gardener catches a carrier.

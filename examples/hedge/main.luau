@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1600 310 1607 0 1609 13 1610 14 1611 13 1613 17 1614 18 1615 17 1617 21 1618 22 1628 21 1630 26 1631 27 1632 26 1634 31 1635 32 1637 34 1638 35 1641 38 1642 39 1643 40 1644 41 1648 43 1649 44 1650 46 1653 47 1672 49 1675 50 1676 51 1679 54 1680 55 1682 56 1689 57 1692 58 1693 59 1695 61 1696 62 1698 64 1704 68 1705 69 1706 70 1712 74 1713 70 1715 78 1716 79 1718 81 1719 82 1720 83 1721 84 1723 86 1724 87 1725 88 1729 92 1730 93 1736 99 1737 93 1739 103 1740 104 1741 103 1743 107 1744 108 1750 107 1752 112 1753 113 1755 115 1756 116 1757 117 1763 118 1770 122 1771 118 1773 127 1774 128 1775 129 1781 131 1782 132 1788 134 1791 135 1792 137 1796 138 1799 139 1801 141 1806 146 1809 149 1810 146 1812 153 1813 154 1814 153 1816 157 1817 158 1818 157 1820 169 1821 170 1823 172 1824 173 1827 176 1828 177 1831 178 1833 180 1834 181 1835 182 1836 184 1840 185 1841 186 1842 188 1852 189 1855 190 1860 195 1861 190 1863 283 1864 284 1865 285 1866 286 1867 287 1868 288 1869 289 1870 290 1871 291 1873 310 1883 311 1896 317 1897 318 1903 320 1904 321 1905 322 1908 325 1911 327 1912 328 1915 331 1916 328 1918 334 1919 335 1925 337 1928 338 1931 341 1933 342 1936 343 1937 344 1939 346 1942 347 1946 351 1947 352 1951 359 1953 362 1954 363 1955 364 1956 366 1960 367 1962 368 1963 369 1964 370 1965 371 1966 372 1967 373 1968 367 1971 376 1973 377 1974 378 1975 379 1976 380 1977 376 1981 366 1983 384 1984 385 1985 386 1986 387 1988 389 1989 390 1994 395 1996 397 1997 398 2000 401 2001 398 2003 404 2004 405 2006 406 2007 407 2008 408 2009 409 2010 410 2011 411 2012 412 2013 405 2016 417 2017 418 2019 420 2021 421 2022 422 2023 423 2024 424 2025 425 2026 426 2027 427 2028 428 2029 420 2031 431 2032 432 2033 433 2034 434 2035 435 2036 436 2037 437 2038 438 2039 439 2040 440 2042 442 2043 443 2052 431 2054 446 2055 447 2059 452 2060 453 2061 454 2062 455 2063 456 2064 457 2065 458 2066 459 2067 460 2068 461 2070 463 2071 464 2080 453 2081 467 2083 469 2084 470 2085 471 2088 474 2089 475 2091 477 2092 478 2093 479 2098 522 2099 523 2100 524 2101 525 2107 527 2111 536 2112 537 2114 539 2118 540 2125 541 2128 542 2132 546 2134 539 2138 549 2139 539 2141 554 2142 555 2144 557 2145 558 2151 560 2152 561 2156 565 2161 566 2162 565 2164 569 2165 570 2171 571 2172 570 2174 585 2175 586 2176 587 2178 589 2179 590 2180 591 2182 592 2187 593 2188 594 2189 595 2190 596 2192 598 2193 599 2201 601 2207 602 2209 603 2210 604 2211 605 2212 606 2213 607 2214 608 2215 609 2216 602 2220 601 2223 589 2225 614 2226 615 2227 616 2229 623 2230 624 2231 625 2234 628 2235 629 2237 631 2238 632 2239 633 2240 634 2243 637 2249 643 2250 644 2263 645 2264 646 2269 650 2270 651 2271 652 2273 654 2274 655 2280 656 2286 657 2288 659 2289 660 2290 661 2294 665 2295 661 2297 668 2298 669 2299 670 2305 671 2311 673 2314 674 2315 675 2317 676 2322 742 2323 743 2324 0", {"rules.rivet", 0, "look.rivet", 282, "rivet/note.rivet", 291, "keeper.rivet", 305, "garden.rivet", 353, "rivet/hits.rivet", 511, "gardener.rivet", 572, "screen.rivet", 679, "main.rivet", 737}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 1624 282 1631 0 1633 8 1634 13 1635 8 1638 17 1642 22 1643 23 1644 22 1646 27 1647 28 1648 29 1649 30 1650 31 1652 33 1653 34 1654 36 1666 39 1669 40 1670 41 1673 44 1674 45 1676 46 1677 47 1678 48 1679 49 1681 51 1682 52 1684 54 1690 58 1691 59 1692 60 1696 64 1697 60 1699 68 1700 69 1702 71 1703 72 1704 73 1706 75 1707 76 1720 79 1721 80 1727 86 1728 80 1730 90 1731 91 1732 90 1734 94 1735 95 1741 94 1743 99 1744 100 1746 102 1747 103 1748 104 1754 105 1758 109 1759 105 1761 114 1762 115 1763 116 1769 118 1770 119 1776 121 1779 122 1780 124 1784 125 1787 126 1789 128 1794 133 1797 136 1798 133 1800 140 1801 141 1802 140 1804 144 1805 145 1806 144 1808 156 1809 157 1810 158 1811 159 1813 161 1814 162 1815 163 1817 165 1818 166 1820 168 1821 169 1822 170 1827 175 1828 170 1830 255 1831 256 1832 257 1833 258 1834 259 1835 260 1836 261 1837 262 1838 263 1840 282 1850 283 1863 289 1864 290 1870 292 1871 293 1872 294 1875 297 1878 299 1879 300 1882 303 1883 300 1885 306 1886 307 1892 309 1895 310 1898 313 1900 314 1903 315 1904 316 1906 318 1909 319 1913 323 1914 324 1918 331 1920 334 1921 335 1922 336 1923 338 1927 339 1929 340 1930 341 1931 342 1932 343 1933 344 1934 345 1935 339 1938 348 1940 349 1941 350 1942 351 1943 352 1944 348 1948 338 1950 356 1951 357 1952 358 1953 359 1954 360 1956 362 1957 363 1962 368 1964 370 1965 371 1968 374 1969 371 1971 377 1972 378 1974 379 1975 380 1976 381 1977 382 1978 383 1979 384 1980 385 1981 378 1984 390 1985 391 1987 393 1989 394 1990 395 1991 396 1992 397 1993 398 1994 399 1995 400 1996 401 1997 393 1999 404 2000 405 2001 406 2002 407 2003 408 2004 409 2005 410 2006 411 2007 412 2008 413 2010 415 2011 416 2020 404 2022 419 2023 420 2027 425 2028 426 2029 427 2030 428 2031 429 2032 430 2033 431 2034 432 2035 433 2036 434 2038 436 2039 437 2048 426 2049 440 2051 442 2052 443 2053 444 2056 447 2057 448 2059 450 2060 451 2061 452 2066 495 2067 496 2068 497 2069 498 2075 500 2079 509 2080 510 2082 512 2086 513 2093 514 2096 515 2100 519 2102 512 2106 522 2107 512 2109 527 2110 528 2112 530 2113 531 2119 533 2120 534 2124 538 2129 539 2130 538 2132 542 2133 543 2139 544 2140 543 2142 558 2143 559 2144 560 2146 562 2147 563 2148 564 2150 565 2155 566 2156 567 2157 568 2158 569 2160 571 2161 572 2169 574 2175 575 2177 576 2178 577 2179 578 2180 579 2181 580 2182 581 2183 582 2184 575 2188 574 2191 562 2193 587 2194 588 2195 589 2197 596 2198 597 2199 598 2202 601 2203 602 2205 604 2206 605 2207 606 2208 607 2211 610 2217 616 2218 617 2231 618 2232 619 2233 618 2235 623 2236 624 2237 625 2239 627 2240 628 2246 629 2252 630 2254 632 2255 633 2256 634 2260 638 2261 634 2263 641 2264 642 2265 643 2271 644 2277 646 2280 647 2281 648 2283 649 2288 715 2289 716 2290 0", {"rules.rivet", 0, "look.rivet", 254, "rivet/note.rivet", 263, "keeper.rivet", 277, "garden.rivet", 325, "rivet/hits.rivet", 484, "gardener.rivet", 545, "screen.rivet", 652, "main.rivet", 710}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -209,6 +209,30 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	if from ~= list then
 		table.move(from, 1, n, 1, list)
 	end
+end
+
+local rivet_pool_Cell = setmetatable({}, {__mode = "v"})
+
+local function rivet_make_Cell(v1: any, v2: any): any
+	local key = string.pack("<dd", v1 + 0, v2 + 0)
+	local made = rivet_pool_Cell[key]
+
+	if made == nil then
+		made = {x = v1, y = v2}
+		rivet_pool_Cell[key] = made
+	end
+
+	return made
+end
+
+local function rivet_set_of(list: { any }): { [any]: true }
+	local set = {}
+
+	for _, v in list do
+		set[v] = true
+	end
+
+	return set
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -1606,25 +1630,13 @@ end, {
 
 local hedge, fountain, firefly, player_of, distance, hunted, catch_near
 
-@native local function index(x: number, y: number)
-	return (y - 1) * 13 + x
+@native local function Cell_step(self: {any}, way: {any})
+	return rivet_make_Cell(self.x + way.x, self.y + way.y)
 end
 
-@native local function inside(x: number, y: number)
-	return x >= 1 and x <= 13 and y >= 1 and y <= 13
-end
-
-@native local function is_open(open: {any}, x: number, y: number)
-	local _1 = inside(x, y)
-
-	if _1 then
-		local _2 = index(x, y)
-		local _3 = open[_2]
-		if _3 == nil then rivet_past_end(open, _2) end
-		_1 = _3
-	end
-
-	return _1
+@native local function Cell_inside(self: {any})
+	local self_x: number = self.x
+	return self_x >= 1 and self_x <= 13 and self.y >= 1 and self.y <= 13
 end
 
 @native local function next(seed: number)
@@ -1632,43 +1644,25 @@ end
 end
 
 @native local function carve(seed: number)
-	local open: {any} = {}
-
-	for _ = 1, 169 do
-		table.insert(open, false)
-	end
-
 	local roll: number = seed % 2147483646 + 1
-	local stack: {any} = {{x = 7, y = 7}}
+	local stack: {any} = {rivet_make_Cell(7, 7)}
 	local depth: number = 1
-	local _4 = index(7, 7)
-	if open[_4] == nil then rivet_past_end(open, _4) end
-	open[_4] = true
+	local open: {any} = {[rivet_make_Cell(7, 7)] = true}
 
 	while depth > 0 do
 		local at: {any} = stack[depth] or rivet_past_end(stack, depth)
-		local _5 = {{x = 2, y = 0}, {x = -2, y = 0}, {x = 0, y = 2}, {x = 0, y = -2}}
+		local _1 = {rivet_make_Cell(2, 0), rivet_make_Cell(-2, 0), rivet_make_Cell(0, 2), rivet_make_Cell(0, -2)}
+		local _2 = {}
+		local _3 = 0
 
-		local function _6(way: {any})
-			local at_x: number = at.x
-			local way_x: number = way.x
-			local at_y: number = at.y
-			local way_y: number = way.y
-			return inside(at_x + way_x, at_y + way_y) and not is_open(open, at_x + way_x, at_y + way_y)
-		end
-
-		local _7 = _6
-		local _8 = {}
-		local _9 = 0
-
-		for _, _10 in _5 do
-			if _7(_10) then
-				_9 += 1
-				_8[_9] = _10
+		for _, way: {any} in _1 do
+			if Cell_inside(Cell_step(at, way)) and not (open[Cell_step(at, way)] ~= nil) then
+				_3 += 1
+				_2[_3] = way
 			end
 		end
 
-		local ways: {any} = _8
+		local ways: {any} = _2
 		local ways_len: number = #ways
 
 		if ways_len == 0 then
@@ -1677,35 +1671,25 @@ end
 		end
 
 		roll = next(roll)
-		local _11 = roll % ways_len + 1
-		local way: {any} = ways[_11] or rivet_past_end(ways, _11)
-		local at_x_: number = at.x
-		local way_x_: number = way.x
-		local at_y_: number = at.y
-		local way_y_: number = way.y
-		local _12 = index(at_x_ + way_x_ // 2, at_y_ + way_y_ // 2)
-		if open[_12] == nil then rivet_past_end(open, _12) end
-		open[_12] = true
-		local _13 = index(at_x_ + way_x_, at_y_ + way_y_)
-		if open[_13] == nil then rivet_past_end(open, _13) end
-		open[_13] = true
+		local _4 = roll % ways_len + 1
+		local way: {any} = ways[_4] or rivet_past_end(ways, _4)
+		local room: {any} = Cell_step(at, way)
+		open[rivet_make_Cell(at.x + way.x // 2, at.y + way.y // 2)] = true
+		open[room] = true
 		depth += 1
-		local room: {any} = {x = at_x_ + way_x_, y = at_y_ + way_y_}
 
 		if depth > #stack then
 			table.insert(stack, room)
 		else
-			local _14 = depth
-			if stack[_14] == nil then rivet_past_end(stack, _14) end
-			stack[_14] = room
+			local _5 = depth
+			if stack[_5] == nil then rivet_past_end(stack, _5) end
+			stack[_5] = room
 		end
 	end
 
 	for x = 6, 8 do
 		for y = 6, 8 do
-			local _15 = index(x, y)
-			if open[_15] == nil then rivet_past_end(open, _15) end
-			open[_15] = true
+			open[rivet_make_Cell(x, y)] = true
 		end
 	end
 
@@ -1717,17 +1701,24 @@ end
 
 	for y = 1, 13 do
 		for x = 1, 13 do
-			if x % 2 == 1 and y % 2 == 1 and is_open(open, x, y) and math.abs(x - 7) + math.abs(y - 7) > 4 then
-				local ways: number = 0
+			local cell: {any} = rivet_make_Cell(x, y)
 
-				for _, way: {any} in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
-					if is_open(open, x + way.x, y + way.y) then
-						ways += 1
+			if x % 2 == 1 and y % 2 == 1 and open[cell] ~= nil and math.abs(x - 7) + math.abs(y - 7) > 4 then
+				local _6 = {rivet_make_Cell(1, 0), rivet_make_Cell(-1, 0), rivet_make_Cell(0, 1), rivet_make_Cell(0, -1)}
+				local _7 = {}
+				local _8 = 0
+
+				for _, way: {any} in _6 do
+					if open[Cell_step(cell, way)] ~= nil then
+						_8 += 1
+						_7[_8] = way
 					end
 				end
 
-				if ways == 1 then
-					table.insert(ends, {x = x, y = y})
+				local ways: {any} = _7
+
+				if #ways == 1 then
+					table.insert(ends, cell)
 				end
 			end
 		end
@@ -1741,12 +1732,12 @@ end
 end
 
 local function cell_of(at: vector)
-	local _16 = math.round(at.X / 8) + 7
-	if _16 * 0 ~= 0 then rivet_whole("math.round") end
-	local _17 = _16
-	local _18 = math.round(at.Z / 8) + 7
-	if _18 * 0 ~= 0 then rivet_whole("math.round") end
-	return {x = _17, y = _18}
+	local _9 = math.round(at.X / 8) + 7
+	if _9 * 0 ~= 0 then rivet_whole("math.round") end
+	local _10 = _9
+	local _11 = math.round(at.Z / 8) + 7
+	if _11 * 0 ~= 0 then rivet_whole("math.round") end
+	return rivet_make_Cell(_10, _11)
 end
 
 @native local function grid_of(open: {any})
@@ -1760,10 +1751,7 @@ end
 				continue
 			end
 
-			local _19 = index(x, y)
-			local _20 = open[_19]
-			if _20 == nil then rivet_past_end(open, _19) end
-			node.walkable = _20
+			node.walkable = open[rivet_make_Cell(x, y)] ~= nil
 		end
 	end
 
@@ -1779,12 +1767,12 @@ end
 	end
 
 	for _, node: {any} in path do
-		local _21 = math.round(node.x)
-		if _21 * 0 ~= 0 then rivet_whole("math.round") end
-		local _22 = _21
-		local _23 = math.round(node.y)
-		if _23 * 0 ~= 0 then rivet_whole("math.round") end
-		local cell: {any} = {x = _22, y = _23}
+		local _12 = math.round(node.x)
+		if _12 * 0 ~= 0 then rivet_whole("math.round") end
+		local _13 = _12
+		local _14 = math.round(node.y)
+		if _14 * 0 ~= 0 then rivet_whole("math.round") end
+		local cell: {any} = rivet_make_Cell(_13, _14)
 		local cells_len: number = #cells
 
 		if cells_len > 0 then
@@ -1795,10 +1783,10 @@ end
 			if last_x ~= cell_x and last.y ~= cell.y then
 				local last_y: number = last.y
 
-				if is_open(open, cell_x, last_y) then
-					table.insert(cells, {x = cell_x, y = last_y})
+				if open[rivet_make_Cell(cell_x, last_y)] ~= nil then
+					table.insert(cells, rivet_make_Cell(cell_x, last_y))
 				else
-					table.insert(cells, {x = last_x, y = cell.y})
+					table.insert(cells, rivet_make_Cell(last_x, cell.y))
 				end
 			end
 		end
@@ -1818,41 +1806,20 @@ local function title(banked: number)
 end
 
 @native local function reached(open: {any})
-	local seen: {any} = {}
-
-	for _ = 1, 169 do
-		table.insert(seen, false)
-	end
-
-	local todo: {any} = {{x = 7, y = 7}}
-	local _24 = index(7, 7)
-	if seen[_24] == nil then rivet_past_end(seen, _24) end
-	seen[_24] = true
+	local todo: {any} = {rivet_make_Cell(7, 7)}
+	local seen: {any} = rivet_set_of(todo)
 	local at: number = 1
 
 	while at <= #todo do
 		local cell: {any} = todo[at] or rivet_past_end(todo, at)
 		at += 1
-		local cell_x_: number = cell.x
-		local cell_y: number = cell.y
 
-		for _, way: {any} in {{x = 1, y = 0}, {x = -1, y = 0}, {x = 0, y = 1}, {x = 0, y = -1}} do
-			local x: number = cell_x_ + way.x
-			local y: number = cell_y + way.y
-			local _25 = is_open(open, x, y)
+		for _, way: {any} in {rivet_make_Cell(1, 0), rivet_make_Cell(-1, 0), rivet_make_Cell(0, 1), rivet_make_Cell(0, -1)} do
+			local beside: {any} = Cell_step(cell, way)
 
-			if _25 then
-				local _26 = index(x, y)
-				local _27 = seen[_26]
-				if _27 == nil then rivet_past_end(seen, _26) end
-				_25 = not _27
-			end
-
-			if _25 then
-				local _28 = index(x, y)
-				if seen[_28] == nil then rivet_past_end(seen, _28) end
-				seen[_28] = true
-				table.insert(todo, {x = x, y = y})
+			if open[beside] ~= nil and not (seen[beside] ~= nil) then
+				seen[beside] = true
+				table.insert(todo, beside)
 			end
 		end
 	end
@@ -1874,22 +1841,22 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:5", function(rivet_play
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _29 = Instance.new("Folder")
-		_29.Name = "leaderstats"
-		_29.Parent = rivet_player
-		rivet_board = _29
+		local _15 = Instance.new("Folder")
+		_15.Name = "leaderstats"
+		_15.Parent = rivet_player
+		rivet_board = _15
 	end
 
 	do
-		local _30 = Instance.new("IntValue")
-		_30.Name = "Fireflies"
+		local _16 = Instance.new("IntValue")
+		_16.Name = "Fireflies"
 
-		local function _31()
-			_30.Value = rivet_it.banked
+		local function _17()
+			_16.Value = rivet_it.banked
 		end
 
-		rivet_follow(_30, _31, rivet_shows[3])
-		_30.Parent = rivet_board
+		rivet_follow(_16, _17, rivet_shows[3])
+		_16.Parent = rivet_board
 	end
 end, true))
 
@@ -1948,7 +1915,7 @@ Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:46", function(_, keeper
 	rivet_dirty(Keeper, keeper)
 end, true))
 
-local GATE: {any} = {x = 7, y = 16}
+local GATE: {any} = rivet_make_Cell(7, 16)
 
 @native local function build_garden(open: {any})
 	Lighting.ClockTime = 18.4
@@ -1958,23 +1925,23 @@ local GATE: {any} = {x = 7, y = 16}
 
 	do
 		do
-			local _32 = Instance.new("Part")
-			_32.Name = "Lawn"
-			_32.Size = Vector3.new(150, 1, 170)
-			_32.CFrame = CFrame.new(0, -0.5, 10)
-			_32.Color = LAWN
-			_32.Material = Enum.Material.Grass
-			_32.Anchored = true
-			_32.Parent = garden
+			local _18 = Instance.new("Part")
+			_18.Name = "Lawn"
+			_18.Size = Vector3.new(150, 1, 170)
+			_18.CFrame = CFrame.new(0, -0.5, 10)
+			_18.Color = LAWN
+			_18.Material = Enum.Material.Grass
+			_18.Anchored = true
+			_18.Parent = garden
 		end
 
 		do
-			local _33 = Instance.new("SpawnLocation")
-			_33.Size = Vector3.new(8, 1, 8)
-			_33.CFrame = CFrame.new(spot_of(GATE, 0.5))
-			_33.Anchored = true
-			_33.Neutral = true
-			_33.Parent = garden
+			local _19 = Instance.new("SpawnLocation")
+			_19.Size = Vector3.new(8, 1, 8)
+			_19.CFrame = CFrame.new(spot_of(GATE, 0.5))
+			_19.Anchored = true
+			_19.Neutral = true
+			_19.Parent = garden
 		end
 	end
 
@@ -1982,11 +1949,12 @@ local GATE: {any} = {x = 7, y = 16}
 
 	for y = 0, 14 do
 		for x = 0, 14 do
-			local ring: boolean = x == 0 or y == 0 or x == 14 or y == 14
-			local gate: boolean = x == 7 and y == 14
+			local cell: {any} = rivet_make_Cell(x, y)
+			local ring: boolean = not Cell_inside(cell)
+			local gate: boolean = cell == rivet_make_Cell(7, 14)
 
-			if ring and not gate or not ring and not is_open(open, x, y) then
-				hedge({x = x, y = y}, garden)
+			if ring and not gate or not ring and not (open[cell] ~= nil) then
+				hedge(cell, garden)
 			end
 		end
 	end
@@ -2002,30 +1970,30 @@ end
 
 @native function hedge(cell: {any}, garden)
 	do
-		local _34 = Instance.new("Part")
-		_34.Name = "Hedge"
-		_34.Size = Vector3.new(8, 9, 8)
-		_34.CFrame = CFrame.new(spot_of(cell, 4.5))
-		_34.Color = HEDGE
-		_34.Material = Enum.Material.LeafyGrass
-		_34.Anchored = true
-		_34.Parent = garden
+		local _20 = Instance.new("Part")
+		_20.Name = "Hedge"
+		_20.Size = Vector3.new(8, 9, 8)
+		_20.CFrame = CFrame.new(spot_of(cell, 4.5))
+		_20.Color = HEDGE
+		_20.Material = Enum.Material.LeafyGrass
+		_20.Anchored = true
+		_20.Parent = garden
 	end
 end
 
 function fountain(garden)
-	local at: vector = spot_of({x = 7, y = 7}, 0)
+	local at: vector = spot_of(rivet_make_Cell(7, 7), 0)
 
 	do
-		local _35 = Instance.new("Part")
-		_35.Name = "Basin"
-		_35.Shape = Enum.PartType.Cylinder
-		_35.Size = Vector3.new(1.6, 14, 14)
-		_35.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		_35.Color = STONE
-		_35.Material = Enum.Material.Marble
-		_35.Anchored = true
-		_35.Parent = garden
+		local _21 = Instance.new("Part")
+		_21.Name = "Basin"
+		_21.Shape = Enum.PartType.Cylinder
+		_21.Size = Vector3.new(1.6, 14, 14)
+		_21.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		_21.Color = STONE
+		_21.Material = Enum.Material.Marble
+		_21.Anchored = true
+		_21.Parent = garden
 	end
 
 	local water = Instance.new("Part")
@@ -2041,17 +2009,17 @@ function fountain(garden)
 
 	do
 		do
-			local _36 = Instance.new("PointLight")
-			_36.Color = WATER
-			_36.Range = 16
-			_36.Brightness = 1
-			_36.Parent = water
+			local _22 = Instance.new("PointLight")
+			_22.Color = WATER
+			_22.Range = 16
+			_22.Brightness = 1
+			_22.Parent = water
 		end
 	end
 
 	water.Parent = garden
 
-	rivet_entered(water):Connect(rivet_thread("`on` at garden.rivet:93", function(player)
+	rivet_entered(water):Connect(rivet_thread("`on` at garden.rivet:94", function(player)
 		bank(player)
 	end, true))
 end
@@ -2069,18 +2037,18 @@ end
 
 	do
 		do
-			local _37 = Instance.new("PointLight")
-			_37.Color = FIREFLY
-			_37.Range = 12
-			_37.Brightness = 2
-			_37.Parent = fly
+			local _23 = Instance.new("PointLight")
+			_23.Color = FIREFLY
+			_23.Range = 12
+			_23.Brightness = 2
+			_23.Parent = fly
 		end
 	end
 
 	fly.Parent = garden
 	local lit: boolean = true
 
-	rivet_entered(fly):Connect(rivet_thread("`on` at garden.rivet:116", function(player)
+	rivet_entered(fly):Connect(rivet_thread("`on` at garden.rivet:117", function(player)
 		if not lit or not catch_firefly(player) then
 			return
 		end
@@ -2088,7 +2056,7 @@ end
 		lit = false
 		fly.Transparency = 1
 
-		task.delay(15, rivet_thread("`after` at garden.rivet:124", function()
+		task.delay(15, rivet_thread("`after` at garden.rivet:125", function()
 			lit = true
 			fly.Transparency = 0
 		end, true))
@@ -2153,11 +2121,11 @@ end
 		end
 	end
 
-	local function _38(a, b)
+	local function _24(a, b)
 		return distance(a, at) < distance(b, at)
 	end
 
-	rivet_sort(near, _38)
+	rivet_sort(near, _24)
 	return near
 end
 
@@ -2173,17 +2141,17 @@ end
 
 local function start_gardener(open: {any}, garden)
 	local grid: {any} = grid_of(open)
-	local at: {any} = {x = 7, y = 8}
+	local at: {any} = rivet_make_Cell(7, 8)
 	local at_shows = rivet_set()
 	local body = Instance.new("Part")
 	body.Name = "Gardener"
 	body.Size = Vector3.new(3, 7, 3)
 
-	local function _39()
+	local function _25()
 		body.CFrame = CFrame.new(spot_of(at, 3.5))
 	end
 
-	rivet_follow(body, _39, at_shows)
+	rivet_follow(body, _25, at_shows)
 	body.Color = PANEL
 	body.Material = Enum.Material.Fabric
 	body.Anchored = true
@@ -2191,11 +2159,11 @@ local function start_gardener(open: {any}, garden)
 
 	do
 		do
-			local _40 = Instance.new("PointLight")
-			_40.Color = LANTERN
-			_40.Range = 20
-			_40.Brightness = 3
-			_40.Parent = body
+			local _26 = Instance.new("PointLight")
+			_26.Color = LANTERN
+			_26.Range = 20
+			_26.Brightness = 3
+			_26.Parent = body
 		end
 
 		local billboardgui = Instance.new("BillboardGui")
@@ -2205,15 +2173,15 @@ local function start_gardener(open: {any}, garden)
 
 		do
 			do
-				local _41 = Instance.new("TextLabel")
-				_41.Text = "The Gardener"
-				_41.Size = UDim2.new(1, 0, 1, 0)
-				_41.BackgroundTransparency = 1
-				_41.TextColor3 = LANTERN
-				_41.TextStrokeTransparency = 0.3
-				_41.TextScaled = true
-				_41.Font = Enum.Font.BuilderSansBold
-				_41.Parent = billboardgui
+				local _27 = Instance.new("TextLabel")
+				_27.Text = "The Gardener"
+				_27.Size = UDim2.new(1, 0, 1, 0)
+				_27.BackgroundTransparency = 1
+				_27.TextColor3 = LANTERN
+				_27.TextStrokeTransparency = 0.3
+				_27.TextScaled = true
+				_27.Font = Enum.Font.BuilderSansBold
+				_27.Parent = billboardgui
 			end
 		end
 
@@ -2224,7 +2192,7 @@ local function start_gardener(open: {any}, garden)
 
 	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at gardener.rivet:42", @native function()
 		while true do
-			local way: {any} = route(grid, open, at, hunted(open, body.Position) or {x = 7, y = 8})
+			local way: {any} = route(grid, open, at, hunted(open, body.Position) or rivet_make_Cell(7, 8))
 
 			if #way < 2 then
 				task.wait(0.55)
@@ -2261,9 +2229,7 @@ end
 	end
 
 	local cell: {any} = cell_of(root.Position)
-	local cell_x__: number = cell.x
-	local cell_y_: number = cell.y
-	return if inside(cell_x__, cell_y_) and is_open(open, cell_x__, cell_y_) then cell else nil
+	return if open[cell] ~= nil then cell else nil
 end
 
 @native function hunted(open: {any}, from: vector)
@@ -2325,9 +2291,6 @@ rivet_saved_start({Keeper})
 
 return {
 	["rules"] = {
-		index = index,
-		inside = inside,
-		is_open = is_open,
 		carve = carve,
 		dead_ends = dead_ends,
 		spot_of = spot_of,
@@ -2336,6 +2299,10 @@ return {
 		route = route,
 		room_in_jar = room_in_jar,
 		title = title,
+		Cell = {
+			step = Cell_step,
+			inside = Cell_inside,
+		},
 	},
 	["keeper"] = {
 		catch_firefly = catch_firefly,
