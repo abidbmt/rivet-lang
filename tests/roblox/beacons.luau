@@ -181,6 +181,7 @@ local function round()
 	return {
 		stage = r.stage,
 		ends = r.ends,
+		seconds = if r.ends then r.ends - workspace:GetServerTimeNow() else nil,
 		red_players = r.red_players,
 		blue_players = r.blue_players,
 		ready = r.ready,

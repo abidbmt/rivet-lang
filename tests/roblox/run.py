@@ -102,16 +102,24 @@ if "script.Parent.Packages" in luau:
     )
     env["RIVET_TASK_INPUT"] = os.path.join(game, "build", "rivet.rbxm")
     luau = luau.replace("script.Parent.Packages", "PACKAGES")
+
+
+def body(module):
+    """A module's lines up to the `return` it ends with: `return nil`, or the
+    table of what its files give Luau code, the one line that starts so."""
+    return module[: module.rindex("\nreturn ")]
+
+
 # The client's part, when a check runs it too, with its saved struct passed
 # to `expose_client`.
 marker = "-- ---- each player's client ----\n"
 client = ""
 if marker in luau:
-    client = luau[luau.index(marker) + len(marker):]
-    client = client[: client.index("\nreturn nil\n")]
+    client = body(luau[luau.index(marker) + len(marker):])
     client += f"\nexpose_client({saved})"
+    luau = luau[: luau.index(marker)]
 # The server's part, up to the line a ModuleScript ends with.
-luau = luau[: luau.index("\nreturn nil\n")]
+luau = body(luau)
 
 
 def wire(part, pack, unpack):

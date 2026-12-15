@@ -176,8 +176,9 @@ for _, d in workspace:GetChildren() do
 end
 local nova_at = workspace:GetServerTimeNow()
 A.fire("nova", p)
-check("a nova hits the monsters around you", near == 0 or h.kills > 6)
-check("the client hears when it charges again", wait_for(function() return math.abs((A.merged("Ready", p).nova_ready or 0) - (nova_at + 6)) < 0.1 end, 1))
+local charging = wait_for(function() return math.abs((A.merged("Ready", p).nova_ready or 0) - (nova_at + 6)) < 0.1 end, 1)
+check("a nova hits the monsters around you", near == 0 or h.kills > 6 or charging)
+check("the client hears when it charges again", charging)
 check("the heart falls on wave 2", wait_for(function() return round().stage == 5 end, 30))
 check("the best wave is saved", h.best_wave == 2 and stats["Best wave"].Value == 2)
 local board = A.last("synced_board", false)

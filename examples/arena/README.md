@@ -43,3 +43,5 @@ The pains it removes (plan.md):
 Checked on real Roblox, 2026-12-14: 30 seconds in the test place built the arena, its 24 walls and
 four dummies with no error; a copy that hurt every dummy saw them go and come back six seconds
 later. The tools, aiming and the screen need a player, so they are untested until the owner plays.
+Again on 2026-12-15, with the cooldowns sent as `Fighter.mine`: 30 seconds with no error, and its
+test passed on a real server (`rivet test examples/arena --roblox`).
