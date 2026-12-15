@@ -39,8 +39,10 @@ on rang |player, took| {
 pub server remote fn open_gift(player: Player) {
     let keeper = Keeper.of(player) ?? return
 
-    if Moment.now() < (keeper.gift ?? Moment.now()) {
-        return
+    if let next = keeper.gift {
+        if Moment.now() < next {
+            return
+        }
     }
 
     keeper.coins += GIFT_COINS

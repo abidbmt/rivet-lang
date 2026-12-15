@@ -3377,7 +3377,7 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            seconds make a moment, two moments the seconds between them, and a moment beside a plain number,
            `os.clock()`, another moment's `+`, or `*` is a compile error with help. It is sent, synced and saved as
            the number it is, so a gift saved by one server is due at the same time in the next. It is never shown
-           as its number (`"{ends}"` is an error that names `clock_to`). In tests it reads the test's own clock.
+           as its number (`"{ends}"` is an error that names `clock_to`). In tests it reads the test's own clock. Because it moves within a frame, `Moment.now() < (gift ?? Moment.now())` is true on Roblox and false off it: the first real-server run caught this in the game's gift, now read once into a `let`; language.md says so.
   undo:    medium: types.rs MOMENT; check.rs `moment_call` and the arithmetic and comparison rules; luau.rs `rivet_now`
 
 2026-12-15  A screen that reads the clock is worked out every frame, and set only when it changed
