@@ -27,11 +27,13 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `return a, b` | `(a, b)`, a tuple |
 | `x and y or z` | `if x { y } else { z }` |
 | `nil` | `nil`, but only where a type has `?` |
+| `part :: BasePart` | `part as? BasePart ?? return`: checked once, a `BasePart` after |
 | `tostring(x)` | `"{x}"`, which shows a list, map or struct too |
 | `tonumber(text)` | `int.parse(text)` or `number.parse(text)`, each an optional |
 | `table.insert(list, x)`, `table.concat(list, ", ")` | `list.push(x)`, `list.join(", ")`; the `table` call works, typed, and warns |
 | `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
+| `table.insert(conns, e:Connect(f))`, then each `c:Disconnect()` | `let conns = Lifetime()`, `on e until conns { ... }`, then `conns.end()` |
 | `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `grid[x .. "," .. y]`, a key joined from its parts | `grid[Tile(x: x, y: y)]`, a `value struct` key |
 | `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |

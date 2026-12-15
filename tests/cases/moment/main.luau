@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1220 40 1226 0 1312 44 1316 0 1318 3 1319 4 1320 5 1321 6 1324 7 1327 10 1330 12 1331 10 1333 21 1334 22 1335 23 1338 22 1340 27 1341 28 1342 27 1344 37 1346 38 1349 54 1350 56 1356 58 1357 59 1360 62 1362 63 1365 55 1381 66 1382 67 1386 0", {"rivet/time.rivet", 0, "main.rivet", 29}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1220 43 1226 0 1312 47 1316 0 1318 2 1319 3 1320 2 1322 12 1323 13 1324 14 1325 15 1328 16 1331 19 1334 16 1336 24 1337 25 1338 26 1341 25 1343 30 1344 31 1345 30 1347 40 1349 41 1352 57 1353 59 1359 61 1360 62 1363 65 1365 66 1368 58 1384 69 1385 70 1389 0", {"rivet/time.rivet", 0, "main.rivet", 32}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1315,19 +1315,22 @@ end, { "ready" })
 
 rivet_per_player_start()
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _1
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _2
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_2)
 end
 
 @native local function clock_to(ends: number, places: number)
