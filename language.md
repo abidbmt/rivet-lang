@@ -1753,10 +1753,10 @@ my-game/
 ```text
 $ rivet convert simple-game simple-game-rivet
 wrote coin_manager.rivet, 95 lines
-wrote game_logic.rivet, 81 lines
+wrote game_logic.rivet, 79 lines
 kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
 left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
-by hand game_logic.rivet:81: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+by hand game_logic.rivet:78: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 ```
 
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
