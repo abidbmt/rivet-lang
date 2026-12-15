@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One library's runs of research/bench/input.luau as one: each line once, in the order first printed,
+"""One library's runs of a bench (input.luau, camera.luau, synced.luau) as one: each line once, in the order first printed,
 and each time the median of its runs.
 
     python3 research/bench/input-merge.py off <runs file>
@@ -84,7 +84,8 @@ def main():
         return
     files = glob.glob(os.path.join(sys.argv[3], "on-*"))
     bar = 1.5 * min(t for f in files for t in map(loop, runs(f)) if t is not None)
-    counts = [tuple(map(len, split(runs(f), bar))) for f in files]
+    # A library whose every run failed has no loop, and no say in the speed.
+    counts = [c for c in (tuple(map(len, split(runs(f), bar))) for f in files) if sum(c) > 0]
     speed = "faster" if min(c[0] for c in counts) >= 3 else "slower" if min(c[1] for c in counts) >= 3 else "faster"
     faster, slower = split(all_runs, bar)
     kept = faster if speed == "faster" else slower
