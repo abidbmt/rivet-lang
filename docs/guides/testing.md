@@ -64,7 +64,28 @@ A test that reaches anything only Roblox has, such as `workspace`, a new Instanc
 
 `rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death or where a loose part falls, is listed as `skip`, with the line, and runs only on real Roblox.
 
-`rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`.
+`rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`. Its last line names the Roblox the servers ran, which is often a build ahead of Studio:
+
+```text
+12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
+```
+
+With `--verbose`, the place's switches follow, one a line: how the place sets each change Roblox is rolling out, as the server read it.
+
+### The Roblox that is coming
+
+Roblox rolls out a change of behaviour in three phases, through a switch on a service, such as `Workspace.UseFixedSimulation`: first a place may turn it on early (`Enabled`), then it is on unless a place turns it off, then always on. A place that leaves it at `Default` gets the change when Roblox moves the phase.
+
+`rivet test --roblox --next` runs the tests with every switch the test place leaves at `Default` turned on. The place goes to Roblox as a saved version, never published, so no live server runs it: of the place named `scratch` in `tools/roblox-test-place.json` (or `$RIVET_SCRATCH_PLACE_ID`), and without one of the test place itself, which is then saved back as it was. A test that fails there runs again with each switch on alone:
+
+```text
+FAIL  sounds are made the old way, on Roblox
+      it fails with SoundService.AudioApiByDefault turned on alone
+      main.rivet:16: expect(not new_audio_by_default())
+2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511587 with 5 switches turned on early
+```
+
+Saving a version needs the key's `universe-places:write`, and downloading the test place its `legacy-asset:manage`.
 
 ## Players
 

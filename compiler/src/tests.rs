@@ -733,6 +733,81 @@ pub fn report(outcomes: &[Outcome]) -> String {
     out
 }
 
+/// The Roblox a run on Roblox met: the server's build, as `version()` gives
+/// it, and each of the place's switches for a change Roblox rolls out, as
+/// `PlaceSettings:GetActiveRollouts()` names them and `GetRolloutState`
+/// gives each, its enum's name taken off: `("SignalBehavior", "Deferred")`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Server {
+    pub version: String,
+    pub switches: Vec<(String, String)>,
+}
+
+/// `report`, its last line naming the Roblox the tests on it ran on:
+/// `12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587`; with
+/// `turned_on`, the switches `--next` turned on, by count, and with
+/// `verbose`, each of the place's switches a line after it.
+pub fn report_on(
+    outcomes: &[Outcome],
+    server: Option<&Server>,
+    turned_on: Option<usize>,
+    verbose: bool,
+) -> String {
+    let mut out = report(outcomes);
+    let Some(server) = server else {
+        return out;
+    };
+    let ran = outcomes
+        .iter()
+        .filter(|o| o.on_roblox && !o.skipped)
+        .count();
+    out.pop();
+    out.push_str(&format!(", {ran} on Roblox {}", server.version));
+    if let Some(n) = turned_on {
+        out.push_str(&format!(
+            " with {n} switch{} turned on early",
+            if n == 1 { "" } else { "es" }
+        ));
+    }
+    out.push('\n');
+    if verbose {
+        out.push_str("the place's switches, as the server read them:\n");
+        for (name, value) in &server.switches {
+            out.push_str(&format!("  {name} = {value}\n"));
+        }
+    }
+    out
+}
+
+/// What the task prints first, on Roblox: the server's build, then each of
+/// the place's switches, each line marked so it is taken out of what the
+/// test printed. One line, since it goes on the module's first.
+const SERVER_HEAD: &str = "print(\"--rivet-roblox-- \" .. version()); pcall(function() local s = game:GetService(\"PlaceSettings\"); for _, n in s:GetActiveRollouts() do print(`--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`) end end); ";
+
+/// Takes the lines `SERVER_HEAD` printed out of what a task printed, and
+/// reads them.
+pub fn take_server(printed: &str) -> (String, Option<Server>) {
+    let mut rest = String::new();
+    let mut server: Option<Server> = None;
+    for line in printed.lines() {
+        if let Some(v) = line.strip_prefix("--rivet-roblox-- ") {
+            server.get_or_insert_with(Server::default).version = v.trim().to_string();
+        } else if let Some(s) = line.strip_prefix("--rivet-switch-- ") {
+            let (name, value) = s.split_once(' ').unwrap_or((s, ""));
+            let value = value.trim();
+            let value = value.rsplit('.').next().unwrap_or(value);
+            server
+                .get_or_insert_with(Server::default)
+                .switches
+                .push((name.to_string(), value.to_string()));
+        } else {
+            rest.push_str(line);
+            rest.push('\n');
+        }
+    }
+    (rest, server)
+}
+
 /// The test place's game and place: `$RIVET_UNIVERSE_ID` and
 /// `$RIVET_PLACE_ID`, or `tools/roblox-test-place.json` in the folder given
 /// or one above it.
@@ -765,6 +840,21 @@ pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
     )
 }
 
+/// The place `rivet test --roblox --next` saves its versions to, so the test
+/// place's history stays as it is: `$RIVET_SCRATCH_PLACE_ID`, or `scratch`
+/// in `tools/roblox-test-place.json` in the folder given or one above it.
+pub fn scratch_place(from: &Path) -> Option<u64> {
+    if let Ok(p) = std::env::var("RIVET_SCRATCH_PLACE_ID") {
+        return p.trim().parse().ok();
+    }
+    let start = from.canonicalize().unwrap_or_else(|_| from.to_path_buf());
+    start.ancestors().find_map(|dir| {
+        let text =
+            std::fs::read_to_string(dir.join("tools").join("roblox-test-place.json")).ok()?;
+        crate::cloud::number(crate::json::Json::parse(&text).ok()?.get("scratch"))
+    })
+}
+
 /// The longest a test on Roblox may run, in seconds; the task itself stops
 /// a little after.
 const ROBLOX_LIMIT: u32 = 240;
@@ -778,7 +868,21 @@ pub fn run_on_roblox(
     module: &crate::luau::Luau,
     names: &[String],
     place: (u64, u64),
-) -> Result<Vec<Outcome>, String> {
+) -> Result<(Vec<Outcome>, Option<Server>), String> {
+    let all: Vec<usize> = (0..names.len()).collect();
+    run_picked(module, names, &all, place, None)
+}
+
+/// Runs the tests numbered in `picks` on Roblox, as `run_on_roblox` runs
+/// them all, on the place's saved `version` when one is named, else its
+/// latest; gives their outcomes in that order, and the Roblox they met.
+pub fn run_picked(
+    module: &crate::luau::Luau,
+    names: &[String],
+    picks: &[usize],
+    place: (u64, u64),
+    version: Option<u64>,
+) -> Result<(Vec<Outcome>, Option<Server>), String> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let (universe, _) = place;
@@ -787,28 +891,33 @@ pub fn run_on_roblox(
         None => None,
     };
     let next = AtomicUsize::new(0);
-    let results: Mutex<Vec<Option<Result<Outcome, String>>>> =
-        Mutex::new((0..names.len()).map(|_| None).collect());
+    type Ran = Result<(Outcome, Option<Server>), String>;
+    let results: Mutex<Vec<Option<Ran>>> = Mutex::new((0..picks.len()).map(|_| None).collect());
     std::thread::scope(|scope| {
-        for _ in 0..names.len().min(5) {
+        for _ in 0..picks.len().min(5) {
             scope.spawn(|| {
                 loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= names.len() {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= picks.len() {
                         break;
                     }
-                    let outcome = run_task(module, i, &names[i], place, input.as_deref());
-                    results.lock().unwrap()[i] = Some(outcome);
+                    let i = picks[k];
+                    let ran = run_task(module, i, &names[i], place, version, input.as_deref());
+                    results.lock().unwrap()[k] = Some(ran);
                 }
             });
         }
     });
-    results
-        .into_inner()
-        .unwrap()
-        .into_iter()
-        .map(|r| r.unwrap())
-        .collect()
+    let mut outcomes = Vec::new();
+    let mut server = None;
+    for ran in results.into_inner().unwrap() {
+        let (outcome, met) = ran.unwrap()?;
+        outcomes.push(outcome);
+        if server.is_none() {
+            server = met;
+        }
+    }
+    Ok((outcomes, server))
 }
 
 /// The Luau a task runs for the `i`th test: the game's module as the body of
@@ -833,8 +942,9 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         ),
         None => ("", body.to_string()),
     };
+    let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
-        "{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
@@ -899,8 +1009,9 @@ fn run_task(
     i: usize,
     name: &str,
     (universe, place): (u64, u64),
+    version: Option<u64>,
     input: Option<&str>,
-) -> Result<Outcome, String> {
+) -> Result<(Outcome, Option<Server>), String> {
     use crate::cloud::{Body, call};
     use crate::json::Json;
     const SCOPE: &str = "universe.place.luau-execution-session:write";
@@ -917,7 +1028,10 @@ fn run_task(
     let body = Json::Obj(fields);
     let task = call(
         "POST",
-        &format!("/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks"),
+        &format!(
+            "/cloud/v2/universes/{universe}/places/{place}/{}luau-execution-session-tasks",
+            version.map_or(String::new(), |v| format!("versions/{v}/"))
+        ),
         &Body::Json(body.write()),
         SCOPE,
     )?;
@@ -976,6 +1090,7 @@ fn run_task(
             break;
         }
     }
+    let (printed, server) = take_server(&printed);
     let printed = module.map.translate(&printed, "TaskScript");
     let (before, result) = match printed.rsplit_once("--rivet--\n") {
         Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
@@ -1010,13 +1125,16 @@ fn run_task(
         detail.push_str("\nit printed:\n");
         detail.push_str(&before.join("\n"));
     }
-    Ok(Outcome {
-        name: name.to_string(),
-        passed,
-        detail,
-        on_roblox: true,
-        skipped: false,
-    })
+    Ok((
+        Outcome {
+            name: name.to_string(),
+            passed,
+            detail,
+            on_roblox: true,
+            skipped: false,
+        },
+        server,
+    ))
 }
 
 /// How one `bench` went under `rivet bench`: on Luau's interpreter and with
