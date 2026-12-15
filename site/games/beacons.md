@@ -5,7 +5,7 @@ A round-based team game: Red and Blue each guard a beacon behind two relays, and
 ## beside: A Robux purchase given exactly once
 rivet: fighter.rivet "@product("
 
-`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack()` to open Roblox's prompt.
+`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack.buy()` to open Roblox's prompt.
 
 ```luau
 local MarketplaceService = game:GetService("MarketplaceService")

@@ -413,27 +413,6 @@ clicks.listeners.push(|n| print(n))
 clicks.fire(2)
 ```
 
-`for` walks a struct that has `fn next(self) -> T?`: it calls `next` for each value, until `next` gives `nil`. Each `for` goes on from where the struct is, so a walk that ended gives no more.
-
-```rivet
-struct Countdown {
-    left: int
-
-    fn next(self) -> int? {
-        if self.left == 0 {
-            return nil
-        }
-
-        self.left -= 1
-        self.left + 1
-    }
-}
-
-for n in Countdown(left: 3) {
-    print(n)
-}
-```
-
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
 
 ```rivet
@@ -492,6 +471,27 @@ let wares = [Ware(name: "rope", cost: 4), Ware(name: "lamp", cost: 9)]
 print(cheapest(wares)?.name ?? "none")
 print(cheapest([Crate(wares: wares), Crate(wares: [])])?.label() ?? "")
 print(wares[1].label())
+```
+
+`for` walks a struct that is an `Iterator`, a trait of Rivet's own: it names `fn next(self) -> T?`, and `for` calls it for each value, until it gives `nil`. A struct that doesn't say so is never walked, whatever its methods are named. Each `for` goes on from where the struct is, so a walk that ended gives no more. `Iterator` can't bound a type parameter yet.
+
+```rivet
+struct Countdown: Iterator {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+
+        self.left -= 1
+        self.left + 1
+    }
+}
+
+for n in Countdown(left: 3) {
+    print(n)
+}
 ```
 
 ### Lists
@@ -1141,7 +1141,7 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name.
 
@@ -1160,7 +1160,7 @@ saved struct Garden {
     seeds: [Tool: int] = [.Sword: 1]
 }
 
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     print(garden.coins)
 }
 
@@ -1174,7 +1174,7 @@ on game.ServerRestartScheduled |at, source, attributes| {
 }
 ```
 
-`@product("250 seeds", robux: 25)` before a `server remote fn` makes it a developer product: the name players see in the purchase prompt, its price, and a `description:` if it has one, each written out, and no two products of a game named alike. `rivet products <game> <place>` makes each product in the place's game through Open Cloud, or changes the one there to match the code, and keeps its id in products.lock, where every build reads it; `rivet publish` does it first. A product already made by hand with the same name is taken up, not made again, and one the code no longer declares is taken off sale. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
+`@product("250 seeds", robux: 25)` before a `server remote fn` makes it a developer product: the name players see in the purchase prompt, its price, and a `description:` if it has one, each written out, and no two products of a game named alike. `rivet products <game> <place>` makes each product in the place's game through Open Cloud, or changes the one there to match the code, and keeps its id in products.lock, where every build reads it; `rivet publish` does it first. A product already made by hand with the same name is taken up, not made again, and one the code no longer declares is taken off sale. On a client, `seed_pack.buy()` opens Roblox's purchase prompt; a plain call is an error, since it runs nothing until the player pays. Once the player pays, the server runs it with their saved struct, exactly once for each purchase: the purchase is recorded in the save, and the save is written before Roblox hears it was given, so a purchase Roblox asks about again, on this server or another, is never given twice. Its lines can't wait.
 
 ```rivet
 @product("250 seeds", robux: 25)
@@ -1183,7 +1183,7 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 }
 
 client {
-    seed_pack()
+    seed_pack.buy()
 }
 ```
 
@@ -1570,7 +1570,7 @@ An `asset struct` names a game's animations, sounds and images once, each by its
 
 `Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
 
-A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct whose fields are named after moves (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`) gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
+A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct that says it is `Moves`, `asset struct Heavy: Moves`, holds a character's moves, each an `Animation` named as `Animate` names it (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`); any other field is an error. It gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
 
 ```rivet
 asset struct Axe {
@@ -1584,7 +1584,7 @@ asset struct Axe {
     slash: Sound
 }
 
-asset struct Heavy {
+asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
 
@@ -1998,7 +1998,7 @@ test("a round counts down to 0") {
 }
 ```
 
-A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.loaded` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
+A test that reaches Roblox runs on a Roblox server, each on a fresh one, and the whole program runs there first, as the game does. `rivet test` runs it off Roblox, on Rivet's stand-in server, in a moment: its clock jumps as a test's does, its events are deferred as Roblox's, and its random numbers start the same each run. The stand-in gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death, where a loose part is or a property read before the game sets it, is listed as `skip`, with the line. `rivet test --roblox` runs these tests on real servers of the test place too, through Open Cloud, and fails one where the two disagree. Only in a test, `await join("Ana")` plays a test player, who has a character standing `at:` a spot when given one; their saved structs load, and `on Players.PlayerAdded` and `.added` handlers run. A server remote is called with the player first, and goes through the checks and `@limit` a client's call does. `show_text.last(ana)` is the last value a client remote that sends one value sent that player, or `nil`. `await leave(ana)` waits until their saves are written; the same name joins again as the same player, so the save loads back. A test's saves are removed after it. A stop anywhere on the server fails the test, and so does a developer product in it. `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text; `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each reaches every action of an `input struct` bound to it, as Roblox would set it, and sends what that player's client would, through the checks a client's send does. What the server hears is the game's, its tests aside: a key bound to no action the server hears is a compile error, and so is a test that reads `Net.of(ana).swing` or hears `Net.swing.Released` where the game itself doesn't, since no client would send it.
 
 ```rivet
 test("a wave reaches every player, and coins stay after leaving") {

@@ -12,7 +12,7 @@ asset struct Axe {
     swish: Sound
 }
 
-asset struct Heavy {
+asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
 
@@ -23,12 +23,12 @@ asset struct Heavy {
     idle: Animation
 }
 
-asset struct Tired {
+asset struct Tired: Moves {
     @id(616158929)
     walk: Animation
 }
 
-type Moves = LocalScript {
+type Animate = LocalScript {
     walk: StringValue {
         WalkAnim: Animation
     }
@@ -47,7 +47,7 @@ fn rig(name: string) -> Model {
 }
 
 fn walk_of(body: Model) -> string {
-    let moves = body.FindFirstChild("Animate") as? Moves ?? return "none"
+    let moves = body.FindFirstChild("Animate") as? Animate ?? return "none"
     moves.walk.WalkAnim.AnimationId as? string ?? "none"
 }
 

@@ -201,7 +201,7 @@ client {
             }
 
             on pack.Activated {
-                coin_pack()
+                coin_pack.buy()
             }
         }
     }

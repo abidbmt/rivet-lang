@@ -1,4 +1,4 @@
-struct Count {
+struct Count: Iterator {
     at: int = 0
     to: int
 
@@ -12,7 +12,7 @@ struct Count {
     }
 }
 
-struct Pairs[T] {
+struct Pairs[T]: Iterator {
     items: [T]
     at: int = 0
 

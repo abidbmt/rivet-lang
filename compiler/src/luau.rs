@@ -1619,7 +1619,7 @@ fn write_with(
     }
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
-        // Progress.loaded` hears each of them.
+        // Progress.added` hears each of them.
         let kinds: Vec<String> = saved
             .iter()
             .map(|&s| w.saved_names[s as usize].clone())
