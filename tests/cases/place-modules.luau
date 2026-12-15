@@ -3,6 +3,8 @@
 --!optimize 2
 -- Written by Rivet from place-modules.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+require("@game/ServerScriptService/Rounds")
+require("@game/ReplicatedStorage/Logging")
 
 local function rivet_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
@@ -17,8 +19,6 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 end
 
 local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
-require("@game/ServerScriptService/Rounds")
-require("@game/ReplicatedStorage/Logging")
 local rivet_thread
 
 do

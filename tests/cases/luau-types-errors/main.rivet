@@ -1,0 +1,17 @@
+use "@game/ReplicatedStorage/Pets/Types" as types
+use "@game/ReplicatedStorage/Tame" as tame
+use "@game/ServerScriptService/Kennel" as kennel
+use "@game/ReplicatedStorage/Nothing" as nothing
+use "@game/ServerScriptService/Boot" as boot
+
+let rex = kennel.adopt("Rex")
+rex.Fed(Name: "bone", Bites: 2)
+rex.Feed(Name: "bone", Bites: "two")
+rex.Feed(types.Food(Name: "biscuit", Bite: 1))
+let mood: types.Mod = rex.GetMood()
+let hungry = rex.GetMood
+print(rex.Name())
+print(rex.Age)
+print(kennel.Gate)
+kennel.adopt(5)
+print(tame("Rex"))

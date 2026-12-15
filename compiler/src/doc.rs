@@ -452,17 +452,47 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
             }
         };
     }
-    let recv = if let Some(&l) = api.library_index.get(head) {
+    // A type of a Luau module's has the module's name in its own,
+    // `types.Pet`, and is looked up before the module.
+    let (head, rest) = match name.rsplit_once('.') {
+        _ if api.datatype_index.contains_key(name) => (name, None),
+        Some((h, r)) if h.contains('.') && api.datatype_index.contains_key(h) => (h, Some(r)),
+        _ => (head, rest),
+    };
+    let recv = if let Some(&d) = api.datatype_index.get(head).filter(|_| head.contains('.')) {
+        Recv::DataType(d)
+    } else if let Some(&l) = api.library_index.get(head) {
         Recv::Library(l)
     } else if let Some(&d) = api.datatype_index.get(head) {
         Recv::DataType(d)
     } else {
         return None;
     };
+    // Why a field of a Luau module's type is `any`: what Rivet can't hold.
+    let why_any = |dt: &crate::roblox::DataType, field: &str| -> String {
+        let (lib, ty) = dt.name.split_once('.').unwrap_or(("", &dt.name));
+        api.library_index
+            .get(lib)
+            .and_then(|&l| api.libraries[l].left_out.get(&format!("{ty}.{field}")))
+            .map(|why| format!(", {}", why.trim_start_matches("`any`: ")))
+            .unwrap_or_default()
+    };
     match rest {
         Some(m) => {
             // Every form of a library's function: `math.random()` and `(m, n)`.
             if let Recv::Library(l) = recv {
+                // A Luau module's `export type` that is not a table.
+                if let Some(t) = api.libraries[l].aliases.get(m) {
+                    let why = api.libraries[l]
+                        .left_out
+                        .get(m)
+                        .map(|why| format!(", {}", why.trim_start_matches("`any`: ")))
+                        .unwrap_or_default();
+                    return Some(format!(
+                        "type {head}.{m} = {}{why}\n",
+                        crate::editor::analysis::api_ty(t)
+                    ));
+                }
                 let forms: String = api.libraries[l]
                     .functions
                     .iter()
@@ -481,9 +511,10 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
             let dt = &api.datatypes[d];
             if let Some(t) = dt.fields.get(m) {
                 return Some(format!(
-                    "{}.{m}: {}\n",
+                    "{}.{m}: {}{}\n",
                     dt.name,
-                    crate::editor::analysis::api_ty(t)
+                    crate::editor::analysis::api_ty(t),
+                    why_any(dt, m)
                 ));
             }
             let forms = dt.methods.get(m)?;
@@ -504,7 +535,12 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                         items.push((
                             m.clone(),
                             Kind::Property,
-                            format!("{}.{m}: {}", dt.name, crate::editor::analysis::api_ty(t)),
+                            format!(
+                                "{}.{m}: {}{}",
+                                dt.name,
+                                crate::editor::analysis::api_ty(t),
+                                why_any(dt, m)
+                            ),
                         ));
                     }
                     for (m, forms) in &dt.methods {
@@ -516,7 +552,10 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                             ));
                         }
                     }
-                    format!("data type {}", dt.name)
+                    match &dt.luau {
+                        Some(luau) => format!("data type {}, {luau}", dt.name),
+                        None => format!("data type {}", dt.name),
+                    }
                 }
                 _ => unreachable!(),
             };

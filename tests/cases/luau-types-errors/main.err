@@ -1,0 +1,45 @@
+main.rivet:4:1: error[files]: `@game/ReplicatedStorage/Nothing` is not in the game's place/ folder
+  4 | use "@game/ReplicatedStorage/Nothing" as nothing
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: its Luau goes in place/ReplicatedStorage/Nothing.luau; or say what the game uses of it in a block: `use "@game/ReplicatedStorage/Nothing" as nothing { fn init() }`
+main.rivet:5:1: error[files]: `@game/ServerScriptService/Boot` is a Script, and only a ModuleScript is used
+  5 | use "@game/ServerScriptService/Boot" as boot
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: a Script runs by itself as the place starts; what the game calls of it goes in a ModuleScript, place/ServerScriptService/Boot.luau
+main.rivet:8:5: error[no-member]: types.Pet has no method `Fed`
+  8 | rex.Fed(Name: "bone", Bites: 2)
+    |     ^^^
+   help: did you mean `Feed`?
+main.rivet:9:31: error[wrong-type]: `Bites` of types.Food is number, and this is string
+  9 | rex.Feed(Name: "bone", Bites: "two")
+    |                               ^^^^^
+   help: types.Food is `export type Food` in place/ReplicatedStorage/Pets/Types.luau
+main.rivet:10:38: error[no-member]: `types.Food` takes no field `Bite`
+  10 | rex.Feed(types.Food(Name: "biscuit", Bite: 1))
+     |                                      ^^^^
+    help: did you mean `Bites`?
+main.rivet:11:11: error[files]: the module `types` has no type `Mod`
+  11 | let mood: types.Mod = rex.GetMood()
+     |           ^^^^^^^^^
+    help: did you mean `Mood`?
+main.rivet:12:18: error[no-member]: `GetMood` of types.Pet is a method: call it
+  12 | let hungry = rex.GetMood
+     |                  ^^^^^^^
+main.rivet:13:11: error[no-member]: `Name` of types.Pet is a field, not a method
+  13 | print(rex.Name())
+     |           ^^^^
+    help: types.Pet is `export type Pet` in place/ReplicatedStorage/Pets/Types.luau
+main.rivet:14:11: error[no-member]: types.Pet has no `Age`
+  14 | print(rex.Age)
+     |           ^^^
+    help: types.Pet is `export type Pet` in place/ReplicatedStorage/Pets/Types.luau
+main.rivet:15:14: error[files]: `kennel.Gate` is not read: an Instance whose class the module doesn't say
+  15 | print(kennel.Gate)
+     |              ^^^^
+    help: give it its type in the Luau: `function M.f(x: number): string`, or `M.x = value :: Part`
+main.rivet:16:14: error[wrong-type]: expected string, and this is int
+  16 | kennel.adopt(5)
+     |              ^
+main.rivet:17:12: error[wrong-type]: expected types.Pet, and this is string
+  17 | print(tame("Rex"))
+     |            ^^^^^

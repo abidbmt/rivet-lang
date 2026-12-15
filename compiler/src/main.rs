@@ -719,9 +719,13 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
         eprintln!("{}: no main.rivet here", dir.display());
         return ExitCode::FAILURE;
     };
+    // Its packages and the Luau modules it reads are part of the API it names.
+    let packages = file.api();
     let said = rivet::deep(|| {
-        let a = rivet::editor::analysis::analyze(file, None);
-        rivet::doc::doc(&a, name)
+        rivet::roblox::with(packages.as_deref(), || {
+            let a = rivet::editor::analysis::analyze(file, None);
+            rivet::doc::doc(&a, name)
+        })
     });
     match said {
         Ok(text) => {

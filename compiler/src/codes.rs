@@ -566,6 +566,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`pub` *",
             "*.rivet has no `*`",
             "the package `*` has no *",
+            "the module `*` has no *",
+            "`@game/*` is not in the game's place/ folder*",
+            "`@game/*` is a *, and only a ModuleScript is used",
+            "`*.*` is not read: *",
             "name this module another way*",
         ],
     ),
@@ -752,6 +756,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "`*` of * is *, and this is *",
             "`*` is given *, not *",
             "a value struct holds *",
             "`*` starts a missing entry at 0*",

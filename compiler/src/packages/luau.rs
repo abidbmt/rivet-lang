@@ -68,6 +68,9 @@ pub fn read_tree_at(root: &Item, start_at: &[String], alias: &str) -> Read {
         left_out: Vec::new(),
         converting: Vec::new(),
         scope: Vec::new(),
+        game: false,
+        names: HashMap::new(),
+        same: HashMap::new(),
     };
     let mut lib = Library {
         name: alias.to_string(),
@@ -103,6 +106,128 @@ pub fn read_tree_at(root: &Item, start_at: &[String], alias: &str) -> Read {
         )),
     }
     r.finish(lib)
+}
+
+/// Reads the Luau modules of a game's place that its Rivet uses, each by
+/// the game's name for it and its names from the place's top
+/// (`["ServerScriptService", "RoundHandler"]`), from `root`, the place's
+/// scripts (`tree::place_scripts`). One reader reads them all, so a type
+/// two of them name is one type, named by the module that declares it:
+/// `types.Round` when the game uses that module as `types`, and else by the
+/// module's own name. Each gives its functions and values, the function it
+/// is when it gives one back, and its exported types; a module not in the
+/// place, or not a ModuleScript, gives why. The first read holds every type.
+pub fn read_place(root: &Item, uses: &[(String, Vec<String>)]) -> Vec<Result<Read, String>> {
+    let mut r = Reader {
+        root,
+        alias: String::new(),
+        modules: Vec::new(),
+        paths: Vec::new(),
+        types: Vec::new(),
+        type_keys: HashMap::new(),
+        left_out: Vec::new(),
+        converting: Vec::new(),
+        scope: Vec::new(),
+        game: true,
+        names: HashMap::new(),
+        same: HashMap::new(),
+    };
+    // Every module named first, so its types take the game's name for it
+    // wherever they are met.
+    let mut found = Vec::new();
+    for (alias, steps) in uses {
+        let path = format!("@game/{}", steps.join("/"));
+        let mut item = Some(root);
+        for n in steps {
+            item = item.and_then(|i| i.child(n));
+        }
+        found.push(match item {
+            None => Err(format!("`{path}` is not in the game's place/ folder")),
+            Some(i) if i.kind != Kind::Module => Err(format!(
+                "`{path}` is a {}, and only a ModuleScript is used",
+                i.kind.class()
+            )),
+            Some(i) => {
+                let m = r.module(i, steps.clone());
+                r.names.entry(m).or_insert_with(|| alias.clone());
+                Ok(m)
+            }
+        });
+    }
+    let mut out = Vec::new();
+    for ((alias, steps), m) in uses.iter().zip(found) {
+        let m = match m {
+            Ok(m) => m,
+            Err(why) => {
+                out.push(Err(why));
+                continue;
+            }
+        };
+        r.alias = alias.clone();
+        let mut lib = Library {
+            name: alias.clone(),
+            package: true,
+            place: Some(format!("@game/{}", steps.join("/"))),
+            ..Library::default()
+        };
+        let export = r.modules[m].export.clone();
+        let mut v = r.value_of(m, &export, 0);
+        if let V::Module(t) = v {
+            let e = r.modules[t].export.clone();
+            v = r.value_of(t, &e, 0);
+        }
+        match v {
+            V::Table(fields) => {
+                for (name, v) in fields {
+                    r.entry_in(m, &mut lib, &name, v);
+                }
+            }
+            V::Fn { .. } => match r.sig_of(&v) {
+                Ok(sig) => lib.call = Some(sig),
+                Err(why) => r.left_out.push((alias.clone(), why)),
+            },
+            // A module of types alone, or one that gives back nothing Rivet reads.
+            _ => {}
+        }
+        // Its exported types, each by its name: a table is a type of its
+        // own, any other names the type it stands for.
+        for name in r.modules[m].exported.clone() {
+            let (params, ty) = r.modules[m].types[&name].clone();
+            let given = params.iter().map(|p| ApiType::Param(p.clone())).collect();
+            let ctx = format!("{alias}.{name}");
+            match r.alias_given(m, &name, &params, &ty, given, &ctx) {
+                Ok(ApiType::Named(full)) if full == ctx => {}
+                Ok(ApiType::Generic(..)) => {}
+                Ok(t) if params.is_empty() => {
+                    lib.aliases.insert(name, t);
+                }
+                Ok(_) => {}
+                Err(why) => r.left_out.push((ctx, why)),
+            }
+        }
+        lib.functions.sort_by(|a, b| a.0.cmp(&b.0));
+        out.push(Ok(Read {
+            library: lib,
+            types: Vec::new(),
+            left_out: Vec::new(),
+        }));
+    }
+    // What Rivet can't read, with the module whose name it starts with.
+    for (what, why) in std::mem::take(&mut r.left_out) {
+        for read in out.iter_mut().flatten() {
+            let prefix = format!("{}.", read.library.name);
+            if let Some(n) = what.strip_prefix(&prefix) {
+                read.library
+                    .left_out
+                    .entry(n.to_string())
+                    .or_insert(why.clone());
+            }
+        }
+    }
+    if let Some(Ok(first)) = out.iter_mut().find(|r| r.is_ok()) {
+        first.types = std::mem::take(&mut r.types);
+    }
+    out
 }
 
 // ---- Tokens ----------------------------------------------------------------
@@ -607,6 +732,14 @@ enum V {
     Module(usize),
     /// `require(...)` written in a module, by its path's steps.
     Require(usize, Vec<String>),
+    /// `require(x)` of an Instance a value names: `require(Shared.Types)`.
+    RequireOf(Box<V>),
+    /// An Instance of the place, by its names from the top: `game` is `[]`,
+    /// `game:GetService("ReplicatedStorage").API` is `["ReplicatedStorage", "API"]`.
+    Inst(Vec<String>),
+    /// `x :: T`, written in module `usize`: a value with the type the module
+    /// gives it.
+    Cast(usize, Box<V>, LT),
     /// `x.y` of a value not known yet.
     Field(Box<V>, String),
     /// A local of a module, by name.
@@ -622,6 +755,7 @@ impl V {
             V::Str => "a string",
             V::Bool => "a boolean",
             V::Table(_) => "a table",
+            V::Inst(_) => "an Instance whose class the module doesn't say",
             _ => "a value Rivet doesn't read",
         }
     }
@@ -635,6 +769,8 @@ struct Module {
     members: HashMap<String, Vec<(String, V)>>,
     /// Type aliases: name, its type parameters, and the type.
     types: HashMap<String, (Vec<String>, LT)>,
+    /// The aliases written `export type`, in order.
+    exported: Vec<String>,
     export: V,
 }
 
@@ -661,6 +797,16 @@ struct Reader<'a> {
     /// `ApiType::Param` inside a generic function or type, or the type given
     /// for it where a generic alias is used.
     scope: Vec<(String, ApiType)>,
+    /// The root is a game's place, not a package: `game` and its services
+    /// are the root's, and a type Rivet can't say is `any` rather than
+    /// leaving out what names it (`read_place`).
+    game: bool,
+    /// The game's name for each module it uses, which names its types.
+    names: HashMap<usize, String>,
+    /// A module with no `require`, by its source: a second file with the
+    /// same text is the same module, so their types are one, as two copies
+    /// of a types file are to Luau.
+    same: HashMap<String, usize>,
 }
 
 /// A module's statements, read at its top level only.
@@ -750,6 +896,9 @@ fn statements(src: &str) -> Module {
                 let params = p.generic_names();
                 p.eat("=");
                 let ty = p.ty();
+                if n == "export" && !m.exported.contains(&name) {
+                    m.exported.push(name.clone());
+                }
                 m.types.insert(name, (params, ty));
                 i = p.i;
             }
@@ -784,7 +933,8 @@ fn statements(src: &str) -> Module {
 /// an `if` statement follows the end of the statement before it.
 fn expr_if(t: &[T], k: usize) -> bool {
     match k.checked_sub(1).and_then(|p| t.get(p)) {
-        Some(T::Sym(s)) => !matches!(*s, ")" | "]" | "}" | ";"),
+        // A function's type ends `boolean?` or `Map<K, V>` before its first `if`.
+        Some(T::Sym(s)) => !matches!(*s, ")" | "]" | "}" | ";" | "?" | ">"),
         Some(T::Name(n)) => matches!(n.as_str(), "return" | "and" | "or" | "not" | "in"),
         _ => false,
     }
@@ -898,8 +1048,35 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
             let path = require_path(&t[i + 2..p.i - 1]);
             match path {
                 Some(path) => (V::Require(usize::MAX, path), p.i),
-                None => (V::Unknown("a `require` Rivet doesn't read".into()), p.i),
+                None => {
+                    // `require(Shared.Types)`: an Instance a value names.
+                    let (inner, next) = expr(t, i + 2);
+                    if next + 1 == p.i && !matches!(inner, V::Unknown(_)) {
+                        (V::RequireOf(Box::new(inner)), p.i)
+                    } else {
+                        (V::Unknown("a `require` Rivet doesn't read".into()), p.i)
+                    }
+                }
             }
+        }
+        // `game:GetService("ReplicatedStorage")`: the service, as `game.ReplicatedStorage`.
+        Some(T::Name(n))
+            if n == "game"
+                && matches!(t.get(i + 1), Some(T::Sym(":")))
+                && matches!(t.get(i + 2), Some(T::Name(f)) if f == "GetService")
+                && matches!(t.get(i + 3), Some(T::Sym("(")))
+                && matches!(t.get(i + 5), Some(T::Sym(")"))) =>
+        {
+            let Some(T::Str(service)) = t.get(i + 4) else {
+                return (V::Unknown("a service Rivet doesn't read".into()), i + 6);
+            };
+            (
+                V::Field(
+                    Box::new(V::Local(usize::MAX, "game".into())),
+                    service.clone(),
+                ),
+                i + 6,
+            )
         }
         // `table.freeze(x)` and `setmetatable(x, mt)` give `x` itself.
         Some(T::Name(n))
@@ -922,16 +1099,38 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
         Some(T::Sym("{")) => table_expr(t, i),
         _ => return (V::Unknown("a value Rivet doesn't read".into()), i),
     };
-    // `.field`, and `::` casts, which say nothing Rivet reads.
+    // `.field`, a child found by name, and `::` casts, which give the value
+    // the type written.
     loop {
         match (t.get(j), t.get(j + 1)) {
             (Some(T::Sym(".")), Some(T::Name(f))) => {
                 v = V::Field(Box::new(v), f.clone());
                 j += 2;
             }
+            // `x["Name"]`.
+            (Some(T::Sym("[")), Some(T::Str(f))) if matches!(t.get(j + 2), Some(T::Sym("]"))) => {
+                v = V::Field(Box::new(v), f.clone());
+                j += 3;
+            }
+            // `x:WaitForChild("Name")`, `x:FindFirstChild("Name")`.
+            (Some(T::Sym(":")), Some(T::Name(f)))
+                if (f == "WaitForChild" || f == "FindFirstChild")
+                    && matches!(t.get(j + 2), Some(T::Sym("(")))
+                    && matches!(t.get(j + 3), Some(T::Str(_))) =>
+            {
+                let Some(T::Str(child)) = t.get(j + 3) else {
+                    unreachable!()
+                };
+                let child = child.clone();
+                let mut p = P { t, i: j + 2 };
+                p.skip_group();
+                v = V::Field(Box::new(v), child);
+                j = p.i;
+            }
             (Some(T::Sym("::")), _) => {
                 let mut p = P { t, i: j + 1 };
-                p.ty();
+                let ty = p.ty();
+                v = V::Cast(usize::MAX, Box::new(v), ty);
                 j = p.i;
             }
             (Some(T::Sym("(" | ":" | "[" | "+" | "-" | "*" | "/" | ".." | "or" | "and")), _) => {
@@ -1003,6 +1202,7 @@ fn require_path(args: &[T]) -> Option<Vec<String>> {
             for (k, part) in s.split('/').enumerate() {
                 match part {
                     "@self" if k == 0 => out.push("@self".into()),
+                    "@game" if k == 0 => out.push("@game".into()),
                     "." if k == 0 => out.push(".".into()),
                     ".." => out.push("..".into()),
                     p if k == 0 && p.starts_with('@') => return None,
@@ -1053,6 +1253,10 @@ impl<'a> Reader<'a> {
         if let Some(i) = self.paths.iter().position(|(p, _)| *p == path) {
             return i;
         }
+        let alone = !item.source.contains("require");
+        if alone && let Some(&i) = self.same.get(&item.source) {
+            return i;
+        }
         let mut m = statements(&item.source);
         let i = self.modules.len();
         // Note each function's module.
@@ -1068,6 +1272,9 @@ impl<'a> Reader<'a> {
         fix(&mut m.export);
         self.modules.push(m);
         self.paths.push((path, item));
+        if alone {
+            self.same.insert(item.source.clone(), i);
+        }
         i
     }
 
@@ -1077,6 +1284,7 @@ impl<'a> Reader<'a> {
         let mut first = true;
         for s in steps {
             match s.as_str() {
+                "@game" if first && self.game => at.clear(),
                 "@self" | "script" if first => {}
                 // `./x` is beside the module: in its parent.
                 "." if first => {
@@ -1114,9 +1322,43 @@ impl<'a> Reader<'a> {
                 let from = if *m == usize::MAX { module } else { *m };
                 match self.required(from, steps, root) {
                     Some(t) => V::Module(t),
-                    None => V::Unknown("a `require` of something not in the package".into()),
+                    None => V::Unknown(format!(
+                        "a `require` of something not in the {}",
+                        if self.game { "place" } else { "package" }
+                    )),
                 }
             }
+            V::RequireOf(inner) => match self.value_of(module, inner, depth + 1) {
+                V::Inst(path) => {
+                    let mut item = root;
+                    for name in &path {
+                        match item.child(name) {
+                            Some(c) => item = c,
+                            None => {
+                                return V::Unknown(format!(
+                                    "a `require` of `{}`, which is not in the {}",
+                                    path.join("."),
+                                    if self.game { "place" } else { "package" }
+                                ));
+                            }
+                        }
+                    }
+                    if item.kind != Kind::Module {
+                        return V::Unknown(format!(
+                            "a `require` of `{}`, not a ModuleScript",
+                            path.join(".")
+                        ));
+                    }
+                    V::Module(self.module(item, path))
+                }
+                _ => V::Unknown("a `require` Rivet doesn't read".into()),
+            },
+            V::Inst(_) => v.clone(),
+            V::Cast(m, inner, ty) => match self.value_of(module, inner, depth + 1) {
+                // What the value is says more than the type it is given.
+                v @ (V::Fn { .. } | V::Num | V::Str | V::Bool | V::Module(_) | V::Inst(_)) => v,
+                v => V::Cast(*m, Box::new(v), ty.clone()),
+            },
             V::Module(m) => {
                 let export = self.modules[*m].export.clone();
                 self.value_of(*m, &export, depth + 1)
@@ -1141,11 +1383,27 @@ impl<'a> Reader<'a> {
                             (v, _) => v,
                         }
                     }
+                    // The place's own Instances.
+                    (None, None) if name == "script" => V::Inst(self.paths[m].0.clone()),
+                    (None, None) if self.game && name == "game" => V::Inst(Vec::new()),
+                    (None, None) if self.game && name == "workspace" => {
+                        V::Inst(vec!["Workspace".into()])
+                    }
                     (None, None) => V::Unknown(format!("`{name}`, which is not the module's own")),
                 }
             }
             V::Field(o, f) => {
                 let mut o = self.value_of(module, o, depth + 1);
+                if let V::Inst(mut path) = o {
+                    if f == "Parent" {
+                        return match path.pop() {
+                            Some(_) => V::Inst(path),
+                            None => V::Unknown("the parent of `game`".into()),
+                        };
+                    }
+                    path.push(f.clone());
+                    return V::Inst(path);
+                }
                 if let V::Module(t) = o {
                     let export = self.modules[t].export.clone();
                     o = self.value_of(t, &export, depth + 1);
@@ -1170,7 +1428,11 @@ impl<'a> Reader<'a> {
 
     /// One field of the package's table, into the library.
     fn entry(&mut self, lib: &mut Library, name: &str, v: V) {
-        let top = 0;
+        self.entry_in(0, lib, name, v);
+    }
+
+    /// One field of the table module `top` gives back, into the library.
+    fn entry_in(&mut self, top: usize, lib: &mut Library, name: &str, v: V) {
         let mut v = self.value_of(top, &v, 0);
         if let V::Module(t) = v {
             let export = self.modules[t].export.clone();
@@ -1191,6 +1453,31 @@ impl<'a> Reader<'a> {
             V::Bool => {
                 lib.consts.insert(name.to_string(), ApiType::Bool);
             }
+            // A value the module gives a type: `module.Hooks = {} :: {Hook}`.
+            V::Cast(m, _, ty) if self.game => match self.convert(m, &ty, &what) {
+                Ok(ApiType::Fn(params, ret)) => {
+                    let sig = Sig {
+                        params: params
+                            .into_iter()
+                            .enumerate()
+                            .map(|(k, ty)| Param {
+                                name: format!("value{}", k + 1),
+                                optional: matches!(ty, ApiType::Optional(_) | ApiType::Any),
+                                ty,
+                            })
+                            .collect(),
+                        rest: None,
+                        ret: *ret,
+                        yields: false,
+                        generics: Vec::new(),
+                    };
+                    lib.functions.push((name.to_string(), sig));
+                }
+                Ok(ty) => {
+                    lib.consts.insert(name.to_string(), ty);
+                }
+                Err(why) => self.left_out.push((what, why)),
+            },
             V::Table(_) => self.left_out.push((what, "a table of its own".into())),
             V::Unknown(why) => self.left_out.push((what, why)),
             other => self.left_out.push((what, other.what().to_string())),
@@ -1271,6 +1558,15 @@ impl<'a> Reader<'a> {
             [LT::Named(n, _)] if n.len() == 1 && n[0] == "nil" => Ok(ApiType::Unit),
             [LT::Named(n, _)] if n.len() == 1 && n[0] == "()" => Ok(ApiType::Unit),
             [t] => self.convert(module, t, "what it gives back"),
+            // A module of the place's several values are a tuple, as a
+            // Roblox method's are.
+            _ if self.game => {
+                let mut parts = Vec::new();
+                for t in ts {
+                    parts.push(self.convert(module, t, "what it gives back")?);
+                }
+                Ok(ApiType::Tuple(parts))
+            }
             _ => Err(format!(
                 "it gives back {} values, and a Rivet call takes one",
                 ts.len()
@@ -1278,8 +1574,20 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A type as Rivet says it, read in module `m`.
+    /// A type as Rivet says it, read in module `m`. In a game's place, a
+    /// type Rivet can't say is `any`, and named in `left_out`.
     fn convert(&mut self, m: usize, t: &LT, ctx: &str) -> Result<ApiType, String> {
+        match self.convert_strict(m, t, ctx) {
+            Err(why) if self.game => {
+                self.left_out
+                    .push((ctx.to_string(), format!("`any`: {why}")));
+                Ok(ApiType::Any)
+            }
+            r => r,
+        }
+    }
+
+    fn convert_strict(&mut self, m: usize, t: &LT, ctx: &str) -> Result<ApiType, String> {
         match t {
             LT::Lit(k) => Ok(match *k {
                 "boolean" => ApiType::Bool,
@@ -1304,8 +1612,17 @@ impl<'a> Reader<'a> {
                 types.dedup();
                 let one = if types.len() == 1 {
                     types.pop().unwrap()
+                } else if let Some(c) = common_class(&types) {
+                    // `BasePart | Model`: what both are, a PVInstance.
+                    ApiType::Named(c)
                 } else {
                     // A union Rivet can't say, as Roblox's own are.
+                    if self.game {
+                        self.left_out.push((
+                            ctx.to_string(),
+                            "`any`: a union of types Rivet holds apart".to_string(),
+                        ));
+                    }
                     ApiType::Any
                 };
                 Ok(match (nil, one) {
@@ -1314,9 +1631,12 @@ impl<'a> Reader<'a> {
                     (false, t) => t,
                 })
             }
-            LT::Inter(_) => Err(format!(
-                "{ctx}: an intersection of types, which Rivet can't say"
-            )),
+            LT::Inter(parts) => match self.class_and_tables(m, parts) {
+                Some(class) => Ok(ApiType::Named(class)),
+                None => Err(format!(
+                    "{ctx}: an intersection of types, which Rivet can't say"
+                )),
+            },
             // A type pack's values: one value, as Rivet's type parameter is.
             LT::Pack(inner) => match &**inner {
                 LT::Named(p, a)
@@ -1364,7 +1684,13 @@ impl<'a> Reader<'a> {
                 }
                 // A table type written in place: a type of its own, named
                 // for where it is.
-                let name = ctx
+                let prefix = format!("{}.", self.prefix(m));
+                let at = if self.game {
+                    ctx.strip_prefix(&prefix).unwrap_or(ctx)
+                } else {
+                    ctx
+                };
+                let name = at
                     .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
                     .filter(|s| !s.is_empty())
                     .map(|s| {
@@ -1493,12 +1819,22 @@ impl<'a> Reader<'a> {
         }
         // A type that names itself through something other than a table.
         if self.converting.contains(&key) {
+            // `type Victor = Participant | Role`, met again inside one of
+            // them: what it stands for, from the tables already made.
+            if let Some(t) = self.shallow(m, ty) {
+                return Ok(t);
+            }
             return Err(format!("{ctx}: `{name}`, a type that holds itself"));
         }
         match ty {
             LT::Table { fields, .. } if !fields.is_empty() => {
                 let full = self.table_type(key, name, params, fields)?;
                 Ok(named(full, given))
+            }
+            LT::Inter(parts) if self.class_and_tables(m, parts).is_some() => {
+                // `Instance & { Static: Instance }`: an Instance whose
+                // children the table names, which Rivet reads as the class.
+                Ok(ApiType::Named(self.class_and_tables(m, parts).unwrap()))
             }
             LT::Inter(parts) => {
                 // `A & { ... }`: every part's fields, when each is a table.
@@ -1524,6 +1860,66 @@ impl<'a> Reader<'a> {
                 r
             }
         }
+    }
+
+    /// A type made of tables already made, `nil` and classes, as Rivet says
+    /// it without converting anything again: `None` for anything else.
+    fn shallow(&self, m: usize, t: &LT) -> Option<ApiType> {
+        match t {
+            LT::Named(p, a) if p.len() == 1 && p[0] == "nil" && a.is_empty() => None,
+            LT::Named(p, a) if p.len() == 1 && a.is_empty() => {
+                if let Some(&i) = self.type_keys.get(&(m, p[0].clone())) {
+                    return Some(ApiType::Named(self.types[i].name.clone()));
+                }
+                crate::roblox::base()
+                    .class(&p[0])
+                    .map(|_| ApiType::Named(p[0].clone()))
+            }
+            LT::Opt(inner) => Some(match self.shallow(m, inner)? {
+                o @ (ApiType::Optional(_) | ApiType::Any) => o,
+                t => ApiType::Optional(Box::new(t)),
+            }),
+            LT::Union(parts) => {
+                let nil = |p: &LT| matches!(p, LT::Named(n, _) if n.len() == 1 && n[0] == "nil");
+                let mut types = Vec::new();
+                for p in parts.iter().filter(|p| !nil(p)) {
+                    types.push(self.shallow(m, p)?);
+                }
+                types.dedup();
+                let one = if types.len() == 1 {
+                    types.pop().unwrap()
+                } else {
+                    common_class(&types)
+                        .map(ApiType::Named)
+                        .unwrap_or(ApiType::Any)
+                };
+                Some(match (parts.iter().any(nil), one) {
+                    (true, t @ (ApiType::Optional(_) | ApiType::Any)) => t,
+                    (true, t) => ApiType::Optional(Box::new(t)),
+                    (false, t) => t,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// `Instance & { ... }`: the one class among tables.
+    fn class_and_tables(&self, m: usize, parts: &[LT]) -> Option<String> {
+        let base = crate::roblox::base();
+        let mut class = None;
+        for p in parts {
+            match p {
+                LT::Named(n, a) if n.len() == 1 && a.is_empty() && base.class(&n[0]).is_some() => {
+                    if class.replace(n[0].clone()).is_some() {
+                        return None;
+                    }
+                }
+                _ => {
+                    self.resolved_table(m, p)?;
+                }
+            }
+        }
+        class
     }
 
     /// The fields of a table type, through aliases.
@@ -1570,17 +1966,36 @@ impl<'a> Reader<'a> {
         fields: &[(String, LT)],
     ) -> Result<String, String> {
         let m = key.0;
-        let mut full = format!("{}.{name}", self.alias);
+        let prefix = self.prefix(m);
+        let mut full = format!("{prefix}.{name}");
         let mut n = 2;
         while self.types.iter().any(|t| t.name == full) {
-            full = format!("{}.{name}{n}", self.alias);
+            full = format!("{prefix}.{name}{n}");
             n += 1;
         }
         let i = self.types.len();
+        let luau = self.game.then(|| {
+            let file = self.paths[m]
+                .1
+                .file
+                .as_ref()
+                .map(|f| f.to_string_lossy().replace('\\', "/"))
+                .and_then(|f| f.rfind("/place/").map(|at| f[at + 1..].to_string()))
+                .unwrap_or_else(|| format!("place/{}.luau", self.paths[m].0.join("/")));
+            let module = &self.modules[m];
+            if module.exported.iter().any(|e| e == name) {
+                format!("`export type {name}` in {file}")
+            } else if module.types.contains_key(name) {
+                format!("`type {name}` in {file}")
+            } else {
+                format!("a table type in {file}")
+            }
+        });
         self.types.push(DataType {
             name: full.clone(),
             package: true,
             params: params.to_vec(),
+            luau,
             ..DataType::default()
         });
         self.type_keys.insert(key, i);
@@ -1592,9 +2007,11 @@ impl<'a> Reader<'a> {
                     generic: false,
                     rest: None,
                     ret,
-                } if params
-                    .first()
-                    .is_some_and(|(n, _)| n.as_deref() == Some("self")) =>
+                } if params.first().is_some_and(|(n, t)| {
+                    n.as_deref() == Some("self")
+                        // `GetHealth: (Prop) -> number`: Luau's way to say a method.
+                        || matches!(t, LT::Named(p, _) if p.len() == 1 && p[0] == name)
+                }) =>
                 {
                     let mut sig = Sig {
                         params: Vec::new(),
@@ -1645,6 +2062,16 @@ impl<'a> Reader<'a> {
         Ok(full)
     }
 
+    /// What names module `m`'s types: the game's name for the module, a
+    /// package's own name, or else the module's.
+    fn prefix(&self, m: usize) -> String {
+        match self.names.get(&m) {
+            Some(n) => n.clone(),
+            None if self.game => self.paths[m].0.last().cloned().unwrap_or_default(),
+            None => self.alias.clone(),
+        }
+    }
+
     fn finish(self, mut library: Library) -> Read {
         library.functions.sort_by(|a, b| a.0.cmp(&b.0));
         let mut left_out = self.left_out;
@@ -1658,6 +2085,27 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The nearest class every one of `types` is, when each is a class.
+fn common_class(types: &[ApiType]) -> Option<String> {
+    let base = crate::roblox::base();
+    let chain = |t: &ApiType| -> Option<Vec<usize>> {
+        let ApiType::Named(n) = t else { return None };
+        let mut at = base.class(n)?;
+        let mut out = vec![at];
+        while let Some(up) = base.classes[at].superclass {
+            out.push(up);
+            at = up;
+        }
+        Some(out)
+    };
+    let mut common = chain(types.first()?)?;
+    for t in &types[1..] {
+        let other = chain(t)?;
+        common.retain(|c| other.contains(c));
+    }
+    common.first().map(|&c| base.classes[c].name.clone())
+}
+
 fn set_module(v: &mut V, m: usize) {
     match v {
         V::Fn { module, .. } if *module == usize::MAX => *module = m,
@@ -1669,6 +2117,13 @@ fn set_module(v: &mut V, m: usize) {
         }
         V::Field(o, _) => set_module(o, m),
         V::Require(module, _) if *module == usize::MAX => *module = m,
+        V::RequireOf(inner) => set_module(inner, m),
+        V::Cast(module, inner, _) => {
+            if *module == usize::MAX {
+                *module = m;
+            }
+            set_module(inner, m);
+        }
         _ => {}
     }
 }

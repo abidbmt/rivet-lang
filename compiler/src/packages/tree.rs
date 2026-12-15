@@ -312,6 +312,51 @@ pub fn place(dir: &Path) -> Result<Option<Item>, String> {
     }
 }
 
+/// The scripts of a game's `place/` folder alone, for reading the types of
+/// the Luau modules its Rivet uses: a folder each folder, a script each
+/// script, by Rojo's rules (`init.luau` is its folder's script), and
+/// nothing else, so a large map costs nothing. `None` when there is no
+/// such folder.
+pub fn place_scripts(dir: &Path) -> Option<Item> {
+    fn walk(at: &Path, name: &str) -> Item {
+        let mut item = Item::folder(name, Vec::new());
+        let Ok(read_dir) = std::fs::read_dir(at) else {
+            return item;
+        };
+        let mut entries: Vec<PathBuf> = read_dir.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        entries.sort();
+        for p in entries {
+            let file = p.file_name().unwrap().to_string_lossy().into_owned();
+            if file.starts_with('.') {
+                continue;
+            }
+            if p.is_dir() {
+                item.children.push(walk(&p, &file));
+                continue;
+            }
+            let Some((kind, stem)) = script_file(&file) else {
+                continue;
+            };
+            let Ok(source) = read(&p) else {
+                continue;
+            };
+            if stem == "init" {
+                item.kind = kind;
+                item.source = source;
+                item.file = Some(p.clone());
+            } else {
+                let mut script = Item::module(stem, source);
+                script.kind = kind;
+                script.file = Some(p.clone());
+                item.children.push(script);
+            }
+        }
+        item
+    }
+    let at = dir.join("place");
+    at.is_dir().then(|| walk(&at, "game"))
+}
+
 /// One node of a Rojo project's tree; with `lenient`, a `$path` that isn't
 /// there is named in `left`.
 fn node(

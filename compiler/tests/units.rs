@@ -149,6 +149,8 @@ fn language_md_code_compiles() {
     both.luau.extend(kits.luau.iter().cloned());
     both.key.push_str(&kits.key);
     file.packages = Some(std::sync::Arc::new(both));
+    // `use "@game/ReplicatedStorage/Pets"` reads the Luau of tests/cases/luau-types.
+    file.dir = Some(root.join("tests/cases/luau-types"));
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }
