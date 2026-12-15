@@ -285,6 +285,106 @@ fn client_attr(a: &tree::Attr) -> bool {
 /// plugin may.
 const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
 
+/// Whether a function's name is an operator, `fn +(self, other: Money)`.
+pub(crate) fn is_operator(name: &str) -> bool {
+    matches!(name, "+" | "-" | "*" | "/" | "//" | "%" | "^")
+}
+
+/// Luau's globals that Rivet writes another way: each name, what the error
+/// says, and its help.
+const LUAU_HABITS: &[(&str, &str, &str)] = &[
+    (
+        "tostring",
+        "`tostring(x)` is `\"{x}\"` in Rivet",
+        "a string's `{ }` shows any value as `print` does: a list, a map or a struct too",
+    ),
+    (
+        "tonumber",
+        "`tonumber(text)` is `int.parse(text)` or `number.parse(text)` in Rivet",
+        "each gives `nil` when the text holds no number of its kind",
+    ),
+    (
+        "typeof",
+        "`typeof(x) == \"...\"` is `x is T` in Rivet: `found is BasePart`",
+        "`found as? BasePart` gives it as one, or `nil`",
+    ),
+    (
+        "pairs",
+        "`for` walks a list, a map or a set as it is in Rivet: `for (key, value) in map`",
+        "`for item in list` walks a list, and `for i in 1..list.len()` counts its places",
+    ),
+    (
+        "ipairs",
+        "`for` walks a list as it is in Rivet: `for item in list`",
+        "`for i in 1..list.len()` counts its places",
+    ),
+    (
+        "next",
+        "`next` walks a table by hand, as `for` does in Rivet: `for (key, value) in map`",
+        "`map.len() == 0` tells an empty map",
+    ),
+    (
+        "select",
+        "`select` reads Luau's `...`, which is a list in Rivet: `fn f(values: int...)`",
+        "`values.len()` counts them, and `values[2]` reads one",
+    ),
+    (
+        "unpack",
+        "`unpack(list)` is `list...` in Rivet: `f(list...)`",
+        "a list's values go to a function that takes any number of them",
+    ),
+    (
+        "pcall",
+        "`pcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "it gives a `Result`; the game's own functions give back a `Result` with their errors",
+    ),
+    (
+        "xpcall",
+        "`xpcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "it gives a `Result`; the game's own functions give back a `Result` with their errors",
+    ),
+    (
+        "setmetatable",
+        "Rivet has no metatables: a struct holds its own functions",
+        "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
+    ),
+    (
+        "getmetatable",
+        "Rivet has no metatables: a struct holds its own functions",
+        "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
+    ),
+    (
+        "rawget",
+        "Rivet has no metatables, so `t[k]` is already raw",
+        "",
+    ),
+    (
+        "rawset",
+        "Rivet has no metatables, so `t[k] = v` is already raw",
+        "",
+    ),
+    (
+        "rawequal",
+        "Rivet has no metatables, so `==` is already raw",
+        "",
+    ),
+    (
+        "rawlen",
+        "Rivet has no metatables, so `t.len()` is already raw",
+        "",
+    ),
+    (
+        "wait",
+        "`wait(n)` is `await task.wait(n)` in Rivet",
+        "`after(n) { ... }` runs a block `n` seconds later, without waiting",
+    ),
+    (
+        "delay",
+        "`delay(n, f)` is `after(n) { ... }` in Rivet",
+        "the block runs once, `n` seconds later",
+    ),
+];
+
 /// The fewest bytes a value of this type packs into (luau/wire.rs): what a
 /// remote sends at least, whatever its values hold.
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
@@ -1142,6 +1242,9 @@ impl<'a> Checker<'a> {
                     seen.push(&n.text);
                 }
                 tree::LuauItem::Fn(f) => {
+                    if !self.not_operator(&f.name) {
+                        continue;
+                    }
                     if seen.contains(&f.name.text.as_str()) {
                         self.error(
                             f.name.span,
@@ -1946,6 +2049,11 @@ impl<'a> Checker<'a> {
                     self.parts[m].name
                 )
             });
+        } else if let Some((_, says, help)) = LUAU_HABITS.iter().find(|(n, ..)| *n == name) {
+            d = Diagnostic::new(span, *says);
+            if !help.is_empty() {
+                d = d.help(*help);
+            }
         } else if let Some(near) = near {
             let a_type = match self.top.get(&near) {
                 Some(Binding::Struct(_) | Binding::Enum(_)) => true,
@@ -2897,6 +3005,10 @@ impl<'a> Checker<'a> {
             {
                 let event = is_event(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
+                if !self.not_operator(&f.name) {
+                    self.turned_away.push(f.name.span);
+                    continue;
+                }
                 if self.top.contains_key(&f.name.text) {
                     self.error(
                         f.name.span,
@@ -4405,11 +4517,18 @@ impl<'a> Checker<'a> {
         }
         // With no `self`, it is called on the struct's name: `Coin.gold(5)`.
         let has_self = f.params.first().is_some_and(|p| p.is_self);
-        if self
-            .owner_methods(owner)
-            .iter()
-            .any(|(n, _)| *n == f.name.text)
-        {
+        if f.name.text == "<" {
+            self.planned(f.name.span, "comparing a struct or enum with `<`");
+            return;
+        }
+        let op = is_operator(&f.name.text);
+        if op && !self.operator_signature(&sname, f, has_self) {
+            return;
+        }
+        // `fn -(self)` and `fn -(self, other: T)` are two: `-a` and `a - b`.
+        if self.owner_methods(owner).iter().any(|(n, g)| {
+            *n == f.name.text && (!op || self.p.fns[*g as usize].params.len() == f.params.len())
+        }) {
             let msg = format!("`{}` is already a method of `{sname}`", f.name.text);
             self.error(f.name.span, msg);
             return;
@@ -6825,6 +6944,9 @@ impl<'a> Checker<'a> {
     /// `fn name(...) { }` inside a block: a function value in a local, which
     /// the code after it and its own body can call, as Luau's `local function`.
     fn inner_fn(&mut self, f: &tree::FnDecl, body: &tree::Block, span: Span, out: &mut Block) {
+        if !self.not_operator(&f.name) {
+            return;
+        }
         if !f.generics.is_empty() {
             self.planned(f.name.span, "a generic function inside a block");
             return;
@@ -8627,13 +8749,23 @@ impl<'a> Checker<'a> {
             ExprKind::Prefix(PrefixOp::Neg, a) => {
                 let a = self.expr(*a, hint);
                 let ty = self.p.expr(a).ty;
+                if let Some(f) = self.op_method(ty, "-", 1) {
+                    return self.op_call(f, vec![a], span);
+                }
                 match self.p.types.get(ty) {
                     Ty::Int | Ty::Number | Ty::Error => self.p.add(TExprKind::Neg(a), ty, span),
                     Ty::Data(..) => self.p.add(TExprKind::Neg(a), ty, span),
                     _ => {
                         let msg = format!("`-` needs a number, and this is {}", self.name_of(ty));
                         let s = self.p.expr(a).span;
-                        self.error(s, msg);
+                        let mut d = Diagnostic::new(s, msg);
+                        if let Some(owner) = self.owner_of(ty) {
+                            let name = self.owner_name(owner).0;
+                            d = d.help(format!(
+                                "a struct or enum names its `-x`: `fn -(self) -> {name}` inside `{name}`"
+                            ));
+                        }
+                        self.diags.push(d);
                         self.err_expr(span)
                     }
                 }
@@ -10380,6 +10512,9 @@ impl<'a> Checker<'a> {
         if aty == ERROR || bty == ERROR {
             return self.err_expr(span);
         }
+        if let Some(f) = self.op_method(aty, op.symbol(), 2) {
+            return self.op_call(f, vec![a, b], span);
+        }
         let top = match op {
             B::Add => BinOp::Add,
             B::Sub => BinOp::Sub,
@@ -10445,10 +10580,118 @@ impl<'a> Checker<'a> {
                         self.name_of(bty)
                     )
                 };
-                self.error(span, msg);
+                let mut d = Diagnostic::new(span, msg);
+                if self.op_method(bty, op.symbol(), 2).is_some() {
+                    d = d.help(format!(
+                        "`{}` is {}'s own operator, so a {} goes first",
+                        op.symbol(),
+                        self.name_of(bty),
+                        self.name_of(bty)
+                    ));
+                } else if let Some(owner) = self.owner_of(aty) {
+                    let name = self.owner_name(owner).0;
+                    d = d.help(format!(
+                        "a struct or enum names its operators: `fn {}(self, other: {}) -> {name}` inside `{name}`",
+                        op.symbol(),
+                        self.name_of(bty)
+                    ));
+                }
+                self.diags.push(d);
                 self.err_expr(span)
             }
         }
+    }
+
+    /// Whether a function named by an operator is where one can be: a
+    /// struct's or an enum's method. Says why not.
+    fn not_operator(&mut self, name: &tree::Name) -> bool {
+        if !is_operator(&name.text) && name.text != "<" {
+            return true;
+        }
+        self.diags.push(
+            Diagnostic::new(
+                name.span,
+                format!("`fn {}` is a struct's or an enum's operator", name.text),
+            )
+            .help(format!(
+                "write it inside the struct, with `self` first: `fn {}(self, other: Money) -> Money`",
+                name.text
+            )),
+        );
+        false
+    }
+
+    /// Whether an operator's method takes what its operator gives it, `self`
+    /// and the value on its right (`self` alone for `-x`), and gives back a
+    /// value. Says what it should be when not.
+    fn operator_signature(&mut self, owner: &str, f: &tree::FnDecl, has_self: bool) -> bool {
+        let op = &f.name.text;
+        let shape = format!("`fn {op}(self, other: {owner}) -> {owner}`");
+        let others = f.params.len().saturating_sub(1);
+        let msg = if !has_self {
+            Some(format!(
+                "`{op}` is called on a `{owner}`, so it takes `self` first"
+            ))
+        } else if others > 1 || (others == 0 && op != "-") {
+            Some(if op == "-" {
+                "`-` takes `self` alone, for `-x`, or `self` and one value, for `a - b`".to_string()
+            } else {
+                format!("`{op}` takes `self` and one value, the one on its right")
+            })
+        } else if f.ret.is_none() {
+            Some(format!("`{op}` gives back a value, after `->`"))
+        } else if f.params.iter().any(|p| p.default.is_some() || p.many) {
+            Some(format!("`{op}` takes exactly the value on its right"))
+        } else {
+            None
+        };
+        match msg {
+            Some(m) => {
+                self.diags.push(Diagnostic::new(f.name.span, m).help(shape));
+                false
+            }
+            None => true,
+        }
+    }
+
+    /// The struct or enum a value of `ty` is, if it is one of the game's.
+    fn owner_of(&self, ty: TypeId) -> Option<Owner> {
+        match *self.p.types.get(ty) {
+            Ty::Struct(s, _) => Some(Owner::Struct(s)),
+            Ty::OwnEnum(e, _) => Some(Owner::Enum(e)),
+            _ => None,
+        }
+    }
+
+    /// The method of a value's struct or enum that an operator names, `fn
+    /// +(self, other: Money)`: one taking `values` values, `self` among them,
+    /// so 1 for `-money` and 2 for `a + b`.
+    fn op_method(&self, ty: TypeId, op: &str, values: usize) -> Option<FnId> {
+        let owner = self.owner_of(ty)?;
+        self.owner_methods(owner)
+            .iter()
+            .find(|(n, f)| n == op && self.p.fns[*f as usize].params.len() == values)
+            .map(|(_, f)| *f)
+    }
+
+    /// An operator a struct or enum names, as a call of its method: `a + b`
+    /// is `Money.+(a, b)`, each value after the first checked against its
+    /// parameter.
+    fn op_call(&mut self, f: FnId, values: Vec<TExprId>, span: Span) -> TExprId {
+        let recv = self.p.expr(values[0]).ty;
+        let func = &self.p.fns[f as usize];
+        let (locals, ret) = (func.params.clone(), func.ret);
+        let params: Vec<TypeId> = locals
+            .iter()
+            .map(|&l| self.of_args(recv, self.p.locals[l as usize].ty))
+            .collect();
+        let ret = self.of_args(recv, ret);
+        for (&v, &want) in values.iter().zip(&params).skip(1) {
+            self.expect(v, want);
+        }
+        let fty = self.p.types.add(Ty::Fn(params, ret));
+        let fe = self.p.add(TExprKind::Fn(f), fty, span);
+        self.p.add(TExprKind::Call(fe, values), ret, span)
     }
 
     /// An operator Roblox defines on its data types, such as `Vector3 * number`.
@@ -12649,6 +12892,7 @@ impl<'a> Checker<'a> {
             ExprKind::Number(..) => matches!(ty, A::Number | A::Int),
             ExprKind::Bool(_) => matches!(ty, A::Bool),
             ExprKind::List(_) => matches!(ty, A::List(_)),
+            ExprKind::Map(_) => matches!(ty, A::Map(..)),
             ExprKind::Name(n) => match self.lookup(n) {
                 Some(Binding::Local(l)) => {
                     let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
@@ -12656,6 +12900,8 @@ impl<'a> Checker<'a> {
                         A::String => have == STRING,
                         A::Number | A::Int => have == NUMBER || have == INT,
                         A::Bool => have == BOOL,
+                        A::List(_) => !matches!(self.p.types.get(have), Ty::Map(..)),
+                        A::Map(..) => !matches!(self.p.types.get(have), Ty::List(_)),
                         A::Named(n) => match self.p.types.get(have) {
                             Ty::Class(c) => api()
                                 .class_index

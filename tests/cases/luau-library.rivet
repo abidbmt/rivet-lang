@@ -1,0 +1,37 @@
+let line = "sword,shield,rope"
+let wares = string.split(line, ",")
+print(wares.len())
+print(wares)
+
+let at = table.find(wares, "shield") ?? 0
+print(at)
+print(table.find(wares, "lamp") ?? 0)
+
+table.insert(wares, "lamp")
+table.insert(wares, 1, "map")
+print(table.concat(wares, ", "))
+
+let last = table.remove(wares) ?? "none"
+let first = table.remove(wares, 1) ?? "none"
+print("{first} {last}")
+print(wares)
+
+table.sort(wares)
+print(wares)
+table.sort(wares, |a, b| string.len(a) > string.len(b))
+print(wares)
+
+let shelf = table.create(3, "empty")
+print(shelf)
+
+let copied = table.move(wares, 1, 2, 1, ["", "", ""])
+print(copied)
+
+let parts = string.split("left,right", ",")
+print(parts)
+
+let prices = [40, 15, 25]
+table.sort(prices)
+let cheapest = table.remove(prices, 1) ?? 0
+print(cheapest + 1)
+print(table.find(prices, 40) ?? 0)
