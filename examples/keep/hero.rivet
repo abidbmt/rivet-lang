@@ -7,14 +7,6 @@ pub enum Power {
     Nova
     Haste
 
-    fn name(self) -> string {
-        match self {
-            Bolt => "Bolt"
-            Nova => "Nova"
-            Haste => "Haste"
-        }
-    }
-
     fn says(self, level: int) -> string {
         match self {
             Bolt => "{bolt_damage(level)} damage a click"
@@ -37,10 +29,10 @@ pub enum Power {
 
         p
     }
-}
 
-pub fn powers() -> [Power] {
-    [Power.Bolt, Power.Nova, Power.Haste]
+    fn all() -> [Power] {
+        [.Bolt, .Nova, .Haste]
+    }
 }
 
 pub fn bolt_damage(level: int) -> int {
@@ -83,11 +75,11 @@ pub server remote fn buy(player: Player, power: Power) {
     let cost = power.price(now + 1)
 
     if hero.coins < cost {
-        tell(player, "{power.name()} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}")
+        tell(player, "{power} {now + 1}: {short(cost)} coins, and you have {short(hero.coins)}")
         return
     }
 
     hero.coins -= cost
     hero.levels[power] = now + 1
-    tell(player, "{power.name()} {now + 1}: {power.says(now + 1)}")
+    tell(player, "{power} {now + 1}: {power.says(now + 1)}")
 }

@@ -1,4 +1,6 @@
 use rivet.note.{tell, note}
+use rivet.round.{wait_for_players}
+use rivet.time.{clock_to}
 
 let MIN_PLAYERS = 1         -- one, so a match runs with you alone
 let BREAK = 15              -- seconds in the lobby between matches
@@ -30,8 +32,15 @@ SpawnLocation(
     Parent: workspace,
 )
 
--- The lobby's clock, on every screen.
-synced var status = "Joining"
+-- Where the game is, on every screen.
+enum Stage {
+    Joining
+    Waiting
+    Break(ends: Moment)
+    Match(standing: int, ends: Moment)
+}
+
+synced var stage = Stage.Joining
 
 -- Wins, saved between visits, and shown on the leaderboard.
 saved struct Record {
@@ -160,18 +169,17 @@ fn play(players: [Player]) {
     }
 
     tell.all("Go! Don't fall")
-    let start = os.clock()
+    let start = Moment.now()
     let ends = start + ROUND
 
-    while os.clock() < ends {
+    while Moment.now() < ends {
+        stage = .Match(standing: alive.len(), ends: ends)
         await task.wait(0.25)
         alive.retain(|player| standing(player))
 
         if alive.len() == 0 or (not alone and alive.len() == 1) {
             break
         }
-
-        status = "{alive.len()} standing, {math.ceil(ends - os.clock())} s left"
     }
 
     if alone {
@@ -179,7 +187,7 @@ fn play(players: [Player]) {
             tell.all("You lasted the whole match!")
             add_win(alive[1])
         } else {
-            tell.all("You lasted {math.floor(os.clock() - start)} s")
+            tell.all("You lasted {math.floor(Moment.now() - start)} s")
         }
     } else if alive.len() == 1 {
         tell.all("{alive[1].Name} wins!")
@@ -212,21 +220,30 @@ fn standing(player: Player) -> bool {
     false
 }
 
--- The lobby's clock: a break, then a match, again and again. It starts at
--- the end of the file, once everything it uses is declared.
+-- The break between matches, which starts again whenever too few are here.
 fn wait_in_lobby() {
-    var left = BREAK
+    loop {
+        stage = .Waiting
+        await wait_for_players(MIN_PLAYERS)
+        let ends = Moment.now() + BREAK
+        stage = .Break(ends)
 
-    while left > 0 {
-        if Players.GetPlayers().len() < MIN_PLAYERS {
-            status = "Waiting for players"
-            left = BREAK
-        } else {
-            status = "Next match in {left}"
-            left -= 1
+        while Moment.now() < ends and Players.GetPlayers().len() >= MIN_PLAYERS {
+            await task.wait(1)
         }
 
-        await task.wait(1)
+        if Players.GetPlayers().len() >= MIN_PLAYERS {
+            return
+        }
+    }
+}
+
+client fn status() -> string {
+    match stage {
+        Joining => "Joining"
+        Waiting => "Waiting for players"
+        Break(ends) => "Next match in {clock_to(ends)}"
+        Match(standing, ends) => "{standing} standing, {clock_to(ends)} left"
     }
 }
 
@@ -248,7 +265,7 @@ client {
             Position: UDim2(0.5, -210, 0, 12),
             BackgroundTransparency: 0.4,
             TextScaled: true,
-            Text: status,
+            Text: status(),
         )
 
         TextLabel(
@@ -266,7 +283,6 @@ client {
 spawn {
     loop {
         await wait_in_lobby()
-        status = "Match on"
         await play(Players.GetPlayers())
     }
 }

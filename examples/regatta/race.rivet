@@ -5,16 +5,12 @@ use water.{build_boat, spot}
 
 -- What every screen shows of the race.
 pub enum Stage {
-    Entries(wind: int, closes_in: int, boats: int)
-    Racing(wind: int, seconds: int, finished: int, boats: int)
+    Entries(wind: int, closes: Moment, boats: int)
+    Racing(wind: int, started: Moment, finished: int, boats: int)
     Finished(winner: string?, wind: int)
 }
 
-pub client var stage = Stage.Entries(wind: 1, closes_in: ENTRIES, boats: 0)
-
-client remote fn show_stage(now: Stage) {
-    stage = now
-}
+pub synced var stage = Stage.Entries(wind: 1, closes: Moment.now(), boats: 0)
 
 struct Entry {
     player: Player
@@ -57,7 +53,7 @@ pub server remote fn launch(player: Player, design: Design) {
         Ok(price) => {
             captain.coins -= price
             let lane = entries.len() + 1
-            let name = design.name ?? "{player.Name}'s {design.hull.name()}"
+            let name = design.name ?? "{player.Name}'s {design.hull}"
             let boat = build_boat(design, name, lane)
 
             entries.push(Entry(
@@ -129,13 +125,10 @@ pub fn run_races() {
             wind = math.random(0, 3)
             open = true
 
-            for left in 0..ENTRIES - 1 {
-                show_stage.all(.Entries(
-                    wind: wind,
-                    closes_in: ENTRIES - left,
-                    boats: entries.len(),
-                ))
+            let closes = Moment.now() + ENTRIES
 
+            while Moment.now() < closes {
+                stage = .Entries(wind: wind, closes: closes, boats: entries.len())
                 await task.wait(1)
             }
 
@@ -145,22 +138,21 @@ pub fn run_races() {
 
             finished = 0
             open = false
-            var seconds = 0
+            let started = Moment.now()
 
-            while finished < entries.len() and seconds < LONGEST {
+            while finished < entries.len() and Moment.now() - started < LONGEST {
                 for entry in entries {
                     entry.gust = 0.8 + 0.4 * math.random()
                 }
 
-                show_stage.all(.Racing(
+                stage = .Racing(
                     wind: wind,
-                    seconds: seconds,
+                    started: started,
                     finished: finished,
                     boats: entries.len(),
-                ))
+                )
 
                 await task.wait(1)
-                seconds += 1
             }
 
             open = true
@@ -171,7 +163,7 @@ pub fn run_races() {
                 }
             }
 
-            show_stage.all(.Finished(winner: winner(), wind: wind))
+            stage = .Finished(winner: winner(), wind: wind)
             await task.wait(6)
 
             for entry in entries {

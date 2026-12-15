@@ -41,7 +41,7 @@ pub server remote fn strike(player: Player, rock: Rock) {
 
     miner.bag[rock.ore] = (miner.bag[rock.ore] ?? 0) + 1
     miner.mined += 1
-    tell(player, "+1 {rock.ore.name()}")
+    tell(player, "+1 {rock.ore}")
     regrow(rock)
 }
 

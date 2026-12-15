@@ -137,7 +137,7 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case in a list is `Weapon.all()`, a function inside the enum without `self`. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
 
 ```rivet
 enum Weapon {
@@ -153,12 +153,8 @@ enum Weapon {
         }
     }
 
-    fn name(self) -> string {
-        match self {
-            Blaster => "Blaster"
-            Scatter => "Scatter"
-            Lance => "Lance"
-        }
+    fn all() -> [Weapon] {
+        [.Blaster, .Scatter, .Lance]
     }
 }
 ```
@@ -386,6 +382,28 @@ for row in crates {
     if empty {
         break
     }
+}
+```
+
+Take part of a list with `list[a..b]`, the items at `a` to `b` in a new list, never a loop that pushes each one into an empty list.
+
+```rivet
+var feed = ["Ana fell", "Bo fell", "Cy fell", "Di fell"]
+
+if feed.len() > 3 {
+    feed = feed[feed.len() - 2..feed.len()]
+}
+```
+
+```rivet,avoid
+if feed.len() > 3 {
+    let last: [string] = []
+
+    for i in (feed.len() - 2)..feed.len() {
+        last.push(feed[i])
+    }
+
+    feed = last
 }
 ```
 
@@ -812,7 +830,7 @@ A client asks the server through a `server remote fn`, whose values the server c
 ```rivet
 enum Stage {
     Waiting
-    Racing(left: int)
+    Racing(ends: Moment)
     Over(winner: string?)
 }
 
@@ -841,7 +859,7 @@ client remote fn boosted(seconds: number) {
 }
 
 fn start_race() {
-    stage = .Racing(left: 90)
+    stage = .Racing(ends: Moment.now() + 90)
 }
 ```
 
@@ -853,7 +871,7 @@ client remote fn show_stage(now: Stage) {
 }
 
 fn start_race() {
-    show_stage.all(.Racing(left: 90))
+    show_stage.all(.Racing(ends: Moment.now() + 90))
 }
 ```
 
@@ -1024,14 +1042,14 @@ client var picked = Weapon.Blaster
 client fn stage_text() -> string {
     match stage {
         Waiting => "Waiting for players"
-        Racing(left) => "{left} s left"
+        Racing(ends) => "{clock_to(ends)} left"
         Over(winner) => "{winner ?? "Nobody"} wins"
     }
 }
 
 client fn weapon_button(weapon: Weapon) -> TextButton {
     let button = TextButton(
-        Text: weapon.name(),
+        Text: "{weapon}",
         Size: UDim2(0, 120, 0, 40),
         BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
     )
@@ -1054,7 +1072,7 @@ client {
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)
 
-            for weapon in [Weapon.Blaster, .Scatter, .Lance] {
+            for weapon in Weapon.all() {
                 weapon_button(weapon)
             }
         }

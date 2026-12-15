@@ -8,7 +8,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 652 8 653 15 654 16 655 15 656 17 657 15 658 18 659 15 660 8 663 23 664 24 665 23 666 25 667 23 668 26 669 23 670 8 672 32 673 33 674 32 676 37 677 38 678 39 679 40 680 39 682 58 683 59 684 60 685 61 686 62 687 63 688 64 689 65 690 66 691 67 693 72 694 73 698 74 700 75 701 76 702 77 703 78 704 79 705 80 706 81 707 74 710 84 712 85 713 86 714 87 715 88 716 89 717 90 718 91 719 84 723 73 724 84 726 97 727 98 733 99 734 100 735 101 736 102 737 104 741 105 743 106 744 107 745 108 746 109 747 110 748 111 749 105 752 114 754 115 755 116 756 117 757 118 758 119 759 120 760 121 761 114 764 124 766 125 767 126 768 127 772 130 774 131 776 133 778 134 779 135 780 136 781 137 782 138 783 139 784 140 785 133 791 104 795 149 796 150 797 151 798 150 799 152 800 150 801 153 802 150 803 149 805 164 807 167 808 168 809 169 810 170 811 171 812 172 813 173 814 174 815 175 816 176 817 177 819 179 820 180 829 168 830 183 833 188 834 189 835 190 837 192 838 193 840 195 841 196 842 197 846 201 847 202 850 205 851 206 852 207 853 206 855 211 856 212 857 213 858 214 860 215 861 216 865 220 866 221 867 222 869 224 870 225 874 226 875 225 876 227 877 225 878 228 879 225 881 231 882 232 888 251 889 252 891 254 892 255 893 256 894 257 897 260 900 263 901 264 902 265 906 298 908 299 911 301 912 302 923 301 925 305 926 306 930 309 931 310 952 313 953 314 954 315 957 318 963 319 983 320 989 321 990 322 992 323 995 326 996 327 1002 328 1006 332 1007 333 1009 335 1010 336 1027 337 1031 341 1038 337 1040 345 1041 346 1042 347 1043 348 1044 349 1048 352 1051 353 1057 354 1060 355 1070 360 1071 361 1097 360 1099 364 1100 365 1117 364 1119 600 1120 601 1121 602 1122 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 144, "rivet/note.rivet", 236, "rivet/round.rivet", 250, "round.rivet", 267, "screen.rivet", 429, "main.rivet", 595}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 657 8 658 15 659 16 660 15 661 17 662 15 663 18 664 15 665 8 668 23 669 24 670 23 671 25 672 23 673 26 674 23 675 8 677 32 678 33 679 32 681 45 682 46 683 47 684 48 685 49 686 50 687 51 688 52 689 53 690 54 692 59 693 60 697 61 699 62 700 63 701 64 702 65 703 66 704 67 705 68 706 61 709 71 711 72 712 73 713 74 714 75 715 76 716 77 717 78 718 71 722 60 723 71 725 84 726 85 732 86 733 87 734 88 735 89 736 91 740 92 742 93 743 94 744 95 745 96 746 97 747 98 748 92 751 101 753 102 754 103 755 104 756 105 757 106 758 107 759 108 760 101 763 111 765 112 766 113 767 114 771 117 773 118 775 120 777 121 778 122 779 123 780 124 781 125 782 126 783 127 784 120 790 91 794 136 795 137 796 138 797 137 798 139 799 137 800 140 801 137 802 136 804 151 806 154 807 155 808 156 809 157 810 158 811 159 812 160 813 161 814 162 815 163 816 164 818 166 819 167 828 155 829 170 832 175 833 176 834 177 836 179 837 180 839 182 840 183 841 184 845 188 846 189 849 192 850 193 851 194 852 193 854 198 855 199 856 200 857 201 859 202 860 203 864 207 865 208 866 209 868 211 869 212 873 213 874 212 875 214 876 212 877 215 878 212 880 218 881 219 887 267 889 268 892 270 893 271 904 270 906 274 907 275 911 278 912 279 933 282 934 283 935 284 938 287 944 288 964 289 970 290 971 291 973 292 976 295 977 296 983 297 987 301 988 302 990 304 991 305 1008 306 1012 310 1019 306 1021 314 1022 315 1023 316 1024 317 1025 318 1029 321 1031 322 1033 323 1034 324 1036 325 1041 330 1042 331 1068 330 1070 334 1071 335 1088 334 1090 402 1091 403 1092 404 1093 405 1096 406 1099 409 1102 411 1103 409 1105 420 1106 421 1107 422 1110 421 1112 426 1113 427 1114 426 1116 600 1117 601 1118 602 1119 0", {"rules.rivet", 0, "look.rivet", 44, "meadow.rivet", 54, "flies.rivet", 131, "rivet/note.rivet", 223, "round.rivet", 237, "rivet/time.rivet", 399, "screen.rivet", 428, "main.rivet", 595}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -148,6 +148,10 @@ do
 			end
 		end
 	end
+end
+
+local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
 local function rivet_list_remove(list: { any }, i: number, ...): any
@@ -471,11 +475,12 @@ do
 			end
 		end
 
-		if at + 16 > room then
-			grow(at + 16)
+		if at + 8 > room then
+			grow(at + 8)
 		end
 
-		at = int(at, a1.seconds)
+		buffer.writef64(out, at, a1.ends)
+		at += 8
 		return taken(at)
 	end
 
@@ -671,12 +676,6 @@ end
 
 local function points(fly: number, jar_: number)
 	return if fly == jar_ then 2 else 1
-end
-
-local function clock(seconds: number)
-	local rest: number = seconds % 60
-	local pad: string = if rest < 10 then "0" else ""
-	return `{seconds // 60}:{pad}{rest}`
 end
 
 local GRASS: Color3 = Color3.fromRGB(34, 52, 40)
@@ -885,25 +884,7 @@ local function swarm(meadow)
 	end)), meadow))
 end
 
-@native local function count_down(seconds: number, shown)
-	local left: number = seconds
-
-	while left > 0 do
-		shown(left)
-		task.wait(1)
-		left -= 1
-	end
-
-	shown(0)
-end
-
-@native local function wait_for_players(count: number)
-	while #Players:GetPlayers() < count do
-		task.wait(1)
-	end
-end
-
-local round: {any} = {stage = Stage_Catching, seconds = 90}
+local round: {any} = {stage = Stage_Catching, ends = workspace:GetServerTimeNow()}
 rivet_syncs[1] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
 local board: {any} = {}
 rivet_syncs[2] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
@@ -922,12 +903,12 @@ local function row_of(player)
 	return _9
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:38", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at round.rivet:37", function(player)
 	table.insert(board, {name = player.Name, caught = 0, jar = 0})
 	rivet_synced(2)
 end, true))
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:42", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:41", @native function(player)
 	do
 		local _10 = board
 		local _11 = 0
@@ -949,7 +930,7 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at round.rivet:42", @native fu
 	rivet_synced(2)
 end, true))
 
-input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:46", function(player)
+input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:45", function(player)
 	if round.stage ~= Stage_Catching then
 		return
 	end
@@ -992,7 +973,7 @@ input_Net.swing.Pressed:Connect(rivet_thread("`on` at round.rivet:46", function(
 	remote_tell:FireClient(player, if got == 2 then `A {Glow_name(glow)} one, in its own jar: 2` else `A {Glow_name(glow)} one: 1`)
 end, true))
 
-input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:59", function(player)
+input_Net.jar.Pressed:Connect(rivet_thread("`on` at round.rivet:58", function(player)
 	local row: {any} = row_of(player)
 
 	if row == nil then
@@ -1038,7 +1019,7 @@ end, true))
 end
 
 local function rounds()
-	task.spawn(rivet_thread("`spawn` at round.rivet:79", @native function()
+	task.spawn(rivet_thread("`spawn` at round.rivet:78", @native function()
 		while true do
 			for _, row: {any} in board do
 				row.caught = 0
@@ -1047,28 +1028,46 @@ local function rounds()
 
 			round.stage = Stage_Catching
 			rivet_synced(1)
-
-			local function _16(left: number)
-				round.seconds = left
-				rivet_synced(1)
-			end
-
-			count_down(90, _16)
+			round.ends = workspace:GetServerTimeNow() + 90
+			rivet_synced(1)
+			task.wait(90)
 			round.stage = {"Resting", best()}
 			rivet_synced(1)
-
-			local function _17(left: number)
-				round.seconds = left
-				rivet_synced(1)
-			end
-
-			count_down(8, _17)
+			task.wait(8)
 		end
 	end))
 end
 
 local function caught_by(name: string)
-	local _19
+	local _17
+	local _18 = board
+	local _19 = nil
+
+	for _, row: {any} in _18 do
+		if row.name == name then
+			_19 = row
+			break
+		end
+	end
+
+	local it_____: {any}? = _19
+
+	if it_____ ~= nil then
+		_17 = it_____.caught
+	else
+		_17 = nil
+	end
+
+	local _16 = _17
+
+	if _16 == nil then
+		_16 = -1
+	end
+
+	return _16
+end
+
+local function jar_of(name: string)
 	local _20 = board
 	local _21 = nil
 
@@ -1079,41 +1078,39 @@ local function caught_by(name: string)
 		end
 	end
 
-	local it_____: {any}? = _21
-
-	if it_____ ~= nil then
-		_19 = it_____.caught
-	else
-		_19 = nil
-	end
-
-	local _18 = _19
-
-	if _18 == nil then
-		_18 = -1
-	end
-
-	return _18
-end
-
-local function jar_of(name: string)
-	local _22 = board
-	local _23 = nil
-
-	for _, row: {any} in _22 do
-		if row.name == name then
-			_23 = row
-			break
-		end
-	end
-
-	local it______: {any}? = _23
+	local it______: {any}? = _21
 
 	if it______ ~= nil then
 		return it______.jar
 	else
 		return nil
 	end
+end
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale_: number = 10 ^ places
+		local _22 = math.floor(math.max(seconds, 0) * scale_ + 1e-6)
+		if _22 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _22
+		return string.format(`%s.%0{places}d`, clock(ticks // scale_, 0), ticks % scale_)
+	end
+
+	local _23 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _23 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _23
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale_: number = 10 ^ places
+	local _24 = math.ceil((ends - workspace:GetServerTimeNow()) * scale_ - 1e-6)
+	if _24 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_24 / scale_, places)
+end
+
+local function clock_since(start: number, places: number)
+	return clock(workspace:GetServerTimeNow() - start, places)
 end
 
 local meadow = build_meadow()

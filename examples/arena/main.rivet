@@ -30,14 +30,6 @@ enum Ability {
     Fireball
     Heal
 
-    fn label(self) -> string {
-        match self {
-            Sword => "Sword"
-            Fireball => "Fireball"
-            Heal => "Heal"
-        }
-    }
-
     fn cooldown(self) -> number {
         match self {
             Sword => 0.5
@@ -92,7 +84,7 @@ SpawnLocation(
 
 -- The backpack: one tool for each ability, given to every player at each spawn.
 fn give(ability: Ability, handle: Color3) {
-    Tool(Name: ability.label(), CanBeDropped: false, Parent: StarterPack) {
+    Tool(Name: "{ability}", CanBeDropped: false, Parent: StarterPack) {
         Part(
             Name: "Handle",
             Size: Vector3(0.6, 0.6, 2),
@@ -419,7 +411,7 @@ client remote fn cooled(ability: Ability, seconds: number) {
 
 client fn waiting(ability: Ability) -> string {
     let left = (ready_at[ability] ?? 0) - now
-    if left <= 0 { "{ability.label()} ready" } else { "{ability.label()} {math.ceil(left)}" }
+    if left <= 0 { "{ability} ready" } else { "{ability} {math.ceil(left)}" }
 }
 
 client {

@@ -30,13 +30,6 @@ pub fn ready(last: number, now: number) -> bool {
     now - last >= SWING
 }
 
--- 75 seconds as "1:15".
-pub fn clock(seconds: int) -> string {
-    let rest = seconds % 60
-    let pad = if rest < 10 { "0" } else { "" }
-    "{seconds // 60}:{pad}{rest}"
-}
-
 test("a tall tree takes more swings, and is worth more") {
     expect(hits_for(1) == 3)
     expect(hits_for(3) == 5)
@@ -49,10 +42,4 @@ test("an axe swings again once it has come back") {
     expect(ready(0, SWING))
     expect(not ready(10, 10.5))
     expect(ready(10, 10.8))
-}
-
-test("a clock reads minutes and seconds") {
-    expect(clock(120) == "2:00")
-    expect(clock(75) == "1:15")
-    expect(clock(9) == "0:09")
 }

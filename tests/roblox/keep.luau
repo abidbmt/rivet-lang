@@ -87,7 +87,7 @@ local function round()
 	return {
 		stage = r.stage,
 		wave = r.wave,
-		seconds = r.seconds,
+		ends = r.ends,
 		heart = A.last("synced_heart", false),
 		left = A.last("synced_left", false),
 	}
@@ -119,7 +119,7 @@ check("with no coins and every power at 1", h.coins == 0 and next(h.levels) == n
 local stats = p.root:FindFirstChild("leaderstats")
 check("the leaderboard shows wins and the best wave", stats ~= nil and stats:FindFirstChild("Wins") ~= nil and stats:FindFirstChild("Best wave") ~= nil)
 check("the yard, the heart and four gates are built", workspace:FindFirstChild("Heart") ~= nil and #workspace:GetChildren() >= 8)
-check("the round counts down once someone is here", wait_for(function() return round().stage == 1 and round().seconds > 0 end, 3))
+check("the round counts down once someone is here", wait_for(function() return round().stage == 1 and (round().ends or 0) > workspace:GetServerTimeNow() end, 3))
 check("wave 1 starts after the countdown", wait_for(function() return round().stage == 2 and round().wave == 1 end, 20))
 check("its monsters come from the gates", wait_for(function() return workspace:FindFirstChild("Grunt") ~= nil end, 3))
 local sign = workspace.Heart.BillboardGui.TextLabel
@@ -191,7 +191,7 @@ local function find(pattern)
 	return nil
 end
 check("it waits for players first", find("^Waiting for players$") ~= nil)
-heard.synced_round({ stage = 2, wave = 3, seconds = 0 })
+heard.synced_round({ stage = 2, wave = 3, ends = workspace:GetServerTimeNow() })
 heard.synced_heart(200)
 heard.synced_left(5)
 check("the round follows what the server sends", find("^Wave 3 of 10: 5 monsters$") ~= nil)

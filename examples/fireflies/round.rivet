@@ -1,7 +1,6 @@
 use rules.{Glow, ROUND, REST, points}
 use flies.{catch_near, let_fly}
 use rivet.note.{tell}
-use rivet.round.{count_down}
 
 -- What a player does, on a computer, a gamepad or a phone. Each client sends it to the server.
 pub input struct Net {
@@ -25,7 +24,7 @@ pub enum Stage {
 
 pub struct Round {
     stage: Stage = .Catching
-    seconds: int = 90
+    ends: Moment = Moment.now()
 }
 
 pub synced var round = Round()
@@ -83,9 +82,10 @@ pub fn rounds() {
             }
 
             round.stage = .Catching
-            await count_down(ROUND, |left| { round.seconds = left })
+            round.ends = Moment.now() + ROUND
+            await task.wait(ROUND)
             round.stage = .Resting(winner: best())
-            await count_down(REST, |left| { round.seconds = left })
+            await task.wait(REST)
         }
     }
 }

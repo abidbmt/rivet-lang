@@ -1306,6 +1306,7 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
         "copy" => "list.copy() -> list, a new list of the same items",
+        "[a..b]" => "list[a..b] -> list, a new list of the items at a to b; stops past either end",
         "pop" => "list.pop() -> value?, the last one taken out, or nil",
         "find" => "list.find(|value| wanted) -> value?, the first one, or nil",
         "contains" => "list.contains(value) -> bool",

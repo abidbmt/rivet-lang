@@ -40,7 +40,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 1513 51 1520 0 1521 20 1522 21 1524 30 1526 31 1527 32 1528 33 1529 34 1530 35 1531 36 1532 37 1533 30 1535 40 1537 41 1538 42 1539 43 1540 44 1541 40 1543 48 1546 51 1556 52 1569 58 1570 59 1576 60 1580 63 1581 64 1587 65 1590 69 1591 70 1597 71 1598 70 1600 74 1601 75 1607 76 1610 80 1611 83 1615 84 1617 85 1619 86 1626 83 1630 93 1631 94 1632 95 1633 96 1634 97 1635 98 1636 99 1637 100 1638 103 1640 105 1641 106 1642 107 1644 109 1645 110 1646 111 1650 115 1651 111 1653 120 1654 121 1656 123 1657 124 1660 127 1662 129 1663 130 1664 131 1665 132 1666 133 1670 137 1673 138 1677 141 1679 143 1680 144 1698 149 1699 150 1700 151 1701 152 1702 153 1703 154 1704 155 1705 156 1706 157 1707 160 1708 161 1710 163 1711 164 1712 165 1713 166 1716 169 1717 170 1723 171 1724 172 1725 173 1728 176 1729 177 1730 178 1732 180 1733 181 1735 182 1752 184 1755 185 1758 188 1764 191 1765 192 1766 193 1767 194 1769 196 1774 198 1777 199 1778 200 1780 202 1782 204 1783 205 1786 208 1788 198 1790 211 1791 212 1797 217 1798 218 1804 220 1805 221 1808 224 1809 225 1810 226 1811 225 1813 231 1814 232 1816 234 1817 235 1818 236 1820 237 1822 239 1824 240 1827 243 1831 280 1832 281 1833 282 1834 283 1836 284 1840 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 43
+	local map, files, shift = "1 0 1658 106 1665 0 1667 15 1668 16 1670 18 1671 19 1672 20 1673 21 1676 24 1679 27 1680 28 1681 29 1685 34 1686 35 1687 36 1688 37 1691 38 1694 41 1697 43 1698 41 1700 52 1701 53 1702 54 1705 53 1707 58 1708 59 1709 58 1711 68 1712 69 1714 78 1716 79 1717 80 1718 81 1719 82 1720 83 1721 84 1722 85 1723 78 1725 88 1727 89 1728 90 1729 91 1730 92 1731 88 1733 103 1736 106 1746 107 1759 113 1760 114 1766 115 1770 118 1771 119 1777 120 1780 124 1781 125 1787 126 1788 125 1790 129 1791 130 1797 131 1800 135 1801 138 1805 139 1807 140 1809 141 1816 138 1820 148 1821 149 1822 150 1823 151 1824 152 1825 153 1826 154 1827 155 1828 158 1830 160 1831 161 1832 162 1834 164 1835 165 1836 166 1840 170 1841 166 1843 175 1844 176 1846 178 1847 179 1850 182 1852 184 1853 185 1854 186 1855 187 1856 188 1860 192 1863 193 1867 196 1869 198 1870 199 1888 204 1889 205 1890 206 1891 207 1892 208 1893 209 1894 210 1895 211 1896 212 1897 215 1898 216 1900 218 1901 219 1902 220 1903 221 1906 224 1907 225 1913 226 1914 227 1915 228 1918 231 1919 232 1920 233 1922 235 1923 236 1925 237 1927 238 1944 240 1947 241 1951 245 1952 246 1953 247 1954 248 1956 250 1961 252 1964 253 1965 254 1967 256 1969 258 1970 259 1973 262 1975 252 1977 265 1978 266 1984 271 1985 272 1991 274 1992 275 1995 278 1996 279 1997 280 1998 279 2000 284 2001 285 2002 286 2004 287 2005 288 2006 289 2009 291 2010 292 2013 295 2014 296 2019 343 2020 344 2021 345 2022 346 2026 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 43
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -871,6 +871,8 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 end
 
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local Stage_Joining = table.freeze({"Joining"})
+local Stage_Waiting = table.freeze({"Waiting"})
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
@@ -879,10 +881,153 @@ remote_tell.Parent = rivet_remotes
 local remote_knocked = Instance.new("RemoteEvent")
 remote_knocked.Name = "knocked"
 remote_knocked.Parent = rivet_remotes
-local remote_synced_status = Instance.new("RemoteEvent")
-remote_synced_status.Name = "synced_status"
-remote_synced_status.Parent = rivet_remotes
+local remote_synced_stage = Instance.new("RemoteEvent")
+remote_synced_stage.Name = "synced_stage"
+remote_synced_stage.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_pack, rivet_unpack = {}, {}
+
+do
+	local out, room = buffer.create(256), 256
+
+	@native local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	@native local function uint(b: buffer, at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(b, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+
+		buffer.writeu8(b, at, n)
+		return at + 1
+	end
+
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+
+		return size
+	end
+
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	@native local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(out, at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(out, at, -n - n - 1)
+		end
+
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+
+	@native local function str(at: number, s: string): number
+		local n = #s
+
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+
+		at = uint(out, at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+
+			n += (c - 128) * scale
+			scale *= 128
+		end
+
+		return nil, at
+	end
+
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+
+		local z, after = readuint(b, at, len)
+
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+
+		return nil, at
+	end
+
+	function rivet_pack.synced_stage(a1)
+		local at = 0
+		local c1 = a1[1]
+		buffer.writeu8(out, at, if c1 == "Joining" then 0 elseif c1 == "Waiting" then 1 elseif c1 == "Break" then 2 else 3)
+		at += 1
+
+		if c1 == "Break" then
+			buffer.writef64(out, at, a1[2])
+			at += 8
+		elseif c1 == "Match" then
+			at = int(at, a1[2])
+			buffer.writef64(out, at, a1[3])
+			at += 8
+		end
+
+		return taken(at)
+	end
+end
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1518,51 +1663,96 @@ end, {
 }, false)
 
 local tile_at, standing
+
+@native local function count_down(seconds: number, shown)
+	local left: number = seconds
+
+	while left > 0 do
+		shown(left)
+		task.wait(1)
+		left -= 1
+	end
+
+	shown(0)
+end
+
+@native local function wait_for_players(count: number)
+	while #Players:GetPlayers() < count do
+		task.wait(1)
+	end
+end
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _1
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _2
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _3 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_3 / scale, places)
+end
+
+local function clock_since(start: number, places: number)
+	return clock(workspace:GetServerTimeNow() - start, places)
+end
+
 local LOBBY: vector = Vector3.new(0, 3, 0)
 local ARENA: vector = Vector3.new(0, 80, 160)
 
 do
-	local _1 = Instance.new("Part")
-	_1.Name = "Lobby"
-	_1.Size = Vector3.new(70, 2, 70)
-	_1.CFrame = CFrame.new(Vector3.new(0, -1, 0))
-	_1.Color = Color3.fromRGB(110, 160, 110)
-	_1.Material = Enum.Material.Grass
-	_1.Anchored = true
-	_1.Parent = workspace
+	local _4 = Instance.new("Part")
+	_4.Name = "Lobby"
+	_4.Size = Vector3.new(70, 2, 70)
+	_4.CFrame = CFrame.new(Vector3.new(0, -1, 0))
+	_4.Color = Color3.fromRGB(110, 160, 110)
+	_4.Material = Enum.Material.Grass
+	_4.Anchored = true
+	_4.Parent = workspace
 end
 
 do
-	local _2 = Instance.new("SpawnLocation")
-	_2.Size = Vector3.new(10, 1, 10)
-	_2.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))
-	_2.Anchored = true
-	_2.Parent = workspace
+	local _5 = Instance.new("SpawnLocation")
+	_5.Size = Vector3.new(10, 1, 10)
+	_5.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))
+	_5.Anchored = true
+	_5.Parent = workspace
 end
 
-local status: string = "Joining"
-rivet_syncs[1] = rivet_sync(function() return status end, function(v) remote_synced_status:FireAllClients(v) end, function(p, v) remote_synced_status:FireClient(p, v) end)
+local stage: {any} = Stage_Joining
+rivet_syncs[1] = rivet_sync(function() return stage end, function(v) remote_synced_stage:FireAllClients(rivet_pack.synced_stage(v)) end, function(p, v) remote_synced_stage:FireClient(p, rivet_pack.synced_stage(v)) end)
 
-Record.loaded:Connect(rivet_thread("`on` at main.rivet:37", function(rivet_player, rivet_it: {any})
+Record.loaded:Connect(rivet_thread("`on` at main.rivet:46", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _3 = Instance.new("Folder")
-		_3.Name = "leaderstats"
-		_3.Parent = rivet_player
-		rivet_board = _3
+		local _6 = Instance.new("Folder")
+		_6.Name = "leaderstats"
+		_6.Parent = rivet_player
+		rivet_board = _6
 	end
 
 	do
-		local _4 = Instance.new("IntValue")
-		_4.Name = "Wins"
+		local _7 = Instance.new("IntValue")
+		_7.Name = "Wins"
 
-		local function _5()
-			_4.Value = rivet_it.wins
+		local function _8()
+			_7.Value = rivet_it.wins
 		end
 
-		rivet_follow(_4, _5, rivet_shows[3])
-		_4.Parent = rivet_board
+		rivet_follow(_7, _8, rivet_shows[3])
+		_7.Parent = rivet_board
 	end
 end, true))
 
@@ -1637,11 +1827,11 @@ function tile_at(x: number, z: number)
 	tile.Anchored = true
 	local untouched = rivet_life(tile)
 
-	rivet_tie(rivet_entered(tile):Connect(rivet_thread("`on` at main.rivet:91", function(_)
+	rivet_tie(rivet_entered(tile):Connect(rivet_thread("`on` at main.rivet:100", function(_)
 		rivet_life_end(untouched)
 		tile.Color = Color3.fromRGB(230, 70, 60)
 
-		rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:95", function()
+		rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:104", function()
 			tile.Anchored = false
 			tile.CanCollide = false
 		end, true)), tile)
@@ -1653,7 +1843,7 @@ end
 @native local function play(players: {any})
 	local arena = build_arena()
 
-	local _6 = rivet_defer(function()
+	local _9 = rivet_defer(function()
 		arena:Destroy()
 	end)
 
@@ -1670,27 +1860,27 @@ end
 	local alive_len: number = #alive
 
 	if alive_len < 1 then
-		rivet_done(_6)
+		rivet_done(_9)
 		return
 	end
 
 	local alone: boolean = alive_len == 1
 
-	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:129", @native function(player)
+	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:138", @native function(player)
 		do
-			local _7 = 0
+			local _10 = 0
 
-			for _8 = 1, #alive do
-				local p = alive[_8]
+			for _11 = 1, #alive do
+				local p = alive[_11]
 
 				if p ~= player then
-					_7 += 1
-					alive[_7] = p
+					_10 += 1
+					alive[_10] = p
 				end
 			end
 
-			for _8 = #alive, _7 + 1, -1 do
-				alive[_8] = nil
+			for _11 = #alive, _10 + 1, -1 do
+				alive[_11] = nil
 			end
 		end
 	end, true)), arena)
@@ -1707,13 +1897,13 @@ end
 	local angle: number = 0
 	local speed: number = 0.5
 
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:149", @native function(dt: number)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:158", @native function(dt: number)
 		speed += dt * 0.02
 		angle += speed * dt
 		sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
 	end, true)), arena)
 
-	rivet_entered(sweeper):Connect(rivet_thread("`on` at main.rivet:155", function(player)
+	rivet_entered(sweeper):Connect(rivet_thread("`on` at main.rivet:164", function(player)
 		local root = root_of(player)
 
 		if root == nil then
@@ -1726,26 +1916,28 @@ end
 	end, true))
 
 	remote_tell:FireAllClients("Go! Don't fall")
-	local start: number = os.clock()
+	local start: number = workspace:GetServerTimeNow()
 	local ends: number = start + 90
 
-	while os.clock() < ends do
+	while workspace:GetServerTimeNow() < ends do
+		stage = {"Match", #alive, ends}
+		rivet_synced(1)
 		task.wait(0.25)
 
 		do
-			local _9 = 0
+			local _12 = 0
 
-			for _10 = 1, #alive do
-				local player = alive[_10]
+			for _13 = 1, #alive do
+				local player = alive[_13]
 
 				if standing(player) then
-					_9 += 1
-					alive[_9] = player
+					_12 += 1
+					alive[_12] = player
 				end
 			end
 
-			for _10 = #alive, _9 + 1, -1 do
-				alive[_10] = nil
+			for _13 = #alive, _12 + 1, -1 do
+				alive[_13] = nil
 			end
 		end
 
@@ -1754,11 +1946,6 @@ end
 		if alive_len_ == 0 or not alone and alive_len_ == 1 then
 			break
 		end
-
-		local _11 = math.ceil(ends - os.clock())
-		if _11 * 0 ~= 0 then rivet_whole("math.ceil") end
-		status = `{alive_len_} standing, {_11} s left`
-		rivet_synced(1)
 	end
 
 	if alone then
@@ -1766,9 +1953,9 @@ end
 			remote_tell:FireAllClients("You lasted the whole match!")
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		else
-			local _12 = math.floor(os.clock() - start)
-			if _12 * 0 ~= 0 then rivet_whole("math.floor") end
-			remote_tell:FireAllClients(`You lasted {_12} s`)
+			local _14 = math.floor(workspace:GetServerTimeNow() - start)
+			if _14 * 0 ~= 0 then rivet_whole("math.floor") end
+			remote_tell:FireAllClients(`You lasted {_14} s`)
 		end
 	else
 		local alive_len__: number = #alive
@@ -1791,7 +1978,7 @@ end
 		send(player, LOBBY)
 	end
 
-	rivet_done(_6)
+	rivet_done(_9)
 end
 
 @native function standing(player)
@@ -1811,28 +1998,27 @@ end
 end
 
 @native local function wait_in_lobby()
-	local left: number = 15
+	while true do
+		stage = Stage_Waiting
+		rivet_synced(1)
+		wait_for_players(1)
+		local ends: number = workspace:GetServerTimeNow() + 15
+		stage = {"Break", ends}
+		rivet_synced(1)
 
-	while left > 0 do
-		if #Players:GetPlayers() < 1 then
-			status = "Waiting for players"
-			rivet_synced(1)
-			left = 15
-		else
-			status = `Next match in {left}`
-			rivet_synced(1)
-			left -= 1
+		while workspace:GetServerTimeNow() < ends and #Players:GetPlayers() >= 1 do
+			task.wait(1)
 		end
 
-		task.wait(1)
+		if #Players:GetPlayers() >= 1 then
+			return
+		end
 	end
 end
 
-task.spawn(rivet_thread("`spawn` at main.rivet:266", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:283", @native function()
 	while true do
 		wait_in_lobby()
-		status = "Match on"
-		rivet_synced(1)
 		play(Players:GetPlayers())
 	end
 end))

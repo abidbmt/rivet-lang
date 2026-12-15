@@ -86,6 +86,9 @@ pub enum Builtin {
     /// The test of a `bench`'s `measure` loop: true while the runner wants
     /// another run (`runtime::BENCH`).
     Measuring,
+    /// `list[a..b]`: a new list of the items at `a` to `b`, as `for i in
+    /// a..b` counts them (`runtime::SUB_LIST`).
+    SubList,
 }
 
 impl Builtin {
@@ -106,6 +109,7 @@ impl Builtin {
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
+            Builtin::SubList => "rivet_sub_list",
         }
     }
 }

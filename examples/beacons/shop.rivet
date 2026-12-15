@@ -1,4 +1,4 @@
-use rules.{Weapon, Ability, MAX_LEVEL, weapons, abilities, upgrade_price}
+use rules.{Weapon, Ability, MAX_LEVEL, upgrade_price}
 use look.{GOLD, PANEL, DARK, GREY, GREEN, LIGHT, ROBUX, ability_color}
 use fighter.{Fighter, PACK_COINS, buy_weapon, buy_ability, hold, coin_pack}
 
@@ -28,7 +28,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: "{order}  {weapon.name()}{if let level = Fighter.mine.guns[weapon] { "  level {level}" } else { "" }}",
+            Text: "{order}  {weapon}{if let level = Fighter.mine.guns[weapon] { "  level {level}" } else { "" }}",
             Position: UDim2(0, 10, 0, 4),
             Size: UDim2(1, -250, 0, 28),
             BackgroundTransparency: 1,
@@ -93,7 +93,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: ability.name(),
+            Text: "{ability}",
             Position: UDim2(0, 10, 0, 4),
             Size: UDim2(1, -170, 0, 28),
             BackgroundTransparency: 1,
@@ -181,11 +181,11 @@ client {
             )
 
             for i in 1..4 {
-                weapon_row(weapons()[i], i)
+                weapon_row(Weapon.all()[i], i)
             }
 
             for i in 1..4 {
-                ability_row(abilities()[i], 10 + i)
+                ability_row(Ability.all()[i], 10 + i)
             }
 
             let pack = TextButton(

@@ -15,15 +15,6 @@ pub enum Hue {
     Jade
     Sky
 
-    fn name(self) -> string {
-        match self {
-            Gold => "Gold"
-            Rose => "Rose"
-            Jade => "Jade"
-            Sky => "Sky"
-        }
-    }
-
     fn price(self) -> int {
         match self {
             Gold => 0
@@ -65,8 +56,8 @@ pub enum BuyError {
 
     fn why(self, hue: Hue) -> string {
         match self {
-            Locked => "{hue.name()} lanterns open after {hue.needs()} lanterns"
-            TooPoor => "{hue.name()} lanterns cost {hue.price()} sparks"
+            Locked => "{hue} lanterns open after {hue.needs()} lanterns"
+            TooPoor => "{hue} lanterns cost {hue.price()} sparks"
         }
     }
 }

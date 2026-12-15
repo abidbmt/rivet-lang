@@ -8,13 +8,13 @@ client fn hue_text(hue: Hue) -> string {
     let keeper = Keeper.mine
 
     if keeper.hue == hue {
-        "{hue.name()} *"
+        "{hue} *"
     } else if keeper.hues[hue] ?? false {
-        hue.name()
+        "{hue}"
     } else if keeper.released < hue.needs() {
-        "{hue.name()}: {hue.needs()} lanterns"
+        "{hue}: {hue.needs()} lanterns"
     } else {
-        "{hue.name()}: {hue.price()}"
+        "{hue}: {hue.price()}"
     }
 }
 
