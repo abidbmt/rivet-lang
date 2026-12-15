@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1023 11 1030 16 1031 95 1032 96 1034 98 1035 99 1039 98 1043 102 1044 103 1045 102 1047 107 1048 108 1052 109 1059 108 1060 109 1062 113 1064 114 1070 115 1076 117 1081 118 1093 120 1103 121 1110 120 1112 124 1113 125 1115 126 1118 129 1127 130 1132 132 1135 133 1142 136 1144 137 1155 129 1158 117 1164 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1079 11 1086 16 1087 95 1088 96 1090 98 1091 99 1095 98 1099 102 1100 103 1101 102 1103 107 1104 108 1108 109 1115 108 1116 109 1118 113 1120 114 1126 115 1132 117 1137 118 1149 120 1163 121 1170 120 1172 124 1173 125 1175 126 1178 129 1187 130 1192 132 1194 133 1206 136 1208 137 1219 129 1222 117 1228 0", {"screens.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -203,35 +203,47 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -240,26 +252,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -271,17 +285,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -376,30 +395,64 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, () -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
 
-local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+local function rivet_made(row: any, instance: Instance)
+	if row.made == nil then
+		row.made = instance
+	elseif row.more == nil then
+		row.more = { instance }
+	else
+		table.insert(row.more, instance)
+	end
+end
+
+local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: RivetSet)
 	local sets = { ... }
+	local flat = copy == "flat"
 	local rows = {}
 
-	local function clear(r)
-		for _, stop in r.inner do
-			stop()
+	-- What a row made goes, with what follows inside it. When its owner was
+	-- destroyed, what is still in the owner went with it.
+	local function drop(child: Instance, gone: boolean?)
+		if gone then
+			local at = child.Parent
+
+			if at == nil or at == owner then
+				return
+			end
 		end
 
-		for _, child in r.made do
-			child:Destroy()
+		child:Destroy()
+	end
+
+	local function clear(r, gone: boolean?)
+		for i = 1, #r do
+			r[i]()
+		end
+
+		if r.made ~= nil then
+			drop(r.made, gone)
+		end
+
+		if r.more ~= nil then
+			for _, child in r.more do
+				drop(child, gone)
+			end
 		end
 	end
 
-	local function run()
-		local old, new, taken, known = rows, {}, {}, {}
+	local function run(item: any?, field: string?)
+		local old, new, taken = rows, {}, {}
+		local known = if listed then nil else {}
 
-		for _, child in owner:GetChildren() do
-			known[child] = true
+		if known ~= nil then
+			for _, child in owner:GetChildren() do
+				known[child] = true
+			end
 		end
 
-		local function row(item: any, make: () -> ())
+		local function row(item: any, make: (any, any) -> ())
 			local at = #new + 1
 			local r = old[at]
 
@@ -417,30 +470,29 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 				end
 			end
 
-			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
 			local outer = rivet_scope
-			rivet_scope = r.inner
-			local ok, err = pcall(make)
+			rivet_scope = r
+			make(item, r)
 			rivet_scope = outer
 
-			if not ok then
-				error(err, 0)
-			end
-
-			for _, child in owner:GetChildren() do
-				if not known[child] then
-					known[child] = true
-					table.insert(r.made, child)
+			if known ~= nil then
+				for _, child in owner:GetChildren() do
+					if not known[child] then
+						known[child] = true
+						rivet_made(r, child)
+					end
 				end
 			end
 
 			table.insert(new, r)
 		end
 
-		local outer = rivet_row
+		-- A stop in a row leaves the list as it was before this run.
+		local outer, scope = rivet_row, rivet_scope
 		rivet_row = row
 		local ok, err = pcall(body)
-		rivet_row = outer
+		rivet_row, rivet_scope = outer, scope
 		rows = new
 
 		for i, r in old do
@@ -454,11 +506,11 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 	end
 
-	local function stop()
+	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
 
 		for _, r in rows do
-			clear(r)
+			clear(r, gone)
 		end
 
 		table.clear(rows)
@@ -471,7 +523,11 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		table.insert(rivet_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, owner)
+	rivet_until({
+		Disconnect = function()
+			stop(true)
+		end,
+	}, owner)
 end
 
 local rivet_shows = {
@@ -1014,7 +1070,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			end
 		end
 
-		rivet_show(table.unpack(shows))
+		rivet_show_sets(nil, nil, table.unpack(shows))
 	end)
 
 	return mine
@@ -1082,10 +1138,10 @@ do
 				local _3 = Instance.new("TextLabel")
 
 				local function _4()
-					return coins_text()
+					_3.Text = coins_text()
 				end
 
-				rivet_follow(_3, "Text", _4, rivet_shows[7])
+				rivet_follow(_3, _4, rivet_shows[7])
 				_3.TextColor3 = GOLD
 				_3.Parent = screengui
 			end
@@ -1094,10 +1150,14 @@ do
 			shop.Text = "Shop"
 
 			local function _5()
-				return if tab == 0 then GOLD else Color3.new(0, 0, 0)
+				if tab == 0 then
+					shop.BackgroundColor3 = GOLD
+				else
+					shop.BackgroundColor3 = Color3.new(0, 0, 0)
+				end
 			end
 
-			rivet_follow(shop, "BackgroundColor3", _5, rivet_shows[5])
+			rivet_follow(shop, _5, rivet_shows[5])
 
 			do
 				do
@@ -1118,10 +1178,10 @@ do
 			local frame_ = Instance.new("Frame")
 
 			local function _7()
-				return tab == 1
+				frame_.Visible = tab == 1
 			end
 
-			rivet_follow(frame_, "Visible", _7, rivet_shows[5])
+			rivet_follow(frame_, _7, rivet_shows[5])
 
 			do
 				do
@@ -1130,26 +1190,30 @@ do
 				end
 
 				@native local function _9()
+					local function _10(entry: {any}, _11)
+						local _12 = row(entry)
+						_12.Parent = frame_
+						rivet_made(_11, _12)
+					end
+
 					for _, entry: {any} in board do
-						rivet_row(entry, function()
-							row(entry).Parent = frame_
-						end)
+						rivet_row(entry, _10)
 					end
 				end
 
-				rivet_rows(frame_, _9, rivet_shows[6])
+				rivet_rows(frame_, _9, true, "flat", rivet_shows[6])
 
-				local function _10()
+				local function _13()
 					if #board == 0 then
 						do
-							local _11 = Instance.new("TextLabel")
-							_11.Text = "Nobody yet"
-							_11.Parent = frame_
+							local _14 = Instance.new("TextLabel")
+							_14.Text = "Nobody yet"
+							_14.Parent = frame_
 						end
 					end
 				end
 
-				rivet_remake(frame_, _10, rivet_shows[6])
+				rivet_remake(frame_, _13, rivet_shows[6])
 			end
 
 			frame_.Parent = screengui

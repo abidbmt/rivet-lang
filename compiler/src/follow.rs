@@ -392,7 +392,9 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             ] => (v, row),
             _ => continue,
         };
-        if b.tail.is_some() {
+        // A row is made by a function of its own, which a `break` or
+        // `continue` can't leave.
+        if b.tail.is_some() || jump_out(p, row, 0).is_some() {
             continue;
         }
         let mut t = Touch::default();
