@@ -2,8 +2,10 @@
 -- Roblox's own input actions, and its screen; she presses them through a
 -- binding a script may fire, which Roblox turns into the same Pressed and
 -- StateChanged a key, a trigger or a finger gives. Her client sends each
--- change, the server hears it as her swing or her jar, and her screen follows.
--- What a cheat's client sends instead is dropped.
+-- press alone, since the server hears presses and nothing more; the server
+-- hears it as her swing or her jar, and her screen follows. What a cheat's
+-- client adds to a press is ignored, and its presses past 60 a second are
+-- dropped.
 -- tests/roblox/run.py builds and runs it.
 local real = game
 
@@ -63,12 +65,14 @@ gui.Name = "PlayerGui"
 local storage = RealInstance.new("Folder")
 storage.Name = "ReplicatedStorage"
 local sent = 0
+local last_sent = nil
 local function client_part(expose_client)
 	local remote = function(name)
 		return {
 			OnClientEvent = { Connect = function(_, f) heard[name] = f end },
 			FireServer = function(_, ...)
 				sent += 1
+				last_sent = table.pack(name, ...)
 				task.delay(0.02, A.fire_raw, name, ava, ...)
 			end,
 		}
@@ -213,7 +217,7 @@ end
 local fly = stand_at_fly()
 local before = sent
 press(swing)
-check("her client sends the press and the release", wait_for(function() return sent >= before + 2 end, 1))
+check("her client sends the press alone, with nothing in it", wait_for(function() return sent >= before + 1 end, 1) and sent == before + 1 and last_sent[1] == "input Net.swing" and last_sent.n == 1)
 check("the server hears her swing: the firefly is caught", wait_for(function() return row().caught >= 1 end, 2) and fly.Parent == nil)
 local caught = row().caught
 check("her screen follows", wait_for(function() return find(`^{caught} caught`) ~= nil end, 2))
@@ -232,19 +236,25 @@ check("without a word to the server", sent == before)
 press(scores)
 check("and shuts it", wait_for(function() return find("^Caught this round$") == nil end, 1))
 
--- What a cheat's client may send instead: a swing that isn't true or false,
--- an action that isn't there, and a number out of range. Each is dropped.
+-- What a cheat's client may send instead: values with a press, which are
+-- ignored, and presses past 60 a second, which are dropped.
 wait_for(function() return workspace:FindFirstChild("Firefly") ~= nil end, 3)
 fly = stand_at_fly()
 caught = row().caught
-A.fire_raw("input Net", ava, 1, "yes")
-A.fire_raw("input Net", ava, 1, 1)
-A.fire_raw("input Net", ava, 3, true)
-A.fire_raw("input Net", ava, 0, true)
-A.fire_raw("input Net", ava, 1.5, true)
-A.fire_raw("input Net", ava, "swing", true)
-task.wait(0.3)
-check("what a cheat sends is dropped", row().caught == caught and fly.Parent ~= nil)
+A.fire_raw("input Net.swing", ava, "yes", 1)
+check("what a cheat adds to a press is ignored: it is one swing", wait_for(function() return row().caught > caught end, 2) and fly.Parent == nil)
+task.wait(1.1)
+local start = row().jar
+for _ = 1, 62 do
+	A.fire_raw("input Net.jar", ava)
+end
+task.wait(1.1)
+local burst = row().jar
+A.fire_raw("input Net.jar", ava)
+check("presses past 60 a second are dropped", burst == start and wait_for(function() return row().jar == (start + 1) % 3 end, 2))
+wait_for(function() return workspace:FindFirstChild("Firefly") ~= nil end, 3)
+fly = stand_at_fly()
+caught = row().caught
 press(swing)
 check("and a real swing still catches", wait_for(function() return row().caught > caught end, 2))
 

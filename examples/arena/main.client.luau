@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 768 1 769 2 771 4 772 5 774 6 775 7 777 9 778 10 779 11 785 4 787 47 788 48 789 49 790 48 791 50 792 48 793 51 794 48 795 47 797 55 798 56 799 57 800 56 801 58 802 56 803 59 804 56 805 60 806 56 807 55 809 435 810 436 812 443 813 444 817 443 821 447 822 448 824 449 832 448 834 452 836 453 837 454 843 456 844 457 848 460 853 461 855 462 856 463 857 464 858 465 860 466 865 461 868 469 870 470 871 471 872 472 873 473 874 474 875 475 877 476 886 469 890 460 891 480 897 482 898 483 904 484 914 485 920 486 933 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 777 1 778 2 780 4 781 5 783 6 784 7 786 9 787 10 788 11 794 4 796 47 797 48 798 49 799 48 800 50 801 48 802 51 803 48 804 47 806 55 807 56 808 57 809 56 810 58 811 56 812 59 813 56 814 60 815 56 816 55 818 435 819 436 821 443 822 444 826 443 830 447 831 448 833 449 841 448 843 452 845 453 846 454 852 456 853 457 857 460 862 461 864 462 865 463 866 464 867 465 869 466 874 461 877 469 879 470 880 471 881 472 882 473 883 474 884 475 886 476 895 469 899 460 900 480 906 482 907 483 913 484 923 485 929 486 942 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -692,13 +692,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -722,13 +722,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -736,7 +745,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -763,7 +772,7 @@ end
 
 local input_Casting, input_Casting_actions = rivet_input("Casting", {
 	{ "cast", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Cast" },
-}, nil)
+})
 
 local note: string = ""
 local notes: number = 0

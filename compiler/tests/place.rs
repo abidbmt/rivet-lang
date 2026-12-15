@@ -249,10 +249,16 @@ fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
 fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec<u8>)>) {
     for &c in &dom.instances[i].children {
         let inst = &dom.instances[c];
-        let source = match inst.get("Source") {
+        let mut source = match inst.get("Source") {
             Some(Value::String(source)) => source.clone(),
             _ => Vec::new(),
         };
+        // `rivet dev` sends the start scripts that can restart a playtest.
+        if source == rivet::sync::LIVE_START.as_bytes() {
+            source = rivet::project::START_SCRIPT.as_bytes().to_vec();
+        } else if source == rivet::sync::LIVE_CLIENT_START.as_bytes() {
+            source = rivet::project::CLIENT_START_SCRIPT.as_bytes().to_vec();
+        }
         out.push((inst.class.clone(), format!("{at}{}", inst.name()), source));
         folder_into(dom, c, &format!("{at}{}/", inst.name()), out);
     }
@@ -260,8 +266,8 @@ fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec
 
 /// Every example: the build `rivet dev` sends Studio holds the folders
 /// `rivet place` puts in the place, class, name and text, each in the Folder
-/// named for its place in `sync::OWNS`; and the server's folder, in both,
-/// names the game.
+/// named for its place in `sync::OWNS`, but for start scripts that can also
+/// restart a playtest; and the server's folder, in both, names the game.
 #[test]
 fn the_sync_holds_what_the_place_holds() {
     let examples = root().join("examples");

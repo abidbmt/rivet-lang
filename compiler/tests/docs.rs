@@ -20,8 +20,8 @@
 //! - ```` ```rivet,kits ```` gives the program tests/cases/kits' packages,
 //!   `use signal` among them.
 //! - A ```` ```text ```` block right after a ```` ```rivet ```` block that
-//!   starts `$ rivet run <file>`, `$ rivet test <folder>` or `$ rivet check
-//!   <folder>` is checked: the program, as it is after that block, is
+//!   starts `$ rivet run <file>`, `$ rivet test <folder>`, `$ rivet story
+//!   <folder>` or `$ rivet check <folder>` is checked: the program, as it is after that block, is
 //!   written there and the command run; the rest of the block is what it
 //!   prints.
 //! - ```` ```luau ```` blocks compile with Luau's own compiler.
@@ -281,7 +281,7 @@ fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
     ))
 }
 
-/// What one of `rivet run`, `test` or `check` prints for the program,
+/// What one of `rivet run`, `test`, `story` or `check` prints for the program,
 /// written where the command names it.
 fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, String> {
     let words: Vec<&str> = said.split_whitespace().collect();
@@ -295,8 +295,12 @@ fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, Stri
         .ok_or_else(|| format!("no file or folder in `{said}`"))?;
     let dir = match verb {
         "run" => scratch.join(Path::new(target).parent().unwrap_or(Path::new(""))),
-        "test" | "check" => scratch.join(target),
-        _ => return Err(format!("only run, test and check are checked: {said}")),
+        "test" | "story" | "check" => scratch.join(target),
+        _ => {
+            return Err(format!(
+                "only run, test, story and check are checked: {said}"
+            ));
+        }
     };
     if verb == "run" {
         assert!(target.ends_with("main.rivet") && program.files.len() == 1);
@@ -407,9 +411,9 @@ fn every_sample_in_the_docs_is_true() {
                 wrong.push(e);
             }
             if flags.contains(&"starter") {
-                if b.text != rivet::setup::STARTER {
+                if b.text != rivet::setup::STARTS[0].files[0].1 {
                     wrong.push(format!(
-                        "{}: this is not the game `rivet new` writes (compiler/src/starter/main.rivet)",
+                        "{}: this is not the game `rivet new` writes (starters/pad/main.rivet)",
                         at(&page, b.line)
                     ));
                 }
@@ -434,9 +438,14 @@ fn every_sample_in_the_docs_is_true() {
             }
             if let Some(n) = next
                 && n.info.first().map(String::as_str) == Some("text")
-                && ["$ rivet run ", "$ rivet test ", "$ rivet check "]
-                    .iter()
-                    .any(|c| n.text.starts_with(c))
+                && [
+                    "$ rivet run ",
+                    "$ rivet test ",
+                    "$ rivet story ",
+                    "$ rivet check ",
+                ]
+                .iter()
+                .any(|c| n.text.starts_with(c))
             {
                 i += 1;
                 let (said, expected) = n.text.split_once('\n').unwrap();
