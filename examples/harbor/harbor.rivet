@@ -136,8 +136,8 @@ fn stall(harbor: Folder) {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..Fish.all().len() {
-                price_row(Fish.all()[i], i)
+            for (i, fish) in Fish.all().enumerate() {
+                price_row(fish, i)
             }
         }
     }
