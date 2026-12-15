@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 777 1 778 2 780 4 781 5 783 6 784 7 786 9 787 10 788 11 794 4 796 41 797 47 798 48 799 47 800 49 801 47 802 50 803 47 804 41 806 63 807 64 808 65 809 64 810 66 811 64 812 67 813 64 814 68 815 64 816 63 818 435 819 436 821 443 822 444 826 443 830 447 831 448 833 449 841 448 843 452 845 453 846 454 852 456 853 457 857 460 862 461 864 462 865 463 866 464 867 465 869 466 874 461 877 469 879 470 880 471 881 472 882 473 883 474 884 475 886 476 895 469 899 460 900 480 906 482 907 483 913 484 923 485 929 486 942 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 777 100 787 1 788 2 790 4 791 5 793 6 794 7 796 9 797 10 798 11 804 4 806 55 807 56 808 57 809 56 810 58 811 56 812 59 813 56 814 60 815 56 816 55 818 427 819 428 821 435 822 436 826 435 830 439 831 440 833 441 841 440 843 444 845 445 846 446 852 448 853 449 857 452 862 453 864 454 865 455 866 456 867 457 869 458 874 453 877 461 879 462 880 463 881 464 882 465 883 466 884 467 886 468 895 461 899 452 900 472 906 474 907 475 913 476 923 477 929 478 942 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -774,6 +774,16 @@ local input_Casting, input_Casting_actions = rivet_input("Casting", {
 	{ "cast", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Cast" },
 })
 
+local function rivet_show_Ability(value: number)
+	if value == 0 then
+		return "Sword"
+	elseif value == 1 then
+		return "Fireball"
+	else
+		return "Heal"
+	end
+end
+
 local note: string = ""
 local notes: number = 0
 
@@ -792,16 +802,6 @@ local function tell(text: string)
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-
-local function Ability_label(self: number)
-	if self == 0 then
-		return "Sword"
-	elseif self == 1 then
-		return "Fireball"
-	else
-		return "Heal"
-	end
-end
 
 local function ability_named(name: string)
 	if name == "Sword" then
@@ -831,9 +831,9 @@ local function waiting(ability: number)
 	local left: number = (ready_at[ability] or 0) - now
 
 	if left <= 0 then
-		return `{Ability_label(ability)} ready`
+		return `{rivet_show_Ability(ability)} ready`
 	else
-		local _1 = Ability_label(ability)
+		local _1 = rivet_show_Ability(ability)
 		local _2 = math.ceil(left)
 		if _2 * 0 ~= 0 then rivet_whole("math.ceil") end
 		return `{_1} {_2}`
@@ -843,13 +843,13 @@ end
 do
 	local function _3()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:440")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:432")
 
 		if gui == nil then
 			return
 		end
 
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:442", @native function()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:434", @native function()
 			now = os.clock()
 			rivet_show(rivet_shows[2])
 		end, true))
@@ -903,7 +903,7 @@ do
 			return
 		end
 
-		input_Casting_actions.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:468", function()
+		input_Casting_actions.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:460", function()
 			local character = rivet_as_kids(me.Character, rivet_kids_Character, false)
 
 			if character == nil then

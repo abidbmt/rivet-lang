@@ -12,7 +12,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1661 778 1676 0 1678 3 1679 15 1680 16 1681 15 1682 17 1683 15 1684 3 1686 22 1687 29 1688 30 1689 29 1690 31 1691 29 1692 32 1693 29 1694 33 1695 29 1696 22 1699 38 1700 39 1701 38 1702 40 1703 38 1704 41 1705 38 1706 42 1707 38 1708 22 1711 47 1712 48 1713 47 1714 49 1715 47 1716 50 1717 47 1718 51 1719 47 1720 22 1723 56 1724 57 1725 56 1726 58 1727 56 1728 59 1729 56 1730 60 1731 56 1732 22 1734 65 1735 72 1736 73 1737 72 1738 74 1739 72 1740 75 1741 72 1742 76 1743 72 1744 65 1747 81 1748 82 1749 81 1750 83 1751 81 1752 84 1753 81 1754 85 1755 81 1756 65 1759 100 1760 101 1761 100 1762 102 1763 100 1764 103 1765 100 1766 104 1767 100 1768 65 1770 128 1771 129 1772 128 1774 132 1775 133 1776 132 1778 188 1779 189 1780 188 1782 192 1783 193 1784 192 1786 260 1787 261 1790 260 1792 296 1793 297 1794 298 1795 297 1797 426 1798 427 1799 428 1800 429 1801 430 1802 431 1803 432 1804 433 1805 435 1807 437 1808 438 1809 439 1810 438 1811 440 1812 438 1813 437 1815 444 1816 445 1817 444 1819 449 1820 450 1821 451 1822 450 1823 452 1824 450 1825 453 1826 450 1827 454 1828 450 1829 449 1831 458 1832 459 1833 460 1834 459 1835 461 1836 459 1837 462 1838 459 1839 463 1840 459 1841 458 1843 547 1844 548 1845 549 1846 550 1850 554 1851 550 1853 557 1854 558 1870 557 1872 561 1873 562 1875 564 1876 565 1877 566 1881 570 1882 566 1884 760 1885 761 1887 763 1888 764 1890 765 1891 766 1893 768 1894 769 1895 770 1901 763 1902 884 1913 885 1924 906 1926 908 1927 909 1929 911 1932 912 1934 914 1935 915 1938 918 1942 921 1943 922 1965 908 1969 1301 1970 1302 1972 1304 1977 1305 1985 1306 1986 1307 1987 1308 1988 1309 1989 1310 1990 1311 1991 1312 1992 1313 1993 1314 1994 1315 1995 1316 1996 1317 1997 1320 1999 1321 2003 1304 2005 1325 2010 1326 2017 1327 2020 1328 2021 1329 2024 1332 2027 1333 2029 1335 2033 1339 2051 1325 2053 1343 2054 1344 2055 1345 2056 1346 2057 1347 2058 1348 2059 1349 2060 1350 2061 1351 2062 1352 2063 1353 2064 1354 2066 1357 2067 1358 2071 1362 2072 1363 2073 1364 2074 1365 2080 1366 2082 1367 2087 1381 2088 1382 2090 1384 2091 1385 2094 1387 2095 1388 2100 1384 2102 1392 2103 1393 2106 1395 2107 1396 2112 1392 2114 1401 2115 1402 2116 1403 2117 1404 2118 1405 2119 1406 2120 1407 2121 1408 2122 1409 2123 1410 2124 1411 2125 1412 2127 1415 2128 1416 2132 1401 2133 1668 2144 1669 2155 1670 2166 1671 2167 1672 2168 1673 2170 1675 2171 1676 2175 1675 2179 1679 2180 1680 2181 1681 2182 1682 2186 1679 2188 1685 2189 1686 2190 1687 2194 1685 2198 1900 2200 1902 2201 1903 2202 1902 2204 1907 2205 1908 2211 1909 2212 1908 2214 1912 2215 1913 2221 1914 2222 1913 2224 1917 2225 1918 2226 1919 2227 1920 2229 1921 2239 1922 2240 1923 2246 1925 2249 1926 2264 1927 2265 1928 2266 1929 2267 1930 2268 1931 2269 1932 2270 1933 2271 1925 2274 1936 2276 1937 2277 1938 2278 1939 2279 1940 2280 1941 2281 1942 2282 1943 2283 1936 2286 1946 2288 1947 2298 1948 2303 1949 2304 1950 2305 1951 2306 1952 2307 1953 2309 1954 2310 1955 2317 1946 2319 1958 2320 1959 2325 1962 2327 1963 2332 1964 2333 1965 2335 1966 2340 1967 2341 1968 2342 1969 2344 1970 2345 1971 2352 1962 2354 1974 2355 1975 2361 1918 2362 1975 2364 1980 2365 1981 2366 1983 2367 1984 2368 1985 2370 1986 2380 1987 2381 1988 2387 1990 2389 1991 2390 1992 2391 1993 2392 1994 2393 1995 2394 1996 2395 1997 2396 1998 2397 1990 2400 2001 2402 2002 2403 2003 2404 2004 2405 2005 2406 2006 2407 2007 2408 2008 2409 2001 2412 2011 2414 2012 2425 2013 2426 2014 2428 2015 2437 2016 2438 2017 2439 2018 2441 2019 2442 2020 2449 2011 2451 2023 2452 2024 2458 1983 2459 2024 2461 2029 2463 2030 2464 2031 2470 2033 2475 2034 2477 2035 2486 2036 2487 2037 2488 2038 2489 2039 2490 2040 2491 2041 2493 2042 2494 2043 2501 2034 2503 2046 2504 2047 2508 2050 2510 2051 2515 2052 2516 2053 2517 2054 2518 2055 2520 2056 2521 2057 2527 2059 2529 2060 2530 2061 2531 2062 2532 2063 2533 2059 2536 2066 2543 2068 2546 2069 2551 2070 2552 2071 2553 2072 2554 2073 2555 2074 2556 2075 2557 2068 2560 2078 2562 2079 2567 2082 2569 2083 2574 2086 2575 2087 2576 2088 2577 2089 2578 2090 2579 2091 2580 2092 2581 2093 2583 2094 2584 2095 2591 2086 2593 2098 2594 2099 2598 2050 2601 2033 2607 2114 2608 2115 2609 2116 2611 2118 2612 2119 2615 2120 2616 2119 2617 2121 2618 2119 2619 2122 2620 2119 2621 2123 2628 2119 2629 2118 2631 2127 2632 2128 2635 2129 2636 2128 2637 2131 2638 2128 2639 2127 2641 2135 2642 2136 2643 2135 2645 2139 2646 2140 2647 2141 2648 2140 2650 2145 2651 2146 2657 2147 2662 2148 2668 2150 2670 2151 2675 2152 2677 2153 2678 2154 2685 2150 2688 2147 2690 2158 2693 2159 2698 2160 2699 2161 2700 2162 2701 2163 2702 2164 2703 2158 2707 2146 2708 2158 2710 2169 2711 2170 2712 2171 2713 2172 2714 2171 2716 2175 2717 2176 2718 2177 2720 2179 2721 2180 2722 2181 2725 2184 2728 2187 2729 2184 2731 2190 2732 2191 2733 2190 2735 2194 2736 2195 2739 2196 2740 2195 2741 2197 2742 2195 2743 2198 2744 2195 2745 2194 2747 2202 2748 2203 2749 2204 2750 2205 2751 2206 2752 2207 2753 2208 2754 2209 2755 2210 2756 2211 2757 2203 2758 2202 2760 2215 2761 2216 2762 2217 2763 2218 2764 2219 2765 2220 2766 2221 2767 2222 2768 2223 2769 2216 2770 2215 2772 2228 2773 2229 2779 2230 2786 2231 2788 2233 2790 2234 2792 2235 2807 2229 2808 2235 2810 2241 2811 2242 2817 2243 2824 2244 2826 2246 2828 2247 2830 2248 2845 2242 2846 2248 2848 2254 2849 2255 2853 2284 2855 2285 2856 2286 2862 2288 2867 2290 2868 2291 2869 2292 2870 2293 2871 2294 2873 2295 2874 2296 2880 2298 2883 2299 2888 2300 2889 2301 2890 2302 2892 2303 2901 2304 2902 2305 2903 2298 2906 2308 2907 2309 2910 2290 2911 2313 2913 2314 2918 2315 2919 2316 2921 2317 2926 2318 2927 2319 2928 2320 2930 2321 2931 2322 2938 2313 2940 2326 2943 2327 2948 2328 2949 2329 2950 2330 2951 2331 2952 2332 2953 2333 2954 2334 2955 2335 2956 2326 2959 2339 2960 2340 2961 2341 2962 2342 2964 2343 2965 2344 2972 2346 2974 2347 2976 2348 2977 2349 2978 2350 2979 2351 2980 2352 2981 2353 2982 2347 2995 2339 2996 2359 2998 2360 3003 2361 3004 2362 3005 2363 3007 2364 3008 2365 3014 2367 3016 2368 3022 2369 3032 2370 3033 2371 3040 2367 3042 2374 3045 2375 3052 2376 3053 2377 3054 2378 3055 2379 3056 2380 3057 2374 3061 2359 3062 2385 3064 2386 3069 2387 3070 2388 3071 2389 3073 2390 3074 2391 3076 2392 3081 2393 3083 2394 3092 2395 3093 2396 3094 2397 3096 2398 3097 2399 3104 2391 3105 2402 3107 2403 3116 2404 3117 2405 3119 2406 3128 2407 3129 2408 3130 2409 3132 2410 3133 2411 3140 2402 3142 2414 3145 2415 3150 2416 3151 2417 3152 2418 3153 2419 3154 2420 3155 2421 3156 2414 3160 2385 3162 2425 3165 2426 3171 2427 3176 2428 3177 2429 3178 2430 3179 2431 3180 2432 3181 2433 3182 2425 3185 2437 3187 2438 3192 2439 3193 2440 3194 2441 3195 2442 3197 2443 3198 2444 3204 2446 3206 2447 3207 2448 3208 2449 3209 2450 3210 2451 3211 2452 3212 2453 3213 2446 3216 2456 3218 2457 3223 2458 3224 2459 3226 2460 3231 2461 3232 2462 3233 2463 3235 2464 3236 2465 3242 2466 3250 2456 3252 2469 3253 2470 3258 2473 3259 2474 3260 2475 3261 2476 3263 2477 3268 2478 3269 2479 3270 2480 3272 2481 3273 2482 3279 2483 3287 2473 3289 2486 3290 2487 3293 2490 3295 2491 3300 2492 3301 2493 3303 2494 3308 2495 3309 2496 3310 2497 3312 2498 3313 2499 3319 2500 3327 2490 3329 2503 3330 2504 3335 2507 3337 2508 3346 2509 3347 2510 3349 2511 3358 2512 3359 2513 3360 2514 3362 2515 3363 2516 3370 2507 3372 2519 3373 2520 3376 2523 3379 2524 3384 2525 3385 2526 3386 2527 3387 2528 3388 2529 3389 2523 3393 2437 3394 2534 3396 2535 3401 2536 3402 2537 3403 2538 3404 2539 3406 2540 3407 2541 3413 2543 3416 2544 3427 2545 3428 2546 3429 2547 3431 2548 3436 2549 3437 2550 3438 2543 3441 2553 3444 2554 3449 2555 3450 2556 3451 2557 3452 2558 3453 2559 3454 2553 3457 2562 3458 2563 3459 2564 3460 2565 3462 2566 3463 2567 3464 2568 3467 2562 3470 2534 3471 2573 3473 2574 3478 2575 3479 2576 3480 2577 3481 2578 3483 2579 3484 2580 3490 2582 3492 2583 3493 2584 3494 2585 3495 2586 3496 2587 3497 2588 3498 2582 3501 2591 3502 2592 3505 2573 3508 2288 3510 2597 3511 2598 3512 2599 3513 2600 3514 2601 3516 2603 3517 2604 3520 2605 3531 2606 3532 2607 3533 2608 3534 2609 3535 2610 3536 2611 3537 2604 3541 2598 3544 2616 3545 2617 3546 2618 3547 2619 3548 2620 3550 2622 3551 2623 3554 2624 3565 2625 3566 2626 3568 2627 3577 2628 3578 2629 3579 2630 3580 2623 3584 2617 3587 2636 3588 2637 3594 2638 3595 2639 3597 2640 3600 2642 3601 2643 3606 2647 3612 2649 3613 2650 3614 2651 3618 2655 3619 2656 3622 2659 3623 2660 3627 2663 3628 2664 3632 2667 3633 2668 3638 2671 3639 2672 3644 2675 3645 2676 3650 2679 3651 2680 3660 0", {"rules.rivet", 0, "look.rivet", 423, "arena.rivet", 465, "rivet/note.rivet", 759, "fighter.rivet", 773, "combat.rivet", 878, "rivet/round.rivet", 1027, "shots.rivet", 1044, "weapons.rivet", 1370, "round.rivet", 1620, "shop.rivet", 1895, "screen.rivet", 2103, "main.rivet", 2682}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1664 741 1679 0 1681 575 1689 764 1701 801 1713 15 1714 22 1715 23 1716 22 1717 24 1718 22 1719 25 1720 22 1721 26 1722 22 1723 15 1726 31 1727 32 1728 31 1729 33 1730 31 1731 34 1732 31 1733 35 1734 31 1735 15 1738 40 1739 41 1740 40 1741 42 1742 40 1743 43 1744 40 1745 44 1746 40 1747 15 1750 49 1751 15 1753 53 1754 60 1755 61 1756 60 1757 62 1758 60 1759 63 1760 60 1761 64 1762 60 1763 53 1766 79 1767 80 1768 79 1769 81 1770 79 1771 82 1772 79 1773 83 1774 79 1775 53 1778 88 1779 53 1781 162 1782 163 1783 162 1785 166 1786 167 1787 166 1789 234 1790 235 1793 234 1795 389 1796 390 1797 391 1798 392 1799 393 1800 394 1801 395 1802 396 1803 398 1805 400 1806 401 1807 402 1808 401 1809 403 1810 401 1811 400 1813 407 1814 408 1815 407 1817 412 1818 413 1819 414 1820 413 1821 415 1822 413 1823 416 1824 413 1825 417 1826 413 1827 412 1829 421 1830 422 1831 423 1832 422 1833 424 1834 422 1835 425 1836 422 1837 426 1838 422 1839 421 1841 510 1842 511 1843 512 1844 513 1848 517 1849 513 1851 520 1852 521 1868 520 1870 524 1871 525 1873 527 1874 528 1875 529 1879 533 1880 529 1882 723 1883 724 1885 726 1886 727 1888 728 1889 729 1891 731 1892 732 1893 733 1899 726 1900 847 1911 848 1922 869 1924 871 1925 872 1927 874 1930 875 1932 877 1933 878 1936 881 1940 884 1941 885 1963 871 1967 1264 1968 1265 1970 1267 1975 1268 1983 1269 1984 1270 1985 1271 1986 1272 1987 1273 1988 1274 1989 1275 1990 1276 1991 1277 1992 1278 1993 1279 1994 1280 1995 1283 1997 1284 2001 1267 2003 1288 2008 1289 2015 1290 2018 1291 2019 1292 2022 1295 2025 1296 2027 1298 2031 1302 2049 1288 2051 1306 2052 1307 2053 1308 2054 1309 2055 1310 2056 1311 2057 1312 2058 1313 2059 1314 2060 1315 2061 1316 2062 1317 2064 1320 2065 1321 2069 1325 2070 1326 2071 1327 2072 1328 2078 1329 2080 1330 2085 1344 2086 1345 2088 1347 2089 1348 2092 1350 2093 1351 2098 1347 2100 1355 2101 1356 2104 1358 2105 1359 2110 1355 2112 1364 2113 1365 2114 1366 2115 1367 2116 1368 2117 1369 2118 1370 2119 1371 2120 1372 2121 1373 2122 1374 2123 1375 2125 1378 2126 1379 2130 1364 2131 1631 2142 1632 2153 1633 2164 1634 2165 1635 2166 1636 2168 1638 2169 1639 2173 1638 2177 1642 2178 1643 2179 1644 2180 1645 2184 1642 2186 1648 2187 1649 2188 1650 2192 1648 2196 1859 2198 1861 2199 1862 2200 1861 2202 1866 2203 1867 2209 1868 2210 1867 2212 1871 2213 1872 2219 1873 2220 1872 2222 1876 2223 1877 2224 1878 2225 1879 2227 1880 2237 1881 2238 1882 2244 1884 2247 1885 2262 1886 2263 1887 2264 1888 2265 1889 2266 1890 2267 1891 2268 1892 2269 1884 2272 1895 2274 1896 2275 1897 2276 1898 2277 1899 2278 1900 2279 1901 2280 1902 2281 1895 2284 1905 2286 1906 2296 1907 2301 1908 2302 1909 2303 1910 2304 1911 2305 1912 2307 1913 2308 1914 2315 1905 2317 1917 2318 1918 2323 1921 2325 1922 2330 1923 2331 1924 2333 1925 2338 1926 2339 1927 2340 1928 2342 1929 2343 1930 2350 1921 2352 1933 2353 1934 2359 1877 2360 1934 2362 1939 2363 1940 2364 1942 2365 1943 2366 1944 2368 1945 2378 1946 2379 1947 2385 1949 2387 1950 2388 1951 2389 1952 2390 1953 2391 1954 2392 1955 2393 1956 2394 1957 2395 1949 2398 1960 2400 1961 2401 1962 2402 1963 2403 1964 2404 1965 2405 1966 2406 1967 2407 1960 2410 1970 2412 1971 2423 1972 2424 1973 2426 1974 2435 1975 2436 1976 2437 1977 2439 1978 2440 1979 2447 1970 2449 1982 2450 1983 2456 1942 2457 1983 2459 1988 2461 1989 2462 1990 2468 1992 2473 1993 2475 1994 2484 1995 2485 1996 2486 1997 2487 1998 2488 1999 2489 2000 2491 2001 2492 2002 2499 1993 2501 2005 2502 2006 2506 2009 2508 2010 2513 2011 2514 2012 2515 2013 2516 2014 2518 2015 2519 2016 2525 2018 2527 2019 2528 2020 2529 2021 2530 2022 2531 2018 2534 2025 2541 2027 2544 2028 2549 2029 2550 2030 2551 2031 2552 2032 2553 2033 2554 2034 2555 2027 2558 2037 2560 2038 2565 2041 2567 2042 2572 2045 2573 2046 2574 2047 2575 2048 2576 2049 2577 2050 2578 2051 2579 2052 2581 2053 2582 2054 2589 2045 2591 2057 2592 2058 2596 2009 2599 1992 2605 2065 2606 2066 2607 2067 2608 2068 2611 2069 2614 2072 2617 2074 2618 2072 2620 2083 2621 2084 2622 2085 2625 2084 2627 2103 2628 2104 2629 2105 2631 2107 2632 2108 2635 2109 2636 2108 2637 2110 2638 2108 2639 2111 2640 2108 2641 2112 2648 2108 2649 2107 2651 2116 2652 2117 2655 2118 2656 2117 2657 2120 2658 2117 2659 2116 2661 2124 2662 2125 2663 2124 2665 2128 2666 2129 2667 2130 2668 2129 2670 2134 2671 2135 2677 2136 2682 2137 2688 2139 2690 2140 2695 2141 2697 2142 2698 2143 2705 2139 2708 2136 2710 2147 2713 2148 2718 2149 2719 2150 2720 2151 2721 2152 2722 2153 2723 2147 2727 2135 2728 2147 2730 2158 2731 2159 2732 2160 2733 2161 2734 2160 2736 2164 2737 2165 2738 2166 2740 2168 2741 2169 2742 2170 2745 2173 2748 2176 2749 2173 2751 2179 2752 2180 2753 2179 2755 2183 2756 2184 2759 2185 2760 2184 2761 2186 2762 2184 2763 2187 2764 2184 2765 2183 2767 2191 2768 2192 2769 2193 2770 2194 2771 2195 2772 2196 2773 2197 2774 2198 2775 2199 2776 2200 2777 2192 2778 2191 2780 2204 2781 2205 2782 2206 2783 2207 2784 2208 2785 2209 2786 2210 2787 2211 2788 2212 2789 2205 2790 2204 2792 2217 2793 2218 2799 2219 2806 2220 2808 2222 2810 2223 2812 2224 2827 2218 2828 2224 2830 2230 2831 2231 2837 2232 2844 2233 2846 2235 2848 2236 2850 2237 2865 2231 2866 2237 2868 2243 2869 2244 2873 2273 2875 2274 2876 2275 2882 2277 2887 2279 2888 2280 2889 2281 2890 2282 2891 2283 2893 2284 2894 2285 2900 2287 2902 2288 2915 2289 2916 2290 2917 2291 2919 2292 2928 2293 2929 2294 2930 2287 2933 2297 2934 2298 2937 2279 2938 2302 2940 2303 2945 2304 2946 2305 2948 2306 2953 2307 2954 2308 2955 2309 2957 2310 2958 2311 2965 2302 2967 2315 2970 2316 2975 2317 2976 2318 2977 2319 2978 2320 2979 2321 2980 2322 2981 2323 2982 2324 2983 2315 2986 2328 2987 2329 2988 2330 2989 2331 2991 2332 2992 2333 2999 2335 3001 2336 3003 2337 3004 2338 3005 2339 3006 2340 3007 2341 3008 2342 3009 2336 3022 2328 3023 2348 3025 2349 3030 2350 3031 2351 3032 2352 3034 2353 3035 2354 3041 2356 3043 2357 3049 2358 3059 2359 3060 2360 3067 2356 3069 2363 3072 2364 3079 2365 3080 2366 3081 2367 3082 2368 3083 2369 3084 2363 3088 2348 3089 2374 3091 2375 3096 2376 3097 2377 3098 2378 3100 2379 3101 2380 3103 2381 3108 2382 3110 2383 3119 2384 3120 2385 3121 2386 3123 2387 3124 2388 3131 2380 3132 2391 3134 2392 3143 2393 3144 2394 3146 2395 3155 2396 3156 2397 3157 2398 3159 2399 3160 2400 3167 2391 3169 2403 3172 2404 3177 2405 3178 2406 3179 2407 3180 2408 3181 2409 3182 2410 3183 2403 3187 2374 3189 2414 3192 2415 3198 2416 3203 2417 3204 2418 3205 2419 3206 2420 3207 2421 3208 2422 3209 2414 3212 2426 3214 2427 3219 2428 3220 2429 3221 2430 3222 2431 3224 2432 3225 2433 3231 2435 3233 2436 3234 2437 3235 2438 3236 2439 3237 2440 3238 2441 3239 2442 3240 2435 3243 2445 3245 2446 3250 2447 3251 2448 3253 2449 3258 2450 3259 2451 3260 2452 3262 2453 3263 2454 3269 2455 3277 2445 3279 2458 3280 2459 3285 2462 3286 2463 3287 2464 3288 2465 3290 2466 3295 2467 3296 2468 3297 2469 3299 2470 3300 2471 3306 2472 3314 2462 3316 2475 3317 2476 3320 2479 3322 2480 3327 2481 3328 2482 3330 2483 3335 2484 3336 2485 3337 2486 3339 2487 3340 2488 3346 2489 3354 2479 3356 2492 3357 2493 3362 2496 3364 2497 3373 2498 3374 2499 3376 2500 3385 2501 3386 2502 3387 2503 3389 2504 3390 2505 3397 2496 3399 2508 3400 2509 3403 2512 3405 2513 3418 2514 3419 2515 3420 2516 3421 2517 3422 2518 3423 2512 3427 2426 3428 2523 3430 2524 3435 2525 3436 2526 3437 2527 3438 2528 3440 2529 3441 2530 3447 2532 3450 2533 3461 2534 3462 2535 3463 2536 3465 2537 3470 2538 3471 2539 3472 2532 3475 2542 3478 2543 3483 2544 3484 2545 3485 2546 3486 2547 3487 2548 3488 2542 3491 2551 3492 2552 3493 2553 3494 2554 3496 2555 3497 2556 3498 2557 3501 2551 3504 2523 3505 2562 3507 2563 3512 2564 3513 2565 3514 2566 3515 2567 3517 2568 3518 2569 3524 2571 3526 2572 3527 2573 3528 2574 3529 2575 3530 2576 3531 2577 3532 2571 3535 2580 3536 2581 3539 2562 3542 2277 3544 2586 3545 2587 3546 2588 3547 2589 3548 2590 3550 2592 3551 2593 3554 2594 3565 2595 3566 2596 3567 2597 3568 2598 3569 2599 3570 2600 3571 2593 3575 2587 3578 2605 3579 2606 3580 2607 3581 2608 3582 2609 3584 2611 3585 2612 3588 2613 3599 2614 3600 2615 3602 2616 3611 2617 3612 2618 3613 2619 3614 2612 3618 2606 3621 2625 3622 2626 3628 2627 3629 2628 3631 2629 3634 2631 3635 2632 3640 2636 3646 2638 3647 2639 3648 2640 3652 2644 3653 2645 3656 2648 3657 2649 3661 2652 3662 2653 3666 2656 3667 2657 3672 2660 3673 2661 3678 2664 3679 2665 3684 2668 3685 2669 3694 0", {"rules.rivet", 0, "look.rivet", 386, "arena.rivet", 428, "rivet/note.rivet", 722, "fighter.rivet", 736, "combat.rivet", 841, "rivet/round.rivet", 990, "shots.rivet", 1007, "weapons.rivet", 1333, "round.rivet", 1583, "shop.rivet", 1854, "rivet/time.rivet", 2062, "screen.rivet", 2091, "main.rivet", 2671}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -190,6 +190,8 @@ local function rivet_until<T>(item: T, owner: Instance): T
 
 	return item
 end
+
+local rivet_clock: number? = nil
 
 local function rivet_same(a: any, b: any): boolean
 	if a == b then
@@ -564,9 +566,9 @@ local rivet_shows = {
 	rivet_set(), -- Fighter.weapon
 	rivet_set(), -- Fighter.wins
 	rivet_set(), -- Round.blue_players
+	rivet_set(), -- Round.ends
 	rivet_set(), -- Round.ready
 	rivet_set(), -- Round.red_players
-	rivet_set(), -- Round.seconds
 	rivet_set(), -- Round.stage
 	rivet_set(), -- Round.waiting
 	rivet_set(), -- the entries of every [Weapon: int]
@@ -576,6 +578,7 @@ local rivet_shows = {
 	rivet_set(), -- Relay.hp
 	rivet_set(), -- every Beacon
 	rivet_set(), -- every Relay
+	rivet_set(), -- the clock
 }
 
 local rivet_tags = game:GetService("CollectionService")
@@ -680,6 +683,7 @@ local function rivet_watch_tag(tag: string, class: string, attribute: string?, s
 	end
 end
 
+game:GetService("RunService").PreRender:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[36]) rivet_clock = nil if not ok then error(message, 0) end end)
 rivet_watch_tag("Beacon", "BasePart", "side", rivet_shows[30])
 rivet_watch_tag("Beacon", "BasePart", "hp", rivet_shows[31])
 rivet_watch_tag("Relay", "BasePart", "side", rivet_shows[32])
@@ -1142,9 +1146,8 @@ do
 
 		do
 			local v1 = buffer.readu8(b, at)
-			at += 1
-			local v2
-			v2, at = readint(b, at, len)
+			local v2 = buffer.readf64(b, at + 1)
+			at += 9
 			local v3
 			v3, at = readint(b, at, len)
 			local v4
@@ -1153,7 +1156,7 @@ do
 			v5, at = readint(b, at, len)
 			local v6
 			v6, at = readint(b, at, len)
-			a1 = {stage = v1, seconds = v2, red_players = v3, blue_players = v4, ready = v5, waiting = v6}
+			a1 = {stage = v1, ends = v2, red_players = v3, blue_players = v4, ready = v5, waiting = v6}
 		end
 
 		return a1
@@ -1675,23 +1678,35 @@ end, {
 
 local flash
 
-@native local function Side_name(self: number)
-	if self == 0 then
+@native local function rivet_show_Side(value: number)
+	if value == 0 then
 		return "Red"
 	else
 		return "Blue"
 	end
 end
 
-@native local function Weapon_name(self: number)
-	if self == 0 then
+@native local function rivet_show_Weapon(value: number)
+	if value == 0 then
 		return "Blaster"
-	elseif self == 1 then
+	elseif value == 1 then
 		return "Scatter"
-	elseif self == 2 then
+	elseif value == 2 then
 		return "Lance"
 	else
 		return "Mortar"
+	end
+end
+
+local function rivet_show_Ability(value: number)
+	if value == 0 then
+		return "Dash"
+	elseif value == 1 then
+		return "Shield"
+	elseif value == 2 then
+		return "Mend"
+	else
+		return "Turret"
 	end
 end
 
@@ -1731,16 +1746,8 @@ local function Weapon_price(self: number)
 	end
 end
 
-local function Ability_name(self: number)
-	if self == 0 then
-		return "Dash"
-	elseif self == 1 then
-		return "Shield"
-	elseif self == 2 then
-		return "Mend"
-	else
-		return "Turret"
-	end
+local function Weapon_all()
+	return {0, 1, 2, 3}
 end
 
 local function Ability_says(self: number)
@@ -1767,11 +1774,7 @@ local function Ability_price(self: number)
 	end
 end
 
-local function weapons()
-	return {0, 1, 2, 3}
-end
-
-local function abilities()
+local function Ability_all()
 	return {0, 1, 2, 3}
 end
 
@@ -1787,11 +1790,6 @@ local function upgrade_price(level: number)
 	local _1 = math.round(30 * 2 ^ (level - 2))
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return _1
-end
-
-local function clock(seconds: number)
-	local s: number = seconds % 60
-	return `{seconds // 60}:{if s < 10 then "0" else ""}{s}`
 end
 
 local RED: Color3 = Color3.fromRGB(220, 64, 64)
@@ -2130,7 +2128,7 @@ local function ring(at: vector, color: Color3, size: number)
 end
 
 remote_ring.OnClientEvent:Connect(rivet_thread("remote `ring`", ring, true))
-local round: {any} = {stage = 0, seconds = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0}
+local round: {any} = {stage = 0, ends = (rivet_clock or workspace:GetServerTimeNow()), red_players = 0, blue_players = 0, ready = 0, waiting = 0}
 
 local function synced_round(value: {any})
 	round = value
@@ -2247,7 +2245,7 @@ local function weapon_row(weapon: number, order: number)
 			local _11 = Instance.new("TextLabel")
 
 			local function _12()
-				local _13 = Weapon_name(weapon)
+				local _13 = rivet_show_Weapon(weapon)
 				local _14
 				local level: number? = Fighter.record.guns[weapon]
 
@@ -2386,7 +2384,7 @@ local function ability_row(ability: number, order: number)
 
 		do
 			local _26 = Instance.new("TextLabel")
-			_26.Text = Ability_name(ability)
+			_26.Text = `{rivet_show_Ability(ability)}`
 			_26.Position = UDim2.new(0, 10, 0, 4)
 			_26.Size = UDim2.new(1, -170, 0, 28)
 			_26.BackgroundTransparency = 1
@@ -2559,14 +2557,14 @@ do
 
 				do
 					for i = 1, 4 do
-						local _41 = weapons()
+						local _41 = Weapon_all()
 						weapon_row(_41[i] or rivet_past_end(_41, i), i).Parent = frame__
 					end
 				end
 
 				do
 					for i = 1, 4 do
-						local _42 = abilities()
+						local _42 = Ability_all()
 						ability_row(_42[i] or rivet_past_end(_42, i), 10 + i).Parent = frame__
 					end
 				end
@@ -2604,24 +2602,46 @@ do
 	_32()
 end
 
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _44 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _44 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _44
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _45 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _45 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _45
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _46 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
+	if _46 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_46 / scale, places)
+end
+
 local health: number = 100
 local max_health: number = 100
 local board_open: boolean = false
 
 local function round_text()
-	local _44 = round.stage
+	local _47 = round.stage
 
-	if _44 == 0 then
+	if _47 == 0 then
 		return "Waiting for players"
-	elseif _44 == 1 then
-		return `The match starts in {round.seconds}`
-	elseif _44 == 2 then
-		return clock(round.seconds)
+	elseif _47 == 1 then
+		return `The match starts in {clock_to(round.ends, 0)}`
+	elseif _47 == 2 then
+		return clock_to(round.ends, 0)
 	else
 		local side: number? = results.winner
 
 		if side ~= nil then
-			return `{Side_name(side)} wins!`
+			return `{rivet_show_Side(side)} wins!`
 		else
 			return "A draw"
 		end
@@ -2632,7 +2652,7 @@ local function side_text()
 	local side: number? = mine
 
 	if side ~= nil then
-		return `You are {Side_name(side)}: break the other beacon`
+		return `You are {rivet_show_Side(side)}: break the other beacon`
 	else
 		return "In the lobby"
 	end
@@ -2660,25 +2680,25 @@ local function beacon_bar(side: number, x: number)
 
 		do
 			do
-				local _45 = Instance.new("UICorner")
-				_45.CornerRadius = UDim.new(0, 7)
-				_45.Parent = frame____
+				local _48 = Instance.new("UICorner")
+				_48.CornerRadius = UDim.new(0, 7)
+				_48.Parent = frame____
 			end
 
 			local frame_____ = Instance.new("Frame")
 
-			local function _46()
+			local function _49()
 				frame_____.Size = UDim2.new(beacon_hp(side) / 1000, 0, 1, 0)
 			end
 
-			rivet_follow(frame_____, _46, rivet_shows[30], rivet_shows[31], rivet_shows[34])
+			rivet_follow(frame_____, _49, rivet_shows[30], rivet_shows[31], rivet_shows[34])
 			frame_____.BackgroundColor3 = side_color(side)
 
 			do
 				do
-					local _47 = Instance.new("UICorner")
-					_47.CornerRadius = UDim.new(0, 7)
-					_47.Parent = frame_____
+					local _50 = Instance.new("UICorner")
+					_50.CornerRadius = UDim.new(0, 7)
+					_50.Parent = frame_____
 				end
 			end
 
@@ -2688,19 +2708,19 @@ local function beacon_bar(side: number, x: number)
 		frame____.Parent = frame___
 
 		do
-			local _48 = Instance.new("TextLabel")
+			local _51 = Instance.new("TextLabel")
 
-			local function _49()
-				_48.Text = `{Side_name(side)} {beacon_hp(side)}   {relay_marks(side)}   {kills(side)} kills`
+			local function _52()
+				_51.Text = `{rivet_show_Side(side)} {beacon_hp(side)}   {relay_marks(side)}   {kills(side)} kills`
 			end
 
-			rivet_follow(_48, _49, rivet_shows[2], rivet_shows[3], rivet_shows[30], rivet_shows[31], rivet_shows[32], rivet_shows[33], rivet_shows[34], rivet_shows[35])
-			_48.Position = UDim2.new(0, 0, 0, 17)
-			_48.Size = UDim2.new(1, 0, 0, 16)
-			_48.BackgroundTransparency = 1
-			_48.TextColor3 = LIGHT
-			_48.TextScaled = true
-			_48.Parent = frame___
+			rivet_follow(_51, _52, rivet_shows[2], rivet_shows[3], rivet_shows[30], rivet_shows[31], rivet_shows[32], rivet_shows[33], rivet_shows[34], rivet_shows[35])
+			_51.Position = UDim2.new(0, 0, 0, 17)
+			_51.Size = UDim2.new(1, 0, 0, 16)
+			_51.BackgroundTransparency = 1
+			_51.TextColor3 = LIGHT
+			_51.TextScaled = true
+			_51.Parent = frame___
 		end
 	end
 
@@ -2710,16 +2730,16 @@ end
 local function weapon_text()
 	local weapon: number = Fighter.record.weapon
 	local level: number = Fighter.record.guns[weapon] or 1
-	return `{Weapon_name(weapon)} {level}: click`
+	return `{rivet_show_Weapon(weapon)} {level}: click`
 end
 
 @native local function owned_text()
 	local owned: {any} = {}
 	local key: number = 1
 
-	for _, weapon: number in weapons() do
+	for _, weapon: number in Weapon_all() do
 		if Fighter.record.guns[weapon] ~= nil then
-			table.insert(owned, `{key} {Weapon_name(weapon)}`)
+			table.insert(owned, `{key} {rivet_show_Weapon(weapon)}`)
 		end
 
 		key += 1
@@ -2733,11 +2753,11 @@ local function pick_color(side: number?)
 end
 
 local function lobby_text()
-	local _50 = round.stage
+	local _53 = round.stage
 
-	if _50 == 1 then
-		return `Starts in {round.seconds}   {round.ready} of {round.waiting} ready`
-	elseif _50 == 0 then
+	if _53 == 1 then
+		return `Starts in {clock_to(round.ends, 0)}   {round.ready} of {round.waiting} ready`
+	elseif _53 == 0 then
 		return "Waiting for players"
 	else
 		return "A match is on: you join the next one"
@@ -2745,28 +2765,28 @@ local function lobby_text()
 end
 
 local function row_label(row: {any}, order: number)
-	local _51 = Instance.new("TextLabel")
-	_51.Text = `{row.name}    {row.kills} / {row.deaths}    {row.hurt} hurt    {row.broke} broken`
-	_51.Size = UDim2.new(1, 0, 0, 26)
-	_51.LayoutOrder = order
-	_51.BackgroundColor3 = side_color(row.side)
-	_51.BackgroundTransparency = 0.6
-	_51.TextColor3 = LIGHT
-	_51.TextScaled = true
-	_51.TextXAlignment = Enum.TextXAlignment.Left
-	return _51
+	local _54 = Instance.new("TextLabel")
+	_54.Text = `{row.name}    {row.kills} / {row.deaths}    {row.hurt} hurt    {row.broke} broken`
+	_54.Size = UDim2.new(1, 0, 0, 26)
+	_54.LayoutOrder = order
+	_54.BackgroundColor3 = side_color(row.side)
+	_54.BackgroundTransparency = 0.6
+	_54.TextColor3 = LIGHT
+	_54.TextScaled = true
+	_54.TextXAlignment = Enum.TextXAlignment.Left
+	return _54
 end
 
 local function side_title(side: number)
-	local _52 = Instance.new("TextLabel")
-	_52.Text = Side_name(side)
-	_52.Size = UDim2.new(1, 0, 0, 28)
-	_52.LayoutOrder = 0
-	_52.BackgroundTransparency = 1
-	_52.TextColor3 = side_color(side)
-	_52.TextScaled = true
-	_52.Font = Enum.Font.BuilderSansBold
-	return _52
+	local _55 = Instance.new("TextLabel")
+	_55.Text = `{rivet_show_Side(side)}`
+	_55.Size = UDim2.new(1, 0, 0, 28)
+	_55.LayoutOrder = 0
+	_55.BackgroundTransparency = 1
+	_55.TextColor3 = side_color(side)
+	_55.TextScaled = true
+	_55.Font = Enum.Font.BuilderSansBold
+	return _55
 end
 
 local function result_list(side: number, x: number)
@@ -2777,31 +2797,31 @@ local function result_list(side: number, x: number)
 
 	do
 		do
-			local _53 = Instance.new("UIListLayout")
-			_53.Padding = UDim.new(0, 4)
-			_53.SortOrder = Enum.SortOrder.LayoutOrder
-			_53.Parent = frame______
+			local _56 = Instance.new("UIListLayout")
+			_56.Padding = UDim.new(0, 4)
+			_56.SortOrder = Enum.SortOrder.LayoutOrder
+			_56.Parent = frame______
 		end
 
 		side_title(side).Parent = frame______
 
-		@native local function _54()
-			local function _55(row: {any}, _56)
+		@native local function _57()
+			local function _58(row: {any}, _59)
 				do
 					if row.side == side then
-						local _57 = row_label(row, 1)
-						_57.Parent = frame______
-						rivet_made(_56, _57)
+						local _60 = row_label(row, 1)
+						_60.Parent = frame______
+						rivet_made(_59, _60)
 					end
 				end
 			end
 
 			for _, row: {any} in results.rows do
-				rivet_row(row, _55)
+				rivet_row(row, _58)
 			end
 		end
 
-		rivet_rows(frame______, _54, true, "flat", rivet_shows[9])
+		rivet_rows(frame______, _57, true, "flat", rivet_shows[9])
 	end
 
 	return frame______
@@ -2815,31 +2835,31 @@ local function board_list(side: number, x: number)
 
 	do
 		do
-			local _58 = Instance.new("UIListLayout")
-			_58.Padding = UDim.new(0, 4)
-			_58.SortOrder = Enum.SortOrder.LayoutOrder
-			_58.Parent = frame_______
+			local _61 = Instance.new("UIListLayout")
+			_61.Padding = UDim.new(0, 4)
+			_61.SortOrder = Enum.SortOrder.LayoutOrder
+			_61.Parent = frame_______
 		end
 
 		side_title(side).Parent = frame_______
 
-		@native local function _59()
-			local function _60(row: {any}, _61)
+		@native local function _62()
+			local function _63(row: {any}, _64)
 				do
 					if row.side == side then
-						local _62 = row_label(row, 1)
-						_62.Parent = frame_______
-						rivet_made(_61, _62)
+						local _65 = row_label(row, 1)
+						_65.Parent = frame_______
+						rivet_made(_64, _65)
 					end
 				end
 			end
 
 			for _, row: {any} in board do
-				rivet_row(row, _60)
+				rivet_row(row, _63)
 			end
 		end
 
-		rivet_rows(frame_______, _59, true, "flat", rivet_shows[8])
+		rivet_rows(frame_______, _62, true, "flat", rivet_shows[8])
 	end
 
 	return frame_______
@@ -2851,9 +2871,9 @@ local function feed_text(line: {any})
 end
 
 do
-	local function _63()
+	local function _66()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:183")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:184")
 
 		if gui == nil then
 			return
@@ -2872,35 +2892,42 @@ do
 
 			do
 				do
-					local _64 = Instance.new("UICorner")
-					_64.CornerRadius = UDim.new(0, 10)
-					_64.Parent = frame________
+					local _67 = Instance.new("UICorner")
+					_67.CornerRadius = UDim.new(0, 10)
+					_67.Parent = frame________
 				end
 
 				do
-					local _65 = Instance.new("TextLabel")
+					local _68 = Instance.new("TextLabel")
+					local _69
 
-					local function _66()
-						_65.Text = round_text()
-					end
+					local function _70()
+						local _71
+						_71 = round_text()
 
-					rivet_follow(_65, _66, rivet_shows[7], rivet_shows[9], rivet_shows[26], rivet_shows[27])
-					_65.Position = UDim2.new(0, 12, 0, 6)
-					_65.Size = UDim2.new(1, -24, 0, 34)
-					_65.BackgroundTransparency = 1
-
-					local function _67()
-						if round.stage == 3 then
-							_65.TextColor3 = maybe_color(results.winner)
-						else
-							_65.TextColor3 = LIGHT
+						if _71 ~= _69 then
+							_69 = _71
+							_68.Text = _71
 						end
 					end
 
-					rivet_follow(_65, _67, rivet_shows[7], rivet_shows[9], rivet_shows[27])
-					_65.TextScaled = true
-					_65.Font = Enum.Font.BuilderSansBold
-					_65.Parent = frame________
+					rivet_follow(_68, _70, rivet_shows[7], rivet_shows[9], rivet_shows[24], rivet_shows[27], rivet_shows[36])
+					_68.Position = UDim2.new(0, 12, 0, 6)
+					_68.Size = UDim2.new(1, -24, 0, 34)
+					_68.BackgroundTransparency = 1
+
+					local function _72()
+						if round.stage == 3 then
+							_68.TextColor3 = maybe_color(results.winner)
+						else
+							_68.TextColor3 = LIGHT
+						end
+					end
+
+					rivet_follow(_68, _72, rivet_shows[7], rivet_shows[9], rivet_shows[27])
+					_68.TextScaled = true
+					_68.Font = Enum.Font.BuilderSansBold
+					_68.Parent = frame________
 				end
 
 				beacon_bar(0, 0).Parent = frame________
@@ -2910,50 +2937,50 @@ do
 			frame________.Parent = screengui_
 			local textlabel = Instance.new("TextLabel")
 
-			local function _68()
+			local function _73()
 				textlabel.Text = side_text()
 			end
 
-			rivet_follow(textlabel, _68, rivet_shows[10])
+			rivet_follow(textlabel, _73, rivet_shows[10])
 			textlabel.Position = UDim2.new(0.5, -200, 0, 108)
 			textlabel.Size = UDim2.new(0, 400, 0, 28)
 
-			local function _69()
+			local function _74()
 				textlabel.BackgroundColor3 = maybe_color(mine)
 			end
 
-			rivet_follow(textlabel, _69, rivet_shows[10])
+			rivet_follow(textlabel, _74, rivet_shows[10])
 			textlabel.TextColor3 = LIGHT
 			textlabel.TextScaled = true
 			textlabel.Font = Enum.Font.BuilderSansBold
 
 			do
 				do
-					local _70 = Instance.new("UICorner")
-					_70.CornerRadius = UDim.new(0, 8)
-					_70.Parent = textlabel
+					local _75 = Instance.new("UICorner")
+					_75.CornerRadius = UDim.new(0, 8)
+					_75.Parent = textlabel
 				end
 			end
 
 			textlabel.Parent = screengui_
 
 			do
-				local _71 = Instance.new("TextLabel")
+				local _76 = Instance.new("TextLabel")
 
-				local function _72()
-					_71.Text = `{Fighter.record.coins} coins    {Fighter.record.wins} wins`
+				local function _77()
+					_76.Text = `{Fighter.record.coins} coins    {Fighter.record.wins} wins`
 				end
 
-				rivet_follow(_71, _72, rivet_shows[18], rivet_shows[22])
-				_71.Position = UDim2.new(0, 16, 0, 16)
-				_71.Size = UDim2.new(0, 300, 0, 32)
-				_71.BackgroundTransparency = 1
-				_71.TextColor3 = GOLD
-				_71.TextStrokeTransparency = 0.4
-				_71.TextScaled = true
-				_71.TextXAlignment = Enum.TextXAlignment.Left
-				_71.Font = Enum.Font.BuilderSansBold
-				_71.Parent = screengui_
+				rivet_follow(_76, _77, rivet_shows[18], rivet_shows[22])
+				_76.Position = UDim2.new(0, 16, 0, 16)
+				_76.Size = UDim2.new(0, 300, 0, 32)
+				_76.BackgroundTransparency = 1
+				_76.TextColor3 = GOLD
+				_76.TextStrokeTransparency = 0.4
+				_76.TextScaled = true
+				_76.TextXAlignment = Enum.TextXAlignment.Left
+				_76.Font = Enum.Font.BuilderSansBold
+				_76.Parent = screengui_
 			end
 
 			local frame_________ = Instance.new("Frame")
@@ -2963,63 +2990,63 @@ do
 
 			do
 				do
-					local _73 = Instance.new("UIListLayout")
-					_73.Padding = UDim.new(0, 4)
-					_73.SortOrder = Enum.SortOrder.LayoutOrder
-					_73.Parent = frame_________
+					local _78 = Instance.new("UIListLayout")
+					_78.Padding = UDim.new(0, 4)
+					_78.SortOrder = Enum.SortOrder.LayoutOrder
+					_78.Parent = frame_________
 				end
 
-				@native local function _74()
-					local function _75(line: {any}, _76)
+				@native local function _79()
+					local function _80(line: {any}, _81)
 						do
-							local _77 = Instance.new("TextLabel")
-							_77.Text = feed_text(line)
-							_77.Size = UDim2.new(1, 0, 0, 26)
-							_77.BackgroundColor3 = side_color(line.fell.side)
-							_77.BackgroundTransparency = 0.35
-							_77.TextColor3 = LIGHT
-							_77.TextScaled = true
-							_77.Parent = frame_________
-							rivet_made(_76, _77)
+							local _82 = Instance.new("TextLabel")
+							_82.Text = feed_text(line)
+							_82.Size = UDim2.new(1, 0, 0, 26)
+							_82.BackgroundColor3 = side_color(line.fell.side)
+							_82.BackgroundTransparency = 0.35
+							_82.TextColor3 = LIGHT
+							_82.TextScaled = true
+							_82.Parent = frame_________
+							rivet_made(_81, _82)
 						end
 					end
 
 					for _, line: {any} in feed do
-						rivet_row(line, _75)
+						rivet_row(line, _80)
 					end
 				end
 
-				rivet_rows(frame_________, _74, true, "deep", rivet_shows[4])
+				rivet_rows(frame_________, _79, true, "deep", rivet_shows[4])
 			end
 
 			frame_________.Parent = screengui_
 			local frame__________ = Instance.new("Frame")
 
-			local function _78()
+			local function _83()
 				frame__________.Visible = mine ~= nil
 			end
 
-			rivet_follow(frame__________, _78, rivet_shows[10])
+			rivet_follow(frame__________, _83, rivet_shows[10])
 			frame__________.Position = UDim2.new(0, 16, 1, -60)
 			frame__________.Size = UDim2.new(0, 260, 0, 40)
 			frame__________.BackgroundColor3 = PANEL
 
 			do
 				do
-					local _79 = Instance.new("UICorner")
-					_79.CornerRadius = UDim.new(0, 8)
-					_79.Parent = frame__________
+					local _84 = Instance.new("UICorner")
+					_84.CornerRadius = UDim.new(0, 8)
+					_84.Parent = frame__________
 				end
 
 				local frame___________ = Instance.new("Frame")
 
-				local function _80()
+				local function _85()
 					frame___________.Size = UDim2.new(math.max(0, health / max_health), 0, 1, 0)
 				end
 
-				rivet_follow(frame___________, _80, rivet_shows[14], rivet_shows[15])
+				rivet_follow(frame___________, _85, rivet_shows[14], rivet_shows[15])
 
-				local function _81()
+				local function _86()
 					if health > max_health / 3 then
 						frame___________.BackgroundColor3 = GREEN
 					else
@@ -3027,45 +3054,45 @@ do
 					end
 				end
 
-				rivet_follow(frame___________, _81, rivet_shows[14], rivet_shows[15])
+				rivet_follow(frame___________, _86, rivet_shows[14], rivet_shows[15])
 
 				do
 					do
-						local _82 = Instance.new("UICorner")
-						_82.CornerRadius = UDim.new(0, 8)
-						_82.Parent = frame___________
+						local _87 = Instance.new("UICorner")
+						_87.CornerRadius = UDim.new(0, 8)
+						_87.Parent = frame___________
 					end
 				end
 
 				frame___________.Parent = frame__________
 
 				do
-					local _83 = Instance.new("TextLabel")
+					local _88 = Instance.new("TextLabel")
 
-					local function _84()
-						local _85 = math.ceil(health)
-						if _85 * 0 ~= 0 then rivet_whole("math.ceil") end
-						_83.Text = `{_85}`
+					local function _89()
+						local _90 = math.ceil(health)
+						if _90 * 0 ~= 0 then rivet_whole("math.ceil") end
+						_88.Text = `{_90}`
 					end
 
-					rivet_follow(_83, _84, rivet_shows[14])
-					_83.Size = UDim2.new(1, 0, 1, 0)
-					_83.BackgroundTransparency = 1
-					_83.TextColor3 = LIGHT
-					_83.TextScaled = true
-					_83.Font = Enum.Font.BuilderSansBold
-					_83.Parent = frame__________
+					rivet_follow(_88, _89, rivet_shows[14])
+					_88.Size = UDim2.new(1, 0, 1, 0)
+					_88.BackgroundTransparency = 1
+					_88.TextColor3 = LIGHT
+					_88.TextScaled = true
+					_88.Font = Enum.Font.BuilderSansBold
+					_88.Parent = frame__________
 				end
 			end
 
 			frame__________.Parent = screengui_
 			local frame____________ = Instance.new("Frame")
 
-			local function _86()
+			local function _91()
 				frame____________.Visible = mine ~= nil
 			end
 
-			rivet_follow(frame____________, _86, rivet_shows[10])
+			rivet_follow(frame____________, _91, rivet_shows[10])
 			frame____________.Position = UDim2.new(0.5, -240, 1, -96)
 			frame____________.Size = UDim2.new(0, 480, 0, 84)
 			frame____________.BackgroundTransparency = 1
@@ -3073,14 +3100,14 @@ do
 			do
 				local textlabel_ = Instance.new("TextLabel")
 
-				local function _87()
+				local function _92()
 					textlabel_.Text = weapon_text()
 				end
 
-				rivet_follow(textlabel_, _87, rivet_shows[19], rivet_shows[21], rivet_shows[29])
+				rivet_follow(textlabel_, _92, rivet_shows[19], rivet_shows[21], rivet_shows[29])
 				textlabel_.Size = UDim2.new(0.5, -6, 0, 52)
 
-				local function _88()
+				local function _93()
 					if fire_ready then
 						textlabel_.BackgroundColor3 = maybe_color(mine)
 					else
@@ -3088,35 +3115,35 @@ do
 					end
 				end
 
-				rivet_follow(textlabel_, _88, rivet_shows[5], rivet_shows[10])
+				rivet_follow(textlabel_, _93, rivet_shows[5], rivet_shows[10])
 				textlabel_.TextColor3 = LIGHT
 				textlabel_.TextScaled = true
 				textlabel_.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _89 = Instance.new("UICorner")
-						_89.CornerRadius = UDim.new(0, 10)
-						_89.Parent = textlabel_
+						local _94 = Instance.new("UICorner")
+						_94.CornerRadius = UDim.new(0, 10)
+						_94.Parent = textlabel_
 					end
 				end
 
 				textlabel_.Parent = frame____________
 				local textlabel__ = Instance.new("TextLabel")
 
-				local function _90()
+				local function _95()
 					if ability_ready then
-						textlabel__.Text = `Q: {Ability_name(Fighter.record.ability)}`
+						textlabel__.Text = `Q: {rivet_show_Ability(Fighter.record.ability)}`
 					else
-						textlabel__.Text = `Q: {Ability_name(Fighter.record.ability)}, charging`
+						textlabel__.Text = `Q: {rivet_show_Ability(Fighter.record.ability)}, charging`
 					end
 				end
 
-				rivet_follow(textlabel__, _90, rivet_shows[6], rivet_shows[17])
+				rivet_follow(textlabel__, _95, rivet_shows[6], rivet_shows[17])
 				textlabel__.Position = UDim2.new(0.5, 6, 0, 0)
 				textlabel__.Size = UDim2.new(0.5, -6, 0, 52)
 
-				local function _91()
+				local function _96()
 					if ability_ready then
 						textlabel__.BackgroundColor3 = ability_color(Fighter.record.ability)
 					else
@@ -3124,71 +3151,71 @@ do
 					end
 				end
 
-				rivet_follow(textlabel__, _91, rivet_shows[6], rivet_shows[17])
+				rivet_follow(textlabel__, _96, rivet_shows[6], rivet_shows[17])
 				textlabel__.TextColor3 = PANEL
 				textlabel__.TextScaled = true
 				textlabel__.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _92 = Instance.new("UICorner")
-						_92.CornerRadius = UDim.new(0, 10)
-						_92.Parent = textlabel__
+						local _97 = Instance.new("UICorner")
+						_97.CornerRadius = UDim.new(0, 10)
+						_97.Parent = textlabel__
 					end
 				end
 
 				textlabel__.Parent = frame____________
 
 				do
-					local _93 = Instance.new("TextLabel")
+					local _98 = Instance.new("TextLabel")
 
-					local function _94()
-						_93.Text = owned_text()
+					local function _99()
+						_98.Text = owned_text()
 					end
 
-					rivet_follow(_93, _94, rivet_shows[19], rivet_shows[29])
-					_93.Position = UDim2.new(0, 0, 0, 58)
-					_93.Size = UDim2.new(1, 0, 0, 22)
-					_93.BackgroundTransparency = 1
-					_93.TextColor3 = LIGHT
-					_93.TextStrokeTransparency = 0.5
-					_93.TextScaled = true
-					_93.Parent = frame____________
+					rivet_follow(_98, _99, rivet_shows[19], rivet_shows[29])
+					_98.Position = UDim2.new(0, 0, 0, 58)
+					_98.Size = UDim2.new(1, 0, 0, 22)
+					_98.BackgroundTransparency = 1
+					_98.TextColor3 = LIGHT
+					_98.TextStrokeTransparency = 0.5
+					_98.TextScaled = true
+					_98.Parent = frame____________
 				end
 			end
 
 			frame____________.Parent = screengui_
 
 			do
-				local _95 = Instance.new("TextLabel")
+				local _100 = Instance.new("TextLabel")
 
-				local function _96()
-					_95.Text = note
+				local function _101()
+					_100.Text = note
 				end
 
-				rivet_follow(_95, _96, rivet_shows[1])
+				rivet_follow(_100, _101, rivet_shows[1])
 
-				local function _97()
-					_95.Visible = note ~= ""
+				local function _102()
+					_100.Visible = note ~= ""
 				end
 
-				rivet_follow(_95, _97, rivet_shows[1])
-				_95.Position = UDim2.new(0.5, -260, 1, -148)
-				_95.Size = UDim2.new(0, 520, 0, 36)
-				_95.BackgroundColor3 = PANEL
-				_95.BackgroundTransparency = 0.2
-				_95.TextColor3 = LIGHT
-				_95.TextScaled = true
-				_95.Parent = screengui_
+				rivet_follow(_100, _102, rivet_shows[1])
+				_100.Position = UDim2.new(0.5, -260, 1, -148)
+				_100.Size = UDim2.new(0, 520, 0, 36)
+				_100.BackgroundColor3 = PANEL
+				_100.BackgroundTransparency = 0.2
+				_100.TextColor3 = LIGHT
+				_100.TextScaled = true
+				_100.Parent = screengui_
 			end
 
 			local frame_____________ = Instance.new("Frame")
 
-			local function _98()
+			local function _103()
 				frame_____________.Visible = mine == nil and round.stage ~= 3
 			end
 
-			rivet_follow(frame_____________, _98, rivet_shows[7], rivet_shows[10], rivet_shows[27])
+			rivet_follow(frame_____________, _103, rivet_shows[7], rivet_shows[10], rivet_shows[27])
 			frame_____________.Position = UDim2.new(0.5, -230, 0.5, -90)
 			frame_____________.Size = UDim2.new(0, 460, 0, 200)
 			frame_____________.BackgroundColor3 = PANEL
@@ -3196,63 +3223,63 @@ do
 
 			do
 				do
-					local _99 = Instance.new("UICorner")
-					_99.CornerRadius = UDim.new(0, 12)
-					_99.Parent = frame_____________
+					local _104 = Instance.new("UICorner")
+					_104.CornerRadius = UDim.new(0, 12)
+					_104.Parent = frame_____________
 				end
 
 				do
-					local _100 = Instance.new("TextLabel")
-					_100.Text = "Pick a side"
-					_100.Position = UDim2.new(0, 12, 0, 8)
-					_100.Size = UDim2.new(1, -24, 0, 30)
-					_100.BackgroundTransparency = 1
-					_100.TextColor3 = LIGHT
-					_100.TextScaled = true
-					_100.Font = Enum.Font.BuilderSansBold
-					_100.Parent = frame_____________
+					local _105 = Instance.new("TextLabel")
+					_105.Text = "Pick a side"
+					_105.Position = UDim2.new(0, 12, 0, 8)
+					_105.Size = UDim2.new(1, -24, 0, 30)
+					_105.BackgroundTransparency = 1
+					_105.TextColor3 = LIGHT
+					_105.TextScaled = true
+					_105.Font = Enum.Font.BuilderSansBold
+					_105.Parent = frame_____________
 				end
 
 				local red = Instance.new("TextButton")
 
-				local function _101()
+				local function _106()
 					red.Text = `Red  {round.red_players}`
 				end
 
-				rivet_follow(red, _101, rivet_shows[7], rivet_shows[25])
+				rivet_follow(red, _106, rivet_shows[7], rivet_shows[26])
 				red.Position = UDim2.new(0, 12, 0, 46)
 				red.Size = UDim2.new(0.33, -16, 0, 48)
 
-				local function _102()
+				local function _107()
 					red.BackgroundColor3 = pick_color(0)
 				end
 
-				rivet_follow(red, _102, rivet_shows[11])
+				rivet_follow(red, _107, rivet_shows[11])
 				red.TextColor3 = LIGHT
 				red.TextScaled = true
 				red.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _103 = Instance.new("UICorner")
-						_103.CornerRadius = UDim.new(0, 8)
-						_103.Parent = red
+						local _108 = Instance.new("UICorner")
+						_108.CornerRadius = UDim.new(0, 8)
+						_108.Parent = red
 					end
 
 					do
-						local _104 = Instance.new("UIStroke")
-						_104.Color = RED
-						_104.Thickness = 2
-						_104.Parent = red
+						local _109 = Instance.new("UIStroke")
+						_109.Color = RED
+						_109.Thickness = 2
+						_109.Parent = red
 					end
 				end
 
 				red.Parent = frame_____________
 
-				red.Activated:Connect(rivet_thread("`on` at screen.rivet:366", function()
-					local _105 = buffer.create(1)
-					buffer.writeu8(_105, 0, 0)
-					remote_pick:FireServer(_105)
+				red.Activated:Connect(rivet_thread("`on` at screen.rivet:367", function()
+					local _110 = buffer.create(1)
+					buffer.writeu8(_110, 0, 0)
+					remote_pick:FireServer(_110)
 				end, true))
 
 				local any = Instance.new("TextButton")
@@ -3260,81 +3287,81 @@ do
 				any.Position = UDim2.new(0.33, 4, 0, 46)
 				any.Size = UDim2.new(0.34, -8, 0, 48)
 
-				local function _106()
+				local function _111()
 					any.BackgroundColor3 = pick_color(nil)
 				end
 
-				rivet_follow(any, _106, rivet_shows[11])
+				rivet_follow(any, _111, rivet_shows[11])
 				any.TextColor3 = LIGHT
 				any.TextScaled = true
 				any.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _107 = Instance.new("UICorner")
-						_107.CornerRadius = UDim.new(0, 8)
-						_107.Parent = any
+						local _112 = Instance.new("UICorner")
+						_112.CornerRadius = UDim.new(0, 8)
+						_112.Parent = any
 					end
 
 					do
-						local _108 = Instance.new("UIStroke")
-						_108.Color = GREY
-						_108.Thickness = 2
-						_108.Parent = any
+						local _113 = Instance.new("UIStroke")
+						_113.Color = GREY
+						_113.Thickness = 2
+						_113.Parent = any
 					end
 				end
 
 				any.Parent = frame_____________
 
-				any.Activated:Connect(rivet_thread("`on` at screen.rivet:383", function()
+				any.Activated:Connect(rivet_thread("`on` at screen.rivet:384", function()
 					remote_pick_any:FireServer()
 				end, true))
 
 				local blue = Instance.new("TextButton")
 
-				local function _109()
+				local function _114()
 					blue.Text = `Blue  {round.blue_players}`
 				end
 
-				rivet_follow(blue, _109, rivet_shows[7], rivet_shows[23])
+				rivet_follow(blue, _114, rivet_shows[7], rivet_shows[23])
 				blue.Position = UDim2.new(0.67, 4, 0, 46)
 				blue.Size = UDim2.new(0.33, -16, 0, 48)
 
-				local function _110()
+				local function _115()
 					blue.BackgroundColor3 = pick_color(1)
 				end
 
-				rivet_follow(blue, _110, rivet_shows[11])
+				rivet_follow(blue, _115, rivet_shows[11])
 				blue.TextColor3 = LIGHT
 				blue.TextScaled = true
 				blue.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _111 = Instance.new("UICorner")
-						_111.CornerRadius = UDim.new(0, 8)
-						_111.Parent = blue
+						local _116 = Instance.new("UICorner")
+						_116.CornerRadius = UDim.new(0, 8)
+						_116.Parent = blue
 					end
 
 					do
-						local _112 = Instance.new("UIStroke")
-						_112.Color = BLUE
-						_112.Thickness = 2
-						_112.Parent = blue
+						local _117 = Instance.new("UIStroke")
+						_117.Color = BLUE
+						_117.Thickness = 2
+						_117.Parent = blue
 					end
 				end
 
 				blue.Parent = frame_____________
 
-				blue.Activated:Connect(rivet_thread("`on` at screen.rivet:400", function()
-					local _113 = buffer.create(1)
-					buffer.writeu8(_113, 0, 1)
-					remote_pick:FireServer(_113)
+				blue.Activated:Connect(rivet_thread("`on` at screen.rivet:401", function()
+					local _118 = buffer.create(1)
+					buffer.writeu8(_118, 0, 1)
+					remote_pick:FireServer(_118)
 				end, true))
 
 				local ready_button = Instance.new("TextButton")
 
-				local function _114()
+				local function _119()
 					if is_ready then
 						ready_button.Text = "Ready!"
 					else
@@ -3342,11 +3369,11 @@ do
 					end
 				end
 
-				rivet_follow(ready_button, _114, rivet_shows[12])
+				rivet_follow(ready_button, _119, rivet_shows[12])
 				ready_button.Position = UDim2.new(0, 12, 0, 104)
 				ready_button.Size = UDim2.new(1, -24, 0, 44)
 
-				local function _115()
+				local function _120()
 					if is_ready then
 						ready_button.BackgroundColor3 = GREEN
 					else
@@ -3354,50 +3381,57 @@ do
 					end
 				end
 
-				rivet_follow(ready_button, _115, rivet_shows[12])
+				rivet_follow(ready_button, _120, rivet_shows[12])
 				ready_button.TextColor3 = LIGHT
 				ready_button.TextScaled = true
 				ready_button.Font = Enum.Font.BuilderSansBold
 
 				do
 					do
-						local _116 = Instance.new("UICorner")
-						_116.CornerRadius = UDim.new(0, 8)
-						_116.Parent = ready_button
+						local _121 = Instance.new("UICorner")
+						_121.CornerRadius = UDim.new(0, 8)
+						_121.Parent = ready_button
 					end
 				end
 
 				ready_button.Parent = frame_____________
 
-				ready_button.Activated:Connect(rivet_thread("`on` at screen.rivet:416", function()
+				ready_button.Activated:Connect(rivet_thread("`on` at screen.rivet:417", function()
 					remote_set_ready:FireServer(not is_ready)
 				end, true))
 
 				do
-					local _117 = Instance.new("TextLabel")
+					local _122 = Instance.new("TextLabel")
+					local _123
 
-					local function _118()
-						_117.Text = lobby_text()
+					local function _124()
+						local _125
+						_125 = lobby_text()
+
+						if _125 ~= _123 then
+							_123 = _125
+							_122.Text = _125
+						end
 					end
 
-					rivet_follow(_117, _118, rivet_shows[7], rivet_shows[24], rivet_shows[26], rivet_shows[27], rivet_shows[28])
-					_117.Position = UDim2.new(0, 12, 0, 156)
-					_117.Size = UDim2.new(1, -24, 0, 30)
-					_117.BackgroundTransparency = 1
-					_117.TextColor3 = GOLD
-					_117.TextScaled = true
-					_117.Parent = frame_____________
+					rivet_follow(_122, _124, rivet_shows[7], rivet_shows[24], rivet_shows[25], rivet_shows[27], rivet_shows[28], rivet_shows[36])
+					_122.Position = UDim2.new(0, 12, 0, 156)
+					_122.Size = UDim2.new(1, -24, 0, 30)
+					_122.BackgroundTransparency = 1
+					_122.TextColor3 = GOLD
+					_122.TextScaled = true
+					_122.Parent = frame_____________
 				end
 			end
 
 			frame_____________.Parent = screengui_
 			local frame______________ = Instance.new("Frame")
 
-			local function _119()
+			local function _126()
 				frame______________.Visible = round.stage == 3
 			end
 
-			rivet_follow(frame______________, _119, rivet_shows[7], rivet_shows[27])
+			rivet_follow(frame______________, _126, rivet_shows[7], rivet_shows[27])
 			frame______________.Position = UDim2.new(0.5, -300, 0.5, -170)
 			frame______________.Size = UDim2.new(0, 600, 0, 340)
 			frame______________.BackgroundColor3 = PANEL
@@ -3405,53 +3439,53 @@ do
 
 			do
 				do
-					local _120 = Instance.new("UICorner")
-					_120.CornerRadius = UDim.new(0, 12)
-					_120.Parent = frame______________
+					local _127 = Instance.new("UICorner")
+					_127.CornerRadius = UDim.new(0, 12)
+					_127.Parent = frame______________
 				end
 
 				do
-					local _121 = Instance.new("TextLabel")
+					local _128 = Instance.new("TextLabel")
 
-					local function _122()
+					local function _129()
 						local side: number? = results.winner
 
 						if side ~= nil then
-							_121.Text = `{Side_name(side)} wins`
+							_128.Text = `{rivet_show_Side(side)} wins`
 						else
-							_121.Text = "A draw"
+							_128.Text = "A draw"
 						end
 					end
 
-					rivet_follow(_121, _122, rivet_shows[9])
-					_121.Position = UDim2.new(0, 12, 0, 8)
-					_121.Size = UDim2.new(1, -24, 0, 36)
-					_121.BackgroundTransparency = 1
+					rivet_follow(_128, _129, rivet_shows[9])
+					_128.Position = UDim2.new(0, 12, 0, 8)
+					_128.Size = UDim2.new(1, -24, 0, 36)
+					_128.BackgroundTransparency = 1
 
-					local function _123()
-						_121.TextColor3 = maybe_color(results.winner)
+					local function _130()
+						_128.TextColor3 = maybe_color(results.winner)
 					end
 
-					rivet_follow(_121, _123, rivet_shows[9])
-					_121.TextScaled = true
-					_121.Font = Enum.Font.BuilderSansBold
-					_121.Parent = frame______________
+					rivet_follow(_128, _130, rivet_shows[9])
+					_128.TextScaled = true
+					_128.Font = Enum.Font.BuilderSansBold
+					_128.Parent = frame______________
 				end
 
 				do
-					local _124 = Instance.new("TextLabel")
+					local _131 = Instance.new("TextLabel")
 
-					local function _125()
-						_124.Text = `Best player: {results.best}`
+					local function _132()
+						_131.Text = `Best player: {results.best}`
 					end
 
-					rivet_follow(_124, _125, rivet_shows[9])
-					_124.Position = UDim2.new(0, 12, 0, 46)
-					_124.Size = UDim2.new(1, -24, 0, 24)
-					_124.BackgroundTransparency = 1
-					_124.TextColor3 = GOLD
-					_124.TextScaled = true
-					_124.Parent = frame______________
+					rivet_follow(_131, _132, rivet_shows[9])
+					_131.Position = UDim2.new(0, 12, 0, 46)
+					_131.Size = UDim2.new(1, -24, 0, 24)
+					_131.BackgroundTransparency = 1
+					_131.TextColor3 = GOLD
+					_131.TextScaled = true
+					_131.Parent = frame______________
 				end
 
 				local frame_______________ = Instance.new("Frame")
@@ -3470,11 +3504,11 @@ do
 			frame______________.Parent = screengui_
 			local frame________________ = Instance.new("Frame")
 
-			local function _126()
+			local function _133()
 				frame________________.Visible = board_open and round.stage ~= 3
 			end
 
-			rivet_follow(frame________________, _126, rivet_shows[7], rivet_shows[16], rivet_shows[27])
+			rivet_follow(frame________________, _133, rivet_shows[7], rivet_shows[16], rivet_shows[27])
 			frame________________.Position = UDim2.new(0.5, -300, 0.5, -170)
 			frame________________.Size = UDim2.new(0, 600, 0, 340)
 			frame________________.BackgroundColor3 = PANEL
@@ -3482,20 +3516,20 @@ do
 
 			do
 				do
-					local _127 = Instance.new("UICorner")
-					_127.CornerRadius = UDim.new(0, 12)
-					_127.Parent = frame________________
+					local _134 = Instance.new("UICorner")
+					_134.CornerRadius = UDim.new(0, 12)
+					_134.Parent = frame________________
 				end
 
 				do
-					local _128 = Instance.new("TextLabel")
-					_128.Text = "Takedowns / falls, damage to players, damage to beacons and relays"
-					_128.Position = UDim2.new(0, 12, 0, 8)
-					_128.Size = UDim2.new(1, -24, 0, 24)
-					_128.BackgroundTransparency = 1
-					_128.TextColor3 = LIGHT
-					_128.TextScaled = true
-					_128.Parent = frame________________
+					local _135 = Instance.new("TextLabel")
+					_135.Text = "Takedowns / falls, damage to players, damage to beacons and relays"
+					_135.Position = UDim2.new(0, 12, 0, 8)
+					_135.Size = UDim2.new(1, -24, 0, 24)
+					_135.BackgroundTransparency = 1
+					_135.TextColor3 = LIGHT
+					_135.TextScaled = true
+					_135.Parent = frame________________
 				end
 
 				board_list(0, 0).Parent = frame________________
@@ -3507,7 +3541,7 @@ do
 
 		screengui_.Parent = gui
 
-		rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:494", function(beacon_)
+		rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:495", function(beacon_)
 			local billboardgui = Instance.new("BillboardGui")
 			billboardgui.Size = UDim2.new(0, 200, 0, 44)
 			billboardgui.StudsOffset = Vector3.new(0, 9, 0)
@@ -3515,33 +3549,33 @@ do
 
 			do
 				do
-					local _129 = Instance.new("TextLabel")
+					local _136 = Instance.new("TextLabel")
 
-					local function _130()
+					local function _137()
 						local beacon_hp_: number = rivet_Beacon_hp(beacon_)
 
 						if beacon_hp_ > 0 then
-							_129.Text = `{beacon_hp_} / {1000}`
+							_136.Text = `{beacon_hp_} / {1000}`
 						else
-							_129.Text = "broken"
+							_136.Text = "broken"
 						end
 					end
 
-					rivet_follow(_129, _130, rivet_shows[31])
-					_129.Size = UDim2.new(1, 0, 1, 0)
-					_129.BackgroundTransparency = 1
-					_129.TextColor3 = GOLD
-					_129.TextStrokeTransparency = 0
-					_129.TextScaled = true
-					_129.Font = Enum.Font.BuilderSansBold
-					_129.Parent = billboardgui
+					rivet_follow(_136, _137, rivet_shows[31])
+					_136.Size = UDim2.new(1, 0, 1, 0)
+					_136.BackgroundTransparency = 1
+					_136.TextColor3 = GOLD
+					_136.TextStrokeTransparency = 0
+					_136.TextScaled = true
+					_136.Font = Enum.Font.BuilderSansBold
+					_136.Parent = billboardgui
 				end
 			end
 
 			billboardgui.Parent = beacon_
 		end, true))
 
-		rivet_tag_signal("Relay", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:513", function(relay_)
+		rivet_tag_signal("Relay", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:514", function(relay_)
 			local billboardgui_ = Instance.new("BillboardGui")
 			billboardgui_.Size = UDim2.new(0, 120, 0, 28)
 			billboardgui_.StudsOffset = Vector3.new(0, 6, 0)
@@ -3549,43 +3583,43 @@ do
 
 			do
 				do
-					local _131 = Instance.new("TextLabel")
+					local _138 = Instance.new("TextLabel")
 
-					local function _132()
+					local function _139()
 						local relay_hp: number = rivet_Relay_hp(relay_)
 
 						if relay_hp > 0 then
-							_131.Text = `relay {relay_hp}`
+							_138.Text = `relay {relay_hp}`
 						else
-							_131.Text = "relay down"
+							_138.Text = "relay down"
 						end
 					end
 
-					rivet_follow(_131, _132, rivet_shows[33])
-					_131.Size = UDim2.new(1, 0, 1, 0)
-					_131.BackgroundTransparency = 1
+					rivet_follow(_138, _139, rivet_shows[33])
+					_138.Size = UDim2.new(1, 0, 1, 0)
+					_138.BackgroundTransparency = 1
 
-					local function _133()
+					local function _140()
 						if rivet_Relay_hp(relay_) > 0 then
-							_131.TextColor3 = side_color(rivet_Relay_side(relay_))
+							_138.TextColor3 = side_color(rivet_Relay_side(relay_))
 						else
-							_131.TextColor3 = GREY
+							_138.TextColor3 = GREY
 						end
 					end
 
-					rivet_follow(_131, _133, rivet_shows[32], rivet_shows[33])
-					_131.TextStrokeTransparency = 0.2
-					_131.TextScaled = true
-					_131.Font = Enum.Font.BuilderSansBold
-					_131.Parent = billboardgui_
+					rivet_follow(_138, _140, rivet_shows[32], rivet_shows[33])
+					_138.TextStrokeTransparency = 0.2
+					_138.TextScaled = true
+					_138.Font = Enum.Font.BuilderSansBold
+					_138.Parent = billboardgui_
 				end
 			end
 
 			billboardgui_.Parent = relay_
 		end, true))
 
-		me.CharacterAdded:Connect(rivet_thread("`on` at screen.rivet:533", function(body)
-			local character = rivet_wait_kids(body, nil, rivet_kids_Character, "screen.rivet:534")
+		me.CharacterAdded:Connect(rivet_thread("`on` at screen.rivet:534", function(body)
+			local character = rivet_wait_kids(body, nil, rivet_kids_Character, "screen.rivet:535")
 
 			if character == nil then
 				return
@@ -3597,7 +3631,7 @@ do
 			max_health = humanoid.MaxHealth
 			rivet_show(rivet_shows[15])
 
-			humanoid.HealthChanged:Connect(rivet_thread("`on` at screen.rivet:539", function(now: number)
+			humanoid.HealthChanged:Connect(rivet_thread("`on` at screen.rivet:540", function(now: number)
 				health = now
 				rivet_show(rivet_shows[14])
 			end, true))
@@ -3609,52 +3643,52 @@ do
 			return
 		end
 
-		input_Controls_actions.fire.Pressed:Connect(rivet_thread("`on` at screen.rivet:546", function()
+		input_Controls_actions.fire.Pressed:Connect(rivet_thread("`on` at screen.rivet:547", function()
 			if mine ~= nil and not shop_open then
 				remote_fire:FireServer(mouse.Hit.Position)
 			end
 		end, true))
 
-		input_Controls_actions.ability.Pressed:Connect(rivet_thread("`on` at screen.rivet:552", function()
+		input_Controls_actions.ability.Pressed:Connect(rivet_thread("`on` at screen.rivet:553", function()
 			remote_use_ability:FireServer()
 		end, true))
 
-		input_Controls_actions.shop.Pressed:Connect(rivet_thread("`on` at screen.rivet:556", function()
+		input_Controls_actions.shop.Pressed:Connect(rivet_thread("`on` at screen.rivet:557", function()
 			shop_open = not shop_open
 			rivet_show(rivet_shows[13])
 		end, true))
 
-		input_Controls_actions.board.Pressed:Connect(rivet_thread("`on` at screen.rivet:560", function()
+		input_Controls_actions.board.Pressed:Connect(rivet_thread("`on` at screen.rivet:561", function()
 			board_open = not board_open
 			rivet_show(rivet_shows[16])
 		end, true))
 
-		input_Controls_actions.blaster.Pressed:Connect(rivet_thread("`on` at screen.rivet:564", function()
-			local _134 = buffer.create(1)
-			buffer.writeu8(_134, 0, 0)
-			remote_hold:FireServer(_134)
+		input_Controls_actions.blaster.Pressed:Connect(rivet_thread("`on` at screen.rivet:565", function()
+			local _141 = buffer.create(1)
+			buffer.writeu8(_141, 0, 0)
+			remote_hold:FireServer(_141)
 		end, true))
 
-		input_Controls_actions.scatter.Pressed:Connect(rivet_thread("`on` at screen.rivet:568", function()
-			local _135 = buffer.create(1)
-			buffer.writeu8(_135, 0, 1)
-			remote_hold:FireServer(_135)
+		input_Controls_actions.scatter.Pressed:Connect(rivet_thread("`on` at screen.rivet:569", function()
+			local _142 = buffer.create(1)
+			buffer.writeu8(_142, 0, 1)
+			remote_hold:FireServer(_142)
 		end, true))
 
-		input_Controls_actions.lance.Pressed:Connect(rivet_thread("`on` at screen.rivet:572", function()
-			local _136 = buffer.create(1)
-			buffer.writeu8(_136, 0, 2)
-			remote_hold:FireServer(_136)
+		input_Controls_actions.lance.Pressed:Connect(rivet_thread("`on` at screen.rivet:573", function()
+			local _143 = buffer.create(1)
+			buffer.writeu8(_143, 0, 2)
+			remote_hold:FireServer(_143)
 		end, true))
 
-		input_Controls_actions.mortar.Pressed:Connect(rivet_thread("`on` at screen.rivet:576", function()
-			local _137 = buffer.create(1)
-			buffer.writeu8(_137, 0, 3)
-			remote_hold:FireServer(_137)
+		input_Controls_actions.mortar.Pressed:Connect(rivet_thread("`on` at screen.rivet:577", function()
+			local _144 = buffer.create(1)
+			buffer.writeu8(_144, 0, 3)
+			remote_hold:FireServer(_144)
 		end, true))
 	end
 
-	_63()
+	_66()
 end
 
 return nil

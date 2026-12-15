@@ -3,6 +3,7 @@ use look.{PANEL, LIGHT, GOLD, GREY, PICKED, flag_colors}
 use captain.{Captain}
 use rivet.note.{note}
 use race.{Stage, stage, launch}
+use rivet.time.{clock_to, clock_since}
 
 client var hull = Hull.Sloop
 client var fittings: [Fitting] = []
@@ -18,8 +19,8 @@ client fn wind_now() -> int {
 
 client fn stage_text() -> string {
     match stage {
-        Entries(wind, closes_in, boats) => "{wind_name(wind)}. The dock takes boats for {closes_in} s more: {boats} in"
-        Racing(wind, seconds, finished, boats) => "{wind_name(wind)}. Racing, {seconds} s: {finished} of {boats} home"
+        Entries(wind, closes, boats) => "{wind_name(wind)}. The dock takes boats for {clock_to(closes)} more: {boats} in"
+        Racing(wind, started, finished, boats) => "{wind_name(wind)}. Racing, {clock_since(started)}: {finished} of {boats} home"
         Finished(winner, _) => if let name = winner { "{name} wins!" } else { "Nobody finished" }
     }
 }
@@ -35,7 +36,7 @@ client fn design_text() -> string {
         parts = "bare"
     }
 
-    "{hull.name()}: {parts}"
+    "{hull}: {parts}"
 }
 
 client fn sums_text() -> string {
@@ -46,7 +47,7 @@ client fn sums_text() -> string {
 
 client fn add(fitting: Fitting) {
     if fittings.len() >= hull.slots() {
-        note = "A {hull.name()} holds {hull.slots()} fittings"
+        note = "A {hull} holds {hull.slots()} fittings"
         return
     }
 
@@ -68,7 +69,7 @@ client fn chip(text: string, column: int, row: int, color: Color3) -> TextButton
 }
 
 client fn hull_chip(kind: Hull, column: int) -> TextButton {
-    let button = chip("{kind.name()} {kind.cost()}", column, 92, if hull == kind { PICKED } else { GREY })
+    let button = chip("{kind} {kind.cost()}", column, 92, if hull == kind { PICKED } else { GREY })
 
     on button.Activated {
         hull = kind

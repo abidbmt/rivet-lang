@@ -33,13 +33,6 @@ pub fn points(fly: Glow, jar: Glow) -> int {
     if fly == jar { 2 } else { 1 }
 }
 
--- 75 seconds as "1:15".
-pub fn clock(seconds: int) -> string {
-    let rest = seconds % 60
-    let pad = if rest < 10 { "0" } else { "" }
-    "{seconds // 60}:{pad}{rest}"
-}
-
 test("a jar of its own glow counts two") {
     expect(points(.Green, .Green) == 2)
     expect(points(.Green, .Blue) == 1)
@@ -48,10 +41,4 @@ test("a jar of its own glow counts two") {
 test("the jars go round") {
     expect(Glow.Amber.next_jar() == .Green)
     expect(Glow.Green.next_jar().next_jar() == .Amber)
-}
-
-test("a clock reads minutes and seconds") {
-    expect(clock(75) == "1:15")
-    expect(clock(9) == "0:09")
-    expect(clock(90) == "1:30")
 }

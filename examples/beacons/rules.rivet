@@ -10,13 +10,6 @@ pub enum Side {
             Blue => .Red
         }
     }
-
-    fn name(self) -> string {
-        match self {
-            Red => "Red"
-            Blue => "Blue"
-        }
-    }
 }
 
 pub enum Weapon {
@@ -24,15 +17,6 @@ pub enum Weapon {
     Scatter
     Lance
     Mortar
-
-    fn name(self) -> string {
-        match self {
-            Blaster => "Blaster"
-            Scatter => "Scatter"
-            Lance => "Lance"
-            Mortar => "Mortar"
-        }
-    }
 
     fn gun(self) -> Gun {
         match self {
@@ -60,6 +44,10 @@ pub enum Weapon {
             Mortar => 200
         }
     }
+
+    fn all() -> [Weapon] {
+        [.Blaster, .Scatter, .Lance, .Mortar]
+    }
 }
 
 pub enum Ability {
@@ -67,15 +55,6 @@ pub enum Ability {
     Shield
     Mend
     Turret
-
-    fn name(self) -> string {
-        match self {
-            Dash => "Dash"
-            Shield => "Shield"
-            Mend => "Mend"
-            Turret => "Turret"
-        }
-    }
 
     fn says(self) -> string {
         match self {
@@ -104,6 +83,10 @@ pub enum Ability {
             Turret => 150
         }
     }
+
+    fn all() -> [Ability] {
+        [.Dash, .Shield, .Mend, .Turret]
+    }
 }
 
 pub let BEACON_MAX = 1000
@@ -123,15 +106,6 @@ pub let TURRET_REACH = 70
 pub let TURRET_SECONDS = 12
 pub let TURRET_WAIT = 0.6
 pub let TURRET_DAMAGE = 9
-
--- Every weapon and ability, in the shop's order.
-pub fn weapons() -> [Weapon] {
-    [.Blaster, .Scatter, .Lance, .Mortar]
-}
-
-pub fn abilities() -> [Ability] {
-    [.Dash, .Shield, .Mend, .Turret]
-}
 
 -- What a weapon fires.
 pub struct Gun {
@@ -261,7 +235,7 @@ pub fn upgrade_price(level: int) -> int {
     math.round(30 * 2 ^ (level - 2))
 }
 
-pub fn over(red: int, blue: int, seconds_left: int) -> bool {
+pub fn over(red: int, blue: int, seconds_left: number) -> bool {
     red <= 0 or blue <= 0 or seconds_left <= 0
 }
 
@@ -291,11 +265,6 @@ pub fn reward(won: bool, draw: bool) -> int {
 -- A player's part in a match, for the board and the best player.
 pub fn score(kills: int, deaths: int, hurt: int, broke: int) -> int {
     kills * 100 + hurt + broke - deaths * 25
-}
-
-pub fn clock(seconds: int) -> string {
-    let s = seconds % 60
-    "{seconds // 60}:{if s < 10 { "0" } else { "" }}{s}"
 }
 
 test("a player joins the side they pick, unless it has more") {
@@ -414,10 +383,4 @@ test("winners get the most coins, a draw half") {
 test("the best player takes down most and breaks most") {
     expect(score(2, 1, 50, 300) == 525)
     expect(score(0, 3, 0, 0) == -75)
-}
-
-test("the clock shows minutes and seconds") {
-    expect(clock(240) == "4:00")
-    expect(clock(65) == "1:05")
-    expect(clock(9) == "0:09")
 }

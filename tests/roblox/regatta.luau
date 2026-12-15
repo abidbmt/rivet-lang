@@ -180,11 +180,12 @@ check("a design sent as a table or a bad buffer is dropped, without an error", A
 listening:Disconnect()
 
 -- The race's state reaches the screen as a case with values.
-local stage = A.last("show_stage", false)
+local stage = A.last("synced_stage", false)
 check("the server tells every screen the stage", type(stage) == "table" and stage[1] == "Entries")
-heard.show_stage(wire_pack.show_stage({ "Racing", 3, 12, 1, 4 }))
-check("and the screen shows it", find("^Gale%. Racing, 12 s: 1 of 4 home$") ~= nil)
-heard.show_stage(wire_pack.show_stage({ "Finished", "Gull", 2 }))
+heard.synced_stage(wire_pack.synced_stage({ "Racing", 3, workspace:GetServerTimeNow() - 12.5, 1, 4 }))
+task.wait()
+check("and the screen shows it", find("^Gale%. Racing, 0:12: 1 of 4 home$") ~= nil)
+heard.synced_stage(wire_pack.synced_stage({ "Finished", "Gull", 2 }))
 check("down to the winner", find("^Gull wins!$") ~= nil)
 
 A.leave(ava)
