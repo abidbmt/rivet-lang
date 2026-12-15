@@ -1,0 +1,38 @@
+use rules.{Side}
+
+pub let GRASS = Color3.fromRGB(96, 128, 66)
+pub let DIRT = Color3.fromRGB(122, 98, 70)
+pub let ROAD = Color3.fromRGB(110, 104, 96)
+pub let STONE = Color3.fromRGB(150, 146, 138)
+pub let PLASTER = Color3.fromRGB(214, 204, 182)
+pub let ROOF = Color3.fromRGB(128, 58, 44)
+pub let WATER = Color3.fromRGB(58, 98, 128)
+pub let BARK = Color3.fromRGB(90, 66, 44)
+pub let LEAVES = Color3.fromRGB(58, 92, 48)
+pub let SAND = Color3.fromRGB(176, 158, 112)
+pub let NEUTRAL = Color3.fromRGB(200, 200, 200)
+pub let PANEL = Color3.fromRGB(24, 26, 30)
+pub let TEXT = Color3.fromRGB(235, 235, 228)
+pub let DIM = Color3.fromRGB(150, 150, 146)
+pub let WARN = Color3.fromRGB(230, 90, 70)
+pub let GOOD = Color3.fromRGB(120, 210, 120)
+pub let SQUAD = Color3.fromRGB(120, 220, 120)
+pub let MARK = Color3.fromRGB(255, 210, 80)
+
+pub fn side_color(side: Side) -> Color3 {
+    match side {
+        North => Color3.fromRGB(80, 130, 230)
+        South => Color3.fromRGB(220, 80, 70)
+    }
+}
+
+pub fn side_brick(side: Side) -> BrickColor {
+    match side {
+        North => BrickColor.new("Bright blue")
+        South => BrickColor.new("Bright red")
+    }
+}
+
+pub fn held_color(side: Side?) -> Color3 {
+    if let s = side { side_color(s) } else { NEUTRAL }
+}

@@ -1,0 +1,316 @@
+use rules.{Side, Gun, Zone, Deed, STEP, ROUND_LIFE, REWIND, fly_round, body_boxes, line_box, wound}
+use army.{Soldier, alive}
+use near.{bodies_near, watchers, seen_at}
+use map.{map_rays, client_rays}
+use wounds.{hurt}
+use ranks.{credit}
+use controls.{Hands}
+use look.{side_color}
+
+-- Every round in flight is the server's: it flies them in steps of 1/60 s, as every client flies
+-- its tracers, and judges what each meets where its shooter saw the world when they fired.
+
+pub let VIEW_DELAY = 0.1           -- how far behind the server a client draws other players
+let TRACER_REACH = 600.0           -- who is sent a shot: everyone this near where it left
+let FROM_SLACK = 8.0               -- how far from their head a shot may leave
+
+entity struct Round {
+    at: Vector3
+    speed: Vector3
+    by: Player
+    side: Side
+    gun: Gun
+    seen: Moment
+    age: number = 0
+}
+
+-- What a client is sent of a shot it didn't fire: where it left, how fast, and when.
+pub struct Tracer {
+    from: Vector3
+    speed: Vector3
+    fired: Moment
+    side: Side
+}
+
+let rays = map_rays()
+var behind = 0.0
+
+-- One step of one round: the map stops it, and the first body it meets on the way, as its shooter
+-- saw that body, takes the round.
+fn step_round(round: Round) {
+    let (next, falling) = fly_round(round.at, round.speed, STEP)
+    let line = next - round.at
+    let wall = workspace.Raycast(round.at, line, rays)
+    var first = if let w = wall { (w.Position - round.at).Magnitude / line.Magnitude } else { 1.0 }
+    var struck: Player? = nil
+    var zone = Zone.Chest
+    let when = round.seen + round.age
+
+    for player in bodies_near((round.at + next) / 2, line.Magnitude / 2 + 12) {
+        let soldier = Soldier.of(player) ?? continue
+
+        if player == round.by or soldier.side == round.side {
+            continue
+        }
+
+        let seen = seen_at(soldier, when) ?? continue
+
+        for (part, frame, size) in body_boxes(seen.frame, seen.down) {
+            let t = line_box(round.at, next, frame, size) ?? continue
+
+            if t < first {
+                first = t
+                struck = player
+                zone = part
+            }
+        }
+    }
+
+    if let victim = struck {
+        Round.remove(round)
+
+        if alive(victim) {
+            hurt(victim, wound(round.gun, zone), round.by)
+            credit(round.by, .Hit)
+            hit_mark(round.by, zone)
+            hurt_you(victim, round.at)
+        }
+
+        return
+    }
+
+    if wall != nil or round.age + STEP > ROUND_LIFE {
+        Round.remove(round)
+        return
+    }
+
+    round.at = next
+    round.speed = falling
+    round.age += STEP
+}
+
+-- Every round, in steps of 1/60 s however long the frame was, then each client's tracers.
+pub fn step_rounds(dt: number) {
+    behind += dt
+
+    while behind >= STEP {
+        behind -= STEP
+
+        for round in Round {
+            step_round(round)
+        }
+    }
+
+    for player in Players.playing {
+        let soldier = Soldier.of(player) ?? continue
+
+        if soldier.tracers.len() > 0 {
+            tracers(player, soldier.tracers)
+            soldier.tracers = []
+        }
+    }
+}
+
+-- A magazine finishes going in once its time is up.
+pub fn settle_reload(soldier: Soldier) {
+    if soldier.reloading and Moment.now() >= soldier.reloaded {
+        soldier.reloading = false
+        soldier.rounds = soldier.role.gun().spec().magazine
+        soldier.magazines -= 1
+    }
+}
+
+-- A shot from a client: where it left their camera, the way it looks, and their clock's moment.
+-- The server checks each, then flies it from that moment, catching up on the steps it missed.
+@limit(per_second: 15)
+server remote fn fire(player: Player, from: Vector3, way: Vector3, fired: Moment) {
+    let soldier = Soldier.of(player) ?? return
+    let now = Moment.now()
+    settle_reload(soldier)
+
+    if soldier.life != .Alive or soldier.reloading or soldier.rounds <= 0 or soldier.truck != 0 {
+        return
+    }
+
+    if fired > now + 0.05 or fired < now - 1 or fired < soldier.next_shot - 0.02 or way.Magnitude < 0.5 {
+        return
+    }
+
+    let head = seen_at(soldier, fired)?.frame.Position ?? soldier.at
+
+    if (from - head).Magnitude > FROM_SLACK {
+        return
+    }
+
+    let gun = soldier.role.gun()
+    let spec = gun.spec()
+    soldier.rounds -= 1
+    soldier.next_shot = fired + spec.wait()
+    let seen = math.max(fired - VIEW_DELAY - now, -REWIND)
+    let speed = way.Unit * spec.speed
+
+    let round = Round.add(
+        at: from,
+        speed: speed,
+        by: player,
+        side: soldier.side,
+        gun: gun,
+        seen: now + seen,
+    )
+
+    let tracer = Tracer(from: from, speed: speed, fired: fired, side: soldier.side)
+
+    for watcher in watchers(from, TRACER_REACH) {
+        if watcher != player {
+            Soldier.of(watcher)?.tracers.push(tracer)
+        }
+    }
+
+    var missed = math.min(now - fired, REWIND)
+
+    while missed >= STEP and Round.has(round) {
+        step_round(round)
+        missed -= STEP
+    }
+}
+
+@limit(per_second: 2)
+pub server remote fn reload(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let spec = soldier.role.gun().spec()
+
+    if soldier.life != .Alive or soldier.reloading or soldier.magazines <= 0 or soldier.rounds >= spec.magazine {
+        return
+    }
+
+    soldier.reloading = true
+    soldier.reloaded = Moment.now() + spec.reload
+}
+
+-- Each client's own tracers: its shots at once, others' as they are sent, each flown in the same
+-- steps as the server's round, from the moment it left.
+client entity struct Streak {
+    part: Part
+    at: Vector3
+    speed: Vector3
+    fired: Moment
+    flown: number = 0
+}
+
+client fn draw_tracer(from: Vector3, speed: Vector3, fired: Moment, side: Side) {
+    let part = Part(
+        Name: "Tracer",
+        Size: Vector3(0.15, 0.15, 6),
+        CFrame: CFrame.lookAt(from, from + speed),
+        Color: side_color(side),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+
+    Streak.add(part: part, at: from, speed: speed, fired: fired)
+}
+
+client remote fn tracers(list: [Tracer]) {
+    for tracer in list {
+        draw_tracer(tracer.from, tracer.speed, tracer.fired, tracer.side)
+    }
+}
+
+pub client fn fly_streaks() {
+    let now = Moment.now()
+    let rays = client_rays() ?? return
+
+    for streak in Streak {
+        let due = now - streak.fired
+        var gone = false
+
+        while streak.flown + STEP <= due {
+            let (next, falling) = fly_round(streak.at, streak.speed, STEP)
+
+            if workspace.Raycast(streak.at, next - streak.at, rays) != nil or streak.flown > ROUND_LIFE {
+                gone = true
+                break
+            }
+
+            streak.at = next
+            streak.speed = falling
+            streak.flown += STEP
+        }
+
+        if gone {
+            streak.part.Destroy()
+            Streak.remove(streak)
+        } else {
+            streak.part.CFrame = CFrame.lookAt(streak.at, streak.at + streak.speed)
+        }
+    }
+}
+
+-- What the shooter's screen shows of a hit, and the hit one's of where it came from.
+pub client var last_hit: Zone? = nil
+pub client var hit_shown = Moment.now()
+pub client var hurt_from: Vector3? = nil
+pub client var hurt_shown = Moment.now()
+
+client remote fn hit_mark(zone: Zone) {
+    last_hit = zone
+    hit_shown = Moment.now()
+}
+
+client remote fn hurt_you(from: Vector3) {
+    hurt_from = from
+    hurt_shown = Moment.now()
+}
+
+-- The client's trigger: one round each `wait`, while the trigger is held and the gun has rounds;
+-- a marksman's rifle fires once a press.
+client var spent = 0
+client var counted = 0
+client var next_shot = Moment.now()
+client var pressed = false
+
+client fn loaded() -> int {
+    let rounds = Soldier.mine.rounds
+
+    if rounds != counted {
+        spent = if rounds > counted { 0 } else { math.max(spent - (counted - rounds), 0) }
+        counted = rounds
+    }
+
+    rounds - spent
+}
+
+pub client fn pull_trigger() {
+    let me = Soldier.mine
+
+    if me.life != .Alive or me.reloading or me.truck != 0 or loaded() <= 0 {
+        return
+    }
+
+    let spec = me.role.gun().spec()
+    let now = Moment.now()
+
+    if now < next_shot or not (Hands.fire.GetState() and spec.auto or pressed) {
+        return
+    }
+
+    pressed = false
+    next_shot = now + spec.wait()
+    spent += 1
+    let camera = workspace.CurrentCamera ?? return
+    let from = camera.CFrame.Position
+    let way = camera.CFrame.LookVector
+    fire(from, way, now)
+    draw_tracer(from, way * spec.speed, now, me.side)
+    let kick = if spec.auto { 0.35 } else { 1.6 }
+    camera.CFrame *= CFrame.Angles(math.rad(kick), math.rad(math.random() * 0.4 - 0.2), 0)
+}
+
+pub client fn press_trigger() {
+    pressed = true
+}

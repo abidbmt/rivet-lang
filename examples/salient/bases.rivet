@@ -1,0 +1,341 @@
+use rules.{Side, Supply, Deed, RADIO_COST, RADIO_MOST, RADIO_FROM_MAIN, RADIO_APART, BUILD_REACH, OVERRUN, RESUPPLY_COST, REACH}
+use army.{Soldier}
+use near.{bodies_near}
+use map.{main_at, in_main}
+use trucks.{truck_near, take_supply}
+use ranks.{credit}
+use look.{side_color, SAND, STONE}
+use rivet.note.{tell}
+
+-- A forward base: a radio a leader builds from a truck's supply, where the whole army spawns, and
+-- where its soldiers build and take ammunition, while its supply lasts.
+pub tag struct Radio: Part {
+    side: Side = .North
+    supply: Supply = 0
+    threat: int = 0                -- seconds an enemy has stood at it with no friend
+}
+
+pub enum Kind {
+    Sandbags
+    Wall
+    Ammo
+
+    fn cost(self) -> Supply {
+        match self {
+            Sandbags => 50
+            Wall => 100
+            Ammo => 100
+        }
+    }
+
+    -- Shovel strokes to finish it.
+    fn work(self) -> int {
+        match self {
+            Sandbags => 4
+            Wall => 8
+            Ammo => 3
+        }
+    }
+
+    fn size(self) -> Vector3 {
+        match self {
+            Sandbags => Vector3(8, 3, 2)
+            Wall => Vector3(12, 8, 1.5)
+            Ammo => Vector3(3, 2, 2)
+        }
+    }
+
+    fn all() -> [Kind] {
+        [.Sandbags, .Wall, .Ammo]
+    }
+}
+
+-- A piece being built, or built: see-through and no cover until its strokes are done.
+pub tag struct Piece: Part {
+    side: Side = .North
+    kind: Kind = .Sandbags
+    done: int = 0
+}
+
+-- Ammunition: an engineer's crate, or one built at a base.
+pub tag struct Crate: Part {
+    side: Side = .North
+    uses: int = 4
+}
+
+pub let RADIO_THREAT = 10          -- seconds an enemy must hold a base to break it
+
+pub fn radios_of(side: Side) -> [Radio] {
+    var found: [Radio] = []
+
+    for radio in Radio {
+        if radio.side == side {
+            found.push(radio)
+        }
+    }
+
+    found
+}
+
+pub fn radio_by_id(side: Side, id: int) -> Radio? {
+    radios_of(side).find(|r| r.GetAttribute("Id") as? int == id)
+}
+
+var next_radio = 0
+
+-- Why a base can't go here, or nil when it can.
+pub fn radio_refused(side: Side, at: Vector3, radios: [Vector3]) -> string? {
+    if (at - main_at(side)).Magnitude < RADIO_FROM_MAIN {
+        return "Too near the main base."
+    }
+
+    if radios.find(|r| (r - at).Magnitude < RADIO_APART) != nil {
+        return "Too near another base."
+    }
+
+    nil
+}
+
+@limit(per_second: 1)
+pub server remote fn build_radio(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.role != .Leader or soldier.life != .Alive or soldier.truck != 0 {
+        return
+    }
+
+    tell(player, raise_radio(soldier))
+}
+
+-- A base where the leader stands, paid from a truck near them; what they are told.
+fn raise_radio(soldier: Soldier) -> string {
+    if let why = radio_refused(soldier.side, soldier.at, radios_of(soldier.side).map(|r| r.Position)) {
+        return why
+    }
+
+    let truck = truck_near(soldier.side, soldier.at) ?? return "A truck with supply must be near."
+
+    if not take_supply(truck, RADIO_COST) {
+        return "The truck needs {RADIO_COST} supply."
+    }
+
+    next_radio += 1
+
+    let radio = Radio.add(
+        Part(
+            Name: "Radio",
+            Size: Vector3(2, 3, 1.5),
+            CFrame: CFrame(soldier.at - Vector3(0, 1.5, 0)),
+            Color: side_color(soldier.side),
+            Material: .Metal,
+            Anchored: true,
+            Parent: workspace,
+        ),
+        side: soldier.side,
+    )
+
+    radio.SetAttribute("Id", next_radio)
+    "Base built. Unload a truck here to fill it."
+}
+
+-- Supply into a base, up to what it holds.
+pub fn fill_radio(radio: Radio, supply: Supply) -> Supply {
+    let room = RADIO_MOST - radio.supply
+    let taken = math.min(room, supply)
+    radio.supply += taken
+    taken
+}
+
+pub fn radio_near(side: Side, at: Vector3, reach: number) -> Radio? {
+    radios_of(side).find(|r| (r.Position - at).Magnitude <= reach)
+}
+
+-- A piece placed near a base, paid from its supply, for anyone to finish with a shovel.
+@limit(per_second: 2)
+pub server remote fn place_piece(player: Player, kind: Kind, at: Vector3, turn: number) {
+    let soldier = Soldier.of(player) ?? return
+
+    if not soldier.role.builds() or soldier.life != .Alive or (at - soldier.at).Magnitude > 16 {
+        return
+    }
+
+    if let why = lay_piece(soldier, kind, at, turn) {
+        tell(player, why)
+    }
+}
+
+-- A piece near a base, paid from its supply; why it can't go, or nil once it is down.
+fn lay_piece(soldier: Soldier, kind: Kind, at: Vector3, turn: number) -> string? {
+    let radio = radio_near(soldier.side, at, BUILD_REACH) ?? return "Build near a forward base."
+
+    if radio.supply < kind.cost() {
+        return "The base needs {kind.cost()} supply."
+    }
+
+    radio.supply -= kind.cost()
+    let size = kind.size()
+
+    Piece.add(
+        Part(
+            Name: "{kind}",
+            Size: size,
+            CFrame: CFrame(Vector3(at.X, size.Y / 2, at.Z)) * CFrame.Angles(0, turn, 0),
+            Color: if kind == .Wall { STONE } else { SAND },
+            Material: if kind == .Wall { Enum.Material.Concrete } else { Enum.Material.Fabric },
+            Transparency: 0.6,
+            CanCollide: false,
+            Anchored: true,
+            Parent: workspace,
+        ),
+        side: soldier.side,
+        kind: kind,
+    )
+
+    nil
+}
+
+pub fn piece_near(soldier: Soldier) -> Piece? {
+    for piece in Piece {
+        if piece.side == soldier.side and piece.done < piece.kind.work() and (piece.Position - soldier.at).Magnitude <= REACH + piece.Size.X / 2 {
+            return piece
+        }
+    }
+
+    nil
+}
+
+-- One stroke of a shovel on the piece near them; whether there is one to work on.
+pub fn dig(player: Player, soldier: Soldier) -> bool {
+    let piece = piece_near(soldier) ?? return false
+    piece.done += 1
+
+    if piece.done < piece.kind.work() {
+        return true
+    }
+
+    credit(player, .Built)
+
+    if piece.kind == .Ammo {
+        Crate.add(piece, side: piece.side, uses: 10)
+    }
+
+    piece.Transparency = 0
+    piece.CanCollide = true
+    false
+}
+
+-- An engineer's crate, dropped where they stand, every two minutes.
+@limit(per_second: 1)
+pub server remote fn drop_crate(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let now = Moment.now()
+
+    if soldier.role != .Engineer or soldier.life != .Alive or now < soldier.crate_ready {
+        return
+    }
+
+    soldier.crate_ready = now + 120
+
+    Crate.add(
+        Part(
+            Name: "Crate",
+            Size: Vector3(3, 2, 2),
+            CFrame: CFrame(soldier.at - Vector3(0, 2, 0)),
+            Color: SAND,
+            Material: .WoodPlanks,
+            Anchored: true,
+            Parent: workspace,
+        ),
+        side: soldier.side,
+    )
+}
+
+-- Full magazines and bandages again, at the main base, a crate or a base; whether they got them.
+pub fn resupply(player: Player, soldier: Soldier) -> bool {
+    let spec = soldier.role.gun().spec()
+
+    if soldier.magazines >= spec.spares and soldier.bandages >= soldier.role.bandages() {
+        return false
+    }
+
+    if in_main(soldier.side, soldier.at) {
+        equip_spares(soldier)
+        return true
+    }
+
+    for crate in Crate {
+        if crate.side == soldier.side and crate.uses > 0 and (crate.Position - soldier.at).Magnitude <= REACH + 2 {
+            crate.uses -= 1
+            equip_spares(soldier)
+
+            if crate.uses == 0 {
+                crate.Destroy()
+            }
+
+            return true
+        }
+    }
+
+    if let radio = radio_near(soldier.side, soldier.at, REACH + 4) {
+        if radio.supply >= RESUPPLY_COST {
+            radio.supply -= RESUPPLY_COST
+            equip_spares(soldier)
+            return true
+        }
+
+        tell(player, "The base has no supply.")
+    }
+
+    false
+}
+
+fn equip_spares(soldier: Soldier) {
+    soldier.magazines = soldier.role.gun().spec().spares
+    soldier.bandages = soldier.role.bandages()
+}
+
+-- Each second: a base or crate with an enemy at it and no friend comes nearer to breaking.
+pub fn overrun_radios() {
+    for radio in Radio {
+        let near = bodies_near(radio.Position, OVERRUN)
+        let enemies = near.filter(|p| Soldier.of(p)?.side == radio.side.other() and Soldier.of(p)?.life == .Alive)
+        let friends = near.filter(|p| Soldier.of(p)?.side == radio.side and Soldier.of(p)?.life == .Alive)
+
+        if enemies.len() > 0 and friends.len() == 0 {
+            radio.threat += 1
+
+            if radio.threat >= RADIO_THREAT {
+                for player in enemies {
+                    credit(player, .Took)
+                }
+
+                radio.Destroy()
+            }
+        } else {
+            radio.threat = 0
+        }
+    }
+}
+
+-- A new match: nothing built is left.
+pub fn clear_bases() {
+    for radio in Radio {
+        radio.Destroy()
+    }
+
+    for piece in Piece {
+        piece.Destroy()
+    }
+
+    for crate in Crate {
+        crate.Destroy()
+    }
+}
+
+test("a base goes far from the main base and from another") {
+    expect(radio_refused(.North, main_at(.North) + Vector3(0, 0, 100), []) != nil)
+    let at = main_at(.North) + Vector3(0, 0, 500)
+    expect(radio_refused(.North, at, []) == nil)
+    expect(radio_refused(.North, at, [at + Vector3(150, 0, 0)]) != nil)
+    expect(radio_refused(.North, at, [at + Vector3(250, 0, 0)]) == nil)
+}

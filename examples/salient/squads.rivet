@@ -1,0 +1,341 @@
+use rules.{Side, Role, SQUAD_SIZE, RALLY_NEAR, RALLY_ENEMY, OVERRUN, role_free}
+use army.{Soldier, army}
+use near.{bodies_near}
+use map.{in_main}
+use bases.{radios_of}
+use look.{side_color}
+use rivet.note.{tell}
+
+-- A squad: up to eight of one army, under the one who made it. Its rally is its own spawn.
+pub struct Squad {
+    id: int
+    side: Side
+    name: string
+    leader: Player
+    members: [Player]
+    mark: Vector3? = nil
+    rally_ready: Moment = Moment.now()
+}
+
+-- What a soldier's screen shows of each squad of their army.
+pub struct SquadView {
+    id: int
+    name: string
+    leader: string
+    members: [string]
+    roles: [Role]
+}
+
+-- A squadmate on the map and the compass.
+pub struct Mate {
+    name: string
+    at: Vector3
+    down: bool
+    leader: bool
+}
+
+-- A forward base of their army, on the map and in the spawn list.
+pub struct BaseView {
+    id: int
+    at: Vector3
+    supply: int
+    threat: int
+}
+
+pub struct TeamView {
+    mates: [Mate]
+    mark: Vector3?
+    rally: Vector3?
+    bases: [BaseView]
+}
+
+-- A squad's rally: where only its squad spawns, until an enemy stands at it with no friend.
+pub tag struct Rally: Part {
+    squad: int = 0
+    side: Side = .North
+}
+
+pub var squads: [Squad] = []
+var next_squad = 0
+
+pub fn squad_of(player: Player) -> Squad? {
+    let id = Soldier.of(player)?.squad ?? return nil
+    squads.find(|s| s.id == id)
+}
+
+fn roles_in(squad: Squad, except: Player?) -> [Role] {
+    var roles: [Role] = []
+
+    for member in squad.members {
+        if member != except {
+            roles.push(Soldier.of(member)?.role ?? continue)
+        }
+    }
+
+    roles
+}
+
+-- Every squad of `side`, as its army's screens show them.
+fn views(side: Side) -> [SquadView] {
+    squads.filter(|s| s.side == side).map(|s| SquadView(
+        id: s.id,
+        name: s.name,
+        leader: s.leader.DisplayName,
+        members: s.members.map(|m| m.DisplayName),
+        roles: roles_in(s, nil),
+    ))
+}
+
+pub fn send_squads(side: Side) {
+    let list = views(side)
+
+    for player in army(side) {
+        show_squads(player, list)
+    }
+}
+
+pub client var squad_list: [SquadView] = []
+
+client remote fn show_squads(list: [SquadView]) {
+    squad_list = list
+}
+
+fn rally_of(squad: Squad) -> Rally? {
+    for rally in Rally {
+        if rally.squad == squad.id {
+            return rally
+        }
+    }
+
+    nil
+}
+
+fn disband(squad: Squad) {
+    rally_of(squad)?.Destroy()
+    squads.retain(|s| s.id != squad.id)
+}
+
+-- Out of their squad: the lead passes to who has been in it longest, and an empty squad goes.
+pub fn leave_squad(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let squad = squad_of(player) ?? return
+    soldier.squad = 0
+
+    if soldier.role == .Leader or soldier.role != .Rifleman and not role_free(roles_in(squad, player), soldier.role) {
+        soldier.role = .Rifleman
+    }
+
+    squad.members.retain(|m| m != player)
+
+    if squad.members.len() == 0 {
+        disband(squad)
+    } else if squad.leader == player {
+        squad.leader = squad.members[1]
+
+        if let next = Soldier.of(squad.leader) {
+            next.role = .Leader
+        }
+
+        tell(squad.leader, "You lead {squad.name} now.")
+    }
+
+    send_squads(soldier.side)
+}
+
+@limit(per_second: 1, name: 24)
+pub server remote fn create_squad(player: Player, name: string) {
+    let soldier = Soldier.of(player) ?? return
+    leave_squad(player)
+    next_squad += 1
+    let named = if string.len(name) == 0 { "Squad {next_squad}" } else { name }
+    squads.push(Squad(id: next_squad, side: soldier.side, name: named, leader: player, members: [player]))
+    soldier.squad = next_squad
+    soldier.role = .Leader
+    send_squads(soldier.side)
+}
+
+@limit(per_second: 2)
+pub server remote fn join_squad(player: Player, id: int) {
+    let soldier = Soldier.of(player) ?? return
+    let squad = squads.find(|s| s.id == id) ?? return
+
+    if squad.side != soldier.side or squad.members.len() >= SQUAD_SIZE or squad.members.contains(player) {
+        return
+    }
+
+    leave_squad(player)
+
+    if not role_free(roles_in(squad, nil), soldier.role) {
+        soldier.role = .Rifleman
+    }
+
+    squad.members.push(player)
+    soldier.squad = squad.id
+    send_squads(soldier.side)
+}
+
+@limit(per_second: 2)
+pub server remote fn quit_squad(player: Player) {
+    leave_squad(player)
+}
+
+-- A role, picked while waiting: the leader's is theirs alone, and the squad has room for it.
+@limit(per_second: 2)
+pub server remote fn pick_role(player: Player, role: Role) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life != .Waiting or role == .Leader or soldier.role == .Leader {
+        return
+    }
+
+    if let squad = squad_of(player) {
+        if not role_free(roles_in(squad, player), role) {
+            return
+        }
+    } else if role != .Rifleman {
+        tell(player, "Join a squad to take that role.")
+        return
+    }
+
+    soldier.role = role
+    send_squads(soldier.side)
+}
+
+-- A leader drops the squad's rally where they stand, with a squadmate near and no enemy.
+@limit(per_second: 1)
+pub server remote fn drop_rally(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let squad = squad_of(player) ?? return
+    let now = Moment.now()
+
+    if squad.leader != player or soldier.life != .Alive or now < squad.rally_ready {
+        return
+    }
+
+    if in_main(soldier.side, soldier.at) {
+        tell(player, "Not in the main base.")
+        return
+    }
+
+    let near = bodies_near(soldier.at, RALLY_ENEMY)
+    let enemy = near.find(|p| Soldier.of(p)?.side != soldier.side)
+
+    if enemy != nil {
+        tell(player, "Too near the enemy.")
+        return
+    }
+
+    let mate = near.find(|p| {
+        p != player and squad.members.contains(p) and (Soldier.of(p)!.at - soldier.at).Magnitude <= RALLY_NEAR
+    })
+
+    if mate == nil {
+        tell(player, "A squadmate must be near.")
+        return
+    }
+
+    rally_of(squad)?.Destroy()
+    squad.rally_ready = now + 60
+
+    Rally.add(
+        Part(
+            Name: "Rally",
+            Size: Vector3(2, 1.2, 1.4),
+            CFrame: CFrame(soldier.at - Vector3(0, 2.4, 0)),
+            Color: side_color(soldier.side),
+            Material: .Fabric,
+            Anchored: true,
+            CanCollide: false,
+            Parent: workspace,
+        ),
+        squad: squad.id,
+        side: soldier.side,
+    )
+
+    for member in squad.members {
+        tell(member, "{player.DisplayName} dropped a rally.")
+    }
+}
+
+-- A leader marks a spot on the map for the squad.
+@limit(per_second: 2)
+pub server remote fn mark_map(player: Player, at: Vector3) {
+    let squad = squad_of(player) ?? return
+
+    if squad.leader == player {
+        squad.mark = Vector3(at.X, 0, at.Z)
+    }
+}
+
+-- A rally with an enemy at it and no friend is broken.
+pub fn overrun_rallies() {
+    for rally in Rally {
+        let at = rally.Position
+        let near = bodies_near(at, OVERRUN)
+        let enemies = near.filter(|p| Soldier.of(p)?.side == rally.side.other() and Soldier.of(p)?.life == .Alive)
+        let friends = near.filter(|p| Soldier.of(p)?.side == rally.side and Soldier.of(p)?.life == .Alive)
+
+        if enemies.len() > 0 and friends.len() == 0 {
+            rally.Destroy()
+        }
+    }
+}
+
+pub fn rally_spot(squad_id: int) -> Vector3? {
+    for rally in Rally {
+        if rally.squad == squad_id {
+            return rally.Position + Vector3(0, 3, 0)
+        }
+    }
+
+    nil
+}
+
+fn bases_of(side: Side) -> [BaseView] {
+    radios_of(side).map(|r| BaseView(
+        id: r.GetAttribute("Id") as? int ?? 0,
+        at: r.Position,
+        supply: r.supply,
+        threat: r.threat,
+    ))
+}
+
+-- What each soldier's map shows of their squad and army, twice a second.
+pub fn send_teams() {
+    let north = bases_of(.North)
+    let south = bases_of(.South)
+
+    for player in Players.playing {
+        let soldier = Soldier.of(player) ?? continue
+        let bases = if soldier.side == .North { north } else { south }
+
+        let view = if let squad = squad_of(player) {
+            TeamView(
+                mates: squad.members.map(|m| {
+                    let other = Soldier.of(m)
+
+                    Mate(
+                        name: m.DisplayName,
+                        at: other?.at ?? Vector3(0, 0, 0),
+                        down: other?.life == .Down,
+                        leader: m == squad.leader,
+                    )
+                }).filter(|m| m.at.Y < 400),
+                mark: squad.mark,
+                rally: rally_spot(squad.id),
+                bases: bases,
+            )
+        } else {
+            TeamView(mates: [], mark: nil, rally: nil, bases: bases)
+        }
+
+        show_team(player, view)
+    }
+}
+
+pub client var team = TeamView(mates: [], mark: nil, rally: nil, bases: [])
+
+@latest
+client remote fn show_team(view: TeamView) {
+    team = view
+}

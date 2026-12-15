@@ -1,0 +1,236 @@
+use rules.{Side, Role, HEALTH, BLEED_OUT}
+use map.{deploy_at}
+use look.{side_brick}
+use squads.{leave_squad}
+use guns.{Tracer}
+
+-- A soldier's life: waiting in the deploy room for a wave, on the field, or down and bleeding.
+pub enum Life {
+    Waiting -> Alive
+    Alive -> Down | Waiting
+    Down -> Alive | Waiting
+}
+
+-- Where a waiting soldier will spawn at the next wave.
+pub enum Spawn {
+    Main
+    Rally
+    Radio
+}
+
+-- What a soldier is busy with while they hold a key: their screen shows how far along it is.
+pub enum Doing {
+    Nothing
+    Reviving
+    Bandaging
+    Digging
+}
+
+-- Where a body was at one moment, for judging a shot where its shooter saw it.
+pub struct Seen {
+    at: Moment
+    frame: CFrame
+    down: bool
+}
+
+-- Each player's part in the war while they are in the server. Their screen reads what it shows.
+pub player struct Soldier {
+    side: Side = .North
+    role: Role = .Rifleman
+    squad: int = 0
+    life: Life = .Waiting
+    health: int = 100
+    bleeding: bool = false
+    bleeds_out: Moment = Moment.now()
+    bandages: int = 2
+    rounds: int = 0                -- in the gun
+    magazines: int = 0             -- spare
+    reloading: bool = false
+    reloaded: Moment = Moment.now()
+    next_shot: Moment = Moment.now()
+    spawn: Spawn = .Main
+    radio: int = 0                 -- which forward base, when it spawns at one
+    ready: bool = false            -- wants to spawn at the next wave
+    truck: int = 0                 -- the truck they ride, or 0
+    doing: Doing = .Nothing
+    doing_since: Moment = Moment.now()
+    doing_on: Player? = nil
+    crate_ready: Moment = Moment.now()
+
+    -- The server's own: where the body is now, and was over the last half second.
+    at: Vector3 = Vector3(0, 0, 0)
+    seen: [Seen] = []
+    seen_next: int = 1
+    tracers: [Tracer] = []         -- others' shots near them, sent at the end of the frame
+}
+
+pub let north_team = Team(
+    Name: "North",
+    TeamColor: side_brick(.North),
+    AutoAssignable: false,
+    Parent: Teams,
+)
+
+pub let south_team = Team(
+    Name: "South",
+    TeamColor: side_brick(.South),
+    AutoAssignable: false,
+    Parent: Teams,
+)
+
+pub fn team_of(side: Side) -> Team {
+    match side {
+        North => north_team
+        South => south_team
+    }
+}
+
+-- Who of a side is in the server.
+pub fn army(side: Side) -> [Player] {
+    Players.playing.filter(|p| Soldier.of(p)?.side == side)
+}
+
+-- A newcomer joins the side with fewer; a tie goes North.
+pub fn smaller_side(north: int, south: int) -> Side {
+    if south < north { .South } else { .North }
+}
+
+-- A player's character while they are on the field.
+pub fn body_of(player: Player) -> Character? {
+    let soldier = Soldier.of(player) ?? return nil
+
+    if soldier.life == .Waiting {
+        return nil
+    }
+
+    player.Character
+}
+
+pub fn alive(player: Player) -> bool {
+    Soldier.of(player)?.life == .Alive
+}
+
+-- Who of `side` stands on the field and can fight.
+pub fn fighting(side: Side) -> [Player] {
+    Players.playing.filter(|p| {
+        let soldier = Soldier.of(p) ?? return false
+        soldier.side == side and soldier.life == .Alive
+    })
+}
+
+-- Into the deploy room, out of the fight.
+pub fn to_deploy(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if let body = player.Character {
+        body.PivotTo(CFrame(deploy_at(soldier.side)))
+        body.Humanoid.WalkSpeed = 16
+        body.Humanoid.JumpHeight = 7.2
+        body.Humanoid.PlatformStand = false
+    }
+}
+
+-- A soldier's gear as they spawn: a full gun, their role's spares and bandages.
+pub fn equip(soldier: Soldier) {
+    let spec = soldier.role.gun().spec()
+    soldier.rounds = spec.magazine
+    soldier.magazines = spec.spares
+    soldier.reloading = false
+    soldier.bandages = soldier.role.bandages()
+    soldier.health = HEALTH
+    soldier.bleeding = false
+    soldier.doing = .Nothing
+    soldier.doing_on = nil
+}
+
+-- Down: they can't move, and bleed out unless a medic comes.
+pub fn go_down(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    match soldier.life {
+        Alive => {
+            soldier.life = .Down
+            soldier.bleeds_out = Moment.now() + BLEED_OUT
+            soldier.health = 0
+            soldier.bleeding = false
+            soldier.doing = .Nothing
+            soldier.doing_on = nil
+
+            if let body = player.Character {
+                body.Humanoid.WalkSpeed = 0
+                body.Humanoid.JumpHeight = 0
+            }
+        }
+        Waiting | Down => {}
+    }
+}
+
+pub fn stand_up(player: Player, health: int) {
+    let soldier = Soldier.of(player) ?? return
+
+    match soldier.life {
+        Down => {
+            soldier.life = .Alive
+            soldier.health = health
+
+            if let body = player.Character {
+                body.Humanoid.WalkSpeed = 16
+                body.Humanoid.JumpHeight = 7.2
+            }
+        }
+        Waiting | Alive => {}
+    }
+}
+
+-- A newcomer joins the smaller side, and waits for the next wave.
+pub fn enlist(player: Player, stay: Lifetime) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.side = smaller_side(army(.North).len() - 1, army(.South).len())
+    player.Team = team_of(soldier.side)
+
+    on player.CharacterAdded until stay |body| {
+        let character = await body as? Character ?? return
+        let now = Soldier.of(player) ?? return
+
+        -- A body that came back after a fall off the world: that life is over.
+        match now.life {
+            Alive | Down => now.life = .Waiting
+            Waiting => {}
+        }
+
+        character.PivotTo(CFrame(deploy_at(now.side)))
+    }
+
+    if let body = player.Character {
+        body.PivotTo(CFrame(deploy_at(soldier.side)))
+    }
+}
+
+-- Switching sides, while the other has no more than this one.
+@limit(per_second: 1)
+pub server remote fn switch_side(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let to = soldier.side.other()
+
+    if army(to).len() >= army(soldier.side).len() {
+        return
+    }
+
+    match soldier.life {
+        Alive | Down => soldier.life = .Waiting
+        Waiting => {}
+    }
+
+    leave_squad(player)
+    soldier.side = to
+    soldier.ready = false
+    soldier.spawn = .Main
+    player.Team = team_of(to)
+    to_deploy(player)
+}
+
+test("a newcomer joins the side with fewer") {
+    expect(smaller_side(3, 2) == .South)
+    expect(smaller_side(2, 2) == .North)
+    expect(smaller_side(1, 4) == .North)
+}

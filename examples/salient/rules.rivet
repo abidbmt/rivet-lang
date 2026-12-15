@@ -1,0 +1,512 @@
+-- The rules of the front, on plain values, so the tests below run them off Roblox.
+
+pub type Supply: int
+pub type Tickets: int
+
+pub enum Side {
+    North
+    South
+
+    fn other(self) -> Side {
+        match self {
+            North => .South
+            South => .North
+        }
+    }
+
+    -- Which way along the lane this side attacks: North from point 1 toward 5.
+    fn ahead(self) -> int {
+        match self {
+            North => 1
+            South => -1
+        }
+    }
+
+    fn all() -> [Side] {
+        [.North, .South]
+    }
+}
+
+pub enum Gun {
+    Rifle
+    Carbine
+    Machinegun
+    Marksman
+
+    fn spec(self) -> GunSpec {
+        match self {
+            Rifle => GunSpec(speed: 2600, damage: 38, per_minute: 600, magazine: 30, spares: 6, reload: 2.4)
+            Carbine => GunSpec(speed: 2300, damage: 34, per_minute: 700, magazine: 30, spares: 4, reload: 2.2)
+            Machinegun => GunSpec(speed: 2700, damage: 40, per_minute: 750, magazine: 100, spares: 2, reload: 6)
+            Marksman => GunSpec(speed: 3000, damage: 70, per_minute: 120, magazine: 10, spares: 5, reload: 3, auto: false)
+        }
+    }
+}
+
+-- What a gun fires, and how much of it a soldier carries.
+pub struct GunSpec {
+    speed: number          -- studs a second, as it leaves the barrel
+    damage: int            -- to the chest; the head and legs scale it
+    per_minute: int
+    magazine: int
+    spares: int            -- magazines carried besides the one in the gun
+    reload: number         -- seconds
+    auto: bool = true
+
+    fn wait(self) -> number {
+        60 / self.per_minute
+    }
+}
+
+pub let SQUAD_SIZE = 8
+
+pub enum Role {
+    Rifleman
+    Medic
+    Gunner
+    Marksman
+    Engineer
+    Leader
+
+    fn gun(self) -> Gun {
+        match self {
+            Rifleman | Leader => .Rifle
+            Medic | Engineer => .Carbine
+            Gunner => .Machinegun
+            Marksman => .Marksman
+        }
+    }
+
+    -- How many of a squad may take it.
+    fn most(self) -> int {
+        match self {
+            Leader | Gunner | Marksman => 1
+            Medic | Engineer => 2
+            Rifleman => SQUAD_SIZE
+        }
+    }
+
+    fn bandages(self) -> int {
+        if self == .Medic { 10 } else { 2 }
+    }
+
+    fn builds(self) -> bool {
+        self == .Leader or self == .Engineer
+    }
+
+    fn says(self) -> string {
+        match self {
+            Rifleman => "A rifle and two bandages."
+            Medic => "Brings the downed back, and carries ten bandages."
+            Gunner => "A machine gun with a hundred rounds a belt."
+            Marksman => "A rifle that reaches far, ten rounds at a time."
+            Engineer => "Builds, and drops ammunition crates."
+            Leader => "Drops the squad's rally, builds forward bases, marks the map."
+        }
+    }
+
+    fn all() -> [Role] {
+        [.Rifleman, .Medic, .Gunner, .Marksman, .Engineer, .Leader]
+    }
+}
+
+-- Where a round struck a body.
+pub enum Zone {
+    Head
+    Chest
+    Legs
+
+    fn scale(self) -> number {
+        match self {
+            Head => 2.7
+            Chest => 1
+            Legs => 0.7
+        }
+    }
+}
+
+pub let POINTS = 5
+pub let POINT_RADIUS = 60.0        -- studs around a point's flag
+pub let CAPTURE_SECONDS = 60.0     -- one player alone, from neutral to held
+pub let MOST_PUSH = 4              -- more than this many over the other side counts no faster
+pub let START_TICKETS: Tickets = 250
+pub let POINT_TICKETS: Tickets = 20
+pub let MATCH_SECONDS = 2400
+pub let WAVE_SECONDS = 15
+pub let HEALTH = 100
+pub let BLEED_OUT = 60             -- seconds a downed soldier lasts
+pub let BLEEDING = 1.0             -- health a second from an open wound
+pub let REVIVE_SECONDS = 3.0
+pub let BANDAGE_SECONDS = 3.0
+pub let REACH = 5.0                -- studs for a hand: a revive, a bandage, a shovel
+pub let GRAVITY = 196.2            -- studs a second, each second, as Roblox's workspace
+pub let STEP = 1 / 60              -- a round flies in steps of this, on every side
+pub let ROUND_LIFE = 2.0           -- seconds before a round is spent
+pub let SEEN_KEPT = 30             -- frames of where each body was, half a second at 60
+pub let REWIND = 0.3               -- the most seconds the server looks back for a shot
+pub let RALLY_NEAR = 40.0          -- a leader drops a rally with a squad member this near
+pub let RALLY_ENEMY = 60.0         -- and no enemy nearer than this
+pub let OVERRUN = 25.0             -- enemies this near a rally or base with no friend break it
+pub let RADIO_COST: Supply = 300
+pub let RADIO_MOST: Supply = 3000
+pub let RADIO_FROM_MAIN = 300.0    -- a forward base this far from its army's main base
+pub let RADIO_APART = 200.0        -- and from another of its army's
+pub let BUILD_REACH = 70.0         -- pieces go this near a forward base
+pub let SPAWN_COST: Supply = 5
+pub let RESUPPLY_COST: Supply = 10
+pub let TRUCK_LOAD: Supply = 1000
+pub let UNLOAD_REACH = 40.0
+
+-- A round's next step: it flies, then falls.
+pub fn fly_round(at: Vector3, speed: Vector3, dt: number) -> (Vector3, Vector3) {
+    let falling = speed - Vector3(0, GRAVITY * dt, 0)
+    (at + falling * dt, falling)
+}
+
+-- Where a round is after `seconds`, flown in the same steps the server flies it.
+pub fn round_after(at: Vector3, speed: Vector3, seconds: number) -> (Vector3, Vector3) {
+    var place = at
+    var going = speed
+    var left = seconds
+
+    while left >= STEP {
+        let (next, falling) = fly_round(place, going, STEP)
+        place = next
+        going = falling
+        left -= STEP
+    }
+
+    (place, going)
+}
+
+-- How far along the line from `a` to `b`, from 0 to 1, it enters a box of `size` at `frame`, or nil.
+pub fn line_box(a: Vector3, b: Vector3, frame: CFrame, size: Vector3) -> number? {
+    let back = frame.Inverse()
+    let from = back * a
+    let to = back * b
+    let way = to - from
+    let half = size / 2
+    var enter = 0.0
+    var leave = 1.0
+
+    for (start, step, edge) in [(from.X, way.X, half.X), (from.Y, way.Y, half.Y), (from.Z, way.Z, half.Z)] {
+        if math.abs(step) < 1e-9 {
+            if math.abs(start) > edge {
+                return nil
+            }
+
+            continue
+        }
+
+        let t1 = (-edge - start) / step
+        let t2 = (edge - start) / step
+        enter = math.max(enter, math.min(t1, t2))
+        leave = math.min(leave, math.max(t1, t2))
+
+        if enter > leave {
+            return nil
+        }
+    }
+
+    enter
+}
+
+-- A body's three boxes, around its root part, standing or down.
+pub fn body_boxes(root: CFrame, down: bool) -> [(Zone, CFrame, Vector3)] {
+    if down {
+        return [
+            (.Head, root * CFrame(0, -2.2, -2.6), Vector3(1.3, 1.3, 1.3)),
+            (.Chest, root * CFrame(0, -2.2, -0.6), Vector3(2.2, 1.2, 2.4)),
+            (.Legs, root * CFrame(0, -2.2, 1.8), Vector3(2, 1.2, 2.4)),
+        ]
+    }
+
+    [
+        (.Head, root * CFrame(0, 1.6, 0), Vector3(1.3, 1.3, 1.3)),
+        (.Chest, root, Vector3(2.2, 2.2, 1.4)),
+        (.Legs, root * CFrame(0, -2.1, 0), Vector3(2, 2.2, 1.3)),
+    ]
+}
+
+-- What a round of `gun` does to `zone`.
+pub fn wound(gun: Gun, zone: Zone) -> int {
+    math.round(gun.spec().damage * zone.scale())
+}
+
+-- A point's bar runs from -1, the South's, to 1, the North's; at either end the point is held.
+pub struct Point {
+    index: int
+    held: Side?
+    bar: number
+
+    fn copy_of(self) -> Point {
+        Point(index: self.index, held: self.held, bar: self.bar)
+    }
+}
+
+pub fn start_points() -> [Point] {
+    var points: [Point] = []
+
+    for i in 1..POINTS {
+        if i == 1 {
+            points.push(Point(index: i, held: .North, bar: 1))
+        } else if i == POINTS {
+            points.push(Point(index: i, held: .South, bar: -1))
+        } else {
+            points.push(Point(index: i, held: nil, bar: 0))
+        }
+    }
+
+    points
+}
+
+-- Whether `side` may push point `i`: its own, to hold it, or the next past the last it holds.
+pub fn may_push(points: [Point], i: int, side: Side) -> bool {
+    if points[i].held == side {
+        return true
+    }
+
+    let before = i - side.ahead()
+
+    if before < 1 or before > POINTS {
+        return true
+    }
+
+    points[before].held == side
+}
+
+-- How fast a point's bar moves toward the North, a second, with these many of each side in it.
+pub fn push_rate(north: int, south: int) -> number {
+    let lead = math.clamp(north - south, -MOST_PUSH, MOST_PUSH)
+    let base = if lead == 0 { 0.0 } else { (1 + (math.abs(lead) - 1) * 0.5) / CAPTURE_SECONDS }
+    base * math.sign(lead)
+}
+
+-- What happened to a point in one step.
+pub enum Change {
+    Same
+    Lost(by: Side)
+    Taken(by: Side)
+}
+
+-- One step of a point: its bar moves, and it is lost at the middle and taken at an end.
+pub fn push_point(point: Point, north: int, south: int, dt: number, north_may: bool, south_may: bool) -> Change {
+    let n = if north_may { north } else { 0 }
+    let s = if south_may { south } else { 0 }
+    let before = point.held
+    point.bar = math.clamp(point.bar + push_rate(n, s) * dt, -1, 1)
+
+    if before == .North and point.bar <= 0 {
+        point.held = nil
+        return .Lost(by: .North)
+    }
+
+    if before == .South and point.bar >= 0 {
+        point.held = nil
+        return .Lost(by: .South)
+    }
+
+    if before == nil and point.bar >= 1 {
+        point.held = .North
+        return .Taken(by: .North)
+    }
+
+    if before == nil and point.bar <= -1 {
+        point.held = .South
+        return .Taken(by: .South)
+    }
+
+    Change.Same
+}
+
+pub enum Outcome {
+    Going
+    Won(by: Side)
+    Draw
+
+    fn winner(self) -> Side? {
+        match self {
+            Won(by) => by
+            Going | Draw => nil
+        }
+    }
+}
+
+-- Whether the match is over: an army out of tickets or of points, or the time up.
+pub fn outcome(points: [Point], north: Tickets, south: Tickets, seconds_left: number) -> Outcome {
+    if north <= 0 and south <= 0 {
+        return .Draw
+    }
+
+    if north <= 0 {
+        return .Won(by: .South)
+    }
+
+    if south <= 0 {
+        return .Won(by: .North)
+    }
+
+    for side in Side.all() {
+        if points.find(|p| p.held == side) == nil {
+            return .Won(by: side.other())
+        }
+    }
+
+    if seconds_left > 0 {
+        return .Going
+    }
+
+    if north > south {
+        .Won(by: .North)
+    } else if south > north {
+        .Won(by: .South)
+    } else {
+        .Draw
+    }
+}
+
+-- Whether a squad of these roles has room for one more of `role`.
+pub fn role_free(taken: [Role], role: Role) -> bool {
+    if taken.len() >= SQUAD_SIZE {
+        return false
+    }
+
+    taken.filter(|r| r == role).len() < role.most()
+}
+
+-- Experience for each thing a soldier does, and the rank it reaches.
+pub enum Deed {
+    Took
+    Held
+    Hit
+    Downed
+    Revived
+    Bandaged
+    Carried(supply: Supply)
+    Built
+
+    fn xp(self) -> int {
+        match self {
+            Took => 50
+            Held => 1
+            Hit => 2
+            Downed => 10
+            Revived => 15
+            Bandaged => 3
+            Carried(supply) => supply // 20
+            Built => 5
+        }
+    }
+}
+
+pub let RANKS = ["Private", "Corporal", "Sergeant", "Lieutenant", "Captain", "Major", "Colonel"]
+
+pub fn rank_of(xp: int) -> string {
+    var at = 1
+    var need = 200
+
+    while at < RANKS.len() and xp >= need {
+        at += 1
+        need *= 3
+    }
+
+    RANKS[at]
+}
+
+test("a round falls as it flies, the same in steps as all at once") {
+    let (at, speed) = round_after(Vector3(0, 100, 0), Vector3(2600, 0, 0), 0.5)
+    expect(math.abs(at.X - 2600 * 0.5) < 1)
+    expect(at.Y < 100 - 20 and at.Y > 100 - 30)
+    expect(speed.Y < 0)
+}
+
+test("a line meets a box where it enters it, and misses one beside it") {
+    let frame = CFrame(10, 0, 0)
+    let size = Vector3(2, 2, 2)
+    let t = line_box(Vector3(0, 0, 0), Vector3(20, 0, 0), frame, size) ?? -1
+    expect(math.abs(t - 0.45) < 1e-6)
+    expect(line_box(Vector3(0, 5, 0), Vector3(20, 5, 0), frame, size) == nil)
+    expect(line_box(Vector3(0, 0, 0), Vector3(5, 0, 0), frame, size) == nil)
+}
+
+test("a turned box is met as turned") {
+    let frame = CFrame(10, 0, 0) * CFrame.Angles(0, math.rad(45), 0)
+    let size = Vector3(1, 2, 8)
+    expect(line_box(Vector3(0, 0, -3.5), Vector3(20, 0, -3.5), frame, size) == nil)
+    expect(line_box(Vector3(0, 0, -2), Vector3(20, 0, -2), frame, size) != nil)
+}
+
+test("a head takes most, legs least") {
+    expect(wound(.Rifle, .Head) > HEALTH)
+    expect(wound(.Rifle, .Chest) == 38)
+    expect(wound(.Rifle, .Legs) < wound(.Rifle, .Chest))
+    expect(wound(.Marksman, .Chest) > wound(.Rifle, .Chest))
+}
+
+test("a point is pushed one at a time, from the last held") {
+    let points = start_points()
+    expect(may_push(points, 2, .North))
+    expect(not may_push(points, 3, .North))
+    expect(may_push(points, 4, .South))
+    expect(not may_push(points, 2, .South))
+    expect(may_push(points, 1, .North))
+}
+
+test("more of a side push faster, up to four over") {
+    expect(push_rate(1, 0) * CAPTURE_SECONDS == 1)
+    expect(push_rate(3, 1) > push_rate(2, 1))
+    expect(push_rate(10, 0) == push_rate(5, 1))
+    expect(push_rate(2, 2) == 0)
+    expect(push_rate(0, 3) < 0)
+}
+
+test("a held point goes neutral, then to the side that pushes it") {
+    let point = Point(index: 3, held: .South, bar: -1)
+    var changes: [Change] = []
+
+    for _ in 1..200 {
+        let change = push_point(point, 3, 0, 1, true, true)
+
+        if change != .Same {
+            changes.push(change)
+        }
+    }
+
+    expect(changes.len() == 2)
+    expect(point.held == .North)
+    expect(point.bar == 1)
+}
+
+test("a side that may not push a point moves it not at all") {
+    let point = Point(index: 3, held: nil, bar: 0)
+    let change = push_point(point, 5, 0, 10, false, true)
+    expect(change == .Same)
+    expect(point.bar == 0)
+}
+
+test("an army out of tickets or of points loses, and the time up goes to more tickets") {
+    let points = start_points()
+    expect(outcome(points, 10, 0, 100).winner() == .North)
+    expect(outcome(points, 10, 10, 100) == .Going)
+    expect(outcome(points, 30, 10, 0).winner() == .North)
+    expect(outcome(points, 10, 10, 0) == .Draw)
+    points[POINTS].held = .North
+    expect(outcome(points, 10, 10, 100).winner() == .North)
+}
+
+test("a squad takes one leader, two medics, and eight in all") {
+    expect(role_free([.Rifleman], .Leader))
+    expect(not role_free([.Leader], .Leader))
+    expect(role_free([.Medic], .Medic))
+    expect(not role_free([.Medic, .Medic], .Medic))
+    let full: [Role] = [.Rifleman, .Rifleman, .Rifleman, .Rifleman, .Rifleman, .Rifleman, .Rifleman, .Rifleman]
+    expect(not role_free(full, .Rifleman))
+}
+
+test("rank grows by threes") {
+    expect(rank_of(0) == "Private")
+    expect(rank_of(200) == "Corporal")
+    expect(rank_of(599) == "Corporal")
+    expect(rank_of(600) == "Sergeant")
+    expect(rank_of(10_000_000) == "Colonel")
+}
