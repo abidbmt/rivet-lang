@@ -261,9 +261,7 @@ impl Analysis {
     pub fn node(&self, p: &Program, e: TExprId) -> Effects {
         let mut d = Effects::default();
         node(p, e, &mut d);
-        if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
-            && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
-        {
+        if let Some(body) = p.in_place_fn(e) {
             d.add(&direct_block(p, body));
         }
         self.resolve(&d)
@@ -477,9 +475,7 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
     }
-    if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
-        && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
-    {
+    if let Some(body) = p.in_place_fn(e) {
         d.add(&direct_block(p, body));
     }
     // A following property's value, and a remade block, run now too.
@@ -579,9 +575,21 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
             d.maps.insert(p.expr(*m).ty);
         }
-        TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
+        TExprKind::Push(l, _)
+        | TExprKind::Clear(l)
+        | TExprKind::ListRemove(l, _)
+        | TExprKind::Pop(l) => {
             d.resized.insert(p.expr(*l).ty);
         }
+        // Runs its function on each item: one written in place is in its
+        // own blocks, above.
+        TExprKind::ListFn(_, _, f) => match &p.expr(*f).kind {
+            TExprKind::Closure { .. } => {}
+            TExprKind::Fn(g) => {
+                d.calls.insert(*g);
+            }
+            _ => d.all = true,
+        },
         TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
             d.resized.insert(p.expr(*l).ty);
             if matches!(p.expr(e).kind, TExprKind::Sort(..)) {

@@ -1,0 +1,41 @@
+type PlayerId = int
+type Scores = [PlayerId: int]
+type Pair[T] = (T, T)
+type Spot = Row
+type Board = [Row]
+type Check = fn(int) -> bool
+
+struct Row {
+    who: PlayerId
+    points: int
+}
+
+let scores: Scores = [:]
+scores[7] = 30
+scores[9] = 12
+
+fn best(scores: Scores) -> Pair[PlayerId] {
+    var (top, most) = (0, 0)
+
+    for (id, points) in scores {
+        if points > most {
+            top = id
+            most = points
+        }
+    }
+
+    (top, most)
+}
+
+let (who, points) = best(scores)
+print("{who}: {points}")
+let board: Board = [Row(who: 7, points: 30)]
+board.push(Row(who: 9, points: 12))
+print(board.len())
+let even: Check = |n| n % 2 == 0
+print(even(4))
+let at: Spot = Row(who: 3, points: 1)
+print(at.points)
+let plain: [int] = [scores[7] ?? 0]
+let same: [PlayerId] = plain
+print(same[1])
