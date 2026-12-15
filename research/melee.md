@@ -26,7 +26,7 @@ Roblox games first, since they met the same engine. None of the Roblox games' ow
 | 16 | **Combat timing is tuned by feel, by hand.** A developer of a Deepwoken-like parry "can't find the right values for startup, stun, and cooldowns". | DevForum, [2022](https://devforum.roblox.com/t/1700810) | Holds (pain 54). | Every timing is a number in one table of moves, and tests read the table: a parry window, a stagger and a recovery checked against each other ("a parried light attack leaves the attacker open longer than the parrier's fastest swing"). |
 | 17 | **Server Authority caps animation tracks.** Roblox's Server Authority (full release 2026-07-09) runs "eight playing animation tracks per Animator", and its remotes "aren't synchronized with the shared timeline". | [platform/roblox.md](../platform/roblox.md), DevForum [t/4727993](https://devforum.roblox.com/t/4727993) | Holds for games that opt in. | Moves drawn in code, not as layered tracks, keep the game clear of the cap; the game stays off Server Authority for now. |
 
-Rows 1, 3, 5, 8, 11 and 12 shape the game most. None needs Roblox to change. Row 3 goes to the platform watch: animation markers failing on servers, open since 2023.
+Rows 1, 3, 5, 8, 11 and 12 shape the game most. None needs Roblox to change. Row 3 is in [platform/roblox.md](../platform/roblox.md) for the platform watch: animation markers failing on servers, open since 2023.
 
 ## What it means for the pains
 

@@ -58,6 +58,7 @@ pub entity struct Fighter {
     attackers: int = 0
     goal: Goal = .Muster
     think_at: Moment = Moment.now()
+    calm_until: Moment = Moment.now()
     skill: number = 0.5
     walking: Vector3 = Vector3(0, 0, 0)
     last_by: Fighter? = nil

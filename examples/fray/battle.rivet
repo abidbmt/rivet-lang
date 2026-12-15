@@ -2,14 +2,14 @@ use moves.{Weapon, facing_at, face_of}
 use fighters.{Fighter, Act, News, Spot, HEALTH, Stance, take_wire, give_back_wire, remember, sort_into_cells, shown, spot_of}
 use combat.{news, act, step_fighter, fall, pace, stance_changed, thrown, fell}
 use bots.{step_bots}
-use field.{Side, muster, facing}
+use field.{Side, muster, facing, GALLERY}
 use look.{side_name}
 use draw.{heard, bots_at, throw_me}
 use rivet.note.{tell}
 
 -- Fighters on each side at once, players and bots together, and how many more each side has.
 pub let SIZE = 40
-pub let REINFORCEMENTS = 160
+pub let REINFORCEMENTS = 200
 
 -- Seconds: mustering before a battle, its longest, between waves of fallen players, and the end.
 pub let MUSTERING = 12
@@ -315,6 +315,15 @@ on Players.entered |player, _| {
 
     heard(player, all)
     board = rows()
+
+    -- Until a player's fighter musters, their character waits in the gallery above the field.
+    on player.CharacterAdded |body| {
+        let character = await body as? Character ?? return
+
+        if warrior.fighter == nil {
+            character.PivotTo(CFrame(GALLERY))
+        }
+    }
 }
 
 -- One step of the battle on the server: players' fighters follow them, then every fighter
@@ -533,6 +542,7 @@ fn foe_before(player: Player, at: Vector3) -> Fighter {
     let body = player.Character ?? error("{player.Name} has no character")
     body.PivotTo(facing_at(at + Vector3(0, 3, 0), 0))
     let foe = spawn_bot(mine.side.other())
+    foe.weapon = .Sword
     foe.at = at + Vector3(0, 0, 4)
     foe.face = math.pi
     foe.think_at = Moment.now() + 100
@@ -560,8 +570,9 @@ test("a block raised just before a bot's blow parries it, and leaves the bot ope
     let ana = await join("Ana", at: Vector3(80, 3, 0))
     await task.wait(MUSTERING + 1)
     let foe = foe_before(ana, Vector3(80, 0, 0))
+    await task.wait(1)
     act(foe, .Light, Moment.now())
-    await task.wait(0.15)
+    await task.wait(0.2)
     ask(ana, .Block)
     await task.wait(0.4)
     expect(Warrior.of(ana)?.hp == HEALTH)

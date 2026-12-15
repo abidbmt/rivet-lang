@@ -32,6 +32,9 @@ pub let MUSTER = 12
 pub let TIERS = [36, 23, 11]
 pub let STEP = 1.8
 
+-- Where players wait for their fighter, high above the field.
+pub let GALLERY = Vector3(0, 124, 0)
+
 -- A wall of the ruins: its middle on the ground, and its size.
 pub value struct Wall {
     at: Vector3
@@ -227,7 +230,7 @@ pub fn build_field() -> Model {
         SpawnLocation(
             Name: "Waiting",
             Size: Vector3(12, 1, 12),
-            Position: Vector3(0, 120, 0),
+            Position: GALLERY - Vector3(0, 4, 0),
             Anchored: true,
             Neutral: true,
             Transparency: 1,
@@ -237,7 +240,7 @@ pub fn build_field() -> Model {
         Part(
             Name: "Gallery",
             Size: Vector3(40, 1, 40),
-            Position: Vector3(0, 119, 0),
+            Position: GALLERY - Vector3(0, 5, 0),
             Color: DARK_STONE,
             Material: .Slate,
             Anchored: true,

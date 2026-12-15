@@ -1,11 +1,14 @@
-use moves.{BODY, MIDDLE, PARRY, face_of, toward, seen_from}
-use fighters.{Fighter, Stance, Goal, Act, Shown, near, shown}
+use moves.{BODY, MIDDLE, face_of, toward, seen_from}
+use fighters.{Fighter, Stance, Goal, Act, Shown, near, shown, move_of}
 use combat.{act, pace}
 use field.{LONG, walled, clear_of_walls}
 
 -- How often a bot thinks, in seconds, and how many fight one foe at once; the rest wait round.
-pub let THINK = 0.25
+pub let THINK = 0.15
 pub let CROWD = 2
+
+-- Seconds, about, between a bot's swings: it gets its breath, as a player does.
+pub let CALM = 7
 
 -- Studs a bot keeps from its friends, and from its foe while it waits its turn.
 pub let ROOM = 3.2
@@ -98,36 +101,58 @@ fn choose_foe(bot: Fighter) -> Fighter? {
     best
 }
 
+-- The fighter of the other side whose wind-up is coming at a bot now, if any: any of them near,
+-- not only its own foe.
+fn threat_to(bot: Fighter, now: Moment) -> Fighter? {
+    near(bot.at, 13, nearby)
+
+    for other in nearby {
+        if other.side == bot.side {
+            continue
+        }
+
+        match other.stance {
+            Attacking(move, heavy, since, wind) => {
+                let reach = move_of(other.weapon.set(), move, heavy).reach
+                let coming = wind - (now - since)
+                let seen = seen_from(other.at, other.face, bot.at)
+
+                if coming > 0 and seen.far < reach + BODY + 1 and math.abs(seen.turn) < 80 {
+                    return other
+                }
+            }
+            Ready | Blocking(_) | Dodging(_, _) | Staggered(_) | Down => {}
+        }
+    }
+
+    nil
+}
+
 -- A bot weighs what its foe is doing: blocks a swing coming at it, as well as its skill lets it,
 -- swings when in reach, a heavy blow at a foe who blocks, and backs off when spent.
 fn fight(bot: Fighter, foe: Fighter, now: Moment) {
     let set = bot.weapon.set()
     let far = (foe.at - bot.at).Magnitude
     let reach = set.lights[1].reach
-    let theirs = foe.weapon.set().lights[1].reach
 
-    match foe.stance {
-        Attacking(_, _, since, wind) => {
-            let coming = wind - (now - since)
-
-            if coming > 0 and far < theirs + BODY + 1 and math.abs(seen_from(foe.at, foe.face, bot.at).turn) < 70 {
-                -- Raise the block in time: a good bot just before the blow, for a parry.
-                if math.random() < bot.skill {
-                    if coming < PARRY + 0.1 or math.random() < 0.5 {
-                        act(bot, .Block, now)
-                    }
-                } else if math.random() < bot.skill * 0.3 {
-                    act(bot, .Dodge(way: toward(bot.face, if math.random() < 0.5 { 90 } else { -90 })), now)
-                }
-
-                return
-            }
+    if let threat = threat_to(bot, now) {
+        -- Raise the block in time, as well as its skill lets it, or step aside.
+        if math.random() < 0.45 + bot.skill * 0.5 {
+            act(bot, .Block, now)
+        } else if math.random() < bot.skill * 0.3 {
+            act(bot, .Dodge(way: toward(face_of(bot.at - threat.at), if math.random() < 0.5 { 90 } else { -90 })), now)
         }
-        Ready | Blocking(_) | Dodging(_, _) | Staggered(_) | Down => {}
+
+        return
     }
 
+    -- Hold a block a moment after the blow, then lower it.
     if shown(bot.stance) == .Blocking {
-        act(bot, .Lower, now)
+        if math.random() < 0.6 {
+            act(bot, .Lower, now)
+        }
+
+        return
     }
 
     if far > reach + BODY - 0.3 {
@@ -145,13 +170,18 @@ fn fight(bot: Fighter, foe: Fighter, now: Moment) {
     }
 
     let opening = match foe.stance {
-        Staggered(_) => 0.95
-        Attacking(_, _, _, _) => 0.5
-        Blocking(_) => 0.35
-        Ready | Dodging(_, _) | Down => 0.45 + bot.skill * 0.2
+        Staggered(_) => 0.8
+        Attacking(_, _, _, _) => 0.2
+        Blocking(_) => 0.15
+        Ready | Dodging(_, _) | Down => 0.15 + bot.skill * 0.15
+    }
+
+    if now < bot.calm_until {
+        return
     }
 
     if math.random() < opening {
+        bot.calm_until = now + CALM * (0.6 + math.random() * 0.8)
         let heavy = shown(foe.stance) == .Blocking and math.random() < 0.6 or math.random() < 0.12
         act(bot, if heavy { .Heavy } else { .Light }, now)
     }
