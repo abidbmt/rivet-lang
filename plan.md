@@ -73,7 +73,7 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 **Hard limits.** A choice that breaks one is out.
 
 1. **Same behaviour at every optimization level.** An optimization may make a game faster or smaller, never different: the same results, the same order of effects, the same mistakes caught. Errors should name the line in the Rivet file, through a line map rather than by keeping the Luau's layout, so this never blocks a big optimization. Where an optimization makes the exact line impossible, the optimization wins and the error names the nearest line it can.
-2. **Faster than the best hand-written Luau.** At minimum, Rivet's Luau beats extremely optimized, safe and reliable hand-written Luau doing the same work, and the aim is as fast as it gets. Checks that catch real mistakes stay. The compiler removes the ones it can prove never fire.
+2. **As fast as possible.** Rivet's Luau is never slower than extremely optimized, safe and reliable hand-written Luau doing the same work with the same checks. And the compiler keeps looking for ways past it: everything an expert does by hand, plus what only a compiler can do across a whole game, like specializing generic functions, inlining across files, choosing data layouts and removing checks it proves never fire. Checks that catch real mistakes stay. Where Rivet is only even, that is today's result, never proof that nothing faster exists, and the search comes back to it.
 3. **Scales to big games.** 50,000 entities at 60 steps a second, interpreted and native. And a full server: as many players as Roblox lets one server hold, where the server's step and the bytes sent to each player are no more than careful hand-written Luau of the same game needs.
 
 **What makes one option better than another**, in no order. Each choice is judged as a whole, on the same game code, and its reason is written in one line:
@@ -96,6 +96,7 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 - The two speed criteria became one, since limit 2 already guards speed.
 - The readings, the sheet questions and the rule to compare every choice with Alloy are gone.
 - **15 December, by you:** limit 3 also counts a full server, its players and what each is sent, for games with very many players in one server.
+- **15 December, by you:** limit 2 is "as fast as possible". It said Rivet beats the best hand-written Luau, which can't hold for good: a person can write by hand anything Rivet writes. Now the hand-written Luau is the floor, and the search for more never ends.
 
 ## Luau's pains: what Rivet has to answer
 
@@ -224,7 +225,7 @@ The old project collected about 550 open-source Roblox repositories, from Wally,
 3. **Find the forms that are used most.** Method calls, table literals, closures and loops get counted. The forms written most often should be the clearest and shortest.
 4. **See what the community already built for each pain.** Every library in the collection that answers a pain is read, not one per pain or a chosen few, since libraries differ a lot. They are compared side by side on design, speed (benchmarked by us) and reliability (tests, bug history, upkeep). Each is a rival answer, and together they show what game developers reach for.
 5. **Judge the syntax on real code.** The syntax map's families are written over real snippets, not only our own games.
-6. **Set the speed bar.** For each kind of work, such as networking, entities or number crunching, the candidates in the collection are benchmarked by us, and the fastest becomes the "extremely optimized Luau" that Rivet has to beat. Reputation picks nothing.
+6. **Set the speed bar.** For each kind of work, such as networking, entities or number crunching, the candidates in the collection are benchmarked by us, and the fastest becomes the "extremely optimized Luau" that Rivet must never be slower than. Reputation picks nothing.
 
 **A gap to fill first:** the scan never read npm, where roblox-ts packages live under `@rbxts`. So Flamework, the most used roblox-ts framework, and the rest of that ecosystem are missing. The setup step adds npm's `@rbxts` packages to the collection, with the same counts.
 
@@ -281,7 +282,7 @@ Rivet's first version is done when you would rather write your next real game in
 
 1. **A whole game is built in it.** A round-based team game: a lobby, two teams, weapons and abilities, many projectiles, the screens, saving and a purchase. A few thousand lines, played on real Roblox.
 2. **You can work in it day to day.** Your editor colours Rivet, shows errors as you type, completes names and jumps to where a name is made. One `rivet` command builds, syncs to Studio while you edit, and runs tests without Studio.
-3. **It beats the best hand-written Luau on speed**, not only matches it. "Best" means the fastest code for the same work in the collected projects, timed by us.
+3. **It is as fast as possible.** Never slower than the best hand-written Luau, and ahead of it wherever a compiler can do more. "Best" means the fastest code for the same work in the collected projects, timed by us.
 4. **Each of the 20 worst pains is answered**, or has a written reason why not, by [the ranking](research/pains/ranking.md).
 
 The sheet stays as it is. After the first version, Rivet stays private until you say otherwise.
@@ -321,7 +322,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 
 **11. Set the speed target.** For each kind of work, such as entities, networking, screens and number crunching, the fastest code in the collected projects, timed by us, becomes the target. Done when: each kind has a target in hand-written Luau that does exactly what the Rivet version does. **Done 14 December:** [bench/targets/](bench/targets/README.md). Code by hand beats every library in the collection in all four kinds, and Rivet in all four on Roblox.
 
-**12. Beat it.** The compiler writes faster Luau until Rivet is ahead of each target. Done when: Rivet is ahead of every target in the middle of nine runs, interpreted and native, off Roblox and on it. Screens are the one exception: there the target makes only the Roblox calls the job needs, and Rivet must make the same ones, so Rivet can tie but not win. For screens, done is even: no more than 2% slower. **15 December:** ahead on entities, networking and number crunching, off Roblox and on it. Screens are not done: on Roblox a shop is 9% slower than the target and a price 5%, a label even ([bench/targets/](bench/targets/README.md)); no pull request has worked on screens since PR 109.
+**12. As fast as possible.** The compiler writes faster Luau until Rivet is at least even with each target, then keeps going ("The speed search", below). Done when, for the first version: Rivet is ahead of or even with every target in the middle of nine runs, interpreted and native, off Roblox and on it. Even means within the runs' own spread. On screens nearly all the time is Roblox's own calls, which the target makes as few of as the job allows, so even may be the most there is today. **15 December:** ahead on entities, networking and number crunching, off Roblox and on it. Screens are not done: on Roblox a shop is 9% slower than the target and a price 5%, a label even ([bench/targets/](bench/targets/README.md)); no pull request has worked on screens since PR 109.
 
 **After the three tracks**
 
@@ -334,6 +335,7 @@ Threads can't open Studio or your editor, so they prove steps 8 and 9 with their
 - **What Roblox and Luau ship,** asked of every change: what can Rivet do with this? See "Keeping up" below.
 - **Roblox Archives (`.rbx`),** the new place format ([announcement](https://devforum.roblox.com/t/5027517), [spec](https://create.roblox.com/docs/format/rbx)). From mid-January 2027, places are saved to the cloud as archives by default, so the download of your test place must handle them before then. `rivet` could write archives itself.
 - **Every library for every pain,** compared group by group, as `research/` does.
+- **The speed search,** which never ends. It looks where the time goes: each large game's three hottest spots, profiled, and every target where Rivet is only even or behind. For each spot it writes several versions of the Luau, times them all, keeps the fastest, and teaches the compiler the rule. It looks first where a compiler sees more than a person: every caller of a function and every use of a field across the whole game. Facts about what is cheap come from Luau's and Roblox's own source and our runs, never memory. It counts memory, garbage, bytes sent, load time and a full server beside time. A trick an expert would also write by hand goes into the hand-written target too, so "ahead" always means ahead of the best by hand.
 - **Rivet's own screens, timed** on the same jobs as the screen libraries in [research/screens.md](research/screens.md). One risk to check: when one row of a list changes, Rivet makes the whole row again.
 - **Which forms real code uses most,** so the most-written forms are the clearest and shortest. Before step 7 ends.
 - **The syntax tried on more real code** from the collected projects, not only on our own games. Before step 7 ends.
