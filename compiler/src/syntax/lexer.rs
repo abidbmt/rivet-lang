@@ -374,6 +374,20 @@ pub fn lex(text: &str) -> Result<Vec<Token>, Diagnostic> {
     Ok(l.out)
 }
 
+/// The tokens of a text cut anywhere, as before the cursor: as far as it
+/// lexes, with brackets left open.
+pub fn lex_partial(text: &str) -> Vec<Token> {
+    let mut l = Lexer {
+        text,
+        bytes: text.as_bytes(),
+        i: 0,
+        out: Vec::with_capacity(text.len() / 3 + 1),
+        open: Vec::new(),
+    };
+    let _ = l.run();
+    l.out
+}
+
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
