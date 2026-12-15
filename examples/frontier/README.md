@@ -123,12 +123,12 @@ Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
 |---|---|---|
 | A step of 1,600 units at war (`rivet bench`) | 15 ms native, 21 interpreted | about 4.0 ms (see below) |
 | A step of a match of eight computers, 10 minutes | 0.25 ms on average, 2.5 at most, native; 0.5 and 7.4 interpreted | |
-| Bytes each player gets a second, 8 players, 1,600 units at war | 17,234 | 15,445 |
+| Bytes each player gets a second, 8 players, 1,600 units at war | 13,413 | 15,445 |
 | `rivet build` | 0.25 s | |
 | `rivet check` | 0.06 s | |
 | Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
 
-The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.0 ms native instead of 14.0: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte; Rivet gives each its own, 9 bytes a moving unit to 8.
+The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.0 ms native instead of 14.0: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
 
 The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
 

@@ -10,7 +10,12 @@
 //! - int: zigzag, then 7 bits a byte, low first, the high bit on all but the
 //!   last. Past 2^52 either way, eight bytes `0x80`, then the f64. A struct's
 //!   int field whose every value fits 1, 2 or 4 bytes (`crate::ranges`):
-//!   those bytes, signed when it can be below 0.
+//!   those bytes, signed when it can be below 0. Such fields, bools and
+//!   enums without values next to each other in a struct, when their counts
+//!   of values multiply to fit fewer bytes than each alone: one number of 1
+//!   to 6 bytes, low first, each field a digit in its own base from its
+//!   least, the first lowest (`Pack`). A client's field out of its bounds
+//!   drops the call.
 //! - number: f64. bool: one byte, 0 or 1. An enum without values: its case's
 //!   place from 0, which is its value in Luau, one byte (two past 256 cases).
 //! - string: its length in bytes as a count, then its bytes.
@@ -27,6 +32,7 @@
 use std::collections::HashMap;
 
 use super::{Writer, field_access, is_luau_name};
+use crate::ranges::Bounds;
 use crate::typed::{
     EnumId, FnId, LocalId, Place, Program, Remote, Side, StructId, TExprId, TExprKind, TStmt,
 };
@@ -125,41 +131,125 @@ fn parts_of(s: &Shape) -> &'static [&'static str] {
 
 /// A struct's int field that fits a fixed width: Luau's name for it in
 /// `buffer.write...`, and its bytes.
-pub(super) type Width = (&'static str, u32);
+type Width = (&'static str, u32);
 
-/// The fixed width of each struct's int field whose bounds fit 4 bytes, by
-/// struct and the field's place.
-pub(super) fn int_widths(p: &Program) -> HashMap<(StructId, usize), Width> {
-    crate::ranges::int_fields(p)
-        .into_iter()
-        .filter_map(|(k, b)| {
-            let fits = |lo: f64, hi: f64| b.lo >= lo && b.hi <= hi;
-            let w = if fits(0.0, 255.0) {
-                ("u8", 1)
-            } else if fits(-128.0, 127.0) {
-                ("i8", 1)
-            } else if fits(0.0, 65535.0) {
-                ("u16", 2)
-            } else if fits(-32768.0, 32767.0) {
-                ("i16", 2)
-            } else if fits(0.0, 4294967295.0) {
-                ("u32", 4)
-            } else if fits(-2147483648.0, 2147483647.0) {
-                ("i32", 4)
-            } else {
-                return None;
-            };
-            Some((k, w))
-        })
-        .collect()
+/// The first of u8, i8, u16, i16, u32 and i32 that holds every value an int
+/// field's bounds allow.
+fn width(b: Bounds) -> Option<Width> {
+    let fits = |lo: f64, hi: f64| b.lo >= lo && b.hi <= hi;
+    Some(if fits(0.0, 255.0) {
+        ("u8", 1)
+    } else if fits(-128.0, 127.0) {
+        ("i8", 1)
+    } else if fits(0.0, 65535.0) {
+        ("u16", 2)
+    } else if fits(-32768.0, 32767.0) {
+        ("i16", 2)
+    } else if fits(0.0, 4294967295.0) {
+        ("u32", 4)
+    } else if fits(-2147483648.0, 2147483647.0) {
+        ("i32", 4)
+    } else {
+        return None;
+    })
+}
+
+/// The least and most a fixed width holds.
+fn width_bounds((ty, n): Width) -> (f64, f64) {
+    let top = 2f64.powi(8 * n as i32);
+    if ty.starts_with('i') {
+        (-top / 2.0, top / 2.0 - 1.0)
+    } else {
+        (0.0, top - 1.0)
+    }
+}
+
+/// A field packed as one digit of a number that holds fields next to each
+/// other (`Pack`): its name, and what it holds.
+#[derive(Clone)]
+struct Digit {
+    name: String,
+    kind: DigitKind,
+    /// How many values it can be: the digit's base.
+    n: u64,
+}
+
+#[derive(Clone, Copy)]
+enum DigitKind {
+    /// An int, from its least, which is the digit's 0.
+    Int(f64),
+    /// A bool: 1 for `true`.
+    Bool,
+    /// An enum without values: its case's place from 0.
+    Case,
+}
+
+/// Fields next to each other whose bounds multiply to fit fewer bytes than
+/// each takes alone: the digits of one number, the first field lowest,
+/// each in its own base. The number takes `bytes`, 1 to 6.
+#[derive(Clone)]
+struct Pack {
+    digits: Vec<Digit>,
+    bytes: u32,
+}
+
+/// The most a pack holds: six bytes, under 2^53, so a double keeps every
+/// sum and product exact.
+const PACK_BYTES: u32 = 6;
+
+impl Pack {
+    /// How many values the digits make together.
+    fn count(&self) -> u64 {
+        self.digits.iter().map(|d| d.n).product()
+    }
+
+    /// What each digit is multiplied by.
+    fn scales(&self) -> Vec<u64> {
+        let mut scale = 1;
+        self.digits
+            .iter()
+            .map(|d| {
+                let s = scale;
+                scale *= d.n;
+                s
+            })
+            .collect()
+    }
+}
+
+/// The fewest whole bytes that hold `count` values, up to `PACK_BYTES`.
+fn bytes_for(count: u128) -> Option<u32> {
+    (1..=PACK_BYTES).find(|&k| count <= 1u128 << (8 * k))
+}
+
+/// The writes of a number of `bytes`: each piece's type, where it starts,
+/// and what it is a part of (its scale in the number).
+fn pieces(bytes: u32) -> &'static [(&'static str, u32, u64)] {
+    match bytes {
+        1 => &[("u8", 0, 1)],
+        2 => &[("u16", 0, 1)],
+        3 => &[("u16", 0, 1), ("u8", 2, 1 << 16)],
+        4 => &[("u32", 0, 1)],
+        5 => &[("u32", 0, 1), ("u8", 4, 1 << 32)],
+        _ => &[("u32", 0, 1), ("u16", 4, 1 << 32)],
+    }
+}
+
+/// A number as Luau writes it, whole.
+fn whole(n: f64) -> String {
+    format!("{}", n as i64)
 }
 
 /// How a value of a type is packed.
 #[derive(Clone)]
 enum Shape {
     Int,
-    /// A struct's int field of a fixed width.
-    Fixed(Width),
+    /// A struct's int field of a fixed width, with the bounds of what the
+    /// program puts in it.
+    Fixed(Width, Bounds),
+    /// A struct's fields packed as one number, in place of the first; the
+    /// struct's value is what each is read from.
+    Packed(Pack),
     Number,
     Bool,
     /// A string, with the most characters a client may send in it.
@@ -277,7 +367,8 @@ impl Gen<'_, '_> {
     fn most(&self, s: &Shape) -> Option<u32> {
         match s {
             Shape::Int => Some(16),
-            Shape::Fixed((_, n)) => Some(*n),
+            Shape::Fixed((_, n), _) => Some(*n),
+            Shape::Packed(pack) => Some(pack.bytes),
             Shape::Number => Some(8),
             Shape::Bool => Some(1),
             Shape::Case(e) => Some(self.case_width(*e)),
@@ -397,10 +488,11 @@ impl Gen<'_, '_> {
                 self.flush();
                 self.line(&format!("at = int(at, {v})"));
             }
-            Shape::Fixed((ty, n)) => {
+            Shape::Fixed((ty, n), _) => {
                 self.line(&format!("buffer.write{ty}(out, {}, {v})", self.here(0)));
                 self.pend += n;
             }
+            Shape::Packed(pack) => self.pack_digits(v, pack),
             Shape::Number => {
                 self.line(&format!("buffer.writef64(out, {}, {v})", self.here(0)));
                 self.pend += 8;
@@ -669,8 +761,125 @@ impl Gen<'_, '_> {
         self.w
             .field_shapes(s)
             .into_iter()
-            .map(|(n, t)| (format!("{v}{}", field_access(&n)), t))
+            .map(|(n, t)| match t {
+                Shape::Packed(_) => (v.to_string(), t),
+                _ => (format!("{v}{}", field_access(&n)), t),
+            })
             .collect()
+    }
+
+    /// The fields of a pack, read from the struct `v`, written as one
+    /// number: each digit times its scale, summed.
+    fn pack_digits(&mut self, v: &str, pack: &Pack) {
+        let mut terms = Vec::new();
+        for (d, scale) in pack.digits.iter().zip(pack.scales()) {
+            if d.n == 1 {
+                continue;
+            }
+            let field = format!("{v}{}", field_access(&d.name));
+            let times = |x: String| {
+                if scale == 1 {
+                    x
+                } else {
+                    format!("{x} * {scale}")
+                }
+            };
+            terms.push(match d.kind {
+                DigitKind::Bool => format!("(if {field} then {scale} else 0)"),
+                DigitKind::Int(lo) if lo != 0.0 => {
+                    let from = if lo < 0.0 {
+                        format!("{field} + {}", whole(-lo))
+                    } else {
+                        format!("{field} - {}", whole(lo))
+                    };
+                    if scale == 1 {
+                        from
+                    } else {
+                        times(format!("({from})"))
+                    }
+                }
+                _ => times(field),
+            });
+        }
+        let sum = if terms.is_empty() {
+            "0".to_string()
+        } else {
+            terms.join(" + ")
+        };
+        match *pieces(pack.bytes) {
+            [(ty, _, _)] => {
+                self.line(&format!("buffer.write{ty}(out, {}, {sum})", self.here(0)));
+            }
+            [(low, _, _), (high, at, scale)] => {
+                let n = self.name("p");
+                self.line(&format!("local {n} = {sum}"));
+                self.line(&format!(
+                    "buffer.write{low}(out, {}, {n} % {scale})",
+                    self.here(0)
+                ));
+                self.line(&format!(
+                    "buffer.write{high}(out, {}, {n} // {scale})",
+                    self.here(at)
+                ));
+            }
+            _ => unreachable!(),
+        }
+        self.pend += pack.bytes;
+    }
+
+    /// Reads a pack's number and each of its fields that has a local into
+    /// it, in order. A client's number must be below the count of values
+    /// the digits make, so each field is within its bounds.
+    fn unpack_digits(&mut self, pack: &Pack, locals: &[Option<&str>]) {
+        let b = self.n("b");
+        self.bound(pack.bytes);
+        let w = self.name("w");
+        let reads: Vec<String> = pieces(pack.bytes)
+            .iter()
+            .map(|&(ty, at, scale)| {
+                let read = format!("buffer.read{ty}({b}, {})", self.here(at));
+                if scale == 1 {
+                    read
+                } else {
+                    format!("{read} * {scale}")
+                }
+            })
+            .collect();
+        self.line(&format!("local {w} = {}", reads.join(" + ")));
+        self.pend += pack.bytes;
+        let count = pack.count();
+        if self.guarded && (count as u128) < 1u128 << (8 * pack.bytes) {
+            self.fail(&format!("{w} >= {count}"));
+        }
+        for ((d, scale), local) in pack.digits.iter().zip(pack.scales()).zip(locals) {
+            let Some(local) = local else {
+                continue;
+            };
+            let digit = if d.n == 1 {
+                "0".to_string()
+            } else {
+                let down = if scale == 1 {
+                    w.clone()
+                } else {
+                    format!("{w} // {scale}")
+                };
+                // The top digit is what is left: the number is below the
+                // count.
+                if scale * d.n == count {
+                    down
+                } else {
+                    format!("{down} % {}", d.n)
+                }
+            };
+            let value = match d.kind {
+                DigitKind::Int(lo) if d.n == 1 => whole(lo),
+                DigitKind::Int(lo) if lo > 0.0 => format!("{digit} + {}", whole(lo)),
+                DigitKind::Int(lo) if lo < 0.0 => format!("{digit} - {}", whole(-lo)),
+                DigitKind::Bool => format!("{digit} == 1"),
+                _ => digit,
+            };
+            self.line(&format!("local {local} = {value}"));
+        }
     }
 
     /// Room for `n` bytes to read at `at`, when reading a client's buffer.
@@ -712,14 +921,30 @@ impl Gen<'_, '_> {
                     self.fail(&format!("{v} == nil"));
                 }
             }
-            Shape::Fixed((ty, n)) => {
+            Shape::Fixed((ty, n), bounds) => {
                 self.bound(*n);
                 self.line(&format!(
                     "local {v} = buffer.read{ty}({b}, {})",
                     self.here(0)
                 ));
                 self.pend += n;
+                // A client's field holds only what the program puts in it,
+                // as a packed one does.
+                let (lo, hi) = width_bounds((ty, *n));
+                if self.guarded {
+                    let mut out = Vec::new();
+                    if bounds.lo > lo {
+                        out.push(format!("{v} < {}", whole(bounds.lo)));
+                    }
+                    if bounds.hi < hi {
+                        out.push(format!("{v} > {}", whole(bounds.hi)));
+                    }
+                    if !out.is_empty() {
+                        self.fail(&out.join(" or "));
+                    }
+                }
             }
+            Shape::Packed(_) => unreachable!("a pack is read with its struct"),
             Shape::Number => {
                 self.bound(8);
                 self.line(&format!(
@@ -938,14 +1163,30 @@ impl Gen<'_, '_> {
                 self.line(&format!("local {v}"));
                 self.line("do");
                 self.depth += 1;
-                let mut parts = Vec::new();
+                let mut got = Vec::new();
                 for (n, t) in &fields {
-                    let got = self.name("v");
-                    self.unpack(&got, t);
-                    if is_luau_name(n) {
-                        parts.push(format!("{n} = {got}"));
+                    if let Shape::Packed(pack) = t {
+                        let read: Vec<(String, String)> = pack
+                            .digits
+                            .iter()
+                            .map(|d| (d.name.clone(), self.name("v")))
+                            .collect();
+                        let locals: Vec<Option<&str>> =
+                            read.iter().map(|(_, l)| Some(l.as_str())).collect();
+                        self.unpack_digits(pack, &locals);
+                        got.extend(read);
+                        continue;
+                    }
+                    let local = self.name("v");
+                    self.unpack(&local, t);
+                    got.push((n.clone(), local));
+                }
+                let mut parts = Vec::new();
+                for (n, local) in got {
+                    if is_luau_name(&n) {
+                        parts.push(format!("{n} = {local}"));
                     } else {
-                        parts.push(format!("[\"{n}\"] = {got}"));
+                        parts.push(format!("[\"{n}\"] = {local}"));
                     }
                 }
                 self.line(&format!("{v} = {{{}}}", parts.join(", ")));
@@ -1135,14 +1376,26 @@ impl Writer<'_> {
             n
         };
         let mut fields: HashMap<String, String> = HashMap::new();
-        for (i, (name, shape)) in shapes.iter().enumerate() {
+        // Each field with its shape, a packed one's digits each by name.
+        let mut each: Vec<(&String, &Shape)> = Vec::new();
+        for (name, shape) in &shapes {
+            match shape {
+                Shape::Packed(pack) => each.extend(pack.digits.iter().map(|d| (&d.name, shape))),
+                _ => each.push((name, shape)),
+            }
+        }
+        for (name, shape) in each {
             if !read.contains(name) {
                 continue;
             }
             let field = if is_luau_name(name) {
                 format!("{base}_{name}")
             } else {
-                format!("{base}_{i}")
+                let i = p.structs[s as usize]
+                    .fields
+                    .iter()
+                    .position(|f| &f.0 == name);
+                format!("{base}_{}", i.unwrap_or(0))
             };
             if let Some(list) = parts.get_mut(name) {
                 for part in parts_of(shape) {
@@ -1352,6 +1605,19 @@ impl Writer<'_> {
     pub(super) fn fuse_item(&self, z: &Fuse) -> Vec<String> {
         let mut g = self.reader();
         for (name, shape) in self.field_shapes(z.s) {
+            if let Shape::Packed(pack) = &shape {
+                let locals: Vec<Option<&str>> = pack
+                    .digits
+                    .iter()
+                    .map(|d| z.fields.get(&d.name).map(|l| l.as_str()))
+                    .collect();
+                if locals.iter().any(|l| l.is_some()) {
+                    g.unpack_digits(pack, &locals);
+                } else {
+                    g.pend += pack.bytes;
+                }
+                continue;
+            }
             if let Some(parts) = z.parts.get(&name) {
                 for (_, local) in parts {
                     let at = g.here(0);
@@ -1398,20 +1664,72 @@ impl Writer<'_> {
     }
 
     /// A struct's fields, in the order written, each with its shape: an int
-    /// field takes its fixed width when it has one (`int_widths`).
+    /// field takes its fixed width when it has one, and fields next to each
+    /// other whose bounds multiply to fit fewer bytes are one `Pack`, with
+    /// no name, in place of them.
     fn field_shapes(&self, s: StructId) -> Vec<(String, Shape)> {
-        self.p.structs[s as usize]
+        let def = &self.p.structs[s as usize];
+        let one: Vec<(String, Shape)> = def
             .fields
             .iter()
             .enumerate()
             .map(|(i, (n, t, _))| {
-                let shape = match self.widths.get(&(s, i)) {
-                    Some(&w) => Shape::Fixed(w),
+                let shape = match self.bounds.get(&(s, i)).and_then(|&b| Some((width(b)?, b))) {
+                    Some((w, b)) => Shape::Fixed(w, b),
                     None => self.wire_shape(*t, None),
                 };
                 (n.clone(), shape)
             })
-            .collect()
+            .collect();
+        // Each field that can be a digit, with the bytes it takes alone.
+        let digits: Vec<Option<(Digit, u32)>> = one
+            .iter()
+            .map(|(name, shape)| {
+                let (kind, n, alone) = match shape {
+                    Shape::Fixed((_, bytes), b) => {
+                        (DigitKind::Int(b.lo), (b.hi - b.lo) as u64 + 1, *bytes)
+                    }
+                    Shape::Bool => (DigitKind::Bool, 2, 1),
+                    Shape::Case(e) => {
+                        let cases = self.p.enums[*e as usize].cases.len();
+                        (
+                            DigitKind::Case,
+                            cases.max(1) as u64,
+                            if cases <= 256 { 1 } else { 2 },
+                        )
+                    }
+                    _ => return None,
+                };
+                let name = name.clone();
+                Some((Digit { name, kind, n }, alone))
+            })
+            .collect();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < one.len() {
+            if digits[i].is_none() {
+                out.push(one[i].clone());
+                i += 1;
+                continue;
+            }
+            let mut j = i;
+            while j < one.len() && digits[j].is_some() {
+                j += 1;
+            }
+            let run: Vec<&(Digit, u32)> = digits[i..j].iter().flatten().collect();
+            for (start, end) in pack_run(&run) {
+                if end - start == 1 {
+                    out.push(one[i + start].clone());
+                } else {
+                    let digits: Vec<Digit> = run[start..end].iter().map(|d| d.0.clone()).collect();
+                    let count = digits.iter().map(|d| d.n as u128).product();
+                    let bytes = bytes_for(count).expect("a pack fits its bytes");
+                    out.push((String::new(), Shape::Packed(Pack { digits, bytes })));
+                }
+            }
+            i = j;
+        }
+        out
     }
 
     /// The shapes of each case's values, in order, case by case.
@@ -1519,7 +1837,8 @@ impl Writer<'_> {
         fn smaller(s: &Shape) -> bool {
             match s {
                 Shape::Int
-                | Shape::Fixed(_)
+                | Shape::Fixed(..)
+                | Shape::Packed(_)
                 | Shape::Case(_)
                 | Shape::Cases(_)
                 | Shape::List(..)
@@ -1739,6 +2058,47 @@ impl Writer<'_> {
         self.indent -= 1;
         self.line("end");
     }
+}
+
+/// How a run of fields next to each other that can each be a digit is cut
+/// into packs: each piece's start and end, a piece of one field left as it
+/// is. The fewest bytes, then the fewest fields packed, then the fewest
+/// writes.
+fn pack_run(run: &[&(Digit, u32)]) -> Vec<(usize, usize)> {
+    type Cost = (u32, usize, usize);
+    let m = run.len();
+    let mut best: Vec<Option<(Cost, usize)>> = vec![None; m + 1];
+    best[0] = Some(((0, 0, 0), 0));
+    for end in 1..=m {
+        let mut count: u128 = 1;
+        for start in (0..end).rev() {
+            count *= run[start].0.n as u128;
+            let cost = if end - start == 1 {
+                (run[start].1, 0, 1)
+            } else {
+                let Some(bytes) = bytes_for(count) else {
+                    break;
+                };
+                (bytes, end - start, pieces(bytes).len())
+            };
+            let Some((before, _)) = best[start] else {
+                continue;
+            };
+            let total = (before.0 + cost.0, before.1 + cost.1, before.2 + cost.2);
+            if best[end].is_none_or(|(b, _)| total < b) {
+                best[end] = Some((total, start));
+            }
+        }
+    }
+    let mut cuts = Vec::new();
+    let mut end = m;
+    while end > 0 {
+        let start = best[end].expect("every end is reached").1;
+        cuts.push((start, end));
+        end = start;
+    }
+    cuts.reverse();
+    cuts
 }
 
 /// Calls `f` on every statement within a block, in the blocks inside it and

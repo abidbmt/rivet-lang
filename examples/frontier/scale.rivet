@@ -71,8 +71,8 @@ fn int_bytes(n: int) -> int {
 }
 
 -- `see_units` as Rivet packs it (the compiled `rivet_pack.see_units`): each list's length; the
--- ids gone; then each unit's id as an int, x and z two bytes each, facing, health and act a byte
--- each, and kind and side a byte each when it is first seen.
+-- ids gone; then each unit's id as an int, and x, z, facing, health and act as one number of 5
+-- bytes; kind and side share a byte, before the id, when it is first seen.
 fn rivet_bytes(news: UnitNews) -> int {
     var bytes = count_bytes(news.gone.len()) + count_bytes(news.fresh.len()) + count_bytes(news.moved.len())
 
@@ -81,11 +81,11 @@ fn rivet_bytes(news: UnitNews) -> int {
     }
 
     for view in news.fresh {
-        bytes += 2 + int_bytes(view.move.id) + 7
+        bytes += 1 + int_bytes(view.move.id) + 5
     }
 
     for move in news.moved {
-        bytes += int_bytes(move.id) + 7
+        bytes += int_bytes(move.id) + 5
     }
 
     bytes

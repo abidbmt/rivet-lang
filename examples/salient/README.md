@@ -81,8 +81,9 @@ middle of the fight with 120 shots a second:
 |---|---|
 | First draft: squads sent to the whole side on every join, trucks 20 times a second | 11,730 |
 | Squads sent once a change, with the team view; a parked truck once a second | 2,639 |
+| Small fields next to each other packed as one number (decisions, 2026-12-15) | 2,623 |
 
-Of those 2,639: tracers 1,675, the team view 360, trucks 164, the points 120, squads 117.
+Of those 2,623: tracers 1,675, the team view 347, trucks 164, the points 120, squads 117.
 
 On real Roblox the same test can't yet run whole: a Luau execution task's data store budget is
 the server's own, which test players don't raise as real ones do, so 200 saves loading at once

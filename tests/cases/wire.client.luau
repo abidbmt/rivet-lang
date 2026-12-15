@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 722 53 723 54 726 53 730 68 731 69 732 68 734 76 741 77 752 78 756 76 758 86 760 87 770 88 776 89 777 90 778 91 785 92 791 0", {"rivet/prelude.rivet", 0, "wire.rivet", 22}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 835 53 836 54 839 53 843 68 844 69 845 68 847 76 854 77 865 78 869 76 871 99 872 100 873 99 875 124 882 125 912 126 916 124 918 135 920 136 930 137 936 138 937 139 938 140 945 141 946 142 952 0", {"rivet/prelude.rivet", 0, "wire.rivet", 22}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -300,6 +300,8 @@ local remote_long = rivet_remotes:WaitForChild("long")
 local remote_show = rivet_remotes:WaitForChild("show")
 local remote_cells = rivet_remotes:WaitForChild("cells")
 local remote_shown_cells = rivet_remotes:WaitForChild("shown_cells")
+local remote_steps = rivet_remotes:WaitForChild("steps")
+local remote_shown_steps = rivet_remotes:WaitForChild("shown_steps")
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -717,6 +719,117 @@ do
 
 		return a1, a2
 	end
+
+	@native function rivet_pack.steps(a1)
+		local at = 0
+		local l1 = a1
+		local n4 = #l1
+		at = uint(out, at, n4)
+
+		for i2 = 1, n4 do
+			local v3 = l1[i2]
+
+			if at + 17 > room then
+				grow(at + 17)
+			end
+
+			local p5 = v3.x + v3.z * 2048
+			buffer.writeu16(out, at, p5 % 65536)
+			buffer.writeu8(out, at + 2, p5 // 65536)
+			local p6 = v3.at
+			buffer.writef32(out, at + 3, p6.X)
+			buffer.writef32(out, at + 7, p6.Y)
+			buffer.writef32(out, at + 11, p6.Z)
+			buffer.writeu16(out, at + 15, v3.face + (if v3.ready then 16 else 0) + v3.kind * 32 + (v3.hp + 50) * 64 + v3.act * 6464)
+			at += 17
+			at = str(at, v3.name)
+
+			if at + 6 > room then
+				grow(at + 6)
+			end
+
+			local p7 = v3.far + v3.near * 1000000 + v3.shade * 1000000000000
+			buffer.writeu32(out, at, p7 % 4294967296)
+			buffer.writeu16(out, at + 4, p7 // 4294967296)
+			at += 6
+
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			if v3.note == nil then
+				buffer.writeu8(out, at, 0)
+				at += 1
+			else
+				buffer.writeu8(out, at, 1)
+				at += 1
+				at = str(at, v3.note)
+			end
+
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			buffer.writeu8(out, at, v3.level)
+			at += 1
+		end
+
+		return taken(at)
+	end
+
+	@native function rivet_unpack.shown_steps(b, x)
+		local len, at = buffer.len(b), 0
+		local a1
+		a1, at = readint(b, at, len)
+		local n1
+		n1, at = readuint(b, at, len)
+		local a2 = table.create(n1)
+
+		for i2 = 1, n1 do
+			local v3
+
+			do
+				local w6 = buffer.readu16(b, at) + buffer.readu8(b, at + 2) * 65536
+				local v4 = w6 % 2048
+				local v5 = w6 // 2048
+				local v7 = vector.create(buffer.readf32(b, at + 3), buffer.readf32(b, at + 7), buffer.readf32(b, at + 11))
+				local w13 = buffer.readu16(b, at + 15)
+				local v8 = w13 % 16
+				local v9 = w13 // 16 % 2 == 1
+				local v10 = w13 // 32 % 2
+				local v11 = w13 // 64 % 101 - 50
+				local v12 = w13 // 6464
+				at += 17
+				local n15
+				n15, at = readuint(b, at, len)
+				local v14 = buffer.readstring(b, at, n15)
+				at += n15
+				local w19 = buffer.readu32(b, at) + buffer.readu16(b, at + 4) * 4294967296
+				local v16 = w19 % 1000000
+				local v17 = w19 // 1000000 % 1000000
+				local v18 = w19 // 1000000000000
+				local v20
+				local t21 = buffer.readu8(b, at + 6)
+				at += 7
+
+				if t21 == 1 then
+					local n23
+					n23, at = readuint(b, at, len)
+					local v22 = buffer.readstring(b, at, n23)
+					at += n23
+					v20 = v22
+				end
+
+				local v24 = buffer.readu8(b, at)
+				v3 = {x = v4, z = v5, at = v7, face = v8, ready = v9, kind = v10, hp = v11, act = v12, name = v14, far = v16, near = v17, shade = v18, note = v20, level = v24}
+			end
+
+			a2[i2] = v3
+			at += 1
+		end
+
+		return a1, a2
+	end
 end
 
 local function show(rows: {any}, counts: {any}, by_kind: {any}, first: {any}, last: {any}?, grid: {any}, parts: {any})
@@ -755,6 +868,53 @@ end
 
 remote_shown_cells.OnClientEvent:Connect(rivet_thread("remote `shown_cells`", shown_cells, true))
 
+local function step(k: number)
+	return {x = k % 2048, z = k * 7 % 2048, at = Vector3.new(k, 0, 1), face = k % 16, ready = k % 2 == 0, kind = if k % 3 == 0 then 1 else 0, hp = math.clamp(k, -50, 50), act = k % 8, name = `s{k}`, far = k % 1000000, near = k * 3 % 1000000, shade = k % 280, note = nil, level = math.clamp(k, 1, 20)}
+end
+
+@native local function shown_steps(rivet_b: buffer, rivet_x)
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local round
+	round, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	local rivet_n
+	rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+
+	for _ = 1, rivet_n do
+		local rivet_w1 = buffer.readu16(rivet_b, rivet_at) + buffer.readu8(rivet_b, rivet_at + 2) * 65536
+		local s_x = rivet_w1 % 2048
+		local rivet_w2 = buffer.readu16(rivet_b, rivet_at + 15)
+		local s_ready = rivet_w2 // 16 % 2 == 1
+		local s_kind = rivet_w2 // 32 % 2
+		local s_hp = rivet_w2 // 64 % 101 - 50
+		local s_act = rivet_w2 // 6464
+		rivet_at += 17
+		local rivet_n4
+		rivet_n4, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+		local rivet_v3 = buffer.readstring(rivet_b, rivet_at, rivet_n4)
+		rivet_at += rivet_n4
+		local rivet_w5 = buffer.readu32(rivet_b, rivet_at) + buffer.readu16(rivet_b, rivet_at + 4) * 4294967296
+		local s_far = rivet_w5 % 1000000
+		local s_shade = rivet_w5 // 1000000000000
+		local rivet_v6
+		local rivet_t7 = buffer.readu8(rivet_b, rivet_at + 6)
+		rivet_at += 7
+
+		if rivet_t7 == 1 then
+			local rivet_n9
+			rivet_n9, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+			local rivet_v8 = buffer.readstring(rivet_b, rivet_at, rivet_n9)
+			rivet_at += rivet_n9
+			rivet_v6 = rivet_v8
+		end
+
+		local s_level = buffer.readu8(rivet_b, rivet_at)
+		rivet_at += 1
+		rivet_logs:Output("step {round} {s.x} {s.ready} {s.kind == .Big} {s.hp} {s.act} {s.far} {s.shade} {s.level}", { round = round, ["s.x"] = s_x, ["s.ready"] = tostring(s_ready), ["s.kind == .Big"] = tostring(s_kind == 1), ["s.hp"] = s_hp, ["s.act"] = s_act, ["s.far"] = s_far, ["s.shade"] = s_shade, ["s.level"] = s_level })
+	end
+end
+
+remote_shown_steps.OnClientEvent:Connect(rivet_thread("remote `shown_steps`", shown_steps, true))
+
 do
 	local function _1()
 		local part = workspace:FindFirstChild("Spot")
@@ -783,6 +943,7 @@ do
 		buffer.writeu8(_2, 13, if true then 1 else 0)
 		remote_aim:FireServer(_2)
 		remote_cells:FireServer(rivet_pack.cells({cell(300)}))
+		remote_steps:FireServer(rivet_pack.steps({step(300)}))
 	end
 
 	_1()
