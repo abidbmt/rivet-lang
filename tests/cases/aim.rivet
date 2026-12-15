@@ -1,0 +1,87 @@
+input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    throw: Aim
+
+    @keys(.E, .ButtonX, touch: "Duck")
+    duck: bool
+}
+
+client input struct Building {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Tower")
+    tower: Aim
+
+    @keys(.R, .ButtonL2, touch: "Wall")
+    wall: Aim
+}
+
+input struct Holding {
+    @keys(.F, .ButtonL1)
+    beam: Aim
+}
+
+var thrown: [Vector3] = []
+var beams: [Vector3] = []
+var met: [string] = []
+
+on Throwing.throw.Pressed |player, aim| {
+    thrown.push(aim.at)
+
+    if let part = aim.part {
+        met.push(part.Name)
+    }
+
+    print("{player.Name} throws at {aim.at.X}, {aim.at.Z}")
+}
+
+on Holding.beam.Pressed |_, aim| {
+    beams.push(aim.at)
+}
+
+on Holding.beam.Released |player| {
+    print("{player.Name} stops the beam")
+}
+
+@limit(per_second: 4)
+server remote fn build(player: Player, at: Vector3, tall: bool) {
+    let height = if tall { 8 } else { 3 }
+    print("{player.Name} builds {height} high at {at.X}, {at.Z}")
+}
+
+client {
+    on Building.tower.Pressed |aim| {
+        build(aim.at, true)
+    }
+
+    on Building.wall.Pressed |aim| {
+        build(aim.at, false)
+    }
+}
+
+test("a throw at a point, and at a part") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))
+
+    let crate = Part(
+        Name: "Crate",
+        Position: Vector3(5, 2, 5),
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    press(ana, .ButtonR2, at: crate)
+    expect(thrown.len() == 2)
+    expect(thrown[1] == Vector3(0, 0, 20))
+    expect(thrown[2] == Vector3(5, 2, 5))
+    expect(met.len() == 1)
+    expect(met[1] == "Crate")
+}
+
+test("a beam held at a point, then let go") {
+    let bo = await join("Bo")
+    hold(bo, .F, at: Vector3(1, 2, 3))
+    expect(beams.len() == 1)
+    expect(beams[1] == Vector3(1, 2, 3))
+    release(bo, .F)
+    hold(bo, .ButtonL1, at: Vector3(4, 0, 4))
+    expect(beams.len() == 2)
+}
