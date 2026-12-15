@@ -23,18 +23,18 @@ pub client fn client_shop_init() {
         TextScaled: true,
         BackgroundColor3: Color3(0.2, 0.6, 1),
         TextColor3: Color3(1, 1, 1),
-    )
+        Parent: screen_gui,
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
 
-    UICorner(Parent: open_button).CornerRadius = UDim(0, 10)
-
-    -- ADDED: Padding for the Shop button (so icon and text don't stick to edges)
-    let open_padding = UIPadding(Parent: open_button)
-    open_padding.PaddingLeft = UDim(0, 12)
-    open_padding.PaddingRight = UDim(0, 12)
-    open_padding.PaddingTop = UDim(0, 8)
-    open_padding.PaddingBottom = UDim(0, 8)
-
-    open_button.Parent = screen_gui
+        -- ADDED: Padding for the Shop button (so icon and text don't stick to edges)
+        UIPadding(
+            PaddingLeft: UDim(0, 12),
+            PaddingRight: UDim(0, 12),
+            PaddingTop: UDim(0, 8),
+            PaddingBottom: UDim(0, 8),
+        )
+    }
 
     -- Background button to close shop when clicking outside
     let close_background = TextButton(
@@ -47,8 +47,8 @@ pub client fn client_shop_init() {
     )
 
     -- Main shop panel (center screen, hidden by default)
-
     -- Increased panel height for coin balance
+    -- Prevent clicks passing through to the background
     let shop_frame = Frame(
         Size: UDim2(0, 300, 0, 260),
         Position: UDim2(0.5, -150, 0.5, -130),
@@ -56,31 +56,26 @@ pub client fn client_shop_init() {
         BackgroundTransparency: 0.1,
         Visible: false,
         Active: true,
-    )
-
-    -- Prevent clicks passing through to the background
-    UICorner(Parent: shop_frame).CornerRadius = UDim(0, 15)
-    shop_frame.Parent = screen_gui
+        Parent: screen_gui,
+    ) {
+        UICorner(CornerRadius: UDim(0, 15))
+    }
 
     -- Panel title
-    let title = TextLabel(
+    TextLabel(
         Size: UDim2(1, 0, 0, 50),
         Text: "UPGRADE SHOP",
         Font: Enum.Font.FredokaOne,
         TextScaled: true,
         TextColor3: Color3(1, 0.8, 0),
         BackgroundTransparency: 1,
-    )
-
-    -- ADDED: Padding for the title
-    let title_padding = UIPadding(Parent: title)
-    title_padding.PaddingTop = UDim(0, 20)
-    title_padding.PaddingBottom = UDim(0, 4)
-
-    title.Parent = shop_frame
+        Parent: shop_frame,
+    ) {
+        -- ADDED: Padding for the title
+        UIPadding(PaddingTop: UDim(0, 20), PaddingBottom: UDim(0, 4))
+    }
 
     -- ADDED: Display current coin balance
-
     -- Position right below the title
     let coins_display = TextLabel(
         Size: UDim2(1, 0, 0, 25),
@@ -90,13 +85,10 @@ pub client fn client_shop_init() {
         TextColor3: Color3(1, 0.9, 0),
         BackgroundTransparency: 1,
         Text: "💰 Coins: 0",
-    )
-
-    let coins_display_padding = UIPadding(Parent: coins_display)
-    coins_display_padding.PaddingTop = UDim(0, 4)
-    coins_display_padding.PaddingBottom = UDim(0, 4)
-
-    coins_display.Parent = shop_frame
+        Parent: shop_frame,
+    ) {
+        UIPadding(PaddingTop: UDim(0, 4), PaddingBottom: UDim(0, 4))
+    }
 
     -- Logic for updating balance in the shop interface
     spawn {
@@ -123,18 +115,18 @@ pub client fn client_shop_init() {
             TextScaled: true,
             BackgroundColor3: Color3(0.2, 0.8, 0.2),
             TextColor3: Color3(1, 1, 1),
-        )
+            Parent: shop_frame,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
 
-        UICorner(Parent: btn).CornerRadius = UDim(0, 8)
-
-        -- ADDED: Padding inside purchase buttons
-        let btn_padding = UIPadding(Parent: btn)
-        btn_padding.PaddingTop = UDim(0, 8)
-        btn_padding.PaddingBottom = UDim(0, 8)
-        btn_padding.PaddingLeft = UDim(0, 10)
-        btn_padding.PaddingRight = UDim(0, 10)
-
-        btn.Parent = shop_frame
+            -- ADDED: Padding inside purchase buttons
+            UIPadding(
+                PaddingTop: UDim(0, 8),
+                PaddingBottom: UDim(0, 8),
+                PaddingLeft: UDim(0, 10),
+                PaddingRight: UDim(0, 10),
+            )
+        }
 
         -- Function that updates the text on the button
         fn update_button_text() {
