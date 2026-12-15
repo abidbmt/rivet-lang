@@ -958,6 +958,47 @@ local function rivet_life(within: any?): any
 	return life
 end"#;
 
+/// A state machine's change that `crate::goes` couldn't prove: `m` is the
+/// enum's table, `rivet_goes_<Enum>`, each case's row the cases it goes to,
+/// counted from 1, with `names` and `ways`, what each case goes to as an
+/// error says it. Stops, naming the caller's line, where it doesn't go.
+pub const GO: &str = r#"local function rivet_go(m: any, from: number, to: number, place: string, ...)
+	if not m[from][to] then
+		error(`{place} can't go from {m.names[from]} to {m.names[to]}: {m.ways[from]}`, 2)
+	end
+end"#;
+
+/// `until guard.watch`: the `Lifetime` of the case a state machine's place
+/// holds, made when an `until` first asks for it and ended when the place is
+/// set again, by `rivet_went`. A struct's are kept beside it, by the field's
+/// name, in a table that lets the struct go; a top-level `var`'s by its
+/// number.
+pub const STATE_LIFE: &str = r#"local rivet_states = setmetatable({}, { __mode = "k" })
+local rivet_var_states = {}
+local function rivet_state_life(holder: any, key: any): any
+	local lives = if holder == nil then rivet_var_states else rivet_states[holder]
+	if lives == nil then
+		lives = {}
+		rivet_states[holder] = lives
+	end
+	local life = lives[key]
+	if life == nil then
+		life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+		lives[key] = life
+	end
+	return life
+end
+local function rivet_went(holder: any, key: any)
+	local lives = if holder == nil then rivet_var_states else rivet_states[holder]
+	if lives ~= nil then
+		local life = lives[key]
+		if life ~= nil then
+			lives[key] = nil
+			rivet_life_end(life)
+		end
+	end
+end"#;
+
 /// A new `Lifetime` within nothing, as `rivet_life` makes one: `Lifetime()`
 /// is written as this, a call less.
 pub const NEW_LIFE: &str =

@@ -284,6 +284,9 @@ pub enum CaseMember {
         name: Name,
         /// `None` for a case with no parentheses.
         fields: Option<Vec<CaseField>>,
+        /// The cases it goes to, `-> Listen | Chase`: `None` when it says
+        /// none, as every case of an enum that isn't a state machine.
+        goes: Option<Vec<Name>>,
     },
     Method(Method),
 }
@@ -962,7 +965,7 @@ impl Tree {
                     out.push(' ');
                 }
                 self.sx_list(out, members, |t, o, m| match m {
-                    CaseMember::Case { name, fields } => {
+                    CaseMember::Case { name, fields, goes } => {
                         let _ = write!(o, "({} ", name.text);
                         t.sx_opt(o, fields, |t, o, fs| {
                             t.sx_list(o, fs, |t, o, f| {
@@ -972,6 +975,12 @@ impl Tree {
                                 t.sx_type(o, f.ty);
                             })
                         });
+                        if let Some(goes) = goes {
+                            o.push_str(" ->");
+                            for g in goes {
+                                let _ = write!(o, " {}", g.text);
+                            }
+                        }
                         o.push(')');
                     }
                     CaseMember::Method(m) => t.sx_method(o, m),

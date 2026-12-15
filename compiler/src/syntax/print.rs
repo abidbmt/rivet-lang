@@ -339,7 +339,7 @@ impl Printer<'_> {
                 }
                 self.out.push(' ');
                 self.members(members.len(), |p, i| match &members[i] {
-                    CaseMember::Case { name, fields } => {
+                    CaseMember::Case { name, fields, goes } => {
                         p.out.push_str(&name.text);
                         if let Some(fs) = fields {
                             p.out.push('(');
@@ -353,6 +353,13 @@ impl Printer<'_> {
                                 p.ty(f.ty);
                             }
                             p.out.push(')');
+                        }
+                        if let Some(goes) = goes {
+                            p.out.push_str(" ->");
+                            for (j, g) in goes.iter().enumerate() {
+                                p.out.push_str(if j > 0 { " | " } else { " " });
+                                p.out.push_str(&g.text);
+                            }
                         }
                     }
                     CaseMember::Method(m) => p.method(m),
