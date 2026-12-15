@@ -72,8 +72,8 @@ Read and set properties with `.`. Methods are called with `.` too, never `:`, so
 coin.Position += Vector3(0, 2, 0)
 coin.Transparency = 0.2
 
-for player in Players.GetPlayers() {
-    print(player.Name)
+for child in workspace.GetChildren() {
+    print(child.Name)
 }
 ```
 

@@ -1,0 +1,4 @@
+ok    a player is in once they can play, and out when they leave
+ok    one who leaves while still loading never comes in
+ok    an `on` that starts later runs first for everyone in, and ends with its lifetime
+3 tests: 3 passed, 0 failed

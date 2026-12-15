@@ -34,3 +34,16 @@ players-errors.rivet:37:8: error[event]: this event never ends, and these lines 
   37 |     on Ready.added |player, ready| {
      |        ^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
+players-errors.rivet:43:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+  43 |     on Players.entered |player| {
+     |        ^^^^^^^^^^^^^^^
+    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
+players-errors.rivet:49:13: error[read-only]: `playing` can be read but not set
+  49 |     Players.playing = []
+     |             ^^^^^^^
+players-errors.rivet:53:21: error[test]: `join` takes the player's name, where their body stands if they have one, and how many seconds they are still loading, as behind a pre-roll ad: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`
+  53 |     let ana = await join(loading: 5)
+     |                     ^^^^^^^^^^^^^^^^
+players-errors.rivet:54:40: error[wrong-type]: expected number, and this is string
+  54 |     let bo = await join("Bo", loading: "soon")
+     |                                        ^^^^^^

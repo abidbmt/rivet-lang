@@ -95,7 +95,7 @@ client remote fn say(text: string) {
     print(text)
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     visits += 1
     say(player, "Welcome, {player.Name}, visitor {visits}")
 }

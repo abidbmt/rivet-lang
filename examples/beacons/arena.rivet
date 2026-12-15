@@ -70,7 +70,7 @@ pub fn spawn_at(side: Side) -> Vector3 {
 pub fn count(side: Side) -> int {
     var n = 0
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if Soldier.of(player)?.side == side {
             n += 1
         }
@@ -287,7 +287,7 @@ pub fn send_to(player: Player, at: Vector3) {
 pub fn back_to_lobby() {
     Soldier.reset()
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         player.Team = nil
         send_to(player, LOBBY + Vector3(math.random(-12, 12), 4, math.random(-12, 12)))
     }

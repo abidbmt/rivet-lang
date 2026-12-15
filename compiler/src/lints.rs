@@ -92,6 +92,9 @@ pub enum Lint {
     TagByHand,
     /// A file's map keyed by `Player`, which a `player struct` says.
     PlayerMap,
+    /// `Players.GetPlayers()`, which counts players still loading: who can
+    /// play is `Players.playing`.
+    LoadingPlayers,
     /// A `leaderstats` folder made by hand, which `@leaderboard` says.
     Leaderstats,
     /// A `SoundId` or `AnimationId` written where it plays, which an
@@ -142,6 +145,7 @@ impl Lint {
             Lint::WaitForChild => "wait_for_child",
             Lint::TagByHand => "tag_by_hand",
             Lint::PlayerMap => "player_map",
+            Lint::LoadingPlayers => "loading_players",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
             Lint::InputByHand => "input_by_hand",

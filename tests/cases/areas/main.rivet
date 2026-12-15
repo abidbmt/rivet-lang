@@ -33,6 +33,17 @@ test("standing on the pad is in it, and stepping off ends the stay") {
     expect(log.len() == 3)
 }
 
+test("a player still loading, or watching an ad, is in no part and near nobody") {
+    let ana = await join("Ana", at: Vector3(0, 4, 0), loading: 5)
+    await task.wait(1)
+    expect(log.len() == 0)
+    expect(pad.players.len() == 0)
+    expect(players_near(Vector3(0, 4, 0), 10).len() == 0)
+    await task.wait(5)
+    expect(log.join(", ") == "Ana in")
+    expect(players_near(Vector3(0, 4, 0), 10)[1] == ana)
+}
+
 var paid = 0
 
 fn drop_coin(at: Vector3) -> Part {

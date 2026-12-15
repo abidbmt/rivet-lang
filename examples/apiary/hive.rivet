@@ -29,7 +29,7 @@ on brought |player, nectar| {
     hive.jars += jars
     let paid: [Player: int] = [:]
 
-    for bee in Players.GetPlayers() {
+    for bee in Players.playing {
         let given = Share.of(bee)?.nectar ?? 0
 
         if given > 0 {

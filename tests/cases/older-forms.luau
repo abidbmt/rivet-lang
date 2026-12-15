@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 232 132 247 3 248 4 249 5 250 6 251 7 252 8 253 9 255 10 256 11 257 12 258 13 261 14 262 15 265 16 266 17 268 19 269 20 272 23 273 24 276 33 277 34 278 33 280 45 281 46 282 45 284 61 285 62 287 64 288 65 289 66 292 69 309 70 313 74 314 75 317 78 320 79 323 82 324 79 326 85 328 87 329 88 330 89 331 88 333 92 339 93 345 95 346 96 347 97 350 100 351 101 355 102 363 101 366 106 369 107 370 125 371 126 372 127 373 128 389 129 390 130 391 131 392 132 393 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 293 135 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 432 110 433 128 434 129 435 130 436 131 452 132 453 133 454 134 455 135 456 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -229,6 +229,67 @@ local function rivet_quote(text: string): string
 	return `"{escaped}"`
 end
 
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
+end
+
 @native local function rivet_show_list_string_int(value: {any})
 	local parts: {any} = {}
 
@@ -363,6 +424,8 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", functi
 	folder.Parent = player
 end, true))
 
+print(#Players:GetPlayers())
+print(#rivet_playing())
 local ding = Instance.new("Sound")
 ding.SoundId = "rbxassetid://9120972444"
 ding.Parent = workspace

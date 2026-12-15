@@ -31,3 +31,13 @@ test("a round counts down once a player is here") {
     await task.wait(3)
     expect(seconds == 0)
 }
+
+test("a round waits for a player still loading, or watching an ad") {
+    let ana = await join("Ana", loading: 8)
+    await task.wait(2.5)
+    expect(seconds == 0)
+    await task.wait(7)
+    expect(seconds >= 2)
+    expect(seconds <= 3)
+    expect(Players.playing[1] == ana)
+}

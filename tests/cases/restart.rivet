@@ -12,7 +12,7 @@ on game.ServerRestartScheduled |at, source, attributes| {
         print("Roblox restarts this server in {restart_in} s")
     }
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         let record = Record.of(player) ?? continue
         record.warned += 1
     }
