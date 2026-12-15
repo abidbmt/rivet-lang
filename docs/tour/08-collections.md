@@ -92,6 +92,14 @@ let labels = primes.map(|p| "#{p}")
 print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
 ```
 
+When the place matters too, as a row's number, `enumerate()` gives each item with its place, counted from 1, so `names[i]` is `name`. It walks the list as `for name in names` does, and it is written only after `for ... in`:
+
+```rivet
+for (i, name) in names.enumerate() {
+    print("{i}. {name}")
+}
+```
+
 `list[a..b]` is a new list of the items at `a` to `b`, counted as `for i in a..b` counts. A range that counts nothing gives an empty list; a place past either end stops, as `list[i]` does:
 
 ```rivet
@@ -180,6 +188,7 @@ Ana, then Bo
 best 75
 17
 5, [3, 5, 7], ["#2", "#3", "#5", "#7"], has 5: true
+1. Bo
 [3, 5], [2, 3, 5]
 20
 turret costs 20

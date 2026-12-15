@@ -1,0 +1,26 @@
+let names = ["Ana", "Bo"]
+let ages = ["Ana": 30]
+
+let pairs = names.enumerate()
+
+for (name, age) in ages.enumerate() {
+    print(name)
+}
+
+for (i, name) in names.enumerate(2) {
+    print(name)
+}
+
+for name in names.enumerate() {
+    print(name)
+}
+
+for (Some(i), name) in names.enumerate() {
+    print(name)
+}
+
+for (i, name) in "Ana".enumerate() {
+    print(name)
+}
+
+let walk = names.enumerate

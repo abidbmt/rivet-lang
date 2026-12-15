@@ -2057,8 +2057,12 @@ function methods.GetTeams()
 end
 
 -- Workspace
+-- Roblox's server time moves between two reads in one frame, by about a
+-- microsecond (probe.luau), so each read is a microsecond past the last.
+local server_time = 0
 function methods.GetServerTimeNow()
-	return epoch + frame * FRAME
+	server_time = math.max(server_time + 1e-6, epoch + frame * FRAME)
+	return server_time
 end
 
 -- HttpService

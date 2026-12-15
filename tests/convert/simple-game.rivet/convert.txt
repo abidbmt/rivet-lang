@@ -34,3 +34,4 @@ by hand coin_manager.rivet:127: a Sound's id written where it plays: name it onc
 by hand environment_manager.rivet:23: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 by hand music_player.rivet:32: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
+by hand main.rivet:87: `rank` reads `top_data[rank]` and is used on its own: `top_data.enumerate()` gives both: write `for (rank, item) in top_data.enumerate()`, with `item` for each `top_data[rank]`

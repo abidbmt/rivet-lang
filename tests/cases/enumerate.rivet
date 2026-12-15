@@ -1,0 +1,142 @@
+struct Enemy {
+    health: int
+    rank: int = 0
+}
+
+enum Fish {
+    Cod
+    Eel
+    Tuna
+
+    fn all() -> [Fish] {
+        [.Cod, .Eel, .Tuna]
+    }
+}
+
+let names = ["Ana", "Bo", "Cy"]
+
+for (i, name) in names.enumerate() {
+    print("{i}. {name}")
+}
+
+for (i, fish) in Fish.all().enumerate() {
+    print("{fish} costs {i * 10}")
+}
+
+let scores = [("Ana", 3), ("Bo", 5)]
+
+for (place, (who, points)) in scores.enumerate() {
+    print("{place}: {who} has {points}")
+}
+
+-- A list kept by field: each place is the item's own.
+let enemies: [Enemy] = []
+
+for health in [30, 10, 20] {
+    enemies.push(Enemy(health: health))
+}
+
+for (i, enemy) in enemies.enumerate() {
+    enemy.rank = i
+    enemy.health -= i
+}
+
+for enemy in enemies {
+    print("{enemy.rank}: {enemy.health}")
+}
+
+fn nearest(spots: [number], at: number) -> int {
+    var best = 0
+    var away = math.huge
+
+    for (i, spot) in spots.enumerate() {
+        if math.abs(spot - at) < away {
+            best = i
+            away = math.abs(spot - at)
+        }
+    }
+
+    best
+}
+
+print(nearest([4.0, 9.5, 7.0], 8))
+
+-- A place counts from 1, so a turn can divide by it.
+var shares = 0
+
+for (i, n) in [12, 30, 9].enumerate() {
+    shares += n // i
+}
+
+print(shares)
+
+-- Left and gone on to the next turn by name, as any `for`.
+let grid = [[1, 2], [3, 0], [5, 6]]
+
+rows: for (y, row) in grid.enumerate() {
+    for (x, cell) in row.enumerate() {
+        if cell == 0 {
+            print("empty at {x}, {y}")
+            break rows
+        }
+
+        if cell > 4 {
+            continue rows
+        }
+    }
+}
+
+-- Walked as `for item in list` walks it: an item pushed during the walk is
+-- reached, at its place.
+let queue = ["a", "b"]
+
+for (i, item) in queue.enumerate() {
+    if item == "a" {
+        queue.push("c")
+    }
+
+    print("{i}{item}")
+}
+
+-- Older forms, each warned with the one to write.
+let parts = [5, 6, 7]
+
+for i in 1..parts.len() {
+    print(parts[i])
+}
+
+for i in 1..parts.len() {
+    print(parts[i] * i)
+}
+
+for (_, part) in parts.enumerate() {
+    print(part)
+}
+
+for (i, _) in parts.enumerate() {
+    print(i)
+}
+
+for i in 1..parts.len() {
+    if i < parts.len() {
+        print(parts[i] + parts[i + 1])
+    }
+}
+
+-- No warning where the walk would not do the same: a write, a list that
+-- changes, a list a call gives.
+for i in 1..parts.len() {
+    parts[i] = parts[i] * 2
+}
+
+let growing = [1, 2]
+
+for i in 1..growing.len() {
+    growing.push(growing[i])
+}
+
+print(growing.len())
+
+for i in 1..Fish.all().len() {
+    print(Fish.all()[i])
+}

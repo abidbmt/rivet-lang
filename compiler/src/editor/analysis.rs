@@ -1093,8 +1093,20 @@ impl Analysis {
                 }
                 Ty::List(_) => {
                     names = [
-                        "len", "push", "pop", "clear", "retain", "sort", "remove", "join", "copy",
-                        "find", "contains", "filter", "map",
+                        "len",
+                        "push",
+                        "pop",
+                        "clear",
+                        "retain",
+                        "sort",
+                        "remove",
+                        "join",
+                        "copy",
+                        "find",
+                        "contains",
+                        "filter",
+                        "map",
+                        "enumerate",
                     ]
                     .map(String::from)
                     .to_vec()
@@ -1332,6 +1344,9 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "contains" => "list.contains(value) -> bool",
         "filter" => "list.filter(|value| keep) -> list, a new list of those kept",
         "map" => "list.map(|value| made) -> list, a new list of what each made",
+        "enumerate" => {
+            "for (i, value) in list.enumerate(), each value with its place, from 1; only after `for`"
+        }
         _ => return None,
     })
 }

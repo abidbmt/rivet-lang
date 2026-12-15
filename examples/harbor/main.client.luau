@@ -3,15 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1100 321 1111 579 1129 3 1130 67 1131 3 1133 137 1134 138 1135 137 1137 142 1138 143 1140 145 1141 146 1144 149 1145 146 1147 152 1148 153 1149 152 1151 190 1152 191 1153 192 1155 194 1156 195 1158 197 1159 198 1160 199 1164 203 1165 199 1167 216 1168 217 1170 219 1171 220 1172 221 1176 225 1177 221 1179 303 1180 304 1182 306 1183 307 1185 308 1186 309 1188 311 1189 312 1190 313 1196 306 1197 357 1198 358 1199 359 1200 360 1202 368 1203 369 1204 370 1205 369 1206 371 1207 369 1208 372 1209 369 1210 373 1211 369 1212 374 1213 369 1214 375 1215 369 1216 376 1217 369 1218 368 1220 381 1221 382 1222 381 1224 803 1225 804 1235 805 1236 804 1238 808 1239 809 1245 810 1246 809 1248 813 1249 814 1250 815 1251 814 1253 818 1254 819 1256 820 1261 821 1262 822 1263 823 1265 824 1274 825 1275 826 1276 819 1277 818 1279 830 1280 831 1281 832 1282 831 1284 835 1285 836 1286 837 1287 836 1289 845 1291 846 1292 847 1298 849 1302 850 1305 851 1310 852 1311 853 1312 854 1313 855 1314 856 1315 857 1316 858 1317 859 1318 850 1321 862 1324 863 1329 864 1330 865 1331 866 1332 867 1333 868 1334 869 1335 870 1336 862 1339 873 1341 874 1342 875 1343 876 1344 877 1345 878 1346 879 1347 880 1348 881 1349 873 1352 885 1353 886 1354 887 1355 888 1356 889 1358 890 1359 891 1365 893 1368 894 1377 895 1378 896 1379 897 1380 898 1381 899 1382 900 1383 893 1386 903 1388 904 1394 885 1395 909 1396 910 1397 911 1398 912 1399 914 1400 915 1401 916 1402 917 1403 918 1404 919 1405 920 1407 921 1408 922 1415 914 1417 925 1418 926 1421 929 1423 930 1428 931 1429 932 1431 933 1440 934 1441 935 1442 936 1444 937 1445 938 1452 929 1454 941 1455 942 1458 909 1459 946 1461 947 1467 948 1472 949 1473 950 1474 951 1475 952 1476 953 1477 954 1479 955 1480 956 1487 946 1488 849 1490 960 1491 961 1498 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 963}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1095 321 1106 579 1124 3 1125 67 1126 3 1128 137 1129 138 1130 137 1132 142 1133 143 1135 145 1136 146 1139 149 1140 146 1142 152 1143 153 1144 152 1146 190 1147 191 1148 192 1150 194 1151 195 1153 197 1154 198 1155 199 1159 203 1160 199 1162 216 1163 217 1165 219 1166 220 1167 221 1171 225 1172 221 1174 303 1175 304 1177 306 1178 307 1180 308 1181 309 1183 311 1184 312 1185 313 1191 306 1192 357 1193 358 1194 359 1195 360 1197 368 1198 369 1199 370 1200 369 1201 371 1202 369 1203 372 1204 369 1205 373 1206 369 1207 374 1208 369 1209 375 1210 369 1211 376 1212 369 1213 368 1215 381 1216 382 1217 381 1219 803 1220 804 1230 805 1231 804 1233 808 1234 809 1240 810 1241 809 1243 813 1244 814 1245 815 1246 814 1248 818 1249 819 1251 820 1256 821 1257 822 1258 823 1260 824 1269 825 1270 826 1271 819 1272 818 1274 830 1275 831 1276 832 1277 831 1279 835 1280 836 1281 837 1282 836 1284 845 1286 846 1287 847 1293 849 1297 850 1300 851 1305 852 1306 853 1307 854 1308 855 1309 856 1310 857 1311 858 1312 859 1313 850 1316 862 1319 863 1324 864 1325 865 1326 866 1327 867 1328 868 1329 869 1330 870 1331 862 1334 873 1336 874 1337 875 1338 876 1339 877 1340 878 1341 879 1342 880 1343 881 1344 873 1347 885 1348 886 1349 887 1350 888 1351 889 1353 890 1354 891 1360 893 1363 894 1372 895 1373 896 1374 897 1375 898 1376 899 1377 900 1378 893 1381 903 1383 904 1388 885 1389 909 1390 910 1391 911 1392 912 1393 914 1394 915 1395 916 1396 917 1397 918 1398 919 1399 920 1401 921 1402 922 1409 914 1411 925 1412 926 1415 929 1417 930 1422 931 1423 932 1425 933 1434 934 1435 935 1436 936 1438 937 1439 938 1446 929 1448 941 1449 942 1452 909 1453 946 1455 947 1461 948 1466 949 1467 950 1468 951 1469 952 1470 953 1471 954 1473 955 1474 956 1481 946 1482 849 1484 960 1485 961 1492 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 963}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1384,9 +1379,8 @@ do
 			end
 
 			do
-				for i = 1, #Fish_all() do
-					local _15 = Fish_all()
-					journal_row(_15[i] or rivet_past_end(_15, i), i).Parent = frame
+				for i: number, fish: number in Fish_all() do
+					journal_row(fish, i).Parent = frame
 				end
 			end
 		end
@@ -1406,9 +1400,9 @@ do
 
 		do
 			do
-				local _16 = Instance.new("UICorner")
-				_16.CornerRadius = UDim.new(0, 8)
-				_16.Parent = sell_button
+				local _15 = Instance.new("UICorner")
+				_15.CornerRadius = UDim.new(0, 8)
+				_15.Parent = sell_button
 			end
 		end
 
@@ -1420,15 +1414,15 @@ do
 
 		local rod_button = Instance.new("TextButton")
 
-		local function _17()
+		local function _16()
 			rod_button.Text = rod_text()
 		end
 
-		rivet_follow(rod_button, _17, rivet_shows[12])
+		rivet_follow(rod_button, _16, rivet_shows[12])
 		rod_button.Position = UDim2.new(0.5, 4, 0, 0)
 		rod_button.Size = UDim2.new(0.5, -8, 1, 0)
 
-		local function _18()
+		local function _17()
 			if rod_ready() then
 				rod_button.BackgroundColor3 = GOLD
 			else
@@ -1436,16 +1430,16 @@ do
 			end
 		end
 
-		rivet_follow(rod_button, _18, rivet_shows[9], rivet_shows[12])
+		rivet_follow(rod_button, _17, rivet_shows[9], rivet_shows[12])
 		rod_button.TextColor3 = PANEL
 		rod_button.TextScaled = true
 		rod_button.Font = Enum.Font.BuilderSansBold
 
 		do
 			do
-				local _19 = Instance.new("UICorner")
-				_19.CornerRadius = UDim.new(0, 8)
-				_19.Parent = rod_button
+				local _18 = Instance.new("UICorner")
+				_18.CornerRadius = UDim.new(0, 8)
+				_18.Parent = rod_button
 			end
 		end
 
@@ -1458,17 +1452,17 @@ do
 		frame_.Parent = screengui
 		local textlabel = Instance.new("TextLabel")
 
-		local function _20()
+		local function _19()
 			textlabel.Text = note
 		end
 
-		rivet_follow(textlabel, _20, rivet_shows[1])
+		rivet_follow(textlabel, _19, rivet_shows[1])
 
-		local function _21()
+		local function _20()
 			textlabel.Visible = note ~= ""
 		end
 
-		rivet_follow(textlabel, _21, rivet_shows[1])
+		rivet_follow(textlabel, _20, rivet_shows[1])
 		textlabel.Position = UDim2.new(0.5, -260, 1, -124)
 		textlabel.Size = UDim2.new(0, 520, 0, 36)
 		textlabel.BackgroundColor3 = PANEL
@@ -1478,9 +1472,9 @@ do
 
 		do
 			do
-				local _22 = Instance.new("UICorner")
-				_22.CornerRadius = UDim.new(0, 8)
-				_22.Parent = textlabel
+				local _21 = Instance.new("UICorner")
+				_21.CornerRadius = UDim.new(0, 8)
+				_21.Parent = textlabel
 			end
 		end
 

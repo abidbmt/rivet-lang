@@ -271,3 +271,6 @@ Raycast past what's left out = nil
 Raycast: CanQuery counts only where CanCollide is false = RayGhost
 Raycast from inside a part = nil
 Raycast meets a ball = RayBall 488, 6.800000190734863, 1.7999999523162842
+GetServerTimeNow moves within a frame = true
+GetServerTimeNow never goes back = true
+GetServerTimeNow moves under a millisecond = true
