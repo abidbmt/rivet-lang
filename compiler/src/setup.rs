@@ -164,7 +164,10 @@ pub fn new_game(dir: &Path, start: Option<&str>) -> Result<String, String> {
         std::fs::write(&at, text).map_err(|e| format!("{}: {e}", at.display()))?;
     }
     if let Some(v) = crate::version::RELEASE
-        && !start.files.iter().any(|(p, _)| *p == crate::packages::MANIFEST)
+        && !start
+            .files
+            .iter()
+            .any(|(p, _)| *p == crate::packages::MANIFEST)
     {
         let toml = dir.join(crate::packages::MANIFEST);
         std::fs::write(

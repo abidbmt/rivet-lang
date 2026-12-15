@@ -6,7 +6,7 @@ A game is a folder. Everything Rivet needs is in it, and everything Rivet writes
 my-game/
   main.rivet          the game starts here, and runs last
   rules.rivet         any other .rivet files, in folders too: shared/look.rivet
-  rivet.toml          the packages the game uses, and settings for its place
+  rivet.toml          the Rivet it needs, its packages, and settings for its place
   rivet.lock          written by rivet: the exact packages it builds with
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
@@ -30,6 +30,23 @@ authority = "server"
 ```
 
 `[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+
+## Several places
+
+A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`. The game's other `.rivet` files are shared: every place reads them as if they were in its own folder, so `use record.{Record}` is the same line in each.
+
+```text
+hill/
+  rivet.toml          places = ["lobby", "match"]
+  record.rivet        shared
+  places.rivet        shared
+  lobby/main.rivet
+  lobby/build/        the lobby's place
+  match/main.rivet
+  match/build/        the match's place
+```
+
+`rivet build`, `place`, `check`, `test` and `dev` given `hill` do each place; given `hill/lobby`, the lobby alone. `rivet publish` and `rivet errors` take a place's folder. Packages, `rivet.toml` and `rivet.lock` are the game's; a place's own `rivet.toml` may hold only its `[place]` settings. A file a place has of its own may not share a name with a shared one. `rivet new hill lobby` makes a game like this one.
 
 ## rivet.lock and packages/
 
