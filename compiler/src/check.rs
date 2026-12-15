@@ -6673,7 +6673,9 @@ impl<'a> Checker<'a> {
                     let at = self.tree.expr(*call).span;
                     let expr = self.asset_call(sid, &method, &args, Some(u), at);
                     out.stmts.push(TStmt::Expr { expr, span });
-                } else if !self.lasts_call(*call) && (self.makes_instance(*call) || self.clones(*call)) {
+                } else if !self.lasts_call(*call)
+                    && (self.makes_instance(*call) || self.clones(*call))
+                {
                     self.made_until(*call, u, span, out);
                 } else if let Some(expr) = self.call_passing(*call, Some(u), None, span) {
                     out.stmts.push(TStmt::Expr { expr, span });
