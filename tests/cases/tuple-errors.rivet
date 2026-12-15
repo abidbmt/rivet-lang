@@ -31,5 +31,3 @@ let h: [(int, int)] = [(1, 2)]
 for (i, j, k) in h {
     print(i)
 }
-
-print("{h[1]}")

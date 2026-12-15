@@ -22,6 +22,9 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `return a, b` | `(a, b)`, a tuple |
 | `x and y or z` | `if x { y } else { z }` |
 | `nil` | `nil`, but only where a type has `?` |
+| `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
+| `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
+| `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 
 A block's last line is its value, so most functions have no `return`.
 

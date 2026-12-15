@@ -18,6 +18,10 @@ let total = 1 +
 
 let ok = total > 2
     and not false     -- a comment runs to the end of the line
+
+let loud = ["Ana", "Bo", "Cy"]
+    .filter(|name| name != "Bo")
+    .map(|name| string.upper(name))
 ```
 
 ### Values and names
@@ -43,10 +47,20 @@ let label = "coins:\t\"gold\"\n"
 let yes = true and not false
 ```
 
-A string with `{ }` holds values: ints, numbers, strings and bools. `\{` writes a brace.
+A string with `{ }` holds values, each written as `print` shows it. A value that may be `nil` says what to show for `nil` first, since a string is often shown to players. `\{` writes a brace.
 
 ```rivet
 let greeting = "{label} has {coins * 2} coins, \{literally}"
+let listed = "primes: {[2, 3, 5]}"
+```
+
+A string of several lines starts with `"""` and a line break, and ends with `"""` on a line of its own; the closing line's indent is taken off every line.
+
+```rivet
+let poem = """
+    first line
+    second line, {coins}
+    """
 ```
 
 ### Operators
@@ -67,15 +81,24 @@ let price: int = math.round(coins * 1.5)
 let most: int = math.max(coins, 10)
 ```
 
-`print` shows one number, string or bool. `error` stops with a message, and gives no value, so it fits where any value goes: `x ?? error("…")` is `x`, or a stop.
+`print` shows any value as Rivet writes it: a list `[1, 2]`, a map `["Ana": 9]`, a set `Set(["a"])`, a tuple `(1, "one")`, a struct `Row(name: "Ana", points: 3)`, an enum's case `Hitting(wall: Wall(health: 40), next_swing: 3)`, `nil`, and a string inside any of them in quotes. A map's keys and a set's values come in order, by number when they are numbers and else by their text, so the same value always prints the same. An Instance shows its name and a Roblox value shows as Roblox writes it. A generic function's `T` is shown where its type is known, where the function is called. `error` stops with a message, and gives no value, so it fits where any value goes: `x ?? error("…")` is `x`, or a stop.
 
 ```rivet
 print(share)
 print(full)
+print([share, 2])
+print(["Ana": 9, "Bo": 4])
 
 if coins < 0 {
     error("out of coins")
 }
+```
+
+`assert(ok)` stops, naming the line, when `ok` is false: with the message given after it, or else with the check as written, `` `coins >= 0` is false ``. A test checks with `expect`, which goes on to report.
+
+```rivet
+assert(coins >= 0)
+assert(share < 0, "the share is never more than nothing: {share}")
 ```
 
 ### Types
@@ -90,6 +113,20 @@ let d: bool = true
 let e: Part? = nil
 let g: [Player: int] = [:]
 let h: buffer = buffer.create(16)
+```
+
+`type` gives a type a second name. It is the same type wherever it is written, so a value of one fits where the other is wanted. A name may take type parameters, as a struct does.
+
+```rivet
+type PlayerId = int
+type Tally = [PlayerId: int]
+type Pair[T] = (T, T)
+
+let tally: Tally = [:]
+tally[7] = 30
+let span: Pair[number] = (0.5, 2)
+let id: PlayerId = 7
+let same: int = id
 ```
 
 `string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
@@ -128,7 +165,7 @@ fn sign(x: number) -> int {
 let doubled = add(2, 3) * 2
 ```
 
-A function value is written `|x| ...`, and its type `fn(T) -> U`. A function given a name can be passed as one.
+A function value is written `|x| ...`, and its type `fn(T) -> U`. Where the place doesn't say its values' types, they are written, `|x: int|`, and what it gives back after `->` when it has a block. A function given a name can be passed as one.
 
 ```rivet
 fn sum_of(items: [int], value: fn(int) -> int) -> int {
@@ -143,6 +180,10 @@ fn sum_of(items: [int], value: fn(int) -> int) -> int {
 
 let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
+let double = |x: int| x * 2
+let shout = |text: string| -> string { string.upper(text) + "!" }
+let positive: fn(int) -> bool = |n| n > 0
+let on_hit: (fn(Part) -> ())? = nil
 ```
 
 A `fn` inside a block is a function value in a name, as Luau's `local function`: the lines after it and its own body call it, and it reads and sets the names above it. It has no type parameters or defaults yet.
@@ -383,7 +424,9 @@ for n in Countdown(left: 3) {
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+
+`find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
 
 ```rivet
 let primes = [2, 3, 5, 7]
@@ -407,11 +450,16 @@ let names = ["Ana", "Bo"]
 print(names.join(", "))
 spots.clear()
 let prices = ["wall": 5, "turret": 20]
+let big = kept.find(|p| p > 5) ?? 0
+let has_bo = names.contains("Bo")
+let odd = kept.filter(|p| p % 2 == 1)
+let shouts = names.map(|name| "{name}!")
+let newest = kept.pop() ?? 0
 ```
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. `match` gives a value.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value.
 
 ```rivet
 enum Tool {
@@ -1813,22 +1861,9 @@ main.rivet:465:8: warning: controls read from `Button1Down` by hand, for a keybo
 
 ## Planned
 
-### Lines
-
-```rivet
-let names = players
-    .filter(|p| p.Team == red)
-    .map(|p| p.Name)
-```
-
 ### Values
 
 ```rivet
-let poem = """
-    first line
-    second line, {coins}
-    """
-
 let steps = 1..10
 ```
 
@@ -1840,18 +1875,9 @@ let steps = 1..10
 let whole = 3.0 as int
 ```
 
-### Optional values
-
-```rivet
-let next = queue.pop() ?? break
-```
-
 ### Functions
 
 ```rivet
-let double = |x: int| x * 2
-let shout = |text: string| -> string { text.upper() + "!" }
-
 fn first[T](items: [T]) -> T? {
     items[1]
 }
@@ -1903,16 +1929,12 @@ impl Priced for Item {
 fn cheapest[T: Priced](items: [T]) -> T? {
     nil
 }
-
-type PlayerId = int
 ```
 
 ### Types
 
 ```rivet
-let j: fn(int) -> bool = |n| n > 0
 let pick: fn() -> int? = first_free
-let on_hit: (fn(Part) -> ())? = nil
 ```
 
 ### Modules

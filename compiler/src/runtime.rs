@@ -94,6 +94,16 @@ pub const INT_PARSE: &str = r#"local function rivet_int_parse(text: string): num
 	return nil
 end"#;
 
+/// A string as Rivet writes it: in quotes, with `\n`, `\t`, `\"`, `\\` and
+/// `\{` written as escapes, and any other control character by its number.
+pub const QUOTE: &str = r#"local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+local function rivet_quote(text: string): string
+	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
+	end)
+	return `"{escaped}"`
+end"#;
+
 /// `number.parse(text)`: a number, neither an infinity nor NaN.
 pub const NUMBER_PARSE: &str = r#"local function rivet_number_parse(text: string): number?
 	local n = tonumber(text)

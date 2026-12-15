@@ -951,6 +951,7 @@ fn write_with(
     for (b, text) in [
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
+        (Builtin::Quote, crate::runtime::QUOTE),
     ] {
         if used
             .iter()
@@ -3950,6 +3951,8 @@ impl Writer<'_> {
                     | TExprKind::PlayerReset(_)
                     | TExprKind::Retain(..)
                     | TExprKind::Sort(..)
+                    | TExprKind::ListFn(..)
+                    | TExprKind::Pop(_)
                     | TExprKind::ListRemove(..)
                     | TExprKind::Remove(..)
                     | TExprKind::SetAdd(..)
@@ -4795,7 +4798,8 @@ impl Writer<'_> {
             | TExprKind::Clear(_)
             | TExprKind::PlayerReset(_)
             | TExprKind::Retain(..)
-            | TExprKind::Sort(..) => true,
+            | TExprKind::Sort(..)
+            | TExprKind::ListFn(..) => true,
             TExprKind::Closure { .. } => false,
             TExprKind::If {
                 cond,
@@ -6621,6 +6625,10 @@ impl Writer<'_> {
                 self.line(&format!("rivet_reset({name})"));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
+            TExprKind::Pop(l) => {
+                let v = self.value(*l);
+                self.line(&format!("table.remove({})", v.text));
+            }
             TExprKind::Sort(l, before) => {
                 let vs = self.values(&[*l, *before]);
                 self.line(&format!("rivet_sort({}, {})", vs[0].text, vs[1].text));
@@ -7533,7 +7541,10 @@ impl Writer<'_> {
             };
             let reads = &reads;
             let any = arm.pats.iter().any(|p| matches!(p, Pattern::Any));
-            if arm.guard.is_none() && (any || (i + 1 == n && total)) {
+            // A guard that tests only cases named among the case's values
+            // holds for the last arm, as the checker found them covered.
+            let covers = arm.guard.is_none() || arm.within.as_ref().is_some_and(|w| !w.guarded);
+            if (arm.guard.is_none() && any) || (covers && i + 1 == n && total) {
                 if chain {
                     self.line("else");
                 } else {
@@ -7805,6 +7816,85 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// `list.find(test)`, `list.filter(keep)` or `list.map(f)`: a loop over
+    /// the list into a local, which is the value. A function value written
+    /// in place, of one line that needs no statements, is written into the
+    /// loop, as `retain`'s is.
+    fn list_fn(&mut self, which: ListFn, list: TExprId, f: TExprId) -> Val {
+        let inline = match &self.p.expr(f).kind {
+            TExprKind::Closure { params, body }
+                if params.len() == 1
+                    && body.stmts.is_empty()
+                    && body.tail.is_some_and(|t| !self.needs_stmts(t)) =>
+            {
+                Some((params[0], body.tail.unwrap()))
+            }
+            _ => None,
+        };
+        let lv = self.value(list);
+        let l = self.held(list, lv);
+        let call = match inline {
+            Some(_) => String::new(),
+            None => {
+                let fv = self.value(f);
+                self.held(f, fv)
+            }
+        };
+        let out = self.temp();
+        match which {
+            ListFn::Find => self.line(&format!("local {out} = nil")),
+            ListFn::Filter => self.line(&format!("local {out} = {{}}")),
+            ListFn::Map => self.line(&format!("local {out} = table.create(#{l})")),
+        }
+        let n = match which {
+            ListFn::Filter => {
+                let n = self.temp();
+                self.line(&format!("local {n} = 0"));
+                n
+            }
+            _ => String::new(),
+        };
+        let i = match which {
+            ListFn::Map => self.temp(),
+            _ => "_".to_string(),
+        };
+        let (head, item) = match inline {
+            Some((param, _)) => (self.typed_name(param), self.names[param as usize].clone()),
+            None => {
+                let t = self.temp();
+                (t.clone(), t)
+            }
+        };
+        self.line(&format!("for {i}, {head} in {l} do"));
+        self.indent += 1;
+        let c = match inline {
+            Some((_, body)) => self.value(body),
+            None => Val::atom(format!("{call}({item})")),
+        };
+        match which {
+            ListFn::Find => {
+                self.line(&format!("if {} then", c.text));
+                self.indent += 1;
+                self.line(&format!("{out} = {item}"));
+                self.line("break");
+                self.indent -= 1;
+                self.line("end");
+            }
+            ListFn::Filter => {
+                self.line(&format!("if {} then", c.text));
+                self.indent += 1;
+                self.line(&format!("{n} += 1"));
+                self.line(&format!("{out}[{n}] = {item}"));
+                self.indent -= 1;
+                self.line("end");
+            }
+            ListFn::Map => self.line(&format!("{out}[{i}] = {}", c.text)),
+        }
+        self.indent -= 1;
+        self.line("end");
+        Val::atom(out)
     }
 
     // ---- Expressions ----
@@ -8576,6 +8666,18 @@ impl Writer<'_> {
             | TExprKind::Sort(..) => {
                 self.expr_stmt(e, false);
                 Val::atom("nil".into())
+            }
+            TExprKind::ListFn(which, l, f) => self.list_fn(*which, *l, *f),
+            TExprKind::Contains(l, v) => {
+                let vs = self.values(&[*l, *v]);
+                Val {
+                    text: format!("table.find({}, {}) ~= nil", vs[0].text, vs[1].text),
+                    prec: P_CMP,
+                }
+            }
+            TExprKind::Pop(l) => {
+                let v = self.value(*l);
+                Val::atom(format!("table.remove({})", v.text))
             }
             TExprKind::NewSet(l) => match &self.p.expr(*l).kind {
                 TExprKind::NewList(items) => {

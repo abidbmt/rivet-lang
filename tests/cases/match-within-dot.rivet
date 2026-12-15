@@ -1,0 +1,14 @@
+enum BuyError {
+    Locked
+    TooPoor
+}
+
+fn buy(coins: int) -> Result[int, BuyError] {
+    Ok(coins)
+}
+
+match buy(5) {
+    Ok(_) => print("ok")
+    Err(.TooPoor) => print("too poor")
+    Err(_) => print("other")
+}
