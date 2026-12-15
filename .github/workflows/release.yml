@@ -2,15 +2,14 @@ name: release
 
 # Rivet for Windows, macOS and Linux: `cargo test` on each, then rivet, luau
 # and the VS Code extension in one zip a system, rivet-<os>.zip, where
-# `rivet setup` installs all three. Every merge to main is a numbered release,
+# `rivet setup` installs all three. Each run on main is a numbered release,
 # 0.2.<run>, with notes from the pull requests since the last one:
 # https://github.com/abidbmt/rivet-lang/releases/latest
-# A pull request builds and checks all of it, and publishes nothing.
 
+# By hand only, since Actions' minutes ran short (macOS counts ten times,
+# Windows twice): run it from the Actions tab or `gh api -X POST
+# repos/abidbmt/rivet-lang/actions/workflows/release.yml/dispatches -f ref=main`.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -52,14 +51,22 @@ jobs:
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # Files keep their LF line ends on Windows, as the expected files have them.
-      - name: Check out the branch
+      # A pull request is built merged with main, as it would land.
+      - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           git config --global core.autocrlf false
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge" \
+              || { echo "::error::This branch conflicts with main: python3 tools/catch-up.py"; exit 1; }
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
