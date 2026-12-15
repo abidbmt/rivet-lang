@@ -13,7 +13,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1996 95 2004 0 2090 410 2094 0 2096 19 2097 22 2098 26 2099 27 2101 37 2102 38 2105 39 2106 38 2108 40 2109 38 2111 41 2112 38 2113 37 2115 45 2116 46 2119 47 2120 46 2121 48 2122 46 2123 49 2124 46 2127 54 2128 55 2129 54 2131 59 2132 60 2133 59 2135 68 2136 69 2137 68 2139 95 2149 96 2161 99 2173 102 2186 107 2187 108 2193 109 2196 110 2200 112 2201 113 2204 114 2210 117 2211 118 2212 119 2213 120 2214 121 2215 122 2216 123 2217 124 2218 125 2219 126 2220 127 2221 128 2222 129 2223 130 2225 167 2226 168 2232 169 2233 171 2237 172 2239 173 2240 174 2241 175 2242 176 2243 177 2244 178 2245 172 2248 181 2250 182 2251 183 2252 184 2253 185 2254 186 2255 187 2256 188 2257 181 2260 191 2262 192 2266 193 2267 194 2268 195 2269 196 2270 197 2271 198 2272 192 2278 171 2280 206 2281 207 2282 208 2285 211 2286 212 2287 213 2288 214 2289 215 2290 216 2291 217 2292 218 2293 219 2294 212 2297 223 2298 224 2299 225 2300 226 2301 227 2302 228 2303 229 2304 230 2305 231 2306 223 2307 234 2308 235 2309 236 2310 237 2311 238 2312 239 2313 240 2314 241 2315 242 2316 243 2317 244 2318 245 2319 234 2320 223 2322 249 2323 250 2324 251 2325 252 2326 253 2327 254 2328 255 2329 256 2330 257 2331 250 2334 261 2335 262 2336 263 2342 264 2344 266 2345 267 2350 272 2351 273 2352 274 2358 275 2362 279 2363 280 2364 281 2370 282 2374 284 2375 285 2378 288 2379 289 2380 290 2385 296 2386 297 2392 298 2393 299 2396 343 2397 344 2398 345 2399 346 2405 348 2409 357 2410 358 2412 360 2416 361 2423 362 2426 363 2430 367 2432 360 2436 370 2437 360 2439 375 2440 376 2442 378 2443 379 2449 381 2450 382 2454 386 2459 387 2460 386 2462 390 2463 391 2469 392 2470 391 2472 416 2473 417 2486 418 2487 419 2488 420 2489 421 2492 425 2493 426 2494 427 2495 428 2496 429 2497 430 2498 431 2499 432 2500 433 2501 434 2502 435 2503 436 2505 439 2506 440 2510 445 2511 446 2517 447 2530 448 2532 450 2533 451 2536 454 2538 456 2539 457 2540 458 2544 463 2545 464 2551 465 2557 466 2559 468 2560 469 2563 472 2564 473 2566 474 2567 475 2568 476 2569 477 2570 479 2573 480 2574 481 2578 524 2579 525 2581 527 2582 528 2583 529 2584 530 2587 533 2590 536 2591 537 2592 538 2596 560 2598 561 2600 562 2603 564 2604 565 2615 564 2617 568 2618 569 2622 572 2623 573 2644 577 2645 578 2653 579 2655 581 2657 583 2658 584 2675 585 2680 589 2681 590 2684 591 2685 590 2686 592 2687 590 2688 593 2689 590 2690 589 2692 598 2693 599 2695 601 2696 602 2713 603 2717 607 2718 603 2720 610 2721 611 2723 612 2726 614 2727 615 2731 618 2733 620 2734 621 2738 625 2739 626 2740 627 2743 629 2744 630 2750 631 2751 632 2753 634 2754 635 2756 636 2759 637 2761 635 2765 644 2766 645 2767 646 2768 647 2769 648 2770 649 2772 651 2795 652 2796 653 2799 656 2800 657 2805 707 2806 708 2807 709 2808 710 2811 711 2814 714 2817 716 2818 714 2820 725 2821 726 2822 727 2825 726 2827 731 2828 732 2829 731 2831 891 2832 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 540, "rivet/time.rivet", 704, "screen.rivet", 733, "main.rivet", 887}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 2020 95 2028 0 2114 410 2118 0 2120 19 2121 22 2122 26 2123 27 2125 37 2126 38 2129 39 2130 38 2132 40 2133 38 2135 41 2136 38 2137 37 2139 45 2140 46 2143 47 2144 46 2145 48 2146 46 2147 49 2148 46 2151 54 2152 55 2153 54 2155 59 2156 60 2157 59 2159 68 2160 69 2161 68 2163 95 2173 96 2185 99 2197 102 2210 107 2211 108 2217 109 2220 110 2224 112 2225 113 2228 114 2234 117 2235 118 2236 119 2237 120 2238 121 2239 122 2240 123 2241 124 2242 125 2243 126 2244 127 2245 128 2246 129 2247 130 2249 167 2250 168 2256 169 2257 171 2261 172 2263 173 2264 174 2265 175 2266 176 2267 177 2268 178 2269 172 2272 181 2274 182 2275 183 2276 184 2277 185 2278 186 2279 187 2280 188 2281 181 2284 191 2286 192 2290 193 2291 194 2292 195 2293 196 2294 197 2295 198 2296 192 2302 171 2304 206 2305 207 2306 208 2309 211 2310 212 2311 213 2312 214 2313 215 2314 216 2315 217 2316 218 2317 219 2318 212 2321 223 2322 224 2323 225 2324 226 2325 227 2326 228 2327 229 2328 230 2329 231 2330 223 2331 234 2332 235 2333 236 2334 237 2335 238 2336 239 2337 240 2338 241 2339 242 2340 243 2341 244 2342 245 2343 234 2344 223 2346 249 2347 250 2348 251 2349 252 2350 253 2351 254 2352 255 2353 256 2354 257 2355 250 2358 261 2359 262 2360 263 2366 264 2368 266 2369 267 2374 272 2375 273 2376 274 2382 275 2386 279 2387 280 2388 281 2394 282 2398 284 2399 285 2402 288 2403 289 2404 290 2409 296 2410 297 2416 298 2417 299 2420 343 2421 344 2422 345 2423 346 2429 348 2433 357 2434 358 2436 360 2440 361 2447 362 2450 363 2454 367 2456 360 2460 370 2461 360 2463 375 2464 376 2466 378 2467 379 2473 381 2474 382 2478 386 2483 387 2484 386 2486 390 2487 391 2493 392 2494 391 2496 416 2497 417 2510 418 2511 419 2512 420 2513 421 2516 425 2517 426 2518 427 2519 428 2520 429 2521 430 2522 431 2523 432 2524 433 2525 434 2526 435 2527 436 2529 439 2530 440 2534 445 2535 446 2541 447 2554 448 2556 450 2557 451 2560 454 2562 456 2563 457 2564 458 2568 463 2569 464 2575 465 2581 466 2583 468 2584 469 2587 472 2588 473 2590 474 2591 475 2592 476 2593 477 2594 479 2597 480 2598 481 2602 524 2603 525 2605 527 2606 528 2607 529 2608 530 2611 533 2614 536 2615 537 2616 538 2620 560 2622 561 2624 562 2627 564 2628 565 2639 564 2641 568 2642 569 2646 572 2647 573 2668 577 2669 578 2677 579 2679 581 2681 583 2682 584 2699 585 2704 589 2705 590 2708 591 2709 590 2710 592 2711 590 2712 593 2713 590 2714 589 2716 598 2717 599 2719 601 2720 602 2737 603 2741 607 2742 603 2744 610 2745 611 2747 612 2750 614 2751 615 2755 618 2757 620 2758 621 2762 625 2763 626 2764 627 2767 629 2768 630 2774 631 2775 632 2777 634 2778 635 2780 636 2783 637 2785 635 2789 644 2790 645 2791 646 2792 647 2793 648 2794 649 2796 651 2819 652 2820 653 2823 656 2824 657 2829 707 2830 708 2831 709 2832 710 2835 711 2838 714 2841 716 2842 714 2844 725 2845 726 2846 727 2849 726 2851 731 2852 732 2853 731 2855 891 2856 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 540, "rivet/time.rivet", 704, "screen.rivet", 733, "main.rivet", 887}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -956,9 +956,12 @@ remote_synced_board.Parent = rivet_remotes
 local remote_synced_summit = Instance.new("RemoteEvent")
 remote_synced_summit.Name = "synced_summit"
 remote_synced_summit.Parent = rivet_remotes
-local remote_input_Moves = Instance.new("RemoteEvent")
-remote_input_Moves.Name = "input Moves"
-remote_input_Moves.Parent = rivet_remotes
+local remote_input_Moves_shove = Instance.new("RemoteEvent")
+remote_input_Moves_shove.Name = "input Moves.shove"
+remote_input_Moves_shove.Parent = rivet_remotes
+local remote_input_Moves_sling = Instance.new("RemoteEvent")
+remote_input_Moves_sling.Name = "input Moves.sling"
+remote_input_Moves_sling.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -1163,10 +1166,8 @@ do
 	end
 end
 
-local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
-	local heard = { states = {}, remote = remote, kinds = kinds }
-
-	local signals = {}
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
 	local function event()
 		local list = {}
@@ -1195,18 +1196,15 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		return e
 	end
 
-	for i, n in names do
-		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
-		heard[n] = signals[i]
-	end
-
 	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 
 	local function fresh()
 		local t = {}
 
-		for i, n in names do
-			t[n] = rest[kinds[i]]
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
 		end
 
 		return t
@@ -1219,7 +1217,7 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 
 	local calls = {}
 
-	remote.OnServerEvent:Connect(function(player, i, v)
+	local function allowed(player): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -1230,54 +1228,77 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		end
 
 		c[2] += 1
+		return c[2] <= 60
+	end
 
-		if c[2] > 60 then
-			return
+	for _, a in actions do
+		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+
+		if remote == nil then
+			continue
 		end
 
-		local kind = type(i) == "number" and kinds[i]
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
 
-		if not kind then
-			return
-		elseif kind == "Bool" then
-			if type(v) ~= "boolean" then
+		heard[n] = s
+
+		if hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
 				return
 			end
-		elseif kind == "Direction1D" then
-			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v then
 				return
 			end
-		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
-			return
-		end
 
-		local state = heard.states[player]
+			state[n] = v
 
-		if state == nil then
-			state = fresh()
-			heard.states[player] = state
-		end
-
-		local n = names[i]
-
-		if state[n] == v then
-			return
-		end
-
-		state[n] = v
-
-		local s = signals[i]
-
-		if kind == "Bool" then
-			if v then
-				s.Pressed.fire(player)
-			else
-				s.Released.fire(player)
+			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+				else
+					s.Released.fire(player)
+				end
 			end
-		end
 
-		s.StateChanged.fire(player, v)
-	end)
+			s.StateChanged.fire(player, v)
+		end)
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
@@ -1287,7 +1308,10 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 	return heard
 end
 
-local input_Moves = rivet_heard(remote_input_Moves, {"shove", "sling"}, {"Bool", "Bool"})
+local input_Moves = rivet_heard({
+	{ "shove", "Bool", "presses", remote_input_Moves_shove },
+	{ "sling", "Bool", "presses", remote_input_Moves_sling },
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its

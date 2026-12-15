@@ -1056,6 +1056,23 @@ test("the top catch is the biggest") {
 }
 ```
 
+A screen with states, a lot with no bids and one with a leader, is a `client fn` with a `story` for each state, never a state reached by playing to it, nor a test place with the values set by hand. A story sets what the screen reads, then calls it.
+
+```rivet
+synced var catches: [Catch] = []
+
+client fn catch_card() -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 60)) {
+        TextLabel(Text: "{catches.len()} fish")
+    }
+}
+
+story("a card with two fish") {
+    catches = [Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)]
+    catch_card()
+}
+```
+
 A bench sits beside the test of what it times, never a script that reads `os.clock()` before and after a loop. Set up before `measure`, and use what the timed lines give in an `expect`, so the time is of work the game keeps.
 
 ```rivet

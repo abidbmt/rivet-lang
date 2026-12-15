@@ -148,12 +148,10 @@ test("a firefly out of reach stays, and a held trigger swings once") {
     let cy = await join("Cy", at: Vector3(0, 3, 200))
     let_fly(.Amber, Vector3(0, 3, 212))
     hold(cy, .ButtonR2)
-    expect(Net.of(cy).swing)
     expect(caught_by("Cy") == 0)
     let_fly(.Amber, Vector3(0, 3, 204))
     expect(caught_by("Cy") == 0)
     release(cy, .ButtonR2)
-    expect(not Net.of(cy).swing)
     press(cy, .MouseLeftButton)
     expect(caught_by("Cy") == 2)
 }

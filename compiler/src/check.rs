@@ -78,6 +78,7 @@ pub fn check_names(
         below: Vec::new(),
         turned_away: Vec::new(),
         in_test: false,
+        plays: Vec::new(),
         in_bench: None,
         pinned: HashMap::new(),
         through: HashSet::new(),
@@ -116,6 +117,7 @@ pub fn check_names(
         .collect();
     body.stmts.splice(0..0, shows);
     c.p.body = body;
+    c.heard();
     c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
@@ -387,6 +389,10 @@ struct Checker<'a> {
     turned_away: Vec<Span>,
     /// Checking a `test`'s block, where `expect` may be called.
     in_test: bool,
+    /// Each `press`, `hold`, `release` or `tilt` in a test: its index in
+    /// `Program::input_plays`, the key's span and what it names, which
+    /// `heard` checks once the game is read.
+    plays: Vec<(u32, Span, String, bool)>,
     /// Checking a `bench`'s block: the depth of its own scope, where its
     /// `measure` goes, and whether it has one yet.
     in_bench: Option<(usize, bool)>,
@@ -1687,6 +1693,7 @@ impl<'a> Checker<'a> {
                     "client",
                     "test",
                     "bench",
+                    "story",
                 ]),
         );
         // What a slip already told says nothing more: a name a mistaken
@@ -3727,6 +3734,7 @@ impl<'a> Checker<'a> {
             kind,
             keys,
             touch,
+            hears: Hears::Nothing,
         };
         match def {
             Some(d) => d.actions.push(action),
@@ -6416,11 +6424,15 @@ impl<'a> Checker<'a> {
         }
         if let ExprKind::Call(f, args) = &c.kind
             && let ExprKind::Name(name) = &self.tree.expr(*f).kind
-            && (name == "test" || name == "bench")
+            && (name == "test" || name == "bench" || name == "story")
             && self.lookup(name).is_none()
         {
             let bench = name == "bench";
-            self.test(args, params, until, block, bench, span, out);
+            if name == "story" {
+                self.story(args, params, until, block, span, out);
+            } else {
+                self.test(args, params, until, block, bench, span, out);
+            }
             return;
         }
         if let ExprKind::Name(name) = &c.kind
@@ -6659,6 +6671,91 @@ impl<'a> Checker<'a> {
             };
         }
         self.p.fns[fid as usize].body = body;
+        out.stmts.push(TStmt::Fn { f: fid, span });
+    }
+
+    /// `story("name") { ... }`: a screen shown on its own, with values made
+    /// up for it, which the game never runs. It runs on the client, and its
+    /// last line gives what it shows: a ScreenGui, or a Frame or any other
+    /// GUI object, which `rivet story` puts in one. Before that line it may
+    /// set anything the screen reads, a `synced var` and `.mine` included.
+    fn story(
+        &mut self,
+        args: &[Arg],
+        params: Option<&[tree::Param]>,
+        until: Option<&tree::Until>,
+        block: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
+        if !self.at_top() || self.owner.is_some() {
+            self.error(span, "a `story` goes at the top level of a file");
+            return;
+        }
+        if params.is_some() {
+            self.error(span, "a `story` is given no values");
+        }
+        if let Some(u) = until {
+            self.error(
+                u.word.span,
+                "a `story` shows its screen once: it takes no `until`",
+            );
+        }
+        let name = match args {
+            [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
+                ExprKind::String(t) => Some(t.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(name) = name else {
+            self.diags.push(
+                Diagnostic::new(span, "a `story` takes its name, written out")
+                    .help("`story(\"the shop, with three items\") { ... }`"),
+            );
+            return;
+        };
+        if name.trim().is_empty() {
+            self.error(span, "a `story` needs a name that says what it shows");
+            return;
+        }
+        if self
+            .p
+            .stories
+            .iter()
+            .any(|&f| self.p.fns[f as usize].test.as_deref() == Some(&name))
+        {
+            self.error(
+                span,
+                format!("the game already has a story named \"{name}\""),
+            );
+            return;
+        }
+        let api = crate::roblox::api();
+        let gui = self
+            .p
+            .types
+            .add(Ty::Class(api.class_index["GuiBase2d"] as u32));
+        let fid = self.p.fns.len() as FnId;
+        self.p.fns.push(Function {
+            name: "story".to_string(),
+            generics: Vec::new(),
+            params: Vec::new(),
+            defaults: Vec::new(),
+            ret: gui,
+            body: Block::default(),
+            span,
+            side: Side::Client,
+            remote: Remote::No,
+            limit: None,
+            caps: Vec::new(),
+            product: None,
+            latest: false,
+            test: Some(name),
+            event: false,
+        });
+        self.p.stories.push(fid);
+        self.fn_body(fid, block);
         out.stmts.push(TStmt::Fn { f: fid, span });
     }
 
@@ -10762,6 +10859,7 @@ impl<'a> Checker<'a> {
         }
         let k = self.p.input_plays.len() as u32;
         self.p.input_plays.push(moves);
+        self.plays.push((k, key.span, what, touch));
         self.p
             .add(TExprKind::Play(Play::Input(verb, k), values), UNIT, span)
     }
@@ -13453,6 +13551,121 @@ impl<'a> Checker<'a> {
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(..)),
             _ => false,
+        }
+    }
+
+    /// What the server hears of each action of an `input struct`, from what
+    /// the game reads of it on the server, its tests aside: each client
+    /// sends that and no more. A test that reads or presses what the game
+    /// doesn't hear would check what no client sends, and is told so.
+    fn heard(&mut self) {
+        let p = &self.p;
+        let mut hears: HashMap<(StructId, u32), Hears> = HashMap::new();
+        let mut in_tests: Vec<TExprId> = Vec::new();
+        for s in &p.body.stmts {
+            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
+            p.each_expr_in_stmt(s, &mut |e| {
+                let (sid, i, which) = match p.expr(e).kind {
+                    TExprKind::InputSignal(sid, i, which) => (sid, i, which),
+                    TExprKind::InputOf(sid, i, _) => (sid, i, 3),
+                    _ => return,
+                };
+                if test {
+                    in_tests.push(e);
+                } else {
+                    let h = hears.entry((sid, i)).or_default();
+                    *h = h.and(which);
+                }
+            });
+        }
+        for d in &mut self.p.inputs {
+            if self.p.structs[d.sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            for (i, a) in d.actions.iter_mut().enumerate() {
+                a.hears = hears.get(&(d.sid, i as u32)).copied().unwrap_or_default();
+            }
+        }
+        // After another error, an action may be heard where a line that
+        // failed to check doesn't say so: the tests are checked once the
+        // game checks well.
+        if self.diags.iter().any(|d| !d.is_warning()) {
+            return;
+        }
+        let hears_of = |p: &Program, sid: StructId, i: u32| -> Hears {
+            p.inputs
+                .iter()
+                .find(|d| d.sid == sid)
+                .and_then(|d| d.actions.get(i as usize))
+                .map_or(Hears::Changes, |a| a.hears)
+        };
+        let alone = |h: Hears, name: &str, action: &str| -> String {
+            match h {
+                Hears::Presses => format!(
+                    "the game hears `{name}.{action}` pressed, and no more: test what a press does"
+                ),
+                Hears::Releases => format!(
+                    "the game hears `{name}.{action}` released, and no more: test what letting go does"
+                ),
+                _ => {
+                    format!("the game never listens to `{name}.{action}`: test what the game does")
+                }
+            }
+        };
+        for e in in_tests {
+            let x = self.p.expr(e);
+            let (sid, i, which) = match x.kind {
+                TExprKind::InputSignal(sid, i, which) => (sid, i, which),
+                TExprKind::InputOf(sid, i, _) => (sid, i, 3),
+                _ => continue,
+            };
+            if self.p.structs[sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            let h = hears_of(&self.p, sid, i);
+            if h.covers(which) {
+                continue;
+            }
+            let def = &self.p.structs[sid as usize];
+            let action = &def.fields[i as usize].0;
+            let msg = if which == 3 {
+                format!(
+                    "the game never reads `{}.of(player).{action}`, so no client sends its state",
+                    def.name
+                )
+            } else {
+                let event = ["Pressed", "Released", "StateChanged"][which as usize];
+                format!(
+                    "the game never listens to `{}.{action}.{event}`, so no client sends it",
+                    def.name
+                )
+            };
+            let help = alone(h, &def.name, action);
+            self.diags.push(Diagnostic::new(x.span, msg).help(help));
+        }
+        for (k, span, what, touch) in std::mem::take(&mut self.plays) {
+            let moves = std::mem::take(&mut self.p.input_plays[k as usize]);
+            let (heard, unheard): (Vec<_>, Vec<_>) = moves
+                .into_iter()
+                .partition(|&(sid, i, _)| hears_of(&self.p, sid, i) != Hears::Nothing);
+            if heard.is_empty()
+                && let Some(&(sid, i, _)) = unheard.first()
+            {
+                let def = &self.p.structs[sid as usize];
+                let action = &def.fields[i as usize].0;
+                let msg = if touch {
+                    format!("no action the server hears has a touch button `\"{what}\"`")
+                } else {
+                    format!("no action the server hears is bound to `.{what}`")
+                };
+                self.diags.push(
+                    Diagnostic::new(span, msg).help(format!(
+                        "it moves `{}.{action}`, which the game never listens to, so no client sends it",
+                        def.name
+                    )),
+                );
+            }
+            self.p.input_plays[k as usize] = heard;
         }
     }
 

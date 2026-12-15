@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1649 95 1657 37 1658 38 1661 39 1662 38 1664 40 1665 38 1667 41 1668 38 1669 37 1671 127 1672 128 1673 129 1674 130 1675 131 1676 132 1678 134 1679 135 1681 136 1682 137 1684 139 1685 140 1686 141 1692 134 1693 560 1704 561 1715 562 1726 707 1727 708 1728 709 1729 710 1732 711 1735 714 1738 716 1739 714 1741 725 1742 726 1743 727 1746 726 1748 745 1750 747 1751 748 1755 749 1756 748 1758 750 1759 748 1761 752 1762 753 1763 752 1764 747 1766 758 1767 759 1768 758 1770 763 1771 764 1772 763 1774 767 1775 768 1776 769 1777 770 1778 771 1779 772 1780 773 1781 774 1782 768 1783 767 1785 778 1786 779 1797 780 1805 782 1807 783 1808 784 1809 785 1810 786 1811 787 1812 788 1813 789 1814 782 1818 779 1819 782 1821 794 1823 795 1824 796 1830 798 1831 799 1832 800 1833 801 1836 804 1839 806 1840 807 1846 812 1851 813 1852 814 1865 815 1866 816 1867 817 1868 818 1869 819 1870 820 1871 821 1872 822 1874 823 1875 824 1881 825 1889 813 1890 828 1892 829 1901 830 1902 831 1903 832 1904 833 1905 834 1906 835 1907 836 1909 837 1910 838 1917 828 1918 841 1919 842 1920 843 1921 844 1922 845 1923 846 1925 847 1926 848 1932 849 1940 850 1946 851 1947 852 1948 853 1951 841 1952 856 1953 857 1954 858 1955 859 1956 860 1957 861 1959 862 1960 863 1966 864 1974 865 1980 866 1982 868 1984 869 1997 856 1998 873 2000 874 2006 875 2011 876 2012 877 2013 878 2014 879 2015 880 2016 881 2017 882 2019 883 2020 884 2027 873 2030 812 2036 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 540, "rivet/time.rivet", 704, "screen.rivet", 733, "main.rivet", 887}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1659 95 1667 37 1668 38 1671 39 1672 38 1674 40 1675 38 1677 41 1678 38 1679 37 1681 127 1682 128 1683 129 1684 130 1685 131 1686 132 1688 134 1689 135 1691 136 1692 137 1694 139 1695 140 1696 141 1702 134 1703 560 1714 561 1725 562 1736 707 1737 708 1738 709 1739 710 1742 711 1745 714 1748 716 1749 714 1751 725 1752 726 1753 727 1756 726 1758 745 1760 747 1761 748 1765 749 1766 748 1768 750 1769 748 1771 752 1772 753 1773 752 1774 747 1776 758 1777 759 1778 758 1780 763 1781 764 1782 763 1784 767 1785 768 1786 769 1787 770 1788 771 1789 772 1790 773 1791 774 1792 768 1793 767 1795 778 1796 779 1807 780 1815 782 1817 783 1818 784 1819 785 1820 786 1821 787 1822 788 1823 789 1824 782 1828 779 1829 782 1831 794 1833 795 1834 796 1840 798 1841 799 1842 800 1843 801 1846 804 1849 806 1850 807 1856 812 1861 813 1862 814 1875 815 1876 816 1877 817 1878 818 1879 819 1880 820 1881 821 1882 822 1884 823 1885 824 1891 825 1899 813 1900 828 1902 829 1911 830 1912 831 1913 832 1914 833 1915 834 1916 835 1917 836 1919 837 1920 838 1927 828 1928 841 1929 842 1930 843 1931 844 1932 845 1933 846 1935 847 1936 848 1942 849 1950 850 1956 851 1957 852 1958 853 1961 841 1962 856 1963 857 1964 858 1965 859 1966 860 1967 861 1969 862 1970 863 1976 864 1984 865 1990 866 1992 868 1994 869 2007 856 2008 873 2010 874 2016 875 2021 876 2022 877 2023 878 2024 879 2025 880 2026 881 2027 882 2029 883 2030 884 2037 873 2040 812 2046 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 540, "rivet/time.rivet", 704, "screen.rivet", 733, "main.rivet", 887}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1041,7 +1041,8 @@ local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
 local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
 local remote_synced_summit = rivet_remotes:WaitForChild("synced_summit")
-local remote_input_Moves = rivet_remotes:WaitForChild("input Moves")
+local remote_input_Moves_shove = rivet_remotes:WaitForChild("input Moves.shove")
+local remote_input_Moves_sling = rivet_remotes:WaitForChild("input Moves.sling")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -1317,13 +1318,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -1347,13 +1348,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -1361,7 +1371,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -1387,9 +1397,9 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 end
 
 local input_Moves, input_Moves_actions = rivet_input("Moves", {
-	{ "shove", "Bool", { { KeyCode = Enum.KeyCode.F }, { KeyCode = Enum.KeyCode.ButtonX } }, "Shove" },
-	{ "sling", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Sling" },
-}, remote_input_Moves)
+	{ "shove", "Bool", { { KeyCode = Enum.KeyCode.F }, { KeyCode = Enum.KeyCode.ButtonX } }, "Shove", "presses", remote_input_Moves_shove },
+	{ "sling", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Sling", "presses", remote_input_Moves_sling },
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its

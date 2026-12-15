@@ -287,6 +287,37 @@ track:Play()
 say("Play sets the speed", track.Speed)
 rig:Destroy()
 
+-- What a screen's Instances are before the game sets them
+for _, c in { "Frame", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "ScrollingFrame" } do
+	local g = Instance.new(c)
+	for _, k in { "Visible", "Position", "Size", "AnchorPoint", "BackgroundTransparency", "BackgroundColor3", "BorderSizePixel", "LayoutOrder", "ZIndex", "Rotation" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+for _, c in { "TextLabel", "TextButton", "TextBox" } do
+	local g = Instance.new(c)
+	for _, k in { "Text", "TextColor3", "TextScaled", "TextSize", "TextTransparency", "TextStrokeTransparency", "TextWrapped", "RichText", "TextXAlignment", "TextYAlignment" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+for _, c in { "ImageLabel", "ImageButton" } do
+	local g = Instance.new(c)
+	for _, k in { "Image", "ImageColor3", "ImageTransparency" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+local sg = Instance.new("ScreenGui")
+for _, k in { "Enabled", "ResetOnSpawn", "DisplayOrder", "IgnoreGuiInset" } do
+	say("ScreenGui." .. k, sg[k])
+end
+say("UICorner.CornerRadius", Instance.new("UICorner").CornerRadius)
+say("UIListLayout.Padding", Instance.new("UIListLayout").Padding)
+say("UDim2 shown", UDim2.new(0.5, -230, 0, 12))
+say("UDim shown", UDim.new(0, 8))
+say("UDim2 shown, a 32-bit scale", UDim2.new(0.7, -12, 0.3, 0))
+say("UDim shown, a 32-bit scale", UDim.new(0.1, 4))
+say("UDim scale read", UDim.new(0.7, 0).Scale)
+
 -- Raycast: the nearest part, its face, what's skipped.
 local wallA = Instance.new("Part")
 wallA.Name = "RayWall"
