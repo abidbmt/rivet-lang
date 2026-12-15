@@ -3160,6 +3160,41 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 33, and the owner on 2026-12-15: Script Sync is "too limited and a hassle to setup and connect to". Every way in was weighed (research/sync.md): Studio's MCP server is a door for AI assistants into every place the owner can open, Open Cloud's Instances API changes the saved place, not the open one, scripts only, and a WebSocket needs "Allow HTTP Requests" in each place by two tools' account. A plugin on HTTP needs nothing per place, as Roblox's own MCP plugin and Argon show; of the 16 sync tools, only rojohub knows by itself which server is this place's, by its PlaceId, which needs a published place and `rojohub add --place` for each project; the rest need a press, a typed port or a picker. Rivet's knows from the place file itself, so `build/place.rbxl`, never published, syncs too: `rivet place` and `rivet dev` mark the Rivet folder with the game's name (`RivetGame`), and the plugin syncs a place only with the `rivet dev` of that game, on ports 34890 to 34894. A place holding another game, or none, gets one line and a Sync button. Each build is the model `rivet place` writes, read by Roblox's own `DeserializeInstancesAsync`, so packages' text and models arrive too; scripts keep their instances, so an open script stays open, and a build is one undo step. The build is the truth: a script changed in Studio is put back and named, in Studio and in `rivet dev`. `rivet dev` sends each build before its tests and looks at files ten times a second: a save reached a waiting plugin in 92 to 223 ms across Kits, Hello and Beacons, and on a real server the plugin's code put Beacons' 110 KB build in, all new, in 7 ms (`python3 tests/roblox/sync.py`, 28 checks). Not tried in Studio itself, which threads can't open. Left: a game's own models as files, which Rivet has no form for yet; Studio's changes back to files; Server Authority's settings, which no plugin can set (the plugin says when a place lacks them).
   undo:    medium: sync.rs and sync/plugin.luau; dev.rs `send`; project.rs `mark`, and `studio/` back in `build`
 
+2026-12-15  The part after the first version: what every language ships, steps 15 to 21
+  before:  plan.md ends at step 14; `rivet setup`, `rivet new` and `rivet update` were each built only after the owner asked
+  after:   plan.md steps 15 to 21, from research/product: 33 product items and 16 language features, each ranked on what
+           ten toolchains or eight languages ship, what Roblox code and our own games do by hand, and what DevForum asks for
+  why:     the owner, 2026-12-15: "We need to address these items that are missing from our language the just like we did
+           with the pain points". Ranked as the pains are, measured, never guessed. The owner's three asks come first in their
+           steps whatever their rank. The steps are grouped by the files they touch, so threads run side by side. Our own
+           code, before (examples/quarry/rules.rivet), one of 77 functions that take an enum and match on it:
+
+               pub fn worth(ore: Ore) -> int {
+                   match ore {
+                       Stone => 1
+                       Copper => 3
+                       Iron => 7
+                       Silver => 15
+                       Gold => 32
+                       Crystal => 80
+                   }
+               }
+
+           and one of 19 find loops (examples/fireflies/round.rivet):
+
+               fn row_of(player: Player) -> Row? {
+                   for row in board {
+                       if row.name == player.Name {
+                           return row
+                       }
+                   }
+
+                   nil
+               }
+
+           How each is written instead is step 20's choice, one entry each.
+  undo:    easy: plan.md's section "The part after"
+
 2026-12-15  A case named among a case's values matches that case: `Err(TooPoor)`
   before:  match buy(25) {
                Ok(left) => print("left: {left}")

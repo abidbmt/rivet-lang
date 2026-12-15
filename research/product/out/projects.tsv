@@ -1,0 +1,320 @@
+item	repository	kind	readme
+P1	0hirume_breathers	tool	breathers breathers adds blank lines around control flow, blocks, and multiline statements. Example Before: After: Install With mise: Or download a bi
+P1	Ranoobaba_rblx_dev	tool	rblx dev Professional Roblox development in one command. Stop configuring Rojo, Wally, Selene, StyLua, and GitHub Actions separately. rblx dev sets up
+P1	atdasu_rojo	game	StarterGame A Roblox game template built with Luau, Rojo, Rokit, Wally and Lune. There is no Node.js or compile step: the Luau in this repository is w
+P1	nightcycle_file-to-luau	tool	file to luau converts a file to a Roblox compatible luau script installing Using foreman add this tool. Replace the version with whatever the most rec
+P1	piquu_ryver	tool	Ryver🌊 A Cli that generates luau/ts files from spreadsheets 📥Install With Aftman Add an entry to the [tools] section of aftman.toml : Or use the aftma
+P1	rojo-rbx_rokit	tool	🚀 Rokit Next generation toolchain manager for Roblox projects. Features ⚡ Tools download and install really fast . ♻️ Drop in compatibility with proje
+P1	stackfox-labs_luumen	tool	Luumen Luumen is a unified CLI for Luau development. It provides one command surface for common project workflows while using the existing Luau toolin
+P3	rojo-rbx_rokit	tool	🚀 Rokit Next generation toolchain manager for Roblox projects. Features ⚡ Tools download and install really fast . ♻️ Drop in compatibility with proje
+P5	deviaze_touchpaddy	tool	Touchpaddy Cross platform (wip) libinput touchpad gesture bindings for Linux, especially for KDE Plasma (6)! Features Two finger forward/back in web b
+P5	jerr3n_everblue	tool	Everblue Everblue runs Roblox Studio on Linux. It downloads the macOS build of Studio from Roblox, runs its installer through rosemary, and then launc
+P5	kotdes_clover	library	As project matures, Clover will soon be transferred to a new organisation hosting Clover and relevant works. Windows & Linux support is not fully impl
+P5	lClayk_Rojo-Manager	tool	Rojo Manager A tray app for Windows and macOS that runs the Rojo servers for all your Roblox projects, with an MCP server so AI agents can run them to
+P5	microlift_rosemary	tool	Rosemary Rosemary is a compatibility layer and high level emulator hybrid that runs macOS applications across architectures and operating systems, pai
+P5	qflen_rojohub	tool	RojoHub One local hub for many Rojo projects and many Roblox Studio windows. One binary for macOS, Windows and Linux. Nothing else to install. Every p
+P6	atdasu_rojo	game	StarterGame A Roblox game template built with Luau, Rojo, Rokit, Wally and Lune. There is no Node.js or compile step: the Luau in this repository is w
+P6	frrazer_roblox-game-boilerplate	game	Frazer's Game Boilerplate I made this boilerplate/template because I'm tired of people not using AI correctly to make Roblox games. Ask your agent to 
+P6	roblox-aurora_rbx-log	library	Not associated with BLAMMO ; ) Structured logging library for Roblox, akin to (and inspired by) serilog. It uses the Message Templates spec for handli
+P7	0a-r4_fake-powershell	library	Fake PowerShell for roblox A Roblox program made just for fun Run PowerShell commands right from Roblox Studio's Script Editor. It's literally made ju
+P7	1axen_blink	tool	An IDL compiler written in Luau for ROBLOX buffer networking Performance Blink aims to generate the most performant and bandwidth efficient code for y
+P7	Anime-Vanguards_roblox-ui-renderer	tool	r interface — Offline Renderer for Roblox UI r interface runs Roblox UI code in an emulated engine outside Roblox, lays it out to match Roblox Studio,
+P7	AntonyPerez0_anomaly-grove	game	Anomaly Grove: Grow & Steal Tycoon A live multiplayer Roblox game: grow glowing cores on your plot, steal them from rival bases, and survive monster f
+P7	AsynchronousAI_scriptbench	tool	Scriptbench Open source benchmarking plugin for Roblox, built using roblox ts & React. Licensed under MIT License (with additional terms written). Bui
+P7	Axp3cter_Lync	library	Lync Typed buffer networking for Roblox: packets, queries, and replicated sets. Declare your schema once, in a module both sides require. Lync packs e
+P7	Coffilhg_ClassNameTypePairs	library	ClassNameTypePairs Useful for adding Types to Functions & Type Functions, inspired by Vide! ( exact inspiration source ) The module version shall alwa
+P7	DialogueMaker_plugin	tool	Dialogue Maker About Run the show with the Dialogue Maker: an open source plugin for creating RPG like dialogue boxes for NPCs in your Roblox game! It
+P7	EgoMoose_photobooth-plugin	tool	[links/roblox]: https://create.roblox.com/store/asset/82716202460157 [links/itch]: https://egomoose.itch.io/rbx photobooth plugin [links/discord]: htt
+P7	InvisibleWater_GameFlattener	tool	GameFlattener Utility for initializing 2D projects on Roblox. Where to obtain This plugin is available on the Roblox Creator Store. How to use There a
+P7	Jianbe-03_SilkDiff	tool	🧵 SilkDiff Sync your Roblox game with local files using diffs. SilkDiff lets you export your entire Roblox game to your local machine, then push and p
+P7	KashTheKing_library	library	KashTheKing's Library Reusable Roblox building blocks, plugins, packages, and guides. Grab what you need! Documentation, guides and API reference: htt
+P7	KinderBarrel_AutocompletePlus	tool	AutoComplete+ Luau Roblox studio plugin designed to vastly improve the speed of scripting by allowing instant imports of services, modules &amp; insta
+P7	MaximumADHD_Roblox-Luau-GB	game	Roblox Luau GB This is a fork of LuaGB (by zeta0134) ported to work in Roblox's new EditableImage feature! Currently it contains a Roblox plugin front
+P7	Michael-48_Iris	library	Iris Iris is an Immediate mode GUI Library for Roblox, Based on Dear ImGui. It solves the same problems as Dear ImGui: providing a simple and bloat fr
+P7	Name-hw_MeshCreator	tool	MeshCreator This repository contains the source code of MeshCreator Plugin. Plugin link: https://create.roblox.com/marketplace/asset/15946275922/MeshC
+P7	Open-Source-Transport_roblox-path-plugin	tool	roblox path plugin The open source feature rich Roblox Studio plugin for a variety of path creating needs, such as railways, roads, fences and more! C
+P7	PRMS-magnet_jest-portable	tool	Jest Portable Jest Roblox for Lute Started: 2026 07 27 Last major update: 2026 10 15 Last updated: 2026 10 25 Runs Jest Roblox 3.20.0 on Lute, outside
+P7	Proscled_rogit	tool	RoGit Branches for your Roblox places: maps, models, UI, meshes and terrain. Make a branch, build in it, see what changed, and merge it back into your
+P7	Pyseph_PacketProfiler	tool	PacketProfiler Extensible replication profiler for Roblox &nbsp; Introduction Packet Profiler shows the volume and contents of replication traffic fra
+P7	Qquaded_Kinemium-Engine	tool	&nbsp; &nbsp; &nbsp; Kinemium is being rebuilt in Odin with a new runtime, renderer, editor, and scripting architecture. Follow development on the for
+P7	Quenty_NevermoreEngine	framework	Nevermore ModuleScript loader with reusable and easy unified server client modules for faster game development on Roblox. View docs → &nbsp; Why Never
+P7	Ransomwave_azul	tool	Azul Azul is a two way synchronization tool between Roblox Studio and your local filesystem with full Luau LSP support, which allows code completion &
+P7	Rudy-Dev_StudioComponents	library	Help and documentation can be found at: https://sircfenner.github.io/StudioComponents/
+P7	Rupiahkuat_FPS-Doctor	tool	🩺 FPS Doctor Smart Collision & Performance Auditor for Roblox Studio. FPS Doctor is a lightweight, single file open source plugin that scans your Robl
+P7	Scythe-Technology_luau-roblox	tool	luau roblox A luau library to manipulate Roblox instances from place/model files. Usage Setup the library, ideally with .luaurc . Virtual DataModel Us
+P7	SirMallard_Iris	library	Iris Iris is an Immediate mode GUI Library for Roblox, Based on Dear ImGui. It solves the same problems as Dear ImGui: providing a simple and bloat fr
+P7	Skekdog_Commander	tool	Commander A Roblox Studio plugin, providing a simple multi line command bar, with support for undo, saving presets and syntax highlighting. Available 
+P7	TeamHydrogen_Visuality	tool	Visuality by Team Hydrogen Visuality allows for rapid visibility changing on Models, Parts, UI and more for a streamlined development experience when 
+P7	TenebrisNoctua_PluginEssentials	library	PluginEssentials (For Fusion 0.3) A migrated version of PluginEssentials (by @mvyasu) to Fusion 0.3. The usage is similar to the previous version, exc
+P7	TheExeDEV_crater	tool	crater If you can support author: Place A project manager for Luau and Roblox, written in C on .NET 10. One crater.json describes the whole project: t
+P7	TheExeDEV_lunaut	tool	lunaut If you can support author: Place A language server for Luau and Roblox, written in C++ on top of the official Luau analysis library. lunaut is 
+P7	VirtualButFake_fusion-components	library	FusionComponents 31 beautiful modern components for Fusion 0.2. Features Built with Tailwind colors and ThemeFramework, providing a consistent look an
+P7	Wharkk_RoGit	tool	⚠️ Deprecation notice: This plugin will be deprecated and archived in favor of RoGit CLI , which is currently in development. See Known Limitations fo
+P7	XoifaiI_rbx-bench	tool	rbx bench rbx bench is a benchmark plugin for Roblox Studio. It times functions against each other, shows how their timings are spread, and breaks a c
+P7	alicesaidhi_conch	library	Conch Conch is a modern console primarily intended for Roblox. It provides a simple, easy to use CLI to allow developers to quickly provide their own 
+P7	alloy-luau_alloy	tool	Alloy A strict superset of Luau that compiles to plain Luau, line for line. Every Luau file is already an Alloy file. Alloy adds structs, enums, trait
+P7	alyssagithub_claudio	tool	Claudio Claude in Roblox Studio. A chat panel that can see and edit the place you have open. It runs on the Claude Code login you already have so ther
+P7	argon-rbx_argon-roblox	tool	Full featured tool for Roblox development Argon Roblox Argon Roblox Studio plugin allows two way sync of code and other instances with their propertie
+P7	athar-adv_Jexplorer	tool	[ ] Jexplorer A fully open sourced, stylizable Explorer plugin for Roblox Studio Devforum Post NOTICE: The documentation is currently {2 releases} beh
+P7	bjlarouche_storyblox	tool	storyblox This package is a work in progress. UI component explorer for roblox ts developers Overview Storyblox is a plugin for previewing UI while yo
+P7	christopher-buss_forge-vfx	tool	Emit Module The is the official repository for the emit module provided by the VFX Forge Roblox plugin. License The emit module is licensed under a cu
+P7	christopher-buss_jest-roblox-cli	tool	jest roblox cli @isentinel/jest roblox is a package used to run roblox ts and Luau tests inside Roblox and get the results in your terminal. Features 
+P7	conception-world_Yeet	tool	Yeet Bidirectional sync between Roblox Studio and IDEs (VS Code / Antigravity), with a three pane conflict resolver and reverse bootstrap from an exis
+P7	devmarissa_rbxsync	tool	RbxSync Bidirectional sync between Roblox Studio and filesystem. Full property preservation, git integration, and native MCP support for AI assisted d
+P7	dvitash_verde	tool	Verde A Roblox Studio + Properties Emulator VS Code extension. Verde allows to view your entire datamodel from within VS Code, with operations like co
+P7	fabideveloper_Loren-Framework	framework	Docs · Getting started · Upgrading from 1.5.1 · npm Loren Loren is a framework for Roblox games written in Luau. Server code goes in Services. Client 
+P7	femphilic_requestly	library	requestly An open source library for making type safe requests in Luau. Installation pesde (Roblox and lune): 1. Run the install command Wally (Roblox
+P7	flipbook-labs_flipbook	tool	Flipbook Flipbook is a storybook plugin for Roblox Studio. It renders each piece of your UI on its own, in a sandbox, so you can work through edge cas
+P7	gaymeowing_luauberries	library	luauberries A collection of libraries for luau, lune, and roblox [!NOTE] Newsolver versions of libraries with better types can be found under the news
+P7	instar-luau_instar	tool	Instar Type checking, formatting, linting, and a language server for Luau , with Roblox support. Why Instar? One Luau toolchain. Less setup. Check, li
+P7	jackTabsCode_ultimate-list	library	UltimateList A library to declaratively create virtualized lists in Roblox React. Read the documentation here . Example usage Installation UltimateLis
+P7	jerr3n_verde	tool	
+P7	jsdotlua_jest-lua	tool	Jest Lua Delightful Lua Testing. Jest Lua can currently only run inside of Roblox. Help is wanted to get it running in other Lua environments, such as
+P7	kaan650_vide-foundation	library	VideFoundation Roblox's Foundation design system for Vide, ported from React Foundation 1.129. Install For roblox ts, npm install @rbxts/vide foundati
+P7	larvae-luau_larvae	tool	larvae Format, lint, and ship Luau. One parallel Rust binary. Requires that cannot break, style that cannot drift, and worms that teach it languages b
+P7	luumenlabs_code	tool	Download · Nightly builds · Contributing · Website Luu Code hands your coding agent the keys to your open place. It reads the DataModel, edits scripts
+P7	mastedore_spray	library	Spray! The Roblox 2D ParticleEmitter library. Documentation and API reference: mastedore.github.io/spray Showcase: https://www.youtube.com/watch?v Fz7
+P7	mattydou_heatmap-optimizer-plugin	tool	Visual Map Profiler Studio plugin for spotting heavy regions in large maps. Scans Workspace into 3D cubes, counts instance stats per cell, and draws a
+P7	ok-nick_LayoutUtil	library	LayoutUtil LayoutUtil is a Luau library for dynamically sized ScrollingFrames with dynamically sized elements, without stretching. Comparison Resizing
+P7	okxv_harpoon	library	Harpoon Harpoon allows you to quickly navigate between instances in the Explorer with the keyboard. With an instance selected, use the "set mark" keyb
+P7	osgl-rbx_osgl	library	A powerful, lightweight graphics library for Roblox. Draw videos, textures, fonts, and more, all at blazingly fast speeds. ✨ Features Beginner Friendl
+P7	pyseph_DataScope	library	DataScope Install from Creator Store A Modern DataStore Editor for Roblox Studio Features Core Features Visual DataStore Management Browse and edit Da
+P7	qflen_rojohub	tool	RojoHub One local hub for many Rojo projects and many Roblox Studio windows. One binary for macOS, Windows and Linux. Nothing else to install. Every p
+P7	revvy02_retarget-r15-to-r6	tool	R15 → R6 animation retargeter Convert Roblox R15 animations to R6. Available on Wally and on pesde through its Wally support, or copy the src from pac
+P7	revvy02_rodeo	tool	rodeo rodeo is a CLI for Roblox Studio, with access to the full Studio runtime plus a standard library for the host machine. Run code in any Studio mo
+P7	stravant_DevComment	tool	DevComment Add, edit, and remove comments on 3d space objects in a Roblox place in Edit, testing, or even in a live game, and have them reflected back
+P7	synttx_oss	library	synttx/oss 🌌 Welcome to the synttx/oss monorepo! This is my storefront for high performance, data oriented, and garbage collector friendly open source
+P7	synttx_scythe	library	synttx/oss 🌌 Welcome to the synttx/oss monorepo! This is my storefront for high performance, data oriented, and garbage collector friendly open source
+P7	team-fireworks_rocket	tool	Rocket Rocket is a Roblox Studio plugin to supercharge your workflows with powerful productivity commands, all packaged with an extendable command lau
+P7	unityjaeger_Bolt	library	Bolt Bolt is a custom collision library for collision broad + narrow phase. Featuring: Dynamic/Static AABB Trees Static AABB Trees using binned SAH GJ
+P7	unrooot_StudioMacros	tool	StudioMacros wip ui keyboard shortcuts plugin https://github.com/user attachments/assets/b850abe1 c4c5 4035 aed8 b6a23bbfbbf4 how to install either do
+P7	v-champion_nexus-sync	tool	Roblox Nexus Sync Displays Roblox Studio output to an output channel in Visual Studio Code, with added Rojo/Argon sourcemap support for click to open 
+P7	wthrblx_boba	library	Boba is a general purpose runtime typechecking library for Luau. Zero gt.build or :: any with proper Luau type safety Deduplicate code by building Lua
+P8	Velover_tutorial-ui-highlight-rbx-package	library	@rbxts/tutorial ui highlight A React based tutorial UI highlighting system for Roblox TypeScript projects. Create interactive tutorials with customiza
+P8	kalo-gg_courses	library	Kalo courses The written half of every course on kalo.gg: one guided course per Luau library or tool. These pages hold the teaching prose — the explan
+P8	osyrisrblx_rbxts-camera-shaker	library	rbxts camera shaker roblox ts package for Crazyman32's Roblox port of "EZ Camera Shake" Crash Course Presets CameraShaker.Presets.Bump \ A high magnit
+P9	6ixfalls_rbxts-mad-replica	library	Replica Typings roblox ts typings for Replica made by MadStudio. Scrapped together hackily, but it works. Waiting for API docs to release to improve d
+P9	Asmeili_ConstrainedMarkersTypings	library	ConstrainedMarkersTypings Contains typings for Anaminus's ConstrainedMarkers Module. See https://devforum.roblox.com/t/constrainedmarkers module/67640
+P9	CanineData62816_PlayerModule	library	PlayerModule Types This package provides TypeScript type definitions for the Roblox built in PlayerModule. It is designed to be used with roblox ts.
+P9	HylianBasement_rbx-bitbuffer	library	BitBuffer Typings for rstk's BitBuffer module. Installation Usage
+P9	HylianBasement_rbxts-squash	library	Squash Typings for squash, a Roblox Ser/Des library. The examples have been simplified to only show what's necessary. If you are seeking for a more de
+P9	KashTheKing_library	library	KashTheKing's Library Reusable Roblox building blocks, plugins, packages, and guides. Grab what you need! Documentation, guides and API reference: htt
+P9	Mixu78_FastCastTypings	library	FastCast typings
+P9	Mixu78_RaycastHitboxTypings	library	RaycastHitbox typings
+P9	Mixu78_replicaservice-typings	library	ReplicaService Typings roblox ts typings for ReplicaService made by MadStudio. Table of Contents TypeScript Example Recommendations Limitations Freque
+P9	OphidieDev_ShapecastHitbox	library	[!NOTE] This repo was created for the utilization of this package with roblox ts, the only difference is the typescript typings. ShapecastHitbox A sha
+P9	R-unic_repr	library	Roblox Repr (with TS typings) Original package by Ozzypig. https://github.com/Ozzypig/repr
+P9	ReturnedTrue_BoatTween-ts	library	BoatTween ts Roblox ts typings for BoatTween, a module made by boatbomber Installation Usage Exported types
+P9	Scyfren_rbxts-zone-plus	library	@rbxts/zone plus Typings for ForeverHD's ZonePlus v3 module Installation npm i @rbxts/zone plus Example Usage
+P9	Velover_api-dump-fetcher-package-rbxts	library	Api dump fetcher Fully types MaximumADHD Api Dump (mostly for plugins) NPM Start Saves api dump in the plugin and auto updates it. Example usage: Extr
+P9	VernandoGames_MockDataStoreService	tool	Typings for Buildthomas's MockDataStoreService
+P9	Xuleos_DataStructures	library	Typings for HowManySmall's library of luau datastructure implementations https://github.com/howmanysmall/DataStructures docs: https://howmanysmall.git
+P9	cheetiedotpy_number-spinner-typings	library	NumberSpinner Number display that spins to update smoothly. See the post on Devforum for more info.
+P9	christopher-buss_gizmo	library	About gizmo is a visual debug library designed for the Roblox game engine. Usage API Reference Types The following types are supported: point: Positio
+P9	cool-organization_rbx-generic-screen-gui-provider	library	rbx generic screen gui provider Type definitions for Quenty's GenericScreenGuiProvider module.
+P9	denispionicul_TypeCheckedBezierPath	library	(This is the Roblox TS version of this module, any issues or bugs that aren't to do with the type definitions should go to the original repository, no
+P9	draktovus_btrees5	library	This repository is a fork of tech0tron's repository with updated TS typings. Blackboard Query node and creator function types have been updated and sh
+P9	headjoe3_rbxts-replica	library	rbxts replica Roblox TS Typings for Replica installation npm install save @rbxts/replica
+P9	hpenney2_strokescale	library	StrokeScale Type definitions for StrokeScale, a UIStroke scaling module. See the DevForum post for the original module for more information.
+P9	jsox8_forgevfx-types	library	@rbxts/forge vfx Typescript typings for zilibobi's forge vfx emit module
+P9	littensy_rbxts-jest	tool	@rbxts/jest TypeScript type definitions for Jest Lua. npm package → TypeScript type definitions for Jest Lua and roblox ts, sourced from the official 
+P9	littensy_rbxts-react	library	@rbxts/react TypeScript type definitions for React Lua. npm package → TypeScript type definitions for React Lua and roblox ts, sourced from the offici
+P9	mastedore_spray	library	Spray! The Roblox 2D ParticleEmitter library. Documentation and API reference: mastedore.github.io/spray Showcase: https://www.youtube.com/watch?v Fz7
+P9	memothelemo_rbxts-binder	library	@rbxts/binder Typings for Quenty's Binder (a Nevermore module) Installation NPM : npm i @rbxts/binder Yarn : yarn add @rbxts/binder Usage Differences 
+P9	osyrisrblx_t	library	t A Runtime Type Checker for Roblox &nbsp; t is a module which allows you to create type definitions to check values against. Download You can downloa
+P9	roblox-ts_types	library	@rbxts/types TypeScript typings for the Roblox platform. Partially handwritten and partially automatically generated. Installation To install @rbxts/t
+P9	seal-runtime_seal	tool	seal , make shell scripts readable the cutest scripting runtime Usage Programming API Reference seal is a cross platform scripting tool that emphasize
+P9	tacheometry_rbxts-bitbuffer	library	BitBuffer TS typings for Dekkonot's BitBuffer implementation. BitBuffer repository BitBuffer documentation This package's repository Installation Run 
+P9	tacheometry_rbxts-gameanalytics	library	📈 GameAnalytics SDK 📊 TS typings for the GameAnalytics Roblox SDK. GaneAnalytics SDK repository GameAnalytics SDK documentation This package's reposit
+P9	tacheometry_rbxts-llama	library	📚 Llama 🦙 Lua Library for Immutable Data TS typings for freddylist's "Llama" library. Some useful links: Llama's repository Llama's documentation This
+P9	tacheometry_rbxts-neturl	library	🌐 NetUrl 🌐 roblox ts typings for the NetUrl library, a URL and Query string parser, builder, and normalizer for Lua. Some useful links: NetUrl's repos
+P9	tacheometry_rbxts-sheetvalues	library	SheetValues TS typings for boatbomber's SheetValues. SheetValues repository SheetValues documentation This package's repository Installation Run npm i
+P9	teakzc_axis-types	library	@rbxts/axis roblox ts typings for axis Deviations Map InputConstructor Input Constructor function Examples
+P9	thekingofspace_Pigeon	library	Pigeon Networking for Roblox that stays small as your game grows. Documentation &nbsp;·&nbsp; Getting Started &nbsp;·&nbsp; API Reference Most games m
+P9	zenolth_Screen3D	library	@rbxts/screen3d Typings for Roblox module Screen3D.
+P10	Anti-Raid_luau-docgen	tool	luau docgen luau docgen generates embeddable markdown documentation for Luau code that can be custom tailed to different markdown providers (such as m
+P10	SohamBorate_Rjac-2	library	Website built using Moonwave Rjac 2 Rotating Joints According to Camera What is Rjac? Rjac (pronounced as "r jack") is an object oriented module used 
+P10	chocolate-bar2410_tsukuyomi	tool	tsukuyomi Tsukuyomi is a CLI tool that converts luau doc comments into mkdocs/zensical markdown files. The goal of this tool is to improve usability f
+P10	csqrl_sift	library	[freddylist/llama]: https://github.com/freddylist/llama [osyrisrblx/t]: https://github.com/osyrisrblx/t [upliftgames/moonwave]: https://github.com/upl
+P10	qwreey_moonwave-luau	tool	moonwave luau Pure luau implementation for moonwave Uses Note: You need to clone submodule too, try git clone recursive https://github.com/qwreey/moon
+P12	Chrrxs_robloxstudio-mcp	tool	Roblox Studio MCP Connect your coding agent directly to Roblox Studio. It can edit places, run Luau in live server and client contexts, start and stop
+P12	Rupiahkuat_RobloxScripter-Extension-Version	tool	🚀 RobloxScripter v4.1 (Extension Version) Turn any free web AI chat (DeepSeek, Gemini, ChatGPT, Claude) into an autonomous Roblox Studio agent—with Vi
+P12	aliboIly_Tripwire	tool	Tripwire made by alibolly An MCP server that gives an AI coding agent real control of Roblox Studio and Roblox Open Cloud, with a test and security la
+P12	alyssagithub_claudio	tool	Claudio Claude in Roblox Studio. A chat panel that can see and edit the place you have open. It runs on the Claude Code login you already have so ther
+P12	devmarissa_rbxsync	tool	RbxSync Bidirectional sync between Roblox Studio and filesystem. Full property preservation, git integration, and native MCP support for AI assisted d
+P12	frrazer_roblox-game-boilerplate	game	Frazer's Game Boilerplate I made this boilerplate/template because I'm tired of people not using AI correctly to make Roblox games. Ask your agent to 
+P12	imezx_luau-bench	tool	Luau Bench An evaluation harness for benchmarking LLM generated Luau code. Highly inspired from EleutherAI/lm evaluation harness . Installation Runtim
+P12	lClayk_Rojo-Manager	tool	Rojo Manager A tray app for Windows and macOS that runs the Rojo servers for all your Roblox projects, with an MCP server so AI agents can run them to
+P12	lewisakura_puppetblox	tool	Puppetblox A JavaScript library inspired by Puppeteer that provides a high level API for controlling Roblox Studio over the Studio MCP server. [!CAUTI
+P12	luumenlabs_code	tool	Download · Nightly builds · Contributing · Website Luu Code hands your coding agent the keys to your open place. It reads the DataModel, edits scripts
+P12	shrjrd_goap-solver	library	GOAP Solver A lightweight, pure functional GOAP solver in TypeScript for creating complex AI agent behavior in games and simulations. Features ✨ Pure 
+P12	thekingofspace_LehuaLang	tool	Lehua I am not the best writer so I will say Claude was used to write the docs and this readme. I feel it is important to state any AI use. Code howev
+P12	zacharie410_NeuralQAgent	library	NeuralQ Agent: Quantum Inspired Metaheuristic Neural Network Agents for Lua NeuralQ Agent is a Lua library designed to facilitate the integration of a
+P13	0hirume_luau-lsp-roblox	tool	luau lsp roblox luau lsp roblox publishes an editor neutral luau lsp command. The public executable is a Rust session wrapper; a compatible upstream l
+P13	KinderBarrel_AutocompletePlus	tool	AutoComplete+ Luau Roblox studio plugin designed to vastly improve the speed of scripting by allowing instant imports of services, modules &amp; insta
+P13	MarcL01_RewindCSS	library	RewindCSS TailwindCSS classes for Roblox react & Roblox ts. Getting Started Install using: or Install Tailwind configs in your project root for autoco
+P13	Ransomwave_azul	tool	Azul Azul is a two way synchronization tool between Roblox Studio and your local filesystem with full Luau LSP support, which allows code completion &
+P13	TheExeDEV_lunaut	tool	lunaut If you can support author: Place A language server for Luau and Roblox, written in C++ on top of the official Luau analysis library. lunaut is 
+P13	instar-luau_instar	tool	Instar Type checking, formatting, linting, and a language server for Luau , with Roblox support. Why Instar? One Luau toolchain. Less setup. Check, li
+P13	lopi-py_luau-lsp.nvim	tool	luau lsp.nvim A luau lsp extension to improve your experience in Neovim. https://github.com/lopi py/luau lsp.nvim/assets/70210066/4fa6d3b1 44fe 414f 9
+P13	yayashn_RowindCSS	library	RowindCSS TailwindCSS classes for Roact & Roblox ts. Getting Started Install using: or Install Tailwind configs in your project root for autocomplete 
+P14	0hirume_tree-sitter-luau	tool	tree sitter luau Tree sitter grammar for Luau. MIT
+P14	4teapo_zed-luau	tool	zed luau A Zed extension that adds support for the Luau scripting language. Installation To install zed luau, you can use the extension menu in Zed, o
+P14	RealEthanPlayzDev_LuaTextBox	library	LuaTextBox LuaTextBox is a module providing a text input field with Lua syntax highlighting and autocompletion VERY WIP DO NOT USE IN PRODUCTION The c
+P14	Skekdog_Commander	tool	Commander A Roblox Studio plugin, providing a simple multi line command bar, with support for undo, saving presets and syntax highlighting. Available 
+P14	boatbomber_Highlighter	library	Highlighter Highlighter renders syntax highlighted Luau code in Roblox using RichText and a pure Luau lexer. Installation Wally Roblox model You can d
+P14	dvitash_verde	tool	Verde A Roblox Studio + Properties Emulator VS Code extension. Verde allows to view your entire datamodel from within VS Code, with operations like co
+P14	iWECHAMPIONSi_rbx_rojo_obj.nvim	tool	rbx rojo obj A keyboard first Neovim browser for creating Roblox objects and scripts in Rojo projects, editing supported existing objects, and managin
+P14	lopi-py_luau-lsp.nvim	tool	luau lsp.nvim A luau lsp extension to improve your experience in Neovim. https://github.com/lopi py/luau lsp.nvim/assets/70210066/4fa6d3b1 44fe 414f 9
+P14	teckhoff_rojo-runner	tool	Rojo Runner Rojo project support and automatic run configuration management for Roblox projects in JetBrains IDEs. Available in the Jetbrains Marketpl
+P14	this-fifo_DataStoria	tool	Browse, edit, and debug Roblox Data Stores from VS Code. DataStoria is a VS Code extension that connects to the Roblox Open Cloud API v2 to give you a
+P15	alicesaidhi_jabby	tool	jabby jabby is a debugger for jecs based off gorp It's still in the early stages of development and is very experimental. Visit the documentation! jab
+P16	v-champion_nexus-sync	tool	Roblox Nexus Sync Displays Roblox Studio output to an output channel in Visual Studio Code, with added Rojo/Argon sourcemap support for click to open 
+P17	AdamMillsy_Inputter	library	Inputter Inputter is a fully typed, cross platform ROBLOX input manager for clean and efficient input handling across PC, mobile, and console devices.
+P17	Chrrxs_robloxstudio-mcp	tool	Roblox Studio MCP Connect your coding agent directly to Roblox Studio. It can edit places, run Luau in live server and client contexts, start and stop
+P17	KYRORBLX_Konsole	library	Little Roblox typed command console for in game admin commands, debug commands, and typed utilities. Install · How It Works · Using It · Commands · AP
+P17	Skekdog_Commander	tool	Commander A Roblox Studio plugin, providing a simple multi line command bar, with support for undo, saving presets and syntax highlighting. Available 
+P17	alicesaidhi_conch	library	Conch Conch is a modern console primarily intended for Roblox. It provides a simple, easy to use CLI to allow developers to quickly provide their own 
+P17	revvy02_rodeo	tool	rodeo rodeo is a CLI for Roblox Studio, with access to the full Studio runtime plus a standard library for the host machine. Run code in any Studio mo
+P17	sasial-dev_Cmdr	library	View Docs Cmdr is a fully extensible and type safe command console for Roblox developers. Great for admin commands, but does much more. Make commands 
+P18	AsynchronousAI_scriptbench	tool	Scriptbench Open source benchmarking plugin for Roblox, built using roblox ts & React. Licensed under MIT License (with additional terms written). Bui
+P18	XoifaiI_rbx-bench	tool	rbx bench rbx bench is a benchmark plugin for Roblox Studio. It times functions against each other, shows how their timings are spread, and breaks a c
+P18	athar-adv_SimplerZone	library	SimplerZone Documentation A simple and fast spatial zone module for Roblox Benchmarks: (WIP)
+P18	imezx_luau-bench	tool	Luau Bench An evaluation harness for benchmarking LLM generated Luau code. Highly inspired from EleutherAI/lm evaluation harness . Installation Runtim
+P18	qvyra_geode	library	Portfolio page · Benchmarks · Docs · Loupe, the Studio plugin A data framework for Roblox. Geode puts DataStoreService, MemoryStoreService and Messagi
+P19	Barocena_ROpen	tool	ROpen ROpen is a cli tool to launch Roblox Studio for a specific place in the game Installation GitHub Releases There are pre built versions of ropen 
+P19	Chrrxs_robloxstudio-mcp	tool	Roblox Studio MCP Connect your coding agent directly to Roblox Studio. It can edit places, run Luau in live server and client contexts, start and stop
+P19	JustChooseAndrew_tracy-luau	tool	Tracy Luau is a profiler for Roblox, built on Tracy. Instrument your code with zones, and every Studio playtest streams to Tracy's viewer: the server 
+P19	jerr3n_everblue	tool	Everblue Everblue runs Roblox Studio on Linux. It downloads the macOS build of Studio from Roblox, runs its installer through rosemary, and then launc
+P19	spomge_Switchy	tool	Switchy Switchy is the fastest way to work in Roblox Studio and Any Code Editor . Switchy emulates native Roblox Studio functionality of Play/Stop key
+P20	cmumme_matter-bootstrap	framework	under rework, see v2 rework branch! @rbxts/matter bootstrap A simple class that handles everything needed to bootstrap a Matter world including hot re
+P20	sayhisam1_Rewire	tool	Rewire is a Roblox library that makes adding HotReload functionality easy. What's Hot Reloading? Hot Reloading means changing the behavior of your gam
+P21	Asmeili_rbxts-roact-flipper	library	roact flipper TS A typescript port of roact flipper : Hooks and utility functions to join Roact and Flipper. &nbsp; Installation You can install it vi
+P21	Buckmad_FDH-TS	library	Typescript Port of FDH API Will be actively maintained as much as FDH API, the original and Luau.
+P21	CavefulGames_dalbit	tool	Dalbit Dalbit(달빛) is a Luau to Lua transpiler, designed specifically for Lua 5.3 . Installation Using pesde To manage/install with pesde manifest: To 
+P21	DanzLua_ControllerCursorTS	library	ControllerCursorTS A port of MrAsync's Controller Cursor module. Installation: Example Usage Original Documentation in Lua found at: https://devforum.
+P21	Firere_SpriteClip	library	SpriteClip A Roblox module for easy sprite animation. Originally by nooneisback — transpiled into TypeScript for roblox ts compatibility.
+P21	Firere_motion	library	@rbxts/react motion A port of @rbxts/motion to React. Introduction The motion object Transitions The initial prop Variants Copy & paste example using 
+P21	HylianBasement_rbx-roact-hooks	library	Roact Hooks TS THIS REPOSITORY HAS BEEN DEPRECATED IN FAVOR OF REACT LUA A typescript port of the Roact Hooks module. An implementation of React hooks
+P21	ImAvafe_tilly	library	Tilly Tailwind for Roblox Tilly is a port of Tailwind's functionality and syntax to Roblox stylesheets. Minimize your markup without learning another 
+P21	Rimuy_roselect	library	roselect Composable data selectors, ported from JS's reselect . Usability Selectors can compute derived data, allowing state managers to store the min
+P21	StephenSHorton_biome-plugin-roblox-ts	tool	@rbxts/biome plugin roblox ts A port of eslint plugin roblox ts to Biome for roblox ts projects. Rules are written in GritQL and loaded as Biome linte
+P21	TenebrisNoctua_FusionFoundation	library	Fusion Foundation This is a repository which contains a port of the Foundation UI library made with React Luau to Fusion 0.3. The source folder (Found
+P21	christopher-buss_rbxts-jest-extended	tool	@rbxts/jest extended Additional Jest matchers for roblox ts. Port of jest extended. Installation Setup Or add individual matchers: Type declarations a
+P21	codyduong_rbxts-polybool	library	rbxts polybool [!NOTE] This is a port of the https://github.com/velipso/polybool specifically for the roblox ts environment This means it is available
+P21	howmanysmall_react-hooks	library	ReactHooks A collection of at least 32 hooks for use with Roblox's port of React.
+P21	howmanysmall_rodux-hooks	library	rodux hooks Port of littensy's roact rodux hooked for kampf's RoactHooks library.
+P21	howmanysmall_use-next-context	library	React Next Context ☘️ Ported from abouolia/use next context. Go give it a star! Next Context is a performance optimized subscriber with same React Con
+P21	howmanysmall_use-sync-external-store	library	useSyncExternalStore Port of the useSyncExternalStore hook for React.
+P21	isophes_czr	tool	CZR Git helper, inspired by cz git. Pronounced "Caesar". Written in Rust for speed. Goals Be a good enough port of cz git to replace my own committing
+P21	kaan650_vide-foundation	library	VideFoundation Roblox's Foundation design system for Vide, ported from React Foundation 1.129. Install For roblox ts, npm install @rbxts/vide foundati
+P21	lisachandra_rbxts-xstate	library	@rbxts/xstate This project provides a port of the XState library using roblox ts. Packages @xstate/core : Fully ported and tested. Provides the core X
+P21	maneetoo_luau-signals	library	luau signals Luau Port of alien signals 👾 the lightest signal library About luau signals is a faithful Luau port of alien signals , a push pull reacti
+P21	murmanox_ts-remote	library	ts remote Babby's first package. A very simple TS wrapper for Remote Events and Remote Functions. Basically a 1 to 1 port from lua to Typescript. Hope
+P21	osyrisrblx_rbxts-camera-shaker	library	rbxts camera shaker roblox ts package for Crazyman32's Roblox port of "EZ Camera Shake" Crash Course Presets CameraShaker.Presets.Bump \ A high magnit
+P21	quamatic_aether	library	Aether Aether is a port of floating ui for Roblox. It is a library used for positioning "floating" elements and creating fluid interactivity with them
+P21	roblox-ts_rbx-roact-rodux	library	@rbxts/roact rodux A typescript port of Roact Rodux , the Rodux extension for Roact. &nbsp; Installation You can install it via npm i @rbxts/roact rod
+P21	rwilliaise_goap	library	@rbxts/goap A direct port of crashkonijn/GOAP to Roblox. Should work functionally the same: albeit a few differences. Eventually, this will support pa
+P21	typeinferences_lua-to-luau	tool	Lua to Luau Usage Install the latest release Open PowerShell and set your directory Now, run the command! ^^^ The things in lower snake case are place
+P21	wad4444_topbarplus-types	library	@roblox ts/topbar plus This ia a Typescript port of ForeverHD's Topbar+ module.
+P21	yayashn_zustand	library	Port of Zustand for roblox ts. Only tested for usage with @rbxts/react ts, vanilla stores have not tested and may or may not work. Slightly edited Zus
+P22	6ixfalls_rbxts-mad-replica	library	Replica Typings roblox ts typings for Replica made by MadStudio. Scrapped together hackily, but it works. Waiting for API docs to release to improve d
+P22	Asmeili_ConstrainedMarkersTypings	library	ConstrainedMarkersTypings Contains typings for Anaminus's ConstrainedMarkers Module. See https://devforum.roblox.com/t/constrainedmarkers module/67640
+P22	CanineData62816_PlayerModule	library	PlayerModule Types This package provides TypeScript type definitions for the Roblox built in PlayerModule. It is designed to be used with roblox ts.
+P22	HylianBasement_rbx-bitbuffer	library	BitBuffer Typings for rstk's BitBuffer module. Installation Usage
+P22	HylianBasement_rbxts-squash	library	Squash Typings for squash, a Roblox Ser/Des library. The examples have been simplified to only show what's necessary. If you are seeking for a more de
+P22	Mixu78_FastCastTypings	library	FastCast typings
+P22	Mixu78_RaycastHitboxTypings	library	RaycastHitbox typings
+P22	Mixu78_replicaservice-typings	library	ReplicaService Typings roblox ts typings for ReplicaService made by MadStudio. Table of Contents TypeScript Example Recommendations Limitations Freque
+P22	OphidieDev_ShapecastHitbox	library	[!NOTE] This repo was created for the utilization of this package with roblox ts, the only difference is the typescript typings. ShapecastHitbox A sha
+P22	R-unic_repr	library	Roblox Repr (with TS typings) Original package by Ozzypig. https://github.com/Ozzypig/repr
+P22	ReturnedTrue_BoatTween-ts	library	BoatTween ts Roblox ts typings for BoatTween, a module made by boatbomber Installation Usage Exported types
+P22	Scyfren_rbxts-zone-plus	library	@rbxts/zone plus Typings for ForeverHD's ZonePlus v3 module Installation npm i @rbxts/zone plus Example Usage
+P22	VernandoGames_MockDataStoreService	tool	Typings for Buildthomas's MockDataStoreService
+P22	Xuleos_DataStructures	library	Typings for HowManySmall's library of luau datastructure implementations https://github.com/howmanysmall/DataStructures docs: https://howmanysmall.git
+P22	cheetiedotpy_number-spinner-typings	library	NumberSpinner Number display that spins to update smoothly. See the post on Devforum for more info.
+P22	cool-organization_rbx-generic-screen-gui-provider	library	rbx generic screen gui provider Type definitions for Quenty's GenericScreenGuiProvider module.
+P22	denispionicul_TypeCheckedBezierPath	library	(This is the Roblox TS version of this module, any issues or bugs that aren't to do with the type definitions should go to the original repository, no
+P22	draktovus_btrees5	library	This repository is a fork of tech0tron's repository with updated TS typings. Blackboard Query node and creator function types have been updated and sh
+P22	headjoe3_rbxts-replica	library	rbxts replica Roblox TS Typings for Replica installation npm install save @rbxts/replica
+P22	hpenney2_strokescale	library	StrokeScale Type definitions for StrokeScale, a UIStroke scaling module. See the DevForum post for the original module for more information.
+P22	jsox8_forgevfx-types	library	@rbxts/forge vfx Typescript typings for zilibobi's forge vfx emit module
+P22	littensy_rbxts-jest	tool	@rbxts/jest TypeScript type definitions for Jest Lua. npm package → TypeScript type definitions for Jest Lua and roblox ts, sourced from the official 
+P22	littensy_rbxts-react	library	@rbxts/react TypeScript type definitions for React Lua. npm package → TypeScript type definitions for React Lua and roblox ts, sourced from the offici
+P22	memothelemo_rbxts-binder	library	@rbxts/binder Typings for Quenty's Binder (a Nevermore module) Installation NPM : npm i @rbxts/binder Yarn : yarn add @rbxts/binder Usage Differences 
+P22	osyrisrblx_t	library	t A Runtime Type Checker for Roblox &nbsp; t is a module which allows you to create type definitions to check values against. Download You can downloa
+P22	roblox-ts_types	library	@rbxts/types TypeScript typings for the Roblox platform. Partially handwritten and partially automatically generated. Installation To install @rbxts/t
+P22	tacheometry_rbxts-bitbuffer	library	BitBuffer TS typings for Dekkonot's BitBuffer implementation. BitBuffer repository BitBuffer documentation This package's repository Installation Run 
+P22	tacheometry_rbxts-gameanalytics	library	📈 GameAnalytics SDK 📊 TS typings for the GameAnalytics Roblox SDK. GaneAnalytics SDK repository GameAnalytics SDK documentation This package's reposit
+P22	tacheometry_rbxts-llama	library	📚 Llama 🦙 Lua Library for Immutable Data TS typings for freddylist's "Llama" library. Some useful links: Llama's repository Llama's documentation This
+P22	tacheometry_rbxts-neturl	library	🌐 NetUrl 🌐 roblox ts typings for the NetUrl library, a URL and Query string parser, builder, and normalizer for Lua. Some useful links: NetUrl's repos
+P22	tacheometry_rbxts-sheetvalues	library	SheetValues TS typings for boatbomber's SheetValues. SheetValues repository SheetValues documentation This package's repository Installation Run npm i
+P22	teakzc_axis-types	library	@rbxts/axis roblox ts typings for axis Deviations Map InputConstructor Input Constructor function Examples
+P22	zenolth_Screen3D	library	@rbxts/screen3d Typings for Roblox module Screen3D.
+P25	OverHash_Roblox-TS-Libraries	library	OverHash's roblox ts libraries These are libraries I have developed and maintain for the roblox ts ecosystem. They are hosted on the roblox ts npm reg
+P25	PossiblePanda_RegistryFactory	library	What is RegistryFactory? RegistryFactory is a fully type safe registry module for Roblox Luau that makes it easy to load, validate, and access collect
+P25	coconut-crew_lints	tool	Lints a set of sensible lute based lints for Luau, Roblox, and specific tooling. These are not currently published to any established package manager.
+P25	daimond113_pesde	tool	pesde is a package manager for the Luau programming language, designed to prevent runtime lock in. Installation pesde can be installed with your favou
+P25	daymxn_rbxts-deep-equal	library	deep equal Recursive comparator for ROBLOX projects. Demo Installation Install deep equal with your preferred package manager. npm pnpm yarn Overview 
+P25	daymxn_rbxts-expect	tool	Test agnostic assertion library for ROBLOX. Demo Installation Install expect with your preferred package manager. npm pnpm yarn Overview expect is a t
+P25	daymxn_rlog	library	Context based server side logging solution for ROBLOX projects. Demo Installation Install rLog with your preferred package manager. npm pnpm yarn Over
+P25	ember-luau_ember	tool	ember A package manager built for Luau. The command is embr . Browse packages · Docs · Policies The CLI for emberpm.dev: install Luau packages from th
+P25	littensy_charmed-icons	library	Charmed Icons 📷 Previews 🫐 Base 🥥 Light 🍇 Soft 🍓 Warm 🔧 Usage Marketplace You can find my icons on the VS Code Marketplace or on the Open VSX Registry
+P25	revvy02_Tenet	library	Tenet Tenet Roblox networking library View docs Install using Package Manager Tenet can be installed as a package from Wally Primitives All primitives
+P25	synergence_rbxts-chat-service	library	@rbxts/chat service To use this, simply install @rbxts/chat service with your favorite package manager. To get started: For more advanced users, you c
+P26	astra-void_vela-rbxts	library	vela rbxts vela rbxts is a Tailwind style className integration layer for roblox ts. This monorepo contains the native compiler, the rbxtsc host adapt
+P26	coconut-crew_aya	tool	aya package design build.luau equivalent of build.rs Workspace the thing u actually work in / edit code in, this is where build directory lives, cache
+P26	mattydou_heatmap-optimizer-plugin	tool	Visual Map Profiler Studio plugin for spotting heavy regions in large maps. Scans Workspace into 3D cubes, counts instance stats per cell, and draws a
+P26	synttx_oss	library	synttx/oss 🌌 Welcome to the synttx/oss monorepo! This is my storefront for high performance, data oriented, and garbage collector friendly open source
+P26	synttx_scythe	library	synttx/oss 🌌 Welcome to the synttx/oss monorepo! This is my storefront for high performance, data oriented, and garbage collector friendly open source
+P26	teamfireworks_rose	tool	Rose is a next generation Roblox monorepository toolchain handling: Workspace members and dependencies Alias to Roblox require resolution and injectab
+P27	AlexeyLegasov63_Chance	library	Chance (Charm + Instance Chance) Chance is a combination of Charm + Instance : a declarative approach to Instance properties and hierarchy in Roblox w
+P27	Dionysusnu_Fusion	library	Fusion is a modern reactive UI library, built specifically for Roblox and Luau. Build your UI with a declarative syntax that's easy to read and write.
+P27	Fireboltofdeath_rotypeuibolt	library	@rbxts/rotypeuibolt This is a next generation, super modern and highly declarative user interface library. It uses a revolutionary and concise IDL cal
+P27	Mark-Marks_hammer	library	<img alt "Pesde" src "https://img.shields.io/badge/dynamic/toml?url https%3A%2F%2Fraw.githubusercontent.com%2Fmark marks%2Fhammer%2Frefs%2Fheads%2Fmai
+P27	Mark-Marks_zucchini	library	<img alt "Pesde" src "https://img.shields.io/badge/dynamic/toml?url https%3A%2F%2Fraw.githubusercontent.com%2Fmark marks%2Fzucchini%2Frefs%2Fheads%2Fm
+P27	OphidieDev_utf8-validate	library	utf8 validate A utf8 validator written in luau <img alt "wally" src "https://img.shields.io/badge/dynamic/toml?url https%3A%2F%2Fraw.githubusercontent
+P27	Rimuy_netbuilder	library	NetBuilder Abstract and declarative networking library for Roblox. NetBuilder is a Roblox networking library, aiming to simplify network management us
+P27	Ukendio_Plasma	library	Plasma [![CI status][ci badge]][ci] [![Docs status][docs badge]][docs] Plasma is a declarative, immediate mode UI widget library for [Roblox] . ⚠️ Pla
+P27	Whiteoak-Studios_Echo	library	Echo Declarative sound for Roblox, shaped like React. A game writes each sound as a component that returns an element, binds the element's properties 
+P27	centau_vide	library	Vide is a reactive Luau UI library inspired by Solid. Fully Luau typecheckable Declarative and concise syntax. Reactively driven. Getting started Read
+P27	chriscerie_roact-spring	library	roact spring A modern spring physics based animation library for Roact inspired by react spring Why roact spring Declarative and imperative roact spri
+P27	christopher-buss_bedrock	tool	Bedrock Bedrock is an Infrastructure as Code (IaC) tool for Roblox. You describe your experience in a config file, and Bedrock deploys it for you. You
+P27	cmumme_Roblox-TS-Reflect-Metadata	library	Experimental Reflect An experimental and incomplete Roblox TS implementation of the Reflect Metadata API. Declarative Syntax: Imperative Syntax:
+P27	dev-bap_rbxsync	tool	rbxsync Declaratively manage Roblox game passes, badges, and developer products from a single TOML config file. rbxsync syncs your local configuration
+P27	encodedlux_pact	library	Pact Pact is a modern & declarative buffer networking library for Roblox, offering a high performance, strictly typed with new solver, and modular mod
+P27	ffrostfall_fluid	library	fluid Overview Declarative UI library aimed to support modern UI New solver focus No defaults (Causes friction with stylesheets) Focus on correctness,
+P27	jackTabsCode_ultimate-list	library	UltimateList A library to declaratively create virtualized lists in Roblox React. Read the documentation here . Example usage Installation UltimateLis
+P27	keeptheluck_RbxProducts	tool	🔱 RBXProducts RBXProducts is a high performance CLI tool for Roblox developers to manage Gamepasses and Developer Products using a JSON based "Source 
+P27	kotdes_iona	library	Iona Declarative UI modifiers for Fusion, creating UI just like how you do with SwiftUI (and more) About Iona extends Roblox's base UI classes for Fus
+P27	littensy_vide	library	Vide is a reactive Luau UI library inspired by Solid. Fully Luau typecheckable Declarative and concise syntax. Reactively driven. Getting started Read
+P27	omrezkeypie_OmrezKeyBind	library	OmrezKeyBind OmrezKeyBind is a modular and declarative input handling library for Roblox that simplifies the process of binding gameplay actions to in
+P27	post-ill_stilus	library	stilus stilus is a small declarative library for styling Roblox UI components. Visit the full documentation for guides, examples, and the complete API
+P27	revvy02_miu	library	miu miu is a retained state library. The primary use case is for elegant immediate mode ui. You can write ui code declaratively by interleaving it dir
+P27	vinum-team_Vinum	library	What is Vinum? Vinum is a declarative library that focuses on making state management both truly reactive and scalable. Features :zap: Performance Ori
+P28	Ransomwave_assetman	tool	assetman To the rescue of your local assets! Assetman is a command line asset manager for Roblox inspired by Asphalt. It allows you to iterate on your
+P28	jackTabsCode_asphalt	tool	Asphalt Asphalt is a command line tool used to upload assets to Roblox and easily reference them in code. It's a modern alternative to Tarmac. The doc
+P28	pwnwrkz_tungsten	tool	Another command line tool to handle Roblox assets similar to Tarmac and Asphalt. Designed originally for images, Tungsten mimics Asphalt and Tarmac cl
+P28	savruun_rebar-rbx	tool	rebar Asset management made seamless. Rebar is a CLI tool made for Roblox developers which aims to succeed asphalt . Rebar archives assets that leave 
+P28	team-fireworks_springroll	tool	Springroll Spritesheets as code command line tool. [!WARNING] This is my first actual Rust project. I struggled making this, so PRs are very welcome :
+P29	Ranoobaba_rblx_dev	tool	rblx dev Professional Roblox development in one command. Stop configuring Rojo, Wally, Selene, StyLua, and GitHub Actions separately. rblx dev sets up
+P30	NotKisoMomo_Keep	library	Keep Better Data Store Keep is a straightforward, opinionated wrapper for ProfileStore. It provides a clean API for managing player sessions, multi sc
+P30	jackdotink_drop	library	Drop A datastore library. Quick start Drop has two main types: schemas and stores. Let's make both. Let's view jack's data. To view the data of any ke
+P30	pyseph_DataScope	library	DataScope Install from Creator Store A Modern DataStore Editor for Roblox Studio Features Core Features Visual DataStore Management Browse and edit Da
+P30	this-fifo_DataStoria	tool	Browse, edit, and debug Roblox Data Stores from VS Code. DataStoria is a VS Code extension that connects to the Roblox Open Cloud API v2 to give you a
+P31	typeinferences_lua-to-luau	tool	Lua to Luau Usage Install the latest release Open PowerShell and set your directory Now, run the command! ^^^ The things in lower snake case are place
+P32	Barocena_RBX-Fileview	tool	RBX Fileview Human readable, diff friendly dumper for Roblox place and model files. Installation GitHub Releases Pre built binaries are available on t
+P32	Dekkonot_crossroads-rojo	game	Crossroads The classic Roblox game, converted to a Rojo project automatically! The only change I made to Crossroads for syncback to run was grouping a
+P32	Jianbe-03_SilkDiff	tool	🧵 SilkDiff Sync your Roblox game with local files using diffs. SilkDiff lets you export your entire Roblox game to your local machine, then push and p
+P32	LithHash_Fuse	tool	Fuse Fuse turns a Roblox .rbxl / .rbxm into a folder tree, then builds it back again. Use it to: decompile places into .luau scripts and .rbxm models 
+P32	Proscled_rogit	tool	RoGit Branches for your Roblox places: maps, models, UI, meshes and terrain. Make a branch, build in it, see what changed, and merge it back into your
+P32	Ransomwave_azul	tool	Azul Azul is a two way synchronization tool between Roblox Studio and your local filesystem with full Luau LSP support, which allows code completion &
+P32	VirtualButFake_simpoll	library	simpoll A light weight, simple bidirectional long polling library for Roblox. Table of Contents simpoll Table of Contents What is simpoll? Examples Ro
+P32	argon-rbx_argon-roblox	tool	Full featured tool for Roblox development Argon Roblox Argon Roblox Studio plugin allows two way sync of code and other instances with their propertie
+P32	conception-world_Yeet	tool	Yeet Bidirectional sync between Roblox Studio and IDEs (VS Code / Antigravity), with a three pane conflict resolver and reverse bootstrap from an exis
+P32	devmarissa_rbxsync	tool	RbxSync Bidirectional sync between Roblox Studio and filesystem. Full property preservation, git integration, and native MCP support for AI assisted d
+P33	Loner1536_Pebble	library	@loner1536/pebble This is a fork of @rbxts/pebble . Why this fork exists 0.1.2 Fixed issue with ui labs 0.1.3 Fixed issues with different version of v
+P33	PepeElToro41_ui-labs	tool	UI Labs UI Labs is a Storybook like plugin for roblox that allows you to visualize stories in real time without needing to run your code Find the plug
+P33	bjlarouche_storyblox	tool	storyblox This package is a work in progress. UI component explorer for roblox ts developers Overview Storyblox is a plugin for previewing UI while yo
+P33	flipbook-labs_flipbook	tool	Flipbook Flipbook is a storybook plugin for Roblox Studio. It renders each piece of your UI on its own, in a sandbox, so you can work through edge cas
+P33	strawbberrys_fable	library	Fable An easy to use story (game) creator for Roblox. Made in roblox ts. Installation npm: npm install @rbxts/fable .tgz: npm install ../path/to/file/
