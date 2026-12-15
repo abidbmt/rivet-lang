@@ -49,7 +49,7 @@ pub tag struct Rock: BasePart {
 Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: iron)
 rock.hits = math.max(0, rock.hits - power(miner.pick))   -- an attribute, seen by every client
 on Rock.added |rock| { paint(rock) }
-if let rock = mouse.Target as? Rock { strike(rock) }     -- the class and the tag, checked
+if let rock = aim.part as? Rock { strike(rock) }         -- the class and the tag, checked
 if let gate = shut_by(rock) { tell(player, "That rock is past the {gate.label}") }
 TextLabel(Text: rock_text(rock))                         -- follows the attributes as they change
 ```

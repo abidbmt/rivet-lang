@@ -272,6 +272,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` is a `client input struct`*",
             "`*` is a `*`: only a `bool` is pressed and released",
             "`@keys*",
+            "`*` is the only `Aim` in `*`*",
+            "`*` has * `Aim`s, and on touch*",
+            "`*` is an `Aim`*",
+            "`at:` *",
         ],
     ),
     (

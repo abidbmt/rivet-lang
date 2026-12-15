@@ -299,10 +299,12 @@ pub struct InputDef {
 pub struct ActionDef {
     pub name: String,
     /// What its state is: `Bool`, `Direction1D` or `Direction2D`, Roblox's
-    /// `InputActionType` for a `bool`, `number` or `Vector2` field.
+    /// `InputActionType` for a `bool`, `number` or `Vector2` field; `Aim`
+    /// for an `Aim`, a `bool` whose press says where.
     pub kind: ActionKind,
     pub keys: Vec<Keys>,
-    /// The text of the touch button Rivet makes for it, if any.
+    /// The text of the touch button Rivet makes for it, if any. An `Aim`'s
+    /// button picks which of its struct's `Aim`s a tap on the world presses.
     pub touch: Option<String>,
     /// What the game's server hears of it, and so what each client sends:
     /// worked out from the whole game but its tests.
@@ -359,15 +361,27 @@ pub enum ActionKind {
     Bool,
     Direction1D,
     Direction2D,
+    /// An `Aim`: a button, a `Bool` on Roblox, whose press says where the
+    /// player aims (`Aim`): the mouse, the middle of the screen on a
+    /// gamepad, or the tap that pressed it on touch.
+    Aim,
 }
 
 impl ActionKind {
+    /// Its name in the Luau Rivet writes: Roblox's `InputActionType`, or
+    /// `Aim`, which the client makes a `Bool`.
     pub fn name(self) -> &'static str {
         match self {
             ActionKind::Bool => "Bool",
             ActionKind::Direction1D => "Direction1D",
             ActionKind::Direction2D => "Direction2D",
+            ActionKind::Aim => "Aim",
         }
+    }
+
+    /// Whether it is pressed and let go, as a button is.
+    pub fn button(self) -> bool {
+        matches!(self, ActionKind::Bool | ActionKind::Aim)
     }
 }
 
