@@ -122,7 +122,7 @@ $ rivet explain flow
       2 |     break
         |     ^^^^^
 
-`break` and `continue` leave a loop, and `return` leaves a function or handler. The same code covers an `if` that gives a value with no `else`, and a function whose last line gives no value though it says it gives one back.
+`break` and `continue` leave a loop, and `return` leaves a function or handler. `break rows` leaves the loop named `rows: for ...` around it, so the name must be on a loop the `break` is inside, in the same function. The same code covers an `if` that gives a value with no `else`, and a function whose last line gives no value though it says it gives one back.
 ```
 
 ### `rivet fmt [--check] <path>...`

@@ -182,7 +182,7 @@ pub(super) fn groups(p: &Program, s: StructId) -> Vec<(u32, String)> {
 fn breaks(p: &Program, b: &Block) -> bool {
     fn expr(p: &Program, e: TExprId) -> bool {
         match &p.expr(e).kind {
-            TExprKind::Break => true,
+            TExprKind::Break(_) => true,
             TExprKind::Closure { .. } => false,
             _ => {
                 p.children(e).into_iter().any(|c| expr(p, c))
@@ -704,13 +704,13 @@ impl Writer<'_> {
                     out.extend(self.ent_epilogue(at, &d));
                 }
             }
-            TExprKind::Continue | TExprKind::Break => {
+            TExprKind::Continue | TExprKind::Break(_) => {
                 if let Some(e) = self.ent.last()
                     && e.inner == 0
                 {
                     let d = e.states.last().cloned().unwrap_or_default();
                     out.extend(self.ent_epilogue(self.ent.len() - 1, &d));
-                    if matches!(jump, TExprKind::Break) {
+                    if matches!(jump, TExprKind::Break(_)) {
                         out.push(format!("{} = true", e.stop.clone().unwrap()));
                     }
                 }

@@ -34,33 +34,45 @@ asset-errors.rivet:24:11: error[asset]: `@file` takes the file's path in the gam
   24 |     @file(9114725984)
      |           ^^^^^^^^^^
     help: `@file("images/coin.png")`
-asset-errors.rivet:37:8: error[asset]: a `Part` can't play an animation
-  37 | Axe.of(tree).chop.Play()
+asset-errors.rivet:33:5: error[asset]: `Strides` is `Moves`, and `chop` isn't one of a character's moves
+  33 |     chop: Animation
+     |     ^^^^
+    help: a character's moves are `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`; put `chop` in an asset struct of its own
+asset-errors.rivet:36:5: error[asset]: `Strides` is `Moves`, a character's moves, and `step` is a sound
+  36 |     step: Sound
+     |     ^^^^
+    help: put `step` in an asset struct of its own
+asset-errors.rivet:44:21: error[asset]: an asset struct is `Moves`, or nothing after its `:`
+  44 | asset struct Carry: Priced {
+     |                     ^^^^^^
+    help: `asset struct Heavy: Moves` gives a character its walk, run and idle; a trait names what a plain `struct` has
+asset-errors.rivet:50:11: error[asset]: `Swing.animate` gives a character its moves, and `Swing` isn't `Moves`
+  50 |     Swing.animate(body)
+     |           ^^^^^^^
+    help: `asset struct Swing: Moves`, each of its fields one of `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`
+asset-errors.rivet:54:8: error[asset]: a `Part` can't play an animation
+  54 | Axe.of(tree).chop.Play()
      |        ^^^^
     help: give a model with a `Humanoid` or an `AnimationController`, such as a player's `Character`
-asset-errors.rivet:39:14: error[asset]: `Axe` has no asset `chopp`
-  39 | Axe.of(tree).chopp.Play()
+asset-errors.rivet:56:14: error[asset]: `Axe` has no asset `chopp`
+  56 | Axe.of(tree).chopp.Play()
      |              ^^^^^
     help: did you mean `chop`?
-asset-errors.rivet:41:1: error[asset]: `Axe.of(x)` reads one asset: `Axe.of(x).chop`
-  41 | Axe.of(tree)
+asset-errors.rivet:58:1: error[asset]: `Axe.of(x)` reads one asset: `Axe.of(x).chop`
+  58 | Axe.of(tree)
      | ^^^^^^^^^^^^
-asset-errors.rivet:42:11: error[asset]: `Axe` is an asset struct: `Axe.of(x).chop` is its `chop` loaded on x
-  42 | let axe = Axe
+asset-errors.rivet:59:11: error[asset]: `Axe` is an asset struct: `Axe.of(x).chop` is its `chop` loaded on x
+  59 | let axe = Axe
      |           ^^^
-asset-errors.rivet:43:7: error[asset]: `Moves.chop` isn't one of a character's moves, which `animate` gives
-  43 | Moves.animate(workspace.FindFirstChild("Ana"))
-     |       ^^^^^^^
-    help: a character's moves are `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`; put `chop` in an asset struct of its own
-asset-errors.rivet:43:15: error[wrong-type]: `Moves.animate` takes an Instance, and this is Instance?
-  43 | Moves.animate(workspace.FindFirstChild("Ana"))
-     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+asset-errors.rivet:60:17: error[wrong-type]: `Strides.animate` takes an Instance, and this is Instance?
+  60 | Strides.animate(workspace.FindFirstChild("Ana"))
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: it may be nil: name it first, as in `let body = player.Character ?? return`
-asset-errors.rivet:44:12: error[asset]: `until` after a call goes with an asset struct's `animate`
-  44 | print("x") until tree
+asset-errors.rivet:61:12: error[asset]: `until` after a call goes with an asset struct's `animate`
+  61 | print("x") until tree
      |            ^^^^^
     help: a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
-asset-errors.rivet:45:1: error[asset]: `Axe.coin` is an image's id, the same for every Instance
-  45 | Axe.of(tree).coin
+asset-errors.rivet:62:1: error[asset]: `Axe.coin` is an image's id, the same for every Instance
+  62 | Axe.of(tree).coin
      | ^^^^^^^^^^^^^^^^^
     help: `label.Image = Axe.coin`

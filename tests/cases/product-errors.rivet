@@ -50,6 +50,8 @@ server remote fn wind(player: Player, wallet: Wallet) {
 }
 
 client {
-    no_save()
+    no_save.buy()
     waits(1)
+    limited.buy(2)
+    waits.pay()
 }

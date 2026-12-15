@@ -249,7 +249,7 @@ spawn {
 }
 
 -- Helpers work at half speed while their owner is away, for up to 8 hours.
-on Workshop.loaded |player, workshop| {
+on Workshop.added |player, workshop| {
     if workshop.seen > 0 {
         var away = os.time() - workshop.seen
 
