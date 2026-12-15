@@ -221,15 +221,15 @@ library debug
 ```text
 library math
     math.abs(x: number) -> number
-    math.acos(x: number) -> number
-    math.asin(x: number) -> number
-    math.atan(x: number) -> number
-    math.atan2(y: number, x: number) -> number
+    math.acos(x: number) -> Radians
+    math.asin(x: number) -> Radians
+    math.atan(x: number) -> Radians
+    math.atan2(y: number, x: number) -> Radians
     math.ceil(x: number) -> int
     math.clamp(x: number, min: number, max: number) -> number
-    math.cos(x: number) -> number
+    math.cos(x: Radians) -> number
     math.cosh(x: number) -> number
-    math.deg(x: number) -> number
+    math.deg(x: Radians) -> Degrees
     math.e: number
     math.exp(x: number) -> number
     math.floor(x: number) -> int
@@ -252,16 +252,16 @@ library math
     math.phi: number
     math.pi: number
     math.pow(x: number, y: number) -> number
-    math.rad(x: number) -> number
+    math.rad(x: Degrees) -> Radians
     math.random() -> number
     math.randomseed(x: number)
     math.round(x: number) -> number
     math.sign(x: number) -> int
-    math.sin(x: number) -> number
+    math.sin(x: Radians) -> number
     math.sinh(x: number) -> number
     math.sqrt(x: number) -> number
     math.sqrt2: number
-    math.tan(x: number) -> number
+    math.tan(x: Radians) -> number
     math.tanh(x: number) -> number
     math.tau: number
 ```
@@ -352,7 +352,7 @@ library utf8
 ```text
 library vector
     vector.abs(vec: any) -> any
-    vector.angle(vec1: any, vec2: any, axis: any) -> number
+    vector.angle(vec1: any, vec2: any, axis: any) -> Radians
     vector.ceil(vec: any) -> any
     vector.clamp(vec: any, min: any, max: any) -> any
     vector.create(x: number, y: number, z: number) -> any
@@ -420,8 +420,8 @@ data type BrickColor
 
 ```text
 data type CFrame
-    CFrame.AngleBetween(other: CFrame) -> number
-    CFrame.Angles(rx: number, ry: number, rz: number) -> CFrame
+    CFrame.AngleBetween(other: CFrame) -> Radians
+    CFrame.Angles(rx: Radians, ry: Radians, rz: Radians) -> CFrame
     CFrame.FuzzyEq(other: CFrame, epsilon?: number) -> bool
     CFrame.GetComponents() -> any
     CFrame.Inverse() -> CFrame
@@ -433,12 +433,12 @@ data type CFrame
     CFrame.Position: Vector3
     CFrame.RightVector: Vector3
     CFrame.Rotation: CFrame
-    CFrame.ToAxisAngle() -> (Vector3, number)
-    CFrame.ToEulerAngles(order?: Enum.RotationOrder) -> (number, number, number)
-    CFrame.ToEulerAnglesXYZ() -> (number, number, number)
-    CFrame.ToEulerAnglesYXZ() -> (number, number, number)
+    CFrame.ToAxisAngle() -> (Vector3, Radians)
+    CFrame.ToEulerAngles(order?: Enum.RotationOrder) -> (Radians, Radians, Radians)
+    CFrame.ToEulerAnglesXYZ() -> (Radians, Radians, Radians)
+    CFrame.ToEulerAnglesYXZ() -> (Radians, Radians, Radians)
     CFrame.ToObjectSpace(...: CFrame) -> any
-    CFrame.ToOrientation() -> (number, number, number)
+    CFrame.ToOrientation() -> (Radians, Radians, Radians)
     CFrame.ToWorldSpace(...: CFrame) -> any
     CFrame.UpVector: Vector3
     CFrame.VectorToObjectSpace(...: Vector3) -> any
@@ -450,12 +450,12 @@ data type CFrame
     CFrame.Z: number
     CFrame.ZVector: Vector3
     CFrame.components() -> any
-    CFrame.fromAxisAngle(v: Vector3, r: number) -> CFrame
-    CFrame.fromEulerAngles(rx: number, ry: number, rz: number, order?: Enum.RotationOrder) -> CFrame
-    CFrame.fromEulerAnglesXYZ(rx: number, ry: number, rz: number) -> CFrame
-    CFrame.fromEulerAnglesYXZ(rx: number, ry: number, rz: number) -> CFrame
+    CFrame.fromAxisAngle(v: Vector3, r: Radians) -> CFrame
+    CFrame.fromEulerAngles(rx: Radians, ry: Radians, rz: Radians, order?: Enum.RotationOrder) -> CFrame
+    CFrame.fromEulerAnglesXYZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+    CFrame.fromEulerAnglesYXZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
     CFrame.fromMatrix(pos: Vector3, vX: Vector3, vY: Vector3, vZ?: Vector3) -> CFrame
-    CFrame.fromOrientation(rx: number, ry: number, rz: number) -> CFrame
+    CFrame.fromOrientation(rx: Radians, ry: Radians, rz: Radians) -> CFrame
     CFrame.fromRotationBetweenVectors(from: Vector3, to: Vector3) -> CFrame
     CFrame.identity: CFrame
     CFrame.lookAlong(at: Vector3, direction: Vector3, up?: Vector3) -> CFrame
@@ -913,7 +913,7 @@ data type ValueCurveKey
 ```text
 data type Vector2
     Vector2.Abs() -> Vector2
-    Vector2.Angle(other: Vector2, isSigned?: bool) -> number
+    Vector2.Angle(other: Vector2, isSigned?: bool) -> Radians
     Vector2.Ceil() -> Vector2
     Vector2.Cross(other: Vector2) -> number
     Vector2.Dot(v: Vector2) -> number
@@ -948,7 +948,7 @@ data type Vector2int16
 ```text
 data type Vector3
     Vector3.Abs() -> Vector3
-    Vector3.Angle(other: Vector3, axis?: Vector3) -> number
+    Vector3.Angle(other: Vector3, axis?: Vector3) -> Radians
     Vector3.Ceil() -> Vector3
     Vector3.Cross(other: Vector3) -> Vector3
     Vector3.Dot(other: Vector3) -> number
