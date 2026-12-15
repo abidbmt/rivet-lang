@@ -11,6 +11,31 @@ pub enum Quest {
     Gather(count: int)
     Bring(count: int)
     Jar
+
+    fn reward(self) -> int {
+        match self {
+            Gather(count) => count * 2
+            Bring(count) => count * 3
+            Jar => 25
+        }
+    }
+
+    fn describe(self) -> string {
+        match self {
+            Gather(count) => "Gather {count} nectar"
+            Bring(count) => "Bring {count} nectar to the hive"
+            Jar => "Help make a jar of honey"
+        }
+    }
+
+    -- How far along a quest is, out of how many.
+    fn goal(self) -> int {
+        match self {
+            Gather(count) => count
+            Bring(count) => count
+            Jar => 1
+        }
+    }
 }
 
 -- The quests, one after another, round and round.
@@ -20,31 +45,6 @@ pub fn quest_at(n: int) -> Quest {
         1 => .Bring(count: 12)
         2 => .Jar
         _ => .Gather(count: 18)
-    }
-}
-
-pub fn reward(quest: Quest) -> int {
-    match quest {
-        Gather(count) => count * 2
-        Bring(count) => count * 3
-        Jar => 25
-    }
-}
-
-pub fn describe(quest: Quest) -> string {
-    match quest {
-        Gather(count) => "Gather {count} nectar"
-        Bring(count) => "Bring {count} nectar to the hive"
-        Jar => "Help make a jar of honey"
-    }
-}
-
--- How far along a quest is, out of how many.
-pub fn goal(quest: Quest) -> int {
-    match quest {
-        Gather(count) => count
-        Bring(count) => count
-        Jar => 1
     }
 }
 
@@ -63,11 +63,11 @@ pub fn take(held: int, nectar: int) -> int {
 }
 
 test("quests go round, each worth more the more it asks") {
-    expect(describe(quest_at(0)) == "Gather 6 nectar")
-    expect(describe(quest_at(5)) == "Bring 12 nectar to the hive")
+    expect(quest_at(0).describe() == "Gather 6 nectar")
+    expect(quest_at(5).describe() == "Bring 12 nectar to the hive")
     expect(quest_at(2) == .Jar)
-    expect(reward(quest_at(1)) == 36)
-    expect(goal(.Jar) == 1)
+    expect(quest_at(1).reward() == 36)
+    expect(Quest.Jar.goal() == 1)
 }
 
 test("a jar is shared by what each bee brought") {

@@ -1,4 +1,4 @@
-use rules.{Hue, LANTERN_COST, LIGHT_GIFT, check_wish, why, may_light, light_why, drift}
+use rules.{Hue, LANTERN_COST, LIGHT_GIFT, check_wish, may_light, drift}
 use look.{LIGHT, hue_color}
 use keeper.{Keeper}
 use rivet.note.{tell}
@@ -51,7 +51,7 @@ pub server remote fn release(player: Player, text: string) {
     let wish = match check_wish(text, keeper.sparks, since) {
         Ok(wish) => wish
         Err(e) => {
-            tell(player, why(e))
+            tell(player, e.why())
             return
         }
     }
@@ -161,7 +161,7 @@ fn light(lantern: Lantern, by: Player) {
                 tell(lantern.owner, "{by.DisplayName} lit your lantern")
             }
         }
-        Err(e) => tell(by, light_why(e))
+        Err(e) => tell(by, e.why())
     }
 }
 

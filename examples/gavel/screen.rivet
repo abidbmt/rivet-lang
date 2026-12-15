@@ -1,4 +1,4 @@
-use rules.{curio_name, worth, opening, next_bid, collection_worth, title, rarity}
+use rules.{opening, next_bid, collection_worth, title, rarity}
 use look.{PANEL, LIGHT, GOLD, GREEN, DIM, rarity_color, rarity_name}
 use collector.{Collector}
 use rivet.note.{note}
@@ -7,9 +7,9 @@ use auction.{Stage, Lot, lot, sales, board, bid}
 client fn headline() -> string {
     match lot.stage {
         Waiting => "Waiting for collectors"
-        Open => "Lot {lot.number}: {curio_name(lot.curio)}"
+        Open => "Lot {lot.number}: {lot.curio.name()}"
         Sold(to, price) => "Sold to {to} for {price}!"
-        Unsold => "No sale: the {curio_name(lot.curio)} goes back"
+        Unsold => "No sale: the {lot.curio.name()} goes back"
     }
 }
 
@@ -63,8 +63,8 @@ client fn bid_button(raise: int, x: int) -> TextButton {
 
 client fn sale_text(i: int) -> string {
     let sale = sales[sales.len() + 1 - i]
-    let who = sale.to ?? return "Lot {sale.number}: {curio_name(sale.curio)}, unsold"
-    "Lot {sale.number}: {curio_name(sale.curio)} to {who} for {sale.price}"
+    let who = sale.to ?? return "Lot {sale.number}: {sale.curio.name()}, unsold"
+    "Lot {sale.number}: {sale.curio.name()} to {who} for {sale.price}"
 }
 
 client fn row_text(i: int) -> string {
@@ -92,7 +92,7 @@ client fn lot_panel() -> Frame {
         )
 
         TextLabel(
-            Text: if lot.stage == .Open { "{rarity_name(rarity(lot.curio))}, the catalogue says {worth(lot.curio)}" } else { "" },
+            Text: if lot.stage == .Open { "{rarity_name(rarity(lot.curio))}, the catalogue says {lot.curio.worth()}" } else { "" },
             Position: UDim2(0, 12, 0, 44),
             Size: UDim2(1, -24, 0, 20),
             BackgroundTransparency: 1,

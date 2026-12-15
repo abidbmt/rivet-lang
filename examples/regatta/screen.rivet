@@ -1,4 +1,4 @@
-use rules.{Design, Fitting, Hull, TALLEST, slots, cost, speed, hull_name, hull_cost, fitting_name, wind_name, without_last}
+use rules.{Design, Fitting, Hull, TALLEST, cost, speed, wind_name, without_last}
 use look.{PANEL, LIGHT, GOLD, GREY, PICKED, flag_colors}
 use captain.{Captain}
 use rivet.note.{note}
@@ -28,25 +28,25 @@ client fn design_text() -> string {
     var parts = ""
 
     for fitting in fittings {
-        parts = if parts == "" { fitting_name(fitting) } else { "{parts}, {fitting_name(fitting)}" }
+        parts = if parts == "" { fitting.name() } else { "{parts}, {fitting.name()}" }
     }
 
     if parts == "" {
         parts = "bare"
     }
 
-    "{hull_name(hull)}: {parts}"
+    "{hull.name()}: {parts}"
 }
 
 client fn sums_text() -> string {
     let design = Design(name: nil, hull: hull, fittings: fittings)
     let knots = math.round(speed(design, wind_now()) * 10) / 10
-    "{fittings.len()} of {slots(hull)} slots    {cost(design)} coins    {knots} studs a second in this wind"
+    "{fittings.len()} of {hull.slots()} slots    {cost(design)} coins    {knots} studs a second in this wind"
 }
 
 client fn add(fitting: Fitting) {
-    if fittings.len() >= slots(hull) {
-        note = "A {hull_name(hull)} holds {slots(hull)} fittings"
+    if fittings.len() >= hull.slots() {
+        note = "A {hull.name()} holds {hull.slots()} fittings"
         return
     }
 
@@ -68,12 +68,12 @@ client fn chip(text: string, column: int, row: int, color: Color3) -> TextButton
 }
 
 client fn hull_chip(kind: Hull, column: int) -> TextButton {
-    let button = chip("{hull_name(kind)} {hull_cost(kind)}", column, 92, if hull == kind { PICKED } else { GREY })
+    let button = chip("{kind.name()} {kind.cost()}", column, 92, if hull == kind { PICKED } else { GREY })
 
     on button.Activated {
         hull = kind
 
-        while fittings.len() > slots(kind) {
+        while fittings.len() > kind.slots() {
             fittings = without_last(fittings)
         }
     }
@@ -82,7 +82,7 @@ client fn hull_chip(kind: Hull, column: int) -> TextButton {
 }
 
 client fn fitting_chip(fitting: Fitting, column: int, row: int) -> TextButton {
-    let button = chip(fitting_name(fitting), column, row, GREY)
+    let button = chip(fitting.name(), column, row, GREY)
 
     on button.Activated {
         add(fitting)

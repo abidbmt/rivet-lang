@@ -59,7 +59,7 @@ quarry.rivet: `    rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }` → 
 In Luau, `GetAttribute("hit")` is `nil`, and `nil > 0` stops every rock's painting.
 
 ## slip: An ore written as a string
-quarry.rivet: `Rock.add(part, ore: ore, hits: toughness(ore), zone: zone, behind: behind)` → `Rock.add(part, ore: "Iorn", hits: toughness(ore), zone: zone, behind: behind)`
+quarry.rivet: `Rock.add(part, ore: ore, hits: ore.toughness(), zone: zone, behind: behind)` → `Rock.add(part, ore: "Iorn", hits: ore.toughness(), zone: zone, behind: behind)`
 
 In Luau, the attribute holds "Iorn", and the rock is painted and priced as something no one checks.
 
