@@ -1,0 +1,25 @@
+input struct Pad {
+    @keys(.Space, touch: "Jump")
+    jump: bool
+
+    @keys(.ButtonA, touch: nil)
+    wave: bool
+
+    @keys(.E, .ButtonX)
+    grab: bool
+
+    @keys(.Thumbstick1, .F, touch: nil)
+    aim: bool
+
+    @keys(.Q, .ButtonR1, touch: nil)
+    zoom: number
+
+    @keys(.LeftShift, .ButtonB, touch: nil)
+    run: string
+
+    @keys((.W, .A, .S, .D), .Thumbstick2, touch: "Stick")
+    look: Vector2
+
+    @keys(.R, .ButtonY, touch: nil)
+    Enabled: bool
+}

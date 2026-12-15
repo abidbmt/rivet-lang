@@ -1,0 +1,79 @@
+input struct Net {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    jar: number
+
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    lean: Vector2
+}
+
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Scores")
+    scores: bool
+}
+
+var swings = 0
+var jars: [number] = []
+
+on Net.swing.Pressed |player| {
+    swings += 1
+    print("{player.Name} swings, leaning {Net.of(player).lean.X}")
+}
+
+on Net.jar.StateChanged |player, step| {
+    jars.push(step)
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    on Menu.scores.Pressed {
+        print("scores")
+    }
+
+    ScreenGui(Name: "Hints", Parent: gui) {
+        UIScale(Scale: match GuiService.ViewportDisplaySize {
+            Small => 0.8
+            Large => 1.5
+            _ => 1
+        })
+
+        InputActionLabel(InputAction: Net.swing)
+
+        TextLabel(Text: "jar {Net.jar.GetState()}", Visible: UserInputService.PreferredInput != .Touch)
+    }
+}
+
+test("a swing on each device") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton)
+    press(ana, .ButtonR2)
+    press(ana, "Swing")
+    expect(swings == 3)
+}
+
+test("a jar steps with two keys, two buttons and a trigger") {
+    let bo = await join("Bo")
+    press(bo, .E)
+    hold(bo, .ButtonL1)
+    expect(Net.of(bo).jar == -1)
+    release(bo, .ButtonL1)
+    expect(jars.len() == 4)
+    expect(jars[1] == 1)
+    expect(jars[3] == -1)
+    expect(Net.of(bo).jar == 0)
+}
+
+test("a lean from keys and a stick") {
+    let cy = await join("Cy")
+    hold(cy, .W)
+    hold(cy, .D)
+    expect(Net.of(cy).lean == Vector2(1, 1))
+    release(cy, .W)
+    release(cy, .D)
+    tilt(cy, .Thumbstick1, Vector2(-0.5, 0))
+    expect(Net.of(cy).lean == Vector2(-0.5, 0))
+}

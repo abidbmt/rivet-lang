@@ -1,4 +1,4 @@
--- Game 12, Hedge, played by a test player on real Roblox: the maze is built,
+-- Game 13, Hedge, played by a test player on real Roblox: the maze is built,
 -- a firefly goes in the jar, the gardener comes after the light, the fountain
 -- sets the jar free, a full jar takes no more, the gardener catches a carrier
 -- and puts them back at the gate, then walks home. The client's screen is made
@@ -29,7 +29,11 @@ rivet.Name = "HedgeCheck"
 rivet.Parent = real:GetService("ServerStorage")
 local PACKAGES = rivet:FindFirstChild("Packages")
 
+-- The game carves its maze from the clock; here it is carved from seed 14,
+-- whose maze has 6 dead ends, so every run plays the same maze.
+local SEED = 14
 local function program(game, Instance, expose)
+	local os = setmetatable({ time = function() return SEED end }, { __index = os })
 {{PROGRAM}}
 end
 
@@ -130,7 +134,49 @@ end
 -- the gate.
 print(`{hedges} hedges, {#flies} fireflies`)
 check("the maze is built: its hedges, the fountain and the gardener", hedges >= 120 and hedges <= 123 and fountain ~= nil and gardener ~= nil)
-check("fireflies glow in its dead ends", #flies >= 4)
+-- The dead ends the hedges make: rooms (odd cells) away from the fountain
+-- with hedges on three sides. Each has a firefly, and no other cell does.
+local CELL, MIDDLE, SIZE = 8, 7, 13
+local function key(x, y)
+	return `{x},{y}`
+end
+local hedged = {}
+if garden then
+	for _, d in garden:GetChildren() do
+		if d.Name == "Hedge" then
+			hedged[key(math.round(d.Position.X / CELL) + MIDDLE, math.round(d.Position.Z / CELL) + MIDDLE)] = true
+		end
+	end
+end
+local function open(x, y)
+	return x >= 1 and x <= SIZE and y >= 1 and y <= SIZE and not hedged[key(x, y)]
+end
+local ends = {}
+local count = 0
+for y = 1, SIZE, 2 do
+	for x = 1, SIZE, 2 do
+		if open(x, y) and math.abs(x - MIDDLE) + math.abs(y - MIDDLE) > 4 then
+			local ways = 0
+			for _, w in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+				if open(x + w[1], y + w[2]) then
+					ways += 1
+				end
+			end
+			if ways == 1 then
+				ends[key(x, y)] = true
+				count += 1
+			end
+		end
+	end
+end
+local lit = 0
+for _, f in flies do
+	if ends[key(math.round(f.Position.X / CELL) + MIDDLE, math.round(f.Position.Z / CELL) + MIDDLE)] then
+		lit += 1
+	end
+end
+print(`{count} dead ends`)
+check("fireflies glow in its dead ends, one in each", count == 6 and #flies == count and lit == count)
 check("dusk falls", math.abs(real:GetService("Lighting").ClockTime - 18.4) < 0.01)
 
 -- A test player whose body is a HumanoidRootPart.

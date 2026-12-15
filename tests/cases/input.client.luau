@@ -1,0 +1,702 @@
+--!nocheck
+--!nolint
+--!optimize 2
+-- Written by Rivet from input.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+local rivet_thread
+
+do
+	local map, files, shift = "1 0 631 29 633 30 639 31 645 33 646 34 649 37 653 38 660 39 661 38 662 40 663 38 664 41 665 38 672 44 678 46 696 37 702 0", {"input.rivet", 0}, debug.info(1, "l") - 11
+	local source = debug.info(1, "s")
+	local starts, lines
+
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+
+		local low, high, found = 1, #starts, 0
+
+		while low <= high do
+			local mid = (low + high) // 2
+
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+
+		local line = lines[found]
+
+		if line == nil or line == 0 then
+			return nil
+		end
+
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+
+		return nil
+	end
+
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+
+		local out = { text }
+		local level = 2
+
+		while true do
+			local s, l, name = debug.info(level, "sln")
+
+			if s == nil then
+				break
+			end
+
+			local at = s == source and place(l)
+
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+
+			level += 1
+		end
+
+		return table.concat(out, "\n")
+	end
+
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?,
+		heard: number?
+	): (...any) -> ()
+		return function(...)
+			local t = 0
+
+			if timed then
+				if begin then
+					begin(started)
+				end
+
+				t = os.clock()
+			end
+
+			local ok, message = xpcall(f, trace, ...)
+
+			if timed then
+				local took = os.clock() - t
+
+				if finish then
+					finish()
+				end
+
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
+				end
+			end
+
+			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
+
+				local text = `{message}\n  in the {started}`
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
+
+				error(text, 0)
+			end
+		end
+	end
+end
+
+local rivet_owned = setmetatable({}, { __mode = "k" })
+
+local function rivet_until<T>(item: T, owner: Instance): T
+	local bag = rivet_owned[owner]
+
+	if bag == nil then
+		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
+		rivet_owned[owner] = bag
+
+		owner.Destroying:Connect(function()
+			rivet_owned[owner] = nil
+
+			for _, connection in bag.connections do
+				connection:Disconnect()
+			end
+
+			for thread in bag.threads do
+				if not pcall(task.cancel, thread) then
+					task.defer(task.cancel, thread)
+				end
+			end
+		end)
+	end
+
+	if type(item) == "thread" then
+		bag.threads[item] = true
+	else
+		table.insert(bag.connections, item)
+	end
+
+	return item
+end
+
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
+
+local function rivet_set(): RivetSet
+	return { list = {}, live = {}, dead = 0, one = nil }
+end
+
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+
+	for j = 1, #list do
+		local show = list[j]
+
+		if live[show] then
+			show(item, field)
+		end
+	end
+end
+
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+	local ran = {}
+
+	for i = 1, select("#", ...) do
+		local set = select(i, ...)
+		local list, live = set.list, set.live
+
+		for j = 1, #list do
+			local show = list[j]
+
+			if live[show] and not ran[show] then
+				ran[show] = true
+				show(item, field)
+			end
+		end
+	end
+end
+
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		table.insert(set.list, show)
+		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
+	end
+end
+
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+	for _, set in sets do
+		if set.live[show] then
+			set.live[show] = nil
+			set.dead += 1
+
+			if set.dead * 2 > #set.list then
+				local list = {}
+
+				for _, f in set.list do
+					if set.live[f] then
+						table.insert(list, f)
+					end
+				end
+
+				set.list = list
+				set.dead = 0
+			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
+	local sets = { ... }
+	rivet_join(sets, show)
+
+	local function stop()
+		rivet_leave(sets, show)
+	end
+
+	-- A block that takes its Instance away stops it at once: Destroying may
+	-- come later, after a change it can no longer read.
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+end
+
+local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+	local sets = { ... }
+	local made, inner = {}, {}
+
+	local function run()
+		local before = {}
+
+		for _, child in owner:GetChildren() do
+			before[child] = true
+		end
+
+		local outer = rivet_scope
+		rivet_scope = inner
+		local ok, err = pcall(body)
+		rivet_scope = outer
+
+		if not ok then
+			error(err, 0)
+		end
+
+		for _, child in owner:GetChildren() do
+			if not before[child] then
+				table.insert(made, child)
+			end
+		end
+	end
+
+	-- What it made goes, with what the blocks inside it made since.
+	local function clear()
+		for _, stop in inner do
+			stop()
+		end
+
+		table.clear(inner)
+
+		for _, child in made do
+			child:Destroy()
+		end
+
+		table.clear(made)
+	end
+
+	local function show()
+		clear()
+		run()
+	end
+
+	local function stop()
+		rivet_leave(sets, show)
+		clear()
+	end
+
+	rivet_join(sets, show)
+	run()
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, owner)
+end
+
+local rivet_shows = {
+	rivet_set(), -- GuiService.ViewportDisplaySize
+	rivet_set(), -- UserInputService.PreferredInput
+	rivet_set(), -- Net.jar
+}
+
+game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(function() rivet_show(rivet_shows[1]) end)
+game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[2]) end)
+
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+
+	return x
+end
+
+local function rivet_lacks(x: Instance, kind: any): string?
+	if type(kind) == "string" then
+		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
+	end
+
+	if not x:IsA(kind[1]) then
+		return `{x:GetFullName()} is not a {kind[1]}`
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `{x:GetFullName()} has no {kind[i]}`
+		end
+
+		local m = rivet_lacks(c, kind[i + 1])
+
+		if m ~= nil then
+			return m
+		end
+	end
+
+	return nil
+end
+
+local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+	if x == nil then
+		return nil
+	end
+
+	local function look(): Instance?
+		local c = if name == nil then x else x:FindFirstChild(name)
+
+		if c == nil then
+			return nil
+		elseif type(kind) == "string" then
+			return if c:IsA(kind) then c else nil
+		end
+
+		return rivet_as_kids(c, kind)
+	end
+
+	local found = look()
+
+	if found ~= nil then
+		return found
+	end
+
+	local me, done = coroutine.running(), false
+
+	local function finish(v: Instance?)
+		if not done then
+			done = true
+
+			if coroutine.status(me) == "suspended" then
+				task.spawn(me, v)
+			end
+		end
+	end
+
+	local added = x.DescendantAdded:Connect(function()
+		local c = look()
+
+		if c ~= nil then
+			finish(c)
+		end
+	end)
+
+	local gone = x.Destroying:Connect(function()
+		finish(nil)
+	end)
+
+	task.delay(5, function()
+		if not done then
+			local c = if name == nil then x else x:FindFirstChild(name)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			warn(`{at}: still waiting after 5 s: {why}`)
+		end
+	end)
+
+	local v = coroutine.yield()
+	added:Disconnect()
+	gone:Disconnect()
+	return v
+end
+
+local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
+local remote_input_Net = rivet_remotes:WaitForChild("input Net")
+
+local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end
+
+local input_Net, input_Net_actions = rivet_input("Net", {
+	{ "swing", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Swing" },
+	{ "jar", "Direction1D", { { Down = Enum.KeyCode.Q, Up = Enum.KeyCode.E }, { Down = Enum.KeyCode.ButtonL1, Up = Enum.KeyCode.ButtonR1 } }, nil },
+	{ "lean", "Direction2D", { { Up = Enum.KeyCode.W, Left = Enum.KeyCode.A, Down = Enum.KeyCode.S, Right = Enum.KeyCode.D }, { KeyCode = Enum.KeyCode.Thumbstick1 } }, nil },
+}, remote_input_Net)
+
+local input_Menu, input_Menu_actions = rivet_input("Menu", {
+	{ "scores", "Bool", { { KeyCode = Enum.KeyCode.Tab }, { KeyCode = Enum.KeyCode.ButtonSelect } }, "Scores" },
+}, nil)
+
+input_Net_actions.jar.StateChanged:Connect(function() rivet_show(rivet_shows[3]) end)
+
+do
+	local function _1()
+		local me = Players.LocalPlayer
+
+		if me == nil then
+			return
+		end
+
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "input.rivet:31")
+
+		if gui == nil then
+			return
+		end
+
+		input_Menu_actions.scores.Pressed:Connect(rivet_thread("`on` at input.rivet:33", function()
+			print("scores")
+		end, true))
+
+		local screengui = Instance.new("ScreenGui")
+		screengui.Name = "Hints"
+
+		do
+			do
+				local _2 = Instance.new("UIScale")
+
+				local function _3()
+					local _4 = GuiService.ViewportDisplaySize
+
+					if _4 == Enum.DisplaySize.Small then
+						_2.Scale = 0.8
+					elseif _4 == Enum.DisplaySize.Large then
+						_2.Scale = 1.5
+					else
+						_2.Scale = 1
+					end
+				end
+
+				rivet_follow(_2, _3, rivet_shows[1])
+				_2.Parent = screengui
+			end
+
+			do
+				local _5 = Instance.new("InputActionLabel")
+				_5.InputAction = input_Net_actions.swing
+				_5.Parent = screengui
+			end
+
+			do
+				local _6 = Instance.new("TextLabel")
+
+				local function _7()
+					_6.Text = `jar {input_Net_actions.jar:GetState()}`
+				end
+
+				rivet_follow(_6, _7, rivet_shows[3])
+
+				local function _8()
+					_6.Visible = UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+				end
+
+				rivet_follow(_6, _8, rivet_shows[2])
+				_6.Parent = screengui
+			end
+		end
+
+		screengui.Parent = gui
+	end
+
+	_1()
+end
+
+return nil

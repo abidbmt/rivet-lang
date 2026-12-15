@@ -12,7 +12,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 740 319 751 34 752 35 753 34 755 38 756 39 757 40 758 39 759 41 760 39 761 42 762 39 763 43 764 39 765 44 766 39 767 45 768 39 769 46 770 39 771 38 773 150 774 151 775 150 777 155 778 156 780 158 781 159 784 162 785 159 787 165 788 166 789 165 791 203 792 204 793 205 795 207 796 208 798 210 799 211 800 212 804 216 805 212 807 229 808 230 810 232 811 233 812 234 816 238 817 234 819 328 820 329 822 331 823 332 825 333 826 334 828 336 829 337 830 338 836 331 837 372 838 373 839 374 840 375 842 383 843 384 844 385 845 384 846 386 847 384 848 387 849 384 850 388 851 384 852 389 853 384 854 390 855 384 856 391 857 384 858 383 860 396 861 397 862 396 864 795 865 796 875 797 876 796 878 800 879 801 885 802 886 801 888 805 889 806 890 807 891 806 893 810 894 811 896 812 901 813 902 814 903 815 905 816 910 817 911 818 912 811 913 810 915 822 916 823 917 824 918 823 920 827 921 828 922 829 923 828 925 832 927 833 928 834 934 836 939 837 942 838 947 839 948 840 949 841 950 842 951 843 952 844 953 845 954 846 955 837 958 849 961 850 966 851 967 852 968 853 969 854 970 855 971 856 972 857 973 849 976 860 978 861 979 862 980 863 981 864 982 865 983 866 984 867 985 868 986 860 989 872 990 873 991 874 992 875 993 876 995 877 996 878 1002 880 1005 881 1014 882 1015 883 1016 884 1017 885 1018 886 1019 887 1020 880 1023 890 1025 891 1031 872 1032 896 1033 897 1034 898 1035 899 1037 900 1038 901 1039 902 1040 903 1041 904 1042 905 1043 906 1044 907 1046 908 1047 909 1054 901 1056 912 1057 913 1060 916 1062 917 1067 918 1068 919 1070 920 1075 921 1076 922 1077 923 1079 924 1080 925 1087 916 1089 928 1090 929 1094 896 1095 933 1097 934 1103 935 1108 936 1109 937 1110 938 1111 939 1112 940 1113 941 1115 942 1116 943 1123 933 1126 836 1127 947 1133 949 1134 950 1135 951 1138 954 1139 955 1147 0", {"rules.rivet", 0, "angler.rivet", 315, "look.rivet", 369, "market.rivet", 404, "fishing.rivet", 491, "harbor.rivet", 613, "screen.rivet", 788, "main.rivet", 958}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 759 319 770 34 771 35 772 34 774 38 775 39 776 40 777 39 778 41 779 39 780 42 781 39 782 43 783 39 784 44 785 39 786 45 787 39 788 46 789 39 790 38 792 150 793 151 794 150 796 155 797 156 799 158 800 159 803 162 804 159 806 165 807 166 808 165 810 203 811 204 812 205 814 207 815 208 817 210 818 211 819 212 823 216 824 212 826 229 827 230 829 232 830 233 831 234 835 238 836 234 838 328 839 329 841 331 842 332 844 333 845 334 847 336 848 337 849 338 855 331 856 372 857 373 858 374 859 375 861 383 862 384 863 385 864 384 865 386 866 384 867 387 868 384 869 388 870 384 871 389 872 384 873 390 874 384 875 391 876 384 877 383 879 396 880 397 881 396 883 795 884 796 894 797 895 796 897 800 898 801 904 802 905 801 907 805 908 806 909 807 910 806 912 810 913 811 915 812 920 813 921 814 922 815 924 816 933 817 934 818 935 811 936 810 938 822 939 823 940 824 941 823 943 827 944 828 945 829 946 828 948 832 950 833 951 834 957 836 962 837 965 838 970 839 971 840 972 841 973 842 974 843 975 844 976 845 977 846 978 837 981 849 984 850 989 851 990 852 991 853 992 854 993 855 994 856 995 857 996 849 999 860 1001 861 1002 862 1003 863 1004 864 1005 865 1006 866 1007 867 1008 868 1009 860 1012 872 1013 873 1014 874 1015 875 1016 876 1018 877 1019 878 1025 880 1028 881 1037 882 1038 883 1039 884 1040 885 1041 886 1042 887 1043 880 1046 890 1048 891 1054 872 1055 896 1056 897 1057 898 1058 899 1060 900 1061 901 1062 902 1063 903 1064 904 1065 905 1066 906 1067 907 1069 908 1070 909 1077 901 1079 912 1080 913 1083 916 1085 917 1090 918 1091 919 1093 920 1102 921 1103 922 1104 923 1106 924 1107 925 1114 916 1116 928 1117 929 1121 896 1122 933 1124 934 1130 935 1135 936 1136 937 1137 938 1138 939 1139 940 1140 941 1142 942 1143 943 1150 933 1153 836 1154 947 1160 949 1161 950 1162 951 1165 954 1166 955 1174 0", {"rules.rivet", 0, "angler.rivet", 315, "look.rivet", 369, "market.rivet", 404, "fishing.rivet", 491, "harbor.rivet", 613, "screen.rivet", 788, "main.rivet", 958}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -187,35 +187,47 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -224,26 +236,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -255,17 +269,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -724,7 +743,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			end
 		end
 
-		rivet_show(table.unpack(shows))
+		rivet_show_sets(nil, nil, table.unpack(shows))
 	end)
 
 	return mine
@@ -894,19 +913,23 @@ local function journal_row(fish: number, i: number)
 	local _2 = Instance.new("TextLabel")
 
 	local function _3()
-		return journal_text(fish)
+		_2.Text = journal_text(fish)
 	end
 
-	rivet_follow(_2, "Text", _3, rivet_shows[8], rivet_shows[14])
+	rivet_follow(_2, _3, rivet_shows[8], rivet_shows[14])
 	_2.Position = UDim2.new(0, 10, 0, 34 + i * 26)
 	_2.Size = UDim2.new(1, -20, 0, 24)
 	_2.BackgroundTransparency = 1
 
 	local function _4()
-		return if (Angler.record.caught[fish] or 0) > 0 then fish_color(fish) else GREY
+		if (Angler.record.caught[fish] or 0) > 0 then
+			_2.TextColor3 = fish_color(fish)
+		else
+			_2.TextColor3 = GREY
+		end
 	end
 
-	rivet_follow(_2, "TextColor3", _4, rivet_shows[8], rivet_shows[14])
+	rivet_follow(_2, _4, rivet_shows[8], rivet_shows[14])
 	_2.TextScaled = true
 	_2.TextXAlignment = Enum.TextXAlignment.Left
 	return _2
@@ -940,10 +963,10 @@ do
 				local _6 = Instance.new("TextLabel")
 
 				local function _7()
-					return `{short(Angler.record.coins)} coins    {title(Angler.record.landed)}    rod {Angler.record.rod}`
+					_6.Text = `{short(Angler.record.coins)} coins    {title(Angler.record.landed)}    rod {Angler.record.rod}`
 				end
 
-				rivet_follow(_6, "Text", _7, rivet_shows[9], rivet_shows[10], rivet_shows[12])
+				rivet_follow(_6, _7, rivet_shows[9], rivet_shows[10], rivet_shows[12])
 				_6.Position = UDim2.new(0, 16, 0, 16)
 				_6.Size = UDim2.new(0, 420, 0, 32)
 				_6.BackgroundTransparency = 1
@@ -959,10 +982,10 @@ do
 				local _8 = Instance.new("TextLabel")
 
 				local function _9()
-					return `Bucket {#Angler.record.bucket} of {bucket_size(Angler.record.rod)}, heaviest {heaviest()}. Best ever: {record()}`
+					_8.Text = `Bucket {#Angler.record.bucket} of {bucket_size(Angler.record.rod)}, heaviest {heaviest()}. Best ever: {record()}`
 				end
 
-				rivet_follow(_8, "Text", _9, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11], rivet_shows[12], rivet_shows[13])
+				rivet_follow(_8, _9, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11], rivet_shows[12], rivet_shows[13])
 				_8.Position = UDim2.new(0, 16, 0, 50)
 				_8.Size = UDim2.new(0, 520, 0, 24)
 				_8.BackgroundTransparency = 1
@@ -1007,10 +1030,10 @@ do
 							return (Angler.record.caught[f] or 0) > 0
 						end
 
-						return `Journal: {count(fishes(), _14)} of {#fishes()}`
+						_12.Text = `Journal: {count(fishes(), _14)} of {#fishes()}`
 					end
 
-					rivet_follow(_12, "Text", _13, rivet_shows[8], rivet_shows[14])
+					rivet_follow(_12, _13, rivet_shows[8], rivet_shows[14])
 					_12.Position = UDim2.new(0, 10, 0, 6)
 					_12.Size = UDim2.new(1, -20, 0, 26)
 					_12.BackgroundTransparency = 1
@@ -1060,18 +1083,22 @@ do
 				local rod_button = Instance.new("TextButton")
 
 				local function _17()
-					return rod_text()
+					rod_button.Text = rod_text()
 				end
 
-				rivet_follow(rod_button, "Text", _17, rivet_shows[12])
+				rivet_follow(rod_button, _17, rivet_shows[12])
 				rod_button.Position = UDim2.new(0.5, 4, 0, 0)
 				rod_button.Size = UDim2.new(0.5, -8, 1, 0)
 
 				local function _18()
-					return if rod_ready() then GOLD else GREY
+					if rod_ready() then
+						rod_button.BackgroundColor3 = GOLD
+					else
+						rod_button.BackgroundColor3 = GREY
+					end
 				end
 
-				rivet_follow(rod_button, "BackgroundColor3", _18, rivet_shows[9], rivet_shows[12])
+				rivet_follow(rod_button, _18, rivet_shows[9], rivet_shows[12])
 				rod_button.TextColor3 = PANEL
 				rod_button.TextScaled = true
 				rod_button.Font = Enum.Font.BuilderSansBold
@@ -1095,16 +1122,16 @@ do
 			local textlabel = Instance.new("TextLabel")
 
 			local function _20()
-				return note
+				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, "Text", _20, rivet_shows[1])
+			rivet_follow(textlabel, _20, rivet_shows[1])
 
 			local function _21()
-				return note ~= ""
+				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, "Visible", _21, rivet_shows[1])
+			rivet_follow(textlabel, _21, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -260, 1, -124)
 			textlabel.Size = UDim2.new(0, 520, 0, 36)
 			textlabel.BackgroundColor3 = PANEL

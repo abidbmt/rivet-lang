@@ -154,7 +154,12 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
                     let mut t = Touch::default();
                     reads_expr(p, mk, *v, &mut t);
                     let t = resolve(&t, &fn_reads);
-                    let keys: BTreeSet<ShowKey> = t.keys.intersection(&written).cloned().collect();
+                    let keys: BTreeSet<ShowKey> = t
+                        .keys
+                        .iter()
+                        .filter(|k| changes(&written, k))
+                        .cloned()
+                        .collect();
                     if !keys.is_empty() {
                         props.push((id, j, keys));
                     }
@@ -167,7 +172,12 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
                     reads_expr(p, mk, h, &mut t);
                 }
                 let t = resolve(&t, &fn_reads);
-                let keys: BTreeSet<ShowKey> = t.keys.intersection(&written).cloned().collect();
+                let keys: BTreeSet<ShowKey> = t
+                    .keys
+                    .iter()
+                    .filter(|k| changes(&written, k))
+                    .cloned()
+                    .collect();
                 if !keys.is_empty() {
                     remakes.push((id, keys));
                 }
@@ -382,13 +392,15 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             ] => (v, row),
             _ => continue,
         };
-        if b.tail.is_some() {
+        // A row is made by a function of its own, which a `break` or
+        // `continue` can't leave.
+        if b.tail.is_some() || jump_out(p, row, 0).is_some() {
             continue;
         }
         let mut t = Touch::default();
         Made_ { p, mk, item: *v }.block(row, &mut t);
         let t = resolve(&outside_keys(t, &top), &fn_reads);
-        if !t.other && t.keys.intersection(&written).next().is_none() {
+        if !t.other && !t.keys.iter().any(|k| changes(&written, k)) {
             keyed.insert(*e);
         }
     }
@@ -844,6 +856,20 @@ fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
     out
 }
 
+/// Whether code, Roblox or a player changes what a key names: a service's
+/// property and an action's state change whenever Roblox says.
+fn changes(written: &BTreeSet<ShowKey>, k: &ShowKey) -> bool {
+    matches!(k, ShowKey::Prop(..) | ShowKey::Input(..)) || written.contains(k)
+}
+
+fn holds_instance(p: &Program, ty: TypeId) -> bool {
+    match p.types.get(ty) {
+        Ty::Class(..) => true,
+        Ty::Optional(t) => holds_instance(p, *t),
+        _ => false,
+    }
+}
+
 /// What a property's message calls what it follows.
 fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
     let named: Vec<String> = keys
@@ -858,6 +884,11 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
                 format!("`{}.{}`", def.name, def.fields[*i as usize].0)
             }
             ShowKey::Tagged(s) => format!("which Instances are `{}`s", p.structs[*s as usize].name),
+            ShowKey::Prop(service, prop) => format!("`{service}.{prop}`"),
+            ShowKey::Input(s, i) => {
+                let def = &p.structs[*s as usize];
+                format!("`{}.{}`", def.name, def.fields[*i as usize].0)
+            }
         })
         .collect();
     match named.len() {
@@ -876,7 +907,14 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
-            _ => return None,
+            _ => match &p.expr(*o).kind {
+                // A property that holds an Instance, such as `Players.LocalPlayer`,
+                // is not followed: what follows reads the Instance's own properties.
+                TExprKind::Service(service) if !holds_instance(p, p.expr(e).ty) => {
+                    return Some(ShowKey::Prop(service.clone(), f.clone()));
+                }
+                _ => return None,
+            },
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
             ShowKey::List(p.expr(*l).ty)
@@ -888,6 +926,8 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
             return Some(ShowKey::Attr(*s, *i));
         }
         TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
+        // Roblox changes these, and says so through a signal.
+        TExprKind::InputState(s, i) => return Some(ShowKey::Input(*s, *i)),
         _ => return None,
     };
     mk.contains(&k).then_some(k)

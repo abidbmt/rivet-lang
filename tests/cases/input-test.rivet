@@ -1,0 +1,14 @@
+input struct Pad {
+    @keys(.Space, .ButtonA, touch: "Jump")
+    jump: bool
+}
+
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Menu")
+    open: bool
+}
+
+test("a menu a test can't open") {
+    let ana = await join("Ana")
+    press(ana, .Tab)
+}

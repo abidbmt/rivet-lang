@@ -622,6 +622,110 @@ pub fn until(defer: bool) -> String {
     out
 }
 
+/// `Lifetime()`: a table of what is tied to it, which `life.end()`, or the
+/// end of what it is within, ends last tied first: a handler disconnected, a
+/// thread cancelled, a lifetime within it ended, an `on life.ended` block
+/// run. Each is numbered as it is tied, so every run ends them in one order.
+/// Threads are held weakly, so one that has ended is let go before then, and
+/// a lifetime that ends lets go of itself where it was held. Anything tied to
+/// a lifetime that has ended ends at once: a `spawn` block never starts.
+/// The lifetime is a connection to what holds it, and an event to `on`.
+const LIFE: &str = r#"local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+		return item
+	end
+	rivet_tied += 1
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+	return item
+end
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+	life.live = false
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+	local ending = {}
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+rivet_lives.Disconnect = rivet_life_end
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+	return life
+end"#;
+
+/// LIFE; in a module with `defer` and threads, a thread ends through
+/// `rivet_end`, which runs what it deferred, and which `END` gives unless
+/// `until`'s runtime gave it already.
+pub fn life(defer: bool, end_written: bool) -> String {
+    if !defer {
+        return LIFE.to_string();
+    }
+    let cancel = "\t\tif not pcall(task.cancel, item) then
+\t\t\ttask.defer(task.cancel, item)
+\t\tend";
+    let out = LIFE.replacen(cancel, "\t\trivet_end(item)", 1);
+    debug_assert!(out.contains("rivet_end(item)"));
+    if end_written {
+        out
+    } else {
+        format!("{END}{out}")
+    }
+}
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
@@ -1566,59 +1670,75 @@ end"#;
 
 /// Properties and blocks that follow what they read (`crate::follow`). Each
 /// thing followed has a set of functions, which run in the order they joined
-/// it; a change runs `rivet_show` with the sets of what it changes. One that
-/// joins while a set runs waits for the next change; one that leaves is
-/// skipped at once, and the set is compacted when half of it has left. A
-/// property's function leaves when its Instance is destroyed, or when the
-/// block that made it is made again or goes; a remade
+/// it; a change runs `rivet_show` with the set of what it changes, or
+/// `rivet_show_sets` with several. A change to one field of one item of a list
+/// passes the item and the field too, and a list's kept rows set again only
+/// what reads that field; every other function ignores them. One that joins
+/// while a set runs waits for the next change; one that leaves is skipped at
+/// once, and the set is compacted when half of it has left. A property's
+/// function sets the property itself; it leaves when its Instance is
+/// destroyed, or when the block that made it is made again or goes; a remade
 /// block's, when its owner is, or when a block around it is made again, and
 /// then what it made goes too. A block joins before what it makes, so a
 /// change remakes it first: a row it takes away never runs on a list that
 /// no longer holds its item.
-pub const FOLLOW: &str = r##"local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+pub const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
-		for j = 1, #list do
-			local show = list[j]
-			if live[show] then
-				show()
-			end
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
+		if live[show] then
+			show(item, field)
 		end
-		return
 	end
-	-- What follows several of the changes runs once.
+end
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 		for j = 1, #list do
 			local show = list[j]
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 				for _, f in set.list do
 					if set.live[f] then
@@ -1628,14 +1748,19 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+			set.one = nil
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-	local function show()
-		(instance :: any)[property] = value()
-	end
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 	local function stop()
@@ -1700,12 +1825,20 @@ end"##;
 /// each row depends only on `x`. When the list changes, a row whose item is
 /// the same as the one it was made for stays, with its Instances and what
 /// follows in them; the rest go, and new items get new rows. An item is
-/// copied when its row is made, so a change inside it is seen; a copy stops
+/// copied when its row is made, so a change inside it is seen: `"flat"`, a
+/// struct whose fields hold no tables, is copied as one table; `"deep"` stops
 /// 32 tables deep, and an item deeper than that always gets a new row.
 ///
+/// A row is made by one function, given the item and the row's own table,
+/// which holds the stops of what follows inside it and the Instances it made
+/// in the owner. A `listed` row names those itself (`rivet_made`), since its
+/// lines are the only ones that put anything in the owner; any other has the
+/// owner's children read after it is made.
+///
 /// `fields` names the item's fields a row reads only in properties made with
-/// `rivet_field`: a change to one of them in one item (`rivet_show_item`)
-/// sets those properties of that item's row again and keeps the row.
+/// `rivet_field`: a change to one of them in one item (`rivet_show` with the
+/// item and the field) sets those properties of that item's row again and
+/// keeps the row.
 const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
@@ -1718,77 +1851,95 @@ const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	end
 	return out
 end
-local rivet_row: (any, () -> ()) -> () = nil :: any
-@fields-begin
-local rivet_making: any = nil
-local rivet_patches: { [() -> ()]: (any, string) -> boolean } = {}
-local function rivet_field(instance: Instance, property: string, value: (any) -> any, item: any, ...: string)
-	(instance :: any)[property] = value(item)
-	local r = rivet_making
-	if r ~= nil then
-		for i = 1, select("#", ...) do
-			local field = select(i, ...)
-			local list = r.fields[field]
-			if list == nil then
-				list = {}
-				r.fields[field] = list
-			end
-			table.insert(list, instance)
-			table.insert(list, property)
-			table.insert(list, value)
-		end
+local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
+local function rivet_made(row: any, instance: Instance)
+	if row.made == nil then
+		row.made = instance
+	elseif row.more == nil then
+		row.more = { instance }
+	else
+		table.insert(row.more, instance)
 	end
 end
-local function rivet_show_item(item: any, field: string, ...: RivetSet)
-	local n = select("#", ...)
-	-- What follows several of the changes runs once.
-	local ran = if n > 1 then {} else nil
-	for i = 1, n do
-		local set = select(i, ...)
-		local list, live = set.list, set.live
-		for j = 1, #list do
-			local show = list[j]
-			if live[show] and (ran == nil or not ran[show]) then
-				if ran ~= nil then
-					ran[show] = true
-				end
-				local patch = rivet_patches[show]
-				if patch == nil or not patch(item, field) then
-					show()
-				end
+@fields-begin
+local function rivet_field(row: any, set: (any) -> (), field: string)
+	local fields = row.fields
+	if fields == nil then
+		row.fields = { [field] = set }
+	else
+		local before = fields[field]
+		fields[field] = if before == nil
+			then set
+			else function(item)
+				before(item)
+				set(item)
 			end
-		end
 	end
 end
 @fields-end
-@fields local function rivet_rows(owner: Instance, body: () -> (), fields: { [string]: boolean }?, ...: RivetSet)
-@plain local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+@fields local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, fields: { [string]: boolean }?, ...: RivetSet)
+@plain local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: RivetSet)
 	local sets = { ... }
+	local flat = copy == "flat"
 	local rows = {}
 @fields 	-- Each item's row, or false when the item has two.
 @fields 	local by_item = {}
-	local function clear(r)
-		for _, stop in r.inner do
-			stop()
+	-- What a row made goes, with what follows inside it. When its owner was
+	-- destroyed, what is still in the owner went with it.
+	local function drop(child: Instance, gone: boolean?)
+		if gone then
+			local at = child.Parent
+			if at == nil or at == owner then
+				return
+			end
 		end
-		for _, child in r.made do
-			child:Destroy()
+		child:Destroy()
+	end
+	local function clear(r, gone: boolean?)
+		for i = 1, #r do
+			r[i]()
+		end
+		if r.made ~= nil then
+			drop(r.made, gone)
+		end
+		if r.more ~= nil then
+			for _, child in r.more do
+				drop(child, gone)
+			end
 		end
 	end
-	local function run()
-		local old, new, taken, known = rows, {}, {}, {}
-		for _, child in owner:GetChildren() do
-			known[child] = true
+	local function run(item: any?, field: string?)
+@fields-begin
+		-- One item's field changed: its row's properties that read it are
+		-- set again, and the row stays. Anything else runs the whole list.
+		if field ~= nil and fields ~= nil and fields[field] then
+			local r = by_item[item]
+			if r then
+				r.item[field] = if flat then item[field] else rivet_copy(item[field], 1)
+				local setters = r.fields
+				local set = setters and setters[field]
+				if set ~= nil then
+					set(item)
+				end
+				return
+			end
+		end
+@fields-end
+		local old, new, taken = rows, {}, {}
+		local known = if listed then nil else {}
+		if known ~= nil then
+			for _, child in owner:GetChildren() do
+				known[child] = true
+			end
 		end
 @fields-begin
 		table.clear(by_item)
 		local function keep(r, item)
-			r.live = item
 			by_item[item] = if by_item[item] == nil then r else false
 			table.insert(new, r)
 		end
 @fields-end
-		local function row(item: any, make: () -> ())
+		local function row(item: any, make: (any, any) -> ())
 			local at = #new + 1
 			local r = old[at]
 			if r ~= nil and not taken[at] and rivet_same(r.item, item) then
@@ -1805,31 +1956,27 @@ end
 					return
 				end
 			end
-@fields 			r = { item = rivet_copy(item, 0), made = {}, inner = {}, fields = {} }
-@fields 			local outer, making = rivet_scope, rivet_making
-@fields 			rivet_scope, rivet_making = r.inner, r
-@plain 			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
-@plain 			local outer = rivet_scope
-@plain 			rivet_scope = r.inner
-			local ok, err = pcall(make)
-@fields 			rivet_scope, rivet_making = outer, making
-@plain 			rivet_scope = outer
-			if not ok then
-				error(err, 0)
-			end
-			for _, child in owner:GetChildren() do
-				if not known[child] then
-					known[child] = true
-					table.insert(r.made, child)
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
+			local outer = rivet_scope
+			rivet_scope = r
+			make(item, r)
+			rivet_scope = outer
+			if known ~= nil then
+				for _, child in owner:GetChildren() do
+					if not known[child] then
+						known[child] = true
+						rivet_made(r, child)
+					end
 				end
 			end
 @fields 			keep(r, item)
 @plain 			table.insert(new, r)
 		end
-		local outer = rivet_row
+		-- A stop in a row leaves the list as it was before this run.
+		local outer, scope = rivet_row, rivet_scope
 		rivet_row = row
 		local ok, err = pcall(body)
-		rivet_row = outer
+		rivet_row, rivet_scope = outer, scope
 		rows = new
 		for i, r in old do
 			if not taken[i] then
@@ -1840,44 +1987,24 @@ end
 			error(err, 0)
 		end
 	end
-@fields-begin
-	-- One item's field changed: its row's properties that read it are set
-	-- again. Anything else runs the whole list.
-	local function patch(item: any, field: string): boolean
-		local r = by_item[item]
-		if not r or not (fields :: any)[field] then
-			return false
-		end
-		r.item[field] = rivet_copy(item[field], 1)
-		local list = r.fields[field]
-		if list ~= nil then
-			for i = 1, #list, 3 do
-				list[i][list[i + 1]] = list[i + 2](item)
-			end
-		end
-		return true
-	end
-@fields-end
-	local function stop()
+	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
-@fields 		rivet_patches[run] = nil
 		for _, r in rows do
-			clear(r)
+			clear(r, gone)
 		end
 		table.clear(rows)
 @fields 		table.clear(by_item)
 	end
 	rivet_join(sets, run)
 	run()
-@fields-begin
-	if fields ~= nil then
-		rivet_patches[run] = patch
-	end
-@fields-end
 	if rivet_scope ~= nil then
 		table.insert(rivet_scope, stop)
 	end
-	rivet_until({ Disconnect = stop }, owner)
+	rivet_until({
+		Disconnect = function()
+			stop(true)
+		end,
+	}, owner)
 end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
@@ -1960,7 +2087,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 				end
 			end
 		end
-		rivet_show(table.unpack(shows))
+		rivet_show_sets(nil, nil, table.unpack(shows))
 	end)
 	return mine
 end"#;
@@ -2509,6 +2636,61 @@ function rivet_play.last(r, p, unpack, sure)
 	end
 	return call[1]
 end
+-- A test's keys: what each player holds of each action, part by part, and
+-- the action's state worked out from it as Roblox's Input Action System
+-- does, sent as that player's client sends it.
+local rivet_held = {}
+function rivet_play.input(p, verb, moves, value)
+	for _, m in moves do
+		local heard, i, part = m[1], m[2], m[3]
+		local key = tostring(heard) .. "/" .. i
+		rivet_held[p] = rivet_held[p] or {}
+		local held = rivet_held[p][key] or {}
+		rivet_held[p][key] = held
+		local kind = heard.kinds[i]
+		local function state()
+			if kind == "Bool" then
+				for k, v in held do
+					if v == true or (type(v) == "number" and v >= 0.5) then
+						return true
+					end
+				end
+				return false
+			elseif kind == "Direction1D" then
+				if held[""] == true then
+					return 1
+				elseif type(held[""]) == "number" and held[""] ~= 0 then
+					return held[""]
+				end
+				return (if held["+"] then 1 else 0) - (if held["-"] then 1 else 0)
+			end
+			if typeof(held[""]) == "Vector2" and held[""] ~= Vector2.zero then
+				return held[""]
+			end
+			return Vector2.new(
+				(if held.right then 1 else 0) - (if held.left then 1 else 0),
+				(if held.up then 1 else 0) - (if held.down then 1 else 0)
+			)
+		end
+		local function send()
+			rivet_play.from(p, heard.remote):FireServer(i, state())
+		end
+		if verb == "tilt" then
+			held[part] = value
+			send()
+		elseif verb == "release" then
+			held[part] = nil
+			send()
+		else
+			held[part] = true
+			send()
+			if verb == "press" then
+				held[part] = nil
+				send()
+			end
+		end
+	end
+end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	if rivet_failed == nil then
@@ -2550,3 +2732,266 @@ for _, p in rivet_used do
 	end
 end
 return nil"#;
+
+/// What each player's client sends of an `input struct` the server hears:
+/// for each player, the state of each action, checked as its type says
+/// (a `bool`, a finite `number` from -1 to 1, a `Vector2` with both from -1
+/// to 1), and an action's `Pressed`, `Released` and `StateChanged`, with the
+/// player first. A call past 60 a second from one player, or one that
+/// doesn't fit, is dropped.
+pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
+	local heard = { states = {}, remote = remote, kinds = kinds }
+	local signals = {}
+
+	local function event()
+		local list = {}
+		local e = {}
+
+		function e.Connect(_, f)
+			local c = { Connected = true }
+
+			function c.Disconnect()
+				c.Connected = false
+			end
+
+			table.insert(list, { c, f })
+			return c
+		end
+
+		function e.fire(...)
+			for _, h in table.clone(list) do
+				if h[1].Connected then
+					task.spawn(h[2], ...)
+				end
+			end
+		end
+
+		return e
+	end
+
+	for i, n in names do
+		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
+		heard[n] = signals[i]
+	end
+
+	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
+
+	local function fresh()
+		local t = {}
+
+		for i, n in names do
+			t[n] = rest[kinds[i]]
+		end
+
+		return t
+	end
+
+	-- A player whose client sent nothing yet holds every action at rest.
+	function heard.of(player)
+		return heard.states[player] or fresh()
+	end
+
+	local calls = {}
+
+	remote.OnServerEvent:Connect(function(player, i, v)
+		local now = os.clock()
+		local c = calls[player]
+
+		if c == nil or now - c[1] >= 1 then
+			c = { now, 0 }
+			calls[player] = c
+		end
+
+		c[2] += 1
+
+		if c[2] > 60 then
+			return
+		end
+
+		local kind = type(i) == "number" and kinds[i]
+
+		if not kind then
+			return
+		elseif kind == "Bool" then
+			if type(v) ~= "boolean" then
+				return
+			end
+		elseif kind == "Direction1D" then
+			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+				return
+			end
+		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
+			return
+		end
+
+		local state = heard.states[player]
+
+		if state == nil then
+			state = fresh()
+			heard.states[player] = state
+		end
+
+		local n = names[i]
+
+		if state[n] == v then
+			return
+		end
+
+		state[n] = v
+		local s = signals[i]
+
+		if kind == "Bool" then
+			if v then
+				s.Pressed.fire(player)
+			else
+				s.Released.fire(player)
+			end
+		end
+
+		s.StateChanged.fire(player, v)
+	end)
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		heard.states[player] = nil
+		calls[player] = nil
+	end)
+
+	return heard
+end"#;
+
+/// An `input struct` on a client: its `InputContext` in ReplicatedStorage,
+/// an `InputAction` for each action with an `InputBinding` for each of its
+/// keys, and a touch button for each `touch:`, shown only while the player
+/// plays by touch. One the server hears sends each change: a `bool` at
+/// once, a `number` or `Vector2` at most 20 times a second, the newest last.
+pub const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+
+local function rivet_touch_button(text: string, binding: InputBinding)
+	local column = rivet_touch_column
+
+	if column == nil then
+		local input = game:GetService("UserInputService")
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:WaitForChild("PlayerGui", math.huge)
+
+		if gui == nil then
+			return
+		end
+
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "Rivet touch"
+		screen.ResetOnSpawn = false
+		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+
+		input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
+		end)
+
+		-- A column at the right, above Roblox's jump button, each button
+		-- a seventh of the screen's height across.
+		column = Instance.new("Frame")
+		column.Name = "Buttons"
+		column.AnchorPoint = Vector2.new(1, 1)
+		column.Position = UDim2.new(1, -16, 0.6, 0)
+		column.Size = UDim2.new(0.15, 0, 0.6, 0)
+		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		column.BackgroundTransparency = 1
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0.03, 0)
+		list.Parent = column
+		column.Parent = screen
+		screen.Parent = gui
+		rivet_touch_column = column
+	end
+
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.Text = text
+	button.LayoutOrder = -#column:GetChildren()
+	button.Size = UDim2.new(1, 0, 1, 0)
+	button.BackgroundColor3 = Color3.new(0, 0, 0)
+	button.BackgroundTransparency = 0.45
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.15, 0)
+	pad.PaddingRight = UDim.new(0.15, 0)
+	pad.Parent = button
+	button.Parent = column
+	binding.UIButton = button
+end
+
+local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+	local context = Instance.new("InputContext")
+	context.Name = name
+	local out = {}
+
+	for i, a in actions do
+		local action = Instance.new("InputAction")
+		action.Name = a[1]
+		action.Type = Enum.InputActionType[a[2]]
+
+		for _, keys in a[3] do
+			local binding = Instance.new("InputBinding")
+
+			for k, v in keys do
+				binding[k] = v
+			end
+
+			binding.Parent = action
+		end
+
+		if a[4] ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = "Touch"
+			binding.Parent = action
+			task.spawn(rivet_touch_button, a[4], binding)
+		end
+
+		action.Parent = context
+		out[a[1]] = action
+
+		if remote ~= nil then
+			if a[2] == "Bool" then
+				action.StateChanged:Connect(function(v)
+					remote:FireServer(i, v == true)
+				end)
+			else
+				local last, waiting = -1, false
+
+				local function send()
+					waiting = false
+					last = os.clock()
+					remote:FireServer(i, action:GetState())
+				end
+
+				action.StateChanged:Connect(function()
+					if waiting then
+						return
+					end
+
+					local wait = last + 0.05 - os.clock()
+
+					if wait <= 0 then
+						send()
+					else
+						waiting = true
+						task.delay(wait, send)
+					end
+				end)
+			end
+		end
+	end
+
+	context.Parent = game:GetService("ReplicatedStorage")
+	return context, out
+end"#;

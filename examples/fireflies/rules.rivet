@@ -1,0 +1,57 @@
+-- The rules, on plain values, so the tests below run them off Roblox.
+
+pub let REACH = 9          -- how far a net reaches, in studs
+pub let ROUND = 90         -- seconds in a round
+pub let REST = 8           -- seconds between rounds
+pub let MOST = 30          -- fireflies in the meadow at once
+
+pub enum Glow {
+    Amber
+    Green
+    Blue
+}
+
+-- The jar after this one, round and round.
+pub fn next_jar(jar: Glow) -> Glow {
+    match jar {
+        Amber => .Green
+        Green => .Blue
+        Blue => .Amber
+    }
+}
+
+pub fn glow_name(glow: Glow) -> string {
+    match glow {
+        Amber => "amber"
+        Green => "green"
+        Blue => "blue"
+    }
+}
+
+-- A firefly in the jar of its own glow counts two, in any other jar one.
+pub fn points(fly: Glow, jar: Glow) -> int {
+    if fly == jar { 2 } else { 1 }
+}
+
+-- 75 seconds as "1:15".
+pub fn clock(seconds: int) -> string {
+    let rest = seconds % 60
+    let pad = if rest < 10 { "0" } else { "" }
+    "{seconds // 60}:{pad}{rest}"
+}
+
+test("a jar of its own glow counts two") {
+    expect(points(.Green, .Green) == 2)
+    expect(points(.Green, .Blue) == 1)
+}
+
+test("the jars go round") {
+    expect(next_jar(.Amber) == .Green)
+    expect(next_jar(next_jar(.Green)) == .Amber)
+}
+
+test("a clock reads minutes and seconds") {
+    expect(clock(75) == "1:15")
+    expect(clock(9) == "0:09")
+    expect(clock(90) == "1:30")
+}

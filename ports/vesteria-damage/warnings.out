@@ -2,12 +2,12 @@ vesteria.rivet:224:29: warning: `player` is never read
   224 | pub fn monsterDamageRequest(player: Player, manifest: Hitbox, damageData: DamageData) -> bool {
       |                             ^^^^^^
      help: take it out of `monsterDamageRequest` and its calls, or call it `_player` if `monsterDamageRequest` must take it
-vesteria.rivet:296:30: warning: `player` is never read
-  296 | pub fn canPlayerDamageTarget(player: Player, hitbox: BasePart) -> bool {
+vesteria.rivet:290:30: warning: `player` is never read
+  290 | pub fn canPlayerDamageTarget(player: Player, hitbox: BasePart) -> bool {
       |                              ^^^^^^
      help: take it out of `canPlayerDamageTarget` and its calls, or call it `_player` if `canPlayerDamageTarget` must take it
-vesteria.rivet:328:60: warning: `speed` is never read
-  328 | pub fn getUnitVelocityToImpact_predictive(origin: Vector3, speed: number, shot: Shot) -> (Vector3, Vector3) {
+vesteria.rivet:322:60: warning: `speed` is never read
+  322 | pub fn getUnitVelocityToImpact_predictive(origin: Vector3, speed: number, shot: Shot) -> (Vector3, Vector3) {
       |                                                            ^^^^^
      help: take it out of `getUnitVelocityToImpact_predictive` and its calls, or call it `_speed` if `getUnitVelocityToImpact_predictive` must take it
 damage.rivet:7:21: warning: `Ability` is brought in, and this file never uses it
@@ -70,7 +70,7 @@ damage.rivet:517:9: warning: `degreesOffPredictedCourse3` is never read
   517 |     let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: keep the value on a line of its own, without the `let`
-damage.rivet:1144:84: warning: `animationSequence` is never read
-  1144 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
+damage.rivet:1143:84: warning: `animationSequence` is never read
+  1143 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
        |                                                                                    ^^^^^^^^^^^^^^^^^
       help: take it out of `isPlayerDamageAnimationStateTransitionValid` and its calls, or call it `_animationSequence` if `isPlayerDamageAnimationStateTransitionValid` must take it

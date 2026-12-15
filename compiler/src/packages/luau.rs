@@ -1628,7 +1628,7 @@ impl<'a> Reader<'a> {
                     match ok.and_then(|()| self.ret_of(m, ret)) {
                         Ok(r) => {
                             sig.ret = r;
-                            self.types[i].methods.insert(f.clone(), sig);
+                            self.types[i].methods.insert(f.clone(), vec![sig]);
                         }
                         Err(e) => self.left_out.push((ctx, e)),
                     }
@@ -1741,7 +1741,7 @@ mod tests {
         assert_eq!(props, "astar.GridProps");
         let grid = r.types.iter().find(|t| t.name == "astar.Grid").unwrap();
         assert_eq!(grid.fields.get("width"), Some(&ApiType::Number));
-        let get = grid.methods.get("getNode").unwrap();
+        let get = &grid.methods.get("getNode").unwrap()[0];
         assert_eq!(
             get.ret,
             ApiType::Optional(Box::new(ApiType::Named("astar.Node".into())))
@@ -1801,14 +1801,14 @@ end
         let signal = r.types.iter().find(|t| t.name == "sig.Signal").unwrap();
         assert_eq!(signal.params, ["T"]);
         let t = ApiType::Param("T".into());
-        assert_eq!(signal.methods["Fire"].params[0].ty, t);
+        assert_eq!(signal.methods["Fire"][0].params[0].ty, t);
         assert_eq!(
-            signal.methods["Connect"].params[0].ty,
+            signal.methods["Connect"][0].params[0].ty,
             ApiType::Fn(vec![t.clone()], Box::new(ApiType::Unit))
         );
-        assert_eq!(signal.methods["Wait"].ret, t);
+        assert_eq!(signal.methods["Wait"][0].ret, t);
         assert_eq!(
-            signal.methods["Last"].ret,
+            signal.methods["Last"][0].ret,
             ApiType::Generic("sig.Box".into(), vec![ApiType::Number])
         );
         let boxed = r.types.iter().find(|t| t.name == "sig.Box").unwrap();

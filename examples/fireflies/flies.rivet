@@ -1,0 +1,92 @@
+use rules.{Glow, MOST, REACH}
+use look.{AMBER, GREEN, BLUE}
+use meadow.{SIZE}
+
+pub fn color_of(glow: Glow) -> Color3 {
+    match glow {
+        Amber => AMBER
+        Green => GREEN
+        Blue => BLUE
+    }
+}
+
+struct Fly {
+    part: Part
+    glow: Glow
+    home: Vector3
+    phase: number
+}
+
+var flies: [Fly] = []
+
+-- A firefly hovering about this spot.
+pub fn let_fly(glow: Glow, at: Vector3) {
+    let part = Part(
+        Name: "Firefly",
+        Shape: .Ball,
+        Size: Vector3(0.7, 0.7, 0.7),
+        Position: at,
+        Color: color_of(glow),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CastShadow: false,
+        Parent: workspace,
+    ) {
+        PointLight(Color: color_of(glow), Range: 10, Brightness: 2)
+    }
+
+    flies.push(Fly(part: part, glow: glow, home: at, phase: math.random() * 6))
+}
+
+-- The firefly nearest to a spot, within a net's reach: it leaves the meadow, and its glow is
+-- what was caught.
+pub fn catch_near(at: Vector3) -> Glow? {
+    var best = 0
+    var studs = REACH * 1.0
+
+    for i in 1..flies.len() {
+        let away = (flies[i].part.Position - at).Magnitude
+
+        if away <= studs {
+            best = i
+            studs = away
+        }
+    }
+
+    if best == 0 {
+        return nil
+    }
+
+    let fly = flies.remove(best)
+    fly.part.Destroy()
+    fly.glow
+}
+
+-- Every firefly drifts about its spot; a new one comes each second, up to `MOST`.
+pub fn swarm(meadow: Folder) {
+    on RunService.Heartbeat until meadow |dt| {
+        for fly in flies {
+            fly.phase += dt
+            let t = fly.phase
+            fly.part.Position = fly.home + Vector3(math.sin(t * 0.7) * 3, math.sin(t * 1.3) * 1.2, math.cos(t * 0.5) * 3)
+        }
+    }
+
+    spawn until meadow {
+        loop {
+            await task.wait(1)
+
+            if flies.len() < MOST {
+                let glow = match math.random(1, 3) {
+                    1 => Glow.Amber
+                    2 => Glow.Green
+                    _ => Glow.Blue
+                }
+
+                let half = SIZE // 2 - 6
+                let_fly(glow, Vector3(math.random(-half, half), math.random(3, 7), math.random(-half, half)))
+            }
+        }
+    }
+}

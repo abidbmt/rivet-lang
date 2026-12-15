@@ -2645,6 +2645,212 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     each read is a `FindFirstChild` or a `GetAttribute` and a test. Children and attributes are the engine's, and any script in the place may change them: under Immediate signals, still Roblox's default outside Server Authority (platform/roblox.md), a property set, a Roblox method, a new Instance, an attribute set or a print runs every script's handlers before it returns. So a child or tag field is shared only between two reads with none of those, nor a wait, between them (`effects.rs` `engine`): Cove's `Prize` once a turn, not twice, but its `Lid` set still ends the `Prize` read before it. Reading a child, an attribute or a tag fires nothing, so those reads no longer count as Roblox calls, and a struct's field is shared across them too (Orchard's `grower.basket`). A child that stops when gone is read first in its line, so the stop names the same line.
   undo:    easy: share.rs `Key::Child`, `Key::Attr`; effects.rs `engine`
 
+2026-12-14  `time()` and `require(module)` are called; `tick()` is an error
+  before:  if workspace.DistributedGameTime - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {   -- Vesteria's port, 14 lines
+           -- require: the stand-in handed over the ids a weapon's module gives
+  after:   if time() - arrowData.timestamp >= ARROW_DATA_MAX_LIFETIME {
+           let weaponAnimationData = require(weaponAnimationModule) as? [string: any] ?? continue
+           -- Luau: time() - arrowData.timestamp; require(weaponAnimationModule)
+  why:     pains 24 and 61. Vesteria's original calls `tick()`, `time()` and `require`, and none of Roblox's global functions could be called. `time()` is "the time in seconds since the current game instance started running", typed `() -> number` (creator-docs `f1ece7cb`, 2026-12-12). `tick()` is an error that names what to use instead: the docs say it "isn't officially deprecated" but "can be off by up to one second and returns inconsistent results across time zones and operating systems". `require` takes a `ModuleScript`, checked, and gives `any`, since a module gives whatever it gives; `as?` reads it. A Luau module named by its path is still `use "@game/…"`, which checks its functions, so `require("…")` points there. `tonumber` is `int.parse`, from the gaps the ports found.
+  undo:    easy: check.rs `global_call`
+
+2026-12-14  A data type's method takes every form Roblox gives it
+  before:  if crit > 0 and crit >= critChanceRandom.NextNumber(0, 1) {      -- `NextNumber()` was refused: "takes 2 values"
+  after:   if crit > 0 and crit >= critChanceRandom.NextNumber() {
+           -- Luau: critChanceRandom:NextNumber()
+  why:     Roblox's API lists `Random:NextNumber()` and `Random:NextNumber(min, max)` as two forms, and Rivet kept the last. A data type's method now keeps each form in order and takes the one the written values fit, as constructors and Instance methods already did. The editor shows every form.
+  undo:    easy: roblox.rs `DataType.methods`
+
+2026-12-14  `?.` skips the rest of its chain
+  before:  let noPerks: [string: bool] = [:]
+           for (perkName, active) in attackerData?.stats?.activePerks ?? noPerks {     -- `?.stats.activePerks` was refused
+  after:   for (perkName, active) in attackerData?.stats.activePerks ?? [:] {
+           -- Luau: (if attackerData ~= nil then attackerData.stats.activePerks else nil) or {}
+  why:     pains 1 and 19. `a?.b.c` gives `nil` when `a` is `nil` and reads `b.c` otherwise, as in Swift, C# and TypeScript: the `.` after a `?.` reads a value that is there, so it needs no `?` of its own, and one written where the value can't be `nil` is an error saying to write `.`. A `?.` on a `b` that may itself be `nil` is still needed, so nothing is hidden. With the left side typed, `?? [:]` needs no named empty map.
+  undo:    easy: check.rs `opt_below`, `opt_chain`
+
+2026-12-14  `x?.Character as? Model` is the character as it is
+  before:  let cy = Players.FindFirstChild("Cy") as? Player ?? return false     -- Vesteria's port: `cy?.Character as? Model` checked Roblox's rig
+           hitbox.Parent != cy.Character as? Model
+  after:   let cy = Players.FindFirstChild("Cy") as? Player
+           hitbox.Parent != cy?.Character as? Model
+  why:     `player.Character as? Model` reads the character as it is, for games whose characters have no `Humanoid`; through a `?.` it went to Roblox's rig first, and was always `nil` in Vesteria. The `as?` now looks at the `Character` it is written on, however it is reached.
+  undo:    easy: check.rs `as_is`
+
+2026-12-14  `error` gives no value, so `x ?? error("…")` is `x`
+  before:  pub let network = (ReplicatedStorage.FindFirstChild("network") as? Network)!     -- `?? error(…)`: "`??` gives Network or ()"
+  after:   pub let network = ReplicatedStorage.FindFirstChild("network") as? Network ?? error("ReplicatedStorage has no network folder")
+           -- Luau: local network = ... or error("ReplicatedStorage has no network folder")
+  why:     pains 1 and 8. `!` names the expression; a game often knows better what is missing. `error` never gives a value, so it is typed as no value at all, as `return` and `break` are after `??`, and fits wherever a value goes, as Rust's `panic!` and Swift's `fatalError` do. The Luau is Luau's own `x or error(...)`.
+  undo:    easy: check.rs `builtin`; luau.rs `stops`
+
+2026-12-14  Two Instances of different classes meet at the nearest class both are
+  before:  let holder = manifest.Parent as? Model             -- Vesteria's port: `?? manifest` was refused (Model or BasePart)
+           "guid-{holder?.Name ?? manifest.Name}"
+  after:   let holder = manifest.Parent as? Model ?? manifest
+           "guid-{holder.Name}"
+  why:     a `??`, an `if` or a list whose values are a `Model` and a `BasePart` is a `PVInstance`, the nearest class in Roblox's API both are, as the original's `holder` is either. The class is the nearest, so what the code can read stays the most it can be. Classes that share only `Instance` meet there.
+  undo:    easy: types.rs `join`
+
+2026-12-14  `Lifetime`: what code ends, as an Instance's destroy ends `until`
+  before:  var scope = Folder(Name: "Activation")      -- WTH's port: a Folder never parented, made to be destroyed
+           implement(scope, instance, when_activated)  -- `on prompt.Triggered until scope |player| { ... }`, and the rest
+
+           on instance.GetAttributeChangedSignal("Activatable") until instance {
+               scope.Destroy()
+               scope = Folder(Name: "Activation")
+               implement(scope, instance, when_activated)
+           }
+
+           on instance.Destroying {
+               scope.Destroy()
+           }
+  after:   var activation = Lifetime(within: instance)
+           implement(activation, instance, when_activated)
+
+           on instance.GetAttributeChangedSignal("Activatable") until instance {
+               activation.end()
+               activation = Lifetime(within: instance)
+               implement(activation, instance, when_activated)
+           }
+           -- Luau: local activation = rivet_life(instance)
+           --       rivet_tie(prompt.Triggered:Connect(...), life); rivet_life_end(activation)
+  why:     pains 18 and 45. `until owner` ended a handler only with an Instance, so a round or a turn that ends in code made a Folder to destroy, and the destroy reaches handlers at the end of the moment, not when the code says. `Lifetime()` is a bag of handlers, timers and threads, as Maid, Janitor, Trove and Fusion's scopes are (research/cleanup-and-waits.md); `within:` ties it to an Instance or another lifetime, as Trove's `extend()` and `AttachToInstance` and Janitor's `LinkToInstance` do. It ends last tied first, as Fusion's scopes ("since objects are added in order of construction") and Rivet's own `defer` do; Trove says its order is "not guaranteed", Maid ends connections first, and Janitor ends in `next()` order. So WTH's port, whose original is @rbxts/trove 1.3.0, which ends in the order added, prints two lines in another order (its README). A thread is cancelled, running its `defer`s; something tied after the end ends at once, so a `spawn` never starts; ending twice does nothing. An Instance's lifetime holds one `Destroying` connection of its own, let go when it ends, so a lifetime made again and again leaves nothing behind.
+  undo:    medium: check.rs `new_life`, `life_field`, `life_method`; runtime.rs LIFE; WTH's port back to Folders
+
+2026-12-15  Game 19 is Fireflies: catch fireflies in a meadow at night, with any device in hand
+  before:  -- pain 41, the top open pain from the 27 found on 14 December (plan.md): every game wrote its
+           -- controls by hand for the keyboard, and some for touch; none for the gamepad
+           on UserInputService.InputBegan |input, typing| {     -- examples/cinder/screen.rivet
+               if not typing and input.KeyCode == .E and holding() {
+                   pass()
+               }
+           }
+  after:   examples/fireflies: about 620 lines in seven files; three controls, each on a keyboard or
+           mouse, a gamepad and a touch button, written once; hints in each device's own pictures; a
+           screen that grows on a TV and shrinks on a phone
+  why:     Track 1 picks the highest-ranked open pain. Catching fireflies needs two buttons and a menu, few enough that the game is about the controls working everywhere, and every swing is checked by the server, so input reaches it as a game's would. Tests press every control as each device does, off Roblox; played on real Roblox through Roblox's own input actions (tests/roblox/run.py fireflies, 30 checks). Pain 42 in part: walking, jumping and the camera stay Roblox's own scripts.
+  undo:    easy: examples/fireflies
+
+2026-12-15  `input struct`: a player's controls, once for every device, made into Roblox's input actions
+  before:  -- on the client: a key, a button and a touch button, each by hand, then a remote
+           on UserInputService.InputBegan |input, typing| {
+               if not typing and (input.KeyCode == .Q or input.KeyCode == .ButtonY) {
+                   next_jar_remote()
+               }
+           }
+           let jar = TextButton(Text: "Jar", Visible: UserInputService.TouchEnabled)
+           on jar.Activated {
+               next_jar_remote()
+           }
+           -- on the server
+           remote fn next_jar_remote(player: Player) {
+               ...
+           }
+  after:   pub input struct Net {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+               swing: bool
+
+               @keys(.Q, .ButtonY, touch: "Jar")
+               jar: bool
+           }
+
+           on Net.jar.Pressed |player| {
+               ...
+           }
+
+           -- a client: InputActionLabel(InputAction: Net.jar); Net.jar.GetState()
+           -- a test:   press(ana, .ButtonY); press(ana, "Jar"); hold, release, tilt
+           -- Luau, client: rivet_input("Net", { { "jar", "Bool", { { KeyCode = Enum.KeyCode.Q }, ... }, "Jar" } }, remote)
+           -- Luau, server: rivet_heard(remote_input_Net, {"swing", "jar"}, {"Bool", "Bool"})
+  why:     pain 41. Read first: the 19 input projects in the collection (research/pains/new/projects.tsv) beside Roblox's Input Action System (create.roblox.com, read 2026-12-14; out of beta 2026-06-11). The libraries that bind by device key their bindings by device (Velover/input-actions, hephaistic/iasy, OmrezKeyBind: keyboard, gamepad, touch for each action), and the newest wrap Roblox's input actions rather than UserInputService (iasy, input-actions, InputContextHandler). So Rivet does the same with no new vocabulary: a struct's fields are InputActions, their types the action's Type (`bool` Bool, `number` Direction1D, `Vector2` Direction2D), `@keys` their InputBindings, and `Net`, `Net.swing`, `.Pressed`, `GetState()` are Roblox's own, so InputActionLabel, `Enabled` and Roblox's docs work as they are. Rivet adds three things none of them has together: a compile error for an action a device can't do, the server hearing it as each player's (it can't see input, so each client sends each change, checked: a bool, a number in -1 to 1, at most 60 a second, directions at most 20 a second, newest last), and tests that press it, since a test runs no client. Touch buttons are Rivet's, a column above Roblox's jump button, because Roblox's input actions make none of their own (a binding takes a button the game makes, `UIButton`), and pankiikust/input_src writes its own for the same reason. A `client input struct` stays on the client, for screens. Left out: VR's own bindings, ViewportPosition and CFrame actions, Direction3D, and players rebinding keys (Roblox's bindings can be changed at run time; no game here needs it).
+  undo:    medium: check.rs `action`, `keys`, `input_field`, `play_input`; luau.rs `inputs`; runtime.rs INPUT_HEARD, INPUT_CLIENT; examples/fireflies back to InputBegan
+
+2026-12-15  A screen follows a Roblox service's properties
+  before:  client var display = GuiService.ViewportDisplaySize
+           client {
+               GuiService.GetPropertyChangedSignal("ViewportDisplaySize").Connect(|| {
+                   display = GuiService.ViewportDisplaySize
+               })
+           }
+           UIScale(Scale: if display == .Large { 1.6 } else { 1 })
+  after:   UIScale(Scale: if GuiService.ViewportDisplaySize == .Large { 1.6 } else { 1 })
+           -- Luau: game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(...)
+  why:     pain 41: what device a player holds (`UserInputService.PreferredInput`) and how big their screen is (`GuiService.ViewportDisplaySize`) change while they play, and a screen must change with them. A property follows what it reads (Screens); now that covers a service's properties, which Roblox says it changes through `GetPropertyChangedSignal`, and an input action's state, through `StateChanged`. A property that holds an Instance, such as `Players.LocalPlayer`, is left out: it never changes for a script, and following it put a signal into every screen that names it.
+  undo:    easy: follow.rs `read_key`, `changes`; luau.rs Prop and Input watches
+
+2026-12-15  A following property's function sets the property itself, and a set with one function calls it at once
+  before:  TextLabel(Text: "Coins: {coins}", Parent: holder)
+           -- Luau: local function _8()
+           --           return `Coins: {coins}`
+           --       end
+           --
+           --       rivet_follow(_7, "Text", _8, rivet_shows[2])
+           --
+           --       -- a change: rivet_show walks the set; its function sets (instance :: any)[property] = value()
+  after:   -- the same Rivet
+           -- Luau: local function _10()
+           --           _9.Text = `Coins: {coins}`
+           --       end
+           --
+           --       rivet_follow(_9, _10, rivet_shows[2])
+           --
+           --       -- a change: rivet_show(set) calls set.one, the set's only function, which sets Text
+  why:     step 12, the screens' label job (bench/targets/screens): by hand a change is `coins_text.Text = ...`; Rivet's was a call of `rivet_show`, a walk of the set, a closure, the value's function and a property set by name through `any`. Now the function Rivet writes sets the property by its own name (`setter`), as by hand; a set keeps its function apart when it holds one (`one`), and `rivet_show` is two lines that call it or walk the rest (`rivet_show_each`), small enough that Luau writes it in place at -O2. A change that tells several sets calls `rivet_show_sets`, which runs a function in two of them once. A set is compacted once half of it has left, not after 16. Off Roblox a label change is 1.062 times by hand interpreted and 1.112 native (was 1.180 and 1.309); on Roblox 1.007, faster in 4 of 9 tasks (was 1.057). It can be no less: by hand sets the same Text, and Rivet must also call what follows `coins`. Rivet code doesn't change.
+  undo:    easy: luau.rs `setter`, `show`; runtime.rs `FOLLOW`
+
+2026-12-15  A kept row is made by one function, names what it puts in its owner, and sets a changed field through its own setters
+  before:  for item in items {
+               Frame() {
+                   TextLabel(Text: item.name)
+                   TextLabel(Text: "{item.price} coins")
+               }
+           }
+           -- Luau: for _, item in items do
+           --           rivet_row(item, function()
+           --               ...
+           --               rivet_field(_5, "Text", _6, item, "price")
+           --               ...
+           --               frame_.Parent = frame
+           --           end)
+           --       end
+           --
+           --       -- each row: a new closure, a pcall, three tables, a deep copy, the shop's children read after it
+           --       -- set_price: rivet_show_item(items[i], "price", rivet_shows[1])
+  after:   -- the same Rivet
+           -- Luau: local function _3(item: {any}, _4)
+           --           ...
+           --           local function _8(item: {any})
+           --               _7.Text = `{item.price} coins`
+           --           end
+           --
+           --           _8(item)
+           --           rivet_field(_4, _8, "price")
+           --           ...
+           --           frame_.Parent = frame
+           --           rivet_made(_4, frame_)
+           --       end
+           --
+           --       for _, item: {any} in items do
+           --           rivet_row(item, _3)
+           --       end
+           --
+           --       rivet_rows(frame, _2, true, "flat", { id = true, name = true, price = true }, rivet_shows[1])
+           --
+           --       -- set_price: rivet_show(rivet_shows[1], items[i], "price")
+  why:     step 12, the screens' shop and price jobs (bench/targets/screens). A row is now made by one function written before the `for` (`row_maker`), given the item and the row's own table, which holds the stops of what follows inside the row, what it put in the owner and its setters by field; no closure, `pcall` or table is made per row but that one. The owner's children were read after every row to learn what it made, which grows with the square of the list; now, when the row's own lines are all that can put anything in the owner, each such line names its Instance (`rivet_made`). That holds when the owner is named in the row only as a `Parent` its lines set as they run, every other `Parent` the row or a function it calls sets is an Instance made there or nil, and it calls no function value (`rows_listed`); every row in the games and cases does. Any other row has the owner's children read as before. An item whose fields hold no tables is copied with one `table.clone` (`"flat"`), else table by table. A property that reads an item's field only is the row's own setter, recorded by field; a change to one item's field (`rivet_show` with the item and the field) calls that row's setters and copies the field. A row that leaves with `break` or `continue` is no keyed row now: its block is made again whole (that `continue` was written inside the row's function, which Luau refuses). Off Roblox a shop is 1.087 times by hand interpreted, 1.064 native (was 1.254, 1.240), a price 1.366 and 1.533 (was 1.737, 1.923); on Roblox a shop 1.03 to 1.13 (was 1.165), a price 1.12 (was 1.184). Neither can be ahead: by hand makes the same Instances and sets the same Text, and keeps nothing else. The rows print what they did before on add, remove, reorder, duplicates, a deep field and a range scrolled (checked against main off Roblox), and `tests/roblox/run.py` screens, workshop, gavel, keep, garden, lanterns and beacons pass on real Roblox. Rivet code doesn't change.
+  undo:    medium: luau.rs `row_maker`, `rows_listed`, `own_parents`, `parents_made_here`, `flat_row_item`, the `Parent` assignment's `rivet_made`; runtime.rs `ROWS`; follow.rs's `jump_out` check for keyed rows
+
+2026-12-15  The screens' three jobs are a job of bench/targets, timed by one harness for every form
+  before:  research/bench/screens.luau timed by hand and Rivet beside the libraries; bench/targets/README.md's screens row quoted PR 33
+  after:   bench/targets/screens/main.rivet       -- research/bench/screens.rivet
+           bench/targets/screens/target.luau      -- by hand, keeping the game's items and coins as Rivet's version does
+           bench/targets/screens/harness.luau     -- --!form shop, coins_label, set_coins, set_price
+           bench/targets/screens/stand-in.luau    -- --!use research/bench/stand-in.luau
+           python3 bench/targets/run.py screens --roblox 9
+  why:     so the screens are timed as the other targets are: nine runs off Roblox in turns, and on Roblox Rivet and the target seven times each in one task, reported run by run. A job's `harness.luau` times every form alike, each form a module that hands it the functions its `--!form` line names; a stand-in that is the one line `--!use path` is that file. The shop is timed last, since the research stand-in never frees a destroyed Instance and the heap it leaves slowed what came after.
+  undo:    easy: delete bench/targets/screens; run.py `with_harness`, `stand_in_text`
+
 2026-12-15  Rivet warns of code that checks but is likely a slip; `rivet check` fails on a warning, for CI
   before:  -- examples/beacons/weapons.rivet
            use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other, ability_name}
@@ -2676,5 +2882,5 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- compiled; "sword" is 12, and nothing says the 10 is lost
   after:   map-key-errors.rivet:1:41: error: `"sword"` is a key twice in this map
               help: a map keeps one value for each key: take one of them out
-  why:     a struct's field given twice was already an error, and every linter in the collection flags a table key given twice (Luau's TableLiteral, Selene's and larvae's duplicate_keys). A map written out with one key twice always loses a value, so it is an error, not a warning: written numbers, strings, bools and enum cases.
+  why:     a struct's field given twice was already an error, and every Luau linter read flags a table key given twice (Luau's TableLiteral, Selene's and larvae's duplicate_keys). A map written out with one key twice always loses a value, so it is an error, not a warning: written numbers, strings, bools and enum cases.
   undo:    easy: check.rs `map`

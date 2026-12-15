@@ -1,0 +1,54 @@
+-- `Lifetime`: handlers, timers and threads that end when code says so.
+fn round(number: int) {
+    let life = Lifetime()
+    let turn = Lifetime(within: life)
+
+    after(2) until turn {
+        print("round {number}: too slow")
+    }
+
+    spawn until life {
+        defer {
+            print("round {number}: the thread cleans up")
+        }
+
+        loop {
+            await task.wait(0.5)
+            print("round {number}: tick")
+        }
+    }
+
+    on turn.ended {
+        print("round {number}: the turn is over")
+    }
+
+    on life.ended {
+        print("round {number}: over")
+    }
+
+    await task.wait(1.2)
+    life.end()
+    life.end()
+    print("round {number}: ended twice, once")
+
+    on life.ended {
+        print("round {number}: ended already, so at once")
+    }
+
+    spawn until life {
+        print("never")
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+let held = Lifetime(within: arena)
+
+on held.ended {
+    print("the arena's lifetime ends with it")
+}
+
+spawn {
+    await round(1)
+    arena.Destroy()
+    print("done")
+}

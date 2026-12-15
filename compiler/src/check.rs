@@ -19,7 +19,9 @@ use crate::syntax::tree::{
     StmtKind, Tree, TypeKind,
 };
 use crate::typed::*;
-use crate::types::{ANY, BOOL, BUFFER, ERROR, INT, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT};
+use crate::types::{
+    ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, NEVER, NIL, NUMBER, STRING, Ty, TypeId, UNIT,
+};
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -72,6 +74,8 @@ pub fn check_names(
         turned_away: Vec::new(),
         in_test: false,
         pinned: HashMap::new(),
+        through: HashSet::new(),
+        as_is: None,
         type_params: HashMap::new(),
         prelude: Vec::new(),
         names: Names {
@@ -147,7 +151,12 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
         DeclKind::Fn(_) => fn_mods(mods).is_some(),
         DeclKind::Struct { .. } => matches!(
             words.as_slice(),
-            ["saved"] | ["tag"] | ["entity"] | ["client", "entity"]
+            ["saved"]
+                | ["tag"]
+                | ["entity"]
+                | ["client", "entity"]
+                | ["input"]
+                | ["client", "input"]
         ),
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
@@ -307,6 +316,12 @@ struct Checker<'a> {
     /// Tree expressions already checked, read as this instead: the value
     /// before `?.`, as the local it is held in.
     pinned: HashMap<ExprId, TExprId>,
+    /// The values before a `?.` whose chain is being checked: the `?.`
+    /// after each reads on, as `.` does (`opt_chain`).
+    through: HashSet<ExprId>,
+    /// The `Character` of `player.Character as? Model`, read as the model
+    /// it is rather than as Roblox's rig.
+    as_is: Option<Span>,
     /// The type parameters of the generic function being checked, by name.
     type_params: HashMap<String, TypeId>,
     /// The `let`s a pattern's tuple adds at the start of its arm:
@@ -1937,6 +1952,7 @@ impl<'a> Checker<'a> {
             ["bool"] => BOOL,
             ["buffer"] => BUFFER,
             ["any"] => ANY,
+            ["Lifetime"] => LIFETIME,
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -2060,16 +2076,19 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } => {
-                    let (saved, tagged, entity) =
+                    let (saved, tagged, entity, input) =
                         match mods.iter().map(|m| m.text.as_str()).collect::<Vec<_>>()[..] {
-                            [] => (false, false, None),
-                            ["saved"] => (true, false, None),
-                            ["tag"] => (false, true, None),
-                            ["entity"] => (false, false, Some(Side::Server)),
-                            ["client", "entity"] => (false, false, Some(Side::Client)),
+                            [] => (false, false, None, None),
+                            ["saved"] => (true, false, None, None),
+                            ["tag"] => (false, true, None, None),
+                            ["entity"] => (false, false, Some(Side::Server), None),
+                            ["client", "entity"] => (false, false, Some(Side::Client), None),
+                            ["input"] => (false, false, None, Some(Side::Server)),
+                            ["client", "input"] => (false, false, None, Some(Side::Client)),
                             _ => continue,
                         };
-                    if (!generics.is_empty() && (saved || tagged || entity.is_some()))
+                    if (!generics.is_empty()
+                        && (saved || tagged || entity.is_some() || input.is_some()))
                         || (!supers.is_empty() && !tagged)
                     {
                         continue;
@@ -2095,6 +2114,7 @@ impl<'a> Checker<'a> {
                         entity,
                         params,
                         methods: Vec::new(),
+                        input,
                     });
                     if let Some(base) = tag {
                         self.p.types.tag_bases.insert(sid, base);
@@ -2228,6 +2248,12 @@ impl<'a> Checker<'a> {
                             .any(|(n, _, _): &(String, _, _)| *n == name.text)
                         {
                             self.error(name.span, format!("`{}` is already a field", name.text));
+                        }
+                        if self.p.structs[sid as usize].input.is_some() {
+                            self.action(sid, attrs, name, t, *default);
+                            fields.push((name.text.clone(), t, None));
+                            was.push(None);
+                            continue;
                         }
                         self.in_defaults = true;
                         let d = default.map(|d| self.expr_to(d, t));
@@ -2363,6 +2389,7 @@ impl<'a> Checker<'a> {
             entity: None,
             params: Vec::new(),
             methods: Vec::new(),
+            input: None,
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
@@ -2734,6 +2761,409 @@ impl<'a> Checker<'a> {
     }
 
     /// `@was(old)` on a field: the name a save kept it under before.
+    /// An `input struct`'s field: an action, whose type says what its state
+    /// is, and whose `@keys` say what moves it on each device.
+    fn action(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        name: &tree::Name,
+        ty: TypeId,
+        default: Option<ExprId>,
+    ) {
+        let n = &name.text;
+        let kind = match self.p.types.get(ty) {
+            Ty::Bool => Some(ActionKind::Bool),
+            Ty::Number => Some(ActionKind::Direction1D),
+            Ty::Data(d, _) if api().datatypes[*d as usize].name == "Vector2" => {
+                Some(ActionKind::Direction2D)
+            }
+            _ => None,
+        };
+        let Some(kind) = kind else {
+            self.diags.push(
+                Diagnostic::new(
+                    name.span,
+                    format!("an action is a `bool`, a `number` or a `Vector2`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
+                )
+                .help("a button is a `bool`; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`"),
+            );
+            return;
+        };
+        if let Some(d) = default {
+            self.diags.push(
+                Diagnostic::new(
+                    self.tree.expr(d).span,
+                    "an action starts at rest: `false`, `0` or `Vector2.zero`".to_string(),
+                )
+                .help("take the `= ...` away"),
+            );
+        }
+        if api()
+            .class("InputContext")
+            .is_some_and(|c| api().member(c, n).is_some())
+            || n == "of"
+        {
+            self.error(
+                name.span,
+                format!(
+                    "`{n}` is a name the `InputContext` has already: name the action otherwise"
+                ),
+            );
+        }
+        let mut keys: Vec<Keys> = Vec::new();
+        let mut touch: Option<Option<String>> = None;
+        let mut found = false;
+        for a in attrs {
+            if a.name.text != "keys" {
+                self.diags.push(
+                    Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text)).help(
+                        "an action says its keys: `@keys(.Space, .ButtonA, touch: \"Jump\")`",
+                    ),
+                );
+                continue;
+            }
+            if found {
+                self.error(
+                    a.span,
+                    "an action takes one `@keys`, with every key in it".to_string(),
+                );
+                continue;
+            }
+            found = true;
+            for arg in a.args.as_deref().unwrap_or(&[]) {
+                let at = self.tree.expr(arg.value).span;
+                match &arg.name {
+                    Some(t) if t.text == "touch" => {
+                        match &self.tree.expr(arg.value).kind {
+                            ExprKind::String(text) if !text.is_empty() => {
+                                touch = Some(Some(text.clone()))
+                            }
+                            ExprKind::Nil => touch = Some(None),
+                            _ => self.diags.push(
+                                Diagnostic::new(
+                                    at,
+                                    "`touch:` is the text of the button Rivet makes for it, or `nil` for none".to_string(),
+                                )
+                                .help("`touch: \"Jump\"`"),
+                            ),
+                        }
+                        if kind == ActionKind::Direction2D
+                            && touch.as_ref().is_some_and(|t| t.is_some())
+                        {
+                            self.diags.push(
+                                Diagnostic::new(at, "a `Vector2` has no touch button: a stick on the screen is planned".to_string())
+                                    .help("write `touch: nil`; Roblox's own stick still moves the character"),
+                            );
+                        }
+                    }
+                    Some(other) => self.diags.push(
+                        Diagnostic::new(
+                            other.span,
+                            format!(
+                                "`@keys` takes keys, then `touch:`; it has no `{}:`",
+                                other.text
+                            ),
+                        )
+                        .help("`@keys(.Space, .ButtonA, touch: \"Jump\")`"),
+                    ),
+                    None => {
+                        if let Some(k) = self.keys(arg.value, kind, n) {
+                            keys.push(k);
+                        }
+                    }
+                }
+            }
+        }
+        if !found {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` says no keys")).help(format!(
+                    "`@keys(.Space, .ButtonA, touch: \"{}\")` before it",
+                    title(n)
+                )),
+            );
+            return;
+        }
+        let devices: Vec<Device> = keys
+            .iter()
+            .flat_map(|k| k.parts().into_iter().map(|(key, _)| device(key)))
+            .collect();
+        if !keys.is_empty() && !devices.contains(&Device::Keyboard) {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` has no key on a keyboard or mouse, so a player at a computer can't use it"))
+                    .help("give it one too, such as `.E` or `.MouseLeftButton`"),
+            );
+        }
+        if !keys.is_empty() && !devices.contains(&Device::Gamepad) {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` has no gamepad button, so a player with a gamepad or on a console can't use it"))
+                    .help("give it one too, such as `.ButtonX`"),
+            );
+        }
+        let Some(touch) = touch else {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` doesn't say what a player on a phone uses"))
+                    .help(if kind == ActionKind::Direction2D {
+                        "add `touch: nil`: a `Vector2` has no touch button yet".to_string()
+                    } else {
+                        format!("add `touch: \"{}\"` to `@keys` for a button on the screen, or `touch: nil` for none", title(n))
+                    }),
+            );
+            return;
+        };
+        let def = &mut self.p.inputs.iter_mut().find(|d| d.sid == sid);
+        let action = ActionDef {
+            name: n.clone(),
+            kind,
+            keys,
+            touch,
+        };
+        match def {
+            Some(d) => d.actions.push(action),
+            None => self.p.inputs.push(InputDef {
+                sid,
+                actions: vec![action],
+            }),
+        }
+    }
+
+    /// One binding in `@keys`: a key, `(.Q, .E)` or `(.W, .A, .S, .D)`, as
+    /// the action's type takes it.
+    /// For the editor: a key, `.ButtonR2`, names a `KeyCode`.
+    fn key_member(&mut self, span: Span) {
+        if let Some(&e) = api().enum_index.get("KeyCode") {
+            self.member(span, Recv::RobloxEnum(e));
+        }
+    }
+
+    /// For the editor: `Pressed` or `GetState` names an InputAction's member.
+    fn action_member(&mut self, span: Span) {
+        let ty = self
+            .p
+            .types
+            .add(Ty::Class(api().class("InputAction").unwrap() as u32));
+        self.member(span, Recv::Ty(ty));
+    }
+
+    fn keys(&mut self, e: ExprId, kind: ActionKind, action: &str) -> Option<Keys> {
+        let at = self.tree.expr(e).span;
+        let one = |c: &mut Self, e: ExprId| -> Option<String> {
+            let x = c.tree.expr(e);
+            let ExprKind::Case(k) = &x.kind else {
+                c.diags.push(
+                    Diagnostic::new(x.span, "a key is a `KeyCode`, written `.Space`".to_string())
+                        .help("`.E`, `.ButtonX`, `.MouseLeftButton`, `.Thumbstick1`"),
+                );
+                return None;
+            };
+            let known = api()
+                .enum_index
+                .get("KeyCode")
+                .is_some_and(|&en| api().enums[en].items.iter().any(|(i, _)| *i == k.text));
+            if !known {
+                c.error(k.span, format!("`KeyCode` has no `{}`", k.text));
+                return None;
+            }
+            c.key_member(k.span);
+            if device(&k.text) == Device::Other {
+                c.diags.push(
+                    Diagnostic::new(
+                        k.span,
+                        format!("`.{}` is not a key, a button, a trigger or a stick", k.text),
+                    )
+                    .help("a pointer, a wheel, a pinch or a sensor as a key is planned"),
+                );
+                return None;
+            }
+            Some(k.text.clone())
+        };
+        let items: Vec<ExprId> = match &self.tree.expr(e).kind {
+            ExprKind::Tuple(items) => items.clone(),
+            _ => vec![e],
+        };
+        let keys: Vec<String> = items.iter().filter_map(|&i| one(self, i)).collect();
+        if keys.len() != items.len() {
+            return None;
+        }
+        let stick = |k: &str| k == "Thumbstick1" || k == "Thumbstick2";
+        let trigger = |k: &str| k == "ButtonL2" || k == "ButtonR2";
+        let wrong = |c: &mut Self, msg: String, help: &str| {
+            c.diags
+                .push(Diagnostic::new(at, msg).help(help.to_string()));
+            None
+        };
+        match (kind, keys.as_slice()) {
+            (ActionKind::Bool, [k]) if stick(k) => wrong(
+                self,
+                format!("`.{k}` is a stick, and `{action}` a `bool`"),
+                "a stick gives a `Vector2`",
+            ),
+            (ActionKind::Bool, [k]) => Some(Keys::One(k.clone())),
+            (ActionKind::Bool, _) => wrong(
+                self,
+                format!("`{action}` is a `bool`: each key presses it alone"),
+                "write each key on its own: `@keys(.E, .F, .ButtonX, touch: nil)`",
+            ),
+            (ActionKind::Direction1D, [k]) if trigger(k) => Some(Keys::One(k.clone())),
+            (ActionKind::Direction1D, [_]) => wrong(
+                self,
+                format!("`{action}` is a `number`, from -1 to 1: one key alone only gives one end"),
+                "two keys, the one for -1 first, `(.Q, .E)`, or a trigger, `.ButtonR2`",
+            ),
+            (ActionKind::Direction1D, [a, b]) if !stick(a) && !stick(b) => {
+                Some(Keys::Two(a.clone(), b.clone()))
+            }
+            (ActionKind::Direction1D, _) => wrong(
+                self,
+                format!("`{action}` is a `number`, from -1 to 1"),
+                "two keys, the one for -1 first, `(.Q, .E)`, or a trigger, `.ButtonR2`",
+            ),
+            (ActionKind::Direction2D, [k]) if stick(k) => Some(Keys::One(k.clone())),
+            (ActionKind::Direction2D, [u, l, d, r])
+                if !stick(u) && !stick(l) && !stick(d) && !stick(r) =>
+            {
+                Some(Keys::Four(u.clone(), l.clone(), d.clone(), r.clone()))
+            }
+            (ActionKind::Direction2D, _) => wrong(
+                self,
+                format!("`{action}` is a `Vector2`"),
+                "a stick, `.Thumbstick1`, or four keys in the order of W, A, S and D: up, left, down, right, `(.W, .A, .S, .D)`",
+            ),
+        }
+    }
+
+    /// The action of an input struct a name says, or an error naming them.
+    fn action_index(&mut self, sid: StructId, name: &tree::Name) -> Option<u32> {
+        let def = &self.p.structs[sid as usize];
+        if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == name.text) {
+            return Some(i as u32);
+        }
+        let names: Vec<String> = def
+            .fields
+            .iter()
+            .map(|(n, _, _)| format!("`{n}`"))
+            .collect();
+        let near = Self::nearest(&name.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
+        let mut d = Diagnostic::new(
+            name.span,
+            format!("`{}` has no action `{}`", def.name, name.text),
+        );
+        d = match near {
+            Some(near) => d.help(format!("did you mean `{near}`?")),
+            None => d.help(format!("its actions are {}", names.join(", "))),
+        };
+        self.diags.push(d);
+        None
+    }
+
+    /// `Net.swing.Pressed`, `Released` or `StateChanged`, and `Net.of(player).swing`:
+    /// what an input struct's actions do and hold.
+    fn input_field(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> Option<TExprId> {
+        let api = api();
+        match self.tree.expr(obj).kind.clone() {
+            ExprKind::Field(inner, action) => {
+                let ExprKind::Name(n) = &self.tree.expr(inner).kind else {
+                    return None;
+                };
+                let Some(Binding::Struct(sid)) = self.lookup(n) else {
+                    return None;
+                };
+                let side = self.p.structs[sid as usize].input?;
+                let which = match field.text.as_str() {
+                    "Pressed" => 0,
+                    "Released" => 1,
+                    "StateChanged" => 2,
+                    _ => return None,
+                };
+                self.saw(inner);
+                self.member(action.span, Recv::Struct(sid));
+                self.action_member(field.span);
+                let i = match self.action_index(sid, &action) {
+                    Some(i) => i,
+                    None => return Some(self.err_expr(span)),
+                };
+                let state = self.p.structs[sid as usize].fields[i as usize].1;
+                if which < 2 && !matches!(self.p.types.get(state), Ty::Bool) {
+                    self.diags.push(
+                        Diagnostic::new(
+                            field.span,
+                            format!(
+                                "`{}` is a `{}`: only a `bool` is pressed and released",
+                                action.text,
+                                self.p.types.name(state)
+                            ),
+                        )
+                        .help(format!(
+                            "`on {n}.{}.StateChanged` runs on each change",
+                            action.text
+                        )),
+                    );
+                    return Some(self.err_expr(span));
+                }
+                let player = self
+                    .p
+                    .types
+                    .add(Ty::Class(api.class("Player").unwrap() as u32));
+                let mut params = Vec::new();
+                if side == Side::Server {
+                    params.push(player);
+                }
+                if which == 2 {
+                    params.push(state);
+                }
+                let ty = self.p.types.add(Ty::Signal(params, false));
+                Some(self.p.add(TExprKind::InputSignal(sid, i, which), ty, span))
+            }
+            ExprKind::Call(callee, args) => {
+                let ExprKind::Field(inner, of) = &self.tree.expr(callee).kind else {
+                    return None;
+                };
+                let ExprKind::Name(n) = &self.tree.expr(*inner).kind else {
+                    return None;
+                };
+                let Some(Binding::Struct(sid)) = self.lookup(n) else {
+                    return None;
+                };
+                self.p.structs[sid as usize].input?;
+                if of.text != "of" {
+                    return None;
+                }
+                self.saw(*inner);
+                self.member(of.span, Recv::Struct(sid));
+                self.member(field.span, Recv::Struct(sid));
+                if self.p.structs[sid as usize].input == Some(Side::Client) {
+                    for a in &args {
+                        self.expr(a.value, None);
+                    }
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{n}` is a `client input struct`: only each client hears it"),
+                        )
+                        .help(format!("on the client, `{n}.{}.GetState()`; for the server to hear it, take `client` away", field.text)),
+                    );
+                    return Some(self.err_expr(span));
+                }
+                if args.len() != 1 || args[0].name.is_some() {
+                    self.error(span, format!("`{n}.of` takes one value, the player"));
+                    return Some(self.err_expr(span));
+                }
+                let player = self
+                    .p
+                    .types
+                    .add(Ty::Class(api.class("Player").unwrap() as u32));
+                let p = self.expr_to(args[0].value, player);
+                let i = match self.action_index(sid, field) {
+                    Some(i) => i,
+                    None => return Some(self.err_expr(span)),
+                };
+                let ty = self.p.structs[sid as usize].fields[i as usize].1;
+                Some(self.p.add(TExprKind::InputOf(sid, i, p), ty, span))
+            }
+            _ => None,
+        }
+    }
+
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
@@ -3822,7 +4252,7 @@ impl<'a> Checker<'a> {
             | TExprKind::SetAttr(..)
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
-            | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_), _)
+            | TExprKind::Play(Play::Join | Play::Leave | Play::Call(_) | Play::Input(..), _)
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Catch(_)
@@ -4413,15 +4843,18 @@ impl<'a> Checker<'a> {
     /// `x as? T`: the Instance as the class, tag struct or type with
     /// children, or `nil`.
     fn as_opt(&mut self, value: ExprId, ty: tree::TypeId, word: &str, span: Span) -> TExprId {
-        let mut v = self.expr(value, None);
-        // `player.Character as? Model` asks the character as it is, not as
-        // Roblox's rig: a game's own characters may have no `Humanoid`.
-        if let TExprKind::AsKids(raw, sid) = self.p.expr(v).kind
-            && matches!(&self.p.expr(raw).kind, TExprKind::Field(_, f) if f == "Character")
-            && self.roblox_kids.get("Character") == Some(&sid)
-        {
-            v = raw;
-        }
+        // `player.Character as? Model`, or `cy?.Character as? Model`, asks
+        // the character as it is, not as Roblox's rig: a game's own
+        // characters may have no `Humanoid`.
+        let was = self.as_is;
+        self.as_is = match &self.tree.expr(value).kind {
+            ExprKind::Field(_, f) | ExprKind::OptField(_, f) if f.text == "Character" => {
+                Some(f.span)
+            }
+            _ => None,
+        };
+        let v = self.expr(value, None);
+        self.as_is = was;
         let to = self.ty(ty);
         let vty = self.p.expr(v).ty;
         let from = self.p.types.strip_optional(vty);
@@ -5457,10 +5890,10 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(o).ty;
         if !matches!(
             self.p.types.get(ty),
-            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Error
+            Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Lifetime | Ty::Error
         ) {
             let msg = format!(
-                "`until` needs an Instance, which ends it when destroyed, and this is {}",
+                "`until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is {}",
                 self.name_of(ty)
             );
             let at = self.p.expr(o).span;
@@ -5882,6 +6315,10 @@ impl<'a> Checker<'a> {
             return self.p.add(x.kind, x.ty, x.span);
         }
         self.saw(id);
+        if let Some(q) = self.opt_below(id) {
+            let span = self.tree.expr(id).span;
+            return self.opt_chain(id, q, hint, span);
+        }
         let e = self.tree.expr(id);
         let span = e.span;
         match &e.kind {
@@ -6282,6 +6719,13 @@ impl<'a> Checker<'a> {
                     format!("`{name}` is an entity struct: `for x in {name}` goes over every one, and `{name}.add(...)` makes one"),
                 );
                 return self.err_expr(span);
+            }
+            Some(Binding::Struct(s)) if self.p.structs[s as usize].input.is_some() => {
+                let ty = self
+                    .p
+                    .types
+                    .add(Ty::Class(api().class("InputContext").unwrap() as u32));
+                return self.p.add(TExprKind::InputContext(s), ty, span);
             }
             Some(Binding::Struct(_)) => {
                 self.error(
@@ -6908,6 +7352,16 @@ impl<'a> Checker<'a> {
                     self.no_entity_member(sid, field);
                     return self.err_expr(span);
                 }
+                Some(Binding::Struct(sid)) if self.p.structs[sid as usize].input.is_some() => {
+                    let Some(i) = self.action_index(sid, field) else {
+                        return self.err_expr(span);
+                    };
+                    let ty = self
+                        .p
+                        .types
+                        .add(Ty::Class(api.class("InputAction").unwrap() as u32));
+                    return self.p.add(TExprKind::InputAction(sid, i), ty, span);
+                }
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].saved => {
                     if field.text == "mine" {
                         let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
@@ -6930,6 +7384,9 @@ impl<'a> Checker<'a> {
                 }
                 _ => {}
             }
+        }
+        if let Some(e) = self.input_field(obj, field, span) {
+            return e;
         }
         let space = self.space(obj);
         match space {
@@ -7028,6 +7485,9 @@ impl<'a> Checker<'a> {
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
         self.member(field.span, Recv::Ty(oty));
+        if oty == LIFETIME {
+            return self.life_field(o, field, span);
+        }
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -7060,7 +7520,7 @@ impl<'a> Checker<'a> {
         {
             // `player.Character` is a `Character`: Roblox's own children are
             // looked at as `as?` does, so it is nil while one is missing.
-            if field.text == "Character" {
+            if field.text == "Character" && self.as_is != Some(field.span) {
                 let model = self
                     .p
                     .types
@@ -7652,6 +8112,46 @@ impl<'a> Checker<'a> {
             return self.remote_call(f, callee, args, span);
         }
         if let ExprKind::Field(obj, method) = &c.kind
+            && method.text == "GetState"
+            && args.is_empty()
+            && let ExprKind::Field(inner, action) = &self.tree.expr(*obj).kind
+            && let ExprKind::Name(n) = &self.tree.expr(*inner).kind
+            && let Some(Binding::Struct(sid)) = self.lookup(n)
+            && self.p.structs[sid as usize].input.is_some()
+        {
+            self.saw(*inner);
+            self.member(action.span, Recv::Struct(sid));
+            self.action_member(method.span);
+            let Some(i) = self.action_index(sid, action) else {
+                return self.err_expr(span);
+            };
+            let ty = self.p.structs[sid as usize].fields[i as usize].1;
+            return self.p.add(TExprKind::InputState(sid, i), ty, span);
+        }
+        if let ExprKind::Field(obj, method) = &c.kind
+            && let ExprKind::Name(n) = &self.tree.expr(*obj).kind
+            && let Some(Binding::Struct(sid)) = self.lookup(n)
+            && self.p.structs[sid as usize].input.is_some()
+        {
+            self.saw(*obj);
+            let msg = if method.text == "of" {
+                format!(
+                    "`{n}.of(player)` reads one action's state: `{n}.of(player).{}`",
+                    self.p.structs[sid as usize]
+                        .fields
+                        .first()
+                        .map_or("action", |f| f.0.as_str())
+                )
+            } else {
+                format!("`{n}.{}` is an action; it is not called", method.text)
+            };
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, msg);
+            return self.err_expr(span);
+        }
+        if let ExprKind::Field(obj, method) = &c.kind
             && let ExprKind::Name(n) = &self.tree.expr(*obj).kind
             && (n == "int" || n == "number")
             && self.lookup(n).is_none()
@@ -7737,12 +8237,28 @@ impl<'a> Checker<'a> {
             ExprKind::Name(name) if self.lookup(name).is_none() && name == "Set" => {
                 return self.new_set(args, hint, span);
             }
+            ExprKind::Name(name) if self.lookup(name).is_none() && name == "Lifetime" => {
+                return self.new_life(args, span);
+            }
             ExprKind::Name(name)
                 if self.lookup(name).is_none()
                     && self.in_test
                     && (name == "join" || name == "leave") =>
             {
                 return self.play(name == "join", args, span);
+            }
+            ExprKind::Name(name)
+                if self.lookup(name).is_none()
+                    && self.in_test
+                    && matches!(name.as_str(), "press" | "hold" | "release" | "tilt") =>
+            {
+                let verb = match name.as_str() {
+                    "press" => InputVerb::Press,
+                    "hold" => InputVerb::Hold,
+                    "release" => InputVerb::Release,
+                    _ => InputVerb::Tilt,
+                };
+                return self.play_input(verb, args, span);
             }
             ExprKind::Name(name)
                 if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
@@ -7778,6 +8294,9 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(cl) = api.class(name) {
                     return self.new_instance(cl, args, span);
+                }
+                if let Some(made) = self.global_call(name, c.span, args, span) {
+                    return made;
                 }
             }
             ExprKind::Name(name) => {
@@ -7896,6 +8415,160 @@ impl<'a> Checker<'a> {
                 self.error(s, msg);
                 self.err_expr(span)
             }
+        }
+    }
+
+    /// `Lifetime()`, which ends when code says so, or `Lifetime(within: x)`,
+    /// which ends with `x` too: an Instance when it is destroyed, or a
+    /// lifetime when it ends.
+    fn new_life(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let mut within = None;
+        let mut ok = true;
+        for (i, a) in args.iter().enumerate() {
+            let named_ok = a.name.as_ref().is_none_or(|n| n.text == "within");
+            if i > 0 || !named_ok {
+                self.expr(a.value, None);
+                ok = false;
+                continue;
+            }
+            let w = self.expr(a.value, None);
+            let ty = self.p.expr(w).ty;
+            if !matches!(
+                self.p.types.get(ty),
+                Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) | Ty::Lifetime | Ty::Error
+            ) {
+                let msg = format!(
+                    "a lifetime is within an Instance, which ends it when destroyed, or another `Lifetime`, and this is {}",
+                    self.name_of(ty)
+                );
+                let at = self.p.expr(w).span;
+                let d = Diagnostic::new(at, msg);
+                let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
+                    d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                } else {
+                    d
+                };
+                self.diags.push(d);
+            }
+            within = Some(w);
+        }
+        if !ok {
+            self.diags.push(
+                Diagnostic::new(span, "`Lifetime` takes nothing, or what it is within")
+                    .help("`Lifetime()` ends when code says so; `Lifetime(within: arena)` ends with `arena` too"),
+            );
+            return self.err_expr(span);
+        }
+        self.p.add(
+            TExprKind::Static("rivet_life".into(), within.into_iter().collect()),
+            LIFETIME,
+            span,
+        )
+    }
+
+    /// `life.ended`: the event `on` runs a block on once the lifetime ends.
+    fn life_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
+        if field.text != "ended" {
+            let mut d =
+                Diagnostic::new(field.span, format!("a `Lifetime` has no `{}`", field.text));
+            if field.text == "end" {
+                d = d.help("call it: `life.end()`");
+            } else {
+                d = d
+                    .help("it has `life.end()`, and `on life.ended { }` runs a block when it ends");
+            }
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        // The lifetime itself, as an event: `on` connects to it.
+        let x = self.p.expr(o).clone();
+        let ty = self.p.types.add(Ty::Signal(Vec::new(), false));
+        self.p.add(x.kind, ty, span)
+    }
+
+    /// `life.end()`: ends what is tied to the lifetime, last tied first.
+    fn life_method(&mut self, o: TExprId, name: &tree::Name, args: &[Arg], span: Span) -> TExprId {
+        for a in args {
+            self.expr(a.value, None);
+        }
+        if name.text != "end" {
+            let msg = format!("a `Lifetime` has no method `{}`", name.text);
+            self.diags
+                .push(Diagnostic::new(name.span, msg).help(
+                    "it has `life.end()`, and `on life.ended { }` runs a block when it ends",
+                ));
+            return self.err_expr(span);
+        }
+        if !args.is_empty() {
+            self.error(span, "`end` takes no values: `life.end()`");
+            return self.err_expr(span);
+        }
+        self.p.add(
+            TExprKind::Static("rivet_life_end".into(), vec![o]),
+            UNIT,
+            span,
+        )
+    }
+
+    /// A call of one of Roblox's global functions that a game calls: `time()`,
+    /// the game's clock, and `require(module)`, what a ModuleScript gives
+    /// back, as `any`. `tick()` is refused with what Roblox's docs say to use.
+    fn global_call(
+        &mut self,
+        name: &str,
+        callee: Span,
+        args: &[Arg],
+        span: Span,
+    ) -> Option<TExprId> {
+        match name {
+            "time" => {
+                let Some(roblox::Global::Function(sig)) = api().globals.get("time") else {
+                    return None;
+                };
+                let (args, ret) = self.sig_args("time", &[sig], args, span);
+                Some(
+                    self.p
+                        .add(TExprKind::Static("time".into(), args), ret, span),
+                )
+            }
+            "tick" => {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                self.diags.push(
+                    Diagnostic::new(
+                        callee,
+                        "`tick()` can be off by up to a second and differs between time zones, Roblox's docs say",
+                    )
+                    .help("`time()` is the game's clock; `os.clock()` times a stretch of code, and `DateTime.now()` gives the date"),
+                );
+                Some(self.err_expr(span))
+            }
+            "require" => {
+                if args.len() != 1 || args[0].name.is_some() {
+                    for a in args {
+                        self.expr(a.value, None);
+                    }
+                    self.error(span, "`require` takes one value, the ModuleScript");
+                    return Some(self.err_expr(span));
+                }
+                if let ExprKind::String(path) = &self.tree.expr(args[0].value).kind {
+                    let at = self.tree.expr(args[0].value).span;
+                    self.diags.push(
+                        Diagnostic::new(at, "a Luau module named by its path is used with `use`")
+                            .help(format!("`use \"{path}\" as name {{ fn ... }}`, with the functions the game calls")),
+                    );
+                    return Some(self.err_expr(span));
+                }
+                let module = api().class("ModuleScript").unwrap() as u32;
+                let want = self.p.types.add(Ty::Class(module));
+                let m = self.expr_to(args[0].value, want);
+                Some(
+                    self.p
+                        .add(TExprKind::Static("require".into(), vec![m]), ANY, span),
+                )
+            }
+            _ => None,
         }
     }
 
@@ -8609,6 +9282,107 @@ impl<'a> Checker<'a> {
         self.p.add(TExprKind::Play(what, values), ty, span)
     }
 
+    /// `press(ana, .ButtonR2)`, `hold`, `release` and `tilt(ana, .Thumbstick1,
+    /// Vector2(0, 1))` in a test: what that player's client sends for each
+    /// action of an `input struct` the key, or the touch button of that
+    /// text, is bound to.
+    fn play_input(&mut self, verb: InputVerb, args: &[Arg], span: Span) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let usage = match verb {
+            InputVerb::Tilt => {
+                "`tilt` takes the player, a stick or trigger, and where it is: `tilt(ana, .Thumbstick1, Vector2(0, 1))`, `tilt(ana, .ButtonR2, 0.5)`"
+            }
+            InputVerb::Press => {
+                "`press` takes the player and a key, or a touch button's text: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`"
+            }
+            InputVerb::Hold => {
+                "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
+            }
+            InputVerb::Release => {
+                "`release` takes the player and a key, or a touch button's text: `release(ana, .LeftShift)`"
+            }
+        };
+        let wanted = if verb == InputVerb::Tilt { 3 } else { 2 };
+        if args.len() != wanted || args.iter().any(|a| a.name.is_some()) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, usage.to_string());
+            return self.err_expr(span);
+        }
+        let who = self.expr_to(args[0].value, player);
+        let key = self.tree.expr(args[1].value).clone();
+        let (what, touch) = match &key.kind {
+            ExprKind::Case(k) => {
+                self.key_member(k.span);
+                (k.text.clone(), false)
+            }
+            ExprKind::String(t) if verb != InputVerb::Tilt => (t.clone(), true),
+            _ => {
+                self.error(key.span, usage.to_string());
+                return self.err_expr(span);
+            }
+        };
+        let mut moves: Vec<(StructId, u32, &'static str)> = Vec::new();
+        for def in &self.p.inputs {
+            if self.p.structs[def.sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            for (i, a) in def.actions.iter().enumerate() {
+                if touch {
+                    if a.touch.as_deref() == Some(what.as_str()) {
+                        moves.push((def.sid, i as u32, "touch"));
+                    }
+                    continue;
+                }
+                for k in &a.keys {
+                    for (key, part) in k.parts() {
+                        if key == what {
+                            moves.push((def.sid, i as u32, part));
+                        }
+                    }
+                }
+            }
+        }
+        if moves.is_empty() {
+            let msg = if touch {
+                format!("no action the server hears has a touch button `\"{what}\"`")
+            } else {
+                format!("no action the server hears is bound to `.{what}`")
+            };
+            self.diags.push(
+                Diagnostic::new(key.span, msg)
+                    .help("a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run"),
+            );
+            return self.err_expr(span);
+        }
+        let mut values = vec![who];
+        if verb == InputVerb::Tilt {
+            let stick = what == "Thumbstick1" || what == "Thumbstick2";
+            let trigger = what == "ButtonL2" || what == "ButtonR2";
+            let t = if stick {
+                let d = api().datatype_index["Vector2"];
+                self.p.types.add(Ty::Data(d as u32, Vec::new()))
+            } else if trigger {
+                NUMBER
+            } else {
+                self.error(
+                    key.span,
+                    format!("`.{what}` is pressed, not tilted: `press(ana, .{what})`"),
+                );
+                return self.err_expr(span);
+            };
+            values.push(self.expr_to(args[2].value, t));
+        }
+        let k = self.p.input_plays.len() as u32;
+        self.p.input_plays.push(moves);
+        self.p
+            .add(TExprKind::Play(Play::Input(verb, k), values), UNIT, span)
+    }
+
     /// `tell.last(ana)` in a test: the value the client remote last sent
     /// that player, or every player, or `nil`.
     fn last_sent(&mut self, f: FnId, args: &[Arg], span: Span) -> TExprId {
@@ -8702,7 +9476,10 @@ impl<'a> Checker<'a> {
                 span,
             );
         }
-        self.p.add(TExprKind::Builtin(b, vec![arg]), UNIT, span)
+        // `error` never comes back, so it gives no value, as `return` does:
+        // `x ?? error("...")` and an `else { error("...") }` fit any type.
+        let ty = if b == Builtin::Error { NEVER } else { UNIT };
+        self.p.add(TExprKind::Builtin(b, vec![arg]), ty, span)
     }
 
     /// Whether a Result holding this compares with `==`: `Ok` and `Err` are
@@ -9160,6 +9937,9 @@ impl<'a> Checker<'a> {
         let o = self.expr(obj, None);
         let oty = self.p.expr(o).ty;
         self.member(name.span, Recv::Ty(oty));
+        if oty == LIFETIME {
+            return self.life_method(o, name, args, span);
+        }
         let mut found = self.p.types.get(oty).clone();
         if let Ty::Tag(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -9220,10 +10000,11 @@ impl<'a> Checker<'a> {
                 }
             },
             Ty::Data(d, targs) => match api.datatypes[d as usize].methods.get(&name.text) {
-                Some(sig) => {
+                Some(forms) => {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
                     let env = data_env(d, &targs);
-                    let (args, ret) = self.sig_args_in(&path, &[sig], args, &env, hint, span);
+                    let forms: Vec<&Sig> = forms.iter().collect();
+                    let (args, ret) = self.sig_args_in(&path, &forms, args, &env, hint, span);
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
@@ -10457,15 +11238,84 @@ impl<'a> Checker<'a> {
         args: Option<&[Arg]>,
         span: Span,
     ) -> TExprId {
-        let o = self.expr(obj, None);
-        let oty = self.p.expr(o).ty;
-        if oty == ERROR {
+        // A `?.` inside a chain the `?.` already checked reads on.
+        if self.through.contains(&obj) {
+            return match args {
+                Some(args) => self.method(obj, field, args, None, span),
+                None => self.field(obj, field, None, span),
+            };
+        }
+        let Some((o, l, was)) = self.opt_base(obj, span) else {
             if let Some(args) = args {
                 for a in args {
                     self.expr(a.value, None);
                 }
             }
             return self.err_expr(span);
+        };
+        let then = match args {
+            Some(args) => self.method(obj, field, args, None, span),
+            None => self.field(obj, field, None, span),
+        };
+        self.unpin(obj, was);
+        self.opt_wrap(o, l, then, span)
+    }
+
+    /// The nearest `?.` below a field, index or method call, in the chain
+    /// of them it reads through: `a?.b` in `a?.b.c[1].d()`.
+    fn opt_below(&self, id: ExprId) -> Option<ExprId> {
+        let chain = |kind: &ExprKind| match kind {
+            ExprKind::Field(o, _) | ExprKind::Index(o, _) => Some(*o),
+            ExprKind::Call(c, _) => match &self.tree.expr(*c).kind {
+                ExprKind::Field(o, _) => Some(*o),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut at = chain(&self.tree.expr(id).kind)?;
+        loop {
+            if self.pinned.contains_key(&at) {
+                return None;
+            }
+            let kind = &self.tree.expr(at).kind;
+            if let ExprKind::OptField(o, _) = kind {
+                return (!self.through.contains(o)).then_some(at);
+            }
+            if let ExprKind::Call(c, _) = kind
+                && let ExprKind::OptField(o, _) = &self.tree.expr(*c).kind
+            {
+                return (!self.through.contains(o)).then_some(*c);
+            }
+            at = chain(kind)?;
+        }
+    }
+
+    /// `a?.b.c`: the whole chain after `?.` is read only when `a` is there,
+    /// and gives `nil` when it is not.
+    fn opt_chain(&mut self, id: ExprId, q: ExprId, hint: Option<TypeId>, span: Span) -> TExprId {
+        let ExprKind::OptField(obj, _) = self.tree.expr(q).kind else {
+            unreachable!("opt_below gives a `?.`")
+        };
+        let qspan = self.tree.expr(q).span;
+        let Some((o, l, was)) = self.opt_base(obj, qspan) else {
+            return self.err_expr(span);
+        };
+        self.through.insert(obj);
+        let hint = hint.map(|t| self.p.types.strip_optional(t));
+        let then = self.expr(id, hint);
+        self.through.remove(&obj);
+        self.unpin(obj, was);
+        self.opt_wrap(o, l, then, span)
+    }
+
+    /// The value before a `?.`, checked, with its name for the reads after
+    /// it pinned in its place, and what was pinned there before; None when
+    /// it has an error.
+    fn opt_base(&mut self, obj: ExprId, span: Span) -> Option<(TExprId, LocalId, Option<TExprId>)> {
+        let o = self.expr(obj, None);
+        let oty = self.p.expr(o).ty;
+        if oty == ERROR {
+            return None;
         }
         if !matches!(self.p.types.get(oty), Ty::Optional(_)) {
             let msg = format!(
@@ -10487,14 +11337,18 @@ impl<'a> Checker<'a> {
         });
         let read = self.p.add(TExprKind::Local(l), inner, ospan);
         let was = self.pinned.insert(obj, read);
-        let then = match args {
-            Some(args) => self.method(obj, field, args, None, span),
-            None => self.field(obj, field, None, span),
-        };
+        Some((o, l, was))
+    }
+
+    fn unpin(&mut self, obj: ExprId, was: Option<TExprId>) {
         match was {
             Some(w) => self.pinned.insert(obj, w),
             None => self.pinned.remove(&obj),
         };
+    }
+
+    /// `then` when `o`, named `l`, is there, else `nil`.
+    fn opt_wrap(&mut self, o: TExprId, l: LocalId, then: TExprId, span: Span) -> TExprId {
         let tty = self.p.expr(then).ty;
         if tty == ERROR {
             return self.err_expr(span);
@@ -10782,6 +11636,10 @@ impl<'a> Checker<'a> {
                     errors.push(entity_side(p, sid, x.span, here));
                     continue;
                 }
+                if let Some(d) = input_side(p, &x.kind, side, x.span, here) {
+                    errors.push(d);
+                    continue;
+                }
                 match &x.kind {
                     TExprKind::Local(l) => {
                         let local = &p.locals[*l as usize];
@@ -10897,6 +11755,67 @@ impl<'a> Checker<'a> {
 }
 
 /// A use of an entity struct's things on the side they don't live on.
+/// An input struct's actions are made on each client, and heard where it
+/// says: the server for an `input struct`, the client for a `client input
+/// struct`.
+fn input_side(p: &Program, x: &TExprKind, side: Side, at: Span, here: &str) -> Option<Diagnostic> {
+    let (sid, client_only, heard) = match x {
+        TExprKind::InputContext(s) | TExprKind::InputAction(s, _) | TExprKind::InputState(s, _) => {
+            (*s, true, false)
+        }
+        TExprKind::InputOf(s, _, _) => (*s, false, false),
+        TExprKind::InputSignal(s, _, _) => (*s, false, true),
+        _ => return None,
+    };
+    let def = &p.structs[sid as usize];
+    let name = &def.name;
+    if client_only && side == Side::Server {
+        return Some(
+            Diagnostic::new(
+                at,
+                format!(
+                    "`{name}`'s actions are made on each player's client, and this runs on {here}"
+                ),
+            )
+            .help(format!(
+                "on the server, `{name}.of(player)` reads what a player's client sent"
+            )),
+        );
+    }
+    if heard && def.input != Some(side) {
+        let help = if def.input == Some(Side::Server) {
+            format!(
+                "each client sends `{name}` to the server; for a client to hear it instead, declare it `client input struct`"
+            )
+        } else {
+            format!(
+                "`{name}` is a `client input struct`, heard on each client; take `client` away for the server to hear it"
+            )
+        };
+        return Some(
+            Diagnostic::new(
+                at,
+                format!(
+                    "`{name}` is heard on {}, and this runs on {here}",
+                    def.input.unwrap().name()
+                ),
+            )
+            .help(help),
+        );
+    }
+    if let TExprKind::InputOf(_, i, _) = x
+        && side == Side::Client
+    {
+        let action = &def.fields[*i as usize].0;
+        return Some(
+            Diagnostic::new(at, format!("`{name}.of(player)` is the server's")).help(format!(
+                "on a client, `{name}.{action}.GetState()` is its own"
+            )),
+        );
+    }
+    None
+}
+
 fn entity_side(p: &Program, sid: StructId, at: Span, here: &str) -> Diagnostic {
     let name = &p.structs[sid as usize].name;
     let (lives, help) = if p.structs[sid as usize].entity == Some(Side::Client) {
@@ -10942,4 +11861,40 @@ fn edit_distance(a: &str, b: &str) -> usize {
         }
     }
     rows[a.len()][b.len()]
+}
+
+/// Which device a key is on, by Roblox's `KeyCode` names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Device {
+    Keyboard,
+    Gamepad,
+    Other,
+}
+
+pub fn device(key: &str) -> Device {
+    let Some(&en) = api().enum_index.get("KeyCode") else {
+        return Device::Other;
+    };
+    let Some(&(_, value)) = api().enums[en].items.iter().find(|(i, _)| i == key) else {
+        return Device::Other;
+    };
+    match value {
+        1..=999 => Device::Keyboard,
+        1026..=1028 => Device::Keyboard,
+        1000..=1025 | 1051..=1056 => Device::Gamepad,
+        _ => Device::Other,
+    }
+}
+
+/// `"swing"` as a button's text: `"Swing"`.
+fn title(name: &str) -> String {
+    let mut c = name.chars();
+    match c.next() {
+        Some(f) => f
+            .to_uppercase()
+            .chain(c)
+            .collect::<String>()
+            .replace('_', " "),
+        None => String::new(),
+    }
 }

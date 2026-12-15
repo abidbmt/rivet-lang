@@ -145,13 +145,13 @@ pub enum Meaning {
 
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced",
+    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
-    "print", "warn", "error", "expect", "join", "leave", "spawn", "after", "defer", "test",
-    "client", "Ok", "Err",
+    "print", "warn", "error", "expect", "join", "leave", "press", "hold", "release", "tilt",
+    "spawn", "after", "defer", "test", "client", "Ok", "Err", "time", "require", "Lifetime",
 ];
 
 impl Analysis {
@@ -264,6 +264,8 @@ impl Analysis {
                 _ => None,
             },
             Recv::OwnEnum(e) => case(e),
+            // An input struct's actions: `Net.swing`.
+            Recv::Struct(s) if p.structs[s as usize].input.is_some() => field(s),
             Recv::Struct(s) => method(s),
             _ => None,
         }
@@ -355,9 +357,13 @@ impl Analysis {
                     if let Some(t) = dt.fields.get(name) {
                         Some((Kind::Property, format!("{}.{name}: {}", dt.name, api_ty(t))))
                     } else {
-                        dt.methods
-                            .get(name)
-                            .map(|s| (Kind::Method, format!("{}:{name}{}", dt.name, sig_text(s))))
+                        dt.methods.get(name).map(|forms| {
+                            let lines: Vec<String> = forms
+                                .iter()
+                                .map(|s| format!("{}:{name}{}", dt.name, sig_text(s)))
+                                .collect();
+                            (Kind::Method, lines.join("\n"))
+                        })
                     }
                 }
                 Ty::Struct(s, _) if name == "copy" => {
@@ -370,6 +376,17 @@ impl Analysis {
                 Ty::List(_) => list_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Map(..) => map_method(name).map(|d| (Kind::Method, d.to_string())),
                 Ty::Set(_) => set_method(name).map(|d| (Kind::Method, d.to_string())),
+                Ty::Lifetime => match name {
+                    "end" => Some((
+                        Kind::Method,
+                        "Lifetime.end(), ends what is tied to it, last tied first".to_string(),
+                    )),
+                    "ended" => Some((
+                        Kind::Event,
+                        "Lifetime.ended: an event giving (), once it ends".to_string(),
+                    )),
+                    _ => None,
+                },
                 Ty::Enum(e) => Some((
                     Kind::EnumMember,
                     format!("Enum.{}.{name}", api.enums[*e as usize].name),
@@ -423,6 +440,13 @@ impl Analysis {
                 Kind::EnumMember,
                 format!("Enum.{}.{name}", api.enums[e].name),
             )),
+            Recv::Struct(s) if p.structs[s as usize].input.is_some() && name == "of" => {
+                let n = &p.structs[s as usize].name;
+                Some((
+                    Kind::Method,
+                    format!("{n}.of(player): each action as the server last heard it from them"),
+                ))
+            }
             Recv::Struct(s) if p.structs[s as usize].entity.is_some() => {
                 let n = &p.structs[s as usize].name;
                 match name {

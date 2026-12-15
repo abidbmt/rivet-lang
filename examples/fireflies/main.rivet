@@ -1,0 +1,7 @@
+use meadow.{build_meadow}
+use flies.{swarm}
+use round.{rounds}
+
+let meadow = build_meadow()
+swarm(meadow)
+rounds()
