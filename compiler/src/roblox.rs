@@ -552,7 +552,19 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
 /// `Name(a: T, b: U = default, ...: V) -> R`.
 fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
     let open = text.find('(').ok_or("no `(`")?;
-    let name = text[..open].to_string();
+    // `find[V](haystack: [V], ...)`: a generic function, as Luau types
+    // `table.find`; its type parameters' names stand for `ApiType::Param`.
+    let (name, generics) = match text[..open].split_once('[') {
+        Some((name, gs)) => (
+            name.to_string(),
+            gs.strip_suffix(']')
+                .ok_or("no `]`")?
+                .split(", ")
+                .map(str::to_string)
+                .collect::<Vec<_>>(),
+        ),
+        None => (text[..open].to_string(), Vec::new()),
+    };
     let close = matching(text, open).ok_or("no `)`")?;
     let ret = text[close + 1..].strip_prefix(" -> ").ok_or("no `->`")?;
     let mut params = Vec::new();
@@ -575,16 +587,39 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
             });
         }
     }
-    Ok((
-        name,
-        Sig {
-            params,
-            rest,
-            ret: ty_of(ret)?,
-            yields: false,
-            generics: Vec::new(),
-        },
-    ))
+    let mut sig = Sig {
+        params,
+        rest,
+        ret: ty_of(ret)?,
+        yields: false,
+        generics: Vec::new(),
+    };
+    if !generics.is_empty() {
+        for p in &mut sig.params {
+            p.ty = as_params(&p.ty, &generics);
+        }
+        sig.rest = sig.rest.map(|t| as_params(&t, &generics));
+        sig.ret = as_params(&sig.ret, &generics);
+        sig.generics = generics;
+    }
+    Ok((name, sig))
+}
+
+/// `ty` with each name in `generics` a type parameter.
+fn as_params(ty: &ApiType, generics: &[String]) -> ApiType {
+    let each = |t: &ApiType| Box::new(as_params(t, generics));
+    match ty {
+        ApiType::Named(n) if generics.contains(n) => ApiType::Param(n.clone()),
+        ApiType::Optional(t) => ApiType::Optional(each(t)),
+        ApiType::List(t) => ApiType::List(each(t)),
+        ApiType::Map(k, v) => ApiType::Map(each(k), each(v)),
+        ApiType::Tuple(ts) => ApiType::Tuple(ts.iter().map(|t| as_params(t, generics)).collect()),
+        ApiType::Fn(ps, r) => {
+            ApiType::Fn(ps.iter().map(|t| as_params(t, generics)).collect(), each(r))
+        }
+        ApiType::Event(ts) => ApiType::Event(ts.iter().map(|t| as_params(t, generics)).collect()),
+        other => other.clone(),
+    }
 }
 
 /// The index of the bracket closing the one at `open`.

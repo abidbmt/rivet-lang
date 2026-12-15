@@ -145,6 +145,15 @@ let typed_id = int.parse("123") ?? 0
 let typed_speed = number.parse(" 2.5 ") ?? 1.0
 ```
 
+Luau's own library takes and gives the types Luau gives it: `table.find(list, x)` gives an `int?`, `table.remove(list)` the item or `nil`, `table.create(4, x)` a list of `x`, and `string.split` a `[string]`, and a list and its item must agree. Where a list or a map has a method for the job, a `table` call warns and names it: `table.insert(list, x)` is `list.push(x)`. Luau's globals that Rivet writes another way are errors that name the form: `tostring(x)` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs` and `ipairs` are `for`, `pcall` is `catch`, and `wait` is `await task.wait`.
+
+```rivet
+let crates = string.split("rope,lamp,map", ",")
+let lamp_at = table.find(crates, "lamp") ?? 0
+let empty_slots = table.create(4, "")
+table.insert(crates, 1, "flag")
+```
+
 ### Functions
 
 The last line of a block is its value; `return` leaves early. A line at the top level runs in order, so it can only call functions declared above it. Functions call each other in any order.
@@ -419,6 +428,31 @@ let token = Token.gold()
 print(token.worth(2))
 ```
 
+A struct or enum names what an operator does to it with a method named by the operator: `fn +(self, other: Money) -> Money` makes `a + b`, and `a += b` with it. `+ - * / // % ^` take `self` and the value on their right, of any type; `fn -(self)` makes `-a`. The struct comes first: `wage * 2`, never `2 * wage`. `==` is a value struct's own, and `<` and the rest of the comparisons are planned.
+
+```rivet
+value struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+
+    fn *(self, times: int) -> Money {
+        Money(coins: self.coins * times)
+    }
+
+    fn -(self) -> Money {
+        Money(coins: -self.coins)
+    }
+}
+
+let wage = Money(coins: 5)
+var purse = wage * 2 + Money(coins: 3)
+purse += wage
+let owed = -purse
+```
+
 A struct or enum takes type parameters, as a function does. Where one is made, its types come from its values, or from the type it should have.
 
 ```rivet
@@ -453,6 +487,19 @@ let claims: [Tile: string] = [:]
 claims[Tile(x: 1, y: 2)] = "Ana"
 print(claims[Tile(x: 0, y: 2).right()] ?? "nobody")
 print(Tile(x: 1, y: 2) == Tile(y: 2, x: 1))
+```
+
+`let Tile(x, y) = tile` takes a struct apart into names: each name is the field of that name, and `y: row` puts the field `y` in `row`. A pattern takes the fields it names and leaves the rest. It goes where a tuple's does: after `let`, `for` and `if let`, and among a case's values, `Ok(Tile(x, y))`.
+
+```rivet
+fn spot_text(tile: Tile) -> string {
+    let Tile(x, y: row) = tile
+    "{x}, {row}"
+}
+
+for Tile(x: across, y: down) in [Tile(x: 4, y: 7), Tile(x: 1, y: 1)] {
+    print(across * down)
+}
 ```
 
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
@@ -575,7 +622,7 @@ let all_but_last = names[1..names.len() - 1]
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, test with `if`, and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -627,6 +674,7 @@ if goal == .Walking {
 match goal {
     Walking => print("walking")
     Hitting(target, next_swing) if next_swing > 2 => print(target.health)
+    Hitting(next_swing: swing) if swing > 1 => print(swing)
     Hitting(_, _) => print("waiting")
     Stunned(ends) => print(ends)
 }
@@ -2291,7 +2339,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, and `Color3.new(255, 0, 0)`. A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), and `task.spawn` or `task.delay` (`spawn`, `after`).
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` (`x += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), `task.spawn` or `task.delay` (`spawn`, `after`), and a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`).
 
 ```rivet
 fn struck(target: Model, _power: int) {
@@ -2398,6 +2446,23 @@ value struct Span[T] {
 
 saved struct Home {
     door: Tile = Tile(x: 0, y: 0)
+}
+
+match tile {
+    Tile(x: 0) => print("left edge")
+    _ => print("inside")
+}
+
+value struct Score {
+    points: int
+
+    fn <(self, other: Score) -> bool {
+        self.points < other.points
+    }
+}
+
+trait Summed {
+    fn +(self, other: Self) -> Self
 }
 ```
 
