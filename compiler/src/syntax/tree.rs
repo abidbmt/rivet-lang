@@ -406,6 +406,11 @@ pub enum DeclKind {
         name: Name,
         items: Vec<LuauItem>,
     },
+    /// `use "@game/..."`, with no name: a Luau module of the place the
+    /// server requires as the game starts, in order, for what it does.
+    RunLuau {
+        path: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1114,6 +1119,9 @@ impl Tree {
                         let _ = write!(out, " {{{}}}", ns.join(" "));
                     }
                 }
+            }
+            DeclKind::RunLuau { path } => {
+                let _ = write!(out, "use {path:?}");
             }
             DeclKind::UseLuau { path, name, items } => {
                 let _ = write!(out, "use {path:?} as {}", name.text);

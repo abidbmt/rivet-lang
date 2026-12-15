@@ -15,7 +15,8 @@ The dump is of the build the docs name in STUDIO_VERSION, unless <version>
 names another: the server's, from the Roblox-Client-Tracker, when Roblox's own
 sources do not name it yet. The docs may then be a build behind.
 
-It also writes compiler/roblox/rollouts.txt: Roblox's switches for a change it
+It also writes compiler/roblox/saved.txt, each property a place file holds with
+the type it is saved as, and compiler/roblox/rollouts.txt: Roblox's switches for a change it
 rolls out (properties of type Enum.RolloutState on a service, which a place
 file holds), which `rivet test --roblox --next` turns on.
 
@@ -36,6 +37,7 @@ import yaml
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.txt")
 ROLLOUTS = os.path.join(os.path.dirname(OUT), "rollouts.txt")
+SAVED = os.path.join(os.path.dirname(OUT), "saved.txt")
 
 PRIMITIVES = {
     "bool": "bool",
@@ -644,6 +646,30 @@ def main():
         f.write("-- that a place file holds, as `Service Property`. Written by tools/roblox-api.py; do not edit.\n")
         f.write("\n".join(sorted(switches)) + "\n")
     print(f"wrote {os.path.normpath(ROLLOUTS)}: {len(switches)} switches")
+
+    # Each property a place file holds, with the type it is saved as: what
+    # `rivet convert` needs to write a Rojo model's JSON values as Roblox
+    # saves them (`compiler/src/place/rojo.rs`), since a script's `number` is
+    # a file's float or double and its `int` an int or int64.
+    saved = []
+    for c in dump["Classes"]:
+        for m in c["Members"]:
+            # Studio's own settings have names with spaces, which no game sets.
+            if (
+                m["MemberType"] == "Property"
+                and (m.get("Serialization") or {}).get("CanLoad")
+                and " " not in m["Name"]
+            ):
+                t = m["ValueType"]
+                kind = f"Enum.{t['Name']}" if t["Category"] == "Enum" else t["Name"]
+                if t["Category"] == "Class":
+                    kind = "Instance"
+                saved.append(f"{c['Name']} {m['Name']} {kind}")
+    with open(SAVED, "w", encoding="utf-8") as f:
+        f.write(f"-- Roblox {version}: each property a place file holds, as `Class Property type`, the type\n")
+        f.write("-- it is saved as. Written by tools/roblox-api.py; do not edit.\n")
+        f.write("\n".join(sorted(saved)) + "\n")
+    print(f"wrote {os.path.normpath(SAVED)}: {len(saved)} properties")
 
 
 if __name__ == "__main__":

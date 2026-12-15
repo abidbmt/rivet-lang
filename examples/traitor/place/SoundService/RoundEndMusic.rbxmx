@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="SoundGroup" referent="RBX0">
+    <Properties>
+      <string name="Name">RoundEndMusic</string>
+      <float name="Volume">0.5</float>
+    </Properties>
+  </Item>
+</roblox>

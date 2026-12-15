@@ -565,7 +565,9 @@ impl Checker<'_> {
                                     }
                                     Some(Item::Val(e)) => {
                                         plain = false;
-                                        let v = self.rich_attr(*e, "");
+                                        let alone = written.is_empty()
+                                            && matches!(items.get(i + 1), Some(Item::Ch(c)) if *c == q);
+                                        let v = self.rich_quoted(*e, &attr, alone, told);
                                         out.value(v);
                                     }
                                     None => {
@@ -616,6 +618,33 @@ impl Checker<'_> {
         }
     }
 
+    /// A `{value}` inside an attribute's quotes: as one inside a string,
+    /// but a `Color3` in a `color` is `#ffd700` as it is out of quotes, the
+    /// way Luau writes it, `color='{JOINED}'`, would otherwise write
+    /// `tostring`'s `0.39, 0.81, 0.39`, which Roblox leaves out with nothing
+    /// said. With other text in the quotes, `'#{JOINED}'`, it is an error.
+    fn rich_quoted(&mut self, e: ExprId, attr: &str, alone: bool, told: bool) -> TExprId {
+        let v = self.interp_value(e, true);
+        let colour = api().datatype_index["Color3"] as u32;
+        if attr != "color"
+            || !matches!(self.p.types.get(self.p.expr(v).ty), Ty::Data(d, _) if *d == colour)
+        {
+            return self.attr_text(v);
+        }
+        let span = self.p.expr(v).span;
+        if !alone {
+            if !told {
+                self.diags.push(
+                    Diagnostic::new(span, "a `Color3` in rich text's `color` is written `#ffd700` by itself, so its quotes hold nothing else")
+                        .help("`color={colour}`"),
+                );
+            }
+            return v;
+        }
+        self.p
+            .add(TExprKind::Builtin(Builtin::Hex, vec![v]), STRING, span)
+    }
+
     /// An attribute's `{value}`: a colour as `#ffd700`, a number as it is,
     /// anything else as its escaped text. `attr` is empty inside quotes.
     fn rich_attr(&mut self, e: ExprId, attr: &str) -> TExprId {
@@ -633,13 +662,19 @@ impl Checker<'_> {
             AttrKind::Number if !attr.is_empty() => self.expr_to(e, NUMBER),
             _ => {
                 let v = self.interp_value(e, true);
-                match self.p.types.get(self.p.expr(v).ty) {
-                    Ty::Int | Ty::Number | Ty::Bool | Ty::Error => v,
-                    _ => {
-                        let text = self.shown_text(v);
-                        self.escaped(text)
-                    }
-                }
+                self.attr_text(v)
+            }
+        }
+    }
+
+    /// A value in an attribute shown as text: a number as it is, anything
+    /// else as its escaped text.
+    fn attr_text(&mut self, v: TExprId) -> TExprId {
+        match self.p.types.get(self.p.expr(v).ty) {
+            Ty::Int | Ty::Number | Ty::Bool | Ty::Error => v,
+            _ => {
+                let text = self.shown_text(v);
+                self.escaped(text)
             }
         }
     }

@@ -1,0 +1,170 @@
+use dungeon.{Dungeon}
+use items.{Rarity}
+
+-- What a room does once its gate before it opens.
+pub enum RoomKind {
+    Enemy
+    Treasure
+    Wave
+    BossBefore
+    Boss
+
+    fn named(text: string) -> RoomKind? {
+        match text {
+            "enemy" => .Enemy
+            "treasure" => .Treasure
+            "wave" => .Wave
+            "bossBefore" => .BossBefore
+            "boss" => .Boss
+            _ => nil
+        }
+    }
+}
+
+-- A room as the map holds it: a model with what kind of room it is. Its gate and the points it
+-- is joined by sit anywhere inside it.
+type RoomModel = Model {
+    ObbyType: StringValue
+}
+
+-- A room of this mission, in the world.
+pub struct Room {
+    model: Model
+    kind: RoomKind
+    zombies: int = 0     -- how many it spawns, for an enemy room
+    respawn: Vector3
+    gate: BasePart?
+}
+
+-- A point inside a room, however deep.
+pub fn point(room: Model, name: string) -> Attachment? {
+    room.FindFirstChild(name, true) as? Attachment
+}
+
+-- Each spot a zombie may stand up at.
+pub fn zombie_spawns(room: Model) -> [Attachment] {
+    let spots: [Attachment] = []
+
+    for thing in room.GetDescendants() {
+        if let spot = thing as? Attachment {
+            if spot.HasTag("ZombieSpawn") {
+                spots.push(spot)
+            }
+        }
+    }
+
+    spots
+}
+
+-- A room cloned into the world, its back put at the front of the room before. Up to half of
+-- what dresses it is taken away, so no two missions look the same.
+fn place(from: Model, parent: Folder, after: Model?) -> Model {
+    let room = from.Clone()!
+
+    if let before = after {
+        let front = point(before, "Front") ?? error("{before.Name} has no Front")
+        let back = point(room, "Back") ?? error("{room.Name} has no Back")
+        room.PivotTo(CFrame(front.WorldPosition - back.Position))
+    }
+
+    let decor: [Instance] = []
+
+    for thing in room.GetDescendants() {
+        if thing.HasTag("Decor") {
+            decor.push(thing)
+        }
+    }
+
+    if decor.len() >= 2 {
+        for _ in 1..math.random(decor.len() // 2) {
+            decor.remove(math.random(decor.len())).Destroy()
+        }
+    }
+
+    room.Parent = parent
+    room
+}
+
+let WAVE_CHANCE = 0.4
+
+-- The start, then one room after another: a treasure room halfway when there is treasure, its
+-- chest of that rarity, now
+-- and then a wave room, a room before the boss and the boss's. Two enemy rooms in a row are
+-- never the same.
+pub fn build(dungeon: Dungeon, maps: Folder, treasure: Rarity?, zombie_rate: number) -> (Model, [Room]) {
+    let by_kind: [RoomKind: [Model]] = [:]
+
+    for child in maps.GetChildren() {
+        let model = child as? RoomModel ?? continue
+        let kind = RoomKind.named(model.ObbyType.Value) ?? continue
+        let list = by_kind[kind] ?? []
+        list.push(model)
+        by_kind[kind] = list
+    }
+
+    let start_model = maps.FindFirstChild("StartSection") as? Model ?? error("{maps.Name} has no StartSection")
+    let folder = Folder(Name: "Rooms")
+    let start = place(start_model, folder, nil)
+    let rooms: [Room] = []
+    let count = dungeon.level().rooms
+    let halfway = count // 2
+    var wave_at = 0
+
+    if math.random() <= WAVE_CHANCE and not dungeon.tutorial() {
+        wave_at = math.random(2, count)
+
+        if wave_at == halfway {
+            wave_at += 1
+        }
+    }
+
+    var last = start
+    var last_name = ""
+
+    fn add(from: Model, kind: RoomKind) {
+        last = place(from, folder, last)
+        let spawn_count = zombie_spawns(last).len()
+
+        rooms.push(Room(
+            model: last,
+            kind: kind,
+            zombies: if kind == .Enemy { math.ceil(spawn_count * zombie_rate) } else { 0 },
+            respawn: point(last, "RespawnPoint")?.WorldPosition ?? error("{last.Name} has no RespawnPoint"),
+            gate: last.FindFirstChild("Gate", true) as? BasePart,
+        ))
+    }
+
+    for n in 1..count {
+        if n == halfway {
+            if let rarity = treasure {
+                let treasures = by_kind[.Treasure] ?? []
+                add(treasures[math.random(treasures.len())], .Treasure)
+                let other = if rarity == .Legendary { "ChestEpic" } else { "ChestLegendary" }
+                last.FindFirstChild(other)?.Destroy()
+            }
+        }
+
+        if n == wave_at {
+            let waves = by_kind[.Wave] ?? []
+            let pick = waves[waves.len()]
+            last_name = pick.Name
+            add(pick, .Wave)
+        } else {
+            let enemies = by_kind[.Enemy] ?? []
+            var pick = enemies[math.random(enemies.len())]
+
+            while pick.Name == last_name and enemies.len() > 1 {
+                pick = enemies[math.random(enemies.len())]
+            }
+
+            last_name = pick.Name
+            add(pick, .Enemy)
+        }
+    }
+
+    add((by_kind[.BossBefore] ?? [])[1], .BossBefore)
+    let bosses = by_kind[.Boss] ?? []
+    add(bosses[math.random(bosses.len())], .Boss)
+    folder.Parent = workspace
+    (start, rooms)
+}

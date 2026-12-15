@@ -1,0 +1,27 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">ReplicatedData</string>
+    </Properties>
+    <Item class="Folder" referent="RBX1">
+      <Properties>
+        <string name="Name">Events</string>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX2">
+      <Properties>
+        <string name="Name">Highlights</string>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX3">
+      <Properties>
+        <string name="Name">Scores</string>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX4">
+      <Properties>
+        <string name="Name">ItemModels</string>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

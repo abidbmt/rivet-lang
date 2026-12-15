@@ -1441,6 +1441,9 @@ pub struct Writer<'g, 'a> {
     /// Luau modules of the place this file uses, kept as Luau: by unit,
     /// each name it reads and its declaration.
     luau_uses: std::collections::BTreeMap<usize, std::collections::BTreeMap<String, String>>,
+    /// Luau modules of the place kept as Luau that this server file
+    /// requires at its top level for what they do, in order: `use "@game/..."`.
+    luau_runs: Vec<usize>,
     /// Untyped names given a shape where they are made: `[any]` or
     /// `[string: any]`, by their root variable.
     cast_vars: HashMap<usize, &'static str>,
@@ -1475,6 +1478,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             loops: Vec::new(),
             temp: 0,
             luau_uses: Default::default(),
+            luau_runs: Vec::new(),
             cast_vars: HashMap::new(),
             last: 0,
             tail: false,
@@ -1670,6 +1674,9 @@ impl<'g, 'a> Writer<'g, 'a> {
         }
         for (f, names) in by_file {
             let _ = writeln!(head, "use {}.{{{}}}", f, names.join(", "));
+        }
+        for u in std::mem::take(&mut self.luau_runs) {
+            let _ = writeln!(head, "use \"@game/{}\"", self.g.units[u].path.join("/"));
         }
         for (u, decls) in std::mem::take(&mut self.luau_uses) {
             let _ = writeln!(
@@ -2115,6 +2122,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                 1
             }
             StmtKind::Call(e) => {
+                if top && let Some(u) = self.required_for_itself(e) {
+                    // A module required for what it does: a Rivet file runs
+                    // with the game, and one kept as Luau runs from `use`.
+                    if self.g.kept.contains(&u) && !self.luau_runs.contains(&u) {
+                        self.luau_runs.push(u);
+                    }
+                    return 1;
+                }
                 self.call_stmt(s, e);
                 1
             }
@@ -3547,6 +3562,20 @@ impl<'g, 'a> Writer<'g, 'a> {
     }
 
     // ---- Calls as statements.
+
+    /// The module a server file's `require(x)` names, its value unused:
+    /// required only for what it does as it starts.
+    fn required_for_itself(&self, e: &Expr) -> Option<usize> {
+        let ExprKind::Call(f, _) = &e.kind else {
+            return None;
+        };
+        if !matches!(&f.kind, ExprKind::Name(n) if n == "require")
+            || self.g.sides[self.unit] != Side::Server
+        {
+            return None;
+        }
+        self.g.t.requires.get(&e.id).copied()
+    }
 
     fn call_stmt(&mut self, s: &Stmt, e: &Expr) {
         // `x.Event:Connect(function(a) ... end)`.

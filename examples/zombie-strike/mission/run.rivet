@@ -1,0 +1,213 @@
+use campaigns.{ZombieKind}
+use here.{DUNGEON, ROOMS}
+use rooms.{Room, RoomKind, zombie_spawns}
+use zombies.{Walker, spawn_zombie, hunt, zombie_died, kill_all}
+use lives.{respawn_at}
+use powerups.{quicken, maybe_drop}
+use waves.{start_wave, wave_zombies}
+use kinds.{random_kind, zombie_level, SPECIALS}
+use boss.{start_boss, boss_died}
+use rewards.{give_xp, end_mission}
+
+-- Where the mission is: players joining, the countdown, the rooms, then its end.
+pub enum Stage {
+    Joining(ends: Moment) -> Ready | Counting
+    Ready -> Counting
+    Counting(left: int) -> Counting | Playing
+    Playing -> Boss | Over
+    Boss(ends: Moment) -> Playing
+    Over
+}
+
+pub synced var stage = Stage.Joining(ends: Moment.now() + 30)
+
+-- STAND-IN: the hub says how many players a mission waits for. Until it does, one is enough.
+pub let MEMBERS = 1
+
+let SPEED_BONUS = 0.33
+let SPEED_TIME = 3.5
+let XP_FOR_ZOMBIES = 0.7
+
+-- The zombies a mission has outside the boss's room, whose share of its XP each kill gives.
+fn normal_zombies() -> int {
+    var count = 0
+
+    for room in ROOMS {
+        count += match room.kind {
+            Enemy => room.zombies
+            Wave => wave_zombies()
+            _ => 0
+        }
+    }
+
+    count
+}
+
+let NORMAL_ZOMBIES = normal_zombies()
+var next_room = 1
+
+-- Each kill gives every player its share of the mission's XP: the boss three tenths, the rest
+-- of its zombies the other seven, shared out.
+on zombie_died |walker| {
+    let xp = if walker.kind == .Boss {
+        DUNGEON.level().xp * (1 - XP_FOR_ZOMBIES)
+    } else if walker.gives_xp and NORMAL_ZOMBIES > 0 {
+        DUNGEON.level().xp * XP_FOR_ZOMBIES / NORMAL_ZOMBIES
+    } else {
+        0
+    }
+
+    if xp > 0 {
+        for player in Players.playing {
+            give_xp(player, xp, walker.body.HumanoidRootPart.Position)
+        }
+    }
+
+    maybe_drop(walker.body.HumanoidRootPart.Position)
+}
+
+-- A room's zombies stand up when its gate opens; when half are dead the rest come running, and
+-- when all are, the next gate opens.
+fn fill(room: Room) {
+    let spots = zombie_spawns(room.model)
+    let walkers: [Walker] = []
+    var left = room.zombies
+
+    for _ in 1..room.zombies {
+        if spots.len() == 0 {
+            break
+        }
+
+        let spot = spots.remove(math.random(spots.len()))
+        let kind = random_kind()
+        walkers.push(spawn_zombie(kind, zombie_level(), spot.WorldPosition, SPECIALS.contains(kind)))
+    }
+
+    for walker in walkers {
+        on walker.alive.ended {
+            left -= 1
+
+            if left == 0 {
+                after(1) {
+                    open_next()
+                }
+            } else if left < room.zombies / 2 {
+                for other in walkers {
+                    if other.mind == .Wander {
+                        hunt(other, nil)
+                    }
+                }
+            }
+        }
+    }
+}
+
+-- The next gate opens: players get a burst of speed, and what the room behind it does starts.
+pub fn open_next() {
+    if next_room > ROOMS.len() {
+        return
+    }
+
+    let room = ROOMS[next_room]
+    next_room += 1
+    respawn_at = room.respawn
+
+    match room.kind {
+        Enemy => fill(room)
+        Treasure => {
+            after(DUNGEON.info().treasure_delay) {
+                open_next()
+            }
+        }
+        Wave => {
+            spawn {
+                await start_wave(room)
+                open_next()
+            }
+        }
+        BossBefore => {}
+        Boss => {}
+    }
+
+    for player in Players.playing {
+        quicken(player, SPEED_BONUS, SPEED_TIME)
+    }
+
+    if let gate = room.gate {
+        gate_opened.all(gate)
+
+        after(4) {
+            gate.Destroy()
+        }
+    }
+
+    if room.kind == .BossBefore {
+        spawn {
+            stage = .Boss(ends: Moment.now() + 5)
+            await task.wait(5)
+            stage = .Playing
+            start_boss(ROOMS[ROOMS.len()])
+        }
+    }
+}
+
+on boss_died {
+    stage = .Over
+    kill_all()
+    end_mission()
+}
+
+-- The gate sinks into the floor on every client.
+client remote fn gate_opened(gate: BasePart) {
+    let fall = TweenInfo.new(3, .Quad, .In)
+    TweenService.Create(gate, fall, ["Position": gate.Position - Vector3(0, gate.Size.Y + 1, 0)])?.Play()
+}
+
+-- The mission waits up to 30 seconds for everyone; once all are here, five more, then counts
+-- down from three and opens the first gate.
+fn begin() {
+    match stage {
+        Joining(_) | Ready => {}
+        _ => return
+    }
+
+    for count in [3, 2, 1] {
+        stage = .Counting(count)
+
+        if count == 2 {
+            open_next()
+        }
+
+        await task.wait(1)
+    }
+
+    stage = .Counting(0)
+    await task.wait(3)
+    stage = .Playing
+}
+
+fn everyone_here() -> bool {
+    Players.playing.filter(|player| player.Character != nil).len() >= MEMBERS
+}
+
+on Players.spawned |_, _, _| {
+    match stage {
+        Joining(_) => {
+            if everyone_here() {
+                stage = .Ready
+                await task.wait(5)
+                await begin()
+            }
+        }
+        _ => {}
+    }
+}
+
+after(30) {
+    match stage {
+        Joining(_) => spawn {
+            await begin()
+        }
+        _ => {}
+    }
+}
