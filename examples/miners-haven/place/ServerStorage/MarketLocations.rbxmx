@@ -1,0 +1,64 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">MarketLocations</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="CFrameValue" referent="RBX1">
+      <Properties>
+        <string name="Name">BeachCave</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>758.66425</X><Y>592.9568</Y><Z>-114.325645</Z><R00>0.65344393</R00><R01>-0.0095203705</R01><R02>-0.7569166</R02><R10>0.021831831</R10><R11>0.9997424</R11><R12>0.006272784</R12><R20>0.75666153</R20><R21>-0.02062392</R21><R22>0.6534833</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX2">
+      <Properties>
+        <string name="Name">CaveFork</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>245.26189</X><Y>590.7436</Y><Z>-20.930756</Z><R00>-0.9709959</R00><R01>0.019649561</R01><R02>0.2382876</R02><R10>0.02178153</R10><R11>0.999743</R11><R12>0.0063170358</R12><R20>-0.23810205</R20><R21>0.011324083</R21><R22>-0.9711743</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX3">
+      <Properties>
+        <string name="Name">CavePool</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>153.0939</X><Y>598.1589</Y><Z>-195.66028</Z><R00>-0.5241902</R00><R01>0.0060397573</R01><R02>0.85158</R02><R10>0.02178153</R10><R11>0.999743</R11><R12>0.0063170358</R12><R20>-0.8513227</R20><R21>0.021860043</R21><R22>-0.52418697</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX4">
+      <Properties>
+        <string name="Name">IslandBigTree</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>342.0243</X><Y>601.5754</Y><Z>-1101.0125</Z><R00>-0.89607185</R00><R01>0.022316847</R01><R02>-0.44334775</R02><R10>0.021764718</R10><R11>0.9997431</R11><R12>0.0063344403</R12><R20>0.44337523</R20><R21>-0.003973226</R21><R22>-0.8963274</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX5">
+      <Properties>
+        <string name="Name">ByTheLadder</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>-61.75189</X><Y>788.14905</Y><Z>-14.190511</Z><R00>-0.44337645</R00><R01>0.0039731353</R01><R02>0.89632976</R02><R10>0.021764947</R10><R11>0.9997457</R11><R12>0.006334735</R12><R20>-0.89607155</R20><R21>0.022317294</R21><R22>-0.44334903</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX6">
+      <Properties>
+        <string name="Name">TopCenter</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>60.555157</X><Y>852.96674</Y><Z>-86.815445</Z><R00>0.44344032</R00><R01>-0.0039714915</R01><R02>-0.89630115</R02><R10>0.021760128</R10><R11>0.99974847</R11><R12>0.006336006</R12><R20>0.8960403</R20><R21>-0.022313375</R21><R22>0.44341293</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX7">
+      <Properties>
+        <string name="Name">UnderABridge</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>71.49061</X><Y>799.4409</Y><Z>-48.552628</Z><R00>-0.9410698</R00><R01>0.02262197</R01><R02>-0.337456</R02><R10>0.021760128</R10><R11>0.99974847</R11><R12>0.006336006</R12><R20>0.33751318</R20><R21>-0.0013805353</R21><R22>-0.9413258</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="CFrameValue" referent="RBX8">
+      <Properties>
+        <string name="Name">TopBack</string>
+        <string name="Tags"></string>
+        <CoordinateFrame name="Value"><X>-36.52817</X><Y>853.59436</Y><Z>-81.4388</Z><R00>-0.7628299</R00><R01>0.012506563</R01><R02>0.6464841</R02><R10>0.021760128</R10><R11>0.99974847</R11><R12>0.006336006</R12><R20>-0.6462338</R20><R21>0.018900935</R21><R22>-0.76290834</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

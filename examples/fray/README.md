@@ -72,6 +72,8 @@ seconds, 15 December 2026:
 | The server's step, all 80 fighting | 0.8 ms mean, 2.0 ms the worst of each 10 seconds, of a 16.7 ms frame |
 | Falls | about 1.1 a second a side: a battle of 200 reinforcements takes about three minutes |
 | Bytes each player gets | about 15 KB a second: 730 bytes of places 20 times a second, and 60 to 130 stance changes and blows a second (counted on Roblox) at about 20 bytes each |
+| Each client's drawing, 80 bots | 4.0 to 4.4 ms a frame in the owner's Studio playtest, the slow warning's count. The same work on a Roblox server, 1.11 ms; after drawing bots past 70 studs every second frame and past 150 every fourth, and sizing an arm only when it changes, 0.48 ms |
+| A client hearing 80 bots at once | 5.3 ms in the owner's playtest, making 80 bodies in one go (4.7 ms on a server). Now 6 bodies a frame at most, and the bodies of bots that left dress the next ones |
 | `rivet check` | 50 ms |
 | `rivet place` | 0.2 s |
 | The editor (`rivet lsp`, battle.rivet) | 26 ms from an edit to its errors, 23 ms to completions, under 1 ms to hover and go to definition |

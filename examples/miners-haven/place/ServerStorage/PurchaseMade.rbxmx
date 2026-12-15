@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="BindableEvent" referent="RBX0">
+    <Properties>
+      <string name="Name">PurchaseMade</string>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>

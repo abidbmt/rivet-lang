@@ -1,0 +1,16 @@
+<roblox version="4">
+  <Item class="NumberValue" referent="RBX0">
+    <Properties>
+      <string name="Name">IslandOwner</string>
+      <string name="Tags"></string>
+      <double name="Value">0</double>
+    </Properties>
+    <Item class="StringValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Username</string>
+        <string name="Tags"></string>
+        <string name="Value"></string>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

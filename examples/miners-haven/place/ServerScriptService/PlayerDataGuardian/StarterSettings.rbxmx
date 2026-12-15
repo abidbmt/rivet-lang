@@ -1,0 +1,29 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">StarterSettings</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="BoolValue" referent="RBX1">
+      <Properties>
+        <string name="Name">DiscordAd</string>
+        <string name="Tags"></string>
+        <bool name="Value">true</bool>
+      </Properties>
+    </Item>
+    <Item class="StringValue" referent="RBX2">
+      <Properties>
+        <string name="Name">InventorySort</string>
+        <string name="Tags"></string>
+        <string name="Value">Id</string>
+      </Properties>
+    </Item>
+    <Item class="BoolValue" referent="RBX3">
+      <Properties>
+        <string name="Name">SmoothPlace</string>
+        <string name="Tags"></string>
+        <bool name="Value">true</bool>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

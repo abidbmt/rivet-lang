@@ -1,0 +1,12 @@
+<roblox version="4">
+  <Item class="BloomEffect" referent="RBX0">
+    <Properties>
+      <string name="Name">Bloom</string>
+      <bool name="Enabled">true</bool>
+      <float name="Intensity">0.15</float>
+      <float name="Size">8.7</float>
+      <string name="Tags"></string>
+      <float name="Threshold">2</float>
+    </Properties>
+  </Item>
+</roblox>

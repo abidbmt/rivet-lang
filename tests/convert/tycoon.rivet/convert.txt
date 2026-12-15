@@ -1,0 +1,14 @@
+wrote main.rivet, 0 lines
+kept place/ReplicatedStorage/Lib.luau as Luau: required by ServerScriptService/Main, which stays Luau
+kept place/ServerScriptService/Main/init.server.luau as Luau: line 4: `script`: Rivet's code is not a script of the place
+kept place/StarterGui/GUI/HUD.client.luau as Luau: line 1: `script`: Rivet's code is not a script of the place
+kept place/Workspace/Mine/DropperScript.server.luau as Luau: line 7: `script`: Rivet's code is not a script of the place
+kept place/ReplicatedStorage/Items.rbxmx, 1 KB of the place
+kept place/ServerScriptService/Main/Shutdown.rbxmx, 1 KB of the place
+kept place/ServerScriptService/Old.rbxmx, 1 KB of the place
+kept place/StarterGui/GUI.rbxmx, 1 KB of the place
+kept place/Workspace/Mine.rbxmx, 1 KB of the place
+left Workspace's own properties, as the place it goes into has them
+left ReplicatedStorage/Items/Lamp/Glow: a script whose path names another too, left in the world as Luau
+left ReplicatedStorage/Items/Lamp/Glow: a script whose path names another too, left in the world as Luau
+left ServerScriptService/Old: a Script turned off, left in the world as Luau

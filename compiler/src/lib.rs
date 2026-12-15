@@ -34,6 +34,7 @@ pub mod luau;
 pub mod modules;
 pub mod names;
 pub mod next;
+pub mod opening;
 pub mod optimize;
 pub mod packages;
 pub mod place;
@@ -301,6 +302,17 @@ pub struct TestPlan {
     pub roblox: Option<(luau::Luau, Vec<String>)>,
     /// The program's warnings, which never stop its tests.
     pub warnings: Vec<Diagnostic>,
+}
+
+impl TestPlan {
+    /// Puts what the game in `dir` keeps of its place (`project::kept`) in
+    /// the world its tests on Roblox start in, as in the place it builds.
+    pub fn keep(&mut self, dir: &std::path::Path) -> Result<(), String> {
+        if let Some((module, _)) = &mut self.roblox {
+            module.kept = project::kept(dir)?;
+        }
+        Ok(())
+    }
 }
 
 /// The program's tests, ready to run; `None` when it has none.

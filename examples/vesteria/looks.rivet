@@ -1,0 +1,140 @@
+use foes.{Foe, Kind, Mood}
+
+let WHITE = Color3.fromRGB(245, 240, 230)
+let INK = Color3.fromRGB(30, 24, 20)
+let BAR_BACK = Color3.fromRGB(40, 20, 20)
+let BAR = Color3.fromRGB(220, 60, 50)
+
+client fn bit(name: string, shape: Enum.PartType, size: Vector3, color: Color3, at: CFrame) -> Part {
+    Part(
+        Name: name,
+        Shape: shape,
+        Size: size,
+        CFrame: at,
+        Color: color,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+    )
+}
+
+-- A mushroom: a stem, a cap and two eyes, its feet at the bottom of the body's ball.
+client fn shroom(d: number, cap: Color3, beard: bool) -> Model {
+    let feet = CFrame(0, -d / 2, 0)
+
+    Model(Name: "Look") {
+        bit("Stem", .Cylinder, Vector3(d * 0.55, d * 0.45, d * 0.45), WHITE, feet * CFrame(0, d * 0.28, 0) * CFrame.Angles(0, 0, math.rad(90)))
+        bit("Cap", .Ball, Vector3(d, d * 0.6, d), cap, feet * CFrame(0, d * 0.65, 0))
+        bit("Eye", .Ball, Vector3(d * 0.1, d * 0.14, d * 0.1), INK, feet * CFrame(-d * 0.1, d * 0.34, -d * 0.22))
+        bit("Eye", .Ball, Vector3(d * 0.1, d * 0.14, d * 0.1), INK, feet * CFrame(d * 0.1, d * 0.34, -d * 0.22))
+
+        if beard {
+            bit("Beard", .Block, Vector3(d * 0.4, d * 0.25, d * 0.1), WHITE, feet * CFrame(0, d * 0.2, -d * 0.24))
+        }
+    }
+}
+
+client fn chicken(d: number) -> Model {
+    let feet = CFrame(0, -d / 2, 0)
+
+    Model(Name: "Look") {
+        bit("Body", .Ball, Vector3(d * 0.7, d * 0.6, d * 0.8), WHITE, feet * CFrame(0, d * 0.4, 0))
+        bit("Head", .Ball, Vector3(d * 0.35, d * 0.35, d * 0.35), WHITE, feet * CFrame(0, d * 0.8, -d * 0.3))
+        bit("Comb", .Block, Vector3(d * 0.06, d * 0.15, d * 0.2), Color3.fromRGB(220, 40, 40), feet * CFrame(0, d * 1, -d * 0.3))
+        bit("Beak", .Block, Vector3(d * 0.1, d * 0.08, d * 0.15), Color3.fromRGB(240, 180, 40), feet * CFrame(0, d * 0.78, -d * 0.5))
+    }
+}
+
+client fn dummy(d: number) -> Model {
+    let feet = CFrame(0, -d / 2, 0)
+
+    Model(Name: "Look") {
+        bit("Post", .Block, Vector3(d * 0.15, d * 0.8, d * 0.15), Color3.fromRGB(124, 86, 56), feet * CFrame(0, d * 0.4, 0))
+        bit("Arms", .Block, Vector3(d * 0.7, d * 0.12, d * 0.12), Color3.fromRGB(124, 86, 56), feet * CFrame(0, d * 0.65, 0))
+        bit("Head", .Ball, Vector3(d * 0.35, d * 0.35, d * 0.35), Color3.fromRGB(214, 190, 120), feet * CFrame(0, d * 0.95, 0))
+    }
+}
+
+client fn look_of(foe: Foe) -> Model {
+    let d = foe.Size.X
+
+    match foe.kind {
+        BabyShroom => shroom(d, Color3.fromRGB(235, 120, 110), false)
+        Shroom => shroom(d, Color3.fromRGB(200, 50, 45), false)
+        ElderShroom => shroom(d, Color3.fromRGB(140, 80, 50), true)
+        Chicken => chicken(d)
+        Dummy => dummy(d)
+    }
+}
+
+-- Each client draws each monster around its body, with its name, level and health above.
+client {
+    on Foe.added |foe| {
+        let info = foe.kind.info()
+        let look = look_of(foe)
+        let parts: [BasePart] = []
+        let rest: [CFrame] = []
+
+        for child in look.GetChildren() {
+            let part = child as? BasePart ?? continue
+            parts.push(part)
+            rest.push(part.CFrame)
+        }
+
+        look.Parent = foe
+
+        BillboardGui(
+            Size: UDim2(0, 120, 0, 34),
+            StudsOffset: Vector3(0, foe.Size.Y * 0.8 + 1, 0),
+            MaxDistance: 80,
+            Adornee: foe,
+            Parent: foe,
+        ) {
+            TextLabel(
+                Size: UDim2(1, 0, 0, 20),
+                BackgroundTransparency: 1,
+                Text: if foe.giant { "Lvl.{foe.level} Giant {info.name}" } else { "Lvl.{foe.level} {info.name}" },
+                TextColor3: WHITE,
+                TextStrokeTransparency: 0.3,
+                Font: .SourceSansBold,
+                TextScaled: true,
+            )
+
+            Frame(
+                Position: UDim2(0, 10, 0, 24),
+                Size: UDim2(1, -20, 0, 8),
+                BackgroundColor3: BAR_BACK,
+                BorderSizePixel: 0,
+                Visible: foe.health < foe.max_health and foe.health > 0,
+            ) {
+                Frame(
+                    Size: UDim2(math.clamp(foe.health / foe.max_health, 0, 1), 0, 1, 0),
+                    BackgroundColor3: BAR,
+                    BorderSizePixel: 0,
+                )
+            }
+        }
+
+        var clock: number = 0
+
+        on RunService.RenderStepped until foe |dt| {
+            clock += dt
+            let moving = foe.mood == .Roaming or foe.mood == .Following
+            let hop = if moving { math.abs(math.sin(clock * 10)) * foe.Size.Y * 0.08 } else { 0 }
+            let squash = if foe.mood == .Attacking or foe.mood == .Resting { 0.85 } else { 1 }
+            let dead = foe.mood == .Dead
+            let place = foe.CFrame * CFrame(0, hop, 0)
+
+            for (i, part) in parts.enumerate() {
+                let at = rest[i]
+                part.CFrame = place * CFrame(at.Position.X, at.Position.Y * squash, at.Position.Z) * at.Rotation
+
+                if dead {
+                    part.Transparency = math.min(1, part.Transparency + dt)
+                }
+            }
+        }
+    }
+}

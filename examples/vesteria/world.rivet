@@ -1,0 +1,148 @@
+use foes.{Spawns, Kind}
+use hero.{TOWN_SPAWN}
+
+let DAY_SECONDS = 1200      -- a whole day and night, as the original's
+let GROUND = Color3.fromRGB(96, 150, 72)
+let PATH = Color3.fromRGB(176, 150, 104)
+let WOOD = Color3.fromRGB(124, 86, 56)
+let ROOF = Color3.fromRGB(170, 64, 52)
+let STEM = Color3.fromRGB(236, 226, 200)
+let CAP = Color3.fromRGB(196, 58, 52)
+
+fn house(at: Vector3, turn: number) -> Model {
+    Model(Name: "House") {
+        let walls = Part(
+            Name: "Walls",
+            Size: Vector3(16, 10, 14),
+            CFrame: CFrame(at + Vector3(0, 5, 0)) * CFrame.Angles(0, math.rad(turn), 0),
+            Color: WOOD,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Roof",
+            Size: Vector3(18, 4, 16),
+            CFrame: walls.CFrame * CFrame(0, 7, 0),
+            Color: ROOF,
+            Material: .Slate,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Door",
+            Size: Vector3(4, 7, 0.4),
+            CFrame: walls.CFrame * CFrame(0, -1.5, -7.1),
+            Color: Color3.fromRGB(80, 54, 36),
+            Material: .Wood,
+            Anchored: true,
+        )
+    }
+}
+
+fn mushroom(at: Vector3, tall: number) -> Model {
+    Model(Name: "Mushroom") {
+        Part(
+            Name: "Stem",
+            Shape: .Cylinder,
+            Size: Vector3(tall, tall / 5, tall / 5),
+            CFrame: CFrame(at + Vector3(0, tall / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+            Color: STEM,
+            Material: .SmoothPlastic,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Cap",
+            Shape: .Ball,
+            Size: Vector3(tall, tall / 2, tall),
+            CFrame: CFrame(at + Vector3(0, tall, 0)),
+            Color: CAP,
+            Material: .SmoothPlastic,
+            Anchored: true,
+        )
+    }
+}
+
+fn region(name: string, at: Vector3, size: Vector3, kind: Kind, count: int) -> Spawns {
+    Spawns.add(
+        Part(
+            Name: name,
+            Size: size,
+            CFrame: CFrame(at),
+            Transparency: 1,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+        ),
+        kind: kind,
+        count: count,
+    )
+}
+
+-- Mushtown and the Mushroom Forest south of it, where Shrooms grow and Chickens wander.
+pub fn build_world() {
+    Lighting.ClockTime = 10
+
+    Folder(Name: "World", Parent: workspace) {
+        Part(
+            Name: "Ground",
+            Size: Vector3(600, 4, 600),
+            CFrame: CFrame(0, -2, -150),
+            Color: GROUND,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Road",
+            Size: Vector3(14, 0.2, 300),
+            CFrame: CFrame(0, 0.1, -120),
+            Color: PATH,
+            Material: .Ground,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Name: "Mushtown",
+            Size: Vector3(12, 1, 12),
+            CFrame: CFrame(TOWN_SPAWN - Vector3(0, 3.5, 0)),
+            Color: PATH,
+            Material: .Cobblestone,
+            Anchored: true,
+            Duration: 0,
+        )
+
+        Model(Name: "Mushtown") {
+            house(Vector3(-30, 0, 10), 90)
+            house(Vector3(30, 0, 10), -90)
+            house(Vector3(-30, 0, 40), 90)
+            house(Vector3(30, 0, 40), -90)
+            house(Vector3(0, 0, 60), 180)
+        }
+
+        Model(Name: "Forest") {
+            for i in 1..40 {
+                let x = (i * 37) % 260 - 130
+                let z = -60 - (i * 53) % 220
+
+                if math.abs(x) > 12 {
+                    mushroom(Vector3(x, 0, z), 10 + (i * 7) % 14)
+                }
+            }
+        }
+
+        Folder(Name: "Spawns") {
+            region("Baby Shrooms", Vector3(-50, 4, -90), Vector3(60, 8, 50), .BabyShroom, 8)
+            region("Chickens", Vector3(50, 4, -90), Vector3(50, 8, 50), .Chicken, 5)
+            region("Shrooms", Vector3(-50, 4, -170), Vector3(70, 8, 60), .Shroom, 8)
+            region("Elder Shrooms", Vector3(40, 4, -220), Vector3(70, 8, 60), .ElderShroom, 5)
+            region("Dummies", Vector3(20, 4, 25), Vector3(8, 8, 8), .Dummy, 1)
+        }
+    }
+}
+
+every(1) {
+    Lighting.ClockTime = (Lighting.ClockTime + 24 / DAY_SECONDS) % 24
+}

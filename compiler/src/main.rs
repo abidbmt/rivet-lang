@@ -76,11 +76,13 @@ usage:
                                     moves each to what fits, --latest to the latest, raising
                                     its requirement in rivet.toml
   rivet convert <luau game> <folder> [--keep <path>]...
-                                    write a Luau game, laid out as Rojo lays it, again in
-                                    Rivet, in a new folder; a file that can't be written in
-                                    Rivet stays Luau under <folder>/place/, used from the
-                                    Rivet by its path, as --keep keeps one by its path in
-                                    the place (ServerScriptService/Modules/Shop)
+                                    write a Luau game, laid out as Rojo lays it or a place
+                                    file (.rbxl), again in Rivet, in a new folder; a file
+                                    that can't be written in Rivet stays Luau under
+                                    <folder>/place/, used from the Rivet by its path, as
+                                    --keep keeps one by its path in the place
+                                    (ServerScriptService/Modules/Shop); a place file's
+                                    world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]
                                     run the program's tests off Roblox, each on its own,
@@ -433,6 +435,13 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     for (name, text, _) in &out.kept {
         write(name, text)?;
     }
+    for (name, bytes) in &out.world {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
     print!("{}", rivet::convert::report(&out));
     Ok(())
 }
@@ -687,7 +696,7 @@ fn read(path: &Path) -> Result<SourceFile, String> {
     let name = path
         .file_name()
         .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
-    Ok(SourceFile::new(name, text))
+    Ok(SourceFile::alone(name, text))
 }
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on
@@ -938,7 +947,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     .collect(),
                 None => Vec::new(),
             };
-        let Some(plan) =
+        let Some(mut plan) =
             rivet::plan_tests(&f, level, coverage).map_err(|d| rivet::diag::render_all(&d, &f))?
         else {
             if stories.is_empty() {
@@ -951,6 +960,11 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             return Ok(stories.iter().all(|o| o.passed));
         };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        // What the game keeps of its place is in the world its tests on
+        // Roblox start in, as in the place it builds.
+        if path.is_dir() {
+            plan.keep(path)?;
+        }
         let (off, lines) = match &plan.off {
             Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),

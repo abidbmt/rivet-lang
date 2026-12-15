@@ -1,0 +1,37 @@
+<roblox version="4">
+  <Item class="BoolValue" referent="RBX0">
+    <Properties>
+      <string name="Name">Template</string>
+      <string name="Tags"></string>
+      <bool name="Value">false</bool>
+    </Properties>
+    <Item class="BoolValue" referent="RBX1">
+      <Properties>
+        <string name="Name">Place</string>
+        <string name="Tags"></string>
+        <bool name="Value">false</bool>
+      </Properties>
+    </Item>
+    <Item class="BoolValue" referent="RBX2">
+      <Properties>
+        <string name="Name">Sell</string>
+        <string name="Tags"></string>
+        <bool name="Value">false</bool>
+      </Properties>
+    </Item>
+    <Item class="BoolValue" referent="RBX3">
+      <Properties>
+        <string name="Name">Buy</string>
+        <string name="Tags"></string>
+        <bool name="Value">false</bool>
+      </Properties>
+    </Item>
+    <Item class="BoolValue" referent="RBX4">
+      <Properties>
+        <string name="Name">Owner</string>
+        <string name="Tags"></string>
+        <bool name="Value">false</bool>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
