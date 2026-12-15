@@ -22,6 +22,7 @@
 @rbxts/bettersignal 0.1.2
 @rbxts/bin 1.4.0
 @rbxts/binder 6.0.0-ts.3
+@rbxts/brand 0.0.3
 @rbxts/btrees5 1.0.0-ts.1
 @rbxts/cascade 0.0.2
 @rbxts/clack 3.1.1
