@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 920 1 927 6 929 8 930 9 932 11 933 12 936 15 937 16 943 17 947 0", {"restart.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 922 1 929 6 931 8 932 9 934 11 935 12 938 15 939 16 945 17 949 0", {"restart.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -394,6 +394,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -498,7 +500,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = DataStoreService:GetDataStore(saved.store)
 			stores[saved] = s
 		end
 

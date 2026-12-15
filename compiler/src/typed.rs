@@ -234,6 +234,11 @@ pub struct StructDef {
     /// Each field's old name, from `@was(old)`, which a load reads when the
     /// field's own name is missing.
     pub was: Vec<Option<String>>,
+    /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
+    /// name, which stays the name of its data store or its tag, so the
+    /// saves and the Instances tagged before the rename are still its own;
+    /// and where the `@was` is written.
+    pub kept_as: Option<(String, crate::source::Span)>,
     /// For an `entity struct`, the side its things live on: `Ty::Entity`
     /// is a handle, and the fields are columns of one table.
     pub entity: Option<Side>,
@@ -452,6 +457,12 @@ impl Keys {
 }
 
 impl StructDef {
+    /// The name Roblox keeps it by: a saved struct's data store, or a tag
+    /// struct's tag. Its own name, or the old name `@was` gives.
+    pub fn kept_name(&self) -> &str {
+        self.kept_as.as_ref().map_or(&self.name, |(n, _)| n)
+    }
+
     /// An entity struct's fields that sort its things into groups, when it
     /// is kept in groups (`Program::grouped`): its `bool` fields, and its
     /// optional fields, by whether they hold a value, the first three in the

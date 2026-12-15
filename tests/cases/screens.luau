@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1717 11 1725 16 1727 19 1728 20 1730 22 1731 23 1734 26 1735 23 1737 30 1738 31 1739 32 1740 34 1744 35 1757 36 1769 38 1771 39 1783 41 1785 42 1806 34 1807 47 1809 57 1810 59 1814 60 1816 61 1837 63 1839 64 1863 59 1865 69 1891 70 1895 69 1898 73 1924 74 1928 73 1931 77 1932 78 1936 77 1944 81 1945 82 1949 81 1961 85 1962 86 1966 85 1974 89 1975 90 1981 91 1983 92 1988 89 1996 143 1997 144 2000 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1719 11 1727 16 1729 19 1730 20 1732 22 1733 23 1736 26 1737 23 1739 30 1740 31 1741 32 1742 34 1746 35 1759 36 1771 38 1773 39 1785 41 1787 42 1808 34 1809 47 1811 57 1812 59 1816 60 1818 61 1839 63 1841 64 1865 59 1867 69 1893 70 1897 69 1900 73 1926 74 1930 73 1933 77 1934 78 1938 77 1946 81 1947 82 1951 81 1963 85 1964 86 1968 85 1976 89 1977 90 1983 91 1985 92 1990 89 1998 143 1999 144 2002 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1191,6 +1191,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -1295,7 +1297,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = DataStoreService:GetDataStore(saved.name)
+			s = DataStoreService:GetDataStore(saved.store)
 			stores[saved] = s
 		end
 

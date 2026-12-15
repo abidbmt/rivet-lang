@@ -51,7 +51,7 @@ Builds the game and runs its tests, then again each time a `.rivet` file in it i
 
 ### `rivet build <project> [-O0|-O1]`
 
-Writes the project's `build/` folder: the Luau of each side and its line maps ([a game's files](project.md#build)). It rewrites only the files whose text changed.
+Writes the project's `build/` folder: the Luau of each side and its line maps ([a game's files](project.md#build)). It rewrites only the files whose text changed. It writes `saves.lock` too, so a later build that loses a saved struct's saves says so ([saves.lock](project.md#saveslock)); every command that builds does.
 
 ### `rivet place <project> [-O0|-O1] [--template <place>] [--archive]`
 
@@ -207,7 +207,7 @@ Uploads each sound and image an asset struct names with `@file` that isn't on Ro
 
 ### `rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]`
 
-Reads a player's save, as the game in that place keeps it, through a Luau execution task, and shows it as Rivet writes the struct. With a field and a value, written in Rivet, changes that field, unless the player is in a server of the game, whose lock it honors; then it changes nothing and fails. See [saving](../guides/saving.md#a-players-save-from-the-command-line).
+Reads a player's save, as the game in that place keeps it, through a Luau execution task, and shows it as Rivet writes the struct, named by its name or by its old name, `@was`. With a field and a value, written in Rivet, changes that field, unless the player is in a server of the game, whose lock it honors; then it changes nothing and fails. See [saving](../guides/saving.md#a-players-save-from-the-command-line).
 
 ### `rivet profile <project|file.rivet> [<profile>] [-O0|-O1]`
 
