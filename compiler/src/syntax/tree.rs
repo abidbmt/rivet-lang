@@ -357,11 +357,14 @@ pub enum DeclKind {
     },
     /// `type Chest = Model { Glow: BasePart? }`: with children, an
     /// Instance's class and the children it holds by name.
+    /// `type Coins: int`, with `distinct`: a type of its own made of an
+    /// int, a number or a string, which no other passes for.
     TypeAlias {
         name: Name,
         generics: Vec<Generic>,
         ty: TypeId,
         children: Option<Vec<Child>>,
+        distinct: bool,
     },
     Use {
         path: Vec<Name>,
@@ -1013,8 +1016,14 @@ impl Tree {
                 generics,
                 ty,
                 children,
+                distinct,
             } => {
-                let _ = write!(out, "type {} ", name.text);
+                let _ = write!(
+                    out,
+                    "type{} {} ",
+                    if *distinct { ":" } else { "" },
+                    name.text
+                );
                 self.sx_generics(out, generics);
                 out.push(' ');
                 self.sx_type(out, *ty);

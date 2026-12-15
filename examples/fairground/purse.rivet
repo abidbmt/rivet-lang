@@ -1,0 +1,40 @@
+use rules.{Coins, Tickets, Prize, BOARD_ROWS}
+
+-- What a player keeps between visits: coins, tickets, the prizes they hold, and every ticket the
+-- striker ever paid them, which the board counts.
+pub saved struct Purse {
+    @leaderboard
+    won: Tickets = 0
+
+    coins: Coins = 12
+    tickets: Tickets = 0
+    prizes: Set[Prize] = Set([])
+}
+
+-- A row of the board every screen shows.
+pub struct Row {
+    name: string
+    won: Tickets
+}
+
+-- The fair opened at this moment: the wheel and the striker's needle turn from it, on every
+-- screen alike.
+pub synced var opened = Moment.now()
+
+-- The best ringers.
+pub synced var board: [Row] = []
+
+pub fn since_opened() -> number {
+    Moment.now() - opened
+}
+
+every(1) {
+    var rows = Players.playing.map(|p| Row(name: p.DisplayName, won: Purse.of(p)?.won ?? 0))
+    rows.sort(|a, b| a.won > b.won)
+
+    while rows.len() > BOARD_ROWS {
+        rows.pop()
+    }
+
+    board = rows
+}
