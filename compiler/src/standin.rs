@@ -393,8 +393,10 @@ fn outcome(name: &str, text: &str) -> Outcome {
     };
     let mut detail = why;
     let printed: Vec<&str> = printed.lines().filter(|l| !l.trim().is_empty()).collect();
-    if !passed && !printed.is_empty() {
-        detail.push_str("\nit printed:\n");
+    if (!passed || crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed))
+        && !printed.is_empty()
+    {
+        detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
         detail.push_str(&printed.join("\n"));
     }
     Outcome {

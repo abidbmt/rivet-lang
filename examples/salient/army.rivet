@@ -62,6 +62,7 @@ pub player struct Soldier {
     seen: [Seen] = []
     seen_next: int = 1
     tracers: [Tracer] = []         -- others' shots near them, sent at the end of the frame
+    squads_for: Side? = nil         -- the side whose squads it was last sent
 }
 
 pub let north_team = Team(

@@ -16,8 +16,7 @@ do, before any Rivet.
 1. **Two armies**, North and South, as Roblox teams. A player joins the smaller one, and may
    switch while that side has no more players than the other.
 2. **A map built from a seed**: open fields, two ridges, a river with three bridges, five towns of
-   houses with doors and windows, woods, and each army's main base at its end. Roblox streams it
-   to each player by range, under Server Authority.
+   houses with doors and windows, woods, and each army's main base at its end.
 3. **The front is a lane of five points.** Each army holds the point at its end; the middle three
    start neutral. A point can be attacked only when the point before it is held, so the front
    moves one point at a time. Players of one army in a point's circle, more than of the other,
@@ -69,12 +68,28 @@ planes, boats on the river.
 **Stage 4: a front across servers.** Sectors of one larger map on servers of their own, players
 moving between them, and the war's state shared.
 
+Server Authority (pain 46) waits for a later stage: a run on Roblox with it on saves a version of
+the owner's test place, which they allowed once, on 2026-12-14.
+
+## Measured
+
+`rivet test examples/salient --verbose` prints, for the 200-player test, the bytes each player is
+sent; with `--roblox`, the server's work a frame on a real server too. Off Roblox, 2026-12-15, the
+middle of the fight with 120 shots a second:
+
+| | Bytes a second to each player |
+|---|---|
+| First draft: squads sent to the whole side on every join, trucks 20 times a second | 11,730 |
+| Squads sent once a change, with the team view; a parked truck once a second | 2,639 |
+
+Of those 2,639: tracers 1,675, the team view 360, trucks 164, the points 120, squads 117.
+
 ## Pains it answers
 
 By number from plan.md's list: 11 and 16 (every remote's values checked, limits), 13 (state
 packed), 15 (one function flies a round on the server and the client), 17 and 18 (lifetimes of a
 squad, a rally, a life), 26 (tag structs for points and bases), 41 (an `input struct` for every
-device), 45 (a life's state reset), 46 (Server Authority), 47 (hits judged as data), 60 (a point's
+device), 45 (a life's state reset), 47 (hits judged as data), 60 (a point's
 state machine), 61 (a shared clock for shots and waves), and the two new ones the study found:
 what each player is sent is picked by hand, and a hit is judged where the shooter saw it only by
 hand.

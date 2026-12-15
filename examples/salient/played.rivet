@@ -1,11 +1,12 @@
-use rules.{Side, Role, Deed, POINT_TICKETS, START_TICKETS, TRUCK_LOAD, RADIO_COST, wound}
-use army.{Soldier, equip}
+use rules.{Side, Role, Deed, POINTS, POINT_TICKETS, START_TICKETS, TRUCK_LOAD, RADIO_COST, STEP, wound}
+use army.{Soldier, equip, alive}
 use near.{track_bodies}
 use front.{points, north_tickets, push_points, start_match}
-use guns.{fire}
-use trucks.{trucks, steer}
-use bases.{Radio, build_radio}
-use squads.{create_squad, join_squad}
+use wounds.{bleed, work_on}
+use guns.{fire, step_rounds, settle_reload}
+use trucks.{trucks, steer, step_trucks, send_trucks}
+use bases.{Radio, build_radio, overrun_radios}
+use squads.{create_squad, join_squad, send_teams, overrun_rallies}
 use spawns.{deploy, spawn_wave}
 use ranks.{Score}
 use map.{point_at, main_at}
@@ -197,4 +198,93 @@ test("a leader drives supply out, builds a base, and the army spawns there") {
     spawn_wave()
     expect(Soldier.of(bo)!.life == .Alive)
     expect((chest(bo) - built!.Position).Magnitude < 15)
+}
+
+-- A full server: 100 a side, fighting at every point, a shot every frame from each side.
+-- `rivet test --verbose` prints the bytes each player is sent. On Roblox, whose clock is
+-- real, it also prints the server's work a frame: one second of main.rivet's frames and
+-- timers, called in a row.
+test("a full server of 200 fights over every point") {
+    start_match()
+    let crowd: [Player] = []
+
+    for i in 1..200 {
+        let side: Side = if i % 2 == 0 { .North } else { .South }
+        let point = point_at(i % POINTS + 1)
+        let ahead = if side == .North { -40 } else { 40 }
+        let at = point + Vector3((i // 10 % 10) * 6 - 27, 0, ahead + (i // 100) * 6)
+        let player = await join("Soldier {i}", at: at + Vector3(0, 3, 0))
+        field(player, at, side: side)
+        crowd.push(player)
+    }
+
+    for i in 1..200 {
+        let k = i - 1
+
+        if k % 16 < 2 {
+            create_squad(crowd[i], "")
+        } else {
+            join_squad(crowd[i], Soldier.of(crowd[k - k % 16 + k % 2 + 1])!.squad)
+        }
+    }
+
+    for frame in 1..600 {
+        for side in 0..1 {
+            let i = (frame * 2 + side) % 200 + 1
+            let target = crowd[i % 200 + 1]
+
+            if alive(crowd[i]) and alive(target) {
+                let (from, way) = aim(crowd[i], chest(target))
+                fire(crowd[i], from, way, Moment.now())
+            }
+        }
+
+        await task.wait()
+    }
+
+    let start = os.clock()
+
+    for frame in 0..59 {
+        for side in 0..1 {
+            let i = (frame * 2 + side) % 200 + 1
+            let target = crowd[i % 200 + 1]
+
+            if alive(crowd[i]) and alive(target) {
+                let (from, way) = aim(crowd[i], chest(target))
+                fire(crowd[i], from, way, Moment.now())
+            }
+        }
+
+        track_bodies()
+        step_rounds(STEP)
+        step_trucks(STEP)
+
+        if frame % 3 == 0 {
+            send_trucks()
+        }
+
+        if frame % 15 == 0 {
+            work_on()
+
+            for player in crowd {
+                settle_reload(Soldier.of(player)!)
+            }
+        }
+
+        if frame % 30 == 0 {
+            push_points(0.5)
+            send_teams()
+        }
+    }
+
+    bleed()
+    overrun_rallies()
+    overrun_radios()
+    let took = os.clock() - start
+
+    if took > 0 {
+        print("server: {math.round(took / 60 * 100000) / 100} ms of work a frame")
+    }
+
+    expect(Soldier.of(crowd[1]) != nil)
 }

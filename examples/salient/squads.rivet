@@ -86,12 +86,32 @@ fn views(side: Side) -> [SquadView] {
     ))
 }
 
-pub fn send_squads(side: Side) {
-    let list = views(side)
+var squads_changed: [Side] = []
 
-    for player in army(side) {
-        show_squads(player, list)
+-- A side's squads are sent with its next team view, to the whole side, once however much changed.
+pub fn send_squads(side: Side) {
+    if not squads_changed.contains(side) {
+        squads_changed.push(side)
     }
+}
+
+fn flush_squads() {
+    for side in Side.all() {
+        let soldiers = army(side)
+        let all = squads_changed.contains(side)
+        let list = views(side)
+
+        for player in soldiers {
+            let soldier = Soldier.of(player) ?? continue
+
+            if all or soldier.squads_for != side {
+                show_squads(player, list)
+                soldier.squads_for = side
+            }
+        }
+    }
+
+    squads_changed.clear()
 }
 
 pub client var squad_list: [SquadView] = []
@@ -302,6 +322,7 @@ fn bases_of(side: Side) -> [BaseView] {
 
 -- What each soldier's map shows of their squad and army, twice a second.
 pub fn send_teams() {
+    flush_squads()
     let north = bases_of(.North)
     let south = bases_of(.South)
 

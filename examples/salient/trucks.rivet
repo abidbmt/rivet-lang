@@ -101,6 +101,7 @@ pub fn take_supply(truck: Truck, supply: Supply) -> bool {
 
 let rays = map_rays()
 var behind = 0.0
+var send_turn = 0
 
 pub fn park_trucks() {
     trucks.clear()
@@ -152,7 +153,10 @@ fn view(truck: Truck) -> TruckView {
 }
 
 -- Twenty times a second, each player is sent the trucks near them, and their own wherever it is.
+-- Twenty times a second to whoever has a truck near that moves or is driven; once a second
+-- otherwise, since a parked truck looks the same.
 pub fn send_trucks() {
+    send_turn += 1
     let near: [int: [TruckView]] = [:]
 
     for truck in trucks {
@@ -179,7 +183,9 @@ pub fn send_trucks() {
             }
         }
 
-        show_trucks(player, list)
+        if send_turn % 20 == 0 or list.find(|t| t.speed != 0 or t.driver != nil) != nil {
+            show_trucks(player, list)
+        }
     }
 }
 

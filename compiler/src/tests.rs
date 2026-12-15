@@ -598,8 +598,8 @@ fn run_each(
             _ => (false, result.clone()),
         };
         let mut detail = why;
-        if !passed && !printed.is_empty() {
-            detail.push_str("\nit printed:\n");
+        if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !printed.is_empty() {
+            detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
             detail.push_str(printed.trim_end());
         }
         outcomes.push(Outcome {
@@ -938,6 +938,10 @@ pub fn run_picked(
 /// On Roblox, the game's packages come as the task's input, on the first
 /// line too; on the stand-in server, they are the tests' copy beside the
 /// task, which is handed its stand-ins for Roblox's globals.
+/// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
+/// the server sent each player, and every test's printed lines are shown.
+pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> String {
     let body = module
         .text
@@ -960,6 +964,14 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
+            .replace(
+                "RIVET_WEIGH",
+                if WEIGH.load(std::sync::atomic::Ordering::Relaxed) {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
     )
 }
 
@@ -1133,8 +1145,8 @@ fn run_task(
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
     let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
-    if !passed && !before.is_empty() {
-        detail.push_str("\nit printed:\n");
+    if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !before.is_empty() {
+        detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
         detail.push_str(&before.join("\n"));
     }
     Ok((

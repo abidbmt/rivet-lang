@@ -3992,8 +3992,10 @@ setmetatable(rivet_stand, {
 		return v
 	end,
 })
+local rivet_remotes = {}
 local function rivet_remote(class)
 	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
+	table.insert(rivet_remotes, r)
 	r.OnServerEvent = {
 		Connect = function(_, f)
 			table.insert(r.handlers, f)
@@ -4004,7 +4006,7 @@ local function rivet_remote(class)
 		table.insert(r.sent, { p, table.pack(...) })
 	end
 	function r.FireAllClients(_, ...)
-		table.insert(r.sent, { false, table.pack(...) })
+		table.insert(r.sent, { false, table.pack(...), if RIVET_WEIGH then table.clone(rivet_list) else nil })
 	end
 	function r.IsA(_, c)
 		return c == class or c == "Instance"
@@ -4351,6 +4353,7 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	end
 end)
 local rivet_result = nil
+local rivet_began = os.clock()
 local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
@@ -4375,6 +4378,98 @@ else
 	elseif rivet_result == nil then
 		rivet_result = "error\nthe test still ran after RIVET_LIMIT s"
 	end
+end
+-- With `rivet test --verbose`: the bytes the server sent each player, weighed
+-- by RemotePacketSizeCounter's model (PysephWasntAvailable, MIT, Copyright
+-- (c) 2023 PysephRBX), as bench/targets/snapshot ports it: 9 bytes a call,
+-- each value by its kind, a buffer whole. A kind it has no size for is
+-- counted apart and named. Only for a test a second long or more, since a
+-- rate over less says little.
+local rivet_lasted = os.clock() - rivet_began
+if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
+	local seconds = rivet_lasted
+	local fixed = { ["nil"] = 0, boolean = 1, number = 8, Vector3 = 12, vector = 12, EnumItem = 4 }
+	local unweighed = {}
+	local seen = {}
+	local function size(value: any): number
+		local kind = typeof(value)
+		-- A test's player, or the stand-in's Players, goes as an Instance.
+		if kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil) then
+			kind = "Instance"
+		end
+		if fixed[kind] then
+			return fixed[kind]
+		elseif kind == "string" or kind == "buffer" then
+			local n = if kind == "string" then #value else buffer.len(value)
+			return math.max(math.ceil(math.log(n + 1, 128)), 1) + n
+		elseif kind == "table" then
+			if seen[value] then
+				return 0
+			end
+			seen[value] = true
+			local total, keys, array = 0, 1, value[1] ~= nil
+			for key, item in value do
+				keys += 1
+				if not array then
+					total += size(key) + 1
+				end
+				total += size(item) + 1
+			end
+			return math.max(math.ceil(math.log(keys + 1, 128)), 1) + total
+		end
+		unweighed[kind] = (unweighed[kind] or 0) + 1
+		return 0
+	end
+	local bytes, calls, by = {}, {}, {}
+	for _, p in rivet_used do
+		bytes[p], calls[p] = 0, 0
+	end
+	for _, r in rivet_remotes do
+		local name = tostring(r.Name)
+		for _, s in r.sent do
+			local weight = 9
+			table.clear(seen)
+			for i = 1, s[2].n do
+				weight += size(s[2][i]) + 1
+			end
+			for _, p in (if s[1] then { s[1] } else s[3] or rivet_used) do
+				if bytes[p] then
+					bytes[p] += weight
+					calls[p] += 1
+					by[name] = (by[name] or 0) + weight
+				end
+			end
+		end
+	end
+	local total, most, count = 0, 0, 0
+	for _, p in rivet_used do
+		total += bytes[p]
+		count += calls[p]
+		most = math.max(most, bytes[p])
+	end
+	local n = #rivet_used
+	local apart = {}
+	for kind, k in unweighed do
+		table.insert(apart, `{k} {kind}`)
+	end
+	table.sort(apart)
+	local names = {}
+	for name in by do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		return by[a] > by[b]
+	end)
+	local most_sent = {}
+	for i = 1, math.min(5, #names) do
+		table.insert(most_sent, string.format("%s %d", names[i], by[names[i]] / #rivet_used / seconds))
+	end
+	print(string.format(
+		"sent: %d bytes a second to each of %d players, most %d, in %.1f calls a second, over %.1f s%s",
+		total / n / seconds, n, most / seconds, count / n / seconds, seconds,
+		if #apart > 0 then "; not weighed: " .. table.concat(apart, ", ") else ""
+	))
+	print("sent most: " .. table.concat(most_sent, ", "))
 end
 print("--rivet--\n" .. rivet_result)
 for _, p in rivet_used do

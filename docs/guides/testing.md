@@ -146,6 +146,20 @@ ok    a claim pays, is limited, and is kept after leaving
 
 The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
 
+## A full server
+
+`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+
+```text
+$ rivet test examples/salient --verbose
+ok    a full server of 200 fights over every point
+      it printed:
+      sent: 2639 bytes a second to each of 200 players, most 3404, in 34.4 calls a second, over 13.3 s
+      sent most: tracers 1675, show_team 360, show_trucks 164, synced_points 120, show_squads 117
+```
+
+A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
+
 ## What no test ran
 
 `--coverage` lists the lines no test ran, among every function a test could call:
