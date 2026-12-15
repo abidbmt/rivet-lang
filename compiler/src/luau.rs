@@ -848,9 +848,15 @@ fn write_with(
     }
     if testing {
         w.lines(crate::runtime::EXPECT);
+        if !program.benches.is_empty() {
+            w.lines(crate::runtime::BENCH);
+        }
         w.lines(crate::runtime::TESTS);
     } else if w.play {
         w.lines(crate::runtime::EXPECT);
+        if !program.benches.is_empty() {
+            w.lines(crate::runtime::BENCH_ONCE);
+        }
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -1446,23 +1452,30 @@ fn write_with(
     if testing {
         // Run the test the first value names, or with none, list them.
         // In the order they are written, file by file.
-        let tests: Vec<(&str, String)> = body
+        let tests: Vec<(&str, String, bool)> = body
             .stmts
             .iter()
             .filter_map(|s| match s {
-                TStmt::Fn { f, .. } => program.fns[*f as usize]
-                    .test
-                    .as_deref()
-                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                TStmt::Fn { f, .. } => program.fns[*f as usize].test.as_deref().map(|n| {
+                    (
+                        n,
+                        w.fn_names[*f as usize].clone(),
+                        program.benches.contains(f),
+                    )
+                }),
                 _ => None,
             })
             .collect();
         w.line("local rivet_tests = {");
         w.indent += 1;
-        for (name, f) in tests {
+        for (name, f, bench) in tests {
             let mut n = String::new();
             string(&mut n, name);
-            w.line(&format!("{{{n}, {f}}},"));
+            if bench {
+                w.line(&format!("{{{n}, {f}, true}},"));
+            } else {
+                w.line(&format!("{{{n}, {f}}},"));
+            }
         }
         w.indent -= 1;
         w.line("}");

@@ -61,7 +61,7 @@ print(check_wish("", 50) != Err(.TooPoor))
 
 fn first_ok() -> string {
     let w = check_wish("stars", 50) ?? return "none"
-    w + "!"
+    "{w}!"
 }
 
 print(first_ok())

@@ -1,0 +1,101 @@
+# Lifetimes and cleanup
+
+A round makes parts, connects handlers and starts timers. When the round ends, all of it must go, or the next round runs with the last one's handlers still firing. In Luau, that is a Maid, Janitor or Trove you fill by hand and remember to clean. In Rivet, a handler, timer or thread says what it ends with, and the compiler makes sure it says.
+
+Three tools:
+
+- **`until x`** ends a handler, timer or `spawn` block with an Instance or a `Lifetime`.
+- **A `Lifetime`** is something code ends: a round, a power-up, a menu being open.
+- **`defer`** runs a block when the block it is in ends, however it ends.
+
+## until an Instance
+
+`until arena` ends the handler, timer or thread when `arena` is destroyed:
+
+```rivet
+fn start_match(seconds: int) {
+    let arena = Folder(Name: "Arena", Parent: workspace)
+
+    on RunService.Heartbeat until arena |dt| {
+        print(dt)
+    }
+
+    after(seconds) until arena {
+        print("time is up")
+    }
+
+    spawn until arena {
+        await task.wait(seconds)
+        arena.Destroy()
+    }
+}
+```
+
+Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
+
+Roblox tells Rivet of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
+
+## A Lifetime
+
+`Lifetime()` makes one. `until life` ties a handler, timer or thread to it, `on life.ended` runs once it ends, and `life.end()` ends it:
+
+```rivet
+fn light_up(lamp: Model, lit: Lifetime) {
+    let glow = PointLight(Parent: lamp)
+
+    on RunService.Heartbeat until lit {
+        glow.Brightness = 1 + math.sin(os.clock() * 4)
+    }
+
+    on lit.ended {
+        glow.Destroy()
+    }
+}
+
+fn switch_lamp(lamp: Model, button: ClickDetector) {
+    var lit: Lifetime? = nil
+
+    on button.MouseClick {
+        if let now = lit {
+            now.end()
+            lit = nil
+        } else {
+            let fresh = Lifetime(within: lamp)
+            light_up(lamp, fresh)
+            lit = fresh
+        }
+    }
+}
+```
+
+`Lifetime(within: lamp)` also ends when `lamp` is destroyed, or when another `Lifetime` it is within ends. What is tied to one ends last tied first, the lifetimes within it end too, and ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
+
+## defer
+
+`defer` runs its block when the block it is in ends: at its last line, at a `return`, `break` or `continue`, at a `?? return` or `try` that leaves, at a stop, or when `until` ends its thread.
+
+```rivet
+fn shield(character: Model, arena: Folder) {
+    spawn until arena {
+        let bubble = ForceField(Parent: character)
+
+        defer {
+            bubble.Destroy()
+        }
+
+        await task.wait(10)
+    }
+}
+```
+
+The bubble goes after 10 seconds, or as soon as the arena does, whichever is first. Several `defer`s run last first. A `defer` can't wait, nothing in it leaves it, and it goes inside a function, handler, timer or `spawn` block, never straight in the top level, which ends while the game goes on.
+
+## Which to use
+
+- Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
+- Something made for a stretch of time that code decides, such as a round or a power-up: a `Lifetime`, ended by `life.end()`.
+- Something one thread holds while it runs: `defer`.
+
+## Where it is in the reference
+
+[language.md, Waiting and lifetimes](../../language.md#waiting-and-lifetimes).

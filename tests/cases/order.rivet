@@ -3,7 +3,7 @@
 var log = ""
 
 fn note(s: string) -> int {
-    log = log + s
+    log += s
     1
 }
 

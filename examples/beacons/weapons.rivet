@@ -132,7 +132,7 @@ pub server remote fn use_ability(player: Player) {
 fn dash(root: BasePart) {
     let look = root.CFrame.LookVector
     let way = Vector3(look.X, 0, look.Z).Unit
-    root.CFrame = root.CFrame + way * DASH
+    root.CFrame += way * DASH
 }
 
 -- A bubble around you that stops the other side's shots.

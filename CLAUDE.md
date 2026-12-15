@@ -23,6 +23,7 @@ A new rule has to earn its place here.
 |---|---|
 | [plan.md](plan.md) | The plan, the sheet and the pains. Only the owner changes the sheet. |
 | [language.md](language.md) | Every form of Rivet. |
+| [docs/](docs/README.md) | Rivet's documentation: getting started, the tour from a first script to a whole game, guides for each job, the reference, coming from Luau, and every error explained. Every sample is checked by `cargo test` (`compiler/tests/docs.rs`): it compiles, gives no warning, and what it prints is what the page says. `RIVET_DOCS=tour cargo test --test docs` checks some pages. A change to a form or a message changes the pages that show it. |
 | [docs/style.md](docs/style.md) | Writing Rivet well: for each job a game does, the form to write and the Luau habit it replaces. |
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
@@ -48,6 +49,7 @@ cd compiler
 cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
+cargo run -- bench ../examples/hedge  # time its benches, interpreted and native; `rivet test` runs each once
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
 cargo run -- test ../examples/orchard --roblox   # and those on a fresh server of the test place each, where both must agree
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same

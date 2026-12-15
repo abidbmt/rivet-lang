@@ -1,0 +1,129 @@
+# Input
+
+A player swings with a mouse click, a gamepad's right trigger, or a button on a phone's screen. In Luau that is three pieces of code, and the server learns of each through a remote you write. In Rivet it is one `input struct`.
+
+```rivet
+input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
+    turn: number
+
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    lean: Vector2
+}
+```
+
+Each field is an action, and its type says what kind:
+
+| Type | Action | `@keys` names |
+|---|---|---|
+| `bool` | a button | one key or button: `.Space`, `.MouseLeftButton`, `.ButtonR2` |
+| `number`, from -1 to 1 | two keys, or a trigger | two keys, -1 then +1: `(.Q, .E)` |
+| `Vector2` | four keys, or a stick | up, left, down, right: `(.W, .A, .S, .D)`, or `.Thumbstick1` |
+
+Every action names a keyboard or mouse key, a gamepad button, and what its touch button says, `touch: "Swing"`, or `touch: nil` for none. Leaving one out is a compile error, so no game ships without gamepad controls by accident:
+
+```rivet,fails
+input struct Controls {
+    @keys(.MouseLeftButton, touch: "Swing")
+    swing: bool
+}
+```
+
+```text
+main.rivet:3:5: error: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+  3 |     swing: bool
+    |     ^^^^^
+   help: give it one too, such as `.ButtonX`
+```
+
+A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone.
+
+## On the server
+
+Each client sends the server each change. The server checks what arrives: a `bool` that isn't one, a number outside -1 to 1, and more than 60 changes a second are dropped.
+
+```rivet
+on Controls.swing.Pressed |player| {
+    print("{player.Name} swings, leaning {Controls.of(player).lean.X}")
+}
+
+on Controls.swing.Released |player| {
+    print("{player.Name} lets go")
+}
+
+on Controls.turn.StateChanged |player, value| {
+    print("{player.Name} turns {value}")
+}
+```
+
+`Controls.of(player).turn` is the action's state now. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
+
+## What the player sees
+
+Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
+
+The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
+
+## Input for the screen alone
+
+A `client input struct` stays on the client: its screens hear it, and the server can't. Use it for menus:
+
+```rivet
+client input struct Menu {
+    @keys(.Tab, .ButtonSelect, touch: "Scores")
+    scores: bool
+}
+
+client var showing = false
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on Menu.scores.Pressed {
+        showing = not showing
+    }
+
+    ScreenGui(Name: "Hints", ResetOnSpawn: false, Parent: gui) {
+        InputActionLabel(InputAction: Controls.swing)
+        TextLabel(Text: "Turning {Controls.turn.GetState()}", Visible: showing)
+    }
+}
+```
+
+On a client, `Controls.turn.GetState()` is its own player's state, and a screen that reads it follows it.
+
+## Testing input
+
+In a test, `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text. `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each goes through the same checks as a client's send:
+
+```rivet
+var swings = 0
+
+on Controls.swing.Pressed {
+    swings += 1
+}
+
+test("a swing counts on a gamepad and on a phone") {
+    let ana = await join("Ana")
+    press(ana, .ButtonR2)
+    press(ana, "Swing")
+    await task.wait(0.1)
+    expect(swings == 2)
+}
+```
+
+```text
+$ rivet test my-game
+ok    a swing counts on a gamepad and on a phone
+1 test: 1 passed, 0 failed
+```
+
+Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them.
+
+## Where it is in the reference
+
+[language.md, Input](../../language.md#input).
