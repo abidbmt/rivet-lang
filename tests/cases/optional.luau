@@ -9,7 +9,7 @@ print(ages["Ana"] or 0)
 print(ages["Cy"] or 0)
 
 local function age_next_year(name: string)
-	local age: number = ages["" .. name]
+	local age: number = ages[name]
 
 	if age == nil then
 		return -1

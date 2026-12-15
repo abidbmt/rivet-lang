@@ -329,6 +329,11 @@ client fn shop_row(helper: Helper) -> Frame {
     }
 }
 
+client input struct Anvil {
+    @keys(.F, .ButtonX, touch: nil)
+    strike: bool
+}
+
 client {
     let player = Players.LocalPlayer ?? return
     let gui = await player.PlayerGui ?? return
@@ -507,10 +512,7 @@ client {
         }
     }
 
-    -- F strikes too.
-    on UserInputService.InputBegan |input, typing| {
-        if not typing and input.KeyCode == .F {
-            strike()
-        }
+    on Anvil.strike.Pressed {
+        strike()
     }
 }

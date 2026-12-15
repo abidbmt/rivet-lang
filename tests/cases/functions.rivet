@@ -31,7 +31,7 @@ fn describe(n: int) -> string {
         "small"
     }
 
-    size + "!"
+    "{size}!"
 }
 
 fn ten() -> int {
