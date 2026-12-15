@@ -152,7 +152,7 @@ base.Name = "Base"
 base.Anchored = true
 base.Parent = workspace
 local up: vector = Vector3.new(0, 1, 0)
-base.Position = base.Position + up * 2
+base.Position += up * 2
 base.Material = Enum.Material.Slate
 print(base.Position.Y + vector.dot(up, Vector3.zero))
 

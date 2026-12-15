@@ -5,7 +5,7 @@ print(ages["Ana"] ?? 0)
 print(ages["Cy"] ?? 0)
 
 fn age_next_year(name: string) -> int {
-    let age = ages["" + name] ?? return -1
+    let age = ages[name] ?? return -1
     age + 1
 }
 

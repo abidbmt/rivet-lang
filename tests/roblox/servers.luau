@@ -148,10 +148,16 @@ local function server()
 	function s.player(id, name)
 		local root = RealInstance.new("Folder")
 		root.Name = name
-		local p = { UserId = id, Name = name, DisplayName = name, Parent = nil, Character = nil, root = root }
+		local p = { UserId = id, Name = name, DisplayName = name, Parent = nil, Character = nil, root = root, gone = {} }
 		function p.FindFirstChild(_, n)
 			return root:FindFirstChild(n)
 		end
+		p.Destroying = {
+			Connect = function(_, f)
+				p.gone[f] = true
+				return { Disconnect = function() p.gone[f] = nil end }
+			end,
+		}
 		return p
 	end
 	function s.join(p)
@@ -167,6 +173,11 @@ local function server()
 			f(p)
 		end
 		p.Parent = nil
+		-- Roblox destroys a Player 5 seconds after PlayerRemoving's handlers
+		-- run; here at the end of this moment, as a deferred signal fires.
+		for f in table.clone(p.gone) do
+			task.defer(f)
+		end
 	end
 	function s.notice(at, source, attributes)
 		for _, f in notices do

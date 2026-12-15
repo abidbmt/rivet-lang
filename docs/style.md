@@ -7,7 +7,7 @@ Two rules sit under all of it:
 - **When Rivet has a form for a job, use it,** not the Luau way written in Rivet. A form is checked by the compiler, made fast by it, and read the same in every game.
 - **Say what the code means.** A name that never changes is a `let`. A value that may be missing is `T?`, and the code says what happens when it is. A choice between a few things is an enum.
 
-`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way. Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
+`rivet fmt` lays every file out; `rivet check` gives no warnings on code written this way, and warns where it sees the Luau habit, naming the form (language.md, Warnings). Each block below compiles in `cargo test` as one program, and gives no warning. A block marked `rivet,avoid` shows the habit to leave, and is only read, never built.
 
 ## Names and layout
 

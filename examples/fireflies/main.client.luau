@@ -1074,10 +1074,10 @@ local showing: boolean = false
 
 @native local function mine()
 	local me: string
-	local it____ = Players.LocalPlayer
+	local it_____ = Players.LocalPlayer
 
-	if it____ ~= nil then
-		me = it____.Name
+	if it_____ ~= nil then
+		me = it_____.Name
 	else
 		me = nil
 	end
@@ -1097,10 +1097,10 @@ end
 
 local function jar()
 	local _2
-	local it_____: {any}? = mine()
+	local it______: {any}? = mine()
 
-	if it_____ ~= nil then
-		_2 = it_____.jar
+	if it______ ~= nil then
+		_2 = it______.jar
 	else
 		_2 = nil
 	end
@@ -1239,10 +1239,10 @@ do
 
 					local function _15()
 						local _17
-						local it______: {any}? = mine()
+						local it_______: {any}? = mine()
 
-						if it______ ~= nil then
-							_17 = it______.caught
+						if it_______ ~= nil then
+							_17 = it_______.caught
 						else
 							_17 = nil
 						end

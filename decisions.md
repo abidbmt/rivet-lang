@@ -3243,6 +3243,41 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner asked for one command. The repository is private, so the release needs a GitHub login: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's, then the one git keeps for github.com, which Git for Windows' Credential Manager holds once the owner has cloned or pushed. The login goes to curl on its standard input, never its command line, and curl does not send it on to the host GitHub redirects the file to. The download is installed by the new rivet's own `setup`, not the old one's, so a later setup step (the Studio plugin) comes with the update that brings it. CI writes the commit into each build, so an update to the build already installed does nothing. Checked against a stand-in for GitHub in `cargo test`, and for real on Windows in the windows workflow, from the release as it is.
   undo:    easy: delete compiler/src/update.rs and its lines in main.rs and the workflow
 
+
+2026-12-15  Rivet warns where code takes the Luau way to a job Rivet has a form for, and names the form
+  before:  on UserInputService.InputBegan |input, typing| {        -- 10 games: controls for a keyboard and mouse alone
+               if typing {
+                   return
+               }
+
+               if input.UserInputType == .MouseButton1 {
+                   build(.Turret, mouse.Hit.Position)
+               } else if input.KeyCode == .R {
+                   build(.Wall, mouse.Hit.Position)
+               }
+           }
+
+           if row.caught > 0 and (top == nil or row.caught > top!.caught) {
+  after:   client input struct Placing {
+               @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+               turret: bool
+
+               @keys(.R, .ButtonL2, touch: "Wall")
+               wall: bool
+           }
+
+           on Placing.turret.Pressed {
+               build(.Turret, mouse.Hit.Position)
+           }
+
+           on Placing.wall.Pressed {
+               build(.Wall, mouse.Hit.Position)
+           }
+
+           if row.caught > (top?.caught ?? 0) {
+  why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
+  undo:    easy: compiler/src/lints/older.rs
+
 2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
   before:  -- a timing written by hand in a script, read off Studio's output, and lost:
            local started = os.clock()
