@@ -74,6 +74,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a Studio plugin has no *",
         ],
     ),
+    // Roblox's callbacks whose messages say "in Rivet", before the Luau
+    // globals that do too.
+    ("remote", &["Roblox's `OnClientInvoke`*"]),
+    ("files", &["Roblox's `OnInvoke`*"]),
     // A Luau global Rivet writes another way, before the words its message
     // shares with others.
     (
@@ -233,7 +237,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a remote *",
             "a server remote's first value*",
             "Roblox's `OnServerInvoke`*",
-            "Roblox's `OnClientInvoke`*",
             "a client calls `*` without the player*",
             "* packs into at least *",
             "`@limit*",
@@ -448,7 +451,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "files",
         &[
-            "Roblox's `OnInvoke`*",
             "* is a Luau package, used whole",
             "* is a package of this game, not used here",
             "* is declared another way in another file",

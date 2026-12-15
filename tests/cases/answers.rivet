@@ -44,6 +44,7 @@ server remote fn buy(player: Player, item: string) -> (bool, string) {
     if item == "Speed" {
         return (true, "Success!")
     }
+
     (false, "Need 20 coins!")
 }
 
