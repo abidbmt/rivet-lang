@@ -1194,7 +1194,7 @@ local driven = {
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
-	PlayerAdded = true, PlayerRemoving = true, Stopped = true,
+	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true,
 }
 -- Events only Roblox's physics fires, by class: neither this server nor a
 -- Luau execution task, whose `RunState` is `Stopped`, ever does. On a task
@@ -1397,6 +1397,20 @@ local function get(i, r, key: string)
 	elseif key == "Archivable" then
 		return r.props.Archivable ~= false
 	end
+	if key == "MoveDirection" and r.unsure_move then
+		gap("can't say `Humanoid.MoveDirection` after a `Move` in a direction not one long")
+	end
+	if is_a(c, "Attachment") then
+		-- An attachment is where its part puts it.
+		local at = r.props.CFrame or CFrame.identity
+		if key == "Position" then
+			return at.Position
+		elseif key == "WorldCFrame" or key == "WorldPosition" then
+			local p = r.parent
+			local world = if p ~= nil and is_a(rec[p].class, "BasePart") then get(p, rec[p], "CFrame") * at else at
+			return if key == "WorldCFrame" then world else world.Position
+		end
+	end
 	if is_a(c, "BasePart") then
 		if key == "CFrame" then
 			return where_part(i, r, key)
@@ -1446,6 +1460,18 @@ local function set(i, r, key: string, v: any)
 	elseif key == "ClassName" then
 		fail("Unable to assign property ClassName. Property is read only")
 	end
+	if is_a(c, "Attachment") then
+		local at = r.props.CFrame or CFrame.identity
+		local p = r.parent
+		local part = if p ~= nil and is_a(rec[p].class, "BasePart") then get(p, rec[p], "CFrame") else CFrame.identity
+		if key == "Position" then
+			v, key = CFrame.new(v) * rotation_of(at), "CFrame"
+		elseif key == "WorldCFrame" then
+			v, key = part:Inverse() * v, "CFrame"
+		elseif key == "WorldPosition" then
+			v, key = CFrame.new(part:PointToObjectSpace(v)) * rotation_of(at), "CFrame"
+		end
+	end
 	if is_a(c, "BasePart") then
 		local at = r.props.CFrame or CFrame.identity
 		if key == "Position" then
@@ -1476,6 +1502,9 @@ local function set(i, r, key: string, v: any)
 	r.props[key] = if v == nil then NIL else v
 	if old ~= v then
 		changed(i, key, v)
+	end
+	if key == "Health" and old ~= v and is_a(c, "Humanoid") then
+		fire(i, "HealthChanged", v)
 	end
 	if key == "Playing" and is_a(c, "Sound") then
 		set(i, r, "IsPlaying", v)
@@ -1674,12 +1703,16 @@ function methods.ClearAllChildren(i)
 		methods.Destroy(k)
 	end
 end
-function methods.Clone(i)
+-- A copy of an Instance and everything in it. As on Roblox, a property that
+-- names an Instance inside it, such as a Model's `PrimaryPart` or a Weld's
+-- `Part0`, names that Instance's copy.
+local function copy_of(i, made)
 	local r = rec[i]
 	if r.props.Archivable == false then
 		return nil
 	end
 	local copy = new_instance(r.class.name)
+	made[i] = copy
 	local cr = rec[copy]
 	for k, v in r.props do
 		cr.props[k] = v
@@ -1690,9 +1723,22 @@ function methods.Clone(i)
 		tags[tag][copy] = true
 	end
 	for _, k in r.kids do
-		local kc = methods.Clone(k)
+		local kc = copy_of(k, made)
 		if kc then
 			set_parent(kc, copy)
+		end
+	end
+	return copy
+end
+function methods.Clone(i)
+	local made = {}
+	local copy = copy_of(i, made)
+	for _, c in made do
+		local props = rec[c].props
+		for k, v in props do
+			if made[v] ~= nil then
+				props[k] = made[v]
+			end
 		end
 	end
 	return copy
@@ -1803,6 +1849,61 @@ end
 function methods.TakeDamage(i, amount: number)
 	local r = rec[i]
 	set(i, r, "Health", get(i, r, "Health") - amount)
+end
+-- Who simulates a loose part's physics: the server (nil) unless a game
+-- hands it to a player. Roblox refuses an anchored part, and one outside
+-- the Workspace.
+local function owned_part(i)
+	local r = rec[i]
+	if r.props.Anchored == true then
+		fail("Network Ownership API cannot be called on Anchored parts or parts welded to Anchored parts.")
+	end
+	local p = i
+	while p ~= nil and rec[p].class.name ~= "Workspace" do
+		p = rec[p].parent
+	end
+	if p == nil then
+		fail("Can only call Network Ownership API on a part that is descendant of Workspace")
+	end
+	return r
+end
+function methods.SetNetworkOwner(i, player)
+	owned_part(i).owner = player
+end
+function methods.GetNetworkOwner(i)
+	return owned_part(i).owner
+end
+-- A humanoid told to walk: only Roblox's physics walks it, and a Luau
+-- execution task runs none, so there it goes nowhere either; it only takes
+-- the direction or the point (Roblox 0.751, 2026-12-15, a task on the test
+-- place: `Move(Vector3.new(1, 0, 0))` gives `MoveDirection` 1, 0, 0 and
+-- `MoveTo` its `WalkToPoint`). How Roblox scales a direction not one long
+-- is unasked, so reading `MoveDirection` after one is a gap.
+function methods.Move(i, direction, relative: boolean?)
+	local r = rec[i]
+	local long = vector.magnitude(direction)
+	if long == 1 or long == 0 then
+		r.unsure_move = nil
+		set(i, r, "MoveDirection", direction)
+	else
+		r.unsure_move = true
+	end
+end
+function methods.MoveTo(i, at, part)
+	local r = rec[i]
+	set(i, r, "WalkToPoint", at)
+	set(i, r, "WalkToPart", part)
+end
+-- Which states a humanoid may enter: every one until a game turns it off.
+-- The stand-in moves no humanoid between states, so only the asking shows it.
+function methods.SetStateEnabled(i, state, enabled: boolean)
+	local r = rec[i]
+	r.disabled = r.disabled or {}
+	r.disabled[state] = if enabled then nil else true
+end
+function methods.GetStateEnabled(i, state)
+	local d = rec[i].disabled
+	return not (d and d[state])
 end
 -- A sound plays, as a server sees it: it is playing until stopped. A
 -- Luau execution task runs no frames, so on Roblox a sound there never

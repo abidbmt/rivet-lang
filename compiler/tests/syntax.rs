@@ -513,40 +513,31 @@ fn recognize(bin: &Path, programs: &[Vec<Token>]) -> Vec<Option<usize>> {
 }
 
 /// The token lists one step from `toks`: each token dropped, doubled, swapped
-/// with the next, or with a line break before it. They are made as they are
-/// read: held at once, a 6,000-token file's took more than 10 GB.
+/// with the next, or with a line break before it.
 fn neighbours(toks: &[Token]) -> impl Iterator<Item = Vec<Token>> + '_ {
+    // Made one at a time as they are read: held all at once, a file of
+    // 5,000 tokens is 20,000 lists of 5,000, past 10 GB.
     let n = toks.len() - 1; // the last is Eof, kept
     (0..n).flat_map(move |i| {
-        let dropped = {
+        (0..4).filter_map(move |change| {
             let mut v = toks.to_vec();
-            v.remove(i);
-            v
-        };
-        let doubled = {
-            let mut v = toks.to_vec();
-            v.insert(i, toks[i].clone());
-            v
-        };
-        let swapped = (i + 1 < n).then(|| {
-            let mut v = toks.to_vec();
-            v.swap(i, i + 1);
-            v
-        });
-        let broken = (toks[i].tok != Tok::Newline).then(|| {
-            let mut v = toks.to_vec();
-            v.insert(
-                i,
-                Token {
-                    tok: Tok::Newline,
-                    span: toks[i].span,
-                },
-            );
-            v
-        });
-        [Some(dropped), Some(doubled), swapped, broken]
-            .into_iter()
-            .flatten()
+            match change {
+                0 => {
+                    v.remove(i);
+                }
+                1 => v.insert(i, toks[i].clone()),
+                2 if i + 1 < n => v.swap(i, i + 1),
+                3 if toks[i].tok != Tok::Newline => v.insert(
+                    i,
+                    Token {
+                        tok: Tok::Newline,
+                        span: toks[i].span,
+                    },
+                ),
+                _ => return None,
+            }
+            Some(v)
+        })
     })
 }
 

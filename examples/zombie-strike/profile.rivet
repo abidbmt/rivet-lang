@@ -1,0 +1,59 @@
+use items.{GunAttachment, Gun, Wearable, WearSlot, linear_then_log}
+
+-- What a player keeps between missions: their level, their gold and what they carry. Guns and
+-- what they wear are kept in lists of their own, each found by its id.
+pub saved struct Profile {
+    level: int = 1
+    xp: number = 0
+    gold: int = 0
+    guns: [Gun] = [Gun(kind: .Pistol, level: 1, rarity: .Common, model: 1, uuid: "starter-pistol", seed: 0)]
+
+    wearables: [Wearable] = [
+        Wearable(slot: .Armor, level: 1, rarity: .Common, model: 1, uuid: "starter-armor"),
+        Wearable(slot: .Helmet, level: 1, rarity: .Common, model: 1, uuid: "starter-helmet"),
+    ]
+
+    attachments: [GunAttachment] = []
+    gun: string = "starter-pistol"
+    armor: string = "starter-armor"
+    helmet: string = "starter-helmet"
+    missions_played: int = 0
+    missions_since_legendary: int = 1
+    legendaries: int = 0
+    loot_earned: int = 0
+    rooms_cleared: int = 0
+    zombies_killed: int = 0
+    damage_dealt: number = 0
+
+    -- The gun they hold, or their first if the one they held is gone.
+    fn held(self) -> Gun {
+        self.guns.find(|gun| gun.uuid == self.gun) ?? self.guns[1]
+    }
+
+    fn worn(self, slot: WearSlot) -> Wearable? {
+        let uuid = match slot {
+            Armor => self.armor
+            Helmet => self.helmet
+        }
+
+        self.wearables.find(|item| item.uuid == uuid)
+    }
+
+    -- How many items they carry, against what fits.
+    fn carried(self) -> int {
+        self.guns.len() + self.wearables.len() + self.attachments.len()
+    }
+}
+
+-- What fits in a player's inventory.
+pub let INVENTORY_SPACE = 45
+
+-- The XP that takes a player from a level to the next.
+pub fn xp_needed(level: int) -> int {
+    math.floor(100 * 1.2 ^ (level - 1) + 0.5)
+}
+
+-- A player's health at a level, before what they wear.
+pub fn level_health(level: int) -> number {
+    linear_then_log(100, 1900, 100, level)
+}
