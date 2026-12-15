@@ -69,9 +69,12 @@ jobs:
           cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive
 
   # The grammar and the parser read every program one token away the same:
-  # the longest test, so a job of its own.
+  # the longest test, so three jobs of its own, each a third of the programs.
   grammar:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -100,6 +103,8 @@ jobs:
 
       - name: The grammar test
         working-directory: compiler
+        env:
+          RIVET_GRAMMAR_SHARD: ${{ matrix.shard }}/3
         run: cargo test --test syntax grammar_has_no_conflict_and_agrees_with_the_parser
 
   editor:

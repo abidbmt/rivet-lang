@@ -559,6 +559,21 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // Every core takes the next program, longest first, and reads it with a
     // recognizer of its own: on one core this took three minutes.
     programs.sort_by_key(|p| std::cmp::Reverse(p.text.len()));
+    // CI shares the programs out among jobs too: RIVET_GRAMMAR_SHARD=2/3
+    // reads the second of every three. Unset, every program is read.
+    if let Ok(shard) = std::env::var("RIVET_GRAMMAR_SHARD") {
+        let (k, n) = shard
+            .split_once('/')
+            .and_then(|(k, n)| Some((k.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
+            .filter(|&(k, n)| k >= 1 && k <= n)
+            .expect("RIVET_GRAMMAR_SHARD is k/n, such as 2/3");
+        programs = programs
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| i % n == k - 1)
+            .map(|(_, p)| p)
+            .collect();
+    }
     let next = AtomicUsize::new(0);
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let (wrong, total) = std::thread::scope(|s| {
