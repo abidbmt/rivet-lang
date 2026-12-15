@@ -33,6 +33,7 @@
 
 pub mod inflate;
 pub mod luau;
+pub mod outdated;
 pub mod pesde;
 pub mod registry;
 pub mod semver;
@@ -1172,8 +1173,17 @@ fn newest_release(list: &[registry::Release], req: &Req) -> Option<registry::Rel
 /// download against the lock, copies Rivet packages from their folders,
 /// and takes out what nothing asks for. Says what it did on `log`.
 pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, String> {
+    install_from(dir, Lock::read(dir)?, log)
+}
+
+/// `install`, from the lock `old` instead of `rivet.lock`'s: what it lacks
+/// is resolved again, as `rivet outdated --update` has it.
+fn install_from(
+    dir: &Path,
+    old: Option<Lock>,
+    log: &mut dyn FnMut(&str),
+) -> Result<Installed, String> {
     let wants = read_manifest(dir)?;
-    let old = Lock::read(dir)?;
     if wants.is_empty() && old.is_none() {
         return Ok(Installed {
             dir: dir.to_path_buf(),
