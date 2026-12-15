@@ -242,6 +242,11 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "asset",
         &[
+            "* is not a path inside the game's folder",
+            "Roblox can't take * as a *",
+            "an animation is made in Studio's Animation Editor*",
+            "`@file` *",
+            "* is an image's id*",
             "* doesn't say which * it is",
             "an asset's id goes in `@id`*",
             "* has no animations to give a character",
