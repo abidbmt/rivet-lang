@@ -89,7 +89,7 @@ fn update_board() {
             var username = "Unknown"
 
             -- Convert UserId back to a readable player username
-            username = catch await Players.GetNameFromUserIdAsync(User.fromId(user_id)) ?? username
+            username = catch await Players.GetNameFromUserIdAsync(User.fromId(user_id as UserId)) ?? username
 
             -- Create a new row in all lists
             for frame in list_frames {

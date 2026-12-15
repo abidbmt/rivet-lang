@@ -111,6 +111,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "kinds",
         &[
             "`*` on * and *: one would pass for the other",
+            "expected *, and this is *: one would pass for the other",
             "`*` on two *: an amount is scaled by a plain number*",
             "`*` on * and *: a plain number can't be * by *",
             "a type of its own is made of *",

@@ -1,0 +1,20 @@
+roblox-ids-errors.rivet:6:55: error[kinds]: expected PlaceId, and this is ProductId: one would pass for the other
+  6 |     let _ = catch await TeleportService.TeleportAsync(SEEDS, players)
+    |                                                       ^^^^^
+   help: ProductId and PlaceId are Roblox's ids of two kinds of thing, and one never stands for the other
+roblox-ids-errors.rivet:7:55: error[kinds]: expected PlaceId, and this is int: one would pass for the other
+  7 |     let _ = catch await TeleportService.TeleportAsync(hub, players)
+    |                                                       ^^^
+   help: PlaceId is a kind of its own: if this is one, say so, `hub as PlaceId`
+roblox-ids-errors.rivet:11:54: error[kinds]: expected ProductId, and this is GamePassId: one would pass for the other
+  11 |     MarketplaceService.PromptProductPurchase(player, VIP)
+     |                                                      ^^^
+    help: GamePassId and ProductId are Roblox's ids of two kinds of thing, and one never stands for the other
+roblox-ids-errors.rivet:12:11: error[kinds]: `==` on PlaceId and int: one would pass for the other
+  12 |     print(game.PlaceId == hub)
+     |           ^^^^^^^^^^^^^^^^^^^
+    help: if this int is PlaceId, say so where it is made, `x as PlaceId`, or give it the type `PlaceId`
+roblox-ids-errors.rivet:13:56: error[wrong-type]: expected User, and this is UserId
+  13 |     let _ = catch await Players.GetNameFromUserIdAsync(player.UserId)
+     |                                                        ^^^^^^^^^^^^^
+    help: Roblox takes a `User` here: `player.User`

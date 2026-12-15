@@ -5,7 +5,7 @@ Melee and action, the kind of Chivalry 2 and Mount & Blade. Two sides of 40 figh
 ## beside: A weapon's moves, once, for both sides
 rivet: moves.rivet "pub let SWORD"
 
-The server sweeps each blade from these numbers and each client draws the same numbers, so a hit is timed to what players see with no animation event. Each `Move` is checked as Rivet compiles: a missing field or a misspelt one is an error, and the arc's ends are `Degrees`, a kind of their own. By hand, the table is a module both sides require, and a move missing a field is `nil` until a swing does arithmetic on it:
+The server sweeps each blade from these numbers and each client draws the same numbers, so a hit is timed to what players see with no animation event. Each `Move` is checked as Rivet compiles: a missing field or a misspelt one is an error, and the arc's ends are `Degrees`, the kind Rivet gives Roblox's angles in degrees. By hand, the table is a module both sides require, and a move missing a field is `nil` until a swing does arithmetic on it:
 
 ```luau
 -- ReplicatedStorage/Moves.luau

@@ -239,7 +239,7 @@ OVERRIDES = {
         " -> DataStorePages?",
     ],
     ("GlobalDataStore", "UpdateAsync"): [
-        "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?)"
+        "UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [UserId], [string: any])?)"
         " -> (any, DataStoreKeyInfo?)",
     ],
     # "The value of the data store prior to deletion and a DataStoreKeyInfo
@@ -255,13 +255,13 @@ OVERRIDES = {
     # DataStoreKeyInfo object" (index.md, "Metadata"). userIds: "A table of
     # UserIds" (the same, for SetAsync).
     ("GlobalDataStore", "IncrementAsync"): [
-        "IncrementAsync(key: string, delta: int = default, userIds: [int] = default,"
+        "IncrementAsync(key: string, delta: int = default, userIds: [UserId] = default,"
         " options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?)",
     ],
     # Returns "The version identifier of the newly created version";
     # OrderedDataStores "do not support versioning", and give none.
     ("GlobalDataStore", "SetAsync"): [
-        "SetAsync(key: string, value: any, userIds: [int] = default,"
+        "SetAsync(key: string, value: any, userIds: [UserId] = default,"
         " options: DataStoreSetOptions = default) -> string?",
     ],
     # "The value of the key at the specified version and a DataStoreKeyInfo
@@ -273,10 +273,9 @@ OVERRIDES = {
     ("DataStore", "GetVersionAtTimeAsync"): [
         "GetVersionAtTimeAsync(key: string, timestamp: int) -> (any, DataStoreKeyInfo?)",
     ],
-    # "An array of UserIds associated with the object"; a UserId is an int
-    # (Player.UserId).
+    # "An array of UserIds associated with the object": `Player.UserId`.
     ("DataStoreKeyInfo", "GetUserIds"): [
-        "GetUserIds() -> [int]",
+        "GetUserIds() -> [UserId]",
     ],
     # Metadata is a "Dictionary": "Metadata should be in key-value pair form",
     # with a "Key name" of at most 50 characters (error-codes-and-limits.md,
@@ -324,6 +323,232 @@ NEVER_NIL = {
     ("Animator", "LoadAnimation"),
 }
 
+# The ids Roblox hands out, each a type of its own built into Rivet
+# (BUILT_IN_KINDS in compiler/src/types.rs), so one never passes for another:
+# a whole number, or a list of them, whose name ends in one of these words
+# (`placeId`, `templatePlaceID`, `receiverUserId`, `userIds`). A number of any
+# other name stays `int`.
+ID_WORDS = [
+    ("placeid", "PlaceId"),
+    ("universeid", "UniverseId"),
+    ("userid", "UserId"),
+    ("productid", "ProductId"),
+    ("gamepassid", "GamePassId"),
+    ("badgeid", "BadgeId"),
+    ("groupid", "GroupId"),
+    ("assetid", "AssetId"),
+]
+
+# Where the name says nothing, or not which id: the kind by owner and member,
+# and for a parameter by its name too. None keeps the number plain.
+ID_MEMBERS = {
+    # "This property describes the ID of the experience (universe) that the
+    # place running on the server belongs to" (DataModel.yaml, GameId).
+    ("DataModel", "GameId"): "UniverseId",
+    # "the UserId of the Player that owns the private server".
+    ("DataModel", "PrivateServerOwnerId"): "UserId",
+    # A `User`'s id in its domain, Roblox's for a player: `Player.User.Id`.
+    ("User", "Id"): "UserId",
+    # What these give back: "the UserId of the user", "the PlaceId of the
+    # new place", "The asset ID of the selected asset", "the list of user IDs".
+    ("Players", "GetUserIdFromNameAsync"): "UserId",
+    ("StudioService", "GetUserId"): "UserId",
+    ("AudioDeviceInput", "GetUserIdAccessList"): "UserId",
+    ("AssetService", "CreatePlaceAsync"): "PlaceId",
+    ("AssetService", "CreatePlaceInPlayerInventoryAsync"): "PlaceId",
+    ("CaptureService", "InternalGetStartPlaceIdAsync"): "PlaceId",
+    ("Plugin", "PromptForExistingAssetId"): "AssetId",
+    ("Plugin", "PromptForExistingAssetIdAsync"): "AssetId",
+    # The id of the kind `infoType` names: an asset's, a developer
+    # product's, a game pass's, a bundle's or a subscription's.
+    ("MarketplaceService", "GetProductInfoAsync", "assetId"): None,
+}
+
+
+def kind_of(owner, member, name, t):
+    """`t`, a whole number or a list of them, as the id it holds. `name` is
+    a parameter's name, a property's or field's own, or None for what a
+    function gives back."""
+    if (owner, member, name) in ID_MEMBERS:
+        kind = ID_MEMBERS[(owner, member, name)]
+    elif (owner, member) in ID_MEMBERS and name in (None, member):
+        kind = ID_MEMBERS[(owner, member)]
+    else:
+        lower = (name or "").lower()
+        kind = next((k for w, k in ID_WORDS if lower.endswith(w) or lower.endswith(w + "s")), None)
+    if kind is None:
+        return t
+    base = t.rstrip("?")
+    if base in ("int", "number"):
+        return kind + t[len(base):]
+    if base in ("[int]", "[number]"):
+        return "[" + kind + "]" + t[len(base):]
+    return t
+
+
+# Roblox's angles, each in the unit Roblox keeps it in: Rivet's `Radians` or
+# `Degrees` in place of `number`, so degrees never pass for radians. Keyed by
+# owner and member; a property is "prop", a parameter its name, and what a
+# function gives "->", a list for a tuple with None where a value is no angle.
+# Each comes from the docs' words (creator-docs at the commit README.md
+# names), quoted; where the docs give no unit, from a guide's words or from
+# what a server of 0.751.0.7511587 kept on 2026-12-15 (`compiler/roblox/angles.luau`):
+# a value of 1000 read back clamped to 180 or 360 is in degrees, and a hinge
+# whose attachments are turned 90 degrees apart reads `CurrentAngle` 90.
+# A speed in radians or degrees a second is no angle and stays a number.
+R, D = "Radians", "Degrees"
+ANGLES = {
+    # "Rotation angle around the X axis in radians." (and Y, Z)
+    **{("CFrame", f): {"rx": R, "ry": R, "rz": R}
+       for f in ("Angles", "fromEulerAngles", "fromEulerAnglesXYZ", "fromEulerAnglesYXZ", "fromOrientation")},
+    # "The rotation angle in radians."
+    ("CFrame", "fromAxisAngle"): {"r": R},
+    # "The X-axis rotation angle in radians." (and Y, Z)
+    **{("CFrame", f): {"->": [R, R, R]}
+       for f in ("ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation")},
+    # "The rotation angle in radians."
+    ("CFrame", "ToAxisAngle"): {"->": [None, R]},
+    # "The angle in radians between the two orientations"
+    ("CFrame", "AngleBetween"): {"->": R},
+    # "The angle in radians between the two vectors"
+    ("Vector2", "Angle"): {"->": R},
+    ("Vector3", "Angle"): {"->": R},
+    ("vector", "angle"): {"->": R},
+    # math.sin, cos, tan: "The angle in radians"; asin, acos, atan, atan2:
+    # "The angle in radians whose sine is x", "The arc tangent of x in radians".
+    ("math", "sin"): {"x": R},
+    ("math", "cos"): {"x": R},
+    ("math", "tan"): {"x": R},
+    ("math", "asin"): {"->": R},
+    ("math", "acos"): {"->": R},
+    ("math", "atan"): {"->": R},
+    ("math", "atan2"): {"->": R},
+    # rad: "The angle in degrees to convert", "The angle x converted to
+    # radians"; deg the other way.
+    ("math", "rad"): {"x": D, "->": R},
+    ("math", "deg"): {"x": R, "->": D},
+    # "Displays the current rotation of the motor in radians", "The desired
+    # angle to turn the motor to in radians", "The target angle, in radians"
+    ("Motor", "CurrentAngle"): {"prop": R},
+    ("Motor", "DesiredAngle"): {"prop": R},
+    ("Motor", "SetDesiredAngle"): {"value": R},
+    # "Displays the angle that the motor is at in radians"
+    ("VelocityMotor", "CurrentAngle"): {"prop": R},
+    # "The base angle of the DynamicRotate object, in radians"
+    ("DynamicRotate", "BaseAngle"): {"prop": R},
+    # "The angle, in radians, that the handle has rotated around its axis"
+    ("ArcHandles", "MouseDrag"): {"relativeAngle": R},
+    # "sets how many degrees in the vertical direction", "along the longest",
+    # "in the diagonal direction"
+    ("Camera", "FieldOfView"): {"prop": D},
+    ("Camera", "MaxAxisFieldOfView"): {"prop": D},
+    ("Camera", "DiagonalFieldOfView"): {"prop": D},
+    # "Measured in degrees"; LowerAngle and UpperAngle "degrees". CurrentAngle:
+    # attachments turned 90 degrees apart read 90.
+    **{("HingeConstraint", p): {"prop": D} for p in ("LowerAngle", "UpperAngle", "TargetAngle", "CurrentAngle")},
+    # "Signed angle (in degrees)", "Lower limit for the angle (in degrees)",
+    # "Target angle (in degrees)", "Upper limit"; InclinationAngle "from -180
+    # to 180" (physics/constraints/cylindrical.md), 1000 reads 180.
+    **{("CylindricalConstraint", p): {"prop": D}
+       for p in ("CurrentAngle", "LowerAngle", "TargetAngle", "UpperAngle", "InclinationAngle")},
+    # UpperAngle: "80 degrees is approximately how much the wrist should be
+    # able to bend" (animation/inverse-kinematics.md); the twist limits: 1000
+    # reads 180.
+    **{("BallSocketConstraint", p): {"prop": D} for p in ("UpperAngle", "TwistLowerAngle", "TwistUpperAngle")},
+    # 1000 reads 180.
+    ("RodConstraint", "LimitAngle0"): {"prop": D},
+    ("RodConstraint", "LimitAngle1"): {"prop": D},
+    # "The current angle, in degrees", "the maximum angle (in degrees)"
+    ("TorsionSpringConstraint", "CurrentAngle"): {"prop": D},
+    ("TorsionSpringConstraint", "MaxAngle"): {"prop": D},
+    # "The max angle, in degrees, of the constraint's limiting cone"
+    ("UniversalConstraint", "MaxAngle"): {"prop": D},
+    # "A street lamp spotlight with a 30 degree angle of emission", "a 0
+    # degree angle of emission" (effects/light-sources.md); 1000 reads 180.
+    ("SpotLight", "Angle"): {"prop": D},
+    ("SurfaceLight", "Angle"): {"prop": D},
+    # "if set to 90, a quarter cylinder will render"; 1000 reads 360.
+    ("CylinderHandleAdornment", "Angle"): {"prop": D},
+    # 1000 reads 180, for RotateAxis.
+    ("DragDetector", "MinDragAngle"): {"prop": D},
+    ("DragDetector", "MaxDragAngle"): {"prop": D},
+    # "Determines the number of degrees by which the GuiObject is rotated",
+    # "element, in degrees", "the clockwise rotation in degrees",
+    # "degrees relative to the local space"
+    ("GuiObject", "Rotation"): {"prop": D},
+    ("GuiBase2d", "AbsoluteRotation"): {"prop": D},
+    ("UIGradient", "Rotation"): {"prop": D},
+    ("UIDragDetector", "DragRotation"): {"prop": D},
+    # "the rotation angle of the decal texture in degrees"
+    ("Decal", "Rotation"): {"prop": D},
+    # "The rotation angle in degrees"
+    ("EditableImage", "DrawImageTransformed"): {"rotation": D},
+    # "The number of degree the gesture has rotated"
+    ("UserInputService", "TouchRotate"): {"rotation": D},
+    # "constrained to values between 0° and 89°"; StarterPlayer's sets it:
+    # "degrees".
+    ("Humanoid", "MaxSlopeAngle"): {"prop": D},
+    ("StarterPlayer", "CharacterMaxSlopeAngle"): {"prop": D},
+    # "The geographic latitude, in degrees"
+    ("Lighting", "GeographicLatitude"): {"prop": D},
+    # "The perceived angular size of the sun ..., in degrees", "in degrees"
+    ("Sky", "SunAngularSize"): {"prop": D},
+    ("Sky", "MoonAngularSize"): {"prop": D},
+    # "An angle in degrees which affects the smooth shading"
+    ("PartOperation", "SmoothingAngle"): {"prop": D},
+    # "the canvas-space angle, in degrees", "the angle, in degrees, over which"
+    ("ParticleEmitter2D", "EmissionAngle"): {"prop": D},
+    ("ParticleEmitter2D", "SpreadAngle"): {"prop": D},
+    # "The angle, in degrees, that rotation drags snap to"; "the angle in
+    # degrees by which Studio's rotation tool will rotate"
+    ("DraggerService", "AngleSnapIncrement"): {"prop": D},
+    ("StudioService", "RotateIncrement"): {"prop": D},
+}
+
+# Numbers whose docs say "radians" or "degree" but that are no angle: speeds
+# and accelerations, and "the degree to which". The tool names any other
+# number whose docs say a unit of angle and that ANGLES leaves out.
+NOT_ANGLES = {
+    ("CylindricalConstraint", "AngularSpeed"), ("CylindricalConstraint", "AngularVelocity"),
+    ("CylindricalConstraint", "MotorMaxAngularAcceleration"),
+    ("HingeConstraint", "AngularSpeed"), ("HingeConstraint", "AngularVelocity"),
+    ("HingeConstraint", "MotorMaxAcceleration"), ("Motor", "MaxVelocity"),
+    ("UserInputService", "TouchRotate velocity"),
+    ("Beam", "LightEmission"), ("Beam", "LightInfluence"),
+    ("Trail", "LightEmission"), ("Trail", "LightInfluence"),
+    ("Explosion", "BlastPressure"), ("Explosion", "BlastRadius"),
+    ("Humanoid", "WalkSpeed"), ("SoundService", "DopplerScale"),
+    ("PhysicalProperties", "AcousticAbsorption"),
+}
+
+
+ANGLES_USED = set()
+
+
+def angle(owner, member, key, t):
+    """The angle's unit in place of the number type `t`, where ANGLES names
+    one; `t` otherwise."""
+    unit = ANGLES.get((owner, member), {}).get(key)
+    if unit is None:
+        return t
+    ANGLES_USED.add((owner, member))
+    assert t == "number", f"{owner}.{member} {key}: {t} is no number"
+    return unit
+
+
+def angles_given(owner, member, t):
+    """What a function gives, `t`, with the angles ANGLES names in it."""
+    unit = ANGLES.get((owner, member), {}).get("->")
+    if unit is None:
+        return t
+    ANGLES_USED.add((owner, member))
+    if isinstance(unit, list):
+        parts = [p.strip() for p in t.strip("()").split(",")]
+        assert len(parts) == len(unit), f"{owner}.{member} gives {t}"
+        assert all(u is None or p == "number" for p, u in zip(parts, unit)), f"{owner}.{member} gives {t}"
+        return "(" + ", ".join(p if u is None else u for p, u in zip(parts, unit)) + ")"
+    assert t == "number", f"{owner}.{member} gives {t}, no number"
+    return unit
 
 def load_docs(root):
     def folder(name):
@@ -401,7 +626,7 @@ def main():
                 return m
         return None
 
-    def params(ps, docs=None):
+    def params(owner, member, ps, docs=None):
         out = []
         for i, p in enumerate(ps):
             t = dump_type(p["Type"])
@@ -410,6 +635,8 @@ def main():
                 if dt is not None and dt.rstrip("?") == t.rstrip("?") or (dt or "").startswith("["):
                     t = dt
             name = p["Name"]
+            t = kind_of(owner, member, name, t)
+            t = angle(owner, member, name, t)
             # The dump's `Tuple`, always last, is any count of values, as
             # `BindableEvent:Fire(...)` takes and its `Event` gives.
             if p["Type"] == {"Category": "Group", "Name": "Tuple"} and i == len(ps) - 1:
@@ -439,7 +666,7 @@ def main():
             and not t.endswith("?")
         ):
             t += "?"
-        return t
+        return angles_given(cls, fname, kind_of(cls, fname, None, t))
 
     # Which scripts may use a member: "game" for any script, "plugin" for a
     # Studio plugin alone (PluginSecurity), or None.
@@ -497,6 +724,8 @@ def main():
                         t = dt
                 if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
                     t += "?"
+                t = kind_of(c["Name"], name, name, t)
+                t = angle(c["Name"], name, "prop", t)
                 sec = m.get("Security") or {}
                 fixed = "ReadOnly" in (m.get("Tags") or [])
                 readonly = fixed or sec.get("Write") not in ("None", "PluginSecurity")
@@ -510,7 +739,7 @@ def main():
                 )
             elif kind == "Function":
                 docs = doc_member(c["Name"], "methods", name)
-                ps = params(m["Parameters"], docs)
+                ps = params(c["Name"], name, m["Parameters"], docs)
                 # A method that may yield lets any other code run before it returns.
                 yields = " yields" if {"Yields", "CanYield"} & set(m.get("Tags") or []) else ""
                 if (c["Name"], name) in OVERRIDES:
@@ -519,9 +748,9 @@ def main():
                     continue
                 w(f"  fn {name}{ps} -> {returns(c['Name'], name, m['ReturnType'], docs)}{yields}{only}")
             elif kind == "Event":
-                w(f"  event {name}{params(m['Parameters'])}{only}")
+                w(f"  event {name}{params(c['Name'], name, m['Parameters'])}{only}")
             elif kind == "Callback":
-                w(f"  callback {name}{params(m['Parameters'])} -> {dump_type(m['ReturnType'])}{only}")
+                w(f"  callback {name}{params(c['Name'], name, m['Parameters'])} -> {dump_type(m['ReturnType'])}{only}")
     w("")
 
     for e in sorted(dump["Enums"], key=lambda e: e["Name"]):
@@ -531,11 +760,13 @@ def main():
             w(f"  item {i['Name']} {i['Value']}")
     w("")
 
-    def doc_params(ps):
+    def doc_params(owner, member, ps):
         out = []
         for p in ps or []:
             t = docs_type(p.get("type") or "") or "any"
             name = p["name"]
+            t = kind_of(owner, member, name, t)
+            t = angle(owner, member, name, t)
             if name == "...":
                 m = re.fullmatch(r"Tuple<(.+)>", p.get("type") or "")
                 t = (docs_type(m.group(1)) if m else None) or "any"
@@ -548,13 +779,15 @@ def main():
                 out.append(f"{name}: {t}")
         return "(" + ", ".join(out) + ")"
 
-    def doc_returns(rs):
+    def doc_returns(rs, owner=None, member=None):
         rs = rs or []
         if not rs:
             return "()"
         if len(rs) > 1:
-            return "(" + ", ".join(docs_type(r["type"] or "") or "any" for r in rs) + ")"
-        return docs_type(rs[0]["type"] or "") or "any"
+            t = "(" + ", ".join(docs_type(r["type"] or "") or "any" for r in rs) + ")"
+        else:
+            t = docs_type(rs[0]["type"] or "") or "any"
+        return angles_given(owner, member, t)
 
     def live(m):
         return not (m.get("deprecation_message") or "").strip() and "Deprecated" not in (m.get("tags") or [])
@@ -564,23 +797,26 @@ def main():
         w(f"datatype {name}")
         for m in d.get("constructors") or []:
             if live(m):
-                w(f"  new {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {name}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  new {short}{doc_params(name, short, m.get('parameters'))} -> {name}")
         for m in d.get("constants") or []:
             if live(m):
                 w(f"  const {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
         for m in d.get("properties") or []:
             if live(m):
-                w(f"  field {m['name'].split('.', 1)[1]}: {docs_type(m.get('type') or '') or 'any'}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  field {short}: {kind_of(name, short, short, docs_type(m.get('type') or '') or 'any')}")
         for m in d.get("methods") or []:
             short = m["name"].split(":", 1)[1]
             if (name, short) in OVERRIDES:
                 for sig in OVERRIDES[(name, short)]:
                     w(f"  method {sig}")
             elif live(m):
-                w(f"  method {short}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                w(f"  method {short}{doc_params(name, short, m.get('parameters'))} -> {doc_returns(m.get('returns'), name, short)}")
         for m in d.get("functions") or []:
             if live(m):
-                w(f"  static {m['name'].split('.', 1)[1]}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                short = m["name"].split(".", 1)[1]
+                w(f"  static {short}{doc_params(name, short, m.get('parameters'))} -> {doc_returns(m.get('returns'), name, short)}")
         for m in d.get("math_operations") or []:
             if live(m):
                 a = docs_type(m["type_a"]) or "any"
@@ -609,7 +845,7 @@ def main():
                     head, ret = sig.rsplit(" -> ", 1)
                     w(f"  static {head} -> {whole(ret)}")
             elif live(m):
-                w(f"  static {short}{doc_params(m.get('parameters'))} -> {whole(doc_returns(m.get('returns')))}")
+                w(f"  static {short}{doc_params(name, short, m.get('parameters'))} -> {whole(doc_returns(m.get('returns'), name, short))}")
     w("")
 
     for name in sorted(doc_globals):
@@ -622,11 +858,44 @@ def main():
                 w(f"global {m['name']}: {t}{only}")
         for m in d.get("functions") or []:
             if live(m):
-                w(f"global fn {m['name']}{doc_params(m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
+                w(f"global fn {m['name']}{doc_params(name, m['name'], m.get('parameters'))} -> {doc_returns(m.get('returns'))}")
 
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     print(f"wrote {os.path.normpath(OUT)}: {len(out)} lines")
+
+    # The angles to sort by hand: those ANGLES names that this build no
+    # longer has, and each number whose docs give a unit of angle that
+    # neither ANGLES nor NOT_ANGLES names, a new member most likely.
+    gone = sorted(set(ANGLES) - ANGLES_USED)
+    if gone:
+        print("ANGLES names what this build doesn't have: " + ", ".join(f"{o}.{m}" for o, m in gone))
+    unit = re.compile(r"\b(radians|degrees)\b|\bdegree\b(?! to\b)|°", re.I)
+    unsorted = []
+    sources = [(n, d, "properties") for n, d in doc_classes.items()]
+    sources += [(n, d, k) for group in (doc_datatypes, doc_libraries) for n, d in group.items()
+                for k in ("properties", "constructors", "methods", "functions")]
+    sources += [(n, d, k) for n, d in doc_classes.items() for k in ("methods", "events")]
+    for owner, d, kind in sources:
+        for m in d.get(kind) or []:
+            if not live(m):
+                continue
+            short = re.split(r"[.:]", m["name"], maxsplit=1)[-1]
+            named = ANGLES.get((owner, short), {})
+            if kind == "properties" and m.get("type") in ("float", "double", "number"):
+                said = (m.get("summary") or "") + " " + (m.get("description") or "")
+                if unit.search(said) and "prop" not in named and (owner, short) not in NOT_ANGLES:
+                    unsorted.append(f"{owner}.{short}")
+            for p in m.get("parameters") or []:
+                if p.get("type") in ("float", "double", "number") and unit.search(p.get("summary") or ""):
+                    if p["name"] not in named and (owner, f"{short} {p['name']}") not in NOT_ANGLES:
+                        unsorted.append(f"{owner}.{short}({p['name']})")
+            for r in m.get("returns") or []:
+                if r.get("type") in ("float", "double", "number") and unit.search(r.get("summary") or ""):
+                    if "->" not in named:
+                        unsorted.append(f"{owner}.{short} ->")
+    if unsorted:
+        print("angles the docs give a unit for that ANGLES leaves out: " + ", ".join(sorted(set(unsorted))))
 
     # The switches: each a service's property of type RolloutState that a
     # place file saves, whether or not a script may read it.

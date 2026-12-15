@@ -8,8 +8,8 @@
         {
           "title": "A weapon's moves, once, for both sides",
           "file": "moves.rivet",
-          "line": 45,
-          "note": "The server sweeps each blade from these numbers and each client draws the same numbers, so a hit is timed to what players see with no animation event. Each `Move` is checked as Rivet compiles: a missing field or a misspelt one is an error, and the arc's ends are `Degrees`, a kind of their own. By hand, the table is a module both sides require, and a move missing a field is `nil` until a swing does arithmetic on it:",
+          "line": 44,
+          "note": "The server sweeps each blade from these numbers and each client draws the same numbers, so a hit is timed to what players see with no animation event. Each `Move` is checked as Rivet compiles: a missing field or a misspelt one is an error, and the arc's ends are `Degrees`, the kind Rivet gives Roblox's angles in degrees. By hand, the table is a module both sides require, and a move missing a field is `nil` until a swing does arithmetic on it:",
           "rivet": "pub let SWORD = Moveset(\n    lights: [\n        Move(name: \"slash\", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8, stagger: 0.5),\n        Move(name: \"backhand\", plane: .Flat, wind: 0.28, swing: 0.18, recover: 0.3, from: -75, to: 75, reach: 6, damage: 22, stamina: 8, stagger: 0.5),\n        Move(name: \"cleave\", plane: .Down, wind: 0.34, swing: 0.16, recover: 0.32, from: 75, to: -25, reach: 6, damage: 28, stamina: 10, stagger: 0.55),\n        Move(name: \"lunge\", plane: .Thrust, wind: 0.3, swing: 0.14, recover: 0.4, reach: 6.8, near: 1.5, damage: 30, stamina: 10, stagger: 0.6, knock: 42),\n    ],\n    heavy: Move(name: \"great slash\", plane: .Flat, wind: 0.65, swing: 0.24, recover: 0.5, from: 100, to: -100, reach: 6.5, damage: 45, stamina: 20, stagger: 0.8, knock: 30, breaks: true),\n    blade: 3.6,\n    grip: 0.6,\n    walk: 15,\n    guard: 0.6,\n)\n",
           "server": "local SWORD: {any} = {lights = {{name = \"slash\", plane = 0, wind = 0.3, swing = 0.18, recover = 0.3, from = 75, to = -75, reach = 6, damage = 22, stamina = 8, stagger = 0.5, near = 0, knock = 0, breaks = false}, {name = \"backhand\", plane = 0, wind = 0.28, swing = 0.18, recover = 0.3, from = -75, to = 75, reach = 6, damage = 22, stamina = 8, stagger = 0.5, near = 0, knock = 0, breaks = false}, {name = \"cleave\", plane = 1, wind = 0.34, swing = 0.16, recover = 0.32, from = 75, to = -25, reach = 6, damage = 28, stamina = 10, stagger = 0.55, near = 0, knock = 0, breaks = false}, {name = \"lunge\", plane = 2, wind = 0.3, swing = 0.14, recover = 0.4, reach = 6.8, near = 1.5, damage = 30, stamina = 10, stagger = 0.6, knock = 42, from = 0, to = 0, breaks = false}}, heavy = {name = \"great slash\", plane = 0, wind = 0.65, swing = 0.24, recover = 0.5, from = 100, to = -100, reach = 6.5, damage = 45, stamina = 20, stagger = 0.8, knock = 30, breaks = true, near = 0}, blade = 3.6, grip = 0.6, walk = 15, guard = 0.6}\n",
           "client": "local SWORD: {any} = {lights = {{name = \"slash\", plane = 0, wind = 0.3, swing = 0.18, recover = 0.3, from = 75, to = -75, reach = 6, damage = 22, stamina = 8, stagger = 0.5, near = 0, knock = 0, breaks = false}, {name = \"backhand\", plane = 0, wind = 0.28, swing = 0.18, recover = 0.3, from = -75, to = 75, reach = 6, damage = 22, stamina = 8, stagger = 0.5, near = 0, knock = 0, breaks = false}, {name = \"cleave\", plane = 1, wind = 0.34, swing = 0.16, recover = 0.32, from = 75, to = -25, reach = 6, damage = 28, stamina = 10, stagger = 0.55, near = 0, knock = 0, breaks = false}, {name = \"lunge\", plane = 2, wind = 0.3, swing = 0.14, recover = 0.4, reach = 6.8, near = 1.5, damage = 30, stamina = 10, stagger = 0.6, knock = 42, from = 0, to = 0, breaks = false}}, heavy = {name = \"great slash\", plane = 0, wind = 0.65, swing = 0.24, recover = 0.5, from = 100, to = -100, reach = 6.5, damage = 45, stamina = 20, stagger = 0.8, knock = 30, breaks = true, near = 0}, blade = 3.6, grip = 0.6, walk = 15, guard = 0.6}\n",
@@ -50,11 +50,11 @@
         {
           "title": "A move missing its stagger",
           "file": "moves.rivet",
-          "line": 47,
+          "line": 46,
           "before": "Move(name: \"slash\", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8, stagger: 0.5),",
           "after": "Move(name: \"slash\", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8),",
           "note": "In Luau, the slash's `stagger` is nil, and the first slash that lands stops with \"attempt to perform arithmetic on a nil value\".",
-          "error": "moves.rivet:47:9: error[values]: `Move` needs `stagger`\n  47 |         Move(name: \"slash\", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8),\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+          "error": "moves.rivet:46:9: error[values]: `Move` needs `stagger`\n  46 |         Move(name: \"slash\", plane: .Flat, wind: 0.3, swing: 0.18, recover: 0.3, from: 75, to: -75, reach: 6, damage: 22, stamina: 8),\n     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
         },
         {
           "title": "Radians where degrees go",
@@ -63,7 +63,7 @@
           "before": "if walled(middle, middle + toward(f.face, blade_angle(m, into)) * (m.reach - 0.5)) {",
           "after": "if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {",
           "note": "In Luau, both are numbers: the wall check looks the wrong way, and blades glance off walls they never reach while passing through the ones they do.",
-          "error": "combat.rivet:278:65: error[wrong-type]: expected Degrees, and this is number\n  278 |         if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {\n      |                                                                 ^^^^^^\n     help: Degrees is a kind of its own: if this is one, say so, `f.face as Degrees`\n"
+          "error": "combat.rivet:278:43: error[kinds]: expected Radians, and this is Degrees: one would pass for the other\n  278 |         if walled(middle, middle + toward(blade_angle(m, into), f.face) * (m.reach - 0.5)) {\n      |                                           ^^^^^^^^^^^^^^^^^^^^\n     help: `math.rad(blade_angle(m, into))` turns degrees into radians\n"
         }
       ]
     },
@@ -100,7 +100,7 @@
           "before": "airspeed: knots(flight.airspeed),",
           "after": "airspeed: feet(flight.airspeed),",
           "note": "In Luau both are numbers, and the airspeed tape reads 3.28 times the metres a second, not 1.94: about 70% fast, so pilots fly their approach slow and stall.",
-          "error": "cockpit.rivet:149:19: error[wrong-type]: expected Knots, and this is Feet\n  149 |         airspeed: feet(flight.airspeed),\n      |                   ^^^^^^^^^^^^^^^^^^^^^\n     help: Knots is a kind of its own: if this is one, say so, `feet(flight.airspeed) as Knots`\n"
+          "error": "cockpit.rivet:149:19: error[kinds]: expected Knots, and this is Feet: one would pass for the other\n  149 |         airspeed: feet(flight.airspeed),\n      |                   ^^^^^^^^^^^^^^^^^^^^^\n     help: Knots is a kind of its own: if this is one, say so, `feet(flight.airspeed) as Knots`\n"
         }
       ]
     },
@@ -1588,7 +1588,7 @@
         {
           "title": "What a swing wins",
           "file": "rules.rivet",
-          "line": 60,
+          "line": 59,
           "note": "Each number says what it counts, and Rivet keeps them apart: the needle's degrees divide into a plain share, the share scales the tower's studs, and studs become tickets only where `as` says how. In Luau all four are numbers, and a comment is the only thing that tells them apart:",
           "rivet": "pub fn height(at: Degrees) -> Studs {\n    let off = math.abs(at - UP) / UP\n    TOWER * (1 - off)\n}\n",
           "server": "local function height(at: number)\n\tlocal off: number = math.abs(at - 90) / 90\n\treturn 24 * (1 - off)\nend\n\n",
@@ -1598,7 +1598,7 @@
         {
           "title": "The ticket window",
           "file": "rules.rivet",
-          "line": 75,
+          "line": 74,
           "note": "The window is where coins become tickets, so it is the one place the two meet: `coins // FARE` is how many lots, a plain number, and a lot of tickets is scaled by it. By hand, the coins and tickets are both ints, and nothing stops a swap of the two:",
           "rivet": "pub fn exchange(coins: Coins) -> (Tickets, Coins) {\n    let lots = coins // FARE\n    (LOT * lots, FARE * lots)\n}\n",
           "server": "local function exchange(coins: number)\n\tlocal lots: number = coins // 5\n\treturn 2 * lots, 5 * lots\nend\n\n",
@@ -1619,11 +1619,11 @@
         {
           "title": "A plain number where tickets go",
           "file": "rules.rivet",
-          "line": 71,
+          "line": 70,
           "before": "math.round(flew / 3) as Tickets",
           "after": "math.round(flew / 3)",
           "note": "In Luau there is nothing to say: a number of studs, rounded, is returned as tickets. Rivet asks for the line that says it is.",
-          "error": "rules.rivet:71:5: error[wrong-type]: expected Tickets, and this is int\n  71 |     math.round(flew / 3)\n     |     ^^^^^^^^^^^^^^^^^^^^\n    help: Tickets is a kind of its own: if this is one, say so, `x as Tickets`\n"
+          "error": "rules.rivet:70:5: error[kinds]: expected Tickets, and this is int: one would pass for the other\n  70 |     math.round(flew / 3)\n     |     ^^^^^^^^^^^^^^^^^^^^\n    help: Tickets is a kind of its own: if this is one, say so, `x as Tickets`\n"
         }
       ]
     }

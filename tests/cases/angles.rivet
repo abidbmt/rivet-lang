@@ -1,0 +1,29 @@
+let TILT: Degrees = 30
+let ROUND: Degrees = 360
+
+-- A plain number fits where an angle is wanted: Luau's own math gives radians as plain numbers.
+fn swung(at: number) -> Radians {
+    at * 2 + 0.25
+}
+
+fn level(turn: Degrees) -> Degrees {
+    turn % ROUND
+}
+
+let spin = math.rad(TILT)
+let half: Radians = math.pi / 2
+let wide = spin + half
+print("{math.round(math.deg(wide))}")
+
+let off = 0.5
+let turned = spin * 2 + off
+print("{math.round(math.deg(turned))}")
+
+let aim = math.atan2(1, 1)
+print("{math.round(math.deg(aim))}")
+print("{math.clamp(TILT, 0, 20)}")
+print("{level(400)}")
+print("{math.round(math.cos(swung(0)) * 100)}")
+
+let plain: number = spin
+print("{plain == math.pi / 6}")

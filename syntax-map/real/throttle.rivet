@@ -11,7 +11,7 @@ let REMOVE_RETRY_DELAY = 1
 
 -- What a transform decides for the value it is given. The key keeps its metadata.
 enum Decision[T] {
-    Succeed(value: T, user_ids: [int])
+    Succeed(value: T, user_ids: [UserId])
     Fail(error: StoreError)
     Cancelled
 }

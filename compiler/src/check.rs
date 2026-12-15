@@ -1910,23 +1910,29 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(e).ty;
         if !self.p.types.fits(ty, want) {
             let span = self.p.expr(e).span;
-            let mut d = Diagnostic::new(
-                span,
-                format!(
-                    "expected {}, and this is {}",
-                    self.name_of(want),
-                    self.name_of(ty)
-                ),
-            );
             let inner = self.p.types.strip_optional(ty);
             let wanted = self.p.types.strip_optional(want);
-            if matches!(self.p.types.get(wanted), Ty::Distinct(_))
+            // One kind of int, number or string where another is wanted.
+            let kinds = matches!(self.p.types.get(wanted), Ty::Distinct(_))
                 && self
                     .p
                     .types
                     .fits(self.p.types.base(inner), self.p.types.base(wanted))
-                && inner != ERROR
-            {
+                && inner != ERROR;
+            let mut d = Diagnostic::new(
+                span,
+                format!(
+                    "expected {}, and this is {}{}",
+                    self.name_of(want),
+                    self.name_of(ty),
+                    if kinds {
+                        ": one would pass for the other"
+                    } else {
+                        ""
+                    }
+                ),
+            );
+            if kinds {
                 let text = from
                     .map(|f| self.text_of(f))
                     .filter(|t| t.chars().count() <= 30);
@@ -1935,11 +1941,32 @@ impl<'a> Checker<'a> {
                     Some(t) => format!("({t})"),
                     None => "x".to_string(),
                 };
-                d = d.help(format!(
-                    "{} is a kind of its own: if this is one, say so, `{what} as {}`",
-                    self.name_of(wanted),
-                    self.name_of(wanted)
-                ));
+                // Roblox's ids: kinds built into Rivet that take no plain
+                // number.
+                let id = |t: TypeId| {
+                    matches!(self.p.types.get(t), Ty::Distinct(d)
+                        if (*d as usize) < crate::types::BUILT_IN_KINDS.len()
+                            && !self.p.types.plain_fits(*d))
+                };
+                let help = if id(wanted) && id(inner) {
+                    format!(
+                        "{} and {} are Roblox's ids of two kinds of thing, and one never stands for the other",
+                        self.name_of(inner),
+                        self.name_of(wanted)
+                    )
+                } else {
+                    self.angle_help(wanted, inner, &what, from)
+                        .unwrap_or_else(|| {
+                            format!(
+                                "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                                self.name_of(wanted),
+                                self.name_of(wanted)
+                            )
+                        })
+                };
+                d = d.help(help);
+            } else if let Some(help) = from.and_then(|f| self.user_help(f, inner, wanted)) {
+                d = d.help(help);
             } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
@@ -1961,6 +1988,30 @@ impl<'a> Checker<'a> {
             }
             self.diags.push(d);
         }
+    }
+
+    /// A user's id where Roblox takes a `User`: the help names the
+    /// player's own, `player.User`, or `User.fromId(id)`.
+    fn user_help(&self, from: ExprId, have: TypeId, wanted: TypeId) -> Option<String> {
+        let user = api().datatype_index.get("User")?;
+        let id = self.p.types.find(&Ty::Distinct(
+            crate::types::BUILT_IN_KINDS
+                .iter()
+                .position(|k| k.0 == "UserId")? as u32,
+        ));
+        if self.p.types.get(wanted) != &Ty::Data(*user as u32, Vec::new())
+            || !(Some(have) == id || have == INT)
+        {
+            return None;
+        }
+        let text = self.text_of(from);
+        Some(match text.strip_suffix(".UserId") {
+            Some(player) => format!("Roblox takes a `User` here: `{player}.User`"),
+            None if self.postfix(from) => {
+                format!("Roblox takes a `User` here: `User.fromId({text})`")
+            }
+            None => "Roblox takes a `User` here: `User.fromId(id)`".to_string(),
+        })
     }
 
     fn expr_to(&mut self, id: ExprId, want: TypeId) -> TExprId {
@@ -2641,9 +2692,9 @@ impl<'a> Checker<'a> {
     /// `type Coins: int`: a type of its own, made of `base`.
     fn distinct_type(&mut self, aid: u32, base: TypeId, written: tree::TypeId) -> TypeId {
         let name = self.aliases[aid as usize].name.clone();
-        if !matches!(base, INT | NUMBER | STRING) {
+        if !matches!(self.p.types.base(base), INT | NUMBER | STRING) {
             let msg = format!(
-                "a type of its own is made of an int, a number or a string, and this is {}",
+                "a type of its own is made of an int, a number, a string or another type of its own, and this is {}",
                 self.name_of(base)
             );
             self.diags.push(
@@ -2768,6 +2819,7 @@ impl<'a> Checker<'a> {
             Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
         ) || api().class(name).is_some()
             || api().datatype_index.contains_key(name)
+            || crate::types::BUILT_IN_KINDS.iter().any(|k| k.0 == name)
     }
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
@@ -2863,6 +2915,9 @@ impl<'a> Checker<'a> {
                         return ERROR;
                     }
                     _ => {}
+                }
+                if let Some(kind) = self.p.types.built_in_kind(name) {
+                    return kind;
                 }
                 if *name == "Character" {
                     let sid = self.roblox_kids("Character");
@@ -3137,7 +3192,17 @@ impl<'a> Checker<'a> {
                     }
                     if self.named_type_exists(&name.text) {
                         let msg = format!("`{}` is already a type", name.text);
-                        self.error(name.span, msg);
+                        let mut d = Diagnostic::new(name.span, msg);
+                        if crate::types::BUILT_IN_KINDS
+                            .iter()
+                            .any(|k| k.0 == name.text)
+                        {
+                            d = d.help(format!(
+                                "Rivet has `{}` built in, as Roblox's API takes and gives it: take this line out to use it",
+                                name.text
+                            ));
+                        }
+                        self.diags.push(d);
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -12511,6 +12576,32 @@ impl<'a> Checker<'a> {
             B::Mod => BinOp::Mod,
             _ => BinOp::Pow,
         };
+        // A plain number beside a kind that takes one, `turn + offset`:
+        // the kind where it adds, takes away or scales, as a number written
+        // out does; a plain number where the kind divides it, `n / turn`.
+        let loose = |k: TypeId| matches!(t.get(k), Ty::Distinct(d) if t.plain_fits(*d));
+        let plain_num = |x: TypeId| matches!(t.get(x), Ty::Int | Ty::Number);
+        // A Vector3 scaled by an angle, `right * beta`: the angle is the
+        // number it is.
+        let data = |x: TypeId| matches!(t.get(x), Ty::Data(..));
+        if (da && loose(aty) && data(bty)) || (db && loose(bty) && data(aty)) {
+            let (pa, pb) = (t.base(aty), t.base(bty));
+            let ty = self.data_op(pa, op.symbol(), pb)?;
+            return Some(self.p.add(TExprKind::Binary(top, a, b), ty, span));
+        }
+        let t = &self.p.types;
+        let loose = |k: TypeId| matches!(t.get(k), Ty::Distinct(d) if t.plain_fits(*d));
+        let (wa, wb) = (self.written_number(a), self.written_number(b));
+        if (da && !wa && !db && loose(aty) && plain_num(bty))
+            || (db && !wb && !da && loose(bty) && plain_num(aty))
+        {
+            let ty = match op {
+                B::Pow => NUMBER,
+                B::Div | B::FloorDiv if db => NUMBER,
+                _ => own,
+            };
+            return Some(self.p.add(TExprKind::Binary(top, a, b), ty, span));
+        }
         // The type two plain operands of these types would give.
         let plain = |x: TypeId, y: TypeId| -> Option<TypeId> {
             match op {
@@ -12622,6 +12713,88 @@ impl<'a> Checker<'a> {
         Some(self.p.add(TExprKind::Binary(top, a, b), ty, span))
     }
 
+    /// Roblox's angles: `x as Radians` of degrees, or `x as Degrees` of
+    /// radians, which would call 90 degrees 90 radians. `math.rad` and
+    /// `math.deg` turn one into the other.
+    fn angle_as(
+        &self,
+        have: TypeId,
+        target: TypeId,
+        value: ExprId,
+        span: Span,
+    ) -> Option<Diagnostic> {
+        let t = &self.p.types;
+        let (from, to) = (t.built_in_name(have)?, t.built_in_name(target)?);
+        let turn = match (from, to) {
+            ("Degrees", "Radians") => "math.rad",
+            ("Radians", "Degrees") => "math.deg",
+            _ => return None,
+        };
+        let text = self.text_of(value);
+        let what = if text.chars().count() <= 30 {
+            text
+        } else {
+            "x".to_string()
+        };
+        let msg = format!(
+            "`as` makes {to} of {from} without turning them: 90 degrees would be 90 radians"
+        );
+        Some(Diagnostic::new(span, msg).help(format!(
+            "`{turn}({what})` turns {} into {}",
+            from.to_lowercase(),
+            to.to_lowercase()
+        )))
+    }
+
+    /// The help where one kind is given and Roblox wants an angle in the
+    /// other unit, or a game's own kind where it wants one: the call that
+    /// turns it, `math.rad(x)`. `None` where no angle is wanted.
+    fn angle_help(
+        &self,
+        wanted: TypeId,
+        have: TypeId,
+        what: &str,
+        from: Option<ExprId>,
+    ) -> Option<String> {
+        let t = &self.p.types;
+        let want = t.built_in_name(wanted)?;
+        let (other, turn, back) = match want {
+            "Radians" => ("Degrees", "math.rad", "deg"),
+            "Degrees" => ("Radians", "math.deg", "rad"),
+            _ => return None,
+        };
+        let unit = want.to_lowercase();
+        // `hinge.TargetAngle = math.rad(30)`: the value as it was, already
+        // in the unit wanted.
+        if let Some(f) = from
+            && let ExprKind::Call(callee, args) = &self.tree.expr(f).kind
+            && let [arg] = &args[..]
+            && let ExprKind::Field(lib, name) = &self.tree.expr(*callee).kind
+            && name.text == back
+            && matches!(&self.tree.expr(*lib).kind, ExprKind::Name(n) if n == "math")
+        {
+            return Some(format!(
+                "this takes {unit}: give them as they are, `{}`",
+                self.text_of(arg.value)
+            ));
+        }
+        if t.built_in_name(have) == Some(other) {
+            return Some(format!(
+                "`{turn}({what})` turns {} into {unit}",
+                other.to_lowercase()
+            ));
+        }
+        let name = self.name_of(have);
+        let (holds, unit_of) = if want == "Radians" {
+            ("degrees", "radians")
+        } else {
+            ("radians", "degrees")
+        };
+        Some(format!(
+            "this takes {unit}: if {name} holds {holds}, `{turn}({what})`; if it holds {unit_of}, `{what} as {want}`"
+        ))
+    }
+
     /// `x as Coins`: an int made a distinct type made of ints, or one
     /// such type made another, as a game's own rule says; `coins as int`
     /// back. The same value, seen as another kind.
@@ -12641,6 +12814,11 @@ impl<'a> Checker<'a> {
             self.planned(span, "`as` between types that aren't a type of their own");
             return self.err_expr(span);
         }
+        if let Some(d) = self.angle_as(have, target, value, span) {
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        let t = &self.p.types;
         let ok = if dt {
             t.fits(t.base(have), t.base(target))
         } else {
@@ -12688,6 +12866,19 @@ impl<'a> Checker<'a> {
         if aty == bty || aty == ERROR || bty == ERROR {
             return Some(false);
         }
+        // One kind made of the other, `type Vip: GamePassId`, or a plain
+        // value beside a kind built into Rivet that takes one.
+        let plain = |x: TypeId, kind: TypeId| {
+            matches!(t.get(kind), Ty::Distinct(d) if t.plain_fits(*d))
+                && matches!(t.get(x), Ty::Int | Ty::Number | Ty::String)
+                && t.fits(x, kind)
+        };
+        if (da && db && (t.fits(aty, bty) || t.fits(bty, aty)))
+            || (da && !db && plain(bty, aty))
+            || (db && !da && plain(aty, bty))
+        {
+            return Some(false);
+        }
         let written = |x: TExprId, other: TypeId| {
             (self.written_number(x) || matches!(self.p.expr(x).kind, TExprKind::String(_)))
                 && t.fits(self.p.expr(x).ty, t.base(other))
@@ -12714,7 +12905,14 @@ impl<'a> Checker<'a> {
         } else {
             (bty, aty)
         };
-        let help = if matches!(t.get(plain), Ty::Distinct(_)) {
+        let angles = matches!(
+            (t.built_in_name(own), t.built_in_name(plain)),
+            (Some("Radians"), Some("Degrees")) | (Some("Degrees"), Some("Radians"))
+        );
+        let help = if angles {
+            "turn one into the other: `math.rad(x)` gives radians, `math.deg(x)` degrees"
+                .to_string()
+        } else if matches!(t.get(plain), Ty::Distinct(_)) {
             format!(
                 "{} and {} are two kinds; say how one becomes the other: `(x * RATE) as {}`",
                 self.name_of(own),
@@ -14626,8 +14824,14 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|&a| self.p.expr(a).ty)
             .find(|&ty| matches!(t.get(ty), Ty::Distinct(_)))?;
+        // A kind that takes a plain number, `Degrees`, keeps its kind
+        // beside one: `math.clamp(turn, low, high)`.
+        let loose = matches!(t.get(kind), Ty::Distinct(d) if t.plain_fits(*d));
         args.iter()
-            .all(|&a| self.p.expr(a).ty == kind || self.written_number(a))
+            .all(|&a| {
+                let ty = self.p.expr(a).ty;
+                ty == kind || self.written_number(a) || (loose && matches!(ty, INT | NUMBER))
+            })
             .then_some(kind)
     }
 

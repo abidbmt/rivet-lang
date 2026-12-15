@@ -1406,7 +1406,7 @@ impl Program {
     /// Puts each distinct type's base in its place everywhere: `Coins` is
     /// an int once the checker is done, so nothing after it knows them.
     pub fn erase_distinct(&mut self) {
-        if self.types.distinct_names.is_empty() {
+        if !self.types.any_distinct() {
             return;
         }
         let t = &mut self.types;

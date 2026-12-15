@@ -12,12 +12,13 @@ screen. The board shows who has won the most tickets, and your purse is kept bet
 |---|---|---|---|
 | Swing at the striker, buy tickets at the window, choose a prize at the booth | E | X | The Use button |
 
-About 760 lines of Rivet with its tests, in six files. Coins, tickets, degrees and studs are four
-types of their own: try to pay a prize in coins, or turn the wheel by studs, and Rivet says no.
+About 760 lines of Rivet with its tests, in six files. Coins, tickets and studs are types of their
+own, and the dial and the wheel turn in Rivet's `Degrees`: try to pay a prize in coins, or turn the
+wheel by studs, and Rivet says no.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Coins, tickets, degrees and studs; the prizes, the striker's dial, the window's rate; five tests |
+| [rules.rivet](rules.rivet) | Coins, tickets and studs; the prizes, the striker's dial, the window's rate; five tests |
 | [look.rivet](look.rivet) | Colours |
 | [purse.rivet](purse.rivet) | What a player keeps, the fair's clock, the board |
 | [fair.rivet](fair.rivet) | The grounds, litter, the striker, the window and the booth; five tests with players |

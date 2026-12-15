@@ -8,7 +8,7 @@ class Accessory Accoutrement creatable
 class AccessoryDescription Instance creatable
   fn GetAppliedInstance() -> Instance?
   prop AccessoryType: Enum.AccessoryType
-  prop AssetId: int
+  prop AssetId: AssetId
   prop Instance: Instance?
   prop IsLayered: bool
   prop Order: int
@@ -45,7 +45,7 @@ class AdPlacement Instance creatable
 class AdPortal Instance creatable
   prop Status: Enum.AdUnitStatus readonly
 class AdService Instance service
-  fn CreateAdRewardFromDevProductId(devProductId: int) -> AdReward
+  fn CreateAdRewardFromDevProductId(devProductId: ProductId) -> AdReward
   fn GetAdAvailabilityNowAsync(adFormat: Enum.AdFormat) -> any yields
   fn GetCampaignEligibilityAsync(campaignId: string, player: Player? = default) -> any yields
   fn RegisterAdOpportunityAsync(instance: Instance, placementId: any) -> () yields
@@ -140,7 +140,7 @@ class AnimationFromVideoCreatorStudioService Instance service
 class AnimationGraphDefinition AnimationClip creatable
 class AnimationImportData BaseImportData
   prop ForceNewVersion: bool
-  prop VersionedAssetId: int
+  prop VersionedAssetId: AssetId
 class AnimationNode Object
 class AnimationNodeDefinition Instance creatable
   event InputPinsChanged()
@@ -233,7 +233,7 @@ class AppUpdateService Instance service
 class ArcHandles HandlesBase creatable
   event MouseButton1Down(axis: Enum.Axis)
   event MouseButton1Up(axis: Enum.Axis)
-  event MouseDrag(axis: Enum.Axis, relativeAngle: number, deltaRadius: number)
+  event MouseDrag(axis: Enum.Axis, relativeAngle: Radians, deltaRadius: number)
   event MouseEnter(axis: Enum.Axis)
   event MouseLeave(axis: Enum.Axis)
   prop Axes: Axes
@@ -253,7 +253,7 @@ class AssetQualityService Instance service
 class AssetService Instance service
   fn ComposeDecalAsync(decal: Decal, layers: any) -> () yields
   fn CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> any yields
-  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> any yields
+  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: AssetId, requestParameters: any = default) -> any yields
   fn CreateDataModelContentAsync(content: Content, options: any) -> any yields
   fn CreateDecalAsync(content: any) -> Decal? yields
   fn CreateEditableImage(editableImageOptions: any) -> EditableImage?
@@ -261,18 +261,18 @@ class AssetService Instance service
   fn CreateEditableMesh(editableMeshOptions: any) -> EditableMesh?
   fn CreateEditableMeshAsync(content: Content, editableMeshOptions: any) -> EditableMesh? yields
   fn CreateMeshPartAsync(meshContent: Content, options: any = default) -> MeshPart? yields
-  fn CreatePlaceAsync(placeName: string, templatePlaceID: int, description: string = default) -> int yields
-  fn CreatePlaceInPlayerInventoryAsync(player: Instance, placeName: string, templatePlaceID: int, description: string = default) -> int yields
+  fn CreatePlaceAsync(placeName: string, templatePlaceID: PlaceId, description: string = default) -> PlaceId yields
+  fn CreatePlaceInPlayerInventoryAsync(player: Instance, placeName: string, templatePlaceID: PlaceId, description: string = default) -> PlaceId yields
   fn CreatePlatformContentAsync(object: Object, assetType: Enum.AssetType, options: any) -> Content yields
   fn CreateSurfaceAppearanceAsync(content: any) -> SurfaceAppearance? yields
   fn CreateTextureAsync(content: any) -> Texture? yields
-  fn GetAssetIdsForPackageAsync(packageAssetId: int) -> any yields
+  fn GetAssetIdsForPackageAsync(packageAssetId: AssetId) -> any yields
   fn GetAudioMetadataAsync(idList: any) -> any yields
   fn GetBundleDetailsAsync(bundleId: int) -> any yields
   fn GetComposedDecalLayers(decal: Decal) -> any
   fn GetGamePlacesAsync() -> Instance? yields
   fn GetLatestVersionUriAsync(asset: Content) -> Content yields
-  fn LoadAssetAsync(assetId: int) -> Instance? yields
+  fn LoadAssetAsync(assetId: AssetId) -> Instance? yields
   fn PromptCreatePlatformContentAsync(player: Player, object: Object, assetType: Enum.AssetType) -> any yields
   fn PromptImportAnimationClipFromVideoAsync(player: Player, progressCallback: any) -> any yields
   fn SavePlaceAsync(requestParameters: any) -> () yields
@@ -349,8 +349,8 @@ class AudioDeviceInput Instance creatable
   fn GetConnectedWires(pin: string) -> [Wire]
   fn GetInputPins() -> [string]
   fn GetOutputPins() -> [string]
-  fn GetUserIdAccessList() -> [number]
-  fn SetUserIdAccessList(userIds: [number]) -> ()
+  fn GetUserIdAccessList() -> [UserId]
+  fn SetUserIdAccessList(userIds: [UserId]) -> ()
   prop AccessType: Enum.AccessModifierType
   prop Active: bool readonly
   prop Muted: bool
@@ -709,7 +709,7 @@ class AvatarCollisionRules Instance creatable
   prop SingleColliderSize: Vector3
   prop TouchAndQueryDetectionMode: Enum.AvatarSettingsTouchAndQueryDetectionMode
 class AvatarCreationService Instance service
-  event AvatarAssetModerationCompleted(assetId: int, moderationStatus: Enum.ModerationStatus)
+  event AvatarAssetModerationCompleted(assetId: AssetId, moderationStatus: Enum.ModerationStatus)
   event AvatarModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus)
   event AvatarOutfitModerationCompleted(outfitId: int, moderationStatus: Enum.ModerationStatus, outfitType: Enum.OutfitType)
   fn AutoSetupAvatarAsync(player: Player, autoSetupParams: any, progressCallback: any) -> string yields
@@ -743,14 +743,14 @@ class AvatarEditorService Instance service
   fn GetAccessoryType(avatarAssetType: Enum.AvatarAssetType) -> Enum.AccessoryType
   fn GetAvatarRulesAsync() -> any yields
   fn GetBatchItemDetailsAsync(itemIds: any, itemType: Enum.AvatarItemType) -> any yields
-  fn GetBundlesByAssetIdAsync(assetId: int, limit: int = default) -> CatalogPages? yields
+  fn GetBundlesByAssetIdAsync(assetId: AssetId, limit: int = default) -> CatalogPages? yields
   fn GetFavoriteAsync(itemId: int, itemType: Enum.AvatarItemType) -> bool yields
   fn GetHeadShapesAsync() -> any yields
   fn GetInventoryAsync(assetTypes: any) -> InventoryPages? yields
   fn GetItemDetailsAsync(itemId: int, itemType: Enum.AvatarItemType) -> any yields
   fn GetOutfitDetailsAsync(outfitId: int) -> any yields
   fn GetOutfitsAsync(outfitSource: Enum.OutfitSource = default, outfitType: Enum.OutfitType = default) -> OutfitPages? yields
-  fn GetRecommendedAssetsAsync(assetType: Enum.AvatarAssetType, contextAssetId: int = default) -> any yields
+  fn GetRecommendedAssetsAsync(assetType: Enum.AvatarAssetType, contextAssetId: AssetId = default) -> any yields
   fn GetRecommendedBundlesAsync(bundleId: int) -> any yields
   fn PromptAllowInventoryReadAccess() -> ()
   fn PromptCreateOutfit(outfit: HumanoidDescription, rigType: Enum.HumanoidRigType, outfitOptions: any = default, outfitType: any) -> ()
@@ -761,7 +761,7 @@ class AvatarEditorService Instance service
   fn PromptUpdateOutfit(outfitId: int, updatedOutfit: HumanoidDescription, rigType: Enum.HumanoidRigType) -> ()
   fn SearchCatalogAsync(searchParameters: CatalogSearchParams) -> CatalogPages? yields
 class AvatarEffectDescription Instance creatable
-  prop AssetId: int
+  prop AssetId: AssetId
   prop EffectType: Enum.AvatarEffectType
 class AvatarImportService Instance service
 class AvatarRules Instance creatable
@@ -774,19 +774,19 @@ class BackpackItem Model
   prop TextureContent: Content
   prop TextureId: any
 class BadgeService Instance service
-  fn AwardBadgeAsync(userId: User, badgeId: int) -> bool yields
-  fn GetBadgeInfoAsync(badgeId: int) -> any yields
+  fn AwardBadgeAsync(userId: User, badgeId: BadgeId) -> bool yields
+  fn GetBadgeInfoAsync(badgeId: BadgeId) -> any yields
   fn GetUserBadgesAsync(userId: User, badgeIds: any) -> any yields
-  fn UserHasBadgeAsync(userId: User, badgeId: int) -> bool yields
+  fn UserHasBadgeAsync(userId: User, badgeId: BadgeId) -> bool yields
 class BallSocketConstraint Constraint creatable
   prop LimitsEnabled: bool
   prop MaxFrictionTorque: number
   prop Radius: number
   prop Restitution: number
   prop TwistLimitsEnabled: bool
-  prop TwistLowerAngle: number
-  prop TwistUpperAngle: number
-  prop UpperAngle: number
+  prop TwistLowerAngle: Degrees
+  prop TwistUpperAngle: Degrees
+  prop UpperAngle: Degrees
 class BanHistoryPages Pages
 class BaseCoreGuiConfiguration Instance
   prop Enabled: bool
@@ -963,7 +963,7 @@ class BodyGyro BodyMover creatable deprecated
   prop P: number
 class BodyMover Instance deprecated
 class BodyPartDescription Instance creatable
-  prop AssetId: int
+  prop AssetId: AssetId
   prop BodyPart: Enum.BodyPart
   prop Color: Color3
   prop HeadShape: string
@@ -996,22 +996,22 @@ class BoxHandleAdornment HandleAdornment creatable
   prop Shading: Enum.AdornShading
   prop Size: Vector3
 class BranchService Instance service
-  fn ArchiveBranchAsync(branchPlaceId: int) -> () yields
+  fn ArchiveBranchAsync(branchPlaceId: PlaceId) -> () yields
   fn CancelMerge() -> ()
   fn CompleteMerge() -> ()
-  fn CreateBranchAsync(sourcePlaceId: int, sourceVersionNumber: any, name: string) -> any yields
+  fn CreateBranchAsync(sourcePlaceId: PlaceId, sourceVersionNumber: any, name: string) -> any yields
   fn FindInstanceByIdentity(identity: any) -> Instance?
-  fn GetBranchesAsync(placeId: int, archived: bool) -> any yields
+  fn GetBranchesAsync(placeId: PlaceId, archived: bool) -> any yields
   fn GetInstanceConflicts() -> any
   fn GetMergeChanges() -> DataModelDiff?
   fn GetMergeDetailsAsync(identities: any, maxValueBytes: any) -> any yields
   fn GetMergeResolution(identity: any, propName: any) -> Enum.MergeResolution
   fn GetMergeSideCopyAsync(identity: any, side: Enum.MergeResolution) -> Instance? yields
   fn GetMergeStatus() -> Enum.MergeStatus
-  fn RestoreBranchAsync(branchPlaceId: int) -> () yields
+  fn RestoreBranchAsync(branchPlaceId: PlaceId) -> () yields
   fn SetMergeResolution(identity: any, propName: any, resolution: Enum.MergeResolution) -> ()
-  fn StartMergeAsync(sourcePlaceId: int, ancestorVersion: int) -> () yields
-  fn UpdateBranchAsync(branchPlaceId: int, status: Enum.BranchStatus, name: string) -> any yields
+  fn StartMergeAsync(sourcePlaceId: PlaceId, ancestorVersion: int) -> () yields
+  fn UpdateBranchAsync(branchPlaceId: PlaceId, status: Enum.BranchStatus, name: string) -> any yields
 class Breakpoint Instance creatable
 class BrickColorValue ValueBase creatable
   event Changed(value: BrickColor)
@@ -1066,13 +1066,13 @@ class Camera PVInstance creatable
   prop CFrame: CFrame
   prop CameraSubject: Instance?
   prop CameraType: Enum.CameraType
-  prop DiagonalFieldOfView: number
-  prop FieldOfView: number
+  prop DiagonalFieldOfView: Degrees
+  prop FieldOfView: Degrees
   prop FieldOfViewMode: Enum.FieldOfViewMode
   prop Focus: CFrame
   prop HeadLocked: bool
   prop HeadScale: number
-  prop MaxAxisFieldOfView: number
+  prop MaxAxisFieldOfView: Degrees
   prop NearPlaneZ: number readonly
   prop OrthographicMode: Enum.OrthographicMode
   prop OrthographicSize: number
@@ -1087,8 +1087,8 @@ class Capture Object
   prop CaptureTime: DateTime readonly
   prop CaptureType: Enum.CaptureType readonly
   prop LocalId: string readonly
-  prop SourcePlaceId: int readonly
-  prop SourceUniverseId: int readonly
+  prop SourcePlaceId: PlaceId readonly
+  prop SourceUniverseId: UniverseId readonly
 class CaptureService Instance service
   event CaptureBegan(captureType: Enum.CaptureType)
   event CaptureEnded(captureType: Enum.CaptureType)
@@ -1096,8 +1096,8 @@ class CaptureService Instance service
   fn CaptureScreenshot(onCaptureReady: any) -> ()
   fn CheckUploadCaptureStatusAsync(token: string) -> any yields
   fn GetDeviceInfo() -> any
-  fn InternalCheckPlayabilityAsync(universeId: int) -> bool yields
-  fn InternalGetStartPlaceIdAsync(universeId: int) -> int yields
+  fn InternalCheckPlayabilityAsync(universeId: UniverseId) -> bool yields
+  fn InternalGetStartPlaceIdAsync(universeId: UniverseId) -> PlaceId yields
   fn PromptCaptureGalleryPermissionAsync(captureGalleryPermission: Enum.CaptureGalleryPermission) -> bool yields
   fn PromptSaveCapturesToGallery(captures: any, resultCallback: any) -> ()
   fn PromptShareCapture(captureContent: Content, launchData: string, onAcceptedCallback: any, onDeniedCallback: any) -> ()
@@ -1153,7 +1153,7 @@ class CharacterMesh CharacterAppearance creatable
   prop OverlayTextureId: int
 class Chat Instance service
   event Chatted(part: Instance, message: string, color: Enum.ChatColor)
-  fn CanUserChatAsync(userId: int) -> bool yields
+  fn CanUserChatAsync(userId: UserId) -> bool yields
   fn CanUsersChatAsync(userIdFrom: int, userIdTo: int) -> bool yields
   fn Chat(partOrCharacter: Instance, message: string, color: Enum.ChatColor = default) -> ()
   fn FilterStringAsync(stringToFilter: string, playerFrom: Player, playerTo: Player) -> string yields
@@ -1242,7 +1242,7 @@ class Collaborator Instance
   prop CurScriptLineNumber: int
   prop IsIdle: bool
   prop Status: Enum.CollaboratorStatus
-  prop UserId: int
+  prop UserId: UserId
   prop Username: string
 class CollaboratorsService Instance service
 class CollectionService Instance service
@@ -1432,7 +1432,7 @@ class CustomLog Instance creatable
   fn WriteAppend(append: string) -> ()
 class CustomSoundEffect SoundEffect
 class CylinderHandleAdornment HandleAdornment creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop DoubleSided: bool
   prop Height: number
   prop InnerRadius: number
@@ -1446,15 +1446,15 @@ class CylindricalConstraint SlidingBallConstraint creatable
   prop AngularRestitution: number
   prop AngularSpeed: number
   prop AngularVelocity: number
-  prop CurrentAngle: number readonly
-  prop InclinationAngle: number
-  prop LowerAngle: number
+  prop CurrentAngle: Degrees readonly
+  prop InclinationAngle: Degrees
+  prop LowerAngle: Degrees
   prop MotorMaxAngularAcceleration: number
   prop MotorMaxTorque: number
   prop RotationAxisVisible: bool
   prop ServoMaxTorque: number
-  prop TargetAngle: number
-  prop UpperAngle: number
+  prop TargetAngle: Degrees
+  prop UpperAngle: Degrees
   prop WorldRotationAxis: Vector3 readonly
 class DataModel ServiceProvider
   event ClientMemoryPressureChanged(level: Enum.MemoryPressure)
@@ -1467,18 +1467,18 @@ class DataModel ServiceProvider
   fn GetJobsInfo() -> any plugin
   fn GetObjects(url: any) -> [Instance] plugin
   fn IsLoaded() -> bool
-  fn SetPlaceId(placeId: int) -> () plugin
-  fn SetUniverseId(universeId: int) -> () plugin
+  fn SetPlaceId(placeId: PlaceId) -> () plugin
+  fn SetUniverseId(universeId: UniverseId) -> () plugin
   prop CreatorId: int readonly
   prop CreatorType: Enum.CreatorType readonly
-  prop GameId: int readonly
+  prop GameId: UniverseId readonly
   prop Genre: Enum.Genre readonly
   prop JobId: string readonly
   prop MatchmakingType: Enum.MatchmakingType readonly
-  prop PlaceId: int readonly
+  prop PlaceId: PlaceId readonly
   prop PlaceVersion: int readonly
   prop PrivateServerId: string readonly
-  prop PrivateServerOwnerId: int readonly
+  prop PrivateServerOwnerId: UserId readonly
   prop RunService: RunService? readonly
   prop ServerRegion: string readonly
   prop Workspace: Workspace? readonly
@@ -1511,7 +1511,7 @@ class DataStoreKey Instance
   prop KeyName: string readonly
 class DataStoreKeyInfo Instance
   fn GetMetadata() -> [string: any]
-  fn GetUserIds() -> [int]
+  fn GetUserIds() -> [UserId]
   prop CreatedTime: int readonly
   prop UpdatedTime: int readonly
   prop Version: string readonly
@@ -1585,7 +1585,7 @@ class Decal FaceInstance creatable
   prop NormalMap: any
   prop NormalMapContent: Content
   prop ResampleMode: Enum.ResamplerMode
-  prop Rotation: number
+  prop Rotation: Degrees
   prop RoughnessMap: any
   prop RoughnessMapContent: Content
   prop Texture: any
@@ -1698,11 +1698,11 @@ class DragDetector ClickDetector creatable
   prop Enabled: bool
   prop GamepadModeSwitchKeyCode: Enum.KeyCode
   prop KeyboardModeSwitchKeyCode: Enum.KeyCode
-  prop MaxDragAngle: number
+  prop MaxDragAngle: Degrees
   prop MaxDragTranslation: Vector3
   prop MaxForce: number
   prop MaxTorque: number
-  prop MinDragAngle: number
+  prop MinDragAngle: Degrees
   prop MinDragTranslation: Vector3
   prop Orientation: Vector3
   prop PermissionPolicy: Enum.DragDetectorPermissionPolicy
@@ -1724,7 +1724,7 @@ class Dragger Instance creatable
 class DraggerService Instance service
   prop AlignDraggedObjects: bool
   prop AngleSnapEnabled: bool
-  prop AngleSnapIncrement: number
+  prop AngleSnapIncrement: Degrees
   prop AnimateHover: bool
   prop CollisionsEnabled: bool
   prop DraggerCoordinateSpace: Enum.DraggerCoordinateSpace
@@ -1738,7 +1738,7 @@ class DraggerService Instance service
   prop ShowHover: bool
   prop ShowPivotIndicator: bool
 class DynamicRotate JointInstance
-  prop BaseAngle: number
+  prop BaseAngle: Radians
 class EchoSoundEffect SoundEffect creatable
   prop Delay: number
   prop DryLevel: number
@@ -1749,7 +1749,7 @@ class EditableImage Object
   fn DrawCircle(center: Vector2, radius: int, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, antiAliasing: Enum.AntiAliasing = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawImage(position: Vector2, image: EditableImage, combineType: Enum.ImageCombineType = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawImageProjected(projectionSource: Object, projection: any, brushConfig: any) -> ()
-  fn DrawImageTransformed(position: Vector2, scale: Vector2, rotation: number, image: EditableImage, options: any) -> ()
+  fn DrawImageTransformed(position: Vector2, scale: Vector2, rotation: Degrees, image: EditableImage, options: any) -> ()
   fn DrawLine(p1: Vector2, p2: Vector2, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, antiAliasing: Enum.AntiAliasing = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawRectangle(position: Vector2, size: Vector2, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn ReadPixelsBuffer(position: Vector2, size: Vector2) -> any
@@ -2155,10 +2155,10 @@ class GetTextBoundsParams Instance creatable
 class GlobalDataStore Instance
   fn BatchGetAsync(keys: any, options: any = default) -> any yields
   fn GetAsync(key: string, options: DataStoreGetOptions = default) -> (any, DataStoreKeyInfo?) yields
-  fn IncrementAsync(key: string, delta: int = default, userIds: [int] = default, options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?) yields
+  fn IncrementAsync(key: string, delta: int = default, userIds: [UserId] = default, options: DataStoreIncrementOptions = default) -> (int, DataStoreKeyInfo?) yields
   fn RemoveAsync(key: string) -> (any, DataStoreKeyInfo?) yields
-  fn SetAsync(key: string, value: any, userIds: [int] = default, options: DataStoreSetOptions = default) -> string? yields
-  fn UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [int], [string: any])?) -> (any, DataStoreKeyInfo?) yields
+  fn SetAsync(key: string, value: any, userIds: [UserId] = default, options: DataStoreSetOptions = default) -> string? yields
+  fn UpdateAsync(key: string, transformFunction: fn(any, DataStoreKeyInfo?) -> (any, [UserId], [string: any])?) -> (any, DataStoreKeyInfo?) yields
 class GlobalSettings GenericSettings
   fn GetFFlag(name: string) -> bool
   fn GetFVariable(name: string) -> string
@@ -2185,17 +2185,17 @@ class GroupImportData BaseImportData
   prop ImportAsModelAsset: bool
   prop InsertInWorkspace: bool
 class GroupService Instance service
-  fn GetAlliesAsync(groupId: int) -> StandardPages? yields
-  fn GetEnemiesAsync(groupId: int) -> StandardPages? yields
-  fn GetGroupInfoAsync(groupId: int) -> any yields
+  fn GetAlliesAsync(groupId: GroupId) -> StandardPages? yields
+  fn GetEnemiesAsync(groupId: GroupId) -> StandardPages? yields
+  fn GetGroupInfoAsync(groupId: GroupId) -> any yields
   fn GetGroupsAsync(userId: User) -> any yields
-  fn GetRolesInGroupAsync(userId: User, groupId: int) -> any yields
-  fn PromptJoinAsync(groupId: int) -> Enum.GroupMembershipStatus yields
+  fn GetRolesInGroupAsync(userId: User, groupId: GroupId) -> any yields
+  fn PromptJoinAsync(groupId: GroupId) -> Enum.GroupMembershipStatus yields
 class GuiBase Instance
 class GuiBase2d GuiBase
   event SelectionChanged(amISelected: bool, previousSelection: GuiObject, newSelection: GuiObject)
   prop AbsolutePosition: Vector2 readonly
-  prop AbsoluteRotation: number readonly
+  prop AbsoluteRotation: Degrees readonly
   prop AbsoluteSize: Vector2 readonly
   prop AutoLocalize: bool
   prop RootLocalizationTable: LocalizationTable?
@@ -2260,7 +2260,7 @@ class GuiObject GuiBase2d
   prop NextSelectionRight: GuiObject?
   prop NextSelectionUp: GuiObject?
   prop Position: UDim2
-  prop Rotation: number
+  prop Rotation: Degrees
   prop Selectable: bool
   prop SelectionImageObject: GuiObject?
   prop SelectionOrder: int
@@ -2357,16 +2357,16 @@ class HingeConstraint Constraint creatable
   prop AngularResponsiveness: number
   prop AngularSpeed: number
   prop AngularVelocity: number
-  prop CurrentAngle: number readonly
+  prop CurrentAngle: Degrees readonly
   prop LimitsEnabled: bool
-  prop LowerAngle: number
+  prop LowerAngle: Degrees
   prop MotorMaxAcceleration: number
   prop MotorMaxTorque: number
   prop Radius: number
   prop Restitution: number
   prop ServoMaxTorque: number
-  prop TargetAngle: number
-  prop UpperAngle: number
+  prop TargetAngle: Degrees
+  prop UpperAngle: Degrees
 class Hint Message creatable deprecated
 class Hole Feature creatable deprecated
 class Hopper Instance service deprecated
@@ -2450,7 +2450,7 @@ class Humanoid Instance creatable
   prop JumpHeight: number
   prop JumpPower: number
   prop MaxHealth: number
-  prop MaxSlopeAngle: number
+  prop MaxSlopeAngle: Degrees
   prop MoveDirection: Vector3 readonly
   prop NameDisplayDistance: number
   prop NameOcclusion: Enum.NameOcclusion
@@ -2470,7 +2470,7 @@ class HumanoidController Controller creatable
 class HumanoidDescription Instance creatable
   event EmotesChanged(newEmotes: any)
   event EquippedEmotesChanged(newEquippedEmotes: any)
-  fn AddEmote(name: string, assetId: int) -> ()
+  fn AddEmote(name: string, assetId: AssetId) -> ()
   fn GetAccessories(includeRigidAccessories: bool) -> any
   fn GetEmotes() -> any
   fn GetEquippedEmotes() -> any
@@ -2769,8 +2769,8 @@ class InsertService Instance service
   fn CreateMeshPartAsync(meshId: any, collisionFidelity: Enum.CollisionFidelity, renderFidelity: Enum.RenderFidelity) -> MeshPart? yields
   fn GetFreeDecalsAsync(searchText: string, pageNum: int) -> any yields
   fn GetFreeModelsAsync(searchText: string, pageNum: int) -> any yields
-  fn GetLatestAssetVersionAsync(assetId: int) -> int yields
-  fn LoadAsset(assetId: int) -> Instance? yields
+  fn GetLatestAssetVersionAsync(assetId: AssetId) -> int yields
+  fn LoadAsset(assetId: AssetId) -> Instance? yields
   fn LoadAssetVersion(assetVersionId: int) -> Instance? yields
 class Instance Object
   event AncestryChanged(child: Instance, parent: Instance)
@@ -2916,7 +2916,7 @@ class Lighting Instance service
   prop FogColor: Color3
   prop FogEnd: number
   prop FogStart: number
-  prop GeographicLatitude: number
+  prop GeographicLatitude: Degrees
   prop GlobalShadows: bool
   prop LightAttenuationMode: Enum.LightAttenuationMode
   prop LightingStyle: Enum.LightingStyle
@@ -3028,13 +3028,13 @@ class MLModelDeliveryService Instance service
 class MLService Instance service
   fn CreateSessionAsync(assetId: string) -> MLSession? yields
   fn IsPostProcessReady() -> bool
-  fn LoadPostProcessModelAsync(assetId: int) -> () yields
+  fn LoadPostProcessModelAsync(assetId: AssetId) -> () yields
   fn SetPostProcessEnabled(enabled: bool) -> ()
 class MLSession Object
   fn ForwardAsync(data: any) -> any yields
 class MakeupDescription Instance creatable
   fn GetAppliedInstance() -> Instance?
-  prop AssetId: int
+  prop AssetId: AssetId
   prop Instance: Instance?
   prop MakeupType: Enum.MakeupType
   prop Order: int
@@ -3051,39 +3051,39 @@ class MarketplaceService Instance service
   callback ProcessReceipt(receiptInfo: any) -> Enum.ProductPurchaseDecision
   event PromptBulkPurchaseFinished(player: Instance, status: Enum.MarketplaceBulkPurchasePromptStatus, results: any)
   event PromptBundlePurchaseFinished(player: Instance, bundleId: int, wasPurchased: bool)
-  event PromptGamePassPurchaseFinished(player: Instance, gamePassId: int, wasPurchased: bool)
+  event PromptGamePassPurchaseFinished(player: Instance, gamePassId: GamePassId, wasPurchased: bool)
   event PromptPremiumPurchaseFinished()
-  event PromptProductPurchaseFinished(userId: int, productId: int, isPurchased: bool)
-  event PromptPurchaseFinished(player: Instance, assetId: int, isPurchased: bool)
+  event PromptProductPurchaseFinished(userId: UserId, productId: ProductId, isPurchased: bool)
+  event PromptPurchaseFinished(player: Instance, assetId: AssetId, isPurchased: bool)
   event PromptRobloxSubscriptionPurchaseFinished(user: Player, didTryPurchasing: bool)
   event PromptSubscriptionPurchaseFinished(user: Player, subscriptionId: string, didTryPurchasing: bool)
   fn BindReceiptHandler(transactionType: Enum.ReceiptType, handler: any, filter: any) -> RBXScriptConnection
   fn CanUsersTransferRobuxAsync(sender: Player, receiverUser: User) -> Enum.RobuxTransferEligibility yields
   fn GetDeveloperProductsAsync() -> Instance? yields
-  fn GetPassOwnershipAsync(user: Player, gamePassId: int) -> any yields
+  fn GetPassOwnershipAsync(user: Player, gamePassId: GamePassId) -> any yields
   fn GetProductInfoAsync(assetId: int, infoType: Enum.InfoType = default) -> any yields
   fn GetRobloxSubscriptionDetailsAsync(user: Player) -> any yields
   fn GetSubscriptionProductInfoAsync(subscriptionId: string) -> any yields
   fn GetUserSubscriptionDetailsAsync(user: Player, subscriptionId: string) -> any yields
   fn GetUserSubscriptionPaymentHistoryAsync(user: Player, subscriptionId: string) -> any yields
   fn GetUserSubscriptionStatusAsync(user: Player, subscriptionId: string) -> any yields
-  fn GetUsersPriceLevelsAsync(userIds: [number]) -> any yields
+  fn GetUsersPriceLevelsAsync(userIds: [UserId]) -> any yields
   fn OpenShop(player: Player) -> ()
-  fn PlayerOwnsAssetAsync(player: Instance, assetId: int) -> bool yields
+  fn PlayerOwnsAssetAsync(player: Instance, assetId: AssetId) -> bool yields
   fn PlayerOwnsBundleAsync(player: Player, bundleId: int) -> bool yields
   fn PromptBulkPurchase(player: Player, lineItems: any, options: any) -> ()
   fn PromptBundlePurchase(player: Instance, bundleId: int) -> ()
   fn PromptCancelSubscription(user: Player, subscriptionId: string) -> ()
-  fn PromptGamePassPurchase(player: Instance, gamePassId: int) -> ()
-  fn PromptProductPurchase(player: Instance, productId: int, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
-  fn PromptPurchase(player: Instance, assetId: int, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
+  fn PromptGamePassPurchase(player: Instance, gamePassId: GamePassId) -> ()
+  fn PromptProductPurchase(player: Instance, productId: ProductId, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
+  fn PromptPurchase(player: Instance, assetId: AssetId, equipIfPurchased: bool = default, currencyType: Enum.CurrencyType = default) -> ()
   fn PromptRobloxSubscriptionPurchase(user: Player) -> ()
-  fn PromptRobuxTransferAsync(sender: Player, receiverUserId: int, amount: int) -> string yields
+  fn PromptRobuxTransferAsync(sender: Player, receiverUserId: UserId, amount: int) -> string yields
   fn PromptSubscriptionPurchase(user: Player, subscriptionId: string) -> ()
   fn PromptVIPServerPurchase(player: Player) -> ()
   fn RankProductsAsync(productIdentifiers: any) -> any yields
   fn RecommendTopProductsAsync(infoTypes: [Enum.InfoType]) -> any yields
-  fn UserOwnsGamePassAsync(userId: User, gamePassId: int) -> bool yields
+  fn UserOwnsGamePassAsync(userId: User, gamePassId: GamePassId) -> bool yields
 class MatchmakingService Instance service
   fn GetServerAttribute(name: string) -> any
   fn InitializeServerAttributesForStudio(serverAttributes: any) -> any
@@ -3091,16 +3091,16 @@ class MatchmakingService Instance service
 class MaterialGenerationService Instance service
 class MaterialImportData BaseImportData
   prop DiffuseFilePath: string
-  prop DiffuseVersionedAssetId: int
+  prop DiffuseVersionedAssetId: AssetId
   prop EmissiveFilePath: string
-  prop EmissiveVersionedAssetId: int
+  prop EmissiveVersionedAssetId: AssetId
   prop IsPbr: bool readonly
   prop MetalnessFilePath: string
-  prop MetalnessVersionedAssetId: int
+  prop MetalnessVersionedAssetId: AssetId
   prop NormalFilePath: string
-  prop NormalVersionedAssetId: int
+  prop NormalVersionedAssetId: AssetId
   prop RoughnessFilePath: string
-  prop RoughnessVersionedAssetId: int
+  prop RoughnessVersionedAssetId: AssetId
 class MaterialService Instance service
   fn GetBaseMaterialOverride(material: Enum.Material) -> string
   fn GetMaterialVariant(material: Enum.Material, name: string) -> MaterialVariant?
@@ -3175,7 +3175,7 @@ class MeshImportData BaseImportData
   prop OuterCageFarExtendedFromMeshPreview: bool
   prop PolygonCount: number readonly
   prop UseImportedPivot: bool
-  prop VersionedAssetId: int
+  prop VersionedAssetId: AssetId
 class MeshPart TriangleMeshPart creatable
   fn ApplyMesh(meshPart: Instance) -> ()
   fn GetSurfaceSlotsAsync() -> any yields
@@ -3228,9 +3228,9 @@ class ModuleScript LuaSourceContainer creatable
   prop Source: any
 class MomentsService Instance service
 class Motor JointInstance creatable
-  fn SetDesiredAngle(value: number) -> ()
-  prop CurrentAngle: number
-  prop DesiredAngle: number
+  fn SetDesiredAngle(value: Radians) -> ()
+  prop CurrentAngle: Radians
+  prop DesiredAngle: Radians
   prop MaxVelocity: number
 class Motor6D Motor creatable
   prop Transform: CFrame
@@ -3392,7 +3392,7 @@ class PartAdornment GuiBase3d
 class PartOperation TriangleMeshPart creatable
   fn SubstituteGeometry(source: Instance) -> ()
   prop RenderFidelity: Enum.RenderFidelity
-  prop SmoothingAngle: number
+  prop SmoothingAngle: Degrees
   prop TriangleCount: int readonly
   prop UsePartColor: bool
 class PartOperationAsset Instance creatable
@@ -3483,7 +3483,7 @@ class ParticleEmitter2D Instance creatable
   prop DetailSquash: NumberSequence
   prop DetailWarpStrength: NumberSequence
   prop Drag: number
-  prop EmissionAngle: number
+  prop EmissionAngle: Degrees
   prop EmissionMode: Enum.ParticleEmitter2DEmissionMode
   prop EmissionOffset: Vector2
   prop EmissionSpread: Vector2
@@ -3503,7 +3503,7 @@ class ParticleEmitter2D Instance creatable
   prop Rotation: NumberRange
   prop Size: NumberSequence
   prop Speed: NumberRange
-  prop SpreadAngle: number
+  prop SpreadAngle: Degrees
   prop Squash: NumberSequence
   prop TextureContent: Content
   prop TimeScale: number
@@ -3668,7 +3668,7 @@ class Player Instance creatable
   event Chatted(message: string, recipient: Player)
   event EmotesLoaded()
   event Idled(time: number)
-  event OnTeleport(teleportState: Enum.TeleportState, placeId: int, spawnName: string)
+  event OnTeleport(teleportState: Enum.TeleportState, placeId: PlaceId, spawnName: string)
   fn AddReplicationFocus(part: BasePart) -> ()
   fn ClearCachedAvatarAppearance() -> ()
   fn ClearCharacterAppearance() -> ()
@@ -3683,7 +3683,7 @@ class Player Instance creatable
   fn GetNetworkPing() -> number
   fn HasAppearanceLoaded() -> bool
   fn IsFriendsWithAsync(userId: User) -> bool yields
-  fn IsInGroupAsync(groupId: int) -> bool yields
+  fn IsInGroupAsync(groupId: GroupId) -> bool yields
   fn IsVerified(level: Enum.VerifiedLevel = default) -> bool
   fn Kick(message: string = default) -> ()
   fn LoadCharacterAsync() -> () yields
@@ -3712,7 +3712,7 @@ class Player Instance creatable
   prop DevTouchMovementMode: Enum.DevTouchMovementMode
   prop DeviceTrustLevel: Enum.PlayerDeviceTrustLevel readonly
   prop DisplayName: string
-  prop FollowUserId: int readonly
+  prop FollowUserId: UserId readonly
   prop FrustumStreaming: Enum.FrustumStreamingMode
   prop GameplayPaused: bool readonly
   prop HasRobloxSubscription: bool readonly
@@ -3729,7 +3729,7 @@ class Player Instance creatable
   prop Team: Team?
   prop TeamColor: BrickColor
   prop User: User readonly
-  prop UserId: int
+  prop UserId: UserId
 class PlayerData Instance
 class PlayerDataService Instance service
 class PlayerEmulatorService Instance service
@@ -3775,7 +3775,7 @@ class Players Instance service
   fn GetPlayerFromCharacter(character: Model) -> Player?
   fn GetPlayers() -> [Player]
   fn GetProfileConfigurationFromUserIdAsync(userId: User) -> any yields
-  fn GetUserIdFromNameAsync(userName: string) -> int yields
+  fn GetUserIdFromNameAsync(userName: string) -> UserId yields
   fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> any yields
   fn SetChatStyle(style: Enum.ChatStyle = default) -> () plugin
   fn TeamChat(message: string) -> () plugin
@@ -3809,8 +3809,8 @@ class Plugin Instance
   fn IsActivatedWithExclusiveMouse() -> bool plugin
   fn Negate(objects: [Instance]) -> [Instance] plugin
   fn OpenWikiPage(url: string) -> () plugin
-  fn PromptForExistingAssetId(assetType: string) -> int yields plugin
-  fn PromptForExistingAssetIdAsync(assetType: string) -> int yields plugin
+  fn PromptForExistingAssetId(assetType: string) -> AssetId yields plugin
+  fn PromptForExistingAssetIdAsync(assetType: string) -> AssetId yields plugin
   fn PromptSaveSelectionAsync(suggestedFileName: string = default) -> bool yields plugin
   fn SaveSelectedToRoblox() -> () plugin
   fn SelectRibbonTool(tool: Enum.RibbonTool, position: UDim2) -> () plugin
@@ -3881,7 +3881,7 @@ class PluginService Instance service
   fn CreatePluginAsync(name: string) -> string yields
   fn DeleteLocalPluginAsync(pluginId: string, expectedRevision: string) -> () yields
   fn GetLocalPluginRevisionAsync(pluginId: string) -> string yields
-  fn InstallCloudPluginAsync(assetId: int) -> () yields
+  fn InstallCloudPluginAsync(assetId: AssetId) -> () yields
   fn ListBuiltInPluginsAsync() -> any yields
   fn ListCloudPluginsAsync() -> any yields
   fn ListLocalPluginsAsync() -> any yields
@@ -3898,7 +3898,7 @@ class PluginToolbarButton Instance
 class PointLight Light creatable
   prop Range: number
 class PointsService Instance service deprecated
-  event PointsAwarded(userId: int, pointsAwarded: int, userBalanceInGame: int, userTotalBalance: int)
+  event PointsAwarded(userId: UserId, pointsAwarded: int, userBalanceInGame: int, userTotalBalance: int)
 class PolicyService Instance service
   fn CanViewBrandProjectAsync(player: Player, brandProjectId: string) -> bool yields
   fn GetPolicyInfoForPlayerAsync(player: Instance) -> any yields
@@ -4143,8 +4143,8 @@ class RocketPropulsion BodyMover creatable deprecated
 class RodConstraint Constraint creatable
   prop CurrentDistance: number readonly
   prop Length: number
-  prop LimitAngle0: number
-  prop LimitAngle1: number
+  prop LimitAngle0: Degrees
+  prop LimitAngle1: Degrees
   prop LimitsEnabled: bool
   prop Thickness: number
 class RolloutValidation Instance
@@ -4176,7 +4176,7 @@ class RootImportData BaseImportData
   prop ScaleUnit: Enum.MeshScaleUnit
   prop UseSceneOriginAsPivot: bool
   prop UsesCages: bool
-  prop VersionedAssetId: int
+  prop VersionedAssetId: AssetId
   prop WorldForward: Enum.NormalId
   prop WorldUp: Enum.NormalId
 class RopeConstraint Constraint creatable
@@ -4466,7 +4466,7 @@ class Skin CharacterAppearance creatable deprecated
   prop SkinColor: BrickColor
 class Sky Instance creatable
   prop CelestialBodiesShown: bool
-  prop MoonAngularSize: number
+  prop MoonAngularSize: Degrees
   prop MoonTextureContent: Content
   prop MoonTextureId: any
   prop SkyboxBackContent: Content
@@ -4483,7 +4483,7 @@ class Sky Instance creatable
   prop SkyboxUp: any
   prop SkyboxUpContent: Content
   prop StarCount: int
-  prop SunAngularSize: number
+  prop SunAngularSize: Degrees
   prop SunTextureContent: Content
   prop SunTextureId: any
 class SlidingBallConstraint Constraint
@@ -4616,7 +4616,7 @@ class SphereHandleAdornment HandleAdornment creatable
   prop Radius: number
   prop Shading: Enum.AdornShading
 class SpotLight Light creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop Face: Enum.NormalId
   prop Range: number
 class SpringConstraint Constraint creatable
@@ -4664,7 +4664,7 @@ class StarterPlayer Instance service
   prop CharacterBreakJointsOnDeath: bool
   prop CharacterJumpHeight: number
   prop CharacterJumpPower: number
-  prop CharacterMaxSlopeAngle: number
+  prop CharacterMaxSlopeAngle: Degrees
   prop CharacterUseJumpPower: bool
   prop CharacterWalkSpeed: number
   prop ClassicDeath: bool
@@ -4901,7 +4901,7 @@ class StudioSdkService Instance service
 class StudioService Instance service
   event AccessRevoked(path: string) plugin
   fn GetClassIcon(className: string) -> any plugin
-  fn GetUserId() -> int plugin
+  fn GetUserId() -> UserId plugin
   fn GizmoRaycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> any plugin
   fn PromptAccessDirectoryAsync(reason: string, mountDir: string, options: any = default) -> any yields plugin
   fn PromptAccessFilesAsync(reason: string, mountDir: string, options: any = default) -> any yields plugin
@@ -4910,7 +4910,7 @@ class StudioService Instance service
   prop ActiveScript: Instance? readonly
   prop DraggerSolveConstraints: bool readonly
   prop GridSize: number readonly
-  prop RotateIncrement: number readonly
+  prop RotateIncrement: Degrees readonly
   prop ShowConstraintDetails: bool readonly
   prop StudioLocaleId: string readonly
   prop UseLocalSpace: bool
@@ -4997,7 +4997,7 @@ class SurfaceGuiBase LayerCollector
   prop Adornee: Instance?
   prop Face: Enum.NormalId
 class SurfaceLight Light creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop Face: Enum.NormalId
   prop Range: number
 class SurfaceSelection PartAdornment creatable
@@ -5043,16 +5043,16 @@ class TeleportOptions Instance creatable
   prop VipServerId: string
 class TeleportService Instance service
   event LocalPlayerArrivedFromTeleport(loadingGui: Instance, dataTable: any)
-  event TeleportInitFailed(player: Instance, teleportResult: Enum.TeleportResult, errorMessage: string, placeId: int, teleportOptions: Instance)
+  event TeleportInitFailed(player: Instance, teleportResult: Enum.TeleportResult, errorMessage: string, placeId: PlaceId, teleportOptions: Instance)
   fn GetArrivingTeleportGui() -> Instance?
   fn GetLocalPlayerTeleportData() -> any
   fn GetPlayerPlaceInstanceAsync(userId: User) -> any yields
   fn GetTeleportSetting(setting: string) -> any
-  fn PromptExperienceDetailsAsync(player: Player, universeId: int) -> Enum.PromptExperienceDetailsResult yields
+  fn PromptExperienceDetailsAsync(player: Player, universeId: UniverseId) -> Enum.PromptExperienceDetailsResult yields
   fn SetTeleportGui(gui: Instance) -> ()
   fn SetTeleportSetting(setting: string, value: any) -> ()
-  fn Teleport(placeId: int, player: Instance = default, teleportData: any, customLoadingScreen: Instance = default) -> ()
-  fn TeleportAsync(placeId: int, players: [Player], teleportOptions: Instance = default) -> Instance? yields
+  fn Teleport(placeId: PlaceId, player: Instance = default, teleportData: any, customLoadingScreen: Instance = default) -> ()
+  fn TeleportAsync(placeId: PlaceId, players: [Player], teleportOptions: Instance = default) -> Instance? yields
 class TemporaryCageMeshProvider Instance service
 class TemporaryScriptService Instance service
 class Terrain BasePart
@@ -5363,7 +5363,7 @@ class TextDocument Instance creatable
   prop TextContent: Content
 class TextFilterResult Instance
   fn GetNonChatStringForBroadcastAsync() -> string yields
-  fn GetNonChatStringForUserAsync(toUserId: int) -> string yields
+  fn GetNonChatStringForUserAsync(toUserId: UserId) -> string yields
 class TextFilterTranslatedResult Instance
   fn GetTranslationForLocale(locale: string) -> TextFilterResult?
   fn GetTranslations() -> any
@@ -5400,15 +5400,15 @@ class TextLabel GuiLabel creatable
   prop TextXAlignment: Enum.TextXAlignment
   prop TextYAlignment: Enum.TextYAlignment
 class TextService Instance service
-  fn FilterAndTranslateStringAsync(stringToFilter: string, fromUserId: int, targetLocales: any, textContext: Enum.TextFilterContext = default) -> TextFilterTranslatedResult? yields
-  fn FilterStringAsync(stringToFilter: string, fromUserId: int, textContext: Enum.TextFilterContext = default) -> TextFilterResult? yields
+  fn FilterAndTranslateStringAsync(stringToFilter: string, fromUserId: UserId, targetLocales: any, textContext: Enum.TextFilterContext = default) -> TextFilterTranslatedResult? yields
+  fn FilterStringAsync(stringToFilter: string, fromUserId: UserId, textContext: Enum.TextFilterContext = default) -> TextFilterResult? yields
   fn GetFamilyInfoAsync(assetId: any) -> any yields
   fn GetTextBoundsAsync(params: GetTextBoundsParams) -> Vector2 yields
   fn GetTextSize(string: string, fontSize: int, font: Enum.Font, frameSize: Vector2) -> Vector2
   fn GetTextSizeOffsetAsync(fontSize: int, font: Font) -> number yields
 class TextSource Instance
   prop CanSend: bool
-  prop UserId: int readonly
+  prop UserId: UserId readonly
 class Texture Decal creatable
   prop OffsetStudsU: number
   prop OffsetStudsV: number
@@ -5443,10 +5443,10 @@ class Torque Constraint creatable
   prop Torque: Vector3
 class TorsionSpringConstraint Constraint creatable
   prop Coils: number
-  prop CurrentAngle: number readonly
+  prop CurrentAngle: Degrees readonly
   prop Damping: number
   prop LimitsEnabled: bool
-  prop MaxAngle: number
+  prop MaxAngle: Degrees
   prop MaxTorque: number
   prop Radius: number
   prop Restitution: number
@@ -5547,7 +5547,7 @@ class UIDragDetector UIComponent creatable
   prop CursorIconContent: Content
   prop DragAxis: Vector2
   prop DragRelativity: Enum.UIDragDetectorDragRelativity
-  prop DragRotation: number
+  prop DragRotation: Degrees
   prop DragSpace: Enum.UIDragDetectorDragSpace
   prop DragStyle: Enum.UIDragDetectorDragStyle
   prop DragUDim2: UDim2
@@ -5572,7 +5572,7 @@ class UIGradient UIComponent creatable
   prop Color: ColorSequence
   prop Enabled: bool
   prop Offset: Vector2
-  prop Rotation: number
+  prop Rotation: Degrees
   prop Scale: number
   prop TileMode: Enum.GradientTileMode
   prop Transparency: NumberSequence
@@ -5660,7 +5660,7 @@ class UniqueIdLookupService Instance service
   fn GetOrCreateUniqueIdRemoteCommand(instance: Instance) -> string
 class UniversalConstraint Constraint creatable
   prop LimitsEnabled: bool
-  prop MaxAngle: number
+  prop MaxAngle: Degrees
   prop Radius: number
   prop Restitution: number
 class UnreliableRemoteEvent BaseRemoteEvent creatable
@@ -5713,7 +5713,7 @@ class UserInputService Instance service
   event TouchMoved(touch: InputObject, gameProcessedEvent: bool)
   event TouchPan(touchPositions: any, totalTranslation: Vector2, velocity: Vector2, state: Enum.UserInputState, gameProcessedEvent: bool)
   event TouchPinch(touchPositions: any, scale: number, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
-  event TouchRotate(touchPositions: any, rotation: number, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
+  event TouchRotate(touchPositions: any, rotation: Degrees, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
   event TouchStarted(touch: InputObject, gameProcessedEvent: bool)
   event TouchSwipe(swipeDirection: Enum.SwipeDirection, numberOfTouches: int, gameProcessedEvent: bool)
   event TouchTap(touchPositions: any, gameProcessedEvent: bool)
@@ -5761,7 +5761,7 @@ class UserInputService Instance service
   prop TouchEnabled: bool readonly
   prop VREnabled: bool readonly
 class UserService Instance service
-  fn GetUserFromGlobalUserIdAsync(userId: int) -> User yields
+  fn GetUserFromGlobalUserIdAsync(userId: UserId) -> User yields
   fn GetUserInfosByUserIdsAsync(userIds: any) -> any yields
 class UserSettings GenericSettings
   fn IsUserFeatureEnabled(name: string) -> bool
@@ -5826,7 +5826,7 @@ class VehicleSeat BasePart creatable
   prop Torque: number
   prop TurnSpeed: number
 class VelocityMotor JointInstance creatable
-  prop CurrentAngle: number
+  prop CurrentAngle: Radians
   prop DesiredAngle: number
   prop Hole: Hole?
   prop MaxVelocity: number
@@ -5944,7 +5944,7 @@ class VisualizationMode Instance creatable
 class VisualizationModeCategory Instance creatable
 class VisualizationModeService Instance service
 class VoiceChatInternal Instance service
-  fn IsVoiceEnabledForUserIdAsync(userId: int) -> bool yields
+  fn IsVoiceEnabledForUserIdAsync(userId: UserId) -> bool yields
 class VoiceChatService Instance service
   fn GetChatGroupsAsync(players: [Instance]) -> any yields
   fn IsVoiceEnabledForUserIdAsync(userId: User) -> bool yields
@@ -10510,12 +10510,12 @@ datatype CFrame
   new lookAt(at: Vector3, lookAt: Vector3, up: Vector3 = default) -> CFrame
   new lookAlong(at: Vector3, direction: Vector3, up: Vector3 = default) -> CFrame
   new fromRotationBetweenVectors(from: Vector3, to: Vector3) -> CFrame
-  new fromEulerAngles(rx: number, ry: number, rz: number, order: Enum.RotationOrder = default) -> CFrame
-  new fromEulerAnglesXYZ(rx: number, ry: number, rz: number) -> CFrame
-  new fromEulerAnglesYXZ(rx: number, ry: number, rz: number) -> CFrame
-  new Angles(rx: number, ry: number, rz: number) -> CFrame
-  new fromOrientation(rx: number, ry: number, rz: number) -> CFrame
-  new fromAxisAngle(v: Vector3, r: number) -> CFrame
+  new fromEulerAngles(rx: Radians, ry: Radians, rz: Radians, order: Enum.RotationOrder = default) -> CFrame
+  new fromEulerAnglesXYZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromEulerAnglesYXZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new Angles(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromOrientation(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromAxisAngle(v: Vector3, r: Radians) -> CFrame
   new fromMatrix(pos: Vector3, vX: Vector3, vY: Vector3, vZ: Vector3 = default) -> CFrame
   const identity: CFrame
   field Position: Vector3
@@ -10539,14 +10539,14 @@ datatype CFrame
   method VectorToWorldSpace(...: Vector3) -> any
   method VectorToObjectSpace(...: Vector3) -> any
   method GetComponents() -> any
-  method ToEulerAngles(order: Enum.RotationOrder = default) -> (number, number, number)
-  method ToEulerAnglesXYZ() -> (number, number, number)
-  method ToEulerAnglesYXZ() -> (number, number, number)
-  method ToOrientation() -> (number, number, number)
-  method ToAxisAngle() -> (Vector3, number)
+  method ToEulerAngles(order: Enum.RotationOrder = default) -> (Radians, Radians, Radians)
+  method ToEulerAnglesXYZ() -> (Radians, Radians, Radians)
+  method ToEulerAnglesYXZ() -> (Radians, Radians, Radians)
+  method ToOrientation() -> (Radians, Radians, Radians)
+  method ToAxisAngle() -> (Vector3, Radians)
   method components() -> any
   method FuzzyEq(other: CFrame, epsilon: number = default) -> bool
-  method AngleBetween(other: CFrame) -> number
+  method AngleBetween(other: CFrame) -> Radians
   op CFrame * CFrame -> CFrame
   op CFrame * Vector3 -> Vector3
   op CFrame + Vector3 -> CFrame
@@ -10599,7 +10599,7 @@ datatype ColorSequenceKeypoint
   field Value: Color3
 datatype Content
   new fromUri(uri: string) -> Content
-  new fromAssetId(assetId: number) -> Content
+  new fromAssetId(assetId: AssetId) -> Content
   new fromObject(object: Object) -> Content
   const none: Content
   field SourceType: Enum.ContentSourceType
@@ -10822,9 +10822,9 @@ datatype UDim2
   op UDim2 + UDim2 -> UDim2
   op UDim2 - UDim2 -> UDim2
 datatype User
-  new fromId(domainUserId: int) -> User
+  new fromId(domainUserId: UserId) -> User
   new fromString(userString: string) -> User
-  field Id: int
+  field Id: UserId
   field DomainType: Enum.DomainType
   field DomainId: int
   method ToString() -> string
@@ -10850,7 +10850,7 @@ datatype Vector2
   method Ceil() -> Vector2
   method Floor() -> Vector2
   method Sign() -> Vector2
-  method Angle(other: Vector2, isSigned: bool = default) -> number
+  method Angle(other: Vector2, isSigned: bool = default) -> Radians
   method Dot(v: Vector2) -> number
   method Lerp(v: Vector2, alpha: number) -> Vector2
   method Max(others...: any) -> Vector2
@@ -10891,7 +10891,7 @@ datatype Vector3
   method Floor() -> Vector3
   method Sign() -> Vector3
   method Cross(other: Vector3) -> Vector3
-  method Angle(other: Vector3, axis: Vector3 = default) -> number
+  method Angle(other: Vector3, axis: Vector3 = default) -> Radians
   method Dot(other: Vector3) -> number
   method FuzzyEq(other: Vector3, epsilon: number = default) -> bool
   method Lerp(goal: Vector3, alpha: number) -> Vector3
@@ -10995,15 +10995,15 @@ library math
   const sqrt2: number
   const tau: number
   static abs(x: number) -> number
-  static acos(x: number) -> number
-  static asin(x: number) -> number
-  static atan(x: number) -> number
-  static atan2(y: number, x: number) -> number
+  static acos(x: number) -> Radians
+  static asin(x: number) -> Radians
+  static atan(x: number) -> Radians
+  static atan2(y: number, x: number) -> Radians
   static ceil(x: number) -> int
   static clamp(x: number, min: number, max: number) -> number
-  static cos(x: number) -> number
+  static cos(x: Radians) -> number
   static cosh(x: number) -> number
-  static deg(x: number) -> number
+  static deg(x: Radians) -> Degrees
   static exp(x: number) -> number
   static floor(x: number) -> int
   static fmod(x: number, y: number) -> number
@@ -11021,17 +11021,17 @@ library math
   static modf(x: number) -> (number, number)
   static noise(x: number, y: number = default, z: number = default) -> number
   static pow(x: number, y: number) -> number
-  static rad(x: number) -> number
+  static rad(x: Degrees) -> Radians
   static random() -> number
   static random(m: int) -> int
   static random(m: int, n: int) -> int
   static randomseed(x: number) -> ()
   static round(x: number) -> number
   static sign(x: number) -> int
-  static sin(x: number) -> number
+  static sin(x: Radians) -> number
   static sinh(x: number) -> number
   static sqrt(x: number) -> number
-  static tan(x: number) -> number
+  static tan(x: Radians) -> number
   static tanh(x: number) -> number
 library os
   static clock() -> number
@@ -11099,7 +11099,7 @@ library vector
   static normalize(vec: any) -> any
   static cross(vec1: any, vec2: any) -> any
   static dot(vec1: any, vec2: any) -> number
-  static angle(vec1: any, vec2: any, axis: any) -> number
+  static angle(vec1: any, vec2: any, axis: any) -> Radians
   static floor(vec: any) -> any
   static ceil(vec: any) -> any
   static abs(vec: any) -> any

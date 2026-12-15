@@ -1,4 +1,4 @@
-use rules.{Degrees, Studs, UP, SWING, FARE, LOT, LITTER_PAYS, LITTER_AT_ONCE, LITTER_EVERY, TOWER, BELL, needle, height, tickets_won, exchange, best_prize, next_prize, coins_text, tickets_text}
+use rules.{Studs, UP, SWING, FARE, LOT, LITTER_PAYS, LITTER_AT_ONCE, LITTER_EVERY, TOWER, BELL, needle, height, tickets_won, exchange, best_prize, next_prize, coins_text, tickets_text}
 use look.{GRASS, PATH, RED, CREAM, WOOD, BRASS}
 use purse.{Purse, board, since_opened}
 use rivet.note.{tell}

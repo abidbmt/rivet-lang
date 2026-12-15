@@ -5675,6 +5675,19 @@ impl<'g, 'a> Writer<'g, 'a> {
                     _ => ">=",
                 };
                 let (at, bt) = (self.ty(a), self.ty(b));
+                // An id beside a plain number: `game.PlaceId == HUB`.
+                let (ka, kb) = (self.api_kind(a), self.api_kind(b));
+                if ka != kb {
+                    let side = |w: &mut Self, x: &Expr, kind: &Option<String>| match kind {
+                        Some(k) if w.api_kind(x).is_none() && w.needs_as(x, k) => {
+                            format!("{} as {k}", w.expr(x, L_CAST).at(L_CAST))
+                        }
+                        _ => w.expr_needed(x, L_CMP + 1),
+                    };
+                    let l = side(self, a, &kb);
+                    let r = side(self, b, &ka);
+                    return R::new(format!("{l} {sym} {r}"), L_CMP);
+                }
                 let order = !matches!(op, BinOp::Eq | BinOp::Ne);
                 let l = if order {
                     self.expr_needed(a, L_CMP + 1)
@@ -6200,15 +6213,19 @@ impl<'g, 'a> Writer<'g, 'a> {
                 };
                 let mut vs: Vec<String> = Vec::new();
                 for (i, a) in args.iter().enumerate() {
-                    let v = self.api_arg(a);
+                    let kind = match params.get(i) {
+                        Some(roblox::ApiType::Named(n)) => Some(n.as_str()),
+                        _ => None,
+                    };
                     // A user's id where Roblox now takes a `User`.
-                    let user =
-                        matches!(params.get(i), Some(roblox::ApiType::Named(n)) if n == "User");
-                    vs.push(if user && self.ty(a).is_num() {
-                        format!("User.fromId({v})")
+                    if kind == Some("User") && self.ty(a).is_num() {
+                        let v = self.kind_arg(a, "UserId");
+                        vs.push(format!("User.fromId({v})"));
+                    } else if let Some(kind) = kind {
+                        vs.push(self.kind_arg(a, kind));
                     } else {
-                        v
-                    });
+                        vs.push(self.api_arg(a));
+                    }
                 }
                 R::new(
                     format!("{aw}{o}.{m}({})", vs.join(", ")),
@@ -6232,6 +6249,69 @@ impl<'g, 'a> Writer<'g, 'a> {
             return self.closure(f);
         }
         self.value_expr(a)
+    }
+
+    /// A number going where Roblox takes an id of its own kind, `PlaceId`:
+    /// said to be one with `as`, unless it is written out or already is.
+    fn kind_arg(&mut self, a: &Expr, kind: &str) -> String {
+        if !self.needs_as(a, kind) {
+            return self.api_arg(a);
+        }
+        let r = self.expr(a, L_CAST);
+        format!("{} as {kind}", r.at(L_CAST))
+    }
+
+    /// Whether a number needs `as` to go where an id of `kind` is wanted.
+    fn needs_as(&self, a: &Expr, kind: &str) -> bool {
+        strict_kind(kind)
+            && self.ty(a).is_num()
+            && !written_number(a)
+            && self.api_kind(a).as_deref() != Some(kind)
+    }
+
+    /// The id kind a value read from Roblox is, `UserId` for
+    /// `player.UserId`, as Roblox's API types it.
+    fn api_kind(&self, e: &Expr) -> Option<String> {
+        let kind = |t: &roblox::ApiType| match t {
+            roblox::ApiType::Named(n) if strict_kind(n) => Some(n.clone()),
+            _ => None,
+        };
+        match &e.kind {
+            ExprKind::Paren(x) => self.api_kind(x),
+            ExprKind::Field(obj, name) => match self.ty(obj).strip() {
+                Ty::Class(k) => match roblox::api().member(k, name) {
+                    Some((_, Member::Prop { ty, .. })) => kind(ty),
+                    _ => None,
+                },
+                _ => None,
+            },
+            ExprKind::Method(obj, m, args) => match self.ty(obj).strip() {
+                Ty::Class(k) => {
+                    let forms = roblox::api().method_forms(k, m);
+                    let sig = forms.iter().find(|f| f.params.len() >= args.len())?;
+                    kind(&sig.ret)
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+/// Whether a name is a kind built into Rivet that a plain number doesn't
+/// fit: an id.
+fn strict_kind(name: &str) -> bool {
+    crate::types::BUILT_IN_KINDS
+        .iter()
+        .any(|k| k.0 == name && !k.2)
+}
+
+/// A number written out, `5` or `-5`, which fits any kind of number.
+fn written_number(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Number(..) => true,
+        ExprKind::Unary(_, x) | ExprKind::Paren(x) => written_number(x),
+        _ => false,
     }
 }
 
