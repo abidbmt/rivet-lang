@@ -1223,6 +1223,8 @@ pub fn api_ty(t: &ApiType) -> Ty {
         ApiType::Unit => Ty::Nil,
         ApiType::Any => Ty::Dyn,
         ApiType::Buffer => Ty::Data("buffer".into()),
+        // Rich text is a string in Luau.
+        ApiType::Named(n) if n == "Rich" => Ty::Str,
         ApiType::Named(n) => match api.class(n) {
             Some(k) => Ty::Class(k),
             None => Ty::Data(n.clone()),

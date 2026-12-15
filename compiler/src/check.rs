@@ -2015,6 +2015,11 @@ impl<'a> Checker<'a> {
                     "a CFrame's place is its `Position`: `{text}.Position`"
                 ))
             }
+            // A chat message's `Text` is rich text: a player's `<` is `&lt;`
+            // in it.
+            (Ty::Rich, Ty::String) => Some(
+                "a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`".to_string(),
+            ),
             (Ty::OwnEnum(e, _), Ty::String) if self.p.texts.contains(e) => Some(format!(
                 "a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `{text}.text(language)`"
             )),

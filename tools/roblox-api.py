@@ -312,6 +312,34 @@ OVERRIDES = {
     ("WorldRoot", "Shapecast"): [
         "Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> RaycastResult?",
     ],
+    # Text the chat shows as rich text is a `Rich`. A system message: the
+    # chat window reads its tags, and Roblox doesn't escape it, unlike
+    # SendAsync's (DevForum "TextChannel:DisplaySystemMessage() does not
+    # escape RichText characters", 2024-03-13, a Roblox engineer replying;
+    # escaping it on 2025-01-29 was "a change" Roblox reverted the same day,
+    # "Rich text is currently non-functional in TextChatService"). A bubble:
+    # it shows a message's `Text`, which is rich text (RICH_PROPS), and the
+    # docs give it one (chat/chat-window.md, "NPC/object").
+    ("TextChannel", "DisplaySystemMessage"): [
+        "DisplaySystemMessage(systemMessage: Rich, metadata: string = default) -> TextChatMessage?",
+    ],
+    ("TextChatService", "DisplayBubble"): [
+        "DisplayBubble(partOrCharacter: Instance, message: Rich) -> ()",
+    ],
+}
+
+# Properties whose text Roblox shows as rich text, typed `Rich`, from the
+# docs: `TextChatMessage.PrefixText` "supports Rich Text"; the chat window
+# gives a message's `Text` a font tag (TextChatService.yaml, RBXSystem), and
+# a player's `<` comes in it as `&lt;` (DevForum "TextChatService.
+# MessageReceived and TextChatService.SendingMessage replacing '<' and '>'",
+# 2024); TextChatMessageProperties are "useful for customizing the
+# appearance of a message with rich text tags".
+RICH_PROPS = {
+    ("TextChatMessage", "Text"),
+    ("TextChatMessage", "PrefixText"),
+    ("TextChatMessageProperties", "Text"),
+    ("TextChatMessageProperties", "PrefixText"),
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything
@@ -497,6 +525,8 @@ def main():
                         t = dt
                 if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
                     t += "?"
+                if (c["Name"], name) in RICH_PROPS:
+                    t = "Rich"
                 sec = m.get("Security") or {}
                 fixed = "ReadOnly" in (m.get("Tags") or [])
                 readonly = fixed or sec.get("Write") not in ("None", "PluginSecurity")

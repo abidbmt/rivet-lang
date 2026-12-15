@@ -56,3 +56,15 @@ rich-errors.rivet:57:44: error[rich]: a `Rich` shows its tags only with `RichTex
   57 | let off = TextLabel(RichText: false, Text: unclosed())
      |                                            ^^^^^^^^^^
     help: leave `RichText` out: a label given a `Rich` turns it on
+rich-errors.rivet:60:25: error[wrong-type]: expected string, and this is Rich
+  60 |     let words: string = message.Text
+     |                         ^^^^^^^^^^^^
+    help: a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`
+rich-errors.rivet:61:29: error[wrong-type]: expected string, and this is Rich
+  61 |     await channel.SendAsync(message.Text)
+     |                             ^^^^^^^^^^^^
+    help: a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`
+rich-errors.rivet:62:34: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
+  62 |     channel.DisplaySystemMessage("<b>{words}")
+     |                                  ^^^^^^^^^^^^
+    help: close it where it ends: `</b>`
