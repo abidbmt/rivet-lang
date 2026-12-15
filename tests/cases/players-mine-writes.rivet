@@ -1,0 +1,10 @@
+player struct Cutter {
+    swings: int = 0
+    names: [string] = []
+}
+
+client {
+    Cutter.mine.swings = 5
+    let mine = Cutter.mine
+    mine.names.push("Ana")
+}

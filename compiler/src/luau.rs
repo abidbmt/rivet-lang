@@ -1643,21 +1643,33 @@ fn write_with(
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
         .collect();
+    // The structs each client reads as `.mine`, which the server sends.
+    let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
+    let players_mine = mine.iter().any(|&s| program.structs[s as usize].per_player);
+    let codec = side == Side::Server && !testing && (!saved.is_empty() || players_mine);
     // A game that saves no set leaves a set's Luau out.
     let sets = saves_set(program, &kept);
-    if side == Side::Server && !saved.is_empty() && !testing {
+    if codec {
         w.lines(&crate::runtime::codec(sets));
-        let mine: Vec<StructId> = program.mine_shows.iter().map(|(s, _)| *s).collect();
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
-        // A game that never trades leaves the trade's Luau out.
-        let trades = program
-            .exprs
-            .iter()
-            .any(|e| matches!(e.kind, TExprKind::SavedTrade(..)));
+        if players_mine {
+            w.lines(crate::runtime::MIRROR_KIND);
+        }
+    }
+    // A game that never trades leaves the trade's Luau out.
+    let trades = program
+        .exprs
+        .iter()
+        .any(|e| matches!(e.kind, TExprKind::SavedTrade(..)));
+    if side == Side::Server && !saved.is_empty() && !testing {
         w.lines(&crate::runtime::saved(trades, w.play));
+    }
+    if codec {
         w.shapes(&kept);
+    }
+    if side == Side::Server && !saved.is_empty() && !testing {
         for &s in &saved {
             w.saved(s, mine.contains(&s), trades);
         }
@@ -1668,7 +1680,7 @@ fn write_with(
     if side == Side::Server && !per_player.is_empty() && !testing {
         w.lines(crate::runtime::PER_PLAYER);
         for &s in &per_player {
-            w.per_player(s);
+            w.per_player(s, mine.contains(&s));
         }
         if w.play {
             // A test player's join and leave wait for these to be made and gone.
@@ -2266,8 +2278,9 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
     found
 }
 
-/// Whether a data store keeps a set: a field of a kept struct holds one,
-/// inside an optional, a list or a map.
+/// Whether a data store keeps a set, or `.mine` sends one: a field of a kept
+/// struct, or a player struct's field a client reads, holds one, inside an
+/// optional, a list or a map.
 fn saves_set(p: &Program, kept: &[bool]) -> bool {
     fn has(p: &Program, ty: crate::types::TypeId) -> bool {
         match p.types.get(ty) {
@@ -2277,7 +2290,14 @@ fn saves_set(p: &Program, kept: &[bool]) -> bool {
             _ => false,
         }
     }
-    p.structs
+    let mine = p.mine_fields.iter().any(|(s, names)| {
+        p.structs[*s as usize]
+            .fields
+            .iter()
+            .any(|(name, ty, _)| names.contains(name) && has(p, *ty))
+    });
+    mine || p
+        .structs
         .iter()
         .zip(kept)
         .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
@@ -4100,12 +4120,19 @@ impl Writer<'_> {
                 sets.join(", ")
             ));
         }
+        if mirror != "false" {
+            self.line(&format!(
+                "{name}.remote = rivet_mirror_remote(\"{}\")",
+                def.name
+            ));
+        }
         self.at = outer;
     }
 
     /// A player struct's registration: a fresh one, and the Luau keys a
-    /// reset sets again.
-    fn per_player(&mut self, s: StructId) {
+    /// reset sets again; and when a client reads it as `.mine`, the shape of
+    /// each field it reads, which the server sends it.
+    fn per_player(&mut self, s: StructId, mirror: bool) {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
@@ -4124,6 +4151,22 @@ impl Writer<'_> {
             .map(|k| format!("\"{k}\""))
             .collect();
         self.line(&format!("end, {{ {} }})", keys.join(", ")));
+        if mirror {
+            let title = def.name.clone();
+            let sent = self.p.mirror_fields(s);
+            let entries = self.fields_shape_of(s, false, Some(&sent));
+            if entries.is_empty() {
+                self.line(&format!("rivet_mirror_kind({name}, \"{title}\", {{}})"));
+            } else {
+                self.line(&format!("rivet_mirror_kind({name}, \"{title}\", {{"));
+                self.indent += 1;
+                for e in entries {
+                    self.line(&e);
+                }
+                self.indent -= 1;
+                self.line("})");
+            }
+        }
         self.at = outer;
     }
 
@@ -4133,6 +4176,7 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let name = self.saved_names[s as usize].clone();
         let fresh = def.fresh.unwrap();
+        let per_player = def.per_player;
         // The lines are the struct's, so a line map names it.
         let outer = self.at;
         self.at = self.rivet_line(fresh);
@@ -4141,10 +4185,33 @@ impl Writer<'_> {
             def.name
         ));
         self.indent += 1;
-        let v = self.value(fresh);
-        self.line(&format!("return {}", v.text));
+        // A player struct's copy holds only the fields the client reads,
+        // each from its default, which may be the server's alone otherwise.
+        let sent = if per_player {
+            Some(self.p.mirror_fields(s))
+        } else {
+            None
+        };
+        if let Some(sent) = &sent {
+            let fields = self.p.structs[s as usize].fields.clone();
+            let mut parts = Vec::new();
+            for (field, _, default) in &fields {
+                if !sent.contains(field) {
+                    continue;
+                }
+                let v = match default {
+                    Some(d) => self.value(*d).text,
+                    None => "nil".to_string(),
+                };
+                parts.push(format!("{field} = {v}"));
+            }
+            self.line(&format!("return {{{}}}", parts.join(", ")));
+        } else {
+            let v = self.value(fresh);
+            self.line(&format!("return {}", v.text));
+        }
         self.indent -= 1;
-        let entries = self.fields_shape(s, false);
+        let entries = self.fields_shape_of(s, false, sent.as_deref());
         self.line("end, {");
         self.indent += 1;
         for e in entries {
@@ -4388,10 +4455,23 @@ impl Writer<'_> {
     /// default (for a struct inside a save), and its old name. The default
     /// functions are written first, as lines of their own.
     fn fields_shape(&mut self, s: StructId, defaults: bool) -> Vec<String> {
+        self.fields_shape_of(s, defaults, None)
+    }
+
+    /// `fields_shape` of the fields named in `only`, or of every field.
+    fn fields_shape_of(
+        &mut self,
+        s: StructId,
+        defaults: bool,
+        only: Option<&[String]>,
+    ) -> Vec<String> {
         let fields = self.p.structs[s as usize].fields.clone();
         let was = self.p.structs[s as usize].was.clone();
         let mut out = Vec::new();
         for (i, (name, ty, default)) in fields.iter().enumerate() {
+            if only.is_some_and(|o| !o.contains(name)) {
+                continue;
+            }
             let mut parts = vec![format!("\"{name}\""), self.shape(*ty)];
             match default {
                 Some(d) if defaults => {

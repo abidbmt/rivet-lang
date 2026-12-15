@@ -1936,9 +1936,10 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	return true, out
 end"#;
 
-/// A saved struct a client reads as `.mine`: each change on the server marks
-/// its record, or every record of its kind, and the marked ones go to their
-/// players once the code running now is done, so many changes send once.
+/// A saved struct or player struct a client reads as `.mine`: each change on
+/// the server marks its record, or every record of its kind, and the marked
+/// ones go to their players once the code running now is done, so many
+/// changes send once.
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
 /// A game's own events, `event fn`: each a list of the handlers listening,
@@ -2107,6 +2108,34 @@ local function rivet_dirty(saved: any, record: any?)
 		rivet_sending = true
 		task.defer(rivet_send)
 	end
+end
+-- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
+-- one Folder.
+local rivet_mirrors = nil
+local function rivet_mirror_remote(name: string): RemoteEvent
+	if rivet_mirrors == nil then
+		rivet_mirrors = Instance.new("Folder")
+		rivet_mirrors.Name = "RivetSaved"
+		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+	end
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = rivet_mirrors
+	return remote
+end"#;
+
+/// A player struct a client reads as `.mine`, after `MIRROR`: the fields it
+/// reads, sent as a saved struct's are, and all of them as the player joins.
+pub const MIRROR_KIND: &str = r#"local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+	kind.fields = fields
+	kind.saves = kind.of
+	kind.changed = {}
+	kind.sent = setmetatable({}, { __mode = "k" })
+	kind.changed_all = false
+	kind.remote = rivet_mirror_remote(name)
+	kind.added:Connect(function(_, record)
+		rivet_dirty(kind, record)
+	end)
 end"#;
 
 /// `synced var`: each change on the server marks its name, and once the code
@@ -2266,23 +2295,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 		return false, err
-	end
-	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
-	local folder = nil
-	for _, saved in kinds do
-		if saved.mirror then
-			if folder == nil then
-				folder = Instance.new("Folder")
-				folder.Name = "RivetSaved"
-			end
-			local remote = Instance.new("RemoteEvent")
-			remote.Name = saved.name
-			remote.Parent = folder
-			saved.remote = remote
-		end
-	end
-	if folder ~= nil then
-		folder.Parent = game:GetService("ReplicatedStorage")
 	end
 	local stores = {}
 	local function store(saved)

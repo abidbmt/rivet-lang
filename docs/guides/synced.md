@@ -98,9 +98,10 @@ fn finish(winner: Player?) {
 
 - **`synced var`** for state: what is true now, which a player who joins must see too.
 - **[A client remote](remotes.md)** for a moment: a hit, a message for one player, a sound to play.
+- **`Runner.mine`** for a player's own state while here, a field of their `player struct`, which only that player's client gets ([players](players.md#what-their-screen-shows-of-it-mine)).
 - **`Purse.mine`** for a player's own saved struct, which only that player's client gets ([saving](saving.md)).
 
-Every client gets the same value of a `synced var`. State for one player alone is a client remote, or their save's `.mine`.
+Every client gets the same value of a `synced var`. State for one player alone is their player struct's `.mine`, or their save's.
 
 ## Where it is in the reference
 
