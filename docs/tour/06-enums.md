@@ -1,0 +1,138 @@
+# 6. Enums and match
+
+An enum is a type with a fixed set of cases.
+
+```rivet
+enum Tool {
+    Sword
+    Bow
+    Staff
+}
+
+var held = Tool.Sword
+held = .Bow
+```
+
+`.Bow` is short for `Tool.Bow` wherever the type is already known. A typo in a case is a compile error, where a Luau string such as `"Bwo"` would quietly match nothing.
+
+## Cases that carry values
+
+A case can hold values of its own, which only that case has:
+
+```rivet
+struct Wall {
+    health: number = 40
+}
+
+enum Goal {
+    Walking
+    Hitting(wall: Wall, next_swing: number)
+    Stunned(until_time: number)
+}
+
+var goal = Goal.Walking
+goal = .Stunned(until_time: 12)
+goal = Goal.Hitting(Wall(), next_swing: 3)
+```
+
+An enemy that is hitting has a wall and a time to swing again. One that is walking has neither, so no code can read a wall it doesn't have. In Luau this is a table with a `kind` string and fields that are `nil` most of the time.
+
+## match
+
+`match` takes a value apart by its case. It must cover every case:
+
+```rivet
+fn describe(goal: Goal) -> string {
+    match goal {
+        Walking => "walking"
+        Hitting(wall, next_swing) => "hitting a wall at {wall.health}, again at {next_swing}"
+        Stunned(until_time) => "stunned until {until_time}"
+    }
+}
+
+print(describe(goal))
+```
+
+Add a case to `Goal` later, and every `match` that doesn't handle it stops compiling, each one named. This is the main reason to use enums:
+
+```rivet,fails
+enum Tool {
+    Sword
+    Bow
+    Staff
+}
+
+fn reach(tool: Tool) -> int {
+    match tool {
+        Sword => 4
+        Bow => 30
+    }
+}
+```
+
+```text
+main.rivet:8:5: error: this `match` misses `Staff`
+  8 |     match tool {
+    |     ^^^^^^^^^^^^
+   help: add `Staff => ...`, or `_ => ...` for the rest
+```
+
+An arm can test more with `if`, join cases with `|`, and skip a value with `_`. Arms are tried in order:
+
+```rivet
+fn urgent(goal: Goal) -> bool {
+    match goal {
+        Hitting(_, next_swing) if next_swing < 1 => true
+        Hitting(_, _) | Stunned(_) => false
+        Walking => false
+    }
+}
+
+print(urgent(goal))
+```
+
+`match` works on ints and strings too, where `_` takes the rest.
+
+## Comparing cases
+
+`==` compares with a case that holds nothing:
+
+```rivet
+if held == .Bow {
+    print("aim")
+}
+```
+
+A case that holds values is taken apart with `match`, or with `if let` ([chapter 7](07-nil.md)).
+
+## Generic enums
+
+An enum can take type parameters. Rivet's own `Result` is one ([chapter 9](09-results.md)).
+
+```rivet
+enum Loaded[T] {
+    Ready(value: T)
+    Waiting
+    Failed(reason: string)
+}
+
+let level: Loaded[int] = .Ready(3)
+
+let shown = match level {
+    Ready(value) => "level {value}"
+    Waiting => "loading"
+    Failed(reason) => reason
+}
+
+print(shown)
+```
+
+```text
+$ rivet run tour/main.rivet
+hitting a wall at 40, again at 3
+false
+aim
+level 3
+```
+
+Next: [nil and optional values](07-nil.md).
