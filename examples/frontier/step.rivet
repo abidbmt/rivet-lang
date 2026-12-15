@@ -213,4 +213,3 @@ test("a match played again from its seed and commands comes out the same") {
     expect(check_number(again) == first)
     expect(first == 1713910941)
 }
-

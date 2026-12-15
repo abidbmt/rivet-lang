@@ -7,15 +7,26 @@ use state.{Match, Unit, Building, Job}
 use show.{see_units, see_buildings, see_shots, see_cleared}
 
 -- A unit as a client draws it: where it stands to a quarter of a stud, which way it faces, its health and what it does.
-pub struct UnitView {
+pub struct UnitMove {
     id: int
-    kind: Kind
-    side: int
     x: int
     z: int
     face: int
     health: int
     act: int
+}
+
+-- A unit a client sees for the first time: what never changes, and the rest.
+pub struct UnitView {
+    kind: Kind
+    side: int
+    move: UnitMove
+}
+
+pub struct UnitNews {
+    fresh: [UnitView] = []
+    moved: [UnitMove] = []
+    gone: [int] = []
 }
 
 pub struct HallView {
@@ -62,22 +73,75 @@ pub player struct Commander {
     }
 }
 
-fn unit_view(unit: Unit) -> UnitView {
-    UnitView(
+fn quarter(steps: int) -> int {
+    math.clamp(steps // 16, 0, 2047)
+}
+
+fn health_of(unit: Unit) -> int {
+    math.clamp(unit.hp * 100 // unit.kind.health(), 0, 100)
+}
+
+-- Everything a client draws of a unit, as one number, to tell whether it changed.
+fn unit_key(unit: Unit) -> int {
+    (((quarter(unit.x) * 2048 + quarter(unit.z)) * 16 + unit.face % 16) * 101 + health_of(unit)) * 8 + unit.act % 8
+}
+
+fn unit_move(unit: Unit) -> UnitMove {
+    UnitMove(
         id: unit.id,
-        kind: unit.kind,
-        side: math.clamp(unit.side, 0, 8),
-        x: math.clamp(unit.x // 16, 0, 2047),
-        z: math.clamp(unit.z // 16, 0, 2047),
+        x: quarter(unit.x),
+        z: quarter(unit.z),
         face: unit.face % 16,
-        health: math.clamp(unit.hp * 100 // unit.kind.health(), 0, 100),
+        health: health_of(unit),
         act: unit.act % 8,
     )
 }
 
--- Everything a view shows, as one number, to tell whether it changed.
-fn unit_key(view: UnitView) -> int {
-    (((view.x * 2048 + view.z) * 16 + view.face) * 101 + view.health) * 8 + view.act
+-- What one side is told of the units this step, given what it was told before: the units it sees
+-- for the first time, whole; those it saw that changed, without what never changes; and those it no
+-- longer sees. `sent` is kept up to date.
+pub fn unit_news(m: Match, number: int, sent: [int: int]) -> UnitNews {
+    let news = UnitNews()
+    let watching = number < 1
+
+    for unit in m.units {
+        if unit.hp <= 0 {
+            continue
+        }
+
+        if not watching and not m.allied(number, unit.side) and not m.sees(number, cell_of(unit.x, unit.z)) {
+            continue
+        }
+
+        let key = unit_key(unit)
+        let was = sent[unit.id]
+
+        if was == key {
+            continue
+        }
+
+        sent[unit.id] = key
+        let move = unit_move(unit)
+
+        if was == nil {
+            news.fresh.push(UnitView(kind: unit.kind, side: math.clamp(unit.side, 0, 8), move: move))
+        } else {
+            news.moved.push(move)
+        }
+    }
+
+    for (id, _) in sent {
+        if let unit = m.unit(id) {
+            if watching or m.allied(number, unit.side) or m.sees(number, cell_of(unit.x, unit.z)) {
+                continue
+            }
+        }
+
+        news.gone.push(id)
+        sent.remove(id)
+    }
+
+    news
 }
 
 fn progress_of(building: Building) -> int {
@@ -154,40 +218,10 @@ fn send_to(m: Match, player: Player, commander: Commander) {
         }
     }
 
-    -- Units: each it sees that changed, and each it stops seeing.
-    let changed: [UnitView] = []
-    let seen_now: Set[int] = Set([])
+    let news = unit_news(m, number, commander.units_sent)
 
-    for unit in m.units {
-        if unit.hp <= 0 {
-            continue
-        }
-
-        if not watching and not m.allied(number, unit.side) and not m.sees(number, cell_of(unit.x, unit.z)) {
-            continue
-        }
-
-        seen_now.add(unit.id)
-        let view = unit_view(unit)
-        let key = unit_key(view)
-
-        if commander.units_sent[unit.id] != key {
-            commander.units_sent[unit.id] = key
-            changed.push(view)
-        }
-    }
-
-    let gone: [int] = []
-
-    for (id, _) in commander.units_sent {
-        if not seen_now.has(id) {
-            gone.push(id)
-            commander.units_sent.remove(id)
-        }
-    }
-
-    if changed.len() > 0 or gone.len() > 0 {
-        see_units(player, gone, changed)
+    if news.fresh.len() > 0 or news.moved.len() > 0 or news.gone.len() > 0 {
+        see_units(player, news.gone, news.fresh, news.moved)
     }
 
     -- Buildings: each it sees that changed; one it saw fall, or saw the empty ground of; the rest stay as last seen.

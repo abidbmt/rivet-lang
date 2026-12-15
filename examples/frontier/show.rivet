@@ -4,7 +4,7 @@
 use numbers.{SIZE, CELL_STUDS, TICK, cell_x, cell_z}
 use rules.{Kind}
 use map.{Ground, WATER}
-use wire.{UnitView, HallView, ShotView, Commander}
+use wire.{UnitView, UnitMove, HallView, ShotView, Commander}
 use view.{home}
 use controls.{unselect, unselect_building}
 use look.{side_color, unit_size, unit_material, building_height, building_material, GRASS_COLOR, TREE_COLOR, WATER_COLOR, GOLD_COLOR, STONE_COLOR, BERRY_COLOR, FOG_COLOR}
@@ -280,7 +280,7 @@ pub client remote fn look_home() {
 }
 
 -- The units this client's side sees that changed, and those it no longer sees.
-pub client remote fn see_units(gone: [int], changed: [UnitView]) {
+pub client remote fn see_units(gone: [int], fresh: [UnitView], moved: [UnitMove]) {
     let now = os.clock()
 
     for id in gone {
@@ -291,29 +291,15 @@ pub client remote fn see_units(gone: [int], changed: [UnitView]) {
         }
     }
 
-    for view in changed {
-        let x = studs(view.x)
-        let z = studs(view.z)
-
-        if let unit = shown[view.id] {
-            let (at_x, at_z) = drawn_at(unit, now)
-            unit.from_x = at_x
-            unit.from_z = at_z
-            unit.to_x = x
-            unit.to_z = z
-            unit.since = now
-            unit.face = view.face * math.pi / 8
-            unit.health = view.health
-            unit.act = view.act
-            unit.moving = true
-            continue
-        }
-
+    for view in fresh {
+        let move = view.move
+        let x = studs(move.x)
+        let z = studs(move.z)
         let size = unit_size(view.kind)
         let into = world ?? continue
 
         let part = Part(
-            Name: "{view.id}",
+            Name: "{move.id}",
             Size: size,
             CFrame: CFrame(x, size.Y / 2, z),
             Color: side_color(view.side),
@@ -323,8 +309,8 @@ pub client remote fn see_units(gone: [int], changed: [UnitView]) {
             Parent: into,
         )
 
-        shown[view.id] = Shown(
-            id: view.id,
+        shown[move.id] = Shown(
+            id: move.id,
             kind: view.kind,
             side: view.side,
             part: part,
@@ -333,10 +319,24 @@ pub client remote fn see_units(gone: [int], changed: [UnitView]) {
             to_x: x,
             to_z: z,
             since: now,
-            face: view.face * math.pi / 8,
-            health: view.health,
-            act: view.act,
+            face: move.face * math.pi / 8,
+            health: move.health,
+            act: move.act,
         )
+    }
+
+    for move in moved {
+        let unit = shown[move.id] ?? continue
+        let (at_x, at_z) = drawn_at(unit, now)
+        unit.from_x = at_x
+        unit.from_z = at_z
+        unit.to_x = studs(move.x)
+        unit.to_z = studs(move.z)
+        unit.since = now
+        unit.face = move.face * math.pi / 8
+        unit.health = move.health
+        unit.act = move.act
+        unit.moving = true
     }
 }
 
