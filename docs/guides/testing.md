@@ -62,7 +62,9 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, each on a fresh one, with the whole program run there first as the game does.
 
-`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death or where a loose part falls, is listed as `skip`, with the line, and runs only on real Roblox.
+`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a Humanoid's `HealthChanged`, is listed as `skip`, with the line, and runs only on real Roblox.
+
+A test that needs physics is listed as `skip` both ways, as [below](#tests-that-need-physics).
 
 `rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`.
 
@@ -134,6 +136,43 @@ coverage: 103 of 163 lines ran
   rules.rivet:57-59     match side {
   rules.rivet:64-68     match weapon {
 ```
+
+## Tests that need physics
+
+A test that needs physics is listed as `skip` both ways, with `rivet test` and with `--roblox`, since neither the stand-in nor the server a `--roblox` test runs on, a Luau execution task, runs physics. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
+
+```rivet,new
+test("a ball falls onto the floor") {
+    let floor = Part(
+        Anchored: true,
+        Size: Vector3(40, 1, 40),
+        Parent: workspace,
+    )
+
+    var touches = 0
+
+    on floor.Touched |_| {
+        touches += 1
+    }
+
+    let _ball = Part(
+        Position: Vector3(0, 20, 0),
+        Parent: workspace,
+    )
+
+    await task.wait(3)
+    expect(touches > 0)
+}
+```
+
+```text
+$ rivet test my-game
+skip  a ball falls onto the floor
+      needs physics, at main.rivet:10: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
+1 test: 0 passed, 0 failed, 1 needs physics
+```
+
+To test who stands where, use `Part.entered` and `Part.players` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
 
 ## Every save, and in CI
 

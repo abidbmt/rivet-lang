@@ -205,9 +205,9 @@ Lists the live errors of the last versions published from here, 3 unless given, 
 
 Uploads each sound and image an asset struct names with `@file` that isn't on Roblox yet, or whose file changed, through Open Cloud, as the owner of the place's game, and keeps each id in `assets.lock`. `rivet publish` does it first. The key needs the Assets permission, Read and Write. See [animations, sounds and images](../guides/assets.md#sounds-and-images-from-the-games-files).
 
-### `rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]`
+### `rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]`
 
-Reads a player's save, as the game in that place keeps it, through a Luau execution task, and shows it as Rivet writes the struct. With a field and a value, written in Rivet, changes that field, unless the player is in a server of the game, whose lock it honors; then it changes nothing and fails. See [saving](../guides/saving.md#a-players-save-from-the-command-line).
+Reads a player's save, as the game in that place keeps it, through a Luau execution task, and shows it as Rivet writes the struct. With a field and a value, written in Rivet, changes that field, unless the player is in a server of the game, whose lock it honors; then it changes nothing and fails. With `--studio`, the save Studio's playtests keep, apart from live players'. See [saving](../guides/saving.md#a-players-save-from-the-command-line).
 
 ### `rivet profile <project|file.rivet> [<profile>] [-O0|-O1]`
 

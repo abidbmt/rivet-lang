@@ -413,6 +413,10 @@ pub struct Outcome {
     pub on_roblox: bool,
     /// It runs on Roblox, and was not run.
     pub skipped: bool,
+    /// It was not run because it needs physics, which neither the stand-in
+    /// server nor a Luau execution task runs: only a playtest or a live
+    /// server does.
+    pub physics: bool,
 }
 
 /// Every test of the program in the order written, with the outcomes of
@@ -454,6 +458,7 @@ pub fn merge(
             ),
             on_roblox: true,
             skipped: true,
+            physics: false,
         }));
     }
     out
@@ -603,6 +608,7 @@ fn run_each(
             detail,
             on_roblox: false,
             skipped: false,
+            physics: false,
         });
     }
     Ok((outcomes, hits))
@@ -719,12 +725,18 @@ pub fn report(outcomes: &[Outcome]) -> String {
     }
     let failed = outcomes.iter().filter(|o| !o.passed).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
+    let physics = outcomes.iter().filter(|o| o.skipped && o.physics).count();
     let n = outcomes.len();
-    let not_run = if skipped > 0 {
-        format!(", {skipped} on Roblox not run")
-    } else {
-        String::new()
-    };
+    let mut not_run = String::new();
+    if skipped > physics {
+        not_run.push_str(&format!(", {} on Roblox not run", skipped - physics));
+    }
+    if physics > 0 {
+        not_run.push_str(&format!(
+            ", {physics} need{} physics",
+            if physics == 1 { "s" } else { "" }
+        ));
+    }
     out.push_str(&format!(
         "{n} test{}: {} passed, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
@@ -773,10 +785,12 @@ const ROBLOX_LIMIT: u32 = 240;
 /// as a Luau execution task of its own on the test place: a fresh server,
 /// with the game started as it starts there. Open Cloud lets a key's owner
 /// start 5 tasks a minute, so 5 run at once and the rest wait their turn.
-/// Nothing is saved to the place, and the data stores keep nothing.
+/// Nothing is saved to the place, and the data stores keep nothing. `run`
+/// says which of `names` run; the rest give no outcome.
 pub fn run_on_roblox(
     module: &crate::luau::Luau,
     names: &[String],
+    run: &[bool],
     place: (u64, u64),
 ) -> Result<Vec<Outcome>, String> {
     use std::sync::Mutex;
@@ -786,19 +800,23 @@ pub fn run_on_roblox(
         Some(p) => Some(binary_input(universe, &crate::project::packages_model(p)?)?),
         None => None,
     };
+    let which: Vec<usize> = (0..names.len())
+        .filter(|&i| run.get(i).copied().unwrap_or(true))
+        .collect();
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Result<Outcome, String>>>> =
-        Mutex::new((0..names.len()).map(|_| None).collect());
+        Mutex::new((0..which.len()).map(|_| None).collect());
     std::thread::scope(|scope| {
-        for _ in 0..names.len().min(5) {
+        for _ in 0..which.len().min(5) {
             scope.spawn(|| {
                 loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= names.len() {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= which.len() {
                         break;
                     }
+                    let i = which[k];
                     let outcome = run_task(module, i, &names[i], place, input.as_deref());
-                    results.lock().unwrap()[i] = Some(outcome);
+                    results.lock().unwrap()[k] = Some(outcome);
                 }
             });
         }
@@ -1016,6 +1034,7 @@ fn run_task(
         detail,
         on_roblox: true,
         skipped: false,
+        physics: false,
     })
 }
 

@@ -53,11 +53,12 @@ usage:
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
                                     publish` does it first
-  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>]
+  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
                                     a player's save, as the game in that place keeps it, read
                                     through Open Cloud and shown as Rivet writes it; with a
                                     field and a value, change it, unless the player is in a
-                                    server of the game, which would save over the change
+                                    server of the game, which would save over the change;
+                                    with --studio, the save Studio's playtests keep instead
   rivet add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
                                     `@1.2` for a version, for a Luau package; for a Rivet
@@ -231,6 +232,12 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["convert", from, to, flags @ ..] => convert(from, to, flags),
         ["data", dir, place, name, user, change @ ..] => match (place.parse(), user.parse()) {
             (Ok(place), Ok(user)) => {
+                let studio = change.contains(&"--studio");
+                let change: Vec<&str> = change
+                    .iter()
+                    .copied()
+                    .filter(|w| *w != "--studio")
+                    .collect();
                 let change = change.join(" ");
                 rivet::data::data(
                     Path::new(dir),
@@ -238,6 +245,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                     name,
                     user,
                     (!change.is_empty()).then_some(change.as_str()),
+                    studio,
                 )
                 .map(|r| print!("{r}"))
             }
@@ -881,6 +889,7 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
                         detail: if s.passed { String::new() } else { s.detail },
                         on_roblox: false,
                         skipped: false,
+                        physics: false,
                     })
                     .collect(),
                 None => Vec::new(),
@@ -915,8 +924,16 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
                     };
                     let place = rivet::tests::test_place(dir)
                         .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
-                    let real = rivet::tests::run_on_roblox(module, names, place)?;
-                    Some(rivet::standin::compare(real, &stand_in))
+                    // A test that needs physics needs it there too, since a
+                    // Luau execution task runs none: it stays skipped.
+                    let run: Vec<bool> = names
+                        .iter()
+                        .map(|n| !stand_in.iter().any(|s| &s.name == n && s.physics))
+                        .collect();
+                    let real = rivet::tests::run_on_roblox(module, names, &run, place)?;
+                    let mut both = rivet::standin::compare(real, &stand_in);
+                    both.extend(stand_in.into_iter().filter(|s| s.physics));
+                    Some(both)
                 } else {
                     Some(stand_in)
                 }
