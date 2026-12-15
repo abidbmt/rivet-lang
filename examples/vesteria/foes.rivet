@@ -631,12 +631,15 @@ fn reward(brain: Brain) {
 }
 
 fn spawn_spot(region: Spawns) -> Vector3? {
+    let past = see_through()
+    past.push(region)
+
     for _ in 1..5 {
         let x = 0.9 * dice.NextInteger(-region.Size.X // 2, region.Size.X // 2)
         let z = 0.9 * dice.NextInteger(-region.Size.Z // 2, region.Size.Z // 2)
         let top = (region.CFrame * CFrame(x, region.Size.Y / 2, z)).Position
 
-        if let hit = ray(top, top - Vector3(0, region.Size.Y, 0), except: see_through()) {
+        if let hit = ray(top, top - Vector3(0, region.Size.Y, 0), except: past) {
             return hit.at
         }
     }

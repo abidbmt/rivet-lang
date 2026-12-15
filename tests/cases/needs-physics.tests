@@ -4,7 +4,6 @@ skip  a loose part says where it is
       needs physics, at needs-physics.rivet:33: neither the stand-in nor a Luau execution task can move a loose part (`Part.Position`); a playtest or a live server can
 skip  a dummy dies at no health
       needs physics, at needs-physics.rivet:41: neither the stand-in nor a Luau execution task can fire `Humanoid.Died`; a playtest or a live server can
-skip  a dummy hears its health change
-      runs on Roblox, with --roblox: the stand-in server never fires `Humanoid.HealthChanged`: Roblox fires it on its own, at needs-physics.rivet:55
+ok    a dummy hears its health change
 ok    an anchored part stays where it is put
-5 tests: 1 passed, 0 failed, 1 on Roblox not run, 3 need physics
+5 tests: 2 passed, 0 failed, 3 need physics
