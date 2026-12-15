@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1256 74 1257 75 1258 74 1260 89 1261 90 1262 91 1263 92 1264 91 1266 120 1267 121 1268 122 1269 123 1270 348 1281 349 1292 351 1294 354 1295 355 1297 356 1299 358 1300 359 1301 360 1307 354 1309 647 1310 648 1312 650 1313 651 1314 652 1318 656 1319 652 1321 659 1322 660 1326 661 1327 660 1329 662 1330 660 1331 659 1333 667 1334 668 1335 667 1337 672 1338 673 1343 674 1345 675 1346 676 1347 677 1348 674 1351 680 1353 681 1354 682 1355 683 1356 684 1357 685 1358 686 1359 687 1360 688 1361 680 1365 673 1366 680 1368 693 1370 694 1371 695 1377 696 1379 698 1380 699 1381 700 1382 701 1384 702 1390 704 1391 705 1394 706 1399 707 1400 708 1401 709 1402 710 1403 711 1404 705 1408 699 1411 716 1416 717 1417 718 1418 719 1419 720 1420 721 1421 722 1423 723 1424 724 1430 726 1433 727 1438 728 1439 729 1440 730 1441 731 1442 732 1443 733 1444 726 1447 736 1450 737 1486 738 1487 739 1488 740 1489 741 1490 742 1491 736 1495 717 1496 746 1498 747 1503 748 1504 749 1505 750 1506 751 1508 752 1509 753 1515 754 1516 755 1519 746 1520 758 1521 759 1522 760 1523 761 1524 762 1525 763 1527 764 1528 765 1534 766 1542 767 1548 769 1550 770 1551 771 1552 772 1553 773 1554 774 1555 769 1558 777 1560 778 1563 779 1568 780 1569 781 1570 782 1571 783 1572 784 1573 778 1586 758 1587 789 1589 790 1595 791 1600 792 1601 793 1602 794 1603 795 1604 796 1605 797 1606 798 1608 799 1609 800 1616 789 1619 716 1625 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "rivet/round.rivet", 300, "round.rivet", 317, "screen.rivet", 640, "main.rivet", 803}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1266 74 1267 75 1268 74 1270 89 1271 90 1272 91 1273 92 1274 91 1276 120 1277 121 1278 122 1279 123 1280 348 1291 349 1302 351 1304 354 1305 355 1307 356 1309 358 1310 359 1311 360 1317 354 1319 647 1320 648 1322 650 1323 651 1324 652 1328 656 1329 652 1331 659 1332 660 1336 661 1337 660 1339 662 1340 660 1341 659 1343 667 1344 668 1345 667 1347 672 1348 673 1353 674 1355 675 1356 676 1357 677 1358 674 1361 680 1363 681 1364 682 1365 683 1366 684 1367 685 1368 686 1369 687 1370 688 1371 680 1375 673 1376 680 1378 693 1380 694 1381 695 1387 696 1389 698 1390 699 1391 700 1392 701 1394 702 1400 704 1401 705 1404 706 1409 707 1410 708 1411 709 1412 710 1413 711 1414 705 1418 699 1421 716 1426 717 1427 718 1428 719 1429 720 1430 721 1431 722 1433 723 1434 724 1440 726 1443 727 1448 728 1449 729 1450 730 1451 731 1452 732 1453 733 1454 726 1457 736 1460 737 1496 738 1497 739 1498 740 1499 741 1500 742 1501 736 1505 717 1506 746 1508 747 1513 748 1514 749 1515 750 1516 751 1518 752 1519 753 1525 754 1526 755 1529 746 1530 758 1531 759 1532 760 1533 761 1534 762 1535 763 1537 764 1538 765 1544 766 1552 767 1558 769 1560 770 1561 771 1562 772 1563 773 1564 774 1565 769 1568 777 1570 778 1573 779 1578 780 1579 781 1580 782 1581 783 1582 784 1583 778 1596 758 1597 789 1599 790 1605 791 1610 792 1611 793 1612 794 1613 795 1614 796 1615 797 1616 798 1618 799 1619 800 1626 789 1629 716 1635 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "rivet/round.rivet", 300, "round.rivet", 317, "screen.rivet", 640, "main.rivet", 803}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -831,7 +831,8 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
 local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
-local remote_input_Net = rivet_remotes:WaitForChild("input Net")
+local remote_input_Net_chop = rivet_remotes:WaitForChild("input Net.chop")
+local remote_input_Net_lift = rivet_remotes:WaitForChild("input Net.lift")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -1088,13 +1089,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -1118,13 +1119,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -1132,7 +1142,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -1158,9 +1168,9 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 end
 
 local input_Net, input_Net_actions = rivet_input("Net", {
-	{ "chop", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Chop" },
-	{ "lift", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Lift" },
-}, remote_input_Net)
+	{ "chop", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Chop", "presses", remote_input_Net_chop },
+	{ "lift", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Lift", "presses", remote_input_Net_lift },
+})
 
 local function rivet_template(item: any): Instance
 	local t = item.template

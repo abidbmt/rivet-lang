@@ -26,15 +26,24 @@ rivet, built from main at 7a935885bcd3
 
 A `rivet` built by hand says `rivet, built here (not by CI)`.
 
-### `rivet new <folder>`
+### `rivet new <folder> [<start>]`
 
-Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as players step on it, and one test. It refuses if `main.rivet` is already there.
+Makes a game to start from in `<folder>`, from one of four starting points:
+
+| Start | What it is |
+|---|---|
+| `pad` | the default: a pad that changes colour as players step on it, and one test |
+| `obby` | an obstacle course whose checkpoints are kept between visits |
+| `round` | rounds: wait for players, count down, take the most coins; wins kept |
+| `lobby` | a lobby and a match, two places of one game sharing code ([several places](project.md#several-places)) |
+
+Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitignore`, which leaves out `build/`, and `.github/workflows/rivet.yml`, which checks and tests the game on GitHub on every pull request and push to main: it installs Rivet, then runs `rivet fmt --check`, `rivet check` and `rivet test`. While Rivet is private the repository needs a secret, `RIVET_TOKEN`, a GitHub token that can read Rivet's releases. `rivet new` writes over nothing.
 
 ## Working
 
 ### `rivet dev [<project>] [-O0|-O1]`
 
-Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. In a playtest, each build restarts the game where it runs, players kept: the parts, remotes and screens the last run made are taken out first. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
 
 ### `rivet build <project> [-O0|-O1]`
 
@@ -60,6 +69,10 @@ Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four space
 ### `rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]`
 
 Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree. It fails if any test fails. See [Testing](../guides/testing.md).
+
+### `rivet story <project|file.rivet> [<name>] [-O0|-O1]`
+
+Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. It fails if a story stops. `rivet test` shows each once too. See [language.md](../../language.md#stories).
 
 ### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
 
