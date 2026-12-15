@@ -140,6 +140,30 @@ fn wins_of(key: string) -> int {
 
 A data store call can fail; wrap it in `catch` to handle the failure where it happens ([chapter 9](../tour/09-results.md)).
 
+## A player's save from the command line
+
+`rivet data` reads a player's save as the game keeps it, from any place of the game, and shows it as Rivet writes the struct. Give it the game's folder, the place's id, the saved struct and the player's user id:
+
+```text
+$ rivet data my-game 126266032320624 Garden 9101
+-- player 9101's Garden, saved 2026-12-15 03:49:27 UTC
+Garden(
+    coins: 7
+    seeds: [.Pumpkin: 0, .Carrot: 5]
+    plants: [Plant(seed: .Pumpkin, spot: Vector3(-8, 0, 0), planted: 1797306545)]
+)
+```
+
+A field and its new value, written in Rivet, changes the save. The value is checked against the field's type before anything is sent, and a save that a server holds, because the player is in the game, is left alone, since that server would save over the change:
+
+```text
+$ rivet data my-game 126266032320624 Garden 9101 coins = 12
+$ rivet data my-game 126266032320624 Garden 9101 coins = 2.5
+`coins: int`, but this is not a whole number
+```
+
+It runs a Luau execution task on a server of the place, so the Open Cloud key needs that place's `universe.place.luau-execution-session` permission, as `rivet test --roblox` does.
+
 ## Testing saves
 
 In a test, `await join("Ana")` loads Ana's save, `await leave(ana)` waits until it is written, and joining again as `"Ana"` loads it back. A test's saves are removed after it:

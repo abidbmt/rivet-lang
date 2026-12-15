@@ -2522,7 +2522,15 @@ impl<'a> Checker<'a> {
                         ty,
                         default,
                     } => {
-                        let t = self.ty(*ty);
+                        // An asset struct's `Image` is the image's content id.
+                        let image = self.p.structs[sid as usize].asset
+                            && matches!(&self.tree.ty(*ty).kind,
+                                TypeKind::Path(p, a) if a.is_empty() && p.len() == 1 && p[0].text == "Image");
+                        let t = if image {
+                            self.p.types.add(Ty::String)
+                        } else {
+                            self.ty(*ty)
+                        };
                         let fi = fields.len() as u32;
                         self.names.defs.push((name.span, Sym::Field(sid, fi)));
                         if fields
@@ -3084,7 +3092,9 @@ impl<'a> Checker<'a> {
             .types
             .class_of(ty)
             .map(|c| api().classes[c as usize].name.clone());
+        let image = matches!(self.p.types.get(ty), Ty::String);
         let sound = match class.as_deref() {
+            _ if image => false,
             Some("Animation") if matches!(self.p.types.get(ty), Ty::Class(_)) => false,
             Some("Sound") if matches!(self.p.types.get(ty), Ty::Class(_)) => true,
             _ => {
@@ -3092,7 +3102,7 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(
                         name.span,
                         format!(
-                            "an asset struct holds `Animation`s and `Sound`s: `{n}` is a `{}`",
+                            "an asset struct holds `Animation`s, `Sound`s and `Image`s: `{n}` is a `{}`",
                             self.p.types.name(ty)
                         ),
                     )
@@ -3116,28 +3126,40 @@ impl<'a> Checker<'a> {
                 format!("`{n}` is a name an asset struct has already: name the asset otherwise"),
             );
         }
-        let kind = if sound { "a sound" } else { "an animation" };
+        let kind = if sound {
+            "a sound"
+        } else if image {
+            "an image"
+        } else {
+            "an animation"
+        };
         let options: &[&str] = if sound {
             &["volume", "looped", "speed", "range"]
+        } else if image {
+            &[]
         } else {
             &["priority", "looped"]
         };
         let mut id: Option<String> = None;
+        let mut file: Option<String> = None;
+        let mut at_attr = name.span;
         let mut props: Vec<(String, String)> = Vec::new();
         let mut found = false;
         for a in attrs {
-            if a.name.text != "id" {
+            if a.name.text != "id" && a.name.text != "file" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("an asset has no `@{}`", a.name.text))
-                        .help("an asset says which it is: `@id(522635514)`"),
+                        .help("an asset says which it is: `@id(522635514)`, or `@file(\"sounds/thunk.ogg\")` for a file of the game"),
                 );
                 continue;
             }
             if found {
-                self.error(a.span, "an asset takes one `@id`".to_string());
+                self.error(a.span, "an asset takes one `@id` or `@file`".to_string());
                 continue;
             }
             found = true;
+            at_attr = a.span;
+            let by_file = a.name.text == "file";
             for (k, arg) in a.args.as_deref().unwrap_or(&[]).iter().enumerate() {
                 let at = self.tree.expr(arg.value).span;
                 let value = self.tree.expr(arg.value).kind.clone();
@@ -3145,8 +3167,24 @@ impl<'a> Checker<'a> {
                     if k > 0 {
                         self.error(
                             at,
-                            "`@id` takes the id first, then its settings by name".to_string(),
+                            format!(
+                                "`@{}` takes the {} first, then its settings by name",
+                                a.name.text,
+                                if by_file { "file" } else { "id" }
+                            ),
                         );
+                        continue;
+                    }
+                    if by_file {
+                        match asset_file(&value, sound, image) {
+                            Ok(path) => {
+                                id = Some(String::new());
+                                file = Some(path);
+                            }
+                            Err((message, help)) => {
+                                self.diags.push(Diagnostic::new(at, message).help(help))
+                            }
+                        }
                         continue;
                     }
                     match value {
@@ -3294,7 +3332,10 @@ impl<'a> Checker<'a> {
         let item = AssetItem {
             name: n.clone(),
             sound,
+            image,
             id,
+            file,
+            at: at_attr,
             props,
         };
         match self.p.assets.iter_mut().find(|d| d.sid == sid) {
@@ -3329,6 +3370,12 @@ impl<'a> Checker<'a> {
         };
         self.diags.push(d);
         None
+    }
+
+    /// Whether an asset struct's field is an `Image`, whose value is its id.
+    fn asset_image(&self, sid: StructId, i: u32) -> bool {
+        let t = self.p.structs[sid as usize].fields[i as usize].1;
+        matches!(self.p.types.get(t), Ty::String)
     }
 
     /// Whether an asset struct's field is a `Sound`, not an `Animation`.
@@ -3412,6 +3459,24 @@ impl<'a> Checker<'a> {
     fn asset_of(&mut self, sid: StructId, args: &[Arg], field: &tree::Name, span: Span) -> TExprId {
         let n = self.p.structs[sid as usize].name.clone();
         let i = self.asset_index(sid, field);
+        if let Some(i) = i
+            && self.asset_image(sid, i)
+        {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!(
+                        "`{n}.{}` is an image's id, the same for every Instance",
+                        field.text
+                    ),
+                )
+                .help(format!("`label.Image = {n}.{}`", field.text)),
+            );
+            return self.err_expr(span);
+        }
         let sound = i.is_some_and(|i| self.asset_sound(sid, i));
         let Some(x) = self.asset_target(&n, "of", args, i.is_some() && !sound, span) else {
             return self.err_expr(span);
@@ -8494,6 +8559,10 @@ impl<'a> Checker<'a> {
                     let Some(i) = self.asset_index(sid, field) else {
                         return self.err_expr(span);
                     };
+                    if self.asset_image(sid, i) {
+                        let ty = self.p.types.add(Ty::String);
+                        return self.p.add(TExprKind::AssetTemplate(sid, i), ty, span);
+                    }
                     let class = if self.asset_sound(sid, i) {
                         "Sound"
                     } else {
@@ -13846,4 +13915,66 @@ fn title(name: &str) -> String {
             .replace('_', " "),
         None => String::new(),
     }
+}
+
+/// The file `@file` names, checked: a path in the game's folder, with `/`
+/// between folders, of a kind Open Cloud uploads as that asset (Assets API,
+/// read 2026-12-15: audio as .mp3, .ogg, .wav or .flac; an image as .png,
+/// .jpeg, .bmp or .tga). An error is its message and its help.
+fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (String, String)> {
+    let example = if image {
+        "`@file(\"images/coin.png\")`"
+    } else {
+        "`@file(\"sounds/thunk.ogg\")`"
+    };
+    let ExprKind::String(path) = value else {
+        return Err((
+            "`@file` takes the file's path in the game's folder, in quotes".into(),
+            example.into(),
+        ));
+    };
+    if !sound && !image {
+        return Err((
+            "an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`".into(),
+            "`@id(522635514)`, the id Studio gives it when it is saved to Roblox".into(),
+        ));
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    if path.is_empty()
+        || path.contains('\\')
+        || path.starts_with('/')
+        || path.contains(':')
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || *p == "." || *p == "..")
+    {
+        return Err((
+            format!("`{path}` is not a path inside the game's folder"),
+            format!(
+                "a path from the folder that holds rivet.toml, with `/` between folders: {example}"
+            ),
+        ));
+    }
+    let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+    let (kinds, what): (&[&str], &str) = if sound {
+        (
+            &["mp3", "ogg", "wav", "flac"],
+            "a sound is a .mp3, .ogg, .wav or .flac file",
+        )
+    } else {
+        (
+            &["png", "jpg", "jpeg", "bmp", "tga"],
+            "an image is a .png, .jpg, .bmp or .tga file",
+        )
+    };
+    if !ext.as_deref().is_some_and(|e| kinds.contains(&e)) {
+        return Err((
+            format!(
+                "Roblox can't take `{path}` as {}",
+                if sound { "a sound" } else { "an image" }
+            ),
+            what.into(),
+        ));
+    }
+    Ok(path.clone())
 }
