@@ -1,0 +1,98 @@
+# Every command
+
+`rivet` is one program for every job: making a game, building it, syncing it to Studio, testing, formatting, checking, packages, publishing and reading live errors. Run `rivet` alone for this list in short.
+
+A `<project>` is a game's folder, the one holding `main.rivet`. Where a command takes `-O0` or `-O1`, `-O1` is the default and what a game is built with; `-O0` writes the Rivet as it is, and every test must give the same at both.
+
+`rivet run`, `rivet test` and `rivet dev` run Luau, which they find through `$RIVET_LUAU`, then beside `rivet`, then on the PATH. `rivet setup` puts it beside `rivet`.
+
+## Starting
+
+### `rivet setup`
+
+Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet\bin` on Windows or `~/.rivet/bin` elsewhere; puts that folder on your PATH on Windows, or says the line to add elsewhere; and installs the VS Code extension beside it, replacing an older one, when VS Code's `code` command is there. A `rivet` that is running is moved out of the way, so `setup` from a newer download replaces it. Run it from the unzipped `rivet-windows.zip` to install or to update. See [Get started](../start.md).
+
+### `rivet new <folder>`
+
+Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as players step on it, and one test. It refuses if `main.rivet` is already there.
+
+## Working
+
+### `rivet dev [<project>] [-O0|-O1]`
+
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Studio's own Script Sync shows each build in the place: the first time, it says which Rivet folder to sync with which build folder. A build with a mistake writes nothing, so Studio keeps the last one that compiled. The project is the current folder when none is given.
+
+### `rivet build <project> [-O0|-O1]`
+
+Writes the project's `build/` folder: the Luau of each side, its line maps, and the scripts as Studio's Script Sync names them ([a game's files](project.md#build)). It rewrites only the files whose text changed.
+
+### `rivet place <project> [-O0|-O1] [--template <place>] [--archive]`
+
+Builds, then makes `build/place.rbxl`, a whole place to open in Studio, and `build/rivet.rbxm`, Rivet's folder alone. With `--template`, the place is that place file or Roblox Archive with Rivet's scripts put in and everything else kept. With `--archive`, or an archive as the template, the place is `build/place.rbx`, an archive. See [Shipping](../guides/shipping.md).
+
+### `rivet check <project|file.rivet>`
+
+Checks the game as a build does, writing nothing, and lists its errors, or, when it has none, its warnings: code that checks and is likely a mistake. It fails on either, so CI can run it.
+
+```text
+$ rivet check examples/arena
+examples/arena: no errors, no warnings
+```
+
+### `rivet fmt [--check] <path>...`
+
+Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four spaces, the spacing set, and a blank line around each statement that takes more than one line. Comments and the line breaks you chose stay. With `--check`, it lists the files it would change, and fails if there are any. The editor runs it on every save.
+
+### `rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]`
+
+Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree. It fails if any test fails. See [Testing](../guides/testing.md).
+
+### `rivet run <file.rivet> [-O0|-O1]`
+
+Compiles one file and runs it on Luau's own runtime, off Roblox, printing what it prints, with errors named by Rivet line. For code that doesn't need Roblox, such as the tour's first chapters.
+
+### `rivet luau <file.rivet> [-O0|-O1]`
+
+Prints the Luau Rivet writes for a file: the server's, then each player's client's.
+
+### `rivet lsp`
+
+Rivet's language server, on stdin and stdout, for an editor to start: errors as you type, colours, completion, go to definition, find every use, rename, hover and format. The VS Code extension starts it.
+
+## Packages
+
+### `rivet add [<project>] <package> [as <name>]`
+
+Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `@1.2` after either a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `rivet.lock` pins it. See [Packages and Luau](../guides/packages.md).
+
+### `rivet remove [<project>] <name>`
+
+Takes a package out of the game.
+
+## Live
+
+### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
+
+Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`.
+
+### `rivet errors <project> [<versions>]`
+
+Lists the live errors of the last versions published from here, 3 unless given, from server and client logs, each Luau line named by the Rivet line it was built from.
+
+### `rivet profile <project|file.rivet> [<profile>] [-O0|-O1]`
+
+Shows where the time went, by Rivet's names and lines: of a Script Profiler export (`.json`) from Studio, or of a `luau --profile` dump. With none, it runs the program off Roblox under `luau --profile`.
+
+## For Rivet's own work
+
+### `rivet standin <file.luau>`
+
+Runs Luau on Rivet's stand-in server, as a Luau execution task runs on a real one. The tests use it; it is how the stand-in is held to Roblox's answers.
+
+### `rivet tree <file.rivet>`
+
+Prints the syntax tree, without places.
+
+### `rivet tokens <file.rivet>`
+
+Prints the tokens, one a line, by their names in [the grammar](../../compiler/grammar/rivet.y).
