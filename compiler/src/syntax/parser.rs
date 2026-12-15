@@ -644,7 +644,28 @@ impl Parser {
 
     fn fn_decl(&mut self) -> R<FnDecl> {
         self.expect(&Tok::Fn, "`fn`")?;
-        let name = self.name("the function's name")?;
+        // `fn +(self, other: Money)`: a struct's operator, named by it.
+        let op = match self.peek() {
+            Tok::Plus => Some("+"),
+            Tok::Minus => Some("-"),
+            Tok::Star => Some("*"),
+            Tok::Slash => Some("/"),
+            Tok::SlashSlash => Some("//"),
+            Tok::Percent => Some("%"),
+            Tok::Caret => Some("^"),
+            Tok::Lt => Some("<"),
+            _ => None,
+        };
+        let name = match op {
+            Some(op) => {
+                let span = self.bump().span;
+                Name {
+                    text: op.to_string(),
+                    span,
+                }
+            }
+            None => self.name("the function's name")?,
+        };
         let generics = self.generics()?;
         self.expect(&Tok::LParen, "`(`")?;
         let mut params = Vec::new();
@@ -1031,12 +1052,26 @@ impl Parser {
 
     fn pat_args(&mut self) -> R<Vec<PatId>> {
         self.expect(&Tok::LParen, "`(`")?;
-        let mut args = vec![self.pattern()?];
+        let mut args = vec![self.pat_arg()?];
         while self.eat(&Tok::Comma) {
-            args.push(self.pattern()?);
+            args.push(self.pat_arg()?);
         }
         self.expect(&Tok::RParen, "`)` or `,`")?;
         Ok(args)
+    }
+
+    /// One of a struct's or a case's values in a pattern: a pattern, or
+    /// `name: pattern` for the value of that name.
+    fn pat_arg(&mut self) -> R<PatId> {
+        if matches!(self.peek(), Tok::Name(_)) && *self.peek2() == Tok::Colon {
+            let start = self.span();
+            let name = self.name("a value's name")?;
+            self.bump();
+            let pat = self.pattern()?;
+            let span = self.from(start);
+            return Ok(self.tree.add_pat(PatKind::Named(name, pat), span));
+        }
+        self.pattern()
     }
 
     fn lit_pat(&mut self) -> R<Lit> {

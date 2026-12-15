@@ -11029,25 +11029,26 @@ library string
   static packsize(format: string) -> number
   static rep(s: string, n: int) -> string
   static reverse(s: string) -> string
-  static split(s: string, separator: string = default) -> any
+  static split(s: string, separator: string = default) -> [string]
   static sub(s: string, i: int = default, j: int = default) -> string
   static unpack(format: string, data: string, readStart: number = default) -> any
   static upper(s: string) -> string
 library table
   static clear(table: any) -> ()
-  static clone(t: any) -> any
-  static concat(t: any, sep: string = default, i: int = default, j: int) -> string
-  static create(count: number, value: any) -> any
-  static find(haystack: any, needle: any, init: number) -> any
+  static clone[V](t: [V]) -> [V]
+  static clone[K, V](t: [K: V]) -> [K: V]
+  static concat[V](t: [V], sep: string = default, i: int = default, j: int = default) -> string
+  static create[V](count: int, value: V = default) -> [V]
+  static find[V](haystack: [V], needle: V, init: int = default) -> int?
   static freeze(t: any) -> any
-  static insert(t: any, pos: number, value: any) -> ()
-  static insert(t: any, value: any) -> ()
+  static insert[V](t: [V], value: V) -> ()
+  static insert[V](t: [V], pos: int, value: V) -> ()
   static isfrozen(t: any) -> bool
-  static maxn(t: any) -> number
-  static move(src: any, a: number, b: number, t: number, dst: any = default) -> any
+  static maxn[V](t: [V]) -> number
+  static move[V](src: [V], a: int, b: int, t: int, dst: [V] = default) -> [V]
   static pack(values...: any) -> any
-  static remove(t: any, pos: number) -> any
-  static sort(t: any, comp: any = default) -> ()
+  static remove[V](t: [V], pos: int = default) -> V?
+  static sort[V](t: [V], comp: (fn(V, V) -> bool)? = default) -> ()
   static unpack(list: any, i: number = default, j: number = default) -> any
 library task
   static spawn(functionOrThread: any, ...: any) -> any
