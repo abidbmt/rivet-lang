@@ -1,4 +1,5 @@
 use airframes.{Plane, Airframe}
+use flight.{Probe, Touch}
 use units.{studs}
 use look.{PAINT, GLASS, ASPHALT, ALARM}
 
@@ -118,6 +119,7 @@ pub fn build_craft(plane: Plane, at: CFrame, pilot: Player, parent: Instance) ->
             CanQuery: false,
             CanTouch: false,
             Anchored: true,
+            RootPriority: 127,
         ) {
             let hold_at = Attachment(Name: "Centre")
             VectorForce(Name: "Hold", Attachment0: hold_at, RelativeTo: .World, ApplyAtCenterOfMass: true)
@@ -200,5 +202,18 @@ pub fn wreckage(at: Vector3, frame: Airframe) {
 
     after(6) {
         fire.Destroy()
+    }
+}
+
+-- What the flight model feels of the world: rays against the map alone, so no aircraft or
+-- player is ground.
+pub fn probe_of(world: Instance) -> Probe {
+    let look = RaycastParams()
+    look.FilterType = .Include
+    look.FilterDescendantsInstances = [world]
+
+    |from: Vector3, toward: Vector3| -> Touch? {
+        let hit = workspace.Raycast(from, toward, look) ?? return nil
+        Touch(at: hit.Position, normal: hit.Normal, water: hit.Instance.Name == "Sea")
     }
 }

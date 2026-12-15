@@ -1,7 +1,7 @@
 use airframes.{Airframe}
 use airports.{Airport, airports, nearest, runway_in_use}
-use craft.{Craft, Shell, hold_up}
-use flight.{Flight, Controls, Touch, fly, parked, to_world}
+use craft.{Craft, Shell, hold_up, probe_of}
+use flight.{Flight, Controls, fly, parked, to_world}
 use flights.{crashed}
 use pilot.{Pilot}
 use weather.{weather, wind_at}
@@ -17,13 +17,13 @@ pub client input struct Stick {
     @keys((.Q, .E), (.ButtonL1, .ButtonR1), touch: nil)
     rudder: number
 
-    @keys((.LeftControl, .LeftShift), (.ButtonL2, .ButtonR2), touch: nil)
+    @keys((.F, .R), (.ButtonL2, .ButtonR2), touch: nil)
     power: number
 
     @keys((.Comma, .Period), (.DPadDown, .DPadUp), touch: nil)
     trim: number
 
-    @keys(.F, .ButtonX, touch: "Flaps")
+    @keys(.V, .ButtonX, touch: "Flaps")
     flaps: bool
 
     @keys(.G, .ButtonY, touch: "Gear")
@@ -220,16 +220,9 @@ client fn take(craft: Craft, shell: Shell) {
     let frame: Airframe = craft.plane.frame()
     let flight = parked(frame, shell.Body.CFrame)
     let world = workspace.FindFirstChild("World") ?? return
-    let look = RaycastParams()
-    look.FilterType = .Include
-    look.FilterDescendantsInstances = [world]
+    let probe = probe_of(world)
     let camera = workspace.CurrentCamera ?? return
     var reported = false
-
-    let probe = |from: Vector3, toward: Vector3| -> Touch? {
-        let hit = workspace.Raycast(from, toward, look) ?? return nil
-        Touch(at: hit.Position, normal: hit.Normal, water: hit.Instance.Name == "Sea")
-    }
 
     controls.throttle = 0
     controls.flaps = 0

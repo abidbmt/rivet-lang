@@ -86,6 +86,15 @@ pub fn fly(flight: Flight, controls: Controls, wind: Vector3, ground: Probe, dt:
     check_hard_points(flight, ground)
 }
 
+-- Sits with the brakes on and the engine idle for `seconds`, at 60 frames a second.
+pub fn settle(flight: Flight, ground: Probe, seconds: number) {
+    let held = Controls(brakes: 1)
+
+    for _ in 1..math.round(seconds * 60) {
+        fly(flight, held, Vector3(0, 0, 0), ground, 1 / 60)
+    }
+}
+
 -- How far it is to the ground right under it, up to 300 m.
 fn feel_height(flight: Flight, ground: Probe) {
     let from = flight.at.Position

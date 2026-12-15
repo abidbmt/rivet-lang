@@ -56,7 +56,7 @@ pub struct Airport {
         var out: [CFrame] = []
 
         for i in 1..6 {
-            let at = self.centre + side * studs(130) + self.along(1) * studs((i - 3.5) * 60)
+            let at = self.centre + side * studs(65) + self.along(1) * studs((i - 3.5) * 60)
             out.push(CFrame.lookAt(at, at - side))
         }
 

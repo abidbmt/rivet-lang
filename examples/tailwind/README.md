@@ -36,14 +36,14 @@ About 3,400 lines of Rivet, in seventeen files:
 
 ```sh
 cd compiler
-cargo run -- test ../examples/tailwind            # 36 off Roblox; the five that seat a pilot run on Roblox
-cargo run -- test ../examples/tailwind --roblox   # and those five on real Roblox: a flight, a purchase, a crash, a cheat, a paid job
+cargo run -- test ../examples/tailwind            # 36 off Roblox; the six that seat a pilot run on Roblox
+cargo run -- test ../examples/tailwind --roblox   # and those six on real Roblox: a flight, a purchase, a crash, a cheat, a paid job, every aircraft parked
 cargo run -- bench ../examples/tailwind           # a tenth of a second of the trainer's flight
 cargo run -- place ../examples/tailwind           # build/place.rbxl: open it in Studio and press Play
 ```
 
-Keys: W and S pitch, A and D roll, Q and E the rudder, Shift and Ctrl the throttle, comma and full
-stop the trim, F flaps, G gear, B brakes, P the parking brake, C the camera, M the menu. A gamepad's
+Keys: W and S pitch, A and D roll, Q and E the rudder, R and F the throttle, comma and full
+stop the trim, V flaps, G gear, B brakes, P the parking brake, C the camera, M the menu. A gamepad's
 sticks and triggers do the same. Saving needs a published place with Studio access to API services
 on.
 
@@ -135,7 +135,7 @@ pub client input struct Stick {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     stick: Vector2
 
-    @keys((.LeftControl, .LeftShift), (.ButtonL2, .ButtonR2), touch: nil)
+    @keys((.F, .R), (.ButtonL2, .ButtonR2), touch: nil)
     power: number
 }
 ```
@@ -198,7 +198,10 @@ controls.roll = toward(controls.roll, stick.X, dt * 4)
 ```
 
 - The server's watch reads `os.clock()`, not `time()`: in an Open Cloud Luau task `time()` did not
-  move while a test flew, so every metre looked like a jump. All five tests with players pass on
+  move while a test flew, so every metre looked like a jump. All six tests with players pass on
   Roblox 0.751, among them a whole paid job from Gull Bay to Pine Ridge.
+- A seat welded to a pilot pulls the aircraft to the pilot when the pilot's body is the heavier
+  root, so the aircraft sank into the ground and the flight model called it a crash. The pilot is
+  moved to the seat first, and the aircraft's root has the highest `RootPriority`.
 - An Instance kept in a tag's field did not work in tests: the stand-in server had no
   `InstanceHandle`, and a test player is a table. Both are fixed beside this game.

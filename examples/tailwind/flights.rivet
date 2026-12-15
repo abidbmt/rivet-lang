@@ -1,8 +1,8 @@
 use rivet.note.{tell}
 use airframes.{Plane, Airframe}
 use airports.{Airport, airports, nearest}
-use craft.{Craft, Shell, build_craft, hold_up, wreckage}
-use flight.{Wreck}
+use craft.{Craft, Shell, build_craft, hold_up, wreckage, probe_of}
+use flight.{Wreck, parked, settle}
 use jobs.{Job, offers, payout, allowed}
 use pilot.{Logbook, Pilot, Sortie, better}
 use watch.{Sample, Happened, observe, follow, judge, grade_pays}
@@ -77,7 +77,10 @@ pub server remote fn fly(player: Player, at: int, plane: Plane) {
     shell.Body.Anchored = false
     shell.Body.SetNetworkOwner(player)
     hold_up(shell)
+
+    -- The pilot goes to the seat, never the aircraft to the pilot.
     let seat = shell.Seat
+    body.PivotTo(seat.CFrame * CFrame(0, 3, 0))
     seat.Sit(body.Humanoid)
 
     on seat.GetPropertyChangedSignal("Occupant") {
@@ -381,4 +384,27 @@ test("a job flown from Gull Bay to Pine Ridge is paid, graded by the landing") {
     expect(book.jobs == 1 and book.landings == 1)
     expect(book.money == 300 + payout(job, grade_pays(landing.grade), false))
     expect(book.flown > 60)
+}
+
+test("each aircraft stands level on its wheels at every spot, as its pilot's client flies it") {
+    let ann = await join("Ann", at: Vector3(0, 14, 300))
+    let probe = probe_of(workspace.FindFirstChild("World")!)
+    Logbook.of(ann)!.owned = Set(Plane.cases)
+
+    for at in 1..airports().len() {
+        for plane in Plane.cases {
+            fly(ann, at, plane)
+            let shell = Pilot.of(ann)!.sortie!.craft as? Shell ?? return
+            let flight = parked(plane.frame(), shell.Body.CFrame)
+
+            settle(flight, probe, 3)
+
+            expect(flight.wreck == nil)
+            expect(flight.wheels == 3)
+            expect(flight.at.UpVector.Y > 0.99)
+            expect(flight.speed.Magnitude < 0.5)
+            park(ann)
+            await task.wait(1.1)
+        }
+    }
 }

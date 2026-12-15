@@ -66,6 +66,27 @@ fn disc(parent: Instance, at: Vector3, across: number, top: number, color: Color
     )
 }
 
+-- A long piece of ground with round ends, its top at `top`. The ends sit half a stud lower,
+-- so no two tops share a height where they overlap.
+fn ground(parent: Instance, middle: Vector3, along: Vector3, long: number, across: number, top: number, color: Color3, material: Enum.Material) {
+    let deep = top + 40
+    let at = Vector3(middle.X, top - deep / 2, middle.Z)
+
+    Part(
+        Name: "Ground",
+        Size: Vector3(across, deep, long),
+        CFrame: CFrame.lookAt(at, at + along),
+        Color: color,
+        Material: material,
+        Anchored: true,
+        Parent: parent,
+    )
+
+    for way in [1, -1] {
+        disc(parent, middle + along * (way * long / 2), across, top - 0.5, color, material)
+    }
+}
+
 -- An island under an airport: a beach, grass over it, hills and trees away from the runway.
 fn island(world: Folder, airport: Airport, dice: Random) {
     let land = Model(Name: airport.name, Parent: world)
@@ -73,19 +94,17 @@ fn island(world: Folder, airport: Airport, dice: Random) {
     let along = airport.along(1)
     let side = airport.across()
     let reach = studs(airport.length / 2) + 500
-    var d = -reach
 
-    while d <= reach {
-        let at = airport.centre + along * d
-        disc(land, at + side * 200, 2000, top - 4, SAND, .Sand)
-        disc(land, at + side * 150, 1700, top, GRASS, .Grass)
-        d += 800
-    }
+    -- The grass a stud under the runway, the beach four under that.
+    ground(land, airport.centre + side * 200, along, reach * 2, 2000, top - 5, SAND, .Sand)
+    ground(land, airport.centre + side * 150, along, reach * 2, 1700, top - 1, GRASS, .Grass)
 
     for _ in 1..14 {
         let down = dice.NextNumber(-reach, reach)
-        let out = dice.NextNumber(600, 950) * (if dice.NextNumber() < 0.5 { -1 } else { 1 })
         let size = dice.NextNumber(250, 700)
+
+        -- Clear of the runway and of the apron, the tower and the hangar, up to 300 studs out.
+        let out = (dice.NextNumber(400, 650) + size / 2) * (if dice.NextNumber() < 0.5 { -1 } else { 1 })
         let at = airport.centre + along * down + side * out
 
         Part(
@@ -160,7 +179,7 @@ fn runway(world: Folder, airport: Airport) {
         slab(strip, at, along, Vector3(wide, 1, piece), ASPHALT, .Asphalt, true)
     }
 
-    let paint = Vector3(0, 0.06, 0)
+    let paint = Vector3(0, 0.15, 0)
     var d = -long / 2 + 180
 
     while d < long / 2 - 180 {
@@ -237,11 +256,11 @@ fn apron(world: Folder, airport: Airport) {
     let ground = Vector3(0, -0.5, 0)
     let middle = airport.centre + side * 130
 
-    slab(yard, middle + ground, along, Vector3(140, 1, 420), CONCRETE, .Concrete, true)
-    slab(yard, airport.centre + side * 70 + ground + Vector3(0, 0.02, 0), side, Vector3(36, 1, 70), ASPHALT, .Asphalt, true)
+    slab(yard, middle + ground, along, Vector3(140, 1, 720), CONCRETE, .Concrete, true)
+    slab(yard, airport.centre + side * 70 + ground + Vector3(0, 0.25, 0), side, Vector3(36, 1, 70), ASPHALT, .Asphalt, true)
 
     for spot in airport.spots() {
-        slab(yard, spot.Position + Vector3(0, 0.06, 0), spot.LookVector, Vector3(1, 0.1, 50), LAMP, .SmoothPlastic, false)
+        slab(yard, spot.Position + Vector3(0, 0.15, 0), spot.LookVector, Vector3(1, 0.1, 50), LAMP, .SmoothPlastic, false)
     }
 
     let tower_at = middle + side * 110 + along * 150
@@ -292,7 +311,7 @@ fn apron(world: Folder, airport: Airport) {
     SpawnLocation(
         Name: "{airport.code} spawn",
         Size: Vector3(12, 1, 12),
-        CFrame: CFrame(middle + side * 50 + along * 150),
+        CFrame: CFrame(middle + side * 55),
         Anchored: true,
         Neutral: true,
         Transparency: 1,
