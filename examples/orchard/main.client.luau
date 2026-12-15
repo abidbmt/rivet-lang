@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1472 150 1482 0 1484 3 1485 9 1488 10 1489 9 1490 11 1491 9 1492 12 1493 9 1495 15 1496 9 1498 3 1499 20 1500 21 1501 20 1502 22 1503 20 1504 23 1505 20 1506 3 1509 38 1510 39 1511 38 1512 40 1513 38 1514 41 1515 38 1516 3 1519 46 1520 3 1522 56 1523 57 1524 56 1526 60 1527 61 1529 63 1530 64 1533 67 1534 64 1536 71 1537 72 1539 74 1540 75 1543 78 1544 75 1546 103 1547 104 1548 103 1550 164 1551 165 1552 166 1553 167 1554 174 1556 176 1557 177 1558 178 1559 177 1560 179 1561 177 1562 180 1563 177 1564 176 1566 296 1567 297 1569 299 1570 300 1572 301 1573 302 1575 304 1576 305 1577 306 1583 299 1585 488 1586 489 1588 491 1589 492 1595 494 1596 495 1600 499 1605 500 1606 499 1608 503 1609 504 1615 505 1616 504 1618 523 1620 525 1621 526 1625 525 1627 686 1628 687 1629 688 1631 690 1632 691 1635 694 1637 696 1638 697 1639 698 1643 702 1644 703 1645 702 1647 707 1648 708 1649 707 1651 712 1652 713 1665 714 1666 715 1667 714 1669 718 1670 719 1672 720 1678 721 1683 722 1684 723 1685 724 1686 725 1687 726 1688 727 1689 728 1691 729 1692 730 1699 733 1700 734 1702 736 1703 737 1706 740 1709 741 1711 743 1716 747 1717 743 1719 750 1721 751 1722 752 1728 754 1733 755 1736 756 1741 757 1742 758 1743 759 1744 760 1745 761 1746 762 1747 763 1748 764 1749 755 1752 767 1755 768 1760 769 1761 770 1762 771 1763 772 1764 773 1765 774 1766 775 1767 767 1770 778 1772 779 1773 780 1774 781 1775 782 1776 783 1777 784 1778 785 1779 786 1780 778 1783 789 1784 790 1785 791 1786 793 1788 794 1793 795 1794 796 1795 797 1796 798 1798 799 1799 800 1805 802 1808 803 1813 804 1814 805 1815 806 1816 807 1817 808 1818 802 1821 811 1822 812 1823 813 1824 814 1825 815 1826 816 1827 817 1828 818 1830 819 1831 820 1838 811 1840 823 1841 824 1844 827 1845 828 1846 829 1847 830 1848 831 1849 832 1850 833 1851 834 1853 835 1854 836 1861 827 1863 839 1864 840 1868 793 1869 844 1871 845 1877 846 1882 847 1883 848 1884 849 1885 850 1886 851 1887 852 1889 853 1890 854 1897 844 1900 754 1902 859 1903 860 1904 861 1905 862 1906 863 1908 865 1909 866 1912 867 1922 868 1931 869 1932 870 1933 871 1934 872 1935 873 1936 866 1940 860 1943 878 1944 879 1945 880 1946 881 1947 882 1949 884 1950 885 1952 886 1953 887 1954 888 1955 889 1956 890 1957 891 1958 892 1959 885 1963 879 1970 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 677, "main.rivet", 896}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1472 150 1482 0 1484 3 1485 9 1488 10 1489 9 1490 11 1491 9 1492 12 1493 9 1495 15 1496 9 1498 3 1499 20 1500 21 1501 20 1502 22 1503 20 1504 23 1505 20 1506 3 1509 38 1510 39 1511 38 1512 40 1513 38 1514 41 1515 38 1516 3 1519 46 1520 3 1522 56 1523 57 1524 56 1526 60 1527 61 1529 63 1530 64 1533 67 1534 64 1536 71 1537 72 1539 74 1540 75 1543 78 1544 75 1546 103 1547 104 1548 103 1550 164 1551 165 1552 166 1553 167 1554 174 1556 176 1557 177 1558 178 1559 177 1560 179 1561 177 1562 180 1563 177 1564 176 1566 296 1567 297 1569 299 1570 300 1572 301 1573 302 1575 304 1576 305 1577 306 1583 299 1585 488 1586 489 1588 491 1589 492 1595 494 1596 495 1600 499 1605 500 1606 499 1608 503 1609 504 1615 505 1616 504 1618 523 1620 525 1621 526 1625 525 1627 686 1628 687 1629 688 1631 690 1632 691 1635 694 1637 696 1638 697 1639 698 1643 702 1644 703 1645 702 1647 707 1648 708 1649 707 1651 712 1652 713 1665 714 1666 715 1667 714 1669 718 1670 719 1672 720 1678 721 1683 722 1684 723 1685 724 1686 725 1687 726 1688 727 1689 728 1691 729 1692 730 1699 733 1700 734 1702 736 1703 737 1706 740 1709 741 1711 743 1716 747 1717 743 1719 750 1721 751 1722 752 1728 754 1732 755 1735 756 1740 757 1741 758 1742 759 1743 760 1744 761 1745 762 1746 763 1747 764 1748 755 1751 767 1754 768 1759 769 1760 770 1761 771 1762 772 1763 773 1764 774 1765 775 1766 767 1769 778 1771 779 1772 780 1773 781 1774 782 1775 783 1776 784 1777 785 1778 786 1779 778 1782 789 1783 790 1784 791 1785 793 1787 794 1792 795 1793 796 1794 797 1795 798 1797 800 1803 802 1806 803 1811 804 1812 805 1813 806 1814 807 1815 808 1816 802 1819 811 1820 812 1821 813 1822 814 1823 815 1824 816 1825 817 1826 818 1828 819 1829 820 1836 811 1838 823 1839 824 1842 827 1843 828 1844 829 1845 830 1846 831 1847 832 1848 833 1849 834 1851 835 1852 836 1859 827 1861 839 1862 840 1865 793 1866 844 1868 845 1874 846 1879 847 1880 848 1881 849 1882 850 1883 851 1884 852 1886 853 1887 854 1894 844 1895 754 1897 859 1898 860 1899 861 1900 862 1901 863 1903 865 1904 866 1907 867 1917 868 1926 869 1927 870 1928 871 1929 872 1930 873 1931 866 1935 860 1938 878 1939 879 1940 880 1941 881 1942 882 1944 884 1945 885 1947 886 1948 887 1949 888 1950 889 1951 890 1952 891 1953 892 1954 885 1958 879 1965 0", {"rules.rivet", 0, "grower.rivet", 146, "look.rivet", 161, "orchard.rivet", 182, "rivet/note.rivet", 295, "picking.rivet", 309, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 677, "main.rivet", 896}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1730,173 +1730,168 @@ do
 		screengui.ResetOnSpawn = false
 
 		do
-			do
-				local _6 = Instance.new("TextLabel")
+			local _6 = Instance.new("TextLabel")
 
-				local function _7()
-					_6.Text = `{Grower.record.coins} coins    {title(Grower.record.pies)}    {Grower.record.pies} pies baked`
-				end
-
-				rivet_follow(_6, _7, rivet_shows[4], rivet_shows[5])
-				_6.Position = UDim2.new(0, 16, 0, 16)
-				_6.Size = UDim2.new(0, 460, 0, 32)
-				_6.BackgroundTransparency = 1
-				_6.TextColor3 = GOLD
-				_6.TextStrokeTransparency = 0.4
-				_6.TextScaled = true
-				_6.TextXAlignment = Enum.TextXAlignment.Left
-				_6.Font = Enum.Font.BuilderSansBold
-				_6.Parent = screengui
+			local function _7()
+				_6.Text = `{Grower.record.coins} coins    {title(Grower.record.pies)}    {Grower.record.pies} pies baked`
 			end
 
-			do
-				local _8 = Instance.new("TextLabel")
-
-				local function _9()
-					_8.Text = basket_text()
-				end
-
-				rivet_follow(_8, _9, rivet_shows[3], rivet_shows[6])
-				_8.Position = UDim2.new(0, 16, 0, 50)
-				_8.Size = UDim2.new(0, 520, 0, 24)
-				_8.BackgroundTransparency = 1
-				_8.TextColor3 = LIGHT
-				_8.TextStrokeTransparency = 0.6
-				_8.TextScaled = true
-				_8.TextXAlignment = Enum.TextXAlignment.Left
-				_8.Parent = screengui
-			end
-
-			do
-				local _10 = Instance.new("TextLabel")
-				_10.Text = `Click a ripe tree to pick it and the stall to sell. A pie is 3 apples, 2 pears and a plum: {40} coins`
-				_10.Position = UDim2.new(0, 16, 0, 76)
-				_10.Size = UDim2.new(0, 620, 0, 20)
-				_10.BackgroundTransparency = 1
-				_10.TextColor3 = LIGHT
-				_10.TextStrokeTransparency = 0.6
-				_10.TextScaled = true
-				_10.TextXAlignment = Enum.TextXAlignment.Left
-				_10.Parent = screengui
-			end
-
-			offer_button(me, 2, 0).Parent = screengui
-			offer_button(me, 1, 1).Parent = screengui
-			offer_button(me, 0, 2).Parent = screengui
-			local frame = Instance.new("Frame")
-
-			local function _11()
-				frame.Visible = offered ~= ""
-			end
-
-			rivet_follow(frame, _11, rivet_shows[2])
-			frame.Position = UDim2.new(0.5, -220, 1, -150)
-			frame.Size = UDim2.new(0, 440, 0, 96)
-			frame.BackgroundColor3 = PANEL
-			frame.BackgroundTransparency = 0.15
-
-			do
-				do
-					local _12 = Instance.new("UICorner")
-					_12.CornerRadius = UDim.new(0, 10)
-					_12.Parent = frame
-				end
-
-				do
-					local _13 = Instance.new("TextLabel")
-
-					local function _14()
-						_13.Text = offered
-					end
-
-					rivet_follow(_13, _14, rivet_shows[2])
-					_13.Position = UDim2.new(0, 12, 0, 8)
-					_13.Size = UDim2.new(1, -24, 0, 36)
-					_13.BackgroundTransparency = 1
-					_13.TextColor3 = LIGHT
-					_13.TextScaled = true
-					_13.Parent = frame
-				end
-
-				local yes = Instance.new("TextButton")
-				yes.Text = "Accept"
-				yes.Position = UDim2.new(0, 12, 1, -46)
-				yes.Size = UDim2.new(0.5, -18, 0, 38)
-				yes.BackgroundColor3 = OFFER
-				yes.TextColor3 = PANEL
-				yes.TextScaled = true
-				yes.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _15 = Instance.new("UICorner")
-						_15.CornerRadius = UDim.new(0, 8)
-						_15.Parent = yes
-					end
-				end
-
-				yes.Parent = frame
-
-				yes.Activated:Connect(rivet_thread("`on` at screen.rivet:146", function()
-					remote_accept:FireServer()
-				end, true))
-
-				local no = Instance.new("TextButton")
-				no.Text = "Decline"
-				no.Position = UDim2.new(0.5, 6, 1, -46)
-				no.Size = UDim2.new(0.5, -18, 0, 38)
-				no.BackgroundColor3 = GREY
-				no.TextColor3 = LIGHT
-				no.TextScaled = true
-				no.Font = Enum.Font.BuilderSansBold
-
-				do
-					do
-						local _16 = Instance.new("UICorner")
-						_16.CornerRadius = UDim.new(0, 8)
-						_16.Parent = no
-					end
-				end
-
-				no.Parent = frame
-
-				no.Activated:Connect(rivet_thread("`on` at screen.rivet:162", function()
-					remote_decline:FireServer()
-				end, true))
-			end
-
-			frame.Parent = screengui
-			local textlabel = Instance.new("TextLabel")
-
-			local function _17()
-				textlabel.Text = note
-			end
-
-			rivet_follow(textlabel, _17, rivet_shows[1])
-
-			local function _18()
-				textlabel.Visible = note ~= ""
-			end
-
-			rivet_follow(textlabel, _18, rivet_shows[1])
-			textlabel.Position = UDim2.new(0.5, -260, 1, -200)
-			textlabel.Size = UDim2.new(0, 520, 0, 36)
-			textlabel.BackgroundColor3 = PANEL
-			textlabel.BackgroundTransparency = 0.2
-			textlabel.TextColor3 = LIGHT
-			textlabel.TextScaled = true
-
-			do
-				do
-					local _19 = Instance.new("UICorner")
-					_19.CornerRadius = UDim.new(0, 8)
-					_19.Parent = textlabel
-				end
-			end
-
-			textlabel.Parent = screengui
+			rivet_follow(_6, _7, rivet_shows[4], rivet_shows[5])
+			_6.Position = UDim2.new(0, 16, 0, 16)
+			_6.Size = UDim2.new(0, 460, 0, 32)
+			_6.BackgroundTransparency = 1
+			_6.TextColor3 = GOLD
+			_6.TextStrokeTransparency = 0.4
+			_6.TextScaled = true
+			_6.TextXAlignment = Enum.TextXAlignment.Left
+			_6.Font = Enum.Font.BuilderSansBold
+			_6.Parent = screengui
 		end
 
+		do
+			local _8 = Instance.new("TextLabel")
+
+			local function _9()
+				_8.Text = basket_text()
+			end
+
+			rivet_follow(_8, _9, rivet_shows[3], rivet_shows[6])
+			_8.Position = UDim2.new(0, 16, 0, 50)
+			_8.Size = UDim2.new(0, 520, 0, 24)
+			_8.BackgroundTransparency = 1
+			_8.TextColor3 = LIGHT
+			_8.TextStrokeTransparency = 0.6
+			_8.TextScaled = true
+			_8.TextXAlignment = Enum.TextXAlignment.Left
+			_8.Parent = screengui
+		end
+
+		do
+			local _10 = Instance.new("TextLabel")
+			_10.Text = `Click a ripe tree to pick it and the stall to sell. A pie is 3 apples, 2 pears and a plum: {40} coins`
+			_10.Position = UDim2.new(0, 16, 0, 76)
+			_10.Size = UDim2.new(0, 620, 0, 20)
+			_10.BackgroundTransparency = 1
+			_10.TextColor3 = LIGHT
+			_10.TextStrokeTransparency = 0.6
+			_10.TextScaled = true
+			_10.TextXAlignment = Enum.TextXAlignment.Left
+			_10.Parent = screengui
+		end
+
+		offer_button(me, 2, 0).Parent = screengui
+		offer_button(me, 1, 1).Parent = screengui
+		offer_button(me, 0, 2).Parent = screengui
+		local frame = Instance.new("Frame")
+
+		local function _11()
+			frame.Visible = offered ~= ""
+		end
+
+		rivet_follow(frame, _11, rivet_shows[2])
+		frame.Position = UDim2.new(0.5, -220, 1, -150)
+		frame.Size = UDim2.new(0, 440, 0, 96)
+		frame.BackgroundColor3 = PANEL
+		frame.BackgroundTransparency = 0.15
+
+		do
+			local _12 = Instance.new("UICorner")
+			_12.CornerRadius = UDim.new(0, 10)
+			_12.Parent = frame
+		end
+
+		do
+			local _13 = Instance.new("TextLabel")
+
+			local function _14()
+				_13.Text = offered
+			end
+
+			rivet_follow(_13, _14, rivet_shows[2])
+			_13.Position = UDim2.new(0, 12, 0, 8)
+			_13.Size = UDim2.new(1, -24, 0, 36)
+			_13.BackgroundTransparency = 1
+			_13.TextColor3 = LIGHT
+			_13.TextScaled = true
+			_13.Parent = frame
+		end
+
+		local yes = Instance.new("TextButton")
+		yes.Text = "Accept"
+		yes.Position = UDim2.new(0, 12, 1, -46)
+		yes.Size = UDim2.new(0.5, -18, 0, 38)
+		yes.BackgroundColor3 = OFFER
+		yes.TextColor3 = PANEL
+		yes.TextScaled = true
+		yes.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _15 = Instance.new("UICorner")
+				_15.CornerRadius = UDim.new(0, 8)
+				_15.Parent = yes
+			end
+		end
+
+		yes.Parent = frame
+
+		yes.Activated:Connect(rivet_thread("`on` at screen.rivet:146", function()
+			remote_accept:FireServer()
+		end, true))
+
+		local no = Instance.new("TextButton")
+		no.Text = "Decline"
+		no.Position = UDim2.new(0.5, 6, 1, -46)
+		no.Size = UDim2.new(0.5, -18, 0, 38)
+		no.BackgroundColor3 = GREY
+		no.TextColor3 = LIGHT
+		no.TextScaled = true
+		no.Font = Enum.Font.BuilderSansBold
+
+		do
+			do
+				local _16 = Instance.new("UICorner")
+				_16.CornerRadius = UDim.new(0, 8)
+				_16.Parent = no
+			end
+		end
+
+		no.Parent = frame
+
+		no.Activated:Connect(rivet_thread("`on` at screen.rivet:162", function()
+			remote_decline:FireServer()
+		end, true))
+
+		frame.Parent = screengui
+		local textlabel = Instance.new("TextLabel")
+
+		local function _17()
+			textlabel.Text = note
+		end
+
+		rivet_follow(textlabel, _17, rivet_shows[1])
+
+		local function _18()
+			textlabel.Visible = note ~= ""
+		end
+
+		rivet_follow(textlabel, _18, rivet_shows[1])
+		textlabel.Position = UDim2.new(0.5, -260, 1, -200)
+		textlabel.Size = UDim2.new(0, 520, 0, 36)
+		textlabel.BackgroundColor3 = PANEL
+		textlabel.BackgroundTransparency = 0.2
+		textlabel.TextColor3 = LIGHT
+		textlabel.TextScaled = true
+
+		do
+			do
+				local _19 = Instance.new("UICorner")
+				_19.CornerRadius = UDim.new(0, 8)
+				_19.Parent = textlabel
+			end
+		end
+
+		textlabel.Parent = screengui
 		screengui.Parent = gui
 
 		rivet_tag_signal("Tree", "BasePart", true):Connect(rivet_thread("`on` at screen.rivet:182", function(tree_)

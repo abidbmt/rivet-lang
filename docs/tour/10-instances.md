@@ -62,7 +62,24 @@ Model(Name: "Tree", Parent: workspace) {
 }
 ```
 
-A `let` in the block names a child, and a function that gives an Instance can be called there too. [Screens](../guides/screens.md) are built this way.
+A `let` in the block names a child, and the name is seen after the block too, so the parts a game keeps are named where they are made. A line in the block can set the Instance's own properties before it goes in:
+
+```rivet
+let door = Model(Name: "Door", Parent: workspace) {
+    let panel = Part(
+        Name: "Panel",
+        Size: Vector3(4, 7, 0.5),
+        Position: Vector3(0, 3.5, 10),
+        Anchored: true,
+    )
+
+    door.PrimaryPart = panel
+}
+
+panel.Transparency = 0.5
+```
+
+A function that gives an Instance can be called in the block too. [Screens](../guides/screens.md) are built this way.
 
 ## Properties, methods and services
 

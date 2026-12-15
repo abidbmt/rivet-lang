@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 959 162 969 1 970 2 972 4 973 5 975 6 976 7 978 9 979 10 980 11 986 4 987 474 988 475 990 477 991 478 995 477 999 481 1000 482 1002 483 1010 482 1012 486 1014 487 1015 488 1021 490 1022 491 1026 494 1031 495 1033 496 1034 497 1035 498 1036 499 1038 500 1043 495 1046 503 1048 504 1049 505 1050 506 1051 507 1052 508 1053 509 1055 510 1064 503 1068 494 1074 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 959 162 969 1 970 2 972 4 973 5 975 6 976 7 978 9 979 10 980 11 986 4 987 473 988 474 990 476 991 477 995 476 999 480 1000 481 1002 482 1010 481 1012 485 1014 486 1015 487 1021 489 1022 490 1026 493 1031 494 1033 495 1034 496 1035 497 1036 498 1038 499 1043 494 1046 502 1048 503 1049 504 1050 505 1051 506 1052 507 1053 508 1055 509 1064 502 1068 493 1074 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1012,13 +1012,13 @@ end
 do
 	local function _3()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:413")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:412")
 
 		if gui == nil then
 			return
 		end
 
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:415", @native function()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:414", @native function()
 			now = os.clock()
 			rivet_show(rivet_shows[2])
 		end, true))
