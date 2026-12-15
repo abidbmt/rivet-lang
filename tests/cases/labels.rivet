@@ -3,9 +3,9 @@ let grid = [[1, 2, 3], [4, 0, 6], [7, 8, 9]]
 fn first_zero(rows: [[int]]) -> (int, int)? {
     var found: (int, int)? = nil
 
-    rows: for y in 1..rows.len() {
-        for x in 1..rows[y].len() {
-            if rows[y][x] == 0 {
+    rows: for (y, row) in rows.enumerate() {
+        for (x, cell) in row.enumerate() {
+            if cell == 0 {
                 found = (x, y)
                 break rows
             }

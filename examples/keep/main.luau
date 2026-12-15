@@ -2433,8 +2433,8 @@ end
 	rivet_sort(all, _9)
 	rivet_synced(4)
 
-	for i = 1, #all do
-		(all[i] or rivet_past_end(all, i)).rank = i
+	for i: number, line: {any} in all do
+		line.rank = i
 		rivet_synced(4)
 	end
 
@@ -2488,8 +2488,8 @@ end
 		rivet_synced(3)
 		local kinds: {any} = wave_kinds(w)
 
-		for i = 1, #kinds do
-			spawn_monster(kinds[i] or rivet_past_end(kinds, i), (i - 1) % 4 + 1)
+		for i: number, kind: number in kinds do
+			spawn_monster(kind, (i - 1) % 4 + 1)
 			task.wait(if w < 5 then 0.6 else 0.35)
 
 			if heart <= 0 then

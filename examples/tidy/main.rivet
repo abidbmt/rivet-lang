@@ -45,8 +45,8 @@ on line_button.Click {
     let recording = begin("Line up")
     let lined = line_up(spots)
 
-    for i in 1..parts.len() {
-        parts[i].Position = lined[i]
+    for (i, part) in parts.enumerate() {
+        part.Position = lined[i]
     }
 
     finish(recording)
