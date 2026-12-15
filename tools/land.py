@@ -256,6 +256,7 @@ def run_logged(args, log, env=None):
         watcher.start()
         for line in p.stdout:
             sys.stdout.write(line)
+            sys.stdout.flush()
             f.write(line)
         passed = p.wait() == 0
         watcher.join(timeout=5)
@@ -608,7 +609,7 @@ def try_batch(batch, catch, here, dry):
         if not written_again(catch, log):
             say("The batch doesn't build, or its tests fail with RIVET_ACCEPT=1")
             return [], (stacked, log)
-        if not run_logged(["sh", "tools/check.sh"], log):
+        if not run_logged(["sh", "tools/check.sh"], log, {"RIVET_WRITTEN": " ".join(catch.WRITERS)}):
             return [], (stacked, log)
     except Starved as e:
         with open(log, "a", encoding="utf-8") as f:

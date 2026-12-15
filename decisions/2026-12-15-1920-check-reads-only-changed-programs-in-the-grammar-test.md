@@ -12,3 +12,8 @@
            it left, so the lander halves the rest instead of starting over with a fresh
            batch; the last one left goes back without a check of its own. The first day
            of batches lost three rounds to one pull request this way.
+  also:    the lander writes every expected file with eight tests under RIVET_ACCEPT=1,
+           which runs every other check those tests hold, then ran them again in
+           check.sh; now it tells check.sh (RIVET_WRITTEN), which runs the rest. With
+           five large games landed, check.sh had grown to 12 minutes a batch, and the
+           writing to 4. check.sh says how long each step took.

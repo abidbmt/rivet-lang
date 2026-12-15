@@ -13,7 +13,8 @@ root=$(pwd)
 editors=no
 [ "${1:-}" = "--editors" ] && editors=yes
 
-say() { printf '\n== %s\n' "$*"; }
+began=$(date +%s)
+say() { printf '\n== %s (%ss in)\n' "$*" "$(( $(date +%s) - began ))"; }
 
 say "Main merged in"
 python3 tools/catch-up.py --no-test
@@ -46,7 +47,20 @@ if ! printf '%s\n' "$changed" | grep -qE '^compiler/(grammar/|src/syntax/|tests/
   RIVET_GRAMMAR_ONLY=$(printf '%s\n' "$changed" | grep -E '\.rivet$|^language\.md$' || true)
   export RIVET_GRAMMAR_ONLY
 fi
-cargo test -q
+if [ -n "${RIVET_WRITTEN:-}" ]; then
+  # The lander has just written every expected file with these tests, under
+  # RIVET_ACCEPT=1, which runs every other check they hold: run the rest.
+  rest=""
+  for t in tests/*.rs; do
+    t=$(basename "$t" .rs)
+    case " $RIVET_WRITTEN " in *" $t "*) ;; *) rest="$rest --test $t" ;; esac
+  done
+  # shellcheck disable=SC2086
+  cargo test -q --lib --bins $rest
+  cargo test -q --doc
+else
+  cargo test -q
+fi
 
 say "Every example's tests, off Roblox"
 cd "$root"
