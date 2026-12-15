@@ -20,6 +20,7 @@ impl Checker<'_> {
             self.p.types.get(ty),
             Ty::Int
                 | Ty::Number
+                | Ty::Moment
                 | Ty::String
                 | Ty::Bool
                 | Ty::Error

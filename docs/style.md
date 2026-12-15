@@ -408,6 +408,39 @@ task.spawn(|| {
 })
 ```
 
+A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`.
+
+```rivet
+use rivet.time.{clock_to}
+
+synced var vote_ends = Moment.now()
+
+fn open_vote() {
+    vote_ends = Moment.now() + 30
+}
+
+client {
+    TextLabel(Text: "Vote: {clock_to(vote_ends)}", Visible: Moment.now() < vote_ends)
+}
+```
+
+```rivet,avoid
+synced var vote_left = 0
+
+spawn {
+    vote_left = 30
+
+    while vote_left > 0 {
+        await task.wait(1)
+        vote_left -= 1
+    }
+}
+
+client {
+    TextLabel(Text: "Vote: {vote_left // 60}:{string.format("%02d", vote_left % 60)}")
+}
+```
+
 Parts of a game tell each other what happened through the game's own events: `event fn`, with its values and no body, in one file the others `use`. Fire it by calling it, hear it with `on`, for a while with `until`, and wait for the next with `await`. Not a signal library, a `BindableEvent`, or a struct holding a list of functions.
 
 ```rivet

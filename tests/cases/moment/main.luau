@@ -1,0 +1,1304 @@
+--!nocheck
+--!nolint
+--!optimize 2
+-- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+
+do
+	local map, files, shift = "1 0 1137 40 1143 0 1229 44 1233 0 1235 3 1236 4 1237 5 1238 6 1241 7 1244 10 1247 12 1248 10 1250 21 1251 22 1252 23 1255 22 1257 27 1258 28 1259 27 1261 37 1263 38 1266 54 1267 56 1273 58 1274 59 1277 62 1279 63 1282 55 1298 66 1299 67 1303 0", {"rivet/time.rivet", 0, "main.rivet", 29}, debug.info(1, "l") - 8
+	local source = debug.info(1, "s")
+	local starts, lines
+
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+
+		local low, high, found = 1, #starts, 0
+
+		while low <= high do
+			local mid = (low + high) // 2
+
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+
+		local line = lines[found]
+
+		if line == nil or line == 0 then
+			return nil
+		end
+
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+
+		return nil
+	end
+
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+
+		local out = { text }
+		local level = 2
+
+		while true do
+			local s, l, name = debug.info(level, "sln")
+
+			if s == nil then
+				break
+			end
+
+			local at = s == source and place(l)
+
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+
+			level += 1
+		end
+
+		return table.concat(out, "\n")
+	end
+
+	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- the frame's clock in ms times 4096, and a row holds it plus the
+	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- its values come packed (or false), then how to write each value: an
+	-- enum by its cases' names, an Instance by its place (`i`), a string in
+	-- quotes (`s`), a case with values by its name (`c`).
+	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+
+	do
+		local first = table.create(4, false)
+		local row = first
+
+		for _ = 2, 12 do
+			row[1] = table.create(4, false)
+			row = row[1]
+		end
+
+		row[1] = first
+		rivet_ring = first
+	end
+
+	game:GetService("RunService").Heartbeat:Connect(function()
+		rivet_stamp = os.clock() * 1000 // 1 * 4096
+	end)
+
+	local function said(v: any, how: any): string
+		if v == nil then
+			return "nil"
+		elseif type(how) == "table" then
+			return `.{how[v + 1]}`
+		elseif how == "i" and typeof(v) == "Instance" then
+			return v:GetFullName()
+		elseif how == "s" then
+			return string.format("%q", v)
+		elseif typeof(v) == "Vector3" then
+			return `Vector3({v.X}, {v.Y}, {v.Z})`
+		end
+
+		return if how == "c" then `.{v[1]}(…)` elseif type(v) == "table" then "{…}" else tostring(v)
+	end
+
+	-- A call of remote `n` as a stop writes it, from what came with it: the
+	-- player, the call's number when `numbered`, then the values.
+	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
+		local remote = rivet_said[n]
+		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
+		local first = 1
+
+		if remote[2] then
+			local read = table.pack(pcall(remote[2], table.unpack(values, 1, values.n)))
+
+			if read[1] and read[2] then
+				values, first = read, 3
+			end
+		end
+
+		local out = {}
+
+		for k = 3, #remote do
+			out[k - 2] = said(values[first + k - 3], remote[k])
+		end
+
+		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
+	end
+
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?,
+		heard: number?
+	): (...any) -> ()
+		return function(...)
+			local t = 0
+
+			if timed then
+				if begin then
+					begin(started)
+				end
+
+				t = os.clock()
+			end
+
+			local ok, message = xpcall(f, trace, ...)
+
+			if timed then
+				local took = os.clock() - t
+
+				if finish then
+					finish()
+				end
+
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
+				end
+			end
+
+			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
+
+				local text = `{message}\n  in the {started}`
+
+				if heard then
+					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
+				end
+
+				local rows, row, now = {}, rivet_ring, os.clock()
+
+				for _ = 1, 12 do
+					if row[2] then
+						local call = call_text(row[3] % 4096, false, row[2], table.unpack(row, 4, 4))
+						local ago = now - row[3] // 4096 / 1000
+						table.insert(rows, `\n    {call}, {string.format("%.1f", math.max(ago, 0))} s before`)
+					end
+
+					row = row[1]
+				end
+
+				if #rows > 0 then
+					text ..= "\n  the last calls the server heard, oldest first:" .. table.concat(rows)
+				end
+
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
+
+				error(text, 0)
+			end
+		end
+	end
+end
+
+local function rivet_whole(f: string, ...): never
+	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+
+	return true
+end
+
+local rivet_syncs = {}
+local rivet_sync_due = {}
+local rivet_sync_going = false
+
+local function rivet_sync_copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+
+	local out = {}
+
+	for k, x in v do
+		out[k] = rivet_sync_copy(x)
+	end
+
+	return out
+end
+
+local function rivet_sync_send()
+	rivet_sync_going = false
+
+	for s in rivet_sync_due do
+		local v = s.get()
+
+		if not rivet_same(v, s.sent) then
+			s.sent = rivet_sync_copy(v)
+			s.all(v)
+		end
+	end
+
+	table.clear(rivet_sync_due)
+end
+
+local function rivet_synced(i: number)
+	local s = rivet_syncs[i]
+
+	if s == nil then
+		return
+	end
+
+	rivet_sync_due[s] = true
+
+	if not rivet_sync_going then
+		rivet_sync_going = true
+		task.defer(rivet_sync_send)
+	end
+end
+
+local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
+	local first = rivet_sync_copy(s.sent)
+
+	game:GetService("Players").PlayerAdded:Connect(function(player)
+		if not rivet_same(s.sent, first) then
+			one(player, s.sent)
+		end
+	end)
+
+	return s
+end
+
+local Round_Waiting = table.freeze({"Waiting"})
+local rivet_remotes = Instance.new("Folder")
+rivet_remotes.Name = "RivetRemotes"
+local remote_wound = Instance.new("RemoteEvent")
+remote_wound.Name = "wound"
+remote_wound.Parent = rivet_remotes
+local remote_wind = Instance.new("RemoteEvent")
+remote_wind.Name = "wind"
+remote_wind.Parent = rivet_remotes
+local remote_synced_round = Instance.new("RemoteEvent")
+remote_synced_round.Name = "synced_round"
+remote_synced_round.Parent = rivet_remotes
+local remote_synced_wound_at = Instance.new("RemoteEvent")
+remote_synced_wound_at.Name = "synced_wound_at"
+remote_synced_wound_at.Parent = rivet_remotes
+rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+
+local function rivet_limit(per_second: number): (Player) -> boolean
+	local most = math.max(per_second, 1)
+	local buckets = {}
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		buckets[player] = nil
+	end)
+
+	return function(player)
+		local now = os.clock()
+		local bucket = buckets[player]
+
+		if bucket == nil then
+			bucket = { most, now }
+			buckets[player] = bucket
+		end
+
+		local calls = math.min(most, bucket[1] + (now - bucket[2]) * per_second)
+		bucket[2] = now
+
+		if calls < 1 then
+			bucket[1] = calls
+			return false
+		end
+
+		bucket[1] = calls - 1
+		return true
+	end
+end
+
+local remote_wind_limit = rivet_limit(2)
+local rivet_pack, rivet_unpack = {}, {}
+
+do
+	local out, room = buffer.create(256), 256
+
+	@native local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	@native local function uint(b: buffer, at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(b, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+
+		buffer.writeu8(b, at, n)
+		return at + 1
+	end
+
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+
+		return size
+	end
+
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	@native local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(out, at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(out, at, -n - n - 1)
+		end
+
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+
+	@native local function str(at: number, s: string): number
+		local n = #s
+
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+
+		at = uint(out, at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+
+			n += (c - 128) * scale
+			scale *= 128
+		end
+
+		return nil, at
+	end
+
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+
+		local z, after = readuint(b, at, len)
+
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+
+		return nil, at
+	end
+
+	function rivet_pack.synced_round(a1)
+		local at = 0
+		local c1 = a1[1]
+		buffer.writeu8(out, at, if c1 == "Waiting" then 0 else 1)
+		at += 1
+
+		if c1 == "Climbing" then
+			buffer.writef64(out, at, a1[2])
+			at += 8
+		end
+
+		return taken(at)
+	end
+end
+
+-- How a data store keeps each kind of value: JSON, so a Vector3 is three
+-- numbers and an enum's case is its name. A value that does not fit its
+-- shape gives false.
+local function rivet_decode(shape: any, raw: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" then
+			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
+		elseif shape == "number" then
+			return type(raw) == "number" and raw * 0 == 0, raw
+		elseif shape == "string" then
+			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
+		elseif shape == "bool" then
+			return type(raw) == "boolean", raw
+		end
+
+		local count = if shape == "CFrame" then 12 else 3
+
+		if type(raw) ~= "table" or #raw ~= count then
+			return false, nil
+		end
+
+		for i = 1, count do
+			local n = raw[i]
+
+			if type(n) ~= "number" or n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		if shape == "Vector3" then
+			return true, Vector3.new(raw[1], raw[2], raw[3])
+		elseif shape == "Color3" then
+			return true, Color3.new(raw[1], raw[2], raw[3])
+		end
+
+		return true, CFrame.new(table.unpack(raw))
+	end
+
+	if shape.cases then
+		-- A case is kept by its name, and is its place from 0 in Luau.
+		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		return at ~= nil, if at then at - 1 else nil
+	elseif shape.maybe then
+		if raw == nil then
+			return true, nil
+		end
+
+		return rivet_decode(shape.maybe, raw)
+	elseif type(raw) ~= "table" then
+		return false, nil
+	elseif shape.list then
+		-- An item that does not fit is left out.
+		local out = {}
+
+		for _, item in ipairs(raw) do
+			local fits, value = rivet_decode(shape.list, item)
+
+			if fits and value ~= nil then
+				table.insert(out, value)
+			end
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in raw do
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value = rivet_decode(shape.map, item)
+
+			if key_fits and fits and value ~= nil then
+				out[key] = value
+			end
+		end
+
+		return true, out
+	end
+
+	-- A struct: a field that does not fit takes its default, and a struct
+	-- missing a field with none does not fit.
+	local out = {}
+
+	for _, field in shape.fields do
+		local v = raw[field[1]]
+
+		if v == nil and field[4] ~= nil then
+			v = raw[field[4]]
+		end
+
+		local fits, value = rivet_decode(field[2], v)
+
+		if fits then
+			out[field[1]] = value
+		elseif field[3] ~= nil then
+			out[field[1]] = field[3]()
+		else
+			return false, nil
+		end
+	end
+
+	return true, out
+end
+
+-- The JSON a data store keeps for a value. A number that is NaN or infinite,
+-- or a string that is not UTF-8, gives false: the save leaves it out.
+local function rivet_encode(shape: any, v: any): (boolean, any)
+	if type(shape) == "string" then
+		if shape == "int" or shape == "number" then
+			return v * 0 == 0, v
+		elseif shape == "string" then
+			return utf8.len(v) ~= nil, v
+		elseif shape == "bool" then
+			return true, v
+		end
+
+		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
+			elseif shape == "Color3" then { v.R, v.G, v.B }
+			else { v:GetComponents() }
+
+		for _, n in out do
+			if n * 0 ~= 0 then
+				return false, nil
+			end
+		end
+
+		return true, out
+	end
+
+	if shape.cases then
+		return true, shape.cases[v + 1]
+	elseif shape.maybe then
+		if v == nil then
+			return true, nil
+		end
+
+		return rivet_encode(shape.maybe, v)
+	elseif shape.list then
+		local out = {}
+
+		for _, item in v do
+			local fits, value = rivet_encode(shape.list, item)
+
+			if not fits then
+				return false, nil
+			end
+
+			table.insert(out, value)
+		end
+
+		return true, out
+	elseif shape.map then
+		local out = {}
+
+		for k, item in v do
+			local fits, value = rivet_encode(shape.map, item)
+
+			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
+				return false, nil
+			end
+
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+		end
+
+		return true, out
+	end
+
+	local out = {}
+
+	for _, field in shape.fields do
+		local fits, value = rivet_encode(field[2], v[field[1]])
+
+		if not fits then
+			return false, nil
+		end
+
+		out[field[1]] = value
+	end
+
+	return true, out
+end
+
+local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any)
+	local handlers = {}
+
+	return {
+		name = name,
+		fresh = fresh,
+		fields = fields,
+		mirror = mirror,
+		changed = {},
+		sent = setmetatable({}, { __mode = "k" }),
+		changed_all = false,
+		saves = {},
+		sessions = {},
+		handlers = handlers,
+		loaded = {
+			Connect = function(_, f)
+				table.insert(handlers, f)
+
+				return {
+					Disconnect = function()
+						local i = table.find(handlers, f)
+
+						if i ~= nil then
+							table.remove(handlers, i)
+						end
+					end,
+				}
+			end,
+		},
+	}
+end
+
+local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?)
+	local Players = game:GetService("Players")
+	local DataStoreService = game:GetService("DataStoreService")
+	local HttpService = game:GetService("HttpService")
+
+	-- A join waits this long for another server to let go of a player's
+	-- save, then takes it; a lock no save has touched for STALE is taken at
+	-- once. Each save is written every EVERY seconds, which keeps its lock.
+	local WAIT, STALE, EVERY = 30, 180, 60
+
+	-- Codes that no retry can mend: a bad request, Studio without API access,
+	-- a server shutting down, bad metadata.
+	local final = {
+		[101] = true, [102] = true, [103] = true, [104] = true, [105] = true, [106] = true,
+		[107] = true, [401] = true, [402] = true, [403] = true, [509] = true, [511] = true,
+		[512] = true, [513] = true,
+	}
+
+	-- Four tries, about 1, 2 and 4 seconds apart, each with up to a second
+	-- more at random so servers don't retry together.
+	local function attempt(f)
+		local err
+
+		for try = 1, 4 do
+			local ok, result = pcall(f)
+
+			if ok then
+				return true, result
+			end
+
+			err = result
+			local text = tostring(err)
+			local code = tonumber(string.match(text, "^(%d%d%d):"))
+
+			if (code ~= nil and final[code]) or string.find(text, "403", 1, true) or string.find(text, "publish", 1, true) then
+				break
+			end
+
+			if try < 4 then
+				task.wait(2 ^ (try - 1) + math.random())
+			end
+		end
+
+		return false, err
+	end
+
+	-- A struct a client reads as `.mine` has a RemoteEvent, by its name.
+	local folder = nil
+
+	for _, saved in kinds do
+		if saved.mirror then
+			if folder == nil then
+				folder = Instance.new("Folder")
+				folder.Name = "RivetSaved"
+			end
+
+			local remote = Instance.new("RemoteEvent")
+			remote.Name = saved.name
+			remote.Parent = folder
+			saved.remote = remote
+		end
+	end
+
+	if folder ~= nil then
+		folder.Parent = game:GetService("ReplicatedStorage")
+	end
+
+	local stores = {}
+
+	local function store(saved)
+		local s = stores[saved]
+
+		if s == nil then
+			if game.PlaceId == 0 then
+				error("this place is not published, so it has no data stores", 0)
+			end
+
+			s = DataStoreService:GetDataStore(saved.name)
+			stores[saved] = s
+		end
+
+		return s
+	end
+
+	-- One write, with the lock checked inside the same UpdateAsync: if
+	-- another server has taken the save, nothing is written and this server
+	-- stops saving it. Keys the struct doesn't know are kept, so an older
+	-- server never erases what a newer one added.
+	local function write(saved, player, session)
+		local record = session.record
+		local last = session.final
+		local lost, left_out = false, 0
+
+		local ok, err = attempt(function()
+			store(saved):UpdateAsync("player_" .. player.UserId, function(data, info)
+				local meta = if info then info:GetMetadata() else {}
+
+				if meta.rivet_lock ~= session.lock then
+					lost = true
+					return nil
+				end
+
+				lost, left_out = false, 0
+				local out = if type(data) == "table" then data else {}
+
+				for _, field in saved.fields do
+					local v = record[field[1]]
+
+					if v == nil then
+						out[field[1]] = nil
+					else
+						local fits, value = rivet_encode(field[2], v)
+
+						if fits then
+							out[field[1]] = value
+						else
+							left_out += 1
+						end
+					end
+
+					if field[4] ~= nil then
+						out[field[4]] = nil
+					end
+				end
+
+				-- The purchases given, newest last, so none is given twice.
+				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
+
+				if last then
+					meta.rivet_lock = nil
+				end
+
+				return out, { player.UserId }, meta
+			end)
+		end)
+
+		session.ok = ok and not lost
+
+		if lost then
+			session.live = false
+			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
+		elseif not ok then
+			warn(`{saved.name} for {player.Name} was not saved: {err}`)
+		else
+			if last then
+				session.live = false
+			end
+
+			if left_out > 0 then
+				warn(`{saved.name} for {player.Name}: a value was NaN, infinite or not UTF-8, so its field keeps what was saved before`)
+			end
+		end
+	end
+
+	-- Saves of one player's record run one at a time, in order; a save asked
+	-- for while one runs is one more write after it, of the latest record.
+	local busy = 0
+
+	local function save(saved, player, session, last)
+		if not session.live then
+			return
+		end
+
+		if last then
+			session.final = true
+		end
+
+		if session.busy then
+			session.again = true
+			return
+		end
+
+		session.busy = true
+		busy += 1
+
+		repeat
+			session.again = false
+			write(saved, player, session)
+		until not session.again or not session.live
+
+		session.busy = false
+		busy -= 1
+	end
+
+	-- A save written now, after any already running, with what the record
+	-- holds now: whether it was written.
+	local function save_now(saved, player, session)
+		session.ok = false
+		save(saved, player, session, false)
+
+		while session.busy do
+			task.wait()
+		end
+
+		return session.ok and session.live
+	end
+
+	local function load(saved, player)
+		local key = "player_" .. player.UserId
+		local lock = HttpService:GenerateGUID(false)
+		local started = os.clock()
+		local ok, err, blocked, taken, raw
+
+		while true do
+			ok, err = attempt(function()
+				store(saved):UpdateAsync(key, function(data, info)
+					local meta = if info then info:GetMetadata() else {}
+					local held = meta.rivet_lock
+					blocked, taken = false, false
+
+					if held ~= nil and held ~= lock then
+						if DateTime.now().UnixTimestampMillis - info.UpdatedTime < STALE * 1000
+							and os.clock() - started < WAIT
+
+						then
+							blocked = true
+							return nil
+						end
+
+						taken = true
+					end
+
+					raw = data
+					meta.rivet_lock = lock
+					return (if data == nil then {} else data), { player.UserId }, meta
+				end)
+			end)
+
+			if not ok or not blocked or player.Parent == nil then
+				break
+			end
+
+			task.wait(3)
+		end
+
+		ok = ok and not blocked
+
+		if ok and taken then
+			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
+		end
+
+		local record = saved.fresh()
+
+		local session = {
+			lock = lock, record = record, live = ok, busy = false, again = false, final = false,
+			ok = false, receipts = {}, bought = {},
+		}
+
+		if ok then
+			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
+
+			if type(raw) == "table" then
+				for _, field in saved.fields do
+					local v = raw[field[1]]
+
+					if v == nil and field[4] ~= nil then
+						v = raw[field[4]]
+					end
+
+					if v ~= nil then
+						local fits, value = rivet_decode(field[2], v)
+
+						if fits then
+							record[field[1]] = value
+						end
+					end
+				end
+			end
+		elseif player.Parent ~= nil then
+			warn(`{saved.name} for {player.Name} did not load, so it starts fresh and is not saved: {err}`)
+		end
+
+		if player.Parent == nil then
+			-- Left while it loaded: let go of the lock.
+			save(saved, player, session, true)
+			return
+		end
+
+		saved.saves[player] = record
+		saved.sessions[player] = session
+
+		if saved.mirror then
+			saved.mirror(saved, record)
+		end
+
+		for _, f in saved.handlers do
+			task.spawn(f, player, record)
+		end
+
+		-- Each player's first save comes at a random time in the period, so
+		-- servers that start together don't all write together.
+		task.wait(math.random() * EVERY)
+
+		while session.live and not session.final do
+			save(saved, player, session, false)
+			task.wait(EVERY)
+		end
+	end
+
+	local function join(player)
+		for _, saved in kinds do
+			task.spawn(load, saved, player)
+		end
+	end
+
+	Players.PlayerAdded:Connect(join)
+
+	-- A purchase of a product: given once, in the player's save, which is
+	-- written before Roblox hears it was given. If anything fails, Roblox
+	-- is told it is not given yet, and asks again later, on this server or
+	-- the next one the player joins.
+	if products ~= nil then
+		local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+
+		game:GetService("MarketplaceService").ProcessReceipt = function(info)
+			local product = products[info.ProductId]
+
+			if product == nil then
+				warn(`a purchase of product {info.ProductId}, which this game doesn't sell, waits`)
+				return NOT_YET
+			end
+
+			local saved, give = product[1], product[3]
+			local player = Players:GetPlayerByUserId(info.PlayerId)
+
+			-- Bought outside the game, it comes as they join: wait for their save.
+			local started = os.clock()
+
+			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+				task.wait(0.5)
+			end
+
+			local session = if player ~= nil then saved.sessions[player] else nil
+
+			if session == nil or not session.live then
+				return NOT_YET
+			end
+
+			local id = tostring(info.PurchaseId)
+
+			if not session.receipts[id] then
+				local given, err = pcall(give, player, saved.saves[player])
+
+				if not given then
+					task.spawn(error, err, 0)
+					return NOT_YET
+				end
+
+				session.receipts[id] = true
+				table.insert(session.bought, id)
+
+				if #session.bought > 100 then
+					session.receipts[table.remove(session.bought, 1)] = nil
+				end
+			end
+
+			if save_now(saved, player, session) then
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+
+			return NOT_YET
+		end
+	end
+
+	for _, player in Players:GetPlayers() do
+		join(player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		for _, saved in kinds do
+			local session = saved.sessions[player]
+			saved.saves[player] = nil
+			saved.sessions[player] = nil
+
+			if session ~= nil then
+				task.spawn(save, saved, player, session, true)
+			end
+		end
+	end)
+
+	-- Roblox says this server will restart, for an update or for its own
+	-- maintenance, usually some minutes ahead: every save is written at
+	-- once, and keeps its lock, since the players are still here.
+	game.ServerRestartScheduled:Connect(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, false)
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		for _, saved in kinds do
+			for player, session in saved.sessions do
+				task.spawn(save, saved, player, session, true)
+			end
+		end
+
+		local started = os.clock()
+
+		while busy > 0 and os.clock() - started < 25 do
+			task.wait(0.1)
+		end
+	end)
+end
+
+local Keeper = rivet_saved("Keeper", function()
+	return {gift = nil}
+end, {
+	{"gift", {maybe = "number"}, nil},
+}, false)
+
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Climber = rivet_per_player(function()
+	return {ready = workspace:GetServerTimeNow()}
+end, { "ready" })
+
+rivet_per_player_start()
+
+local function clock(seconds: number, places: number)
+	if places > 0 then
+		local scale: number = 10 ^ places
+		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _1
+		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+	end
+
+	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _2
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
+local function clock_to(ends: number, places: number)
+	local scale: number = 10 ^ places
+	local _3 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_3 / scale, places)
+end
+
+local function clock_since(start_: number, places: number)
+	return clock(workspace:GetServerTimeNow() - start_, places)
+end
+
+local round: {any} = Round_Waiting
+rivet_syncs[1] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
+local wound_at: number = workspace:GetServerTimeNow()
+rivet_syncs[2] = rivet_sync(function() return wound_at end, function(v) remote_synced_wound_at:FireAllClients(v) end, function(p, v) remote_synced_wound_at:FireClient(p, v) end)
+
+local function wind(player, at: number)
+	local climber: {any} = Climber.of[player]
+
+	if climber == nil then
+		return
+	end
+
+	if at < climber.ready then
+		return
+	end
+
+	local climber_ready: number = workspace:GetServerTimeNow() + 12
+	climber.ready = climber_ready
+	remote_wound:FireClient(player, climber_ready)
+end
+
+remote_wind.OnServerEvent:Connect(rivet_thread("remote `wind`", function(player, at)
+	if not remote_wind_limit(player) then
+		return
+	end
+
+	if not (type(at) == "number" and at * 0 == 0) then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, at
+	wind(player, at)
+end, true, nil, 1))
+
+rivet_said[1] = {"wind", false, "v"}
+
+local function start(seconds: number)
+	round = {"Climbing", workspace:GetServerTimeNow() + seconds}
+	rivet_synced(1)
+end
+
+rivet_saved_start({Keeper})
+return nil
