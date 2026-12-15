@@ -1,7 +1,8 @@
 -- Game 9, Lanterns, played by two test players on real Roblox: the meadow is
 -- built, a wish TextService can't read comes back with the sparks, a wish it
--- reads flies as a lantern, the other player lights it, sparks are gathered
--- and hues bought. The client's screen is made too, and follows the keeper.
+-- reads flies as a lantern, the other player lights it, and hues are bought.
+-- The client's screen is made too, and follows the keeper. A spark walked
+-- into is the game's own test, `rivet test examples/lanterns --roblox`.
 -- tests/roblox/run.py builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Keeper")
@@ -76,17 +77,11 @@ local function client_part(expose_client)
 end
 
 local A = server()
--- What a script can't fire: a ClickDetector's click and a Part's touch.
+-- What a script can't fire: a ClickDetector's click.
 local clicks = {}
-local touches = {}
 A.fakes_for = function(class, inst)
 	if class == "ClickDetector" then
 		return { MouseClick = { Connect = function(_, f) clicks[inst] = f end } }
-	elseif class == "Part" then
-		-- Roblox fires no touch on a part with CanTouch off.
-		return { Touched = { Connect = function(_, f)
-			touches[inst] = function(hit) if inst.CanTouch then f(hit) end end
-		end } }
 	end
 	return nil
 end
@@ -212,20 +207,9 @@ check("not twice", A.last("tell", bo) == "You lit that one already" and a.lit ==
 click(ava)
 check("and nobody lights their own", A.last("tell", ava) == "That one is yours: the others light it" and a.lit == 1)
 
--- Ava walks into a spark.
-local spark = sparks[1]
-touches[spark](ava_head)
-check("a spark gives one more", a.sparks == 11 and spark.Transparency == 1 and spark.CanTouch == false)
-touches[spark](ava_head)
-check("and is gone until it comes back", a.sparks == 11)
-local stray = RealInstance.new("Part")
-touches[sparks[2]](stray)
-check("a part that is nobody's gathers nothing", a.sparks == 11 and sparks[2].Transparency == 0)
-stray:Destroy()
-
 -- The hue shop.
 A.fire("pick_hue", ava, 1)
-check("rose costs 20, and 11 is short", A.last("tell", ava) == "Rose lanterns cost 20 sparks" and a.hue == 0)
+check("rose costs 20, and 10 is short", A.last("tell", ava) == "Rose lanterns cost 20 sparks" and a.hue == 0)
 a.sparks = 100
 task.wait(0.3)
 A.fire("pick_hue", ava, 1)
@@ -236,7 +220,6 @@ check("sky opens after 5 lanterns", A.last("tell", ava) == "Sky lanterns open af
 task.wait(0.3)
 A.fire("pick_hue", ava, 0)
 check("an owned hue is free to pick again", a.hue == 0 and a.sparks == 80 and A.last("tell", ava) == "Your next lantern is Gold")
-check("the spark comes back", wait_for(function() return spark.CanTouch == true and spark.Transparency == 0 end, 10))
 
 -- The client's screen.
 client_part(function() end)

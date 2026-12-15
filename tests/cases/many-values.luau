@@ -33,7 +33,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 @native local function total(prices: {any})
@@ -47,7 +47,7 @@ end
 end
 
 local function say(who: string, parts: {any})
-	return `{who}: {table.concat(parts, " ")}`
+	return who .. ": " .. table.concat(parts, " ")
 end
 
 @native local function mean(xs: {any})
