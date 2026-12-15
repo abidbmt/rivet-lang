@@ -10,7 +10,8 @@
            least into `rivet_top`, but never a remote: each is a local on both sides, with its
            limit, `_sure` and `_latest` beside it, and the runtime's own locals take 120 more. A
            large game passes 200 with no way out, as Vesteria did at 47 remotes. Now a remote is
-           a candidate like any name, by how often the code fires or calls it, and moving one
-           frees every local made for it. A remote fired every frame stays a local; one called
-           once a minute costs a table read. No game under the limit changes.
+           a candidate after every other name, by how often the code names it, and only to bring
+           the top under 190; moving one frees every local made for it. A game that fits keeps
+           its remotes; Salient, at the edge, moves two it sends rarely (`hurt_you`,
+           `switch_side`), each a table read per send.
   undo:    easy: Spill::choose in compiler/src/luau.rs

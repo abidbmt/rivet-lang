@@ -475,8 +475,17 @@ impl Spill {
         all.extend(remotes);
         let mut spill = Spill::default();
         let mut freed = 0;
+        // A remote moves only to bring the top under `ROOM`, not the lower
+        // `TOP_LOCALS` the other names aim for: a game that fits keeps every
+        // remote a local.
+        let remotes_need = n.saturating_sub(ROOM.locals as usize - TOP_LOCALS);
         for (_, _, which) in all {
-            if freed >= n {
+            let need = if matches!(which, Top::Remote(_)) {
+                remotes_need
+            } else {
+                n
+            };
+            if freed >= need {
                 break;
             }
             freed += match which {

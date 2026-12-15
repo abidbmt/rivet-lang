@@ -1458,11 +1458,11 @@ local remote_read_scroll = rivet_remotes:WaitForChild("read_scroll")
 local remote_scroll_seen = rivet_remotes:WaitForChild("scroll_seen")
 local remote_write_on = rivet_remotes:WaitForChild("write_on")
 local remote_shout = rivet_remotes:WaitForChild("shout")
-rivet_top.remote_ask_trade = rivet_remotes:WaitForChild("ask_trade")
-rivet_top.remote_accept_trade = rivet_remotes:WaitForChild("accept_trade")
-rivet_top.remote_turn_down_trade = rivet_remotes:WaitForChild("turn_down_trade")
-rivet_top.remote_put_up = rivet_remotes:WaitForChild("put_up")
-rivet_top.remote_take_down = rivet_remotes:WaitForChild("take_down")
+local remote_ask_trade = rivet_remotes:WaitForChild("ask_trade")
+local remote_accept_trade = rivet_remotes:WaitForChild("accept_trade")
+local remote_turn_down_trade = rivet_remotes:WaitForChild("turn_down_trade")
+local remote_put_up = rivet_remotes:WaitForChild("put_up")
+local remote_take_down = rivet_remotes:WaitForChild("take_down")
 rivet_top.remote_put_up_gold = rivet_remotes:WaitForChild("put_up_gold")
 rivet_top.remote_set_ready = rivet_remotes:WaitForChild("set_ready")
 rivet_top.remote_cancel_trade = rivet_remotes:WaitForChild("cancel_trade")
@@ -4320,7 +4320,7 @@ function rivet_top.bag_window()
 		rivet_show(rivet_shows[4])
 
 		if Dealing.record.with_name ~= "" then
-			rivet_top.remote_put_up:FireServer(rivet_pack.put_up(place, stack.count))
+			remote_put_up:FireServer(rivet_pack.put_up(place, stack.count))
 		elseif rivet_top.shop_open then
 			rivet_ask(remote_sell, "sell", rivet_pack.sell(place, stack.count))
 		else
@@ -4978,7 +4978,7 @@ function rivet_top.offer_lines(offer: {any}, mine: boolean)
 
 				line_.Activated:Connect(rivet_thread("`on` at screen.rivet:833", function()
 					if mine then
-						rivet_top.remote_take_down:FireServer(rivet_pack.take_down(index))
+						remote_take_down:FireServer(rivet_pack.take_down(index))
 					end
 				end, true))
 			end
@@ -5481,7 +5481,7 @@ do
 			end, true))
 
 			asking_trade.Triggered:Connect(rivet_thread("`on` at screen.rivet:1184", function()
-				rivet_top.remote_ask_trade:FireServer(player)
+				remote_ask_trade:FireServer(player)
 				rivet_top.bag_open = true
 				rivet_show(rivet_shows[2])
 			end, true))
@@ -5515,13 +5515,13 @@ do
 			rivet_top.asking(Partying.record.invite_from .. " invites you to their party", Partying.record.invite_from ~= "", _176, _177).Parent = screengui
 
 			local function _178()
-				rivet_top.remote_accept_trade:FireServer()
+				remote_accept_trade:FireServer()
 				rivet_top.bag_open = true
 				rivet_show(rivet_shows[2])
 			end
 
 			local function _179()
-				rivet_top.remote_turn_down_trade:FireServer()
+				remote_turn_down_trade:FireServer()
 			end
 
 			rivet_top.asking(Dealing.record.asked_from .. " wants to trade", Dealing.record.asked_from ~= "", _178, _179).Parent = screengui

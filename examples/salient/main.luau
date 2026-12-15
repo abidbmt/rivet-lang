@@ -1386,27 +1386,27 @@ remote_drop_rally.Parent = rivet_remotes
 local remote_mark_map = Instance.new("RemoteEvent")
 remote_mark_map.Name = "mark_map"
 remote_mark_map.Parent = rivet_remotes
-rivet_top.remote_show_team = Instance.new("UnreliableRemoteEvent")
-rivet_top.remote_show_team.Name = "show_team"
-rivet_top.remote_show_team.Parent = rivet_remotes
-rivet_top.remote_show_team_sure = Instance.new("RemoteEvent")
-rivet_top.remote_show_team_sure.Name = "show_team!"
-rivet_top.remote_show_team_sure.Parent = rivet_remotes
-rivet_top.remote_give_up = Instance.new("RemoteEvent")
-rivet_top.remote_give_up.Name = "give_up"
-rivet_top.remote_give_up.Parent = rivet_remotes
-rivet_top.remote_fire = Instance.new("RemoteEvent")
-rivet_top.remote_fire.Name = "fire"
-rivet_top.remote_fire.Parent = rivet_remotes
-rivet_top.remote_reload = Instance.new("RemoteEvent")
-rivet_top.remote_reload.Name = "reload"
-rivet_top.remote_reload.Parent = rivet_remotes
-rivet_top.remote_tracers = Instance.new("RemoteEvent")
-rivet_top.remote_tracers.Name = "tracers"
-rivet_top.remote_tracers.Parent = rivet_remotes
-rivet_top.remote_hit_mark = Instance.new("RemoteEvent")
-rivet_top.remote_hit_mark.Name = "hit_mark"
-rivet_top.remote_hit_mark.Parent = rivet_remotes
+local remote_show_team = Instance.new("UnreliableRemoteEvent")
+remote_show_team.Name = "show_team"
+remote_show_team.Parent = rivet_remotes
+local remote_show_team_sure = Instance.new("RemoteEvent")
+remote_show_team_sure.Name = "show_team!"
+remote_show_team_sure.Parent = rivet_remotes
+local remote_give_up = Instance.new("RemoteEvent")
+remote_give_up.Name = "give_up"
+remote_give_up.Parent = rivet_remotes
+local remote_fire = Instance.new("RemoteEvent")
+remote_fire.Name = "fire"
+remote_fire.Parent = rivet_remotes
+local remote_reload = Instance.new("RemoteEvent")
+remote_reload.Name = "reload"
+remote_reload.Parent = rivet_remotes
+local remote_tracers = Instance.new("RemoteEvent")
+remote_tracers.Name = "tracers"
+remote_tracers.Parent = rivet_remotes
+local remote_hit_mark = Instance.new("RemoteEvent")
+remote_hit_mark.Name = "hit_mark"
+remote_hit_mark.Parent = rivet_remotes
 rivet_top.remote_hurt_you = Instance.new("RemoteEvent")
 rivet_top.remote_hurt_you.Name = "hurt_you"
 rivet_top.remote_hurt_you.Parent = rivet_remotes
@@ -1517,7 +1517,7 @@ local function rivet_latest(fast: any, sure: any)
 end
 
 local remote_show_trucks_latest = rivet_latest(remote_show_trucks, remote_show_trucks_sure)
-rivet_top.remote_show_team_latest = rivet_latest(rivet_top.remote_show_team, rivet_top.remote_show_team_sure)
+local remote_show_team_latest = rivet_latest(remote_show_team, remote_show_team_sure)
 
 local function rivet_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
@@ -1559,9 +1559,9 @@ local remote_quit_squad_limit = rivet_limit(2)
 local remote_pick_role_limit = rivet_limit(2)
 local remote_drop_rally_limit = rivet_limit(1)
 local remote_mark_map_limit = rivet_limit(2)
-rivet_top.remote_give_up_limit = rivet_limit(1)
-rivet_top.remote_fire_limit = rivet_limit(15)
-rivet_top.remote_reload_limit = rivet_limit(2)
+local remote_give_up_limit = rivet_limit(1)
+local remote_fire_limit = rivet_limit(15)
+local remote_reload_limit = rivet_limit(2)
 rivet_top.remote_switch_side_limit = rivet_limit(1)
 local remote_deploy_limit = rivet_limit(4)
 rivet_top.remote_hold_back_limit = rivet_limit(4)
@@ -5851,7 +5851,7 @@ end
 			view_ = {mates = {}, mark = nil, rally = nil, bases = bases}
 		end
 
-		rivet_top.remote_show_team_latest(player, rivet_pack.show_team(view_))
+		remote_show_team_latest(player, rivet_pack.show_team(view_))
 	end
 end
 
@@ -6113,8 +6113,8 @@ local function give_up(player)
 	end
 end
 
-rivet_top.remote_give_up.OnServerEvent:Connect(rivet_thread("remote `give_up`", function(player)
-	if not rivet_top.remote_give_up_limit(player) then
+remote_give_up.OnServerEvent:Connect(rivet_thread("remote `give_up`", function(player)
+	if not remote_give_up_limit(player) then
 		return
 	end
 
@@ -6382,7 +6382,7 @@ rivet_top.behind_ = 0
 			rivet_top.credit(by, Deed_Hit)
 			local _163 = buffer.create(1)
 			buffer.writeu8(_163, 0, zone)
-			rivet_top.remote_hit_mark:FireClient(by, _163)
+			remote_hit_mark:FireClient(by, _163)
 			rivet_top.remote_hurt_you:FireClient(victim, at)
 		end
 
@@ -6428,7 +6428,7 @@ end
 		local soldier_tracers: {any} = soldier.tracers
 
 		if #soldier_tracers > 0 then
-			rivet_top.remote_tracers:FireClient(player, rivet_pack.tracers(soldier_tracers))
+			remote_tracers:FireClient(player, rivet_pack.tracers(soldier_tracers))
 			soldier.tracers = {}
 		end
 	end
@@ -6509,8 +6509,8 @@ end
 	end
 end
 
-rivet_top.remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player, from, way, fired)
-	if not rivet_top.remote_fire_limit(player) then
+remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player, from, way, fired)
+	if not remote_fire_limit(player) then
 		return
 	end
 
@@ -6551,8 +6551,8 @@ local function reload(player)
 	soldier.reloaded = workspace:GetServerTimeNow() + spec.reload
 end
 
-rivet_top.remote_reload.OnServerEvent:Connect(rivet_thread("remote `reload`", function(player)
-	if not rivet_top.remote_reload_limit(player) then
+remote_reload.OnServerEvent:Connect(rivet_thread("remote `reload`", function(player)
+	if not remote_reload_limit(player) then
 		return
 	end
 
