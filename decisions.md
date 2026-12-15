@@ -3429,3 +3429,24 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- Luau: elseif type(r) == "table" and r[2] == 1 then ... else ... end
   why:     the docs thread found it in language.md's own Errors sample. The form was the Result entry's (2026-12-14) from the start, but the checker read any name among a case's values as a new name, at -O0 and -O1 alike. A name alone already names a case at an arm's start (`Walking =>`), so among values it does too, in every case's values (`Hitting(Sword, swing)`) and a Roblox enum's items (`Ok(Neon)`): one form, as Rust reads a variant in scope and OCaml and Haskell read a capital letter. Swift's `.tooPoor` would be a second spelling of the same case, so `Err(.TooPoor)` stays an error that now says a pattern names a case alone. A capitalised name that is no case is an error with the nearest case, since taking it as a name would match every value without a word, the bug's own shape. The arm's guard tests the value where it is (`r[2] == 1`, nothing made), arms that name every case cover the case, and the last one runs untested; `match` says what is left, `misses Err(Locked)`. The lint named no case for a Result; it says `Err` now, and finds an arm whose case an arm above named. Not built: a case's values named inside another case's (`Err(Roblox(message))`), and `|` between `Ok(_)` and `Err(TooPoor)`.
   undo:    easy: check.rs value_pattern, case_in_value, inner_test, join_inner; typed.rs Within; luau.rs `covers`; lints.rs dead_arms
+
+2026-12-15  An `input struct` sends what the server hears, and no more
+  before:  on Net.swing.Pressed |player| {     -- examples/fireflies/round.rivet, the same after
+               ...
+           }
+
+           -- each client, a swing: 2 calls, 50 bytes
+           remote_input_Net:FireServer(1, true)
+           remote_input_Net:FireServer(1, false)
+  after:   on Net.swing.Pressed |player| {
+               ...
+           }
+
+           -- each client, a swing: 1 call, 14 bytes
+           remote_input_Net_swing:FireServer()
+
+           -- a test may read only what the game reads
+           expect(Net.of(cy).swing)
+           round.rivet:151:12: error: the game never reads `Net.of(player).swing`, so no client sends its state
+  why:     the library comparison (PR 132, research/input.md): every one of the 13 input libraries sends one call of 14 bytes a swing, and Rivet's client sent the press and the release, 50 bytes, to a server that listens for presses alone. The checker now works out, for each action, what the game's server reads of it, its tests aside: only `Pressed`, only `Released`, or its state (`Net.of(player).x`, `StateChanged`, or both events), and each client sends that: a press with nothing in it, a release with nothing in it, or each change with its state. An action the server never names sends nothing. Each heard action has its own RemoteEvent, `input Net.swing`, as each `remote fn` has, rather than one per struct with the action's number in each call: a press is 14 bytes, the same as every library, where `FireServer(1)` on a shared remote would be 23, a state 16 where it was 25, and the server no longer checks a number it was sent. The 60-a-second cap stays per player over the struct's actions. Tests aside, because a test should check what ships: a test that reads a state or hears an event the game doesn't would check what no client sends, so it is an error that says what the game hears (game 19's held-trigger test read `Net.of(cy).swing`; it checks the catch alone now). Measured with research/bench/input.luau, nothing, by hand on Roblox's input actions and Rivet run by input.sh's steps with main's compiler and this one (research/bench/input-sends.out): one swing sends 1 call of 14 bytes, where it sent 2 of 50. On Roblox a swing costs 11.2 µs, against 17.1 before and 9.4 to 10.0 by hand in the same runs, the bench's floor 2.7, each the median of 10 runs on the faster servers; off Roblox 11.8 against 16.1, by hand 8.1. What is left of the gap is the server's: each press goes through Rivet's own event, which starts each handler in its own thread to name it in a stop. Fireflies' tests pass off Roblox and with `--roblox`, and its check on real Roblox and Timber's pass.
+  undo:    easy: check.rs `heard`; typed.rs `Hears`; luau.rs `inputs`, `input_remotes`; runtime.rs INPUT_HEARD, INPUT_CLIENT, `rivet_play.input`

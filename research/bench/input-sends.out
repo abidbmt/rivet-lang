@@ -1,0 +1,59 @@
+# research/bench/input.luau before and after decisions.md 2026-12-15, "An `input struct` sends what the server hears, and no more":
+# nothing, by hand on Roblox's input actions, and Rivet, run by input.sh's steps with main's compiler at d1fc63f (before)
+# and this change's (after). On Roblox, 10 runs each, the median on one server speed (input-merge.py).
+== before on Roblox
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 2.64 us
+time | nothing | jar | 2.63 us
+time | nothing | unbound | 2.82 us
+time | nothing | frame | 0.63 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | runs on the faster servers | 9 of 10
+server | nothing | the slower servers' times over the faster's | 1.20
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 9.95 us
+time | by hand, input actions | jar | 10.53 us
+time | by hand, input actions | unbound | 4.14 us
+time | by hand, input actions | frame | 0.67 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 82 us
+server | by hand, input actions | runs on the faster servers | 5 of 10
+server | by hand, input actions | the slower servers' times over the faster's | 0.97
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 17.14 us
+time | Rivet input struct | jar | 19.00 us
+time | Rivet input struct | unbound | 4.04 us
+time | Rivet input struct | frame | 0.65 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 146 us
+server | Rivet input struct | runs on the faster servers | 7 of 10
+server | Rivet input struct | the slower servers' times over the faster's | 1.07
+== after on Roblox
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 2.74 us
+time | nothing | jar | 2.77 us
+time | nothing | unbound | 2.92 us
+time | nothing | frame | 0.66 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | runs on the faster servers | 5 of 10
+server | nothing | the slower servers' times over the faster's | 1.38
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 9.41 us
+time | by hand, input actions | jar | 10.33 us
+time | by hand, input actions | unbound | 4.26 us
+time | by hand, input actions | frame | 0.68 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 87 us
+server | by hand, input actions | runs on the faster servers | 5 of 10
+server | by hand, input actions | the slower servers' times over the faster's | 1.02
+sends | Rivet input struct | a swing | 1 sends, 14 bytes
+time | Rivet input struct | swing | 11.17 us
+time | Rivet input struct | jar | 11.84 us
+time | Rivet input struct | unbound | 4.04 us
+time | Rivet input struct | frame | 0.67 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 150 us
+server | Rivet input struct | runs on the faster servers | 7 of 10
+server | Rivet input struct | the slower servers' times over the faster's | 1.28
