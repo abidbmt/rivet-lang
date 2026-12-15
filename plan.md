@@ -74,7 +74,7 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 
 1. **Same behaviour at every optimization level.** An optimization may make a game faster or smaller, never different: the same results, the same order of effects, the same mistakes caught. Errors should name the line in the Rivet file, through a line map rather than by keeping the Luau's layout, so this never blocks a big optimization. Where an optimization makes the exact line impossible, the optimization wins and the error names the nearest line it can.
 2. **Faster than the best hand-written Luau.** At minimum, Rivet's Luau beats extremely optimized, safe and reliable hand-written Luau doing the same work, and the aim is as fast as it gets. Checks that catch real mistakes stay. The compiler removes the ones it can prove never fire.
-3. **Scales to big games.** 50,000 entities at 60 steps a second, interpreted and native.
+3. **Scales to big games.** 50,000 entities at 60 steps a second, interpreted and native. And a full server: as many players as Roblox lets one server hold, where the server's step and the bytes sent to each player are no more than careful hand-written Luau of the same game needs.
 
 **What makes one option better than another**, in no order. Each choice is judged as a whole, on the same game code, and its reason is written in one line:
 
@@ -95,6 +95,7 @@ Rewritten from the owner's goals on 13 December 2026. Only the owner changes it.
 - Writing, changing and testing game code is named plainly, because that is your "why". "It leaves room for later forms" is new.
 - The two speed criteria became one, since limit 2 already guards speed.
 - The readings, the sheet questions and the rule to compare every choice with Alloy are gone.
+- **15 December, by you:** limit 3 also counts a full server, its players and what each is sent, for games with very many players in one server.
 
 ## Luau's pains: what Rivet has to answer
 
@@ -401,7 +402,7 @@ Written 15 December. Rivet's games are about 800 lines each, and the largest, Be
 
 One large game isn't enough either. You, 15 December: "Vesteria is something completely different from a high fidelity flight simulator and that is also completely different from a shooter." Each kind of game leans on different parts of Rivet: where its state lives, what runs every frame, how much it saves, how it is split into files.
 
-The kinds come from the games you plan to make with Rivet (your list, 15 December, about 90 games), sorted by what each needs from it, and from your aim: very many players in one server, and one day a combined-arms game at very large scale, "like DCS + Squad + Arma + Warthunder + Sea Power + Escape from Tarkov".
+The kinds come from the games you plan to make with Rivet ([research/large-games.md](research/large-games.md): your list of about 90 games, 15 December), sorted by what each needs from it, and from your aim: very many players in one server, and one day a combined-arms game at very large scale, "like DCS + Squad + Arma + Warthunder + Sea Power + Escape from Tarkov".
 
 **22. The large games.** Several, each the size of a real game, each a different kind, built on a different architecture. Where the collection has a licensed game of that kind, it is ported whole with `rivet convert` and rewritten in Rivet's forms, as docs/style.md writes them. Claude didn't write it to show a form, so it shows what real code needs. Where none exists, Claude writes one, and its list of features is written first, from what real games of its kind do, before any Rivet, so the game isn't picked to fit the forms. Each is its own thread:
 
@@ -417,9 +418,11 @@ The kinds come from the games you plan to make with Rivet (your list, 15 Decembe
 | VR | Boneworks, Blade and Sorcery, Pavlov, Onward, Into the Radius | hands driven by physics, headset and controller input, comfort | written |
 | MMO and RPG | World of Warcraft, RuneScape, Star Wars: The Old Republic, Kingdom Come, Fallout | saved data, many systems and files, quests, screens, many places of one game | Vesteria ported (fantasy MMORPG, Apache-2.0, about 54,000 lines) |
 
+**First, what their makers struggled with.** You, 15 December: "each game probably had or still has their own difficulties during development and implementation and execution. It's probably worth learning those pain points since those are valuable discoveries." So before a large game starts, its thread studies the games of its kind in research/large-games.md: post-mortems, conference talks, developer blogs and patch notes, and for the Roblox games, their developers' DevForum posts, which come first since they met the same engine. Each difficulty is written with its source, whether it holds on Roblox, and what Rivet could do about it. One that Rivet could answer joins the pain list and the game's feature list; one only Roblox can fix goes to the platform watch.
+
 Social places built by their players, like VRChat and Rec Room, can join later. Today Rivet has no form for several things these need: work spread over cores (Roblox's Actors), a world streamed in around each player, moving players between servers and places, and VR. Each comes in when the first large game needs it, as any form does.
 
-A new form lands in every large game that does its job, in the same pull request or the next. Each large game's compile time, `rivet check` time and the editor's response on it are measured beside its speed. Done when, for each: it builds into its places, plays as the original does (or as its feature list says) on real Roblox, its tests pass, and no Luau is left in it that Rivet can write. A kind of game none of them covers can join the list later, with the reason.
+A new form lands in every large game that does its job, in the same pull request or the next. Each large game's compile time, `rivet check` time and the editor's response on it are measured beside its speed, and, where it is played by many, a full server's step and the bytes each player gets (limit 3). Done when, for each: it builds into its places, plays as the original does (or as its feature list says) on real Roblox, its tests pass, and no Luau is left in it that Rivet can write. A kind of game none of them covers can join the list later, with the reason.
 
 **23. Blocks that let forms leave the compiler.** The second condensing pass found why forms pile up: `entered`, `players` and `Players.entered` are the compiler's because Rivet code can't add to Roblox's classes, and `every` and `trade` because only the compiler can check `until` and "can't wait". Rust gives a library the same power through building blocks: `impl` for a type it doesn't own, lifetimes, and traits such as `Send`. Build Rivet's: `impl` for Roblox's classes, and a way for Rivet code to say "lasts until" and "can't wait". Then each form they let leave moves into the framework, where it reads as well in the large games. Done when: each of those forms is the framework's, or the large games' code shows why it stays.
 
