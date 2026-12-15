@@ -12,11 +12,8 @@
 //!   luau/main.luau.map           its line map
 //!   luau/client.luau             the client's Luau, when there is a client part
 //!   luau/client.luau.map         its line map
-//!   studio/server/main.luau          ServerScriptService.Rivet, as Studio's
-//!   studio/server/start.legacy.luau  Script Sync names its files: a
-//!   studio/client/client.luau        ModuleScript, a Script, and in
-//!   studio/client/start.local.luau   StarterPlayerScripts.Rivet a LocalScript
-//!   place.rbxl                   a whole place, from `rivet place`
+//!   place.rbxl                   a whole place, from `rivet place`, or from
+//!                                `rivet dev` when there is none
 //!   place.rbx                    the place as a Roblox Archive, in place of
 //!                                place.rbxl, with `--archive` or a template
 //!                                that is an archive
@@ -25,15 +22,15 @@
 //!                                uploaded, which builds leave alone
 //! ```
 //!
-//! In a place, the server's two live in `ServerScriptService.Rivet`, and the
-//! client's two in `StarterPlayer.StarterPlayerScripts.Rivet`. The program is a
-//! ModuleScript so that anything can start it by requiring it: the Script when
-//! the place runs in Studio or a live server, and the Open Cloud task, in which
-//! scripts do not start on their own. A run on real Roblox puts `rivet.rbxm`
-//! into the test place as it is, so Rivet owns only its folder there.
-//!
-//! A build rewrites only the files whose text changed, so Studio, syncing the
-//! two `studio/` folders, sees a change only where there is one.
+//! In a place, the server's scripts live in `ServerScriptService.Rivet`, and
+//! the client's in `StarterPlayer.StarterPlayerScripts.Rivet`. The program is
+//! a ModuleScript so that anything can start it by requiring it: the Script
+//! when the place runs in Studio or a live server, and the Open Cloud task, in
+//! which scripts do not start on their own. A run on real Roblox puts
+//! `rivet.rbxm` into the test place as it is, so Rivet owns only its folder
+//! there. The server's folder carries the game's name in its `RivetGame`
+//! attribute, which Rivet's Studio plugin reads to know the place is the
+//! game's (`sync.rs`).
 
 use std::path::{Path, PathBuf};
 
@@ -79,25 +76,12 @@ impl ScriptKind {
             ScriptKind::Local => "LocalScript",
         }
     }
-    /// The file name Studio's Script Sync gives a script of this kind
-    /// (create.roblox.com/docs/scripting/sync, updated 2026-12-11).
-    fn file(self, name: &str) -> String {
-        match self {
-            ScriptKind::Module => format!("{name}.luau"),
-            ScriptKind::Server => format!("{name}.legacy.luau"),
-            ScriptKind::Local => format!("{name}.local.luau"),
-        }
-    }
 }
 
 pub const START_SCRIPT: &str =
     "-- Written by Rivet: runs the program when the place runs.\nrequire(script.Parent.main)\n";
 
 pub const CLIENT_START_SCRIPT: &str = "-- Written by Rivet: runs the client's part on each player's client.\nrequire(script.Parent.client)\n";
-
-/// The folders Studio syncs, inside the build folder.
-pub const STUDIO_SERVER: &str = "studio/server";
-pub const STUDIO_CLIENT: &str = "studio/client";
 
 pub struct Built {
     pub build: PathBuf,
@@ -516,14 +500,6 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
             },
         ];
     }
-    for (folder, list) in [(STUDIO_SERVER, &scripts), (STUDIO_CLIENT, &client_scripts)] {
-        for s in list {
-            files.push((
-                format!("{folder}/{}", s.kind.file(&s.name)),
-                s.source.clone(),
-            ));
-        }
-    }
     let layout = file
         .packages
         .as_ref()
@@ -534,14 +510,6 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     } else {
         layout.client.clone()
     };
-    for (folder, item) in [
-        (STUDIO_SERVER, &layout.server),
-        (STUDIO_CLIENT, &client_packages),
-    ] {
-        if let Some(item) = item {
-            item.sync_files(folder, &mut files);
-        }
-    }
     let build = dir.join("build");
     let changed = write_folder(&build, &files)?;
     let layout = Layout {
@@ -630,7 +598,7 @@ pub struct Outputs {
 }
 
 /// A Rivet folder of scripts, and its `Packages`, as instances.
-fn folder(
+pub fn folder(
     dom: &mut Dom,
     scripts: &[Script],
     packages: Option<&crate::packages::tree::Item>,
@@ -650,6 +618,35 @@ fn folder(
         item(dom, p, f);
     }
     f
+}
+
+/// The attribute that names the game whose folder this is, on the server's
+/// `Rivet` folder in every place and model Rivet writes. Rivet's Studio plugin
+/// syncs a place by itself only when it names the game `rivet dev` runs.
+pub const GAME_ATTRIBUTE: &str = "RivetGame";
+
+/// Marks a Rivet folder as the game's: its `RivetGame` attribute.
+pub fn mark(dom: &mut Dom, folder: usize, game: &str) {
+    dom.instances[folder].set(
+        "AttributesSerialize",
+        Value::String(attributes(&[(GAME_ATTRIBUTE, game)])),
+    );
+}
+
+/// String attributes as a place file holds them: a u32 count, then each
+/// name and value as a u32 length and its bytes, the value after its type,
+/// 0x02 for a string (rbx-dom's "Attributes" in its binary format notes;
+/// checked on Roblox by `tests/roblox/sync.py`).
+pub fn attributes(list: &[(&str, &str)]) -> Vec<u8> {
+    let mut out = (list.len() as u32).to_le_bytes().to_vec();
+    for (name, value) in list {
+        out.extend((name.len() as u32).to_le_bytes());
+        out.extend(name.as_bytes());
+        out.push(0x02);
+        out.extend((value.len() as u32).to_le_bytes());
+        out.extend(value.as_bytes());
+    }
+    out
 }
 
 /// A game's `Packages` folder alone, as a model file whose one instance is a
@@ -797,7 +794,8 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
             dom.remove(old);
         }
     }
-    folder(dom, &layout.scripts, layout.packages.as_ref(), Some(sss));
+    let server = folder(dom, &layout.scripts, layout.packages.as_ref(), Some(sss));
+    mark(dom, server, &layout.name);
     if !layout.client_scripts.is_empty() {
         let player = player.unwrap();
         let scripts = *scripts.get_or_insert_with(|| {
@@ -906,12 +904,13 @@ pub fn place(
         warnings: built.warnings.clone(),
     };
     let mut model = Dom::default();
-    folder(
+    let server = folder(
         &mut model,
         &built.layout.scripts,
         built.layout.packages.as_ref(),
         None,
     );
+    mark(&mut model, server, &built.layout.name);
     let mut wrapper = None;
     let mut place = match template {
         Some(t) => {

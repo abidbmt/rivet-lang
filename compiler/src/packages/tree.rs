@@ -102,11 +102,11 @@ impl Item {
         self.children.iter().find(|c| c.name == name)
     }
 
-    /// The files Studio's Script Sync makes this instance from, under
-    /// `at`: `name.luau`, or `name/init.luau` beside its children. Script
-    /// Sync makes scripts alone, so a StringValue or a model has no file:
-    /// those reach Studio in the place `rivet place` builds.
-    pub fn sync_files(&self, at: &str, out: &mut Vec<(String, String)>) {
+    /// This instance as files for the tests off Roblox, under `at`:
+    /// `name.luau`, or `name/init.luau` beside its children. Only scripts
+    /// are files: a StringValue or a model reaches the place, through
+    /// `rivet place` and Rivet's Studio plugin, and not the tests.
+    pub fn test_files(&self, at: &str, out: &mut Vec<(String, String)>) {
         let here = if at.is_empty() {
             self.name.clone()
         } else {
@@ -122,7 +122,7 @@ impl Item {
         match self.kind {
             Kind::Folder => {
                 for c in &self.children {
-                    c.sync_files(&here, out);
+                    c.test_files(&here, out);
                 }
             }
             _ if self.children.is_empty() => {
@@ -131,7 +131,7 @@ impl Item {
             _ => {
                 out.push((format!("{here}/init{suffix}"), self.source.clone()));
                 for c in &self.children {
-                    c.sync_files(&here, out);
+                    c.test_files(&here, out);
                 }
             }
         }
