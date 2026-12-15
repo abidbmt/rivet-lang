@@ -853,3 +853,186 @@ fn a_generic_package_function() {
     std::fs::write(game.join("main.rivet"), main).unwrap();
     let _ = std::fs::remove_dir_all(game);
 }
+
+/// `rivet` with a cache of its own and a git identity, for the tests of
+/// Rivet's registries.
+fn rivet_in(cache: &Path, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(args)
+        .env("RIVET_CACHE", cache)
+        .env("GIT_AUTHOR_NAME", "Rivet test")
+        .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
+        .env("GIT_COMMITTER_NAME", "Rivet test")
+        .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.success(), text)
+}
+
+fn git_in(at: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .current_dir(at)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "Rivet test")
+        .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
+        .env("GIT_COMMITTER_NAME", "Rivet test")
+        .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// A Rivet package `abid/dice` at `version`, whose `roll` gives `rolled`.
+fn dice(dir: &Path, registry: &str, version: &str, rolled: &str) {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(
+        dir.join("rivet.toml"),
+        format!(
+            "[package]\nname = \"abid/dice\"\nversion = \"{version}\"\n\n[registry]\nrivet = \"{registry}\"\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("lib.rivet"),
+        format!("pub fn roll(sides: int) -> int {{\n    {rolled}\n}}\n"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn publish_to_a_rivet_registry_then_add_from_it() {
+    let place = fresh("registry");
+    let cache = place.join("cache");
+    // The registry: a git repository of its own, here a bare one on this
+    // machine, as GitHub would hold it.
+    let bare = place.join("packages.git");
+    std::fs::create_dir_all(&bare).unwrap();
+    git_in(&bare, &["init", "--quiet", "--bare"]);
+    let url = format!("file://{}", bare.display());
+    let pkg = place.join("dice");
+
+    dice(&pkg, &url, "0.1.0", "sides");
+    let p = pkg.to_str().unwrap();
+    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    assert!(ok, "{out}");
+    assert!(out.contains("published abid/dice 0.1.0"), "{out}");
+    // A version never changes.
+    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    assert!(!ok && out.contains("never changes"), "{out}");
+    dice(&pkg, &url, "0.2.0", "sides - 1");
+    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    assert!(ok, "{out}");
+
+    // The registry's files, as anyone who clones it sees them.
+    let seen = place.join("seen");
+    git_in(&place, &["clone", "--quiet", &url, seen.to_str().unwrap()]);
+    let index = read(&seen.join("abid/dice/index.toml"));
+    assert!(
+        index.contains("version = \"0.1.0\"") && index.contains("version = \"0.2.0\""),
+        "{index}"
+    );
+    assert!(read(&seen.join("abid/dice/0.2.0/lib.rivet")).contains("sides - 1"));
+    assert!(seen.join("rivet-registry.toml").is_file());
+
+    // A game that names the registry adds the newest, and an older line
+    // beside it under another name.
+    let game = fresh("registry-game");
+    std::fs::write(
+        game.join("rivet.toml"),
+        format!("[registry]\nrivet = \"{url}\"\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("main.rivet"),
+        "use dice.{roll}\nuse older.{first_roll}\n\ntest(\"both versions\") {\n    expect(roll(6) == 5)\n    expect(first_roll(6) == 6)\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("older.rivet"),
+        "use first.{roll}\n\npub fn first_roll(sides: int) -> int {\n    roll(sides)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    let (ok, out) = rivet_in(&cache, &["add", g, "rivet:abid/dice"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("added dice = \"rivet:abid/dice@0.2.0\""),
+        "{out}"
+    );
+    let (ok, out) = rivet_in(&cache, &["add", g, "rivet:abid/dice@0.1", "as", "first"]);
+    assert!(ok, "{out}");
+    let lock = read(&game.join("rivet.lock"));
+    assert!(
+        lock.contains("source = \"rivet:abid/dice@0.2.0\"\nversion = \"0.2.0\"\nblake3 = ")
+            && lock.contains("source = \"rivet:abid/dice@0.1\"\nversion = \"0.1.0\"\nblake3 = "),
+        "{lock}"
+    );
+    let (ok, out) = rivet_in(&cache, &["test", g]);
+    assert!(ok, "{out}");
+
+    // The lock holds: a newer version in the registry changes nothing until
+    // asked, and a build needs no registry at all.
+    dice(&pkg, &url, "0.2.1", "sides - 2");
+    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    assert!(ok, "{out}");
+    std::fs::rename(&bare, place.join("gone.git")).unwrap();
+    let (ok, out) = rivet_in(&cache, &["test", g]);
+    assert!(ok, "the lock and packages/ are enough: {out}");
+    assert_eq!(read(&game.join("rivet.lock")), lock);
+    std::fs::rename(place.join("gone.git"), &bare).unwrap();
+
+    // A version whose files were changed in the registry after it was
+    // published is refused.
+    git_in(&seen, &["pull", "--quiet"]);
+    std::fs::write(
+        seen.join("abid/dice/0.2.0/lib.rivet"),
+        "pub fn roll(sides: int) -> int {\n    sides + 100\n}\n",
+    )
+    .unwrap();
+    git_in(&seen, &["commit", "--quiet", "-am", "change 0.2.0"]);
+    git_in(&seen, &["push", "--quiet"]);
+    std::fs::remove_dir_all(game.join("packages")).unwrap();
+    let (ok, out) = rivet_in(&cache, &["test", g]);
+    assert!(
+        !ok && out.contains("is not the version that was published"),
+        "{out}"
+    );
+
+    // A folder is a registry too, made by the first publish into it.
+    let folder = place.join("shelf");
+    let pkg2 = place.join("dice-folder");
+    dice(&pkg2, folder.to_str().unwrap(), "1.0.0", "sides * 2");
+    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    assert!(ok, "{out}");
+    assert!(folder.join("abid/dice/1.0.0/lib.rivet").is_file());
+
+    // A published package names its packages by registry, never by folder.
+    std::fs::write(
+        pkg2.join("rivet.toml"),
+        format!(
+            "[package]\nname = \"abid/dice\"\nversion = \"1.0.1\"\n\n[registry]\nrivet = \"{}\"\n\n[packages]\nshapes = \"../shapes\"\n",
+            folder.display()
+        ),
+    )
+    .unwrap();
+    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    assert!(
+        !ok && out.contains("names its packages by registry"),
+        "{out}"
+    );
+
+    // A package that doesn't check is not published.
+    dice(&pkg2, folder.to_str().unwrap(), "1.0.2", "sides + \"one\"");
+    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    assert!(!ok && out.contains("does not check"), "{out}");
+    assert!(!folder.join("abid/dice/1.0.2").exists());
+}

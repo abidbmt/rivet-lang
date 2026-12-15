@@ -1,8 +1,5 @@
 use coin_manager.{spawn_coin}
-
-use "@game/ServerScriptService/Modules/EnvironmentManager" as environment_manager {
-    fn spawnTrees()
-}
+use environment_manager.{spawn_trees}
 
 use "@game/ServerScriptService/Modules/ShopManager" as shop_manager {
     fn applyUpgrades(player: Player, character: Model)
@@ -53,7 +50,7 @@ pub fn init() {
     )
 
     spawn {
-        environment_manager.spawnTrees()
+        await spawn_trees()
     }
 
     on Players.PlayerAdded until workspace |player| {
