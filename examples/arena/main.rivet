@@ -100,12 +100,12 @@ give(.Sword, Color3.fromRGB(220, 220, 240))
 give(.Fireball, Color3.fromRGB(255, 120, 30))
 give(.Heal, Color3.fromRGB(80, 230, 120))
 
--- Kills, on the leaderboard.
+-- Kills, on the leaderboard; and when each ability is ready again, which the player's screen shows.
 player struct Fighter {
     @leaderboard
     kills: int = 0
 
-    ready: [Ability: number] = [:]
+    ready: [Ability: Moment] = [:]
 }
 
 -- Anything that can be hit: a player's character, or a training dummy.
@@ -343,14 +343,13 @@ fn heal(body: Body) {
 fn cast(player: Player, ability: Ability, at: Vector3) {
     let fighter = Fighter.of(player) ?? return
     let body = body_of(player) ?? return
-    let now = os.clock()
+    let now = Moment.now()
 
-    if now < (fighter.ready[ability] ?? 0) {
+    if now < (fighter.ready[ability] ?? now) {
         return
     }
 
     fighter.ready[ability] = now + ability.cooldown()
-    cooled(player, ability, ability.cooldown())
 
     match ability {
         Sword => swing(player, body)
@@ -395,25 +394,15 @@ on RunService.Heartbeat |dt| {
 }
 
 -- Each player's screen: the cooldowns, and who defeated whom.
-client let ready_at: [Ability: number] = [:]
-client var now = 0.0
-
-client remote fn cooled(ability: Ability, seconds: number) {
-    ready_at[ability] = os.clock() + seconds
-}
-
 client fn waiting(ability: Ability) -> string {
-    let left = (ready_at[ability] ?? 0) - now
+    let ready = Fighter.mine.ready[ability] ?? return "{ability} ready"
+    let left = ready - Moment.now()
     if left <= 0 { "{ability} ready" } else { "{ability} {math.ceil(left)}" }
 }
 
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
-
-    on RunService.RenderStepped {
-        now = os.clock()
-    }
 
     ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui) {
         TextLabel(

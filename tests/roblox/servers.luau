@@ -148,7 +148,17 @@ local function server()
 	function s.player(id, name)
 		local root = RealInstance.new("Folder")
 		root.Name = name
-		local p = { UserId = id, Name = name, DisplayName = name, Parent = nil, Character = nil, root = root, gone = {} }
+		-- Loaded already, so `on Players.entered` runs as it joins.
+		local p = {
+			UserId = id,
+			Name = name,
+			DisplayName = name,
+			Parent = nil,
+			Character = nil,
+			Presence = Enum.PlayerPresence.Connected,
+			root = root,
+			gone = {},
+		}
 		function p.FindFirstChild(_, n)
 			return root:FindFirstChild(n)
 		end

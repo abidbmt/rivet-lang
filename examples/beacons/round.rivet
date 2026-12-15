@@ -48,24 +48,6 @@ pub struct Results {
 pub synced var round = Round()
 pub synced var board: [Row] = []
 pub synced var results = Results()
-pub client var mine: Side? = nil
-pub client var picked: Side? = nil
-pub client var is_ready = false
-
-client remote fn show_side(side: Side) {
-    mine = side
-}
-
-client remote fn show_lobby() {
-    mine = nil
-    picked = nil
-    is_ready = false
-}
-
-client remote fn show_pick(side: Side?, ok: bool) {
-    picked = side
-    is_ready = ok
-}
 
 @limit(per_second: 4)
 pub server remote fn pick(player: Player, side: Side) {
@@ -73,7 +55,6 @@ pub server remote fn pick(player: Player, side: Side) {
 
     if not fighting {
         soldier.pick = side
-        show_pick(player, side, soldier.ready)
     }
 }
 
@@ -83,7 +64,6 @@ pub server remote fn pick_any(player: Player) {
 
     if not fighting {
         soldier.pick = nil
-        show_pick(player, nil, soldier.ready)
     }
 }
 
@@ -93,7 +73,6 @@ pub server remote fn set_ready(player: Player, ok: bool) {
 
     if not fighting {
         soldier.ready = ok
-        show_pick(player, soldier.pick, ok)
     }
 }
 
@@ -166,7 +145,6 @@ fn split_sides() {
         let side = pick_side(soldier.pick, count(.Red), count(.Blue))
         soldier.side = side
         player.Team = team_of(side)
-        show_side(player, side)
         send_to(player, spawn_at(side) + Vector3(math.random(-6, 6), 0, math.random(-10, 10)))
     }
 }
@@ -226,7 +204,6 @@ fn play_match() {
     clear_turrets()
     await task.wait(AFTER)
     back_to_lobby()
-    show_lobby.all()
 }
 
 pub fn run_matches() {

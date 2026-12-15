@@ -27,7 +27,7 @@ players-errors.rivet:26:12: error[player]: a `Ready` is each player's own: Rivet
 players-errors.rivet:28:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `ready` is Ready
   28 | client remote fn show(ready: Ready) {
      |                       ^^^^^
-players-errors.rivet:33:17: error[player]: a player struct has `Ready.of(player)`, `Ready.added` and `Ready.reset()`
+players-errors.rivet:33:17: error[player]: a player struct has `Ready.of(player)`, `Ready.added`, `Ready.reset()` and, on a client, `Ready.mine`
   33 |     print(Ready.count)
      |                 ^^^^^
 players-errors.rivet:37:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
