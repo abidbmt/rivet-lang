@@ -6075,7 +6075,7 @@ class WorldModel WorldRoot creatable
   prop UseWorkspaceCollisionGroups: bool
 class WorldRoot Model
   fn ArePartsTouchingOthers(partList: [Instance], overlapIgnored: number = default) -> bool
-  fn Blockcast(cframe: CFrame, size: Vector3, direction: Vector3, params: RaycastParams = default) -> any
+  fn Blockcast(cframe: CFrame, size: Vector3, direction: Vector3, params: RaycastParams = default) -> RaycastResult?
   fn BulkMoveTo(partList: [Instance], cframeList: any, eventMode: Enum.BulkMoveMode = default) -> ()
   fn CollisionGroupSetCollidable(name1: string, name2: string, collidable: bool) -> ()
   fn CollisionGroupsAreCollidable(name1: string, name2: string) -> bool
@@ -6086,11 +6086,11 @@ class WorldRoot Model
   fn GetRegisteredCollisionGroups() -> any
   fn IKMoveTo(part: BasePart, target: CFrame, translateStiffness: number = default, rotateStiffness: number = default, collisionsMode: Enum.IKCollisionsMode = default) -> () plugin
   fn IsCollisionGroupRegistered(name: string) -> bool
-  fn Raycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> any
+  fn Raycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> RaycastResult?
   fn RegisterCollisionGroup(name: string) -> ()
   fn RenameCollisionGroup(from: string, to: string) -> ()
-  fn Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> any
-  fn Spherecast(position: Vector3, radius: number, direction: Vector3, params: RaycastParams = default) -> any
+  fn Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> RaycastResult?
+  fn Spherecast(position: Vector3, radius: number, direction: Vector3, params: RaycastParams = default) -> RaycastResult?
   fn StepPhysics(dt: number, parts: [Instance] = default) -> () plugin
   fn UnregisterCollisionGroup(name: string) -> ()
 class WrapContentProvider CacheableContentProvider service

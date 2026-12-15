@@ -8,6 +8,10 @@ use std::collections::HashMap;
 /// Each file, by its path in a game.
 pub const FILES: &[(&str, &str)] = &[
     (
+        "rivet/hits.rivet",
+        include_str!("../../framework/hits.rivet"),
+    ),
+    (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
     ),

@@ -1,0 +1,130 @@
+use rules.{START, SHOVE_EVERY, SHOVE_AHEAD, SHOVE_REACH, SHOVE_PUSH, SLING_EVERY, SLING_RANGE, SLING_PUSH}
+use look.{PEBBLE}
+use hill.{put}
+use rivet.hits.{ray, players_near}
+use rivet.note.{tell}
+
+-- What a player does, on a computer, a gamepad or a phone.
+pub input struct Moves {
+    @keys(.F, .ButtonX, touch: "Shove")
+    shove: bool
+
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Sling")
+    sling: bool
+}
+
+-- When each move is ready again.
+player struct Fighter {
+    shove_ready: Moment = Moment.now()
+    sling_ready: Moment = Moment.now()
+}
+
+-- Throws a player's body away from a point, and up.
+fn knock(player: Player, from: Vector3, speed: number) {
+    let root = player.Character?.HumanoidRootPart ?? return
+    let away = root.Position - from
+    let flat = Vector3(away.X, 0, away.Z)
+    let way = if flat.Magnitude > 0.01 { flat.Unit } else { root.CFrame.LookVector }
+    root.AssemblyLinearVelocity = way * speed + Vector3(0, speed * 0.4, 0)
+}
+
+-- The pebble's path, for a moment.
+fn trail(from: Vector3, to: Vector3) {
+    let path = Part(
+        Name: "Pebble",
+        Size: Vector3(0.2, 0.2, (to - from).Magnitude),
+        CFrame: CFrame((from + to) / 2, to),
+        Color: PEBBLE,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: workspace,
+    )
+
+    after(0.15) {
+        path.Destroy()
+    }
+}
+
+-- A shove knocks back whoever stands just in front.
+on Moves.shove.Pressed |player| {
+    let fighter = Fighter.of(player) ?? return
+    let root = player.Character?.HumanoidRootPart ?? return
+    let now = Moment.now()
+
+    if now < fighter.shove_ready {
+        return
+    }
+
+    fighter.shove_ready = now + SHOVE_EVERY
+
+    for other in players_near(root.Position + root.CFrame.LookVector * SHOVE_AHEAD, SHOVE_REACH, except: [player]) {
+        knock(other, root.Position, SHOVE_PUSH)
+        tell(other, "{player.Name} shoved you")
+    }
+}
+
+-- A pebble flies where its thrower faces, and knocks back the first player in its way.
+on Moves.sling.Pressed |player| {
+    let fighter = Fighter.of(player) ?? return
+    let body = player.Character ?? return
+    let now = Moment.now()
+
+    if now < fighter.sling_ready {
+        return
+    }
+
+    fighter.sling_ready = now + SLING_EVERY
+    let from = body.HumanoidRootPart.Position + Vector3(0, 0.5, 0)
+    let to = from + body.HumanoidRootPart.CFrame.LookVector * SLING_RANGE
+    let hit = ray(from, to, except: [body])
+    let landed = hit?.at ?? to
+    trail(from, landed)
+
+    if let other = hit?.player {
+        knock(other, from, SLING_PUSH)
+        tell(other, "{player.Name}'s pebble hit you")
+    }
+}
+
+test("a shove knocks back whoever is just in front, not behind, and waits to come again") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START)
+    let cy = await join("Cy", at: START)
+    await task.wait(1.5)
+    put(ana, Vector3(0, 3, 80))
+    put(bo, Vector3(0, 3, 77))
+    put(cy, Vector3(0, 3, 84))
+    press(ana, .F)
+    expect(tell.last(bo) == "Ana shoved you")
+    expect(tell.last(cy) == nil)
+    put(cy, Vector3(1, 3, 78))
+    press(ana, .F)
+    expect(tell.last(cy) == nil)
+    await task.wait(SHOVE_EVERY)
+    press(ana, "Shove")
+    expect(tell.last(cy) == "Ana shoved you")
+}
+
+test("a pebble hits the first player in its way, never the thrower, and stops at a wall") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START)
+    let cy = await join("Cy", at: START)
+    await task.wait(1.5)
+    put(ana, Vector3(0, 3, 80))
+    put(bo, Vector3(0, 3, 70))
+    put(cy, Vector3(0, 3, 60))
+    press(ana, .MouseLeftButton)
+    expect(tell.last(bo) == "Ana's pebble hit you")
+    expect(tell.last(cy) == nil)
+    put(bo, Vector3(20, 3, 70))
+    await task.wait(SLING_EVERY)
+    press(ana, .ButtonR2)
+    expect(tell.last(cy) == "Ana's pebble hit you")
+    put(cy, Vector3(0, 6, 25))
+    await task.wait(SLING_EVERY)
+    press(ana, "Sling")
+    expect(tell.last(cy) == "Ana's pebble hit you")
+}
