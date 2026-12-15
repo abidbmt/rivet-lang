@@ -396,6 +396,10 @@ pub struct Function {
     /// it goes again reliably when no newer one follows soon, and a player
     /// who joins gets the last call to every player.
     pub latest: bool,
+    /// `event fn name(...)`: an event of the game's own, with no body. A
+    /// call runs every `on name` block, in the order they began to listen;
+    /// in Luau the name is a table of them (`runtime::EVENTS`).
+    pub event: bool,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
@@ -709,6 +713,9 @@ pub enum TExprKind {
     /// `await player.Backpack`: a child marked `?`, waited for until one of
     /// that name and type is there; `nil` when the parent is destroyed first.
     ChildWait(TExprId, StructId, u32),
+    /// `await scored`: waits until the game's own event is next called, and
+    /// gives its values; the event is `TExprKind::Fn`.
+    EventWait(TExprId),
     /// `rock.hits`: a tag struct's field, read from the Instance's
     /// attribute; its default when the attribute is missing or not of the
     /// field's type.
@@ -1120,6 +1127,7 @@ impl Program {
             | TExprKind::Child(a, _, _)
             | TExprKind::AsKidsWait(a, _)
             | TExprKind::ChildWait(a, _, _)
+            | TExprKind::EventWait(a)
             | TExprKind::Attr(a, _, _)
             | TExprKind::AttrWait(a, _, _)
             | TExprKind::TagRemove(_, a) => vec![*a],
@@ -1166,6 +1174,7 @@ impl Program {
             | TExprKind::Child(..)
             | TExprKind::AsKidsWait(..)
             | TExprKind::ChildWait(..)
+            | TExprKind::EventWait(..)
             | TExprKind::Attr(..)
             | TExprKind::AttrWait(..)
             | TExprKind::SetAttr(..)

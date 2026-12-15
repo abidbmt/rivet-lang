@@ -297,6 +297,15 @@ impl Walk<'_> {
                 let name = &self.p.fns[*f as usize].name;
                 return self.stop(format!("the remote `{name}`"), span);
             }
+            // The game's own event runs its `on` blocks, which the game's
+            // module holds: the test runs on the stand-in server, or Roblox.
+            TExprKind::Call(f, _) | TExprKind::EventWait(f)
+                if let TExprKind::Fn(g) = self.p.expr(*f).kind
+                    && self.p.fns[g as usize].event =>
+            {
+                let name = &self.p.fns[g as usize].name;
+                return self.stop(format!("the event `{name}`, which `on` blocks hear"), span);
+            }
             TExprKind::Call(f, _)
                 if let TExprKind::Fn(g) = self.p.expr(*f).kind
                     && self.p.fns[g as usize].remote != Remote::No =>

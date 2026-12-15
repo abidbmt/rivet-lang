@@ -175,7 +175,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
     match decl {
         _ if words.is_empty() => true,
-        DeclKind::Fn(_) => fn_mods(mods).is_some(),
+        DeclKind::Fn(_) => fn_mods(mods).is_some() || is_event(mods),
         DeclKind::Struct { .. } => matches!(
             words.as_slice(),
             ["saved"]
@@ -269,6 +269,11 @@ fn fn_mods(mods: &[tree::Name]) -> Option<(Side, Remote)> {
         ["client", "remote"] => Some((Side::Client, Remote::Client)),
         _ => None,
     }
+}
+
+/// `event fn`: an event of the game's own.
+fn is_event(mods: &[tree::Name]) -> bool {
+    mods.len() == 1 && mods[0].text == "event"
 }
 
 /// The function being checked.
@@ -2433,7 +2438,9 @@ impl<'a> Checker<'a> {
             } = &tree.stmt(id).kind
                 && attrs_built(attrs, split_pub(mods).0, decl)
                 && let Some((side, remote)) = fn_mods(split_pub(mods).0)
+                    .or_else(|| is_event(split_pub(mods).0).then_some((Side::Both, Remote::No)))
             {
+                let event = is_event(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
                 if self.top.contains_key(&f.name.text) {
                     self.error(
@@ -2455,7 +2462,12 @@ impl<'a> Checker<'a> {
                     );
                 }
                 let is_product = attrs.iter().any(|a| a.name.text == "product");
+                if event && !self.event_signature(f) {
+                    self.turned_away.push(f.name.span);
+                    continue;
+                }
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
+                    self.p.fns[fid as usize].event = event;
                     self.limit(attrs, fid);
                     self.latest(attrs, fid);
                     self.p.fns[fid as usize].product = product;
@@ -3884,6 +3896,7 @@ impl<'a> Checker<'a> {
             product: None,
             test: None,
             latest: false,
+            event: false,
         });
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.p.structs[sid as usize]
@@ -3984,6 +3997,45 @@ impl<'a> Checker<'a> {
     }
 
     /// A function's parameters and result, before its body is checked.
+    /// What an `event fn` may be: no body, since its handlers are `on`
+    /// blocks; no value given back, since none of them gives one; not generic,
+    /// and no defaults. Whether it is one.
+    fn event_signature(&mut self, f: &tree::FnDecl) -> bool {
+        let name = &f.name.text;
+        if let Some(b) = &f.body {
+            self.diags.push(
+                Diagnostic::new(
+                    b.span,
+                    format!("an event has no body: what `{name}` does is each `on {name}` block"),
+                )
+                .help(format!("`on {name} |...| {{ }}` in any file that uses it")),
+            );
+            return false;
+        }
+        if f.ret.is_some() {
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    "an event gives nothing back: any number of blocks hear it",
+                )
+                .help("a function that gives a value is a `fn` with a body"),
+            );
+            return false;
+        }
+        if !f.generics.is_empty() {
+            self.error(
+                f.name.span,
+                "an event can't be generic: each `on` names its values' types",
+            );
+            return false;
+        }
+        if let Some(p) = f.params.iter().find(|p| p.default.is_some()) {
+            self.planned(p.name.span, "a default value for an event's parameter");
+            return false;
+        }
+        true
+    }
+
     fn fn_signature_as(
         &mut self,
         f: &tree::FnDecl,
@@ -4058,6 +4110,7 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             latest: false,
+            event: false,
             test: None,
         });
         Some(fid)
@@ -4918,6 +4971,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Try(_)
             | TExprKind::TryCall(_)
             | TExprKind::Catch(_)
+            | TExprKind::EventWait(_)
             | TExprKind::Error => true,
             TExprKind::Coalesce(_, b) | TExprKind::OrElse(_, b) => self.p.expr(*b).ty == NEVER,
             _ => x.ty == ERROR,
@@ -5053,6 +5107,16 @@ impl<'a> Checker<'a> {
                     self.planned(name.span, "an enum inside a block");
                 }
             }
+            DeclKind::Fn(f) if is_event(mods) => match self.top.get(&f.name.text) {
+                Some(Binding::Fn(fid)) if self.p.fns[*fid as usize].span == f.name.span => {
+                    out.stmts.push(TStmt::Fn { f: *fid, span })
+                }
+                _ if self.turned_away.contains(&f.name.span) => {}
+                _ => self.diags.push(
+                    Diagnostic::new(f.name.span, "an event is declared at the top of a file")
+                        .help("every file that `use`s it can call it and listen with `on`"),
+                ),
+            },
             DeclKind::Fn(f) => {
                 let Some(body) = &f.body else {
                     self.error(f.name.span, format!("`{}` needs a body", f.name.text));
@@ -5465,6 +5529,7 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             latest: false,
+            event: false,
             test: None,
         });
         self.p.synced.push((local, fid));
@@ -6240,6 +6305,7 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             latest: false,
+            event: false,
             test: Some(name),
         });
         self.in_test = true;
@@ -6672,14 +6738,21 @@ impl<'a> Checker<'a> {
             TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::TagSignal(..) => {
                 true
             }
+            TExprKind::Fn(f) => self.p.fns[*f as usize].event,
             _ => false,
         };
         if lasting && until.is_none() && !self.fns.last().unwrap().once {
+            let example = match self.p.expr(s).kind {
+                TExprKind::Fn(f) => {
+                    format!("on {} until arena |...| {{ }}", self.p.fns[f as usize].name)
+                }
+                _ => "on RunService.Heartbeat until arena |dt| { }".to_string(),
+            };
             let d = Diagnostic::new(
                 self.p.expr(s).span,
                 "this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed",
             )
-            .help("say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level");
+            .help(format!("say when it ends, as in `{example}`, or move it to the top level"));
             self.diags.push(d);
         }
         let until = until.map(|u| self.until(u));
@@ -7179,6 +7252,23 @@ impl<'a> Checker<'a> {
                 {
                     self.p.exprs[a as usize].kind = TExprKind::AttrWait(o, sid, i);
                 }
+                // `await scored`: the event's next call, and its values.
+                if let TExprKind::Fn(f) = self.p.expr(a).kind
+                    && self.p.fns[f as usize].event
+                {
+                    let ts: Vec<TypeId> = self.p.fns[f as usize]
+                        .params
+                        .iter()
+                        .map(|&l| self.p.locals[l as usize].ty)
+                        .collect();
+                    let ty = match ts.len() {
+                        0 => UNIT,
+                        1 => ts[0],
+                        _ => self.p.types.add(Ty::Tuple(ts)),
+                    };
+                    let w = self.p.add(TExprKind::EventWait(a), ty, span);
+                    return self.p.add(TExprKind::Await(w), ty, span);
+                }
                 // `await player.Backpack`: a child marked `?`, waited for.
                 if let TExprKind::Child(o, sid, i) = self.p.expr(a).kind {
                     let (name, fty, _) = &self.p.structs[sid as usize].fields[i as usize];
@@ -7372,7 +7462,12 @@ impl<'a> Checker<'a> {
                     .iter()
                     .map(|&l| self.p.locals[l as usize].ty)
                     .collect();
-                let ty = self.p.types.add(Ty::Fn(params, f_.ret));
+                // An event named alone is the event: `on scored`, `await scored`.
+                let ty = if f_.event {
+                    self.p.types.add(Ty::Signal(params, false))
+                } else {
+                    self.p.types.add(Ty::Fn(params, f_.ret))
+                };
                 return self.p.add(TExprKind::Fn(f), ty, span);
             }
             Some(Binding::Struct(s)) if self.p.structs[s as usize].tag.is_some() => {
