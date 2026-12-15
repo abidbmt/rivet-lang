@@ -1,0 +1,7 @@
+use "@game/StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer" as music_player {
+    fn init()
+}
+
+client {
+    music_player.init()
+}

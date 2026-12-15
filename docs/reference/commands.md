@@ -26,15 +26,28 @@ rivet, built from main at 7a935885bcd3
 
 A `rivet` built by hand says `rivet, built here (not by CI)`.
 
-### `rivet new <folder>`
+### `rivet new <folder> [<start>]`
 
-Makes `<folder>/main.rivet`, a game to start from: a pad that changes colour as players step on it, and one test. It refuses if `main.rivet` is already there.
+Makes a game to start from in `<folder>`, from one of four starting points:
+
+| Start | What it is |
+|---|---|
+| `pad` | the default: a pad that changes colour as players step on it, and one test |
+| `obby` | an obstacle course whose checkpoints are kept between visits |
+| `round` | rounds: wait for players, count down, take the most coins; wins kept |
+| `lobby` | a lobby and a match, two places of one game sharing code ([several places](project.md#several-places)) |
+
+Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitignore`, which leaves out `build/`, and `.github/workflows/rivet.yml`, which checks and tests the game on GitHub on every pull request and push to main: it installs Rivet, then runs `rivet fmt --check`, `rivet check` and `rivet test`. While Rivet is private the repository needs a secret, `RIVET_TOKEN`, a GitHub token that can read Rivet's releases. `rivet new` writes over nothing.
 
 ## Working
 
 ### `rivet dev [<project>] [-O0|-O1]`
 
-Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
+Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. In a playtest, each build restarts the game where it runs, players kept: the parts, remotes and screens the last run made are taken out first. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
+
+### `rivet play [<project>] [-O0|-O1]`
+
+`rivet dev`, and Studio opened on the game's place with a playtest started once it has the build. A Studio already open on the place plays without a second one opening; with a `rivet dev` of the game already running, `rivet play` asks it to play. Studio's output follows in the terminal, `[server]` or `[client]` before each line, with each line of the game's Luau named by its Rivet line, `round.rivet:31`. VS Code's ▶ on a `.rivet` file and Neovim's `:RivetPlay` run it.
 
 ### `rivet build <project> [-O0|-O1]`
 
@@ -61,6 +74,10 @@ Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four space
 
 Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree. It fails if any test fails. See [Testing](../guides/testing.md).
 
+### `rivet story <project|file.rivet> [<name>] [-O0|-O1]`
+
+Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. It fails if a story stops. `rivet test` shows each once too. See [language.md](../../language.md#stories).
+
 ### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
 
 Times the program's `bench` blocks off Roblox, each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function marked `@native`. Each way takes a second, or `--seconds`. A bench is written like a test, and `rivet test` runs each one once, so it never stops working unseen. See [language.md](../../language.md#benches).
@@ -81,21 +98,35 @@ Prints the Luau Rivet writes for a file: the server's, then each player's client
 
 Rivet's language server, on stdin and stdout, for an editor to start: errors as you type, colours, completion, go to definition, find every use, rename, hover and format. The VS Code extension starts it.
 
+### `rivet debug`
+
+Rivet's debugger, on stdin and stdout, for an editor to start (the Debug Adapter Protocol): a game's tests, off Roblox as `rivet test` runs them, stopped at breakpoints on Rivet lines, with the call stack in Rivet's functions and each name's value as Rivet writes it. Step Over, Into and Out go by Rivet lines. VS Code's F5 on a `.rivet` file starts it, and Neovim's nvim-dap.
+
 ## Packages
 
 ### `rivet add [<project>] <package> [as <name>]`
 
-Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `@1.2` after either a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `rivet.lock` pins it. See [Packages and Luau](../guides/packages.md).
+Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` a pesde one, `@1.2` after either a version; a folder or a git address (with `#tag` for a tag) is a Rivet package. The game's code then writes `use <name>`, by default the package's own name. `rivet.toml` names it and `products.lock` pins it. See [Packages and Luau](../guides/packages.md).
 
 ### `rivet remove [<project>] <name>`
 
 Takes a package out of the game.
 
+## Moving to Rivet
+
+### `rivet convert <luau game> <folder> [--keep <path>]...`
+
+Turns a Luau game laid out for Rojo (`default.project.json` and its files) into a new Rivet game in `<folder>`: a `.rivet` file for each script and module. A file Rivet can't write yet stays Luau in the game's `place/` folder, and the Rivet uses it by its path, `use "@game/..."`; the command says why for each. `--keep ServerScriptService/Shop` keeps that one as Luau too. Tests, stories and packages are left out, and named. Rivet's warnings on what it wrote come last, `by hand`: each names a form of Rivet's to rewrite a part in.
+
 ## Live
 
 ### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
 
-Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`.
+Builds into the place as it is on Roblox and uploads it through Open Cloud, as a saved version. `--live` publishes it; `--restart` then moves players on older versions to it. The key is `$ROBLOX_API_KEY`. It keeps the build's line maps for `rivet errors`. It makes the game's products first, as `rivet products` does.
+
+### `rivet products <project> <place id>`
+
+Makes each `@product` the game declares in the place's game through Open Cloud, or changes the one there to match the code, and writes their ids into `products.lock`, where every build reads them. A product of the same name made by hand is taken up; one the code no longer declares is taken off sale. The key needs Developer Products read and write.
 
 ### `rivet errors <project> [<versions>]`
 

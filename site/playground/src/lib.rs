@@ -110,7 +110,7 @@ fn answer(input: &str) -> Json {
             Ok(f) => f,
             Err(rivet::project::LoadError::At { file, text, diag }) => {
                 let one = SourceFile::new(file, text);
-                return errors(&[diag], &one);
+                return errors(&[*diag], &one);
             }
             Err(rivet::project::LoadError::Io(e)) => return failed(&e),
         }

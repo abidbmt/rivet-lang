@@ -501,6 +501,55 @@ main.rivet:3:5: error: `swing` has no gamepad button, so a player with a gamepad
 
 Every action of an `input struct` names a keyboard or mouse key, a gamepad button, and its touch button or `touch: nil`, so no player is left without a way to play.
 
+### a test that reads what no client sends
+
+```rivet,fails
+input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+}
+
+var swings = 0
+
+on Controls.swing.Pressed {
+    swings += 1
+}
+
+test("a held trigger swings once") {
+    let ana = await join("Ana")
+    hold(ana, .ButtonR2)
+    expect(Controls.of(ana).swing)
+}
+```
+
+```text
+main.rivet:15:12: error: the game never reads `Controls.of(player).swing`, so no client sends its state
+  15 |     expect(Controls.of(ana).swing)
+     |            ^^^^^^^^^^^^^^^^^^^^^^
+    help: the game hears `Controls.swing` pressed, and no more: test what a press does
+```
+
+Each client sends the server what the game hears of an action, and no more: here each press, with no state. A test that reads the state, or hears `Released`, would check what no client sends, so it is an error. Test what the game does with a press: count the swings.
+
+### a Model has no `entered`
+
+```rivet,fails
+let hut = Model(Parent: workspace)
+
+on hut.entered |player| {
+    print("{player.Name} came in")
+}
+```
+
+```text
+main.rivet:3:8: error: Model has no `entered`
+  3 | on hut.entered |player| {
+    |        ^^^^^^^
+   help: a part holds players: `entered` and `players` are a `BasePart`'s
+```
+
+A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.
+
 ## Planned forms
 
 ### `x` is planned, not built yet

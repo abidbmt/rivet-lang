@@ -1,8 +1,22 @@
 // Inside VS Code: each check is what the editor shows the owner. Run by run.js.
 
 const assert = require("assert");
+const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const vscode = require("vscode");
+
+function get(port, route) {
+  return new Promise((resolve) => {
+    http
+      .get({ host: "127.0.0.1", port, path: route, timeout: 20000 }, (res) => {
+        let body = "";
+        res.on("data", (d) => (body += d));
+        res.on("end", () => resolve(res.statusCode === 200 ? body : null));
+      })
+      .on("error", () => resolve(null));
+  });
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -219,8 +233,83 @@ check("a call shows what it takes, and the outline what a file declares", async 
   assert.strictEqual(typeof hint.label === "string" ? hint.label : hint.label.map((p) => p.value).join(""), ": int");
 });
 
+check("Play opens Studio on the game's place, and plays again through the same rivet", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  await vscode.window.showTextDocument(doc);
+  const dir = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  const opened = path.join(dir, ".studio-opened");
+  await vscode.commands.executeCommand("rivet.play");
+  const said = await until("Studio opened", () => fs.existsSync(opened) && fs.readFileSync(opened, "utf8").trim(), 60000);
+  assert.strictEqual(said, `--task EditFile --localPlaceFile ${fs.realpathSync(path.join(dir, "build", "place.rbxl"))}`);
+  const term = vscode.window.terminals.find((t) => t.name === `Rivet: ${path.basename(dir)}`);
+  assert.ok(term, "the terminal rivet play runs in");
+  // Again: the running `rivet play` is asked, and no second one starts.
+  await vscode.commands.executeCommand("rivet.play");
+  assert.strictEqual(vscode.window.terminals.filter((t) => t.name === term.name).length, 1);
+  const port = await until("rivet play's port", async () => {
+    for (let p = 34890; p <= 34894; p++) {
+      const body = await get(p, "/rivet");
+      if (body && JSON.parse(body).game === path.basename(dir)) return p;
+    }
+    return null;
+  });
+  const sync = JSON.parse(await get(port, "/sync?after=0&good=0&place=check"));
+  assert.strictEqual(sync.play, 2, JSON.stringify(sync).slice(0, 200));
+  term.dispose();
+});
+
 // RIVET_SHOT=seconds: before the checks, show a mistake with its error and
 // hold still that long, for a screenshot of the window.
+check("a breakpoint on a Rivet line stops the game's tests there, with each name's value", async () => {
+  const rules = file("rules.rivet");
+  const line = fs.readFileSync(rules.fsPath, "utf8").split("\n").findIndex((l) => l.includes("let past ="));
+  assert.ok(line > 0, "no `let past =` in rules.rivet");
+  const doc = await vscode.workspace.openTextDocument(rules);
+  await vscode.window.showTextDocument(doc);
+  const bp = new vscode.SourceBreakpoint(new vscode.Location(rules, new vscode.Position(line, 0)));
+  vscode.debug.addBreakpoints([bp]);
+  const seen = [];
+  const tracking = vscode.debug.registerDebugAdapterTrackerFactory("rivet", {
+    createDebugAdapterTracker: () => ({ onDidSendMessage: (m) => seen.push(m) }),
+  });
+  const ended = new Promise((resolve) => {
+    const d = vscode.debug.onDidTerminateDebugSession((s) => {
+      d.dispose();
+      resolve(s);
+    });
+  });
+  try {
+    // No program named: the open file's game.
+    const config = { type: "rivet", request: "launch", name: "Rivet: debug the tests" };
+    assert.ok(await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], config));
+    await until("the stop", () => seen.some((m) => m.type === "event" && m.event === "stopped"));
+    const session = vscode.debug.activeDebugSession;
+    assert.strictEqual(session.type, "rivet");
+    const trace = await session.customRequest("stackTrace", { threadId: 1 });
+    const top = trace.stackFrames[0];
+    assert.strictEqual(top.name, "orb_damage");
+    assert.strictEqual(top.line, line + 1);
+    assert.strictEqual(path.basename(top.source.path), "rules.rivet");
+    assert.match(trace.stackFrames[1].name, /^test\("an orb hits/);
+    const scopes = await session.customRequest("scopes", { frameId: top.id });
+    const vars = await session.customRequest("variables", {
+      variablesReference: scopes.scopes[0].variablesReference,
+    });
+    const shown = vars.variables.map((v) => `${v.name} = ${v.value}`);
+    assert.deepStrictEqual(shown, ["level = 1", "flown = 160", "full = 13"]);
+    await session.customRequest("continue", { threadId: 1 });
+    await ended;
+    const printed = seen
+      .filter((m) => m.type === "event" && m.event === "output")
+      .map((m) => m.body.output)
+      .join("");
+    assert.match(printed, /2 tests: 2 passed, 0 failed/);
+  } finally {
+    tracking.dispose();
+    vscode.debug.removeBreakpoints([bp]);
+  }
+});
+
 async function shot(seconds) {
   const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
   const editor = await vscode.window.showTextDocument(doc);

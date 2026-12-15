@@ -137,28 +137,28 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`.
 
 ```rivet
 enum Weapon {
     Blaster
     Scatter
     Lance
-}
 
-fn damage(weapon: Weapon, close: bool) -> int {
-    match weapon {
-        Blaster => 12
-        Scatter => if close { 30 } else { 8 }
-        Lance => 40
+    fn damage(self, close: bool) -> int {
+        match self {
+            Blaster => 12
+            Scatter => if close { 30 } else { 8 }
+            Lance => 40
+        }
     }
-}
 
-fn weapon_name(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Blaster"
-        Scatter => "Scatter"
-        Lance => "Lance"
+    fn name(self) -> string {
+        match self {
+            Blaster => "Blaster"
+            Scatter => "Scatter"
+            Lance => "Lance"
+        }
     }
 }
 ```
@@ -183,7 +183,15 @@ fn damage(weapon: string, close: bool) -> int {
 }
 ```
 
-A function that names each case, as `weapon_name` does, sits beside its enum until enums have methods of their own.
+```rivet,avoid
+fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+    }
+}
+```
 
 ## Functions
 
@@ -229,6 +237,56 @@ struct Plot {
 
 let plot = Plot(owner: "Ana")
 print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
+```
+
+When several structs answer the same question, name it in a trait, say so on each struct, and bind a generic function's type parameter by it. Pass a function instead, `|lap| lap.seconds`, when what is read changes from call to call. Things of several kinds in one list are an enum's cases, never a trait.
+
+```rivet
+trait Scored {
+    fn score(self) -> int
+}
+
+struct Lap: Scored {
+    seconds: number
+
+    fn score(self) -> int {
+        math.round(1000 / self.seconds)
+    }
+}
+
+struct Dive: Scored {
+    depth: int
+
+    fn score(self) -> int {
+        self.depth * 10
+    }
+}
+
+fn top[T: Scored](runs: [T]) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, run.score())
+    }
+
+    best
+}
+
+print(top([Lap(seconds: 40), Lap(seconds: 32)]) + top([Dive(depth: 12)]))
+```
+
+```rivet,avoid
+fn top[T](runs: [T], score: fn(T) -> int) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, score(run))
+    }
+
+    best
+}
+
+print(top(laps, |lap| lap.score()) + top(dives, |dive| dive.score()))
 ```
 
 ## Lists, maps and sets
@@ -565,7 +623,7 @@ fn run_match(seconds: int) {
 }
 ```
 
-A handler that runs once ends its own `Lifetime`, with no flag to test.
+A coin that pays once destroys itself, which ends its handler, with no flag to test.
 
 ```rivet
 fn coin_at(spot: Vector3) {
@@ -578,13 +636,9 @@ fn coin_at(spot: Vector3) {
         Parent: workspace,
     )
 
-    let untaken = Lifetime(within: coin)
-
-    on coin.Touched until untaken |hit| {
-        let character = hit.Parent as? Model ?? return
-        Players.GetPlayerFromCharacter(character) ?? return
-        untaken.end()
+    on coin.entered |player| {
         coin.Destroy()
+        print("{player.Name} took a coin")
     }
 }
 ```
@@ -599,6 +653,65 @@ on coin.Touched |hit| {
 
     taken = true
     coin.Destroy()
+}
+```
+
+## Areas and hits
+
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+
+```rivet
+use rivet.hits.{ray, players_near}
+
+tag struct Lava: Part {
+    burn: number = 40
+}
+
+on Lava.added |lava| {
+    on lava.entered |player, stay| {
+        let body = player.Character ?? return
+
+        on RunService.Heartbeat until stay |dt| {
+            body.Humanoid.TakeDamage(lava.burn * dt)
+        }
+    }
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let from = body.HumanoidRootPart.Position
+    let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
+
+    if let other = hit.player {
+        print("{player.Name} hit {other.Name}")
+    }
+}
+
+fn shove(player: Player) {
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    for other in players_near(root.Position + root.CFrame.LookVector * 3, 3.5, except: [player]) {
+        print("{player.Name} shoved {other.Name}")
+    }
+}
+```
+
+```rivet,avoid
+on lava.Touched |hit| {
+    let character = hit.Parent as? Model ?? return
+    let player = Players.GetPlayerFromCharacter(character) ?? return
+    let body = player.Character ?? return
+    body.Humanoid.TakeDamage(10)
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let params = RaycastParams.new()
+    params.FilterDescendantsInstances = [body]
+    let from = body.HumanoidRootPart.Position
+    let found = workspace.Raycast(from, body.HumanoidRootPart.CFrame.LookVector * 90, params) ?? return
+    let model = found.Instance.FindFirstAncestorOfClass("Model") as? Model ?? return
+    let other = Players.GetPlayerFromCharacter(model) ?? return
 }
 ```
 
@@ -626,7 +739,7 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
-@product(3485522871)
+@product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
 }
@@ -711,9 +824,8 @@ tag struct Pad: BasePart {
 }
 
 on Pad.added |pad| {
-    on pad.Touched until pad |hit| {
-        let character = hit.Parent as? Model ?? return
-        let root = character.PrimaryPart ?? return
+    on pad.entered |player| {
+        let root = player.Character?.HumanoidRootPart ?? return
         root.AssemblyLinearVelocity += pad.CFrame.LookVector * pad.boost
         pad.uses += 1
     }
@@ -857,7 +969,7 @@ client fn stage_text() -> string {
 
 client fn weapon_button(weapon: Weapon) -> TextButton {
     let button = TextButton(
-        Text: weapon_name(weapon),
+        Text: weapon.name(),
         Size: UDim2(0, 120, 0, 40),
         BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
     )
@@ -908,6 +1020,13 @@ A step that can fail in a way the caller should handle gives a `Result`, with an
 enum BuyError {
     TooPoor
     SoldOut
+
+    fn why(self) -> string {
+        match self {
+            TooPoor => "not enough coins"
+            SoldOut => "none left"
+        }
+    }
 }
 
 fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
@@ -922,16 +1041,9 @@ fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
     Ok(coins - price)
 }
 
-fn why(e: BuyError) -> string {
-    match e {
-        TooPoor => "not enough coins"
-        SoldOut => "none left"
-    }
-}
-
 match buy(30, 40, 2) {
     Ok(change) => print("bought, {change} left")
-    Err(e) => print("not bought: {why(e)}")
+    Err(e) => print("not bought: {e.why()}")
 }
 
 fn shown_name(id: User) -> string {
@@ -999,6 +1111,23 @@ test("a finish pays ten coins") {
 test("the top catch is the biggest") {
     let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
     expect(top!.who == "Bo")
+}
+```
+
+A screen with states, a lot with no bids and one with a leader, is a `client fn` with a `story` for each state, never a state reached by playing to it, nor a test place with the values set by hand. A story sets what the screen reads, then calls it.
+
+```rivet
+synced var catches: [Catch] = []
+
+client fn catch_card() -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 60)) {
+        TextLabel(Text: "{catches.len()} fish")
+    }
+}
+
+story("a card with two fish") {
+    catches = [Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)]
+    catch_card()
 }
 ```
 

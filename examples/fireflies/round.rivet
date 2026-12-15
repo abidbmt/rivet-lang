@@ -1,4 +1,4 @@
-use rules.{Glow, ROUND, REST, next_jar, points, glow_name}
+use rules.{Glow, ROUND, REST, points}
 use flies.{catch_near, let_fly}
 use rivet.note.{tell}
 use rivet.round.{count_down}
@@ -32,13 +32,7 @@ pub synced var round = Round()
 pub synced var board: [Row] = []
 
 fn row_of(player: Player) -> Row? {
-    for row in board {
-        if row.name == player.Name {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == player.Name)
 }
 
 on Players.PlayerAdded |player| {
@@ -59,12 +53,12 @@ on Net.swing.Pressed |player| {
     let glow = catch_near(at) ?? return
     let got = points(glow, row.jar)
     row.caught += got
-    tell(player, if got == 2 { "A {glow_name(glow)} one, in its own jar: 2" } else { "A {glow_name(glow)} one: 1" })
+    tell(player, if got == 2 { "A {glow.name()} one, in its own jar: 2" } else { "A {glow.name()} one: 1" })
 }
 
 on Net.jar.Pressed |player| {
     let row = row_of(player) ?? return
-    row.jar = next_jar(row.jar)
+    row.jar = row.jar.next_jar()
 }
 
 -- Whoever caught the most this round, if anyone caught any.
@@ -97,23 +91,11 @@ pub fn rounds() {
 }
 
 fn caught_by(name: string) -> int {
-    for row in board {
-        if row.name == name {
-            return row.caught
-        }
-    }
-
-    -1
+    board.find(|row| row.name == name)?.caught ?? -1
 }
 
 fn jar_of(name: string) -> Glow? {
-    for row in board {
-        if row.name == name {
-            return row.jar
-        }
-    }
-
-    nil
+    board.find(|row| row.name == name)?.jar
 }
 
 test("a swing catches the nearest firefly, with a mouse, a gamepad and a finger") {
@@ -148,12 +130,10 @@ test("a firefly out of reach stays, and a held trigger swings once") {
     let cy = await join("Cy", at: Vector3(0, 3, 200))
     let_fly(.Amber, Vector3(0, 3, 212))
     hold(cy, .ButtonR2)
-    expect(Net.of(cy).swing)
     expect(caught_by("Cy") == 0)
     let_fly(.Amber, Vector3(0, 3, 204))
     expect(caught_by("Cy") == 0)
     release(cy, .ButtonR2)
-    expect(not Net.of(cy).swing)
     press(cy, .MouseLeftButton)
     expect(caught_by("Cy") == 2)
 }

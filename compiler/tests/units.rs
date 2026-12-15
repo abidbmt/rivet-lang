@@ -434,7 +434,7 @@ fn the_framework_is_read_where_a_game_uses_it() {
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
     assert!(
         missing.contains(
-            "Rivet's framework has no `rivet.notes`: it has `rivet.note` and `rivet.round`"
+            "Rivet's framework has no `rivet.notes`: it has `rivet.hits` and `rivet.note` and `rivet.round`"
         ),
         "{missing}"
     );

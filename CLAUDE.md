@@ -29,9 +29,10 @@ A new rule has to earn its place here.
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
 | [framework/](framework/README.md) | Rivet's own framework, written in Rivet and built into the compiler: `use rivet.note.{tell}`, `use rivet.round.{count_down}`. |
-| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report, `x.coverage` what `--coverage` adds, `x.warn` its warnings. A Roblox program has `x.luau` alone, or an `x.out` too when it runs on `tests/stand-in.luau` (a clock, `task`, Instances to destroy). A folder with `main.rivet` is a game of several files; `kits` uses a package of each kind, and `rivet test tests/cases/kits --roblox` runs them on a real server. `tests/packages/` holds Rivet packages the cases add. |
-| `tests/roblox/` | Checks on real Roblox that need players or two servers, `oops/`, the game that stops on purpose for `rivet errors`, and `stops/`, whose remote stops twice with different calls, for the Error Report; `python3 tests/roblox/sync.py` runs Rivet's Studio plugin on a real server with what `rivet dev` sends; `python3 tests/roblox/data.py` reads back with `rivet data` the save game 5 wrote, and changes it; `python3 tests/roblox/run.py <check>` runs one check, and with none names them all; `--server-authority` runs one on a saved version with Server Authority on. |
+| `tests/cases/` | Case tests: `x.rivet` beside `x.out` and `x.luau`, or `x.err`; `x.tests` holds what its `test`s report, `x.coverage` what `--coverage` adds, `x.story` what its `story`s show, `x.warn` its warnings. A Roblox program has `x.luau` alone, or an `x.out` too when it runs on `tests/stand-in.luau` (a clock, `task`, Instances to destroy). A folder with `main.rivet` is a game of several files; `kits` uses a package of each kind, and `rivet test tests/cases/kits --roblox` runs them on a real server. `tests/packages/` holds Rivet packages the cases add. |
+| `tests/roblox/` | Checks on real Roblox that need players or two servers, `oops/`, the game that stops on purpose for `rivet errors`, and `stops/`, whose remote stops twice with different calls, for the Error Report; `python3 tests/roblox/sync.py` runs Rivet's Studio plugin on a real server with what `rivet dev` sends, and `live.py` a playtest it restarts with a new build; `python3 tests/roblox/data.py` reads back with `rivet data` the save game 5 wrote, and changes it; `python3 tests/roblox/run.py <check>` runs one check, and with none names them all; `--server-authority` runs one on a saved version with Server Authority on. |
 | `examples/` | Programs that build into places. `examples/hello` is the walking skeleton; every other folder is a game, whose README says its number and what it brought. |
+| `tests/convert/` | Luau games from the collection, as their repositories hold them, each beside what `rivet convert` writes from it (`x.rivet/`); `x.port` names the port whose stand-in it plays on, printing what the original prints. |
 | `tests/standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
 | [ports/](ports/README.md) | Real Roblox code by others, written again in Rivet: decimal, SHA-256, Chickynoid's step, jecs, simple-game's server and Vesteria's damage manager. Each prints what its original prints, in `cargo test` (`compiler/tests/ports.rs`); `python3 ports/run.py chickynoid` runs both on real Roblox. |
 | `editors/vscode/` | The VS Code extension: it starts `rivet lsp`, the language server in `compiler/src/editor/`. `xvfb-run -a npm test` there runs VS Code itself on a copy of `compiler/tests/editor/game`. `editors/nvim/` is the same server in Neovim, which `rivet setup` installs; `editors/nvim/test/run.sh` runs Neovim headless on the same game. |
@@ -51,6 +52,7 @@ cargo test                            # every case, at -O0 and at -O1, and every
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
 cargo run -- bench ../examples/hedge  # time its benches, interpreted and native; `rivet test` runs each once
 cargo run -- repl                     # type Rivet, see what it gives, on the stand-in server; :help
+cargo run -- story ../tests/cases/story.rivet   # each `story`'s screen, an Instance a line; `rivet test` shows each once
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
 cargo run -- test ../examples/orchard --roblox   # and those on a fresh server of the test place each, where both must agree
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
@@ -58,8 +60,11 @@ cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler 
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- check ../examples/beacons   # errors, or else warnings; a game gives none, and cargo test checks
 cargo run -- dev ../examples/beacons  # build and test on every save; Rivet's Studio plugin puts each build in the open place
+cargo run -- play ../examples/beacons # `rivet dev`, then Studio opened on the place and a playtest; its output here in Rivet lines
 cargo run -- lsp                      # the language server an editor starts; editors/vscode is the extension
+cargo run -- debug                    # the debugger an editor starts: a program's tests stopped at breakpoints on Rivet lines
 cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a Wally package, or a Rivet one from a folder or git; `remove` takes it out
+cargo run -- convert ../tests/convert/simple-game /tmp/simple   # a Luau game into Rivet; what Rivet can't write stays Luau in place/
 cargo run -- place ../examples/hello  # place.rbxl and rivet.rbxm, written by Rivet itself
 python3 ../tools/roblox-template.py ~/.cache/rivet/template   # the owner's test place, as saved: template.rbxl, or .rbx once Roblox sends archives
 cargo run -- place ../examples/hello --template ~/.cache/rivet/template   # the place the owner gets; --archive makes it build/place.rbx

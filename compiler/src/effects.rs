@@ -378,6 +378,8 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
+        // A part's `entered` runs on the frame's step.
+        TExprKind::Static(path, _) if path == "rivet_entered" => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;

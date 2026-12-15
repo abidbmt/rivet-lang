@@ -152,8 +152,8 @@ const MODIFIERS: &[&str] = &[
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "client", "Ok", "Err", "time",
-    "require", "Lifetime", "Moment",
+    "tilt", "spawn", "after", "defer", "test", "bench", "measure", "story", "client", "Ok", "Err",
+    "time", "require", "Lifetime", "Moment",
 ];
 
 impl Analysis {
@@ -258,14 +258,21 @@ impl Analysis {
                 .find(|(n, _)| n == name)
                 .map(|&(_, f)| Sym::Fn(f))
         };
+        let enum_fn = |e: u32| {
+            p.enums[e as usize]
+                .methods
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|&(_, f)| Sym::Fn(f))
+        };
         match recv {
             Recv::Ty(t) => match p.types.get(p.types.strip_optional(t)) {
                 Ty::Struct(s, _) => field(*s).or_else(|| method(*s)),
                 Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => field(*s),
-                Ty::OwnEnum(e, _) => case(*e),
+                Ty::OwnEnum(e, _) => case(*e).or_else(|| enum_fn(*e)),
                 _ => None,
             },
-            Recv::OwnEnum(e) => case(e),
+            Recv::OwnEnum(e) => case(e).or_else(|| enum_fn(e)),
             // An input struct's actions: `Net.swing`.
             Recv::Struct(s) if p.structs[s as usize].input.is_some() => field(s),
             // An asset struct's animations and sounds: `Axe.chop`, `Axe.of(x).chop`.
@@ -278,8 +285,18 @@ impl Analysis {
     /// A struct's functions: its methods on a struct, `self` first, or those
     /// called on its name.
     fn struct_fns(&self, s: u32, on_self: bool, out: &mut Vec<(String, Kind, String)>) {
+        self.type_fns(&self.program.structs[s as usize].methods, on_self, out);
+    }
+
+    /// A struct's or enum's functions, by name.
+    fn type_fns(
+        &self,
+        methods: &[(String, u32)],
+        on_self: bool,
+        out: &mut Vec<(String, Kind, String)>,
+    ) {
         let p = &self.program;
-        for (n, f) in &p.structs[s as usize].methods {
+        for (n, f) in methods {
             let f = &p.fns[*f as usize];
             let has_self = f
                 .params
@@ -315,6 +332,20 @@ impl Analysis {
         let api = api();
         let p = &self.program;
         let class_member = |c: usize| -> Option<(Kind, String)> {
+            if crate::check::zone_member(c as u32, name) {
+                return Some(if name == "entered" {
+                    (
+                        Kind::Event,
+                        "BasePart.entered: an event giving (player: Player, stay: Lifetime), once each time a player's body comes in; `stay` ends when they leave".to_string(),
+                    )
+                } else {
+                    (
+                        Kind::Property,
+                        "BasePart.players: [Player], who is in the part now (read only)"
+                            .to_string(),
+                    )
+                });
+            }
             let (owner, m) = api.member(c, name)?;
             let owner = &api.classes[owner].name;
             Some(match m {
@@ -599,7 +630,8 @@ impl Analysis {
             Sym::Field(..) => (Kind::Property, 0),
             Sym::Case(..) => (Kind::EnumMember, 0),
             Sym::TypeParam(_) => (Kind::TypeParameter, 0),
-            Sym::Alias(_) => (Kind::Type, 0),
+            Sym::Alias(_) | Sym::Trait(_) => (Kind::Type, 0),
+            Sym::TraitFn(..) => (Kind::Method, 0),
         }
     }
 
@@ -984,6 +1016,15 @@ impl Analysis {
                     let (name, t) = &p.aliases[a as usize];
                     format!("type {name} = {}", ty(*t))
                 }
+                Sym::Trait(t) => {
+                    let (name, methods) = &p.traits[t as usize];
+                    let ms: Vec<String> = methods.iter().map(|m| format!("    {m}")).collect();
+                    format!("trait {name} {{\n{}\n}}", ms.join("\n"))
+                }
+                Sym::TraitFn(t, i) => {
+                    let (name, methods) = &p.traits[t as usize];
+                    format!("{name}: {}", methods[i as usize])
+                }
             },
         }
     }
@@ -1075,6 +1116,7 @@ impl Analysis {
                     for c in &p.enums[*e as usize].cases {
                         out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                     }
+                    self.type_fns(&p.enums[*e as usize].methods, true, &mut out);
                 }
                 Ty::Enum(e) => {
                     names = api.enums[*e as usize]
@@ -1089,6 +1131,7 @@ impl Analysis {
                 for c in &p.enums[e as usize].cases {
                     out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                 }
+                self.type_fns(&p.enums[e as usize].methods, false, &mut out);
             }
             Recv::Library(l) => {
                 let lib = &api.libraries[l];

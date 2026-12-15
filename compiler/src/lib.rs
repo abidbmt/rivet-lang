@@ -12,7 +12,9 @@ pub mod assets;
 pub mod board;
 pub mod check;
 pub mod cloud;
+pub mod convert;
 pub mod data;
+pub mod debug;
 pub mod dev;
 pub mod diag;
 pub mod editor;
@@ -31,6 +33,7 @@ pub mod optimize;
 pub mod packages;
 pub mod place;
 pub mod plugin;
+pub mod products;
 pub mod profile;
 pub mod project;
 pub mod proofs;
@@ -44,6 +47,7 @@ pub mod share;
 pub mod source;
 pub mod standin;
 pub mod storage;
+pub mod studio;
 pub mod sync;
 pub mod syntax;
 pub mod tests;
@@ -141,6 +145,43 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     })
 }
 
+/// The client's module with the program's stories (`luau::write_stories`),
+/// and their names in order; `None` when it has none.
+pub fn compile_stories(
+    file: &SourceFile,
+    level: Level,
+) -> Result<Option<(luau::Luau, Vec<String>)>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            if program.stories.is_empty() {
+                return Ok(None);
+            }
+            let program = optimize::optimize(program, level);
+            let storage = match level {
+                Level::O0 => storage::Storage::default(),
+                Level::O1 => storage::storage(&program),
+            };
+            let header = format!(
+                "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
+                file.name,
+                level.name()
+            );
+            let mut module = luau::write_stories(&program, &storage, file, &header);
+            if let Some(p) = &file.packages {
+                module.beside = p.layout.test_files.clone();
+            }
+            past_limits(std::iter::once(&mut module))?;
+            let names = program
+                .stories
+                .iter()
+                .filter_map(|&f| program.fns[f as usize].test.clone())
+                .collect();
+            Ok(Some((module, names)))
+        })
+    })
+}
+
 /// A REPL session's program at `-O0`, the Rivet as written, and its
 /// server's Luau (`repl.rs`): its warnings are left out, since a session is
 /// lines tried, not a game.
@@ -183,6 +224,16 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
     roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
 }
 
+/// The developer products a game declares, in the order written: what
+/// `rivet products` makes on Roblox.
+pub fn products(file: &SourceFile) -> Result<Vec<typed::Product>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            checked(file).map(|(p, _)| p.fns.into_iter().filter_map(|f| f.product).collect())
+        })
+    })
+}
+
 /// The typed program, as the checker gives it, before any optimization
 /// level: what `rivet data` reads a game's saved structs from.
 pub fn typed_program(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
@@ -200,6 +251,12 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     }
     if !diags.is_empty() {
         return Err(diags);
+    }
+    // Each developer product's id, where `rivet products` made it.
+    for f in program.fns.iter_mut() {
+        if let Some(p) = &mut f.product {
+            p.id = file.products.get(&p.name).copied();
+        }
     }
     // Each `@file` asset takes its id from `assets.lock`.
     for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {
@@ -247,7 +304,10 @@ fn plan_tests_now(
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
     let (program, warnings) = checked(file)?;
-    if !program.fns.iter().any(|f| f.test.is_some()) {
+    let tested = |(i, f): (usize, &typed::Function)| {
+        f.test.is_some() && !program.stories.contains(&(i as typed::FnId))
+    };
+    if !program.fns.iter().enumerate().any(tested) {
         return Ok(None);
     }
     let program = optimize::optimize(program, level);
@@ -259,7 +319,12 @@ fn plan_tests_now(
     if coverage {
         tests::testable(&program, &mut reach);
     }
-    let all = program.fns.iter().filter(|f| f.test.is_some()).count();
+    let all = program
+        .fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.test.is_some() && !program.stories.contains(&(*i as typed::FnId)))
+        .count();
     let off = (all > reach.roblox.len()).then(|| {
         let header = format!(
             "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
@@ -304,6 +369,49 @@ fn plan_tests_now(
         roblox,
         warnings,
     }))
+}
+
+/// The program and its tests' module for `rivet debug`: at -O0, each
+/// statement and last value of the tests off Roblox, and of what they reach,
+/// a place it can stop. `None` when no test runs off Roblox.
+pub fn debug_tests(
+    file: &SourceFile,
+) -> Result<Option<(typed::Program, luau::Luau)>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            let program = optimize::optimize(program, Level::O0);
+            let mut reach = tests::reach(&program, file);
+            reach.debug = true;
+            let all = program.fns.iter().filter(|f| f.test.is_some()).count();
+            if all == reach.roblox.len() {
+                return Ok(None);
+            }
+            let header = format!(
+                "-- Written by Rivet from {}'s tests for rivet debug. Edit the Rivet file, not this one.",
+                file.name
+            );
+            let storage = storage::Storage::default();
+            let mut module = luau::write_tests(&program, &storage, file, &header, &reach);
+            // Luau leaves a native function's callers out of `debug.info`.
+            module.text = module
+                .text
+                .split_inclusive('\n')
+                .map(|l| {
+                    let indent = l.len() - l.trim_start().len();
+                    match l[indent..].strip_prefix("@native ") {
+                        Some(rest) => format!("{}{rest}", &l[..indent]),
+                        None => l.to_string(),
+                    }
+                })
+                .collect();
+            if let Some(p) = &file.packages {
+                module.beside = p.layout.test_files.clone();
+            }
+            past_limits(std::iter::once(&mut module))?;
+            Ok(Some((program, module)))
+        })
+    })
 }
 
 /// The module `rivet test` runs on Luau's own runtime: the program's tests

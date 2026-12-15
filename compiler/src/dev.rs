@@ -35,7 +35,7 @@ fn snapshot(dir: &Path) -> Snapshot {
                 .is_some_and(|x| x == "rivet" || x == "rbxmx")
                 || path
                     .file_name()
-                    .is_some_and(|n| n == crate::packages::MANIFEST))
+                    .is_some_and(|n| n == crate::packages::MANIFEST || n == crate::products::LOCK))
                 && let Ok(meta) = entry.metadata()
             {
                 let changed = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
@@ -140,6 +140,14 @@ fn shown(path: &Path) -> String {
         .to_string()
 }
 
+/// One place `rivet dev` keeps built: a game's only one, or each of a game
+/// of several, with its own server for the plugin, since each is a place of
+/// its own in Studio.
+struct Watched {
+    dir: PathBuf,
+    server: Option<sync::Server>,
+}
+
 /// Waits for the next save, and gives the files as they are once still.
 fn next_save(seen: &mut Snapshot, dir: &Path) {
     loop {
@@ -216,8 +224,24 @@ fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
 /// Builds and tests, then again after every save, until stopped. Each build
 /// goes to Studio. The plugin is put in Studio's plugins folder if it isn't
 /// there, and the game's place is made if there is none, so the first
-/// `rivet dev` needs nothing else.
+/// `rivet dev` needs nothing else. A game of several places builds each, on
+/// any save, since a shared file is in every one.
 pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
+    run_with(dir, level, luau, false)
+}
+
+/// The game's name, as Studio's place is marked with it.
+pub fn game_name(dir: &Path) -> String {
+    project::game_of(dir)
+        .map(|g| g.name())
+        .unwrap_or_else(|_| "rivet".to_string())
+}
+
+/// `rivet dev`, and with `play`, `rivet play`: once the first build is in
+/// the place, a playtest, in the Studio that has the place open, or in one
+/// opened on it when none finds `rivet dev` within a few seconds. A game of
+/// several places plays its first.
+pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     let mut stdout = std::io::stdout();
     if project::is_plugin(dir).unwrap_or(false) {
         plugin(dir, level, luau);
@@ -230,68 +254,110 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
         Ok(_) => {}
         Err(e) => println!("Rivet's Studio plugin could not be put in: {e}"),
     }
-    let game = dir
-        .canonicalize()
-        .ok()
-        .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "rivet".to_string());
-    let server = match sync::Server::start(&game, dir, |line| println!("{line}")) {
-        Ok(s) => Some(s),
+    let (root, targets) = match project::root_of(dir).and_then(|r| Ok((r, project::targets(dir)?)))
+    {
+        Ok(found) => found,
         Err(e) => {
             println!("{e}");
-            None
+            std::process::exit(1)
         }
     };
-    // Looked at before the first build, so a save during it is not missed.
-    let mut seen = snapshot(dir);
-    let (text, outcome) = step(dir, level);
-    let _ = write!(stdout, "{text}");
-    send(&server, dir, &outcome);
-    if outcome.is_ok() {
-        let _ = write!(stdout, "{}", tests(dir, level, luau));
-    }
-    let build = outcome
-        .as_ref()
-        .map(|b| b.build.clone())
-        .unwrap_or_else(|_| dir.join("build"));
-    let place = project::PLACE_FILES[..2]
-        .iter()
-        .map(|f| build.join(f))
-        .find(|p| p.exists());
-    let place = match place {
-        Some(p) => Some(p),
-        None if outcome.is_ok() => match project::place(dir, level, None, false) {
-            Ok(made) => {
-                println!("made {}", shown(&made.place));
-                Some(made.place)
-            }
+    let mut places: Vec<Watched> = Vec::new();
+    for dir in targets {
+        let game = game_name(&dir);
+        let server = match sync::Server::start(&game, &dir, |line| println!("{line}")) {
+            Ok(s) => Some(s),
             Err(e) => {
-                println!("no place made: {e}");
+                println!("{e}");
                 None
             }
-        },
-        None => None,
-    };
-    if let Some(server) = &server {
-        let open = place
-            .map(|p| format!("open {} in Studio", shown(&p)))
-            .unwrap_or_else(|| "open the game's place in Studio".to_string());
-        println!(
-            "syncing with Studio on 127.0.0.1:{}: {open}, and Rivet's plugin syncs it by itself",
-            server.port
-        );
+        };
+        places.push(Watched { dir, server });
     }
-    let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", dir.display());
-    let _ = stdout.flush();
-    loop {
-        next_save(&mut seen, dir);
+    // Looked at before the first build, so a save during it is not missed.
+    let mut seen = snapshot(&root);
+    for (i, watched) in places.iter().enumerate() {
+        let dir = watched.dir.as_path();
         let (text, outcome) = step(dir, level);
-        let _ = write!(stdout, "\n{text}");
-        let _ = stdout.flush();
-        send(&server, dir, &outcome);
+        let _ = write!(stdout, "{text}");
+        send(&watched.server, dir, &outcome);
         if outcome.is_ok() {
             let _ = write!(stdout, "{}", tests(dir, level, luau));
         }
-        let _ = stdout.flush();
+        let build = outcome
+            .as_ref()
+            .map(|b| b.build.clone())
+            .unwrap_or_else(|_| dir.join("build"));
+        let place = project::PLACE_FILES[..2]
+            .iter()
+            .map(|f| build.join(f))
+            .find(|p| p.exists());
+        let place = match place {
+            Some(p) => Some(p),
+            None if outcome.is_ok() => match project::place(dir, level, None, false) {
+                Ok(made) => {
+                    println!("made {}", shown(&made.place));
+                    Some(made.place)
+                }
+                Err(e) => {
+                    println!("no place made: {e}");
+                    None
+                }
+            },
+            None => None,
+        };
+        if let Some(server) = &watched.server {
+            let open = place
+                .as_ref()
+                .map(|p| format!("open {} in Studio", shown(p)))
+                .unwrap_or_else(|| "open the game's place in Studio".to_string());
+            println!(
+                "syncing with Studio on 127.0.0.1:{}: {open}, and Rivet's plugin syncs it by itself",
+                server.port
+            );
+        }
+        if play
+            && i == 0
+            && let Some(server) = &watched.server
+        {
+            if outcome.is_err() {
+                println!("no playtest: the game doesn't build");
+            } else {
+                server.play();
+                let started = Instant::now();
+                while !server.connected() && started.elapsed() < crate::studio::WAIT_FOR_OPEN {
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                if server.connected() {
+                    println!("asked Studio for a playtest");
+                } else if let Some(place) = &place {
+                    match crate::studio::open(place) {
+                        Ok(said) => {
+                            println!(
+                                "{said}; the playtest starts once Rivet's plugin has the build"
+                            )
+                        }
+                        Err(e) => println!("{e}"),
+                    }
+                }
+            }
+        }
+    }
+    let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", root.display());
+    let _ = stdout.flush();
+    loop {
+        next_save(&mut seen, &root);
+        let _ = writeln!(stdout);
+        for watched in &places {
+            let dir = watched.dir.as_path();
+            let (text, outcome) = step(dir, level);
+            let _ = write!(stdout, "{text}");
+            let _ = stdout.flush();
+            send(&watched.server, dir, &outcome);
+            if outcome.is_ok() {
+                let _ = write!(stdout, "{}", tests(dir, level, luau));
+            }
+            let _ = stdout.flush();
+        }
     }
 }

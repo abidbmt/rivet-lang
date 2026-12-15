@@ -12,6 +12,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
 | [Animations and sounds](assets.md) | named once by id, played by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
 | [Tags and attributes](tags.md) | things placed in Studio, with fields of their own | CollectionService, attributes by string |
+| [Areas and hits](areas.md) | lava, a hill to hold, a ray or a swing that hits a player | `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand |
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
 | [Testing](testing.md) | tests off Roblox, with players, and on real servers | TestEZ, Jest-Lua, playing in Studio |

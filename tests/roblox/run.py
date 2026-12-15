@@ -22,7 +22,7 @@
     python3 tests/roblox/run.py latest    # @latest remotes: lost and late calls, the newest still arrives
     python3 tests/roblox/run.py synced    # synced names: sent once per moment, only when changed, to who joins
     python3 tests/roblox/run.py gavel     # game 17: two test players at an auction, every screen on the same lot
-    python3 tests/roblox/run.py fireflies # game 19: input actions pressed through Roblox, heard by the server, cheats dropped
+    python3 tests/roblox/run.py fireflies # game 19: input actions pressed through Roblox, each press sent alone and heard by the server, cheats dropped
     python3 tests/roblox/run.py timber    # game 20: a real R15 character chops, lifts and saws; its moves swapped and given back
     python3 tests/roblox/run.py tidy      # a Studio plugin written in Rivet: its buttons line up and snap real parts
     python3 tests/roblox/run.py assets    # a sound and an image `rivet assets` uploaded, loaded and played by name

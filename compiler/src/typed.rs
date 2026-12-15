@@ -297,6 +297,54 @@ pub struct ActionDef {
     pub keys: Vec<Keys>,
     /// The text of the touch button Rivet makes for it, if any.
     pub touch: Option<String>,
+    /// What the game's server hears of it, and so what each client sends:
+    /// worked out from the whole game but its tests.
+    pub hears: Hears,
+}
+
+/// What a server hears of an action of an `input struct`, from what the
+/// game, its tests aside, reads of it on the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Hears {
+    /// Nothing: its client sends nothing.
+    #[default]
+    Nothing,
+    /// Only `Pressed`: its client sends each press, with no state.
+    Presses,
+    /// Only `Released`: its client sends each release, with no state.
+    Releases,
+    /// Its state, `StateChanged`, or both `Pressed` and `Released`: its
+    /// client sends each change, with the state.
+    Changes,
+}
+
+impl Hears {
+    /// What a server that hears this and an `InputSignal` of `which` (0
+    /// `Pressed`, 1 `Released`, 2 `StateChanged`), or the state when
+    /// `which` is 3, hears in all.
+    pub fn and(self, which: u8) -> Hears {
+        match (self, which) {
+            (Hears::Nothing | Hears::Presses, 0) => Hears::Presses,
+            (Hears::Nothing | Hears::Releases, 1) => Hears::Releases,
+            _ => Hears::Changes,
+        }
+    }
+
+    /// Whether a server that hears this hears `which`, as `and` takes it.
+    pub fn covers(self, which: u8) -> bool {
+        self.and(which) == self
+    }
+
+    /// Its name in the Luau Rivet writes: `rivet_heard` and `rivet_input`
+    /// read it.
+    pub fn luau(self) -> &'static str {
+        match self {
+            Hears::Nothing => "nil",
+            Hears::Presses => "\"presses\"",
+            Hears::Releases => "\"releases\"",
+            Hears::Changes => "\"changes\"",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -381,6 +429,9 @@ pub struct EnumDef {
     pub cases: Vec<CaseDef>,
     /// A generic enum's type parameters, as a struct's.
     pub params: Vec<TypeId>,
+    /// Its functions by name: a method, `ore.worth()`, or one called on
+    /// the enum's name, `Ore.all()`.
+    pub methods: Vec<(String, FnId)>,
 }
 
 impl EnumDef {
@@ -399,6 +450,19 @@ pub const STRING_CAP: u32 = 200;
 /// The most items a list or map a client sends a server remote may hold,
 /// unless the remote's `@limit` names it, as `STRING_CAP` is for strings.
 pub const ITEM_CAP: u32 = 200;
+
+/// A developer product as a game declares it. `rivet products` and `rivet
+/// publish` make it on Roblox through Open Cloud (`products.rs`) and write
+/// its id into rivet.lock, which the build reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Product {
+    /// The name players see in the purchase prompt, one per game.
+    pub name: String,
+    pub robux: u64,
+    pub description: String,
+    /// Its id in the game rivet.lock names, or `None` before it is made.
+    pub id: Option<u64>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Function {
@@ -422,11 +486,12 @@ pub struct Function {
     /// value may hold, or items a list or map value, by its local, in place
     /// of `STRING_CAP` or `ITEM_CAP`.
     pub caps: Vec<(LocalId, u32)>,
-    /// `@product(id)` on a server remote: a developer product. A client's
-    /// call opens Roblox's purchase prompt, and once the player has paid the
-    /// server runs it, exactly once for each purchase, with the player's
-    /// saved struct, which is written before Roblox hears it was given.
-    pub product: Option<f64>,
+    /// `@product("250 coins", robux: 25)` on a server remote: a developer
+    /// product. A client's call opens Roblox's purchase prompt, and once the
+    /// player has paid the server runs it, exactly once for each purchase,
+    /// with the player's saved struct, which is written before Roblox hears
+    /// it was given.
+    pub product: Option<Product>,
     /// `@latest` on a client remote: sent through an UnreliableRemoteEvent,
     /// for state where only the newest value matters. The client runs only
     /// a call newer than the last it ran, and the newest call still arrives:
@@ -979,6 +1044,8 @@ pub struct Program {
     /// Each `type X = ...` without children: its name and the type it names,
     /// for the editor. Every use is that type itself.
     pub aliases: Vec<(String, TypeId)>,
+    /// Every `trait`, with each of its methods as written: `fn price(self) -> int`.
+    pub traits: Vec<(String, Vec<String>)>,
     pub structs: Vec<StructDef>,
     pub enums: Vec<EnumDef>,
     /// The file's top level, in order.
@@ -1001,6 +1068,9 @@ pub struct Program {
     /// The `bench`es: functions with a `test` name, which `rivet bench`
     /// times and `rivet test` runs once.
     pub benches: Vec<FnId>,
+    /// The `story`s: client functions with a `test` name, which `rivet
+    /// story` shows and `rivet test` makes once.
+    pub stories: Vec<FnId>,
 }
 
 impl Program {

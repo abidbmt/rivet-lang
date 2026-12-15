@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1159 151 1169 16 1170 17 1171 16 1173 20 1174 21 1177 22 1178 21 1179 23 1180 21 1181 24 1182 21 1184 27 1185 21 1187 31 1188 32 1189 33 1190 32 1191 34 1192 32 1193 35 1194 32 1195 31 1197 49 1198 50 1199 51 1200 50 1201 52 1202 50 1203 53 1204 50 1205 49 1207 57 1208 58 1209 57 1211 61 1212 62 1214 64 1215 65 1218 68 1219 65 1221 72 1222 73 1224 75 1225 76 1228 79 1229 76 1231 104 1232 105 1233 104 1235 165 1236 166 1237 167 1238 168 1239 175 1241 177 1242 178 1243 179 1244 178 1245 180 1246 178 1247 181 1248 178 1249 177 1251 297 1252 298 1254 300 1255 301 1257 302 1258 303 1260 305 1261 306 1262 307 1268 300 1269 449 1271 451 1272 452 1276 451 1278 618 1279 619 1280 620 1282 622 1283 623 1286 626 1288 628 1289 629 1290 630 1294 634 1295 635 1296 634 1298 639 1299 640 1300 639 1302 644 1303 645 1316 646 1317 647 1319 649 1320 650 1321 651 1324 654 1337 655 1339 657 1340 658 1341 659 1345 663 1346 659 1348 666 1349 667 1351 668 1357 669 1362 670 1363 671 1364 672 1365 673 1366 674 1367 675 1368 676 1370 677 1371 678 1378 681 1379 682 1381 684 1382 685 1385 688 1388 689 1390 691 1395 695 1396 691 1398 703 1400 704 1401 705 1407 707 1412 708 1415 709 1420 710 1421 711 1422 712 1423 713 1424 714 1425 715 1426 716 1427 717 1428 708 1431 720 1434 721 1439 722 1440 723 1441 724 1442 725 1443 726 1444 727 1445 728 1446 720 1449 731 1451 732 1452 733 1453 734 1454 735 1455 736 1456 737 1457 738 1458 739 1459 731 1462 742 1463 743 1464 744 1465 746 1467 747 1472 748 1473 749 1474 750 1475 751 1477 752 1478 753 1484 755 1487 756 1492 757 1493 758 1494 759 1495 760 1496 761 1497 755 1500 764 1501 765 1502 766 1503 767 1504 768 1505 769 1506 770 1507 771 1509 772 1510 773 1517 764 1519 776 1520 777 1523 780 1524 781 1525 782 1526 783 1527 784 1528 785 1529 786 1530 787 1532 788 1533 789 1540 780 1542 792 1543 793 1547 746 1548 797 1550 798 1556 799 1561 800 1562 801 1563 802 1564 803 1565 804 1566 805 1568 806 1569 807 1576 797 1579 707 1581 812 1582 813 1583 814 1584 815 1585 816 1587 818 1588 819 1591 820 1601 821 1610 822 1611 823 1612 824 1613 825 1614 826 1615 819 1619 813 1622 831 1623 832 1624 833 1625 834 1626 835 1628 837 1629 838 1631 839 1632 840 1633 841 1634 842 1635 843 1636 844 1637 845 1638 838 1642 832 1645 850 1651 852 1652 853 1658 855 1661 856 1663 857 1666 858 1668 856 1675 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 162, "orchard.rivet", 183, "rivet/note.rivet", 296, "picking.rivet", 310, "trading.rivet", 431, "screen.rivet", 609, "main.rivet", 861}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1168 151 1178 3 1179 9 1182 10 1183 9 1184 11 1185 9 1186 12 1187 9 1189 15 1190 9 1192 3 1193 20 1194 21 1195 20 1196 22 1197 20 1198 23 1199 20 1200 3 1203 38 1204 39 1205 38 1206 40 1207 38 1208 41 1209 38 1210 3 1212 53 1213 54 1214 53 1216 57 1217 58 1218 57 1220 61 1221 62 1223 64 1224 65 1227 68 1228 65 1230 72 1231 73 1233 75 1234 76 1237 79 1238 76 1240 104 1241 105 1242 104 1244 165 1245 166 1246 167 1247 168 1248 175 1250 177 1251 178 1252 179 1253 178 1254 180 1255 178 1256 181 1257 178 1258 177 1260 297 1261 298 1263 300 1264 301 1266 302 1267 303 1269 305 1270 306 1271 307 1277 300 1278 449 1280 451 1281 452 1285 451 1287 612 1288 613 1289 614 1291 616 1292 617 1295 620 1297 622 1298 623 1299 624 1303 628 1304 629 1305 628 1307 633 1308 634 1309 633 1311 638 1312 639 1325 640 1326 641 1328 643 1329 644 1330 645 1333 648 1346 649 1348 651 1349 652 1350 653 1354 657 1355 653 1357 660 1358 661 1360 662 1366 663 1371 664 1372 665 1373 666 1374 667 1375 668 1376 669 1377 670 1379 671 1380 672 1387 675 1388 676 1390 678 1391 679 1394 682 1397 683 1399 685 1404 689 1405 685 1407 697 1409 698 1410 699 1416 701 1421 702 1424 703 1429 704 1430 705 1431 706 1432 707 1433 708 1434 709 1435 710 1436 711 1437 702 1440 714 1443 715 1448 716 1449 717 1450 718 1451 719 1452 720 1453 721 1454 722 1455 714 1458 725 1460 726 1461 727 1462 728 1463 729 1464 730 1465 731 1466 732 1467 733 1468 725 1471 736 1472 737 1473 738 1474 740 1476 741 1481 742 1482 743 1483 744 1484 745 1486 746 1487 747 1493 749 1496 750 1501 751 1502 752 1503 753 1504 754 1505 755 1506 749 1509 758 1510 759 1511 760 1512 761 1513 762 1514 763 1515 764 1516 765 1518 766 1519 767 1526 758 1528 770 1529 771 1532 774 1533 775 1534 776 1535 777 1536 778 1537 779 1538 780 1539 781 1541 782 1542 783 1549 774 1551 786 1552 787 1556 740 1557 791 1559 792 1565 793 1570 794 1571 795 1572 796 1573 797 1574 798 1575 799 1577 800 1578 801 1585 791 1588 701 1590 806 1591 807 1592 808 1593 809 1594 810 1596 812 1597 813 1600 814 1610 815 1619 816 1620 817 1621 818 1622 819 1623 820 1624 813 1628 807 1631 825 1632 826 1633 827 1634 828 1635 829 1637 831 1638 832 1640 833 1641 834 1642 835 1643 836 1644 837 1645 838 1646 839 1647 832 1651 826 1654 844 1660 846 1661 847 1667 849 1670 850 1672 851 1675 852 1677 850 1684 0", {"rules.rivet", 0, "grower.rivet", 147, "look.rivet", 162, "orchard.rivet", 183, "rivet/note.rivet", 296, "picking.rivet", 310, "trading.rivet", 431, "screen.rivet", 603, "main.rivet", 855}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -828,13 +828,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -858,13 +858,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -872,7 +881,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -899,7 +908,7 @@ end
 
 local input_Hands, input_Hands_actions = rivet_input("Hands", {
 	{ "reach", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Reach" },
-}, nil)
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1166,16 +1175,12 @@ end, {
 	{"trades", "int", nil},
 }, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6])
 
-local function fruits()
-	return {0, 1, 2}
-end
-
-@native local function fruit_name(fruit: number, count: number)
+@native local function Fruit_name(self: number, count: number)
 	local one: string
 
-	if fruit == 0 then
+	if self == 0 then
 		one = "Apple"
-	elseif fruit == 1 then
+	elseif self == 1 then
 		one = "Pear"
 	else
 		one = "Plum"
@@ -1184,24 +1189,28 @@ end
 	return if count == 1 then `1 {one}` else `{count} {one}s`
 end
 
-@native local function price(fruit: number)
-	if fruit == 0 then
+@native local function Fruit_price(self: number)
+	if self == 0 then
 		return 2
-	elseif fruit == 1 then
+	elseif self == 1 then
 		return 3
 	else
 		return 5
 	end
 end
 
-@native local function needs(fruit: number)
-	if fruit == 0 then
+@native local function Fruit_needs(self: number)
+	if self == 0 then
 		return 3
-	elseif fruit == 1 then
+	elseif self == 1 then
 		return 2
 	else
 		return 1
 	end
+end
+
+local function fruits()
+	return {0, 1, 2}
 end
 
 @native local function held(basket: {any}, fruit: number)
@@ -1222,7 +1231,7 @@ end
 	local pies: number = 24
 
 	for _, fruit: number in fruits() do
-		pies = math.min(pies, held(basket, fruit) // needs(fruit))
+		pies = math.min(pies, held(basket, fruit) // Fruit_needs(fruit))
 	end
 
 	return pies
@@ -1287,7 +1296,7 @@ remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show
 
 	for _, fruit: number in fruits() do
 		if held(basket, fruit) > 0 then
-			parts = if parts == "" then fruit_name(fruit, held(basket, fruit)) else `{parts}, {fruit_name(fruit, held(basket, fruit))}`
+			parts = if parts == "" then Fruit_name(fruit, held(basket, fruit)) else `{parts}, {Fruit_name(fruit, held(basket, fruit))}`
 		end
 	end
 
@@ -1296,7 +1305,7 @@ remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show
 end
 
 local function asking(fruit: number)
-	return held(Grower.record.basket, fruit) * (price(fruit) + 1)
+	return held(Grower.record.basket, fruit) * (Fruit_price(fruit) + 1)
 end
 
 @native local function nearest(me)
@@ -1349,7 +1358,7 @@ local function offer_button(me, fruit: number, slot: number)
 	local button = Instance.new("TextButton")
 
 	local function _1()
-		button.Text = `Offer {fruit_name(fruit, held(Grower.record.basket, fruit))} for {asking(fruit)}`
+		button.Text = `Offer {Fruit_name(fruit, held(Grower.record.basket, fruit))} for {asking(fruit)}`
 	end
 
 	rivet_follow(button, _1, rivet_shows[3], rivet_shows[6])
@@ -1590,7 +1599,7 @@ do
 
 					local function _20()
 						if rivet_Tree_ripe(tree_) then
-							_19.Text = `{fruit_name(rivet_Tree_fruit(tree_), 1)}s, ripe`
+							_19.Text = `{Fruit_name(rivet_Tree_fruit(tree_), 1)}s, ripe`
 						else
 							_19.Text = "growing"
 						end
@@ -1628,7 +1637,7 @@ do
 			do
 				do
 					local _22 = Instance.new("TextLabel")
-					_22.Text = `Pies {40}   Apples {price(0)}   Pears {price(1)}   Plums {price(2)}`
+					_22.Text = `Pies {40}   Apples {Fruit_price(0)}   Pears {Fruit_price(1)}   Plums {Fruit_price(2)}`
 					_22.TextColor3 = GOLD
 					_22.Size = UDim2.new(1, 0, 1, 0)
 					_22.BackgroundTransparency = 1

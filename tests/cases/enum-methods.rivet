@@ -1,0 +1,82 @@
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+}
+
+enum Ore: Priced {
+    Stone
+    Gold
+    Ruby
+
+    fn price(self) -> int {
+        match self {
+            Stone => 1
+            Gold => 10
+            Ruby => 25
+        }
+    }
+
+    fn rarer(self) -> Ore {
+        match self {
+            Stone => .Gold
+            _ => .Ruby
+        }
+    }
+
+    fn all() -> [Ore] {
+        [.Stone, .Gold, .Ruby]
+    }
+}
+
+enum Goal {
+    Idle
+    Walk(to: number, speed: number)
+    Hit(target: string)
+
+    fn says(self) -> string {
+        match self {
+            Idle => "waiting"
+            Walk(to, speed) => "walking to {to} at {speed}"
+            Hit(target) => "hitting {target}"
+        }
+    }
+
+    fn busy(self) -> bool {
+        match self {
+            Idle => false
+            _ => true
+        }
+    }
+}
+
+struct Miner {
+    goal: Goal
+    ore: Ore
+}
+
+fn total[T: Priced](items: [T]) -> int {
+    var sum = 0
+
+    for item in items {
+        sum += item.price()
+    }
+
+    sum
+}
+
+let ore = Ore.Gold
+print(ore.price())
+print(ore.rarer().label())
+print(Ore.all().map(|o| o.price()))
+print(total(Ore.all()))
+let miner = Miner(goal: .Walk(to: 3, speed: 2), ore: .Stone)
+print(miner.goal.says())
+print(miner.goal.busy())
+miner.goal = .Hit(target: "rock")
+print(miner.goal.says())
+miner.goal = .Idle
+print(miner.goal.says())
+print(miner.ore.label())

@@ -1,0 +1,79 @@
+struct Lot {
+    number: int
+    bid: int
+    leader: string?
+}
+
+synced var lot = Lot(number: 0, bid: 0, leader: nil)
+
+client fn bid_text() -> string {
+    let leader = lot.leader ?? return "No bids yet"
+    "{lot.bid} coins, {leader}"
+}
+
+client fn lot_panel() -> Frame {
+    Frame(
+        Position: UDim2(0.5, -230, 0, 12),
+        Size: UDim2(0, 460, 0, 132),
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+
+        TextLabel(
+            Text: "Lot {lot.number}",
+            Size: UDim2(1, 0, 0, 34),
+        )
+
+        TextLabel(
+            Text: bid_text(),
+            Position: UDim2(0, 0, 0, 40),
+            Size: UDim2(1, 0, 0, 50),
+        )
+    }
+}
+
+client fn bid_button(step: int) -> TextButton {
+    TextButton(
+        Name: "Bid",
+        Text: "Bid {lot.bid + step}",
+        Size: UDim2(0, 120, 0, 40),
+        Visible: lot.number > 0,
+    )
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Auction", Parent: gui) {
+        lot_panel()
+        bid_button(10)
+    }
+}
+
+story("a lot with no bids") {
+    lot = Lot(number: 3, bid: 0, leader: nil)
+    lot_panel()
+}
+
+story("a lot Ana leads") {
+    lot = Lot(number: 4, bid: 120, leader: "Ana")
+    lot_panel()
+}
+
+story("the whole screen, between lots") {
+    ScreenGui(Name: "Auction") {
+        lot_panel()
+        bid_button(10)
+
+        ImageLabel(
+            Image: "rbxassetid://1234",
+            Size: UDim2(0, 64, 0, 64),
+        )
+    }
+}
+
+story("a lot whose leader left") {
+    lot = Lot(number: 5, bid: 80, leader: nil)
+    let missing: Lot? = nil
+    lot = missing!
+    lot_panel()
+}

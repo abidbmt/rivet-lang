@@ -789,6 +789,186 @@ pub fn life(defer: bool, end_written: bool) -> String {
     }
 }
 
+/// `part.entered` and `part.players`: a player is in a part while their
+/// body overlaps the part's box. The body is a box turned as the character's
+/// root part, as wide and deep as it, from half a stud under the feet (the
+/// root's bottom less its Humanoid's `HipHeight`, or 2 studs of legs where
+/// that is 0, as an R6 rig's is) to 1.5 studs over the root, where the head
+/// is: so standing on a part counts. Only a character whose Humanoid is alive
+/// counts. Each frame, after physics (`Heartbeat`), every part an `on` hears
+/// is tested against each body by the separating axes of two boxes, once a
+/// body's sphere reaches the part's; nothing is asked of Roblox's physics,
+/// so a part that is anchored, moved by code, or neither touched nor
+/// collided with counts the same, off Roblox and on it. A part outside the
+/// Workspace holds nobody. Each `on` keeps whom it saw in the part: one who
+/// comes in runs it on a thread of its own, with a `Lifetime` for the stay,
+/// ended when they are not in it at a frame, or the `on` or the part ends.
+/// A handler that takes the part out of the world, a coin that destroys
+/// itself, stops the frame's other entries to it.
+pub const ZONES: &str = r#"local rivet_zone_players = game:GetService("Players")
+local rivet_zones = {}
+local rivet_zone_beat = nil
+local function rivet_body(player: any): (CFrame?, vector, number)
+	local body = player.Character
+	if body == nil then
+		return nil, vector.zero, 0
+	end
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return nil, vector.zero, 0
+	end
+	local size: vector = root.Size
+	local legs: number = humanoid.HipHeight
+	if legs <= 0 then
+		legs = 2
+	end
+	local down = size.y / 2 + legs + 0.5
+	local up = size.y / 2 + 1.5
+	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+end
+local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local d = b.Position - a.Position
+	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
+	return true
+end
+local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
+		return false
+	end
+	return rivet_overlaps(pcf, phalf, cf, half)
+end
+local function rivet_inside(part: BasePart): { Player }
+	local out = {}
+	if not part:IsDescendantOf(workspace) then
+		return out
+	end
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+			table.insert(out, player)
+		end
+	end
+	return out
+end
+local function rivet_zone_step()
+	local bodies = {}
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+		if cf ~= nil then
+			table.insert(bodies, { player, cf, half, reach })
+		end
+	end
+	for part, zone in rivet_zones do
+		local now = {}
+		if part:IsDescendantOf(workspace) then
+			for _, b in bodies do
+				if rivet_holds(part, b[2], b[3], b[4]) then
+					now[b[1]] = true
+				end
+			end
+		end
+		for _, h in table.clone(zone.heard) do
+			if h.live then
+				for player, stay in h.inside do
+					if not now[player] then
+						h.inside[player] = nil
+						rivet_life_end(stay)
+					end
+				end
+				for _, b in bodies do
+					local player = b[1]
+					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+						local stay = rivet_life(part)
+						h.inside[player] = stay
+						task.spawn(h.f, player, stay)
+					end
+				end
+			end
+		end
+	end
+end
+local function rivet_zone_drop(part: BasePart, h: any)
+	local zone = rivet_zones[part]
+	if not h.live then
+		return
+	end
+	h.live = false
+	for player, stay in h.inside do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+	if zone ~= nil then
+		local i = table.find(zone.heard, h)
+		if i ~= nil then
+			table.remove(zone.heard, i)
+		end
+		if #zone.heard == 0 then
+			rivet_zones[part] = nil
+			zone.gone:Disconnect()
+			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
+				rivet_zone_beat:Disconnect()
+				rivet_zone_beat = nil
+			end
+		end
+	end
+end
+local function rivet_entered(part: BasePart): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, inside = {}, live = true }
+			local zone = rivet_zones[part]
+			if zone == nil then
+				zone = { heard = {} }
+				zone.gone = part.Destroying:Connect(function()
+					for _, x in table.clone(zone.heard) do
+						rivet_zone_drop(part, x)
+					end
+				end)
+				rivet_zones[part] = zone
+			end
+			table.insert(zone.heard, h)
+			if rivet_zone_beat == nil then
+				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
+			end
+			return {
+				Disconnect = function()
+					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end"#;
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
@@ -2514,6 +2694,70 @@ local function rivet_measuring(): boolean
 	return rivet_measured
 end"#;
 
+/// A client's copy of its saved struct in a story: its defaults, which the
+/// story may change; no server sends it.
+pub const MINE_STORY: &str = r#"local function rivet_mine(_name: string, fresh: () -> any, _fields: { any }, ...: any)
+	return { record = fresh() }
+end"#;
+
+/// The end of the client's module with its stories: with a story's number
+/// as its first value it shows that story, and with none it lists them. The
+/// screen the story gives goes into a ScreenGui, unless it is one, in the
+/// StarterGui, as a player's would; then each Instance in it is printed a
+/// line each, indented by depth: its class, its name where it isn't the
+/// class's, its text, and where it sits and how big it is.
+pub const STORIES: &str = r#"local rivet_pick = tonumber((...))
+if rivet_pick == nil then
+	for _, s in rivet_stories do
+		print(s[1])
+	end
+	return nil
+end
+rivet_s.story_player()
+local rivet_shown = rivet_stories[rivet_pick][2]()
+if not rivet_shown:IsA("LayerCollector") then
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "Story"
+	rivet_shown.Parent = screen
+	rivet_shown = screen
+end
+rivet_shown.Parent = game:GetService("StarterGui")
+-- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
+local function rivet_udim2(u: UDim2): string
+	local function scale(x: number): string
+		return tostring(tonumber(string.format("%.6g", x)))
+	end
+	return `\{{scale(u.X.Scale)}, {u.X.Offset}}, \{{scale(u.Y.Scale)}, {u.Y.Offset}}`
+end
+local function rivet_line(x: Instance, depth: number)
+	local parts = { string.rep("  ", depth) .. x.ClassName }
+	if x.Name ~= x.ClassName then
+		table.insert(parts, `"{x.Name}"`)
+	end
+	if x:IsA("TextLabel") or x:IsA("TextButton") or x:IsA("TextBox") then
+		table.insert(parts, `text "{x.Text}"`)
+	end
+	if x:IsA("ImageLabel") or x:IsA("ImageButton") then
+		table.insert(parts, `image {x.Image}`)
+	end
+	if x:IsA("GuiObject") then
+		if x.Position ~= UDim2.new(0, 0, 0, 0) then
+			table.insert(parts, `at {rivet_udim2(x.Position)}`)
+		end
+		table.insert(parts, `size {rivet_udim2(x.Size)}`)
+		if not x.Visible then
+			table.insert(parts, "hidden")
+		end
+	end
+	print(table.concat(parts, "  "))
+	for _, child in x:GetChildren() do
+		rivet_line(child, depth + 1)
+	end
+end
+print("--rivet-story--")
+rivet_line(rivet_shown, 0)
+return nil"#;
+
 /// The end of the tests' module: with a test's number as its first value, it
 /// runs that test and says how it went after a line `--rivet--`; with none,
 /// it prints each test's name, one a line. The test runs as a thread, and
@@ -2926,16 +3170,19 @@ function rivet_play.last(r, p, unpack, sure)
 end
 -- A test's keys: what each player holds of each action, part by part, and
 -- the action's state worked out from it as Roblox's Input Action System
--- does, sent as that player's client sends it.
+-- does; a change of state is sent as that player's client sends it, by
+-- what the server hears of the action.
 local rivet_held = {}
+local rivet_states = {}
 function rivet_play.input(p, verb, moves, value)
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
 		local key = tostring(heard) .. "/" .. i
 		rivet_held[p] = rivet_held[p] or {}
+		rivet_states[p] = rivet_states[p] or {}
 		local held = rivet_held[p][key] or {}
 		rivet_held[p][key] = held
-		local kind = heard.kinds[i]
+		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
 		local function state()
 			if kind == "Bool" then
 				for k, v in held do
@@ -2961,7 +3208,27 @@ function rivet_play.input(p, verb, moves, value)
 			)
 		end
 		local function send()
-			rivet_play.from(p, heard.remote):FireServer(i, state())
+			local now = state()
+			local was = rivet_states[p][key]
+			if was == nil then
+				was = if kind == "Bool" then false elseif kind == "Direction1D" then 0 else Vector2.zero
+			end
+			if now == was then
+				return
+			end
+			rivet_states[p][key] = now
+			local client = rivet_play.from(p, remote)
+			if hears == "presses" then
+				if now == true then
+					client:FireServer()
+				end
+			elseif hears == "releases" then
+				if now == false then
+					client:FireServer()
+				end
+			else
+				client:FireServer(now)
+			end
 		end
 		if verb == "tilt" then
 			held[part] = value
@@ -3021,15 +3288,17 @@ for _, p in rivet_used do
 end
 return nil"#;
 
-/// What each player's client sends of an `input struct` the server hears:
-/// for each player, the state of each action, checked as its type says
-/// (a `bool`, a finite `number` from -1 to 1, a `Vector2` with both from -1
-/// to 1), and an action's `Pressed`, `Released` and `StateChanged`, with the
-/// player first. A call past 60 a second from one player, or one that
-/// doesn't fit, is dropped.
-pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
-	local heard = { states = {}, remote = remote, kinds = kinds }
-	local signals = {}
+/// What each player's client sends of an `input struct` the server hears.
+/// Each action is its name, its kind, what the server hears of it and its
+/// RemoteEvent: an action heard only `"presses"` or only `"releases"` comes
+/// with no value, and fires that event; one heard as `"changes"` comes with
+/// its state, checked as its type says (a `bool`, a finite `number` from -1
+/// to 1, a `Vector2` with both from -1 to 1), kept for each player, and
+/// fires `Pressed`, `Released` and `StateChanged`, with the player first.
+/// More than 60 calls a second from one player, over all the struct's
+/// actions, are dropped, as is one that doesn't fit.
+pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
 	local function event()
 		local list = {}
@@ -3057,18 +3326,15 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 		return e
 	end
 
-	for i, n in names do
-		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
-		heard[n] = signals[i]
-	end
-
 	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 
 	local function fresh()
 		local t = {}
 
-		for i, n in names do
-			t[n] = rest[kinds[i]]
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
 		end
 
 		return t
@@ -3081,7 +3347,7 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 
 	local calls = {}
 
-	remote.OnServerEvent:Connect(function(player, i, v)
+	local function allowed(player): boolean
 		local now = os.clock()
 		local c = calls[player]
 
@@ -3091,53 +3357,76 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 		end
 
 		c[2] += 1
+		return c[2] <= 60
+	end
 
-		if c[2] > 60 then
-			return
+	for _, a in actions do
+		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+
+		if remote == nil then
+			continue
 		end
 
-		local kind = type(i) == "number" and kinds[i]
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+		heard[n] = s
 
-		if not kind then
-			return
-		elseif kind == "Bool" then
-			if type(v) ~= "boolean" then
+		if hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
 				return
 			end
-		elseif kind == "Direction1D" then
-			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v then
 				return
 			end
-		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
-			return
-		end
 
-		local state = heard.states[player]
+			state[n] = v
 
-		if state == nil then
-			state = fresh()
-			heard.states[player] = state
-		end
-
-		local n = names[i]
-
-		if state[n] == v then
-			return
-		end
-
-		state[n] = v
-		local s = signals[i]
-
-		if kind == "Bool" then
-			if v then
-				s.Pressed.fire(player)
-			else
-				s.Released.fire(player)
+			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+				else
+					s.Released.fire(player)
+				end
 			end
-		end
 
-		s.StateChanged.fire(player, v)
-	end)
+			s.StateChanged.fire(player, v)
+		end)
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
@@ -3150,8 +3439,10 @@ end"#;
 /// An `input struct` on a client: its `InputContext` in ReplicatedStorage,
 /// an `InputAction` for each action with an `InputBinding` for each of its
 /// keys, and a touch button for each `touch:`, shown only while the player
-/// plays by touch. One the server hears sends each change: a `bool` at
-/// once, a `number` or `Vector2` at most 20 times a second, the newest last.
+/// plays by touch. An action the server hears comes with what it hears and
+/// its RemoteEvent, and sends that: each press alone, each release alone,
+/// or each change, a `bool` at once and a `number` or `Vector2` at most 20
+/// times a second, the newest last.
 pub const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
 
 local function rivet_touch_button(text: string, binding: InputBinding)
@@ -3218,12 +3509,12 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 		action.Type = Enum.InputActionType[a[2]]
@@ -3247,11 +3538,20 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 
 		action.Parent = context
 		out[a[1]] = action
+		local hears, remote = a[5], a[6]
 
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -3259,7 +3559,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()

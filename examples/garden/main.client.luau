@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1026 77 1037 1 1038 2 1040 4 1041 5 1043 6 1044 7 1046 9 1047 10 1048 11 1054 4 1056 28 1057 29 1058 30 1059 29 1060 31 1061 29 1062 32 1063 29 1064 28 1066 302 1067 303 1069 304 1070 305 1071 306 1072 305 1074 329 1076 330 1077 331 1083 333 1088 334 1090 335 1091 336 1092 337 1093 338 1095 339 1104 334 1107 342 1109 343 1110 344 1111 345 1112 346 1113 347 1114 342 1118 333 1119 351 1125 353 1126 354 1129 357 1130 358 1135 361 1136 362 1141 365 1142 366 1147 369 1148 370 1151 373 1152 374 1159 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1035 77 1046 1 1047 2 1049 4 1050 5 1052 6 1053 7 1055 9 1056 10 1057 11 1063 4 1065 22 1066 28 1067 29 1068 28 1069 30 1070 28 1071 31 1072 28 1073 22 1075 302 1076 303 1078 304 1079 305 1080 306 1081 305 1083 329 1085 330 1086 331 1092 333 1097 334 1099 335 1100 336 1101 337 1102 338 1104 339 1113 334 1116 342 1118 343 1119 344 1120 345 1121 346 1122 347 1123 342 1127 333 1128 351 1134 353 1135 354 1138 357 1139 358 1144 361 1145 362 1150 365 1151 366 1156 369 1157 370 1160 373 1161 374 1168 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -682,13 +682,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -712,13 +712,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -726,7 +735,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -758,7 +767,7 @@ local input_Gardening, input_Gardening_actions = rivet_input("Gardening", {
 	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower" },
 	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy" },
 	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint" },
-}, nil)
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1053,10 +1062,10 @@ end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
-local function seed_name(seed: number)
-	if seed == 0 then
+local function Seed_name(self: number)
+	if self == 0 then
 		return "Carrot"
-	elseif seed == 1 then
+	elseif self == 1 then
 		return "Pumpkin"
 	else
 		return "Sunflower"
@@ -1068,7 +1077,7 @@ local function line_of(garden: {any})
 	local carrots: number = garden_seeds__[0] or 0
 	local pumpkins: number = garden_seeds__[1] or 0
 	local sunflowers: number = garden_seeds__[2] or 0
-	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}`
+	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {Seed_name(garden.chosen)}`
 end
 
 do

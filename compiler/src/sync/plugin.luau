@@ -8,6 +8,7 @@
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
 local RunService = game:GetService("RunService")
 local SerializationService = game:GetService("SerializationService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -317,6 +318,39 @@ function Sync.changes(state, key: string, instance: Instance): (string?, string?
 	return bytes, buffer.tostring(EncodingService:Base64Encode(buffer.fromstring(bytes)))
 end
 
+-- Puts a build into a running playtest: Rivet's folders are made again from
+-- the build, the client's first, and the old ones taken out, which stops the
+-- run their scripts started. The new server script then takes out what the
+-- last run made and starts the game again with the players in it; each client
+-- restarts when it says so (`follow`). Returns how long it took, in ms.
+function Sync.restart(build): number
+	local started = os.clock()
+	local wrappers = {}
+	for _, root in build.roots do
+		wrappers[root.Name] = root
+	end
+	-- Only Rivet's two folders, the first two `owns`: what the game keeps
+	-- in the place, its map, stays as the playtest has it.
+	for i = math.min(#build.owns, 2), 1, -1 do
+		local path = build.owns[i]
+		local name = path[#path]
+		local parent = at(path, #path - 1)
+		local wrapper = wrappers[tostring(i)]
+		local new = wrapper and wrapper:FindFirstChild(name)
+		local old = parent:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+		if new then
+			new.Parent = parent
+		end
+	end
+	for _, root in build.roots do
+		root:Destroy()
+	end
+	return math.round((os.clock() - started) * 1000)
+end
+
 -- What a build changed, as a few words.
 function Sync.said(counts): string
 	local parts = {}
@@ -364,6 +398,31 @@ local function request(port: number, method: string, path: string, body: string?
 		warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on 127.0.0.1: allow it in Plugins, Manage Plugins, Rivet")
 	end
 	return nil
+end
+
+-- Starts a playtest, as `rivet play` or the editor asked, telling the
+-- playtest's own copies of this plugin where `rivet dev` is, so they send it
+-- the output.
+local function play(info)
+	local ok, test = pcall(game.GetService, game, "StudioTestService")
+	if not ok then
+		return
+	end
+	local active = true
+	pcall(function()
+		active = test.EditModeActive
+	end)
+	if not active then
+		print("[Rivet] a playtest is already running: stop it, then play again")
+		return
+	end
+	print(`[Rivet] playtest asked for by rivet dev`)
+	task.spawn(function()
+		local done, err = pcall(test.ExecutePlayModeAsync, test, { rivetPort = info.port, rivetGame = info.game })
+		if not done then
+			warn(`[Rivet] Studio didn't start the playtest: {err}`)
+		end
+	end)
 end
 
 -- Every `rivet dev` running on this computer, by asking each of its ports.
@@ -465,7 +524,7 @@ local function start(plugin: Plugin)
 	local function session(info)
 		connected = info
 		button:SetActive(true)
-		local state = { sent = {}, seen = {}, kept = {}, version = 0, good = 0 }
+		local state = { sent = {}, seen = {}, kept = {}, version = 0, good = 0, played = 0 }
 		current = state
 		print(`[Rivet] syncing {info.game} with rivet dev in {info.dir}`)
 		if info.protocol ~= PROTOCOL then
@@ -509,6 +568,10 @@ local function start(plugin: Plugin)
 				end
 				if build.error then
 					warn(`[Rivet] not built, so the place keeps build {state.good}:\n{build.error}`)
+				end
+				if build.play and build.play > state.played and not paused then
+					state.played = build.play
+					play(info)
 				end
 				if build.authority == "server" and not warned
 					and workspace.AuthorityMode ~= Enum.AuthorityMode.Server
@@ -561,8 +624,153 @@ local function start(plugin: Plugin)
 	end
 end
 
-if plugin and RunService:IsEdit() then
-	task.spawn(start, plugin)
+-- In a playtest's server: each build `rivet dev` makes restarts the game.
+local function live()
+	local mine = placeGame()
+	if not mine then
+		return
+	end
+	local place = `{game.Name} (playtest)`
+	local told = false
+	while true do
+		local info = nil
+		for _, found in find(true) do
+			if found.game == mine then
+				info = found
+			end
+		end
+		if info then
+			if not told then
+				told = true
+				print(`[Rivet] this playtest restarts {mine} with each build rivet dev makes`)
+			end
+			local version = info.version
+			while true do
+				local response = request(info.port, "GET", `/sync?after={version}&good=0&playtest=1&place={HttpService:UrlEncode(place)}`)
+				if not response then
+					if request(info.port, "GET", "/rivet") then
+						continue
+					end
+					break
+				end
+				if response.StatusCode == 200 then
+					local build = Sync.decode(response.Body)
+					version = build.version
+					if build.error then
+						warn(`[Rivet] not built, so the playtest keeps running build {build.good}:\n{build.error}`)
+						if build.roots then
+							for _, root in build.roots do
+								root:Destroy()
+							end
+						end
+					elseif build.roots then
+						local ms = Sync.restart(build)
+						local said = "the game restarted, players kept"
+						print(`[Rivet] build {build.good}: {said} ({ms} ms)`)
+						request(info.port, "POST", "/synced", HttpService:JSONEncode({
+							version = build.good,
+							place = place,
+							said = said,
+							ms = ms,
+							edited = {},
+						}))
+					end
+				elseif response.StatusCode ~= 204 then
+					break
+				end
+			end
+		end
+		task.wait(2)
+	end
+end
+
+-- In a playtest's client: when the server's game starts again, the client's
+-- part starts again too, from the client's folder the build put in.
+function Sync.follow(player: Player)
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local seen = ReplicatedStorage:GetAttribute("RivetRun") or 0
+	ReplicatedStorage:GetAttributeChangedSignal("RivetRun"):Connect(function()
+		local run = ReplicatedStorage:GetAttribute("RivetRun") or 0
+		if run <= math.max(seen, 1) then
+			seen = math.max(seen, run)
+			return
+		end
+		seen = run
+		local scripts = player:FindFirstChildOfClass("PlayerScripts")
+		local starter = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
+		local new = starter and starter:FindFirstChild("Rivet")
+		if not scripts or not new then
+			return
+		end
+		local old = scripts:FindFirstChild("Rivet")
+		if old then
+			old:Destroy()
+		end
+		new:Clone().Parent = scripts
+	end)
+end
+
+-- In a playtest, Studio runs this plugin again in the playtest's server and
+-- client. There it sends their output to `rivet dev`, which prints it named
+-- by Rivet's lines: to the `rivet dev` that started the playtest, or, for one
+-- started by Studio's Play button, the one of this place's game.
+local function forward()
+	local port = nil
+	do
+		local ok, test = pcall(game.GetService, game, "StudioTestService")
+		if ok then
+			local got, args = pcall(test.GetTestArgs, test)
+			if got and type(args) == "table" and type(args.rivetPort) == "number" then
+				port = args.rivetPort
+			end
+		end
+	end
+	if not port then
+		local mine = placeGame()
+		for _, info in find(true) do
+			if mine == nil or info.game == mine then
+				port = info.port
+				break
+			end
+		end
+	end
+	if not port then
+		return
+	end
+	local side = if RunService:IsServer() then "server" else "client"
+	local lines = {}
+	LogService.MessageOut:Connect(function(text, kind)
+		table.insert(lines, { text = text, kind = kind.Name })
+	end)
+	local function flush()
+		if #lines == 0 then
+			return
+		end
+		local sending = lines
+		lines = {}
+		request(port, "POST", "/output", HttpService:JSONEncode({ side = side, lines = sending }))
+	end
+	pcall(function()
+		game:BindToClose(flush)
+	end)
+	while true do
+		task.wait(0.2)
+		flush()
+	end
+end
+
+if plugin then
+	if RunService:IsEdit() then
+		task.spawn(start, plugin)
+	elseif RunService:IsRunning() then
+		local player = game:GetService("Players").LocalPlayer
+		if player then
+			Sync.follow(player)
+		elseif RunService:IsServer() then
+			task.spawn(live)
+		end
+		task.spawn(forward)
+	end
 end
 
 return Sync
