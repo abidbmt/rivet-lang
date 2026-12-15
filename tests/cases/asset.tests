@@ -1,0 +1,5 @@
+ok    a chop loads once on each rig, and its sound plays inside it
+ok    a looped hold stops when its log goes, and heavy moves come off
+ok    the newest moves win, and each comes off when its lifetime ends
+ok    moves given again come to the top, without an end
+4 tests: 4 passed, 0 failed

@@ -298,6 +298,10 @@ impl<'a> Linter<'a> {
                 }
                 self.block(block);
             }
+            StmtKind::Lasts(call, u) => {
+                self.expr(*call);
+                self.expr(u.owner);
+            }
             StmtKind::On {
                 signal,
                 until,

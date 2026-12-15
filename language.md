@@ -739,7 +739,7 @@ $ rivet profile examples/wave-defense wave-defense.json
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more.
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets).
 
 ```rivet
 fn match_of(seconds: int) {
@@ -1250,6 +1250,52 @@ client {
         InputActionLabel(InputAction: Net.swing)
         TextLabel(Text: "Jar {Net.jar.GetState()}", Visible: showing)
     }
+}
+```
+
+### Assets
+
+An `asset struct` names a game's animations and sounds once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error.
+
+`Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
+
+A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct whose fields are named after moves (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`) gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
+
+```rivet
+asset struct Axe {
+    @id(522635514, priority: .Action)
+    chop: Animation
+
+    @id(9120972444, volume: 0.6, range: 60)
+    swish: Sound
+
+    @id("rbxasset://sounds/swordslash.wav")
+    slash: Sound
+}
+
+asset struct Heavy {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+
+    @id(616158929)
+    idle: Animation
+}
+
+fn swing(body: Character) {
+    Axe.of(body).chop.Play()
+    Axe.of(body).swish.Play()
+}
+
+fn lift(body: Character, log: Part) {
+    Heavy.animate(body) until log
+    body.Humanoid.WalkSpeed = 9
+}
+
+client {
+    Axe.of(SoundService).slash.Play()
 }
 ```
 

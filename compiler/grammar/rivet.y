@@ -66,6 +66,7 @@ simple: expr
       | postfix assign_op expr
       | postfix passed
       | postfix UNTIL postfix passed
+      | postfix UNTIL postfix
       | ON postfix passed
       | ON postfix UNTIL postfix passed
       | WHILE cond block

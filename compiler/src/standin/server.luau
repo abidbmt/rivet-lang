@@ -1057,6 +1057,18 @@ local defaults = {
 		return bricks.White
 	end,
 	["Team.AutoAssignable"] = true,
+	["Sound.Volume"] = 0.5,
+	["Sound.Looped"] = false,
+	["Sound.PlaybackSpeed"] = 1,
+	["Sound.RollOffMaxDistance"] = 10000,
+	["Sound.RollOffMinDistance"] = 10,
+	["Sound.Playing"] = false,
+	["Sound.IsPlaying"] = false,
+	["Sound.TimePosition"] = 0,
+	["AnimationTrack.IsPlaying"] = false,
+	["AnimationTrack.Speed"] = 1,
+	["AnimationTrack.TimePosition"] = 0,
+	["AnimationTrack.WeightTarget"] = 0,
 }
 -- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
 local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
@@ -1070,7 +1082,7 @@ local driven = {
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
-	PlayerAdded = true, PlayerRemoving = true,
+	PlayerAdded = true, PlayerRemoving = true, Stopped = true,
 }
 
 ---------------------------------------------------------------------------
@@ -1327,6 +1339,9 @@ local function set(i, r, key: string, v: any)
 	r.props[key] = if v == nil then NIL else v
 	if old ~= v then
 		changed(i, key, v)
+	end
+	if key == "Playing" and is_a(c, "Sound") then
+		set(i, r, "IsPlaying", v)
 	end
 end
 
@@ -1643,6 +1658,58 @@ function methods.TakeDamage(i, amount: number)
 	local r = rec[i]
 	set(i, r, "Health", get(i, r, "Health") - amount)
 end
+-- A sound plays, as a server sees it: it is playing until stopped. A
+-- Luau execution task runs no frames, so on Roblox a sound there never
+-- ends either; the stand-in never ends one, as it knows no lengths.
+class_methods.Sound = {
+	Play = function(i)
+		local r = rec[i]
+		set(i, r, "TimePosition", 0)
+		set(i, r, "Playing", true)
+	end,
+	Stop = function(i)
+		local r = rec[i]
+		set(i, r, "Playing", false)
+		set(i, r, "TimePosition", 0)
+	end,
+	Pause = function(i)
+		set(i, rec[i], "Playing", false)
+	end,
+	Resume = function(i)
+		set(i, rec[i], "Playing", true)
+	end,
+}
+-- An animation track a server plays: playing from `Play` until `Stop`,
+-- which fires `Stopped` a frame later. Its priority, whether it loops and
+-- its length come from the animation's asset, which the stand-in never
+-- loads: a read before the game sets them is a gap.
+class_methods.Animator = {
+	LoadAnimation = function(i, animation)
+		local track = make("AnimationTrack", nil, true)
+		local r = rec[track]
+		r.props.Name = rec[animation].props.Name
+		r.props.Animation = animation
+		return track
+	end,
+}
+class_methods.AnimationTrack = {
+	Play = function(i, _fade: number?, _weight: number?, speed: number?)
+		local r = rec[i]
+		set(i, r, "Speed", speed or 1)
+		set(i, r, "IsPlaying", true)
+	end,
+	Stop = function(i)
+		local r = rec[i]
+		if get(i, r, "IsPlaying") then
+			set(i, r, "IsPlaying", false)
+			fire(i, "Stopped")
+		end
+	end,
+	AdjustSpeed = function(i, speed: number?)
+		set(i, rec[i], "Speed", speed or 1)
+	end,
+	AdjustWeight = function() end,
+}
 local function nothing() end
 -- What only a client sees or hears does nothing on a server.
 methods.Emit = nothing

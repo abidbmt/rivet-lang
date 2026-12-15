@@ -379,6 +379,9 @@ pub enum StmtKind {
         params: Option<Vec<Param>>,
         block: Block,
     },
+    /// `Heavy.animate(body) until log`: a call that starts something, and
+    /// what it lasts until.
+    Lasts(ExprId, Until),
     /// `on signal until owner |a| { ... }`.
     On {
         signal: ExprId,
@@ -808,6 +811,13 @@ impl Tree {
                 out.push(' ');
                 self.sx_block(out, block);
                 out.push(')');
+            }
+            StmtKind::Lasts(call, u) => {
+                out.push_str("(lasts ");
+                self.sx_expr(out, *call);
+                let _ = write!(out, " ({} ", u.word.text);
+                self.sx_expr(out, u.owner);
+                out.push_str("))");
             }
             StmtKind::On {
                 signal,
