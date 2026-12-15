@@ -74,9 +74,18 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
 /// Room for code nested deep: Rivet reads, checks and writes an expression
 /// by recursion, so a sum of 5,000 terms is 5,000 calls deep, past the 2 MB a
 /// thread has by default, and the 1 MB of a main thread on Windows.
+#[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 256 << 20;
 
+/// Runs `f` on a thread with `STACK` of room, and waits for it. WebAssembly,
+/// the playground's, has no threads: there `f` runs where it is.
+#[cfg(target_arch = "wasm32")]
+pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    f()
+}
+
 /// Runs `f` on a thread with `STACK` of room, and waits for it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()

@@ -52,7 +52,9 @@ fn luau_home() -> PathBuf {
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
     std::env::var_os("RIVET_LUAU_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau"))
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        })
         .join(version.trim())
         .join("build")
 }
@@ -261,7 +263,12 @@ fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
     let warned: Vec<_> = sides
         .warnings
         .iter()
-        .filter(|d| !matches!(d.lint, Some(Lint::Unused | Lint::Uncalled | Lint::UnusedUse)))
+        .filter(|d| {
+            !matches!(
+                d.lint,
+                Some(Lint::Unused | Lint::Uncalled | Lint::UnusedUse)
+            )
+        })
         .cloned()
         .collect();
     if warned.is_empty() {
@@ -498,16 +505,81 @@ fn links(page: &Path, text: &str, wrong: &mut Vec<String>) {
             let Some(end) = rest.find(')') else { break };
             let target = &rest[..end];
             rest = &rest[end..];
-            if target.contains("://") || target.starts_with('#') || target.starts_with("mailto:") {
+            if target.contains("://") || target.starts_with("mailto:") {
                 continue;
             }
-            let path = target.split('#').next().unwrap();
-            let there = page.parent().unwrap().join(path);
+            let (path, part) = target.split_once('#').unwrap_or((target, ""));
+            let there = if path.is_empty() {
+                page.to_path_buf()
+            } else {
+                page.parent().unwrap().join(path)
+            };
             if !there.exists() {
                 wrong.push(format!("{}: no file {target}", at(page, n + 1)));
+            } else if !part.is_empty()
+                && path.ends_with(".md") | path.is_empty()
+                && !headings(&std::fs::read_to_string(&there).unwrap()).contains(&part.to_string())
+            {
+                wrong.push(format!(
+                    "{}: no heading for #{part} in {target}",
+                    at(page, n + 1)
+                ));
             }
         }
     }
+}
+
+/// The ids GitHub gives a page's headings, which the site gives them too:
+/// lower case, the marks gone, a space a `-`, and `-1` on a second of one.
+fn headings(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut code = false;
+    for line in text.lines() {
+        if line.starts_with("```") {
+            code = !code;
+        }
+        let Some(words) = line.trim_start_matches('#').strip_prefix(' ') else {
+            continue;
+        };
+        if code || !line.starts_with("##") {
+            continue;
+        }
+        let mut plain = String::new();
+        let mut rest = words;
+        // A link's words stay, its address goes.
+        while let Some(open) = rest.find('[') {
+            match rest[open..].find("](").zip(rest[open..].find(')')) {
+                Some((mid, end)) if mid < end => {
+                    plain.push_str(&rest[..open]);
+                    plain.push_str(&rest[open + 1..open + mid]);
+                    rest = &rest[open + end + 1..];
+                }
+                _ => break,
+            }
+        }
+        plain.push_str(rest);
+        let id: String = plain
+            .replace("**", "")
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-'))
+            .collect::<String>()
+            .trim()
+            .replace(' ', "-");
+        let same = out
+            .iter()
+            .filter(|o| {
+                **o == id
+                    || o.starts_with(&format!("{id}-")) && o[id.len() + 1..].parse::<u32>().is_ok()
+            })
+            .count();
+        out.push(if same == 0 {
+            id
+        } else {
+            format!("{id}-{same}")
+        });
+    }
+    out
 }
 
 /// The commands' reference has a section for every command `rivet` takes,

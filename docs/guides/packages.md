@@ -94,4 +94,4 @@ Calls are checked against what you wrote. When the game starts, it stops at once
 
 ## Where it is in the reference
 
-[language.md, Packages](../../language.md#packages), and the [commands](../reference/commands.md#rivet-add).
+[language.md, Packages](../../language.md#packages), and the [commands](../reference/commands.md#rivet-add-project-package-as-name).
