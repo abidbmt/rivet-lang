@@ -1,0 +1,145 @@
+# Testing
+
+Rivet's tests run without Studio. Tests of game logic run on Luau in a moment; tests that reach Roblox run on a stand-in for a Roblox server, also in a moment, and on real Roblox servers when you ask. They can wait without waiting, play several players, press their buttons, and check what they saved.
+
+## A test
+
+`test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides.
+
+```rivet
+enum Side {
+    Red
+    Blue
+}
+
+fn pick_side(red: int, blue: int) -> Side {
+    if blue < red { .Blue } else { .Red }
+}
+
+test("a newcomer joins the smaller side") {
+    expect(pick_side(3, 2) == .Blue)
+    expect(pick_side(2, 2) == .Red)
+}
+```
+
+```text
+$ rivet test my-game
+ok    a newcomer joins the smaller side
+1 test: 1 passed, 0 failed
+```
+
+The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program: it sees the functions it calls, and each top-level `let` and `var` with the value it is declared with. The game's other top-level lines don't run.
+
+Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
+
+## Time that jumps
+
+A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running every `spawn` block, `after` timer and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
+
+```rivet
+var shield_up = false
+
+fn raise_shield(seconds: number) {
+    shield_up = true
+
+    after(seconds) {
+        shield_up = false
+    }
+}
+
+test("a shield lasts its time") {
+    raise_shield(10)
+    await task.wait(9.9)
+    expect(shield_up)
+    await task.wait(0.2)
+    expect(not shield_up)
+}
+```
+
+A stop in any of those threads fails the test, naming the thread. A wait that nothing will ever end fails it too, and so does a day of game time.
+
+## Tests that reach Roblox
+
+A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, each on a fresh one, with the whole program run there first as the game does.
+
+`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a touch, a death or where a loose part falls, is listed as `skip`, with the line, and runs only on real Roblox.
+
+`rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`.
+
+## Players
+
+Only in a test:
+
+| | |
+|---|---|
+| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded` and `.loaded` handlers run |
+| `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
+| `await leave(ana)` | Ana leaves; waits until her saves are written |
+| `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
+| `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
+| `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button |
+| `press(ana, "Swing")` | Ana presses her touch button with that text |
+| `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go |
+| `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
+
+The same name joins again as the same player, so a save loads back. A test's saves are removed after it.
+
+```rivet
+saved struct Wallet {
+    coins: int = 0
+}
+
+client remote fn say(text: string) {
+    print(text)
+}
+
+@limit(per_second: 2)
+server remote fn claim(player: Player) {
+    let wallet = Wallet.of(player) ?? return
+    wallet.coins += 10
+    say(player, "{wallet.coins} coins")
+}
+
+test("a claim pays, is limited, and is kept after leaving") {
+    let ana = await join("Ana")
+    claim(ana)
+    claim(ana)
+    claim(ana)
+    expect(say.last(ana) == "20 coins")
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Wallet.of(back)!.coins == 20)
+}
+```
+
+```text
+$ rivet test my-game
+ok    a newcomer joins the smaller side
+ok    a shield lasts its time
+ok    a claim pays, is limited, and is kept after leaving
+3 tests: 3 passed, 0 failed
+```
+
+The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
+
+## What no test ran
+
+`--coverage` lists the lines no test ran, among every function a test could call:
+
+```text
+$ rivet test examples/beacons --coverage
+...
+coverage: 103 of 163 lines ran
+  rules.rivet:57-59     match side {
+  rules.rivet:64-68     match weapon {
+```
+
+## Every save, and in CI
+
+`rivet dev` runs the tests each time a file is saved. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
+
+Some checks need two servers, or real clients, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
+
+## Where it is in the reference
+
+[language.md, Tests](../../language.md#tests).
