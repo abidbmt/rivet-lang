@@ -74,7 +74,7 @@ local function client_part(expose_client)
 			elseif name == "ReplicatedStorage" then
 				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
-				return { RenderStepped = { Connect = function() end } }
+				return { RenderStepped = { Connect = function() end }, PreRender = { Connect = function() end } }
 			end
 			return real:GetService(name)
 		end,
