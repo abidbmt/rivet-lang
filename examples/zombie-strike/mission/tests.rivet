@@ -410,3 +410,28 @@ test("a Meteor zombie hunting a player stops to drop a meteor on them") {
     await task.wait(0.75 + 1.1)
     expect(ana.Character!.Humanoid.Health < health)
 }
+
+test("a Blizzard zombie slows the players inside its ring, until it dies") {
+    DUNGEON = Dungeon(campaign: 4, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let blizzard = spawn_zombie(.Blizzard, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -10), true)
+    hold_still(blizzard.body)
+    await task.wait()
+    expect(near(Pace.of(ana)!.speed, 1 - 0.24))
+    die(blizzard)
+    expect(Pace.of(ana)!.speed == 1)
+}
+
+test("a Mega Snowball zombie hunting a player throws a snowball that hurts and freezes them") {
+    DUNGEON = Dungeon(campaign: 4, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let thrower = spawn_zombie(.MegaSnowball, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    hold_still(thrower.body)
+    thrower.mind = .Hunt(focus: ana)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(stat_of(thrower, .Cooldown)! + 2.2 + 1.5)
+    expect(ana.Character!.Humanoid.Health < health)
+    expect(Pace.of(ana)!.stuns == 1)
+}
