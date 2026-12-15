@@ -1,0 +1,4 @@
+enum-cases.rivet:67:20: warning: every case of `Side`, written out: `Side.cases` is this list, and holds a case added later too
+  67 | let both: [Side] = [.Red, .Blue]
+     |                    ^^^^^^^^^^^^^
+    help: write `Side.cases`

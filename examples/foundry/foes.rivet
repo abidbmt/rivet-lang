@@ -195,7 +195,7 @@ fn target_of(a: Automaton) -> Player? {
 fn blades_of(player: Player) -> [(Hand, Vector3, Vector3)] {
     let out: [(Hand, Vector3, Vector3)] = []
 
-    for hand in [Hand.Left, Hand.Right] {
+    for hand in Hand.cases {
         let item = held(player, hand) ?? continue
 
         if item.kind.is_blade() {

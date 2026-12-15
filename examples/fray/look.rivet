@@ -1,0 +1,32 @@
+use field.{Side}
+
+pub let GRASS = Color3.fromRGB(104, 138, 72)
+pub let DIRT = Color3.fromRGB(122, 98, 70)
+pub let STONE = Color3.fromRGB(150, 144, 132)
+pub let DARK_STONE = Color3.fromRGB(84, 80, 76)
+pub let STEEL = Color3.fromRGB(196, 200, 206)
+pub let WOOD = Color3.fromRGB(110, 78, 50)
+pub let SKIN = Color3.fromRGB(226, 186, 150)
+pub let STAG = Color3.fromRGB(52, 104, 196)
+pub let BOAR = Color3.fromRGB(184, 52, 44)
+pub let PANEL = Color3.fromRGB(24, 22, 28)
+pub let LIGHT = Color3.fromRGB(246, 240, 226)
+pub let DIM = Color3.fromRGB(160, 154, 146)
+pub let GOLD = Color3.fromRGB(255, 206, 84)
+pub let HURT = Color3.fromRGB(230, 60, 50)
+pub let SPARK = Color3.fromRGB(255, 230, 150)
+pub let STAMINA_GREEN = Color3.fromRGB(110, 200, 90)
+
+pub fn side_color(side: Side) -> Color3 {
+    match side {
+        Stags => STAG
+        Boars => BOAR
+    }
+}
+
+pub fn side_name(side: Side) -> string {
+    match side {
+        Stags => "Stags"
+        Boars => "Boars"
+    }
+}

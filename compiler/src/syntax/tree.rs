@@ -249,6 +249,9 @@ pub struct FnDecl {
     pub generics: Vec<Generic>,
     pub params: Vec<Param>,
     pub ret: Option<TypeId>,
+    /// `fn every(seconds: number, turn: block) until life`: it lasts until
+    /// what its call's `until` says, which `life` is inside.
+    pub until: Option<Name>,
     pub body: Option<Block>,
 }
 
@@ -268,6 +271,9 @@ pub enum Member {
         name: Name,
         ty: TypeId,
         default: Option<ExprId>,
+        /// `= false until life`: what the field's value lasts until, when it
+        /// goes back to its default.
+        until: Option<Until>,
     },
     Method(Method),
 }
@@ -334,6 +340,9 @@ pub enum DeclKind {
         value: ExprId,
         /// `let panel = Frame(...) { ... }`: the children of the Instance made.
         children: Option<Block>,
+        /// `let glow = Highlight(...) until round`: what the Instance made
+        /// lasts until.
+        until: Option<Until>,
         /// `var (a, b) = f()`: a tuple taken apart into names that change.
         mutable: bool,
     },
@@ -450,6 +459,9 @@ pub enum TypeKind {
     Unit,
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, Option<TypeId>),
+    /// `block(Player, Lifetime)`: a name with types in parentheses. Only
+    /// `block` is one, the lines a call is given after it.
+    Call(Name, Vec<TypeId>),
     Optional(TypeId),
 }
 
@@ -801,6 +813,9 @@ impl Tree {
         self.sx_params(out, &f.params);
         out.push(' ');
         self.sx_opt(out, &f.ret, |t, o, &r| t.sx_type(o, r));
+        if let Some(u) = &f.until {
+            let _ = write!(out, " (until {})", u.text);
+        }
         out.push(' ');
         self.sx_opt(out, &f.body, |t, o, b| t.sx_block(o, b));
         out.push(')');
@@ -925,6 +940,7 @@ impl Tree {
                 ty,
                 value,
                 children,
+                until,
                 mutable,
             } => {
                 out.push_str(if *mutable { "var " } else { "let " });
@@ -933,6 +949,11 @@ impl Tree {
                 self.sx_opt(out, ty, |t, o, &ty| t.sx_type(o, ty));
                 out.push(' ');
                 self.sx_expr(out, *value);
+                if let Some(u) = until {
+                    let _ = write!(out, " ({} ", u.word.text);
+                    self.sx_expr(out, u.owner);
+                    out.push(')');
+                }
                 if let Some(b) = children {
                     out.push(' ');
                     self.sx_block(out, b);
@@ -983,6 +1004,7 @@ impl Tree {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         o.push('(');
                         t.sx_attrs_mods(o, attrs, &[]);
@@ -990,6 +1012,11 @@ impl Tree {
                         t.sx_type(o, *ty);
                         o.push(' ');
                         t.sx_opt(o, default, |t, o, &d| t.sx_expr(o, d));
+                        if let Some(u) = until {
+                            o.push_str(" (until ");
+                            t.sx_expr(o, u.owner);
+                            o.push(')');
+                        }
                         o.push(')');
                     }
                     Member::Method(m) => t.sx_method(o, m),
@@ -1149,6 +1176,11 @@ impl Tree {
                 self.sx_list(out, ps, |t, o, &p| t.sx_type(o, p));
                 out.push(' ');
                 self.sx_opt(out, r, |t, o, &r| t.sx_type(o, r));
+                out.push(')');
+            }
+            TypeKind::Call(n, ps) => {
+                let _ = write!(out, "(call {} ", n.text);
+                self.sx_list(out, ps, |t, o, &p| t.sx_type(o, p));
                 out.push(')');
             }
             TypeKind::Optional(a) => {

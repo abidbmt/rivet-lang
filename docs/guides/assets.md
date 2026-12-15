@@ -60,7 +60,27 @@ uploaded sounds/chime.wav: 75946704103621
 uploaded images/coin.png: 86471768414552
 ```
 
+Until then, `rivet dev` and `rivet play` show each file in Studio anyway: they copy it into Studio's content folder and their build, which goes only to Studio, plays or shows it from there, `rbxasset://rivet/my-game/images/coin.png`. The warning stays, since the file is still not on Roblox. A place built to publish, with `rivet place` or `rivet publish`, never holds such a path; it works only on the computer that made it.
+
+```text
+in Studio before it is uploaded: rbxasset://rivet/my-game/sounds/chime.wav
+in Studio before it is uploaded: rbxasset://rivet/my-game/images/coin.png
+built my-game in 41 ms: main changed
+```
+
 A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. Roblox reviews a new sound before it plays, which takes a few minutes. An animation is made in Studio's Animation Editor, so it keeps `@id`. A mesh is imported with Studio's 3D Importer and kept in [`place/`](../reference/project.md#place).
+
+## Each id, checked on Roblox
+
+An id can be gone from Roblox, or be another kind than its field: an animation's id given to a sound plays nothing, and so does a decal's id given to an image, since a decal holds its image under another id. `rivet test --roblox` asks Roblox about every id the game's asset structs name, `@id`s and the ids in `assets.lock`, on the first test's server, and adds one line to the report:
+
+```text
+FAIL  4 asset ids, each one Roblox has, of its field's kind, on Roblox
+      `Look.coin` is asset 29202694692, which Roblox doesn't have
+      `Axe.swish` is asset 522635514, an Animation, but `swish` is a Sound
+```
+
+An id written by hand where an image shows, `ImageLabel(Image: "rbxassetid://...")` or `decal.Texture = "rbxassetid://..."`, warns, as a written `SoundId` or `AnimationId` does: name it in an asset struct and show it by name.
 
 ## Playing them
 

@@ -104,7 +104,7 @@ fn answer(input: &str) -> Json {
     // A main.rivet is read as a game is, so `use rivet.round` finds the framework.
     let file = if files.len() == 1 && files[0].0 != "main.rivet" {
         let (name, text) = files.pop().unwrap();
-        SourceFile::new(name, text)
+        SourceFile::alone(name, text)
     } else {
         match rivet::project::load_files(files) {
             Ok(f) => f,

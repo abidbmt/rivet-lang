@@ -177,7 +177,7 @@ on Body.reload.Pressed |player| {
 
 on RunService.Heartbeat {
     for player in Players.playing {
-        for hand in [Hand.Left, Hand.Right] {
+        for hand in Hand.cases {
             let grasp = grasp_of(player, hand) ?? continue
 
             if let item = grasp.item {

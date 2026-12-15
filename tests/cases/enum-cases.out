@@ -1,0 +1,21 @@
+[Stone, Copper, Iron, Crystal]
+4
+91
+[Crystal, Iron]
+Stone is worth 1
+Copper is worth 3
+Iron is worth 7
+Crystal is worth 80
+1: Red
+2: Blue
+1
+2
+3
+4
+a side
+a side
+[Crystal, Iron, Copper, Stone, Stone]
+[Stone, Copper, Iron, Crystal]
+Iron
+[Red, Blue]
+["Red", "Blue"]

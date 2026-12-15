@@ -4,10 +4,6 @@ pub enum Gem {
     Sapphire
     Emerald
 
-    fn all() -> [Gem] {
-        [.Ruby, .Sapphire, .Emerald]
-    }
-
     fn name(self, count: int) -> string {
         if count == 1 {
             return match self {
@@ -37,7 +33,7 @@ pub fn held(bag: [Gem: int], gem: Gem) -> int {
 }
 
 pub fn can_make(bag: [Gem: int]) -> bool {
-    Gem.all().find(|gem| held(bag, gem) < NECKLACE) == nil
+    Gem.cases.find(|gem| held(bag, gem) < NECKLACE) == nil
 }
 
 -- The gem a newcomer digs: the one fewest players here dig, the first of them on a tie.
@@ -45,7 +41,7 @@ pub fn least_dug(digging: [Gem]) -> Gem {
     var best = Gem.Ruby
     var fewest = digging.len() + 1
 
-    for gem in Gem.all() {
+    for gem in Gem.cases {
         let count = digging.filter(|g| g == gem).len()
 
         if count < fewest {
@@ -62,7 +58,7 @@ pub fn wanted(bag: [Gem: int], own: Gem) -> Gem {
     var best = own
     var fewest = 0
 
-    for gem in Gem.all() {
+    for gem in Gem.cases {
         if gem != own and (best == own or held(bag, gem) < fewest) {
             best = gem
             fewest = held(bag, gem)

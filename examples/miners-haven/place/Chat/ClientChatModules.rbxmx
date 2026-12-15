@@ -1,0 +1,34 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">ClientChatModules</string>
+      <string name="Tags"></string>
+    </Properties>
+    <Item class="Folder" referent="RBX1">
+      <Properties>
+        <string name="Name">MessageCreatorModules</string>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="BoolValue" referent="RBX2">
+        <Properties>
+          <string name="Name">InsertDefaultModules</string>
+          <string name="Tags"></string>
+          <bool name="Value">true</bool>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="RBX3">
+      <Properties>
+        <string name="Name">CommandModules</string>
+        <string name="Tags"></string>
+      </Properties>
+      <Item class="BoolValue" referent="RBX4">
+        <Properties>
+          <string name="Name">InsertDefaultModules</string>
+          <string name="Tags"></string>
+          <bool name="Value">true</bool>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

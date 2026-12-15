@@ -48,6 +48,11 @@ pub enum Ty {
     Set(TypeId),
     Tuple(Vec<TypeId>),
     Fn(Vec<TypeId>, TypeId),
+    /// `block(Player, Lifetime)`: lines a call is given after it, `f() |a, b|
+    /// { ... }`, which run as an `on` block does: they can wait, a stop in
+    /// them ends that run alone, and they give back nothing. In Luau a
+    /// function through `rivet_thread`.
+    Block(Vec<TypeId>),
     /// A struct, with the types in its type parameters' places: none for a
     /// struct that takes none, `[int]` for `Signal[int]`, and its own
     /// parameters inside it, `Signal[T]`.
@@ -229,6 +234,9 @@ impl Types {
                     && (*br == UNIT || self.fits(*ar, *br))
                     && ap.iter().zip(bp).all(|(a, b)| self.fits(*b, *a))
             }
+            (Ty::Block(ap), Ty::Block(bp)) => {
+                ap.len() == bp.len() && ap.iter().zip(bp).all(|(a, b)| self.fits(*b, *a))
+            }
             (Ty::Result(a, e), Ty::Result(b, f)) => self.fits(*a, *b) && self.fits(*e, *f),
             // A tuple can't change, so each part fits as a value does.
             (Ty::Tuple(a), Ty::Tuple(b)) => {
@@ -295,7 +303,7 @@ impl Types {
             Ty::Moment => "Moment".into(),
             Ty::Rich => "Rich".into(),
             Ty::Optional(t) => match self.get(*t) {
-                Ty::Fn(..) => format!("({})?", self.name(*t)),
+                Ty::Fn(..) | Ty::Block(_) => format!("({})?", self.name(*t)),
                 _ => format!("{}?", self.name(*t)),
             },
             Ty::List(t) => format!("[{}]", self.name(*t)),
@@ -315,6 +323,11 @@ impl Types {
                 } else {
                     format!("fn({}) -> {}", ps.join(", "), self.name(*r))
                 }
+            }
+            Ty::Block(ps) if ps.is_empty() => "block".into(),
+            Ty::Block(ps) => {
+                let ps: Vec<String> = ps.iter().map(|t| self.name(*t)).collect();
+                format!("block({})", ps.join(", "))
             }
             Ty::Struct(s, args) => self.with_args(&self.struct_names[*s as usize], args),
             Ty::OwnEnum(e, args) => self.with_args(&self.enum_names[*e as usize], args),
@@ -365,6 +378,7 @@ impl Types {
             | Ty::OwnEnum(_, ts)
             | Ty::Data(_, ts) => ts.iter().any(|t| self.has_distinct(*t)),
             Ty::Fn(ps, r) => self.has_distinct(*r) || ps.iter().any(|t| self.has_distinct(*t)),
+            Ty::Block(ps) => ps.iter().any(|t| self.has_distinct(*t)),
             _ => false,
         }
     }
@@ -422,6 +436,10 @@ impl Types {
                 let r = self.erase(r);
                 self.add(Ty::Fn(ps, r))
             }
+            Ty::Block(ps) => {
+                let ps = ps.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::Block(ps))
+            }
             _ => id,
         }
     }
@@ -445,6 +463,7 @@ impl Types {
             | Ty::OwnEnum(_, ts)
             | Ty::Data(_, ts) => ts.iter().any(|t| self.has_param(*t)),
             Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
+            Ty::Block(ps) => ps.iter().any(|t| self.has_param(*t)),
             _ => false,
         }
     }
@@ -501,6 +520,10 @@ impl Types {
                 let ps = ps.iter().map(|&t| self.subst(t, found)).collect();
                 let r = self.subst(r, found);
                 self.add(Ty::Fn(ps, r))
+            }
+            Ty::Block(ps) => {
+                let ps = ps.iter().map(|&t| self.subst(t, found)).collect();
+                self.add(Ty::Block(ps))
             }
             _ => id,
         }

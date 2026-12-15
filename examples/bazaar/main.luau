@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2745 95 2756 0 2758 2 2759 8 2760 2 2763 12 2764 13 2767 14 2768 13 2769 15 2770 13 2771 16 2772 13 2777 20 2778 21 2779 20 2780 22 2781 20 2782 23 2783 20 2784 13 2786 33 2788 35 2789 36 2790 35 2792 39 2793 40 2804 39 2806 44 2807 45 2808 46 2810 48 2811 49 2823 51 2824 52 2825 53 2829 57 2830 53 2832 61 2833 62 2834 63 2836 65 2837 66 2838 67 2839 68 2843 72 2844 68 2846 95 2856 96 2868 99 2881 113 2884 116 2885 117 2898 118 2900 119 2904 122 2905 123 2926 126 2927 127 2932 131 2933 132 2934 133 2937 136 2938 137 2941 140 2944 141 2947 142 2948 141 2950 146 2951 147 2952 148 2953 149 2954 150 2955 151 2956 152 2957 153 2959 155 2960 156 2961 157 2962 156 2963 158 2964 156 2965 159 2966 156 2967 155 2969 208 2970 209 2971 210 2972 211 2973 212 2974 213 2975 214 2976 215 2977 216 2978 217 2979 218 2980 209 2981 208 2983 223 2984 224 2985 225 2986 224 2987 226 2988 224 2989 227 2990 224 2991 223 2993 231 2994 232 2996 235 2997 236 3003 237 3004 239 3008 240 3010 241 3011 242 3012 243 3013 244 3014 245 3015 246 3016 240 3019 249 3021 250 3022 251 3023 252 3024 253 3025 254 3026 255 3027 256 3028 249 3031 259 3033 260 3034 261 3035 262 3036 263 3037 264 3038 265 3039 259 3042 268 3044 269 3045 270 3046 271 3047 272 3048 273 3049 274 3050 268 3053 277 3055 278 3056 279 3057 280 3058 281 3059 282 3060 283 3061 277 3065 239 3067 287 3068 288 3069 289 3070 290 3071 291 3072 292 3073 293 3074 294 3075 295 3076 296 3077 288 3080 300 3081 301 3084 305 3085 306 3098 308 3099 309 3100 310 3101 311 3102 312 3103 313 3104 314 3105 315 3106 316 3107 317 3108 318 3109 319 3111 322 3112 323 3116 328 3117 329 3118 330 3124 332 3127 333 3133 334 3134 335 3137 338 3138 339 3139 340 3144 345 3145 346 3151 348 3152 349 3153 350 3156 353 3157 354 3158 355 3159 356 3162 359 3163 360 3164 359 3166 364 3167 365 3173 367 3174 368 3175 369 3176 370 3178 372 3181 375 3185 379 3186 380 3187 381 3188 382 3193 387 3194 388 3200 389 3203 437 3205 441 3206 442 3207 443 3213 445 3217 454 3218 455 3220 457 3224 458 3231 459 3234 460 3238 464 3240 457 3244 467 3245 457 3247 472 3248 473 3249 474 3251 476 3252 477 3258 478 3260 480 3261 481 3262 482 3266 486 3271 487 3272 486 3274 501 3276 509 3277 510 3278 509 3280 514 3281 515 3294 516 3296 518 3297 519 3298 520 3301 523 3302 524 3308 525 3314 526 3320 527 3326 529 3327 530 3328 531 3331 534 3332 535 3333 536 3336 539 3354 540 3355 541 3356 542 3359 545 3360 546 3378 547 3381 551 3382 552 3399 553 3401 555 3402 556 3408 557 3414 559 3415 560 3418 563 3419 564 3420 565 3421 566 3422 567 3424 568 3430 571 3431 572 3432 573 3434 575 3438 579 3439 580 3456 581 3457 582 3460 586 3461 587 3462 588 3463 589 3467 593 3486 597 3487 598 3488 599 3489 600 3490 601 3491 602 3492 601 3494 851 3495 0", {"rules.rivet", 0, "hoard.rivet", 91, "look.rivet", 143, "rivet/note.rivet", 161, "market.rivet", 175, "rivet/hits.rivet", 427, "trading.rivet", 488, "screen.rivet", 682, "main.rivet", 848}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 2758 91 2769 0 2855 514 2863 0 2866 2 2867 8 2868 9 2871 10 2872 9 2873 11 2874 9 2875 12 2876 9 2881 16 2882 17 2883 16 2884 18 2885 16 2886 19 2887 16 2888 9 2890 29 2892 31 2893 32 2894 31 2896 35 2897 36 2908 35 2910 40 2911 41 2912 42 2914 44 2915 45 2927 47 2928 48 2929 49 2933 53 2934 49 2936 57 2937 58 2938 59 2940 61 2941 62 2942 63 2943 64 2947 68 2948 64 2950 91 2960 92 2972 95 2985 109 2988 112 2989 113 3002 114 3004 115 3008 118 3009 119 3030 122 3031 123 3036 127 3037 128 3038 129 3041 132 3042 133 3045 136 3048 137 3051 138 3052 137 3054 142 3055 143 3056 144 3057 145 3058 146 3059 147 3060 148 3061 149 3063 151 3064 152 3065 153 3066 152 3067 154 3068 152 3069 155 3070 152 3071 151 3073 178 3074 179 3075 180 3078 183 3079 184 3080 185 3082 187 3083 188 3084 189 3085 190 3090 226 3091 227 3092 228 3093 229 3094 230 3095 231 3096 232 3097 233 3098 234 3099 235 3100 236 3101 227 3102 226 3104 241 3105 242 3106 243 3107 242 3108 244 3109 242 3110 245 3111 242 3112 241 3114 249 3115 250 3117 253 3118 254 3124 255 3125 257 3129 258 3131 259 3132 260 3133 261 3134 262 3135 263 3136 264 3137 258 3140 267 3142 268 3143 269 3144 270 3145 271 3146 272 3147 273 3148 274 3149 267 3152 277 3154 278 3155 279 3156 280 3157 281 3158 282 3159 283 3160 277 3163 286 3165 287 3166 288 3167 289 3168 290 3169 291 3170 292 3171 286 3174 295 3176 296 3177 297 3178 298 3179 299 3180 300 3181 301 3182 295 3186 257 3188 305 3189 306 3190 307 3191 308 3192 309 3193 310 3194 311 3195 312 3196 313 3197 314 3198 306 3201 318 3202 319 3205 323 3206 324 3219 326 3220 327 3221 328 3222 329 3223 330 3224 331 3225 332 3226 333 3227 334 3228 335 3229 336 3230 337 3232 340 3233 341 3237 346 3238 347 3239 348 3245 350 3248 351 3254 352 3255 353 3258 356 3259 357 3260 358 3267 363 3268 364 3274 366 3275 367 3276 368 3279 371 3280 372 3281 373 3282 374 3285 377 3286 378 3287 377 3289 382 3290 383 3296 385 3297 386 3298 387 3299 388 3301 390 3304 393 3308 397 3309 398 3310 399 3311 400 3316 405 3317 406 3323 407 3326 455 3328 459 3329 460 3330 461 3336 463 3340 472 3341 473 3343 475 3347 476 3354 477 3357 478 3361 482 3363 475 3367 485 3368 475 3370 490 3371 491 3372 492 3374 494 3375 495 3381 496 3383 498 3384 499 3385 500 3389 504 3394 505 3395 504 3397 519 3398 520 3399 519 3401 524 3402 525 3415 526 3417 528 3418 529 3419 530 3422 533 3423 534 3429 535 3435 536 3441 537 3447 539 3448 540 3449 541 3452 544 3453 545 3454 546 3457 549 3463 550 3464 551 3466 552 3469 555 3470 556 3471 557 3475 561 3476 562 3482 563 3488 564 3490 566 3491 567 3497 568 3503 570 3504 571 3507 574 3508 575 3509 576 3510 577 3511 578 3513 579 3519 582 3520 583 3521 584 3523 586 3527 590 3528 591 3534 592 3540 593 3541 594 3544 598 3545 599 3546 600 3552 602 3553 603 3558 609 3559 610 3560 611 3561 612 3562 613 3563 614 3564 613 3566 863 3567 0", {"rules.rivet", 0, "hoard.rivet", 87, "look.rivet", 139, "rivet/note.rivet", 157, "rivet/prelude.rivet", 171, "market.rivet", 193, "rivet/hits.rivet", 445, "trading.rivet", 506, "screen.rivet", 694, "main.rivet", 860}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -49,13 +49,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -67,13 +68,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -252,24 +265,11 @@ do
 	end
 end
 
-local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-	return function()
-		local start, n = os.clock(), 1
-
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -1190,7 +1190,6 @@ end
 local rivet_shows = {
 	false,
 	false,
-	false,
 	rivet_set(), -- Hoard.coins
 	false,
 	rivet_set(), -- Hoard.necklaces
@@ -1339,9 +1338,6 @@ rivet_remotes.Name = "RivetRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
-local remote_show_offer = Instance.new("RemoteEvent")
-remote_show_offer.Name = "show_offer"
-remote_show_offer.Parent = rivet_remotes
 local remote_synced_diggers = Instance.new("RemoteEvent")
 remote_synced_diggers.Name = "synced_diggers"
 remote_synced_diggers.Parent = rivet_remotes
@@ -1948,6 +1944,19 @@ local function rivet_mirror_remote(name: string): RemoteEvent
 	return remote
 end
 
+local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+	kind.fields = fields
+	kind.saves = kind.of
+	kind.changed = {}
+	kind.sent = setmetatable({}, { __mode = "k" })
+	kind.changed_all = false
+	kind.remote = rivet_mirror_remote(name)
+
+	kind.added:Connect(function(_, record)
+		rivet_dirty(kind, record)
+	end)
+end
+
 local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local handlers = {}
 
@@ -2436,7 +2445,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return true
 	end
 
-	-- Each field as a save holds it, false for one no save can hold.
+	-- What encoded gives for a field no save can hold: not false, which a
+	-- bool field holds.
+	local UNFIT = {}
+
+	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
 
@@ -2447,7 +2460,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				out[field[1]] = nil
 			else
 				local fits, value = rivet_encode(field[2], v)
-				out[field[1]] = if fits then value else false
+				out[field[1]] = if fits then value else UNFIT
 			end
 		end
 
@@ -2463,7 +2476,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			local name = field[1]
 			local was, now = before[name], after[name]
 
-			if was ~= false and now ~= false and not same(was, now) then
+			if was ~= UNFIT and now ~= UNFIT and not same(was, now) then
 				changed[name] = true
 
 				if was == nil then
@@ -2750,14 +2763,105 @@ end, {
 	{"gem", {maybe = {cases = {"Ruby", "Sapphire", "Emerald"}}}, nil},
 	{"gems", {key = {cases = {"Ruby", "Sapphire", "Emerald"}}, map = "int"}, nil},
 	{"swaps", "int", nil},
-}, rivet_dirty, function() rivet_show_sets(nil, nil, rivet_shows[4], rivet_shows[6]) end)
+}, rivet_dirty, function() rivet_show_sets(nil, nil, rivet_shows[3], rivet_shows[5]) end)
 
 Hoard.remote = rivet_mirror_remote("Hoard")
-local player_of
+local rivet_joined = {}
+local rivet_per_players = {}
 
-local function Gem_all()
-	return {0, 1, 2}
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
 end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Trader = rivet_per_player(function()
+	return {from = nil, offered = ""}
+end, { "from", "offered" })
+
+rivet_mirror_kind(Trader, "Trader", {
+	{"offered", "string", nil},
+})
+
+rivet_per_player_start()
+local player_of
 
 @native local function Gem_name(self: number, count: number)
 	if count == 1 then
@@ -2790,7 +2894,7 @@ local START: vector = Vector3.new(0, 3, 30)
 end
 
 local function can_make(bag: {any})
-	local _2 = Gem_all()
+	local _2 = {0, 1, 2}
 	local _3 = nil
 
 	for _, gem: number in _2 do
@@ -2807,7 +2911,7 @@ end
 	local best: number = 0
 	local fewest: number = #digging + 1
 
-	for _, gem: number in Gem_all() do
+	for gem: number = 0, 2 do
 		local _4 = {}
 		local _5 = 0
 
@@ -2833,7 +2937,7 @@ end
 	local best: number = own
 	local fewest: number = 0
 
-	for _, gem: number in Gem_all() do
+	for gem: number = 0, 2 do
 		if gem ~= own and (best == own or held(bag, gem) < fewest) then
 			best = gem
 			fewest = held(bag, gem)
@@ -2861,7 +2965,7 @@ Hoard.loaded:Connect(rivet_thread("`on` at hoard.rivet:4", function(rivet_player
 			_7.Value = rivet_it.necklaces
 		end
 
-		rivet_follow(_7, _8, rivet_shows[6])
+		rivet_follow(_7, _8, rivet_shows[5])
 		_7.Parent = rivet_board
 	end
 
@@ -2873,7 +2977,7 @@ Hoard.loaded:Connect(rivet_thread("`on` at hoard.rivet:4", function(rivet_player
 			_9.Value = rivet_it.coins
 		end
 
-		rivet_follow(_9, _10, rivet_shows[4])
+		rivet_follow(_9, _10, rivet_shows[3])
 		_9.Parent = rivet_board
 	end
 end, true))
@@ -2934,15 +3038,15 @@ end
 		return false
 	end
 
-	for _, gem: number in Gem_all() do
+	for gem: number = 0, 2 do
 		add(hoard, gem, -2)
 	end
 
 	hoard.necklaces += 1
-	rivet_show(rivet_shows[6])
+	rivet_show(rivet_shows[5])
 	rivet_dirty(Hoard, hoard)
 	hoard.coins += 30
-	rivet_show(rivet_shows[4])
+	rivet_show(rivet_shows[3])
 	rivet_dirty(Hoard, hoard)
 	return true
 end
@@ -2964,6 +3068,23 @@ local GOLD: Color3 = Color3.fromRGB(255, 206, 84)
 	else
 		return Color3.fromRGB(40, 190, 110)
 	end
+end
+
+local function every(seconds: number, turn, life)
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
+	end
+
+	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+		local start: number = os.clock()
+		local n: number = 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			rivet_run(turn)
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end)), life))
 end
 
 local function area(name: string, size: vector, at: vector, parent)
@@ -3064,7 +3185,7 @@ local STALL_AT: vector = Vector3.new(30, 3, 20)
 
 	square.Parent = workspace
 
-	for _, gem: number in Gem_all() do
+	for gem: number = 0, 2 do
 		local _23 = Instance.new("Part")
 		_23.Name = Gem_name(gem, 2) .. " vein"
 		_23.Size = Vector3.new(16, 1, 16)
@@ -3134,10 +3255,12 @@ rivet_tag_signal("Vein", "Part", true):Connect(rivet_thread("`on` at market.rive
 			return
 		end
 
-		task.spawn(rivet_tie(coroutine.create(rivet_every(2, rivet_thread("`every` at market.rivet:163", function()
+		local _24 = rivet_thread("`every` at market.rivet:163", function()
 			add(hoard, rivet_Vein_gem(vein), 1)
 			sparkle(player, rivet_Vein_gem(vein))
-		end, true))), stay))
+		end, true)
+
+		every(2, _24, stay)
 	end, true))
 end, true))
 
@@ -3249,35 +3372,33 @@ end
 	local away: {any} = {}
 
 	for _, player in rivet_playing() do
-		local body, _24, _25 = rivet_is_Character(player.Character, false)
+		local body, _25, _26 = rivet_is_Character(player.Character, false)
 
 		if body == nil then
 			continue
 		end
 
-		local distance: number = vector.magnitude(_25.Position - at)
+		local distance: number = vector.magnitude(_26.Position - at)
 
-		if distance <= reach and _24.Health > 0 and not (table.find(except, player) ~= nil) then
+		if distance <= reach and _25.Health > 0 and not (table.find(except, player) ~= nil) then
 			table.insert(near, player)
 			away[player] = distance
 		end
 	end
 
-	local function _26(a, b)
+	local function _27(a, b)
 		return (away[a] or error("`away[a]` is nil")) < (away[b] or error("`away[b]` is nil"))
 	end
 
-	rivet_sort(near, _26)
+	rivet_sort(near, _27)
 	return near
 end
-
-local offers: {any} = {}
 
 local function swap_text(give: number, get: number)
 	return Gem_name(give, 1) .. " for " .. Gem_name(get, 1)
 end
 
-input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:26", @native function(player)
+input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:18", function(player)
 	local root
 	local it__ = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
@@ -3333,72 +3454,40 @@ input_Hands.swap.Pressed:Connect(rivet_thread("`on` at trading.rivet:26", @nativ
 		return
 	end
 
-	do
-		local _27 = offers
-		local _28 = 0
+	local trader: {any} = Trader.of[to]
 
-		for _29 = 1, #_27 do
-			local o = _27[_29]
-
-			if o.to ~= to then
-				_28 += 1
-				_27[_28] = o
-			end
-		end
-
-		for _29 = #_27, _28 + 1, -1 do
-			_27[_29] = nil
-		end
-	end
-
-	table.insert(offers, {from = player, to = to})
-	remote_show_offer:FireClient(to, player.Name .. " offers " .. swap_text(give, get))
-	remote_tell:FireClient(player, `You offered {rivet_rich(to.Name)} {rivet_rich(swap_text(give, get))}`)
-end, true, nil, 2))
-
-@native local function withdraw(o: {any})
-	do
-		local _30 = offers
-		local _31 = 0
-
-		for _32 = 1, #_30 do
-			local other = _30[_32]
-
-			if other.to ~= o.to then
-				_31 += 1
-				_30[_31] = other
-			end
-		end
-
-		for _32 = #_30, _31 + 1, -1 do
-			_30[_32] = nil
-		end
-	end
-
-	remote_show_offer:FireClient(o.to, "")
-end
-
-input_Hands.accept.Pressed:Connect(rivet_thread("`on` at trading.rivet:63", function(player)
-	local _34 = offers
-	local _35 = nil
-
-	for _, o: {any} in _34 do
-		if o.to == player then
-			_35 = o
-			break
-		end
-	end
-
-	local _33 = _35
-
-	if _33 == nil then
+	if trader == nil then
 		return
 	end
 
-	local o: {any} = _33
-	withdraw(o)
+	trader.from = player
+	trader.offered = player.Name .. " offers " .. swap_text(give, get)
+	rivet_dirty(Trader, trader)
+	remote_tell:FireClient(player, `You offered {rivet_rich(to.Name)} {rivet_rich(swap_text(give, get))}`)
+end, true, nil, 2))
 
-	local function _36(giver: {any}, taker: {any})
+local function withdraw(trader: {any})
+	trader.from = nil
+	trader.offered = ""
+	rivet_dirty(Trader, trader)
+end
+
+input_Hands.accept.Pressed:Connect(rivet_thread("`on` at trading.rivet:55", function(player)
+	local trader: {any} = Trader.of[player]
+
+	if trader == nil then
+		return
+	end
+
+	local from = trader.from
+
+	if from == nil then
+		return
+	end
+
+	withdraw(trader)
+
+	local function _28(giver: {any}, taker: {any})
 		local give: number = giver.gem
 
 		if give == nil then
@@ -3425,60 +3514,43 @@ input_Hands.accept.Pressed:Connect(rivet_thread("`on` at trading.rivet:63", func
 		rivet_dirty(Hoard, taker)
 	end
 
-	local swapped: boolean = Hoard:trade(o.from, player, _36)
+	local swapped: boolean = Hoard:trade(from, player, _28)
 
 	if swapped then
-		remote_tell:FireClient(o.from, `{rivet_rich(player.Name)} took your swap`)
-		remote_tell:FireClient(player, `Swapped with {rivet_rich(o.from.Name)}`)
+		remote_tell:FireClient(from, `{rivet_rich(player.Name)} took your swap`)
+		remote_tell:FireClient(player, `Swapped with {rivet_rich(from.Name)}`)
 	else
-		remote_tell:FireClient(player, `The swap with {rivet_rich(o.from.Name)} didn't happen: a gem is gone, or they left`)
+		remote_tell:FireClient(player, `The swap with {rivet_rich(from.Name)} didn't happen: a gem is gone, or they left`)
 	end
 end, nil, nil, 3))
 
-input_Hands.decline.Pressed:Connect(rivet_thread("`on` at trading.rivet:91", function(player)
-	local _38 = offers
-	local _39 = nil
+input_Hands.decline.Pressed:Connect(rivet_thread("`on` at trading.rivet:84", function(player)
+	local trader: {any} = Trader.of[player]
 
-	for _, o: {any} in _38 do
-		if o.to == player then
-			_39 = o
-			break
-		end
-	end
-
-	local _37 = _39
-
-	if _37 == nil then
+	if trader == nil then
 		return
 	end
 
-	local o: {any} = _37
-	withdraw(o)
-	remote_tell:FireClient(o.from, `{rivet_rich(player.Name)} turned down your swap`)
-end, true, nil, 4))
+	local from = trader.from
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:98", @native function(player)
-	for _, o: {any} in offers do
-		if o.from == player then
-			remote_show_offer:FireClient(o.to, "")
-		end
+	if from == nil then
+		return
 	end
 
-	do
-		local _40 = offers
-		local _41 = 0
+	withdraw(trader)
+	remote_tell:FireClient(from, `{rivet_rich(player.Name)} turned down your swap`)
+end, true, nil, 4))
 
-		for _42 = 1, #_40 do
-			local o = _40[_42]
+Players.PlayerRemoving:Connect(rivet_thread("`on` at trading.rivet:92", @native function(player)
+	for _, other in rivet_playing() do
+		local trader: {any} = Trader.of[other]
 
-			if o.from ~= player and o.to ~= player then
-				_41 += 1
-				_40[_41] = o
-			end
+		if trader == nil then
+			continue
 		end
 
-		for _42 = #_40, _41 + 1, -1 do
-			_40[_42] = nil
+		if trader.from == player then
+			withdraw(trader)
 		end
 	end
 end, true))
@@ -3504,7 +3576,6 @@ return {
 			Ruby = 0,
 			Sapphire = 1,
 			Emerald = 2,
-			all = Gem_all,
 			name = Gem_name,
 		},
 	},

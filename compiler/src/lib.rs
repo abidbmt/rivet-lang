@@ -34,6 +34,7 @@ pub mod luau;
 pub mod modules;
 pub mod names;
 pub mod next;
+pub mod opening;
 pub mod optimize;
 pub mod packages;
 pub mod place;
@@ -271,10 +272,14 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
             p.id = file.products.get(&p.name).copied();
         }
     }
-    // Each `@file` asset takes its id from `assets.lock`.
+    // Each `@file` asset takes its id from `assets.lock`; in `rivet dev`'s
+    // build, one not uploaded yet is its copy in Studio's content folder.
     for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {
-        if let Some(id) = item.file.as_ref().and_then(|f| file.assets.get(f)) {
+        let Some(f) = &item.file else { continue };
+        if let Some(id) = file.assets.get(f) {
             item.id = format!("rbxassetid://{id}");
+        } else if let Some(folder) = &file.in_studio {
+            item.id = format!("rbxasset://{folder}/{f}");
         }
     }
     let warnings = lints::lint(&tree, &program, &names, file);

@@ -61,7 +61,7 @@ every(1) {
 }
 ```
 
-It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs.
+It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs. `every` is written in Rivet, in Rivet's framework, and a function of yours can take lines after its call the same way ([lifetimes](../guides/lifetimes.md#a-function-that-lasts)).
 
 ## Waiting
 
@@ -167,7 +167,7 @@ main.rivet:2:8: error[event]: this event never ends, and these lines can run mor
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
 ```
 
-This is the work Maid, Janitor and Trove do in Luau, as part of the language. [Lifetimes and cleanup](../guides/lifetimes.md) has the rest: a `Lifetime` that code ends, `on life.ended`, and `defer`.
+This is the work Maid, Janitor and Trove do in Luau, as part of the language. [Lifetimes and cleanup](../guides/lifetimes.md) has the rest: a `Lifetime` that code ends, `on life.ended`, an Instance made `until` one, and `defer`.
 
 ## When something stops
 

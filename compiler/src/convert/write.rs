@@ -70,6 +70,15 @@ pub struct Game<'a> {
     /// module starts, by its table and the field's Luau name: a `var` at
     /// the top of its file. Whether any code reads it.
     pub state: HashMap<(usize, String), bool>,
+    /// Each unit's first expression id, for `unit_of_expr`.
+    first_ids: Vec<Option<u32>>,
+    /// The first expression that makes each table root, for `table_unit`.
+    made_first: HashMap<usize, u32>,
+    /// Each table constructor's named fields, in Rivet's names, by its
+    /// expression, for `constructor_has`.
+    constructors: HashMap<u32, Vec<String>>,
+    /// Each table constructor's `name = value` fields, in Luau's names.
+    named_fields: HashMap<u32, Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -266,7 +275,46 @@ impl<'a> Game<'a> {
             sides: Vec::new(),
             forced: HashSet::new(),
             state: HashMap::new(),
+            first_ids: units.iter().map(|u| first_id(&u.chunk.body)).collect(),
+            made_first: HashMap::new(),
+            constructors: HashMap::new(),
+            named_fields: HashMap::new(),
         };
+        for u in units {
+            walk_all(&u.chunk.body, &mut |e| {
+                if let ExprKind::Table(fields) = &e.kind {
+                    let names = fields
+                        .iter()
+                        .filter_map(|f| match f {
+                            Field::Named(n, _) => Some(snake(n)),
+                            Field::Keyed(k, _) => match &k.kind {
+                                ExprKind::Str(s) => Some(snake(&String::from_utf8_lossy(s))),
+                                _ => None,
+                            },
+                            _ => None,
+                        })
+                        .collect();
+                    g.constructors.insert(e.id, names);
+                    let named = fields
+                        .iter()
+                        .filter_map(|f| match f {
+                            Field::Named(n, _) => Some(n.clone()),
+                            _ => None,
+                        })
+                        .collect();
+                    g.named_fields.insert(e.id, named);
+                }
+            });
+        }
+        for (i, x) in t.tables.iter().enumerate() {
+            let r = t.table_root(i);
+            for &m in &x.made_at {
+                g.made_first
+                    .entry(r)
+                    .and_modify(|v| *v = (*v).min(m))
+                    .or_insert(m);
+            }
+        }
         g.file_names();
         g.sides();
         g.roles();
@@ -365,11 +413,9 @@ impl<'a> Game<'a> {
             }
             // Made with the table, or a function: not state.
             let made = t.tables[*r].made_at.iter().any(|&id| {
-                let mut found = None;
-                for unit in self.units {
-                    find_expr(&unit.chunk.body, id, &mut found);
-                }
-                matches!(found, Some(Expr { kind: ExprKind::Table(ref fs), .. }) if fs.iter().any(|x| matches!(x, Field::Named(n, _) if n == f)))
+                self.named_fields
+                    .get(&id)
+                    .is_some_and(|names| names.iter().any(|n| n == f))
             });
             let is_fn = t
                 .field_of(*r, f)
@@ -615,8 +661,8 @@ impl<'a> Game<'a> {
     fn unit_of_expr(&self, e: u32) -> Option<usize> {
         // Expression ids grow across units in order.
         let mut found = None;
-        for (i, u) in self.units.iter().enumerate() {
-            if first_id(&u.chunk.body).is_some_and(|f| f <= e) {
+        for (i, f) in self.first_ids.iter().enumerate() {
+            if f.is_some_and(|f| f <= e) {
                 found = Some(i);
             }
         }
@@ -948,6 +994,13 @@ impl<'a> Game<'a> {
     }
 
     pub fn ty_text(&self, t: &Ty) -> String {
+        self.ty_text_in(t, &mut Vec::new())
+    }
+
+    /// A type's text, `seen` holding the tables and functions it is inside:
+    /// a table that holds itself, as a tree's node holds its children, is
+    /// `any` where it comes again.
+    fn ty_text_in(&self, t: &Ty, seen: &mut Vec<(bool, usize)>) -> String {
         match t {
             Ty::Never | Ty::Dyn | Ty::Any | Ty::Nil => "any".into(),
             Ty::Bool => "bool".into(),
@@ -960,7 +1013,7 @@ impl<'a> Game<'a> {
             Ty::REnum(e) => format!("Enum.{e}"),
             Ty::Event(_) | Ty::Space(_) => "any".into(),
             Ty::Opt(inner) => {
-                let s = self.ty_text(inner);
+                let s = self.ty_text_in(inner, seen);
                 if s == "any" || s.ends_with('?') {
                     s
                 } else if s.starts_with("fn(") {
@@ -971,11 +1024,19 @@ impl<'a> Game<'a> {
             }
             Ty::Table(tb) => {
                 let r = self.t.table_root(*tb);
+                if matches!(self.roles.get(&r), Some(Role::List | Role::Map)) {
+                    if seen.contains(&(false, r)) {
+                        return "any".into();
+                    }
+                    seen.push((false, r));
+                }
                 match self.roles.get(&r) {
                     Some(Role::Struct(n) | Role::Class(n)) => n.clone(),
                     Some(Role::List) => {
                         let items = self.t.tables[r].items.unwrap();
-                        format!("[{}]", self.ty_text(&self.t.final_ty(items).strip()))
+                        let inner = self.ty_text_in(&self.t.final_ty(items).strip(), seen);
+                        seen.pop();
+                        format!("[{inner}]")
                     }
                     Some(Role::Map) => {
                         let tab = &self.t.tables[r];
@@ -998,25 +1059,33 @@ impl<'a> Game<'a> {
                         if let Some(i) = tab.items {
                             v = join_simple(&v, &self.t.final_ty(i).strip());
                         }
-                        let ks = self.ty_text(&k);
+                        let ks = self.ty_text_in(&k, seen);
                         let ks = if ks == "number" {
                             "int".to_string()
                         } else {
                             ks
                         };
-                        format!("[{}: {}]", ks, self.ty_text(&v))
+                        let vs = self.ty_text_in(&v, seen);
+                        seen.pop();
+                        format!("[{ks}: {vs}]")
                     }
                     _ => "[string: any]".into(),
                 }
             }
             Ty::Func(f) => {
-                let f = &self.t.funcs[self.t.func_root(*f)];
+                let root = self.t.func_root(*f);
+                if seen.contains(&(true, root)) {
+                    return "any".into();
+                }
+                seen.push((true, root));
+                let f = &self.t.funcs[root];
                 let ps: Vec<String> = f
                     .params
                     .iter()
-                    .map(|p| self.ty_text(&self.t.final_ty(*p)))
+                    .map(|p| self.ty_text_in(&self.t.final_ty(*p), seen))
                     .collect();
-                let ret = self.ret_text(f);
+                let ret = self.ret_text_in(f, seen);
+                seen.pop();
                 match ret {
                     Some(r) => format!("fn({}) -> {}", ps.join(", "), r),
                     None => format!("fn({})", ps.join(", ")),
@@ -1060,10 +1129,14 @@ impl<'a> Game<'a> {
     }
 
     fn ret_text(&self, f: &infer::FnInfo) -> Option<String> {
+        self.ret_text_in(f, &mut Vec::new())
+    }
+
+    fn ret_text_in(&self, f: &infer::FnInfo, seen: &mut Vec<(bool, usize)>) -> Option<String> {
         let rets: Vec<String> = f
             .rets
             .iter()
-            .map(|r| self.ty_text(&self.t.final_ty(*r)))
+            .map(|r| self.ty_text_in(&self.t.final_ty(*r), seen))
             .collect();
         match rets.len() {
             0 => None,
@@ -1074,7 +1147,7 @@ impl<'a> Game<'a> {
                 let stripped: Vec<String> = f
                     .rets
                     .iter()
-                    .map(|r| self.ty_text(&self.t.final_ty(*r).strip()))
+                    .map(|r| self.ty_text_in(&self.t.final_ty(*r).strip(), seen))
                     .collect();
                 if any_opt && f.some_paths_bare {
                     Some(format!("({})?", stripped.join(", ")))
@@ -1714,15 +1787,7 @@ impl<'g, 'a> Writer<'g, 'a> {
                 }
             }
         }
-        let made = self
-            .g
-            .t
-            .tables
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| self.g.t.table_root(*i) == self.g.t.table_root(t))
-            .flat_map(|(_, x)| x.made_at.iter().copied())
-            .min()?;
+        let made = *self.g.made_first.get(&self.g.t.table_root(t))?;
         self.g.unit_of_expr(made)
     }
 
@@ -1815,18 +1880,10 @@ impl<'g, 'a> Writer<'g, 'a> {
     }
 
     fn constructor_has(&self, expr_id: u32, field: &str) -> bool {
-        for u in self.g.units {
-            let mut found = None;
-            find_expr(&u.chunk.body, expr_id, &mut found);
-            if let Some(ExprKind::Table(fields)) = found.map(|e| e.kind) {
-                return fields.iter().any(|f| match f {
-                    Field::Named(n, _) => snake(n) == field,
-                    Field::Keyed(k, _) => matches!(&k.kind, ExprKind::Str(s) if snake(&String::from_utf8_lossy(s)) == field),
-                    _ => false,
-                });
-            }
-        }
-        false
+        self.g
+            .constructors
+            .get(&expr_id)
+            .is_some_and(|names| names.iter().any(|n| n == field))
     }
 
     fn class_methods(&mut self, ct: usize, _name: &str) {
@@ -5825,6 +5882,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                 self.note(e.line, format!("`{g}(...)` read as a value"), true);
                 R::new("\"\"", L_POSTFIX)
             }
+            "setmetatable" if args.len() == 2 && !matches!(args[0].kind, ExprKind::Table(_)) => {
+                self.note(
+                    e.line,
+                    "`setmetatable` of a table made before it: an object Rivet writes as a struct made whole",
+                    true,
+                );
+                R::new("nil", L_POSTFIX)
+            }
             "setmetatable" if args.len() == 2 => {
                 let t = self.ty(&args[0]);
                 return Some(R::new(self.table_into(&args[0], &t), L_POSTFIX));
@@ -6318,14 +6383,6 @@ fn walk_all(b: &Block, f: &mut dyn FnMut(&Expr)) {
         for_each_expr(s, &mut |e| ex(e, f));
         for_each_child_block(s, &mut |b| walk_all(b, f));
     }
-}
-
-fn find_expr(b: &Block, id: u32, out: &mut Option<Expr>) {
-    walk_all(b, &mut |e| {
-        if e.id == id {
-            *out = Some(e.clone());
-        }
-    });
 }
 
 fn find_func(b: &Block, id: u32, out: &mut Option<(Func, bool)>) {

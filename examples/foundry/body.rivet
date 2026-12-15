@@ -187,7 +187,7 @@ fn hand_part(player: Player, hand: Hand, parent: Instance) -> HandPart {
 on Players.entered |player, stay| {
     player.CameraMode = .LockFirstPerson
 
-    let pair = Folder(Name: player.Name, Parent: hands_folder)
+    let pair = Folder(Name: player.Name, Parent: hands_folder) until stay
     let left = hand_part(player, .Left, pair)
     let right = hand_part(player, .Right, pair)
 
@@ -198,9 +198,5 @@ on Players.entered |player, stay| {
         right.Transparency = if shown { 0 } else { 1 }
         left.CFrame = hand_of(player, .Left)
         right.CFrame = hand_of(player, .Right)
-    }
-
-    on stay.ended {
-        pair.Destroy()
     }
 }

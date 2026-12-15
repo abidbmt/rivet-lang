@@ -19,6 +19,9 @@ pub struct Diagnostic {
     /// for a form Rivet changed, which writes the form that replaced it, or
     /// a warning's that is sure, which writes what the code means.
     rewrite: bool,
+    /// The code a message whose words come from the program carries
+    /// (`crate::opening`), which no pattern of `crate::codes` can fit.
+    given: Option<&'static str>,
 }
 
 /// One fix a diagnostic offers, as edits to the file. Those that need the
@@ -38,6 +41,10 @@ pub enum Fix {
     /// Take out the statement whose first line holds `span`, when the
     /// statement is that one line.
     RemoveLine { title: String, span: Span },
+    /// Take out the lines from `span`'s first to its last, with the
+    /// comment lines just above them and a blank line beside them: a
+    /// function inside a struct or enum.
+    RemoveLines { title: String, span: Span },
     /// Keep the value of the `let` or `var` whose name is at `span`, as a
     /// line of its own, without the name.
     Unname(Span),
@@ -56,9 +63,10 @@ impl Fix {
     /// What the editor's menu says.
     pub fn title(&self) -> String {
         match self {
-            Fix::Replace { title, .. } | Fix::RemoveLine { title, .. } | Fix::Is { title, .. } => {
-                title.clone()
-            }
+            Fix::Replace { title, .. }
+            | Fix::RemoveLine { title, .. }
+            | Fix::RemoveLines { title, .. }
+            | Fix::Is { title, .. } => title.clone(),
             Fix::Arms(pats) => match pats.as_slice() {
                 [one] => format!("Add `{one} => ...`"),
                 _ => format!("Add the {} missing arms", pats.len()),
@@ -78,6 +86,7 @@ impl Diagnostic {
             lint: None,
             fixes: Vec::new(),
             rewrite: false,
+            given: None,
         }
     }
 
@@ -99,7 +108,13 @@ impl Diagnostic {
         if self.is_warning() {
             return None;
         }
-        crate::codes::of(&self.message)
+        self.given.or_else(|| crate::codes::of(&self.message))
+    }
+
+    /// The code of an error whose message the program wrote.
+    pub fn coded(mut self, code: &'static str) -> Diagnostic {
+        self.given = Some(code);
+        self
     }
 
     pub fn help(mut self, help: impl Into<String>) -> Diagnostic {

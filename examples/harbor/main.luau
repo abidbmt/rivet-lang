@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1722 323 1734 0 1820 402 1824 486 1828 0 1831 522 1849 3 1850 4 1852 6 1853 7 1856 10 1858 12 1859 13 1861 15 1862 16 1866 20 1869 21 1872 24 1873 21 1875 30 1876 41 1877 42 1878 41 1879 43 1880 41 1881 44 1882 41 1883 45 1884 41 1885 46 1886 41 1887 47 1888 41 1889 48 1890 41 1891 30 1894 54 1897 55 1898 54 1899 56 1900 54 1901 57 1902 54 1903 58 1904 54 1905 59 1906 54 1907 60 1908 54 1909 61 1910 54 1912 64 1913 54 1915 30 1916 69 1917 70 1918 69 1919 71 1920 69 1921 72 1922 69 1923 73 1924 69 1925 74 1926 69 1927 75 1928 69 1929 76 1930 69 1931 30 1934 82 1935 83 1936 82 1937 84 1938 82 1939 85 1940 82 1941 86 1942 82 1943 87 1944 82 1945 88 1946 82 1947 89 1948 82 1949 30 1952 94 1953 30 1955 103 1956 104 1958 109 1959 110 1963 119 1964 120 1965 121 1968 120 1970 125 1971 126 1974 125 1976 130 1977 131 1978 130 1980 140 1981 141 1982 142 1985 145 1986 142 1988 149 1989 150 1992 151 1993 150 1995 155 1996 156 1997 155 1999 160 2000 161 2001 160 2003 164 2004 165 2005 164 2007 169 2008 170 2010 172 2011 173 2014 176 2015 173 2017 179 2018 180 2019 179 2021 192 2022 193 2023 194 2025 196 2026 197 2028 199 2029 200 2030 201 2034 205 2035 201 2037 208 2038 209 2040 211 2041 212 2044 215 2045 212 2047 218 2048 219 2050 221 2051 222 2052 223 2056 227 2057 223 2059 323 2069 324 2081 331 2094 337 2095 339 2101 341 2102 342 2103 343 2106 346 2108 348 2109 349 2110 350 2113 353 2116 354 2118 355 2121 338 2132 359 2133 360 2134 361 2135 362 2136 363 2137 364 2138 365 2139 366 2140 367 2141 368 2143 370 2144 371 2145 372 2146 371 2147 373 2148 371 2149 374 2150 371 2151 375 2152 371 2153 376 2154 371 2155 377 2156 371 2157 378 2158 371 2159 370 2161 383 2162 384 2163 383 2165 397 2166 398 2167 399 2169 406 2170 407 2171 406 2173 411 2174 412 2175 413 2180 416 2186 417 2191 421 2192 422 2193 423 2195 424 2215 425 2216 426 2219 428 2220 429 2223 432 2224 433 2240 434 2246 435 2249 436 2254 441 2255 443 2261 444 2274 446 2275 447 2276 448 2279 451 2280 452 2281 453 2284 456 2289 457 2290 458 2293 459 2295 460 2296 461 2300 442 2311 465 2313 467 2314 468 2317 471 2318 472 2321 496 2322 497 2328 498 2334 499 2335 500 2338 503 2339 504 2341 506 2342 507 2343 508 2346 511 2351 512 2352 513 2354 514 2358 515 2361 516 2363 518 2364 519 2368 522 2369 523 2372 526 2373 527 2374 528 2375 529 2376 530 2377 531 2378 532 2379 533 2380 534 2381 535 2382 536 2383 537 2384 538 2386 541 2387 542 2391 546 2392 547 2395 551 2396 552 2397 553 2403 554 2409 556 2412 557 2413 558 2416 561 2429 563 2430 564 2431 565 2434 568 2435 569 2436 570 2439 573 2440 574 2441 575 2444 578 2450 579 2451 580 2452 582 2453 583 2454 584 2455 585 2456 586 2457 587 2458 588 2459 589 2460 590 2461 591 2462 592 2463 595 2464 596 2465 597 2467 599 2468 600 2469 601 2470 602 2471 603 2472 604 2473 605 2474 606 2478 640 2479 641 2480 643 2484 644 2486 645 2487 646 2488 647 2489 648 2490 649 2491 650 2492 651 2493 644 2496 654 2498 655 2499 656 2500 657 2501 658 2502 659 2503 660 2504 654 2507 663 2509 664 2510 665 2511 666 2512 667 2513 668 2514 669 2515 663 2518 672 2520 673 2521 674 2522 675 2523 676 2524 677 2525 678 2526 672 2530 643 2532 682 2533 683 2534 684 2537 687 2538 688 2541 691 2542 692 2544 693 2545 694 2546 695 2547 696 2548 697 2549 698 2550 692 2552 701 2553 702 2554 703 2555 704 2556 705 2557 706 2558 707 2559 708 2560 709 2562 711 2563 712 2572 701 2575 717 2576 718 2578 719 2579 720 2580 721 2581 722 2582 723 2583 724 2584 725 2585 718 2587 728 2589 729 2590 730 2591 731 2592 732 2593 733 2594 734 2595 735 2596 728 2598 738 2600 739 2601 740 2602 741 2603 742 2604 743 2605 744 2606 738 2608 747 2610 748 2611 749 2612 750 2613 751 2614 752 2615 753 2616 747 2618 756 2619 757 2620 758 2621 759 2622 760 2623 761 2625 763 2626 764 2631 765 2633 766 2634 767 2635 768 2636 769 2637 770 2638 771 2639 765 2642 774 2644 775 2649 764 2652 756 2655 781 2656 782 2658 783 2663 784 2664 785 2665 786 2667 787 2676 788 2677 789 2678 790 2679 782 2680 781 2682 795 2683 796 2684 797 2685 798 2686 799 2687 800 2688 801 2689 802 2691 804 2692 805 2698 806 2701 807 2706 808 2707 809 2708 810 2709 811 2710 812 2711 806 2714 815 2716 816 2717 817 2718 818 2719 819 2720 820 2721 821 2722 815 2726 805 2729 796 2732 986 2733 0", {"rivet/random.rivet", 0, "rules.rivet", 25, "rivet/note.rivet", 304, "angler.rivet", 318, "look.rivet", 356, "market.rivet", 391, "fishing.rivet", 473, "harbor.rivet", 635, "screen.rivet", 825, "main.rivet", 983}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1922 319 1934 0 2020 420 2024 504 2028 0 2031 540 2049 3 2050 4 2052 6 2053 7 2056 10 2058 12 2059 13 2061 15 2062 16 2066 20 2069 21 2072 24 2073 21 2075 30 2076 41 2077 42 2078 41 2079 43 2080 41 2081 44 2082 41 2083 45 2084 41 2085 46 2086 41 2087 47 2088 41 2089 48 2090 41 2091 30 2094 54 2097 55 2098 54 2099 56 2100 54 2101 57 2102 54 2103 58 2104 54 2105 59 2106 54 2107 60 2108 54 2109 61 2110 54 2112 64 2113 54 2115 30 2116 69 2117 70 2118 69 2119 71 2120 69 2121 72 2122 69 2123 73 2124 69 2125 74 2126 69 2127 75 2128 69 2129 76 2130 69 2131 30 2134 82 2135 83 2136 82 2137 84 2138 82 2139 85 2140 82 2141 86 2142 82 2143 87 2144 82 2145 88 2146 82 2147 89 2148 82 2149 30 2151 99 2152 100 2154 105 2155 106 2159 115 2160 116 2161 117 2164 116 2166 121 2167 122 2170 121 2172 126 2173 127 2174 126 2176 136 2177 137 2178 138 2181 141 2182 138 2184 145 2185 146 2188 147 2189 146 2191 151 2192 152 2193 151 2195 156 2196 157 2197 156 2199 160 2200 161 2201 160 2203 165 2204 166 2206 168 2207 169 2210 172 2211 169 2213 175 2214 176 2215 175 2217 188 2218 189 2219 190 2221 192 2222 193 2224 195 2225 196 2226 197 2230 201 2231 197 2233 204 2234 205 2236 207 2237 208 2240 211 2241 208 2243 214 2244 215 2246 217 2247 218 2248 219 2252 223 2253 219 2255 319 2265 320 2277 327 2290 333 2291 335 2297 337 2298 338 2299 339 2302 342 2304 344 2305 345 2306 346 2309 349 2312 350 2314 351 2317 334 2328 355 2329 356 2330 357 2331 358 2332 359 2333 360 2334 361 2335 362 2336 363 2337 364 2339 366 2340 367 2341 368 2342 367 2343 369 2344 367 2345 370 2346 367 2347 371 2348 367 2349 372 2350 367 2351 373 2352 367 2353 374 2354 367 2355 366 2357 379 2358 380 2359 379 2361 394 2362 395 2363 396 2366 399 2367 400 2368 401 2370 403 2371 404 2372 405 2373 406 2378 415 2379 416 2380 417 2382 424 2383 425 2384 424 2386 429 2387 430 2388 431 2393 434 2399 435 2404 439 2405 440 2406 441 2408 442 2428 443 2429 444 2432 446 2433 447 2436 450 2437 451 2453 452 2459 453 2462 454 2467 459 2468 461 2474 462 2487 464 2488 465 2489 466 2492 469 2493 470 2494 471 2497 474 2502 475 2503 476 2506 477 2508 478 2509 479 2513 460 2524 483 2526 485 2527 486 2532 489 2533 490 2538 514 2539 515 2545 516 2551 517 2552 518 2555 521 2556 522 2558 524 2559 525 2560 526 2563 529 2568 530 2569 531 2571 532 2575 533 2578 534 2580 536 2581 537 2585 540 2586 541 2589 544 2590 545 2591 546 2592 547 2593 548 2594 549 2595 550 2596 551 2597 552 2598 553 2599 554 2600 555 2601 556 2603 559 2604 560 2608 564 2609 565 2612 569 2613 570 2614 571 2620 572 2626 574 2629 575 2630 576 2633 579 2646 581 2647 582 2648 583 2651 586 2652 587 2653 588 2656 591 2657 592 2658 593 2661 596 2667 597 2668 598 2669 600 2670 601 2671 602 2672 603 2673 604 2674 605 2675 606 2676 607 2677 608 2678 609 2679 610 2680 613 2681 614 2682 615 2684 617 2685 618 2686 619 2687 620 2688 621 2689 622 2690 623 2691 624 2695 658 2696 659 2697 661 2701 662 2703 663 2704 664 2705 665 2706 666 2707 667 2708 668 2709 669 2710 662 2713 672 2715 673 2716 674 2717 675 2718 676 2719 677 2720 678 2721 672 2724 681 2726 682 2727 683 2728 684 2729 685 2730 686 2731 687 2732 681 2735 690 2737 691 2738 692 2739 693 2740 694 2741 695 2742 696 2743 690 2747 661 2749 700 2750 701 2751 702 2754 705 2755 706 2758 709 2759 710 2761 711 2762 712 2763 713 2764 714 2765 715 2766 716 2767 710 2769 719 2770 720 2771 721 2772 722 2773 723 2774 724 2775 725 2776 726 2777 727 2779 729 2780 730 2789 719 2792 735 2793 736 2795 737 2796 738 2797 739 2798 740 2799 741 2800 742 2801 743 2802 736 2804 746 2806 747 2807 748 2808 749 2809 750 2810 751 2811 752 2812 753 2813 746 2815 756 2817 757 2818 758 2819 759 2820 760 2821 761 2822 762 2823 756 2825 765 2827 766 2828 767 2829 768 2830 769 2831 770 2832 771 2833 765 2835 774 2836 775 2837 776 2838 777 2839 778 2840 779 2842 781 2843 782 2848 783 2850 784 2851 785 2852 786 2853 787 2854 788 2855 789 2856 783 2859 792 2862 793 2867 782 2870 774 2873 799 2874 800 2876 801 2881 802 2882 803 2883 804 2885 805 2894 806 2895 807 2896 808 2897 800 2898 799 2900 813 2901 814 2902 815 2903 816 2904 817 2905 818 2906 819 2907 820 2909 822 2910 823 2916 824 2919 825 2924 826 2925 827 2926 828 2927 829 2928 830 2929 824 2932 833 2934 834 2935 835 2936 836 2937 837 2938 838 2939 839 2940 833 2944 823 2947 814 2950 1004 2951 0", {"rivet/random.rivet", 0, "rules.rivet", 25, "rivet/note.rivet", 300, "angler.rivet", 314, "look.rivet", 352, "rivet/prelude.rivet", 387, "market.rivet", 409, "fishing.rivet", 491, "harbor.rivet", 653, "screen.rivet", 843, "main.rivet", 1001}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -49,13 +49,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -67,13 +68,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -252,24 +265,11 @@ do
 	end
 end
 
-local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-	return function()
-		local start, n = os.clock(), 1
-
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -318,6 +318,206 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	local items = life.items
+
+	if items == true then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
+	else
+		items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
+local function rivet_life_end(life: any)
+	local items = life.items
+
+	if items == true then
+		return
+	end
+
+	life.items = true
+	local up = life.up
+
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
+	end
+
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
+	end
+
+	local ending = {}
+
+	for item, n in items do
+		table.insert(ending, { n, item })
+	end
+
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
+	end
+
+	table.sort(ending, rivet_last_first)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			rivet_loose(life, f)
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
+
+	if getmetatable(within) == rivet_lives then
+		life.up = within
+		rivet_tie(life, within)
+	else
+		life.up = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
 end
 
 local rivet_in_players = game:GetService("Players")
@@ -1734,7 +1934,7 @@ Angler.remote = rivet_mirror_remote("Angler")
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 
@@ -1948,10 +2148,6 @@ local function Fish_per_kg(self: number)
 	end
 end
 
-local function Fish_all()
-	return {0, 1, 2, 3, 4, 5, 6}
-end
-
 local STALL: vector = Vector3.new(-34, 0, 14)
 local CHEST: vector = Vector3.new(7, 3, -16)
 
@@ -2162,6 +2358,23 @@ local function short(n: number)
 	return if n >= 1000000 then `{n // 100000 / 10}M` else if n >= 10000 then `{n // 100 / 10}K` else `{n}`
 end
 
+local function every(seconds: number, turn, life)
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
+	end
+
+	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+		local start: number = os.clock()
+		local n: number = 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			rivet_run(turn)
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end)), life))
+end
+
 local wants: {any} = {}
 local wanted: number = 2
 local chest: number = 0
@@ -2171,7 +2384,7 @@ local chest: number = 0
 end
 
 @native local function move_market()
-	for _, fish: number in Fish_all() do
+	for fish: number = 0, 6 do
 		wants[fish] = drift(want(fish), math.random())
 		rivet_show_sets(nil, nil, rivet_shows[14], rivet_shows[2])
 		rivet_dirty(Angler)
@@ -2181,7 +2394,7 @@ end
 		return if f == wanted then 0 else 1
 	end
 
-	wanted = pick(Fish_all(), _9, math.random()) or 2
+	wanted = pick({0, 1, 2, 3, 4, 5, 6}, _9, math.random()) or 2
 	rivet_show(rivet_shows[3])
 	wants[wanted] = 180
 	rivet_show_sets(nil, nil, rivet_shows[14], rivet_shows[2])
@@ -2310,13 +2523,17 @@ end, true, nil, 2))
 rivet_said[2] = {"sell", false}
 move_market()
 
-task.spawn(rivet_every(30, rivet_thread("`every` at market.rivet:76", function()
+local _16 = rivet_thread("`every` at market.rivet:76", function()
 	move_market()
-end, true)))
+end, true)
 
-task.spawn(rivet_every(90, rivet_thread("`every` at market.rivet:80", function()
+every(30, _16, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
+
+local _17 = rivet_thread("`every` at market.rivet:80", function()
 	share_chest()
-end, true)))
+end, true)
+
+every(90, _17, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
 local function end_line(player)
 	local fisher: {any} = Fisher.of[player]
@@ -2343,11 +2560,11 @@ local function reel(player, angler: {any}, line: {any})
 		return
 	end
 
-	local function _16(f: number)
+	local function _18(f: number)
 		return Fish_chance(f, angler.rod)
 	end
 
-	local fish: number = pick(Fish_all(), _16, math.random()) or 0
+	local fish: number = pick({0, 1, 2, 3, 4, 5, 6}, _18, math.random()) or 0
 	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
 	table.insert(angler.bucket, caught)
 	rivet_dirty(Angler, angler)
@@ -2482,48 +2699,48 @@ end, true, nil, 3))
 
 	do
 		do
-			local _17 = Instance.new("Part")
-			_17.Name = "Sea"
-			_17.Size = Vector3.new(240, 1, 160)
-			_17.CFrame = CFrame.new(0, 0, -92)
-			_17.Color = SEA
-			_17.Material = Enum.Material.Glass
-			_17.Transparency = 0.2
-			_17.Anchored = true
-			_17.Parent = harbor
-		end
-
-		do
-			local _18 = Instance.new("Part")
-			_18.Name = "Beach"
-			_18.Size = Vector3.new(240, 0.8, 90)
-			_18.CFrame = CFrame.new(0, 0.4, 33)
-			_18.Color = SAND
-			_18.Material = Enum.Material.Sand
-			_18.Anchored = true
-			_18.Parent = harbor
-		end
-
-		do
 			local _19 = Instance.new("Part")
-			_19.Name = "Pier"
-			_19.Size = Vector3.new(10, 1, 74)
-			_19.CFrame = CFrame.new(0, 2.5, -45)
-			_19.Color = WOOD
-			_19.Material = Enum.Material.WoodPlanks
+			_19.Name = "Sea"
+			_19.Size = Vector3.new(240, 1, 160)
+			_19.CFrame = CFrame.new(0, 0, -92)
+			_19.Color = SEA
+			_19.Material = Enum.Material.Glass
+			_19.Transparency = 0.2
 			_19.Anchored = true
 			_19.Parent = harbor
 		end
 
 		do
 			local _20 = Instance.new("Part")
-			_20.Name = "Steps"
-			_20.Size = Vector3.new(10, 1, 8)
-			_20.CFrame = CFrame.new(0, 1.5, -5)
-			_20.Color = WOOD
-			_20.Material = Enum.Material.WoodPlanks
+			_20.Name = "Beach"
+			_20.Size = Vector3.new(240, 0.8, 90)
+			_20.CFrame = CFrame.new(0, 0.4, 33)
+			_20.Color = SAND
+			_20.Material = Enum.Material.Sand
 			_20.Anchored = true
 			_20.Parent = harbor
+		end
+
+		do
+			local _21 = Instance.new("Part")
+			_21.Name = "Pier"
+			_21.Size = Vector3.new(10, 1, 74)
+			_21.CFrame = CFrame.new(0, 2.5, -45)
+			_21.Color = WOOD
+			_21.Material = Enum.Material.WoodPlanks
+			_21.Anchored = true
+			_21.Parent = harbor
+		end
+
+		do
+			local _22 = Instance.new("Part")
+			_22.Name = "Steps"
+			_22.Size = Vector3.new(10, 1, 8)
+			_22.CFrame = CFrame.new(0, 1.5, -5)
+			_22.Color = WOOD
+			_22.Material = Enum.Material.WoodPlanks
+			_22.Anchored = true
+			_22.Parent = harbor
 		end
 	end
 
@@ -2540,13 +2757,13 @@ end
 
 @native function post(at: vector, harbor)
 	do
-		local _21 = Instance.new("Part")
-		_21.Name = "Post"
-		_21.Size = Vector3.new(1, 7, 1)
-		_21.CFrame = CFrame.new(at + Vector3.new(0, 2, 0))
-		_21.Color = WOOD
-		_21.Anchored = true
-		_21.Parent = harbor
+		local _23 = Instance.new("Part")
+		_23.Name = "Post"
+		_23.Size = Vector3.new(1, 7, 1)
+		_23.CFrame = CFrame.new(at + Vector3.new(0, 2, 0))
+		_23.Color = WOOD
+		_23.Anchored = true
+		_23.Parent = harbor
 	end
 
 	local part = Instance.new("Part")
@@ -2561,11 +2778,11 @@ end
 
 	do
 		do
-			local _22 = Instance.new("PointLight")
-			_22.Color = GOLD
-			_22.Range = 12
-			_22.Brightness = 1
-			_22.Parent = part
+			local _24 = Instance.new("PointLight")
+			_24.Color = GOLD
+			_24.Range = 12
+			_24.Brightness = 1
+			_24.Parent = part
 		end
 	end
 
@@ -2574,45 +2791,45 @@ end
 
 function stall(harbor)
 	do
-		local _23 = Instance.new("Part")
-		_23.Name = "Counter"
-		_23.Size = Vector3.new(14, 3.5, 4)
-		_23.CFrame = CFrame.new(STALL + Vector3.new(0, 2.5, 0))
-		_23.Color = WOOD
-		_23.Material = Enum.Material.WoodPlanks
-		_23.Anchored = true
-		_23.Parent = harbor
-	end
-
-	do
-		local _24 = Instance.new("Part")
-		_24.Name = "Awning"
-		_24.Size = Vector3.new(16, 0.6, 8)
-		_24.CFrame = CFrame.new(STALL + Vector3.new(0, 9, 1))
-		_24.Color = AWNING
-		_24.Material = Enum.Material.Fabric
-		_24.Anchored = true
-		_24.Parent = harbor
-	end
-
-	do
 		local _25 = Instance.new("Part")
-		_25.Name = "Pole"
-		_25.Size = Vector3.new(0.6, 8, 0.6)
-		_25.CFrame = CFrame.new(STALL + Vector3.new(-7, 5, 4))
+		_25.Name = "Counter"
+		_25.Size = Vector3.new(14, 3.5, 4)
+		_25.CFrame = CFrame.new(STALL + Vector3.new(0, 2.5, 0))
 		_25.Color = WOOD
+		_25.Material = Enum.Material.WoodPlanks
 		_25.Anchored = true
 		_25.Parent = harbor
 	end
 
 	do
 		local _26 = Instance.new("Part")
-		_26.Name = "Pole"
-		_26.Size = Vector3.new(0.6, 8, 0.6)
-		_26.CFrame = CFrame.new(STALL + Vector3.new(7, 5, 4))
-		_26.Color = WOOD
+		_26.Name = "Awning"
+		_26.Size = Vector3.new(16, 0.6, 8)
+		_26.CFrame = CFrame.new(STALL + Vector3.new(0, 9, 1))
+		_26.Color = AWNING
+		_26.Material = Enum.Material.Fabric
 		_26.Anchored = true
 		_26.Parent = harbor
+	end
+
+	do
+		local _27 = Instance.new("Part")
+		_27.Name = "Pole"
+		_27.Size = Vector3.new(0.6, 8, 0.6)
+		_27.CFrame = CFrame.new(STALL + Vector3.new(-7, 5, 4))
+		_27.Color = WOOD
+		_27.Anchored = true
+		_27.Parent = harbor
+	end
+
+	do
+		local _28 = Instance.new("Part")
+		_28.Name = "Pole"
+		_28.Size = Vector3.new(0.6, 8, 0.6)
+		_28.CFrame = CFrame.new(STALL + Vector3.new(7, 5, 4))
+		_28.Color = WOOD
+		_28.Anchored = true
+		_28.Parent = harbor
 	end
 
 	local part_ = Instance.new("Part")
@@ -2629,18 +2846,19 @@ function stall(harbor)
 
 		do
 			do
-				local _27 = Instance.new("TextLabel")
-				_27.Text = "Market: coins a kilogram"
-				_27.Size = UDim2.new(1, 0, 0, 40)
-				_27.BackgroundTransparency = 1
-				_27.TextColor3 = GOLD
-				_27.TextScaled = true
-				_27.Font = Enum.Font.BuilderSansBold
-				_27.Parent = surfacegui
+				local _29 = Instance.new("TextLabel")
+				_29.Text = "Market: coins a kilogram"
+				_29.Size = UDim2.new(1, 0, 0, 40)
+				_29.BackgroundTransparency = 1
+				_29.TextColor3 = GOLD
+				_29.TextScaled = true
+				_29.Font = Enum.Font.BuilderSansBold
+				_29.Parent = surfacegui
 			end
 
 			do
-				for i: number, fish: number in Fish_all() do
+				for i: number = 1, 7 do
+					local fish: number = i - 1
 					price_row(fish, i).Parent = surfacegui
 				end
 			end
@@ -2653,30 +2871,30 @@ function stall(harbor)
 end
 
 function price_row(fish: number, i: number)
-	local _28 = Instance.new("TextLabel")
+	local _30 = Instance.new("TextLabel")
 
-	local function _29()
-		_28.Text = `{rivet_show_Fish(fish)}   {Fish_per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
+	local function _31()
+		_30.Text = `{rivet_show_Fish(fish)}   {Fish_per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
 	end
 
-	rivet_follow(_28, _29, rivet_shows[2], rivet_shows[3], rivet_shows[14])
-	_28.Position = UDim2.new(0, 16, 0, 4 + i * 38)
-	_28.Size = UDim2.new(1, -32, 0, 34)
-	_28.BackgroundTransparency = 1
+	rivet_follow(_30, _31, rivet_shows[2], rivet_shows[3], rivet_shows[14])
+	_30.Position = UDim2.new(0, 16, 0, 4 + i * 38)
+	_30.Size = UDim2.new(1, -32, 0, 34)
+	_30.BackgroundTransparency = 1
 
-	local function _30()
+	local function _32()
 		if fish == wanted then
-			_28.TextColor3 = GOLD
+			_30.TextColor3 = GOLD
 		else
-			_28.TextColor3 = fish_color(fish)
+			_30.TextColor3 = fish_color(fish)
 		end
 	end
 
-	rivet_follow(_28, _30, rivet_shows[3])
-	_28.TextScaled = true
-	_28.TextXAlignment = Enum.TextXAlignment.Left
-	_28.Font = Enum.Font.BuilderSans
-	return _28
+	rivet_follow(_30, _32, rivet_shows[3])
+	_30.TextScaled = true
+	_30.TextXAlignment = Enum.TextXAlignment.Left
+	_30.Font = Enum.Font.BuilderSans
+	return _30
 end
 
 function chest_box(harbor)
@@ -2696,30 +2914,30 @@ function chest_box(harbor)
 
 		do
 			do
-				local _31 = Instance.new("TextLabel")
+				local _33 = Instance.new("TextLabel")
 
-				local function _32()
-					_31.Text = `Harbor chest: {chest} coins`
+				local function _34()
+					_33.Text = `Harbor chest: {chest} coins`
 				end
 
-				rivet_follow(_31, _32, rivet_shows[4])
-				_31.Size = UDim2.new(1, 0, 0.6, 0)
-				_31.BackgroundTransparency = 1
-				_31.TextColor3 = GOLD
-				_31.TextScaled = true
-				_31.Font = Enum.Font.BuilderSansBold
-				_31.Parent = billboardgui
+				rivet_follow(_33, _34, rivet_shows[4])
+				_33.Size = UDim2.new(1, 0, 0.6, 0)
+				_33.BackgroundTransparency = 1
+				_33.TextColor3 = GOLD
+				_33.TextScaled = true
+				_33.Font = Enum.Font.BuilderSansBold
+				_33.Parent = billboardgui
 			end
 
 			do
-				local _33 = Instance.new("TextLabel")
-				_33.Text = `shared every {90} s among anglers`
-				_33.Position = UDim2.new(0, 0, 0.6, 0)
-				_33.Size = UDim2.new(1, 0, 0.4, 0)
-				_33.BackgroundTransparency = 1
-				_33.TextColor3 = LIGHT
-				_33.TextScaled = true
-				_33.Parent = billboardgui
+				local _35 = Instance.new("TextLabel")
+				_35.Text = `shared every {90} s among anglers`
+				_35.Position = UDim2.new(0, 0, 0.6, 0)
+				_35.Size = UDim2.new(1, 0, 0.4, 0)
+				_35.BackgroundTransparency = 1
+				_35.TextColor3 = LIGHT
+				_35.TextScaled = true
+				_35.Parent = billboardgui
 			end
 		end
 
@@ -2757,7 +2975,6 @@ return {
 			chance = Fish_chance,
 			weight_range = Fish_weight_range,
 			per_kg = Fish_per_kg,
-			all = Fish_all,
 		},
 	},
 	["look"] = {

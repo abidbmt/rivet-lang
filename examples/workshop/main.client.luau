@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1281 83 1291 1 1292 2 1294 4 1295 5 1297 6 1298 7 1300 9 1301 10 1302 11 1308 4 1310 17 1311 24 1312 25 1313 24 1314 26 1315 24 1316 27 1317 24 1318 28 1319 24 1320 17 1323 34 1324 35 1325 34 1326 36 1327 34 1328 37 1329 34 1330 38 1331 34 1332 17 1335 43 1336 44 1337 43 1338 45 1339 43 1340 46 1341 43 1342 47 1343 43 1344 17 1347 52 1348 17 1350 62 1351 63 1353 65 1354 66 1357 69 1358 66 1360 73 1361 74 1363 76 1364 77 1367 80 1368 77 1370 94 1371 95 1372 97 1375 98 1378 101 1379 98 1381 104 1382 105 1383 104 1385 119 1386 120 1387 121 1388 122 1389 123 1390 124 1391 126 1392 127 1403 278 1404 279 1405 278 1407 282 1408 283 1409 282 1411 286 1412 287 1413 286 1415 290 1416 291 1417 290 1419 295 1420 296 1425 297 1431 299 1434 300 1439 301 1440 302 1441 303 1442 304 1443 305 1444 306 1445 307 1446 299 1449 310 1451 311 1452 312 1453 313 1454 314 1455 315 1456 316 1457 317 1458 310 1461 320 1463 321 1468 322 1469 323 1471 324 1476 325 1477 326 1478 327 1480 328 1481 329 1488 320 1490 332 1491 333 1496 296 1497 333 1499 343 1501 344 1502 345 1508 347 1511 349 1512 350 1513 351 1514 352 1515 353 1517 354 1518 355 1524 357 1527 358 1532 359 1533 360 1534 361 1535 362 1536 363 1537 364 1538 357 1541 367 1544 368 1549 369 1550 370 1551 371 1552 372 1553 373 1554 367 1557 376 1558 377 1559 378 1560 379 1562 380 1563 381 1569 383 1571 384 1576 385 1578 386 1579 387 1586 383 1589 376 1592 349 1593 392 1595 393 1600 394 1601 395 1602 396 1603 397 1604 398 1605 399 1607 400 1608 401 1615 392 1617 404 1618 405 1621 408 1626 409 1632 410 1637 411 1638 412 1639 413 1640 414 1641 415 1642 416 1643 408 1646 420 1647 421 1648 422 1649 423 1650 425 1651 426 1652 427 1654 428 1659 429 1660 430 1661 431 1663 432 1664 433 1671 425 1673 436 1674 437 1678 440 1679 441 1680 442 1681 443 1683 444 1688 445 1689 446 1690 447 1692 448 1693 449 1700 440 1702 452 1703 453 1707 456 1709 457 1714 458 1715 459 1716 460 1718 462 1725 464 1727 465 1731 468 1733 469 1738 470 1739 471 1741 472 1746 473 1747 474 1748 475 1750 476 1751 477 1758 468 1760 480 1761 481 1764 456 1765 485 1767 486 1772 487 1773 488 1774 489 1775 490 1777 491 1778 492 1784 493 1791 495 1793 496 1796 497 1803 498 1804 499 1805 500 1806 501 1807 502 1808 496 1820 506 1822 507 1824 508 1825 509 1826 510 1827 511 1828 512 1829 507 1837 485 1838 420 1839 347 1841 519 1842 520 1849 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1294 101 1304 1 1305 2 1307 4 1308 5 1310 6 1311 7 1313 9 1314 10 1315 11 1321 4 1323 39 1324 46 1325 47 1326 46 1327 48 1328 46 1329 49 1330 46 1331 50 1332 46 1333 39 1336 56 1337 57 1338 56 1339 58 1340 56 1341 59 1342 56 1343 60 1344 56 1345 39 1348 65 1349 66 1350 65 1351 67 1352 65 1353 68 1354 65 1355 69 1356 65 1357 39 1359 80 1360 81 1362 83 1363 84 1366 87 1367 84 1369 91 1370 92 1372 94 1373 95 1376 98 1377 95 1379 112 1380 113 1381 115 1384 116 1387 119 1388 116 1390 122 1391 123 1392 122 1394 137 1395 138 1396 139 1397 140 1398 141 1399 142 1400 144 1401 145 1412 296 1413 297 1414 296 1416 300 1417 301 1418 300 1420 304 1421 305 1422 304 1424 308 1425 309 1426 308 1428 313 1429 314 1434 315 1440 317 1443 318 1448 319 1449 320 1450 321 1451 322 1452 323 1453 324 1454 325 1455 317 1458 328 1460 329 1461 330 1462 331 1463 332 1464 333 1465 334 1466 335 1467 328 1470 338 1472 339 1477 340 1478 341 1480 342 1485 343 1486 344 1487 345 1489 346 1490 347 1497 338 1499 350 1500 351 1505 314 1506 351 1508 361 1510 362 1511 363 1517 365 1520 367 1521 368 1522 369 1523 370 1524 371 1526 372 1527 373 1533 375 1536 376 1541 377 1542 378 1543 379 1544 380 1545 381 1546 382 1547 375 1550 385 1553 386 1558 387 1559 388 1560 389 1561 390 1562 391 1563 385 1566 394 1567 395 1568 396 1569 397 1571 398 1572 399 1578 401 1580 402 1585 403 1587 404 1588 405 1595 401 1598 394 1601 367 1602 410 1604 411 1609 412 1610 413 1611 414 1612 415 1613 416 1614 417 1616 418 1617 419 1624 410 1626 422 1627 423 1630 426 1635 427 1641 428 1646 429 1647 430 1648 431 1649 432 1650 433 1651 434 1652 426 1655 438 1656 439 1657 440 1658 441 1659 443 1660 444 1661 445 1663 446 1668 447 1669 448 1670 449 1672 450 1673 451 1680 443 1682 454 1683 455 1687 458 1688 459 1689 460 1690 461 1692 462 1697 463 1698 464 1699 465 1701 466 1702 467 1709 458 1711 470 1712 471 1716 474 1718 475 1723 476 1724 477 1725 478 1727 480 1734 482 1736 483 1740 486 1742 487 1747 488 1748 489 1750 490 1755 491 1756 492 1757 493 1759 494 1760 495 1767 486 1769 498 1770 499 1773 474 1774 503 1776 504 1781 505 1782 506 1783 507 1784 508 1786 509 1787 510 1793 511 1800 513 1802 514 1805 515 1812 516 1813 517 1814 518 1815 519 1816 520 1817 514 1829 524 1831 525 1833 526 1834 527 1835 528 1836 529 1837 530 1838 525 1846 503 1847 438 1848 365 1850 537 1851 538 1858 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -1343,10 +1356,6 @@ local function Helper_first_price(self: number)
 	end
 end
 
-local function Helper_all()
-	return {0, 1, 2, 3}
-end
-
 @native local function price(helper: number, owned: number)
 	local p: number = Helper_first_price(helper)
 
@@ -1371,7 +1380,7 @@ end
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
 
-	for _, helper: number in Helper_all() do
+	for helper: number = 0, 3 do
 		sum = sum + (workshop_helpers[helper] or 0) * Helper_gives(helper)
 	end
 
@@ -1487,7 +1496,7 @@ local function shop_row(helper: number)
 
 	buy.Parent = frame
 
-	buy.Activated:Connect(rivet_thread("`on` at main.rivet:318", function()
+	buy.Activated:Connect(rivet_thread("`on` at main.rivet:314", function()
 		local _8 = buffer.create(1)
 		buffer.writeu8(_8, 0, helper)
 		remote_hire:FireServer(_8)
@@ -1499,7 +1508,7 @@ end
 do
 	local function _9()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:331")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:327")
 
 		if gui == nil then
 			return
@@ -1614,7 +1623,7 @@ do
 
 		anvil.Parent = screengui
 
-		anvil.Activated:Connect(rivet_thread("`on` at main.rivet:390", function()
+		anvil.Activated:Connect(rivet_thread("`on` at main.rivet:386", function()
 			remote_strike:FireServer()
 		end, true))
 
@@ -1670,7 +1679,7 @@ do
 
 		shop_tab.Parent = frame____
 
-		shop_tab.Activated:Connect(rivet_thread("`on` at main.rivet:422", function()
+		shop_tab.Activated:Connect(rivet_thread("`on` at main.rivet:418", function()
 			tab = 0
 			rivet_show(rivet_shows[2])
 		end, true))
@@ -1699,7 +1708,7 @@ do
 
 		board_tab.Parent = frame____
 
-		board_tab.Activated:Connect(rivet_thread("`on` at main.rivet:438", function()
+		board_tab.Activated:Connect(rivet_thread("`on` at main.rivet:434", function()
 			tab = 1
 			rivet_show(rivet_shows[2])
 		end, true))
@@ -1723,7 +1732,7 @@ do
 		end
 
 		do
-			for _, helper: number in Helper_all() do
+			for helper: number = 0, 3 do
 				shop_row(helper).Parent = frame_____
 			end
 		end
@@ -1757,7 +1766,7 @@ do
 
 		sharpen_button.Parent = frame_____
 
-		sharpen_button.Activated:Connect(rivet_thread("`on` at main.rivet:466", function()
+		sharpen_button.Activated:Connect(rivet_thread("`on` at main.rivet:462", function()
 			remote_sharpen:FireServer()
 		end, true))
 
@@ -1838,7 +1847,7 @@ do
 		frame____.Parent = screengui
 		screengui.Parent = gui
 
-		input_Anvil_actions.strike.Pressed:Connect(rivet_thread("`on` at main.rivet:505", function()
+		input_Anvil_actions.strike.Pressed:Connect(rivet_thread("`on` at main.rivet:501", function()
 			remote_strike:FireServer()
 		end, true))
 	end

@@ -205,7 +205,7 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case in a list is `Weapon.all()`, a function inside the enum without `self`. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case, in order, is `Weapon.cases`, never a list written out, which skips a case added later. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
 
 ```rivet
 enum Weapon {
@@ -220,6 +220,18 @@ enum Weapon {
             Lance => 40
         }
     }
+}
+
+for weapon in Weapon.cases {
+    print("{weapon} hits for {weapon.damage(true)} up close")
+}
+```
+
+```rivet,avoid
+enum Weapon {
+    Blaster
+    Scatter
+    Lance
 
     fn all() -> [Weapon] {
         [.Blaster, .Scatter, .Lance]
@@ -614,7 +626,7 @@ enum Find {
     }
 }
 
-let found = pick([Find.BottleCap, .OldCoin, .Crown], |find| find.weight(), math.random()) ?? .BottleCap
+let found = pick(Find.cases, |find| find.weight(), math.random()) ?? .BottleCap
 let deck = [1, 2, 3, 4, 5]
 let dice = Random.new()
 dice.Shuffle(deck)
@@ -625,7 +637,7 @@ print("{found} {deck.len()}")
 fn pick(roll: int) -> Find {
     var left = roll
 
-    for find in [Find.BottleCap, .OldCoin, .Crown] {
+    for find in Find.cases {
         left -= find.weight()
 
         if left <= 0 {
@@ -792,6 +804,42 @@ spawn {
 
 A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
+A function that runs lines its caller gives takes them last, as a `block`, and the call writes them after it, as `every` does; one that starts something that outlasts its call says `until life` after its values, and the caller says what it lasts until. Not a function value and a `Lifetime` passed in: a function value can't wait, and nothing checks that the caller ends what the function started.
+
+```rivet
+fn patrol(stops: [string], at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(5)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+patrol(["gate", "tower"]) until arena |stop| {
+    print("at the {stop}")
+}
+```
+
+```rivet,avoid
+fn patrol(stops: [string], at: fn(string), life: Lifetime) {
+    spawn until life {
+        loop {
+            for stop in stops {
+                at(stop)
+                await task.wait(5)
+            }
+        }
+    }
+}
+
+patrol(["gate", "tower"], |stop| print("at the {stop}"), Lifetime(within: arena))
+```
+
 A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`; and the shared clock is `Moment.now()`, not `workspace.GetServerTimeNow()`, a bare number a moment's checks miss.
 
 ```rivet
@@ -946,7 +994,7 @@ fn go(guard: Guard, to: string) {
 
 ## Cleaning up
 
-What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
+What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed, and destroys an Instance made with it, `PointLight(Parent: part) until lit`, rather than an `on lit.ended` block that destroys it by hand. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
 
 ```rivet
 fn run_match(seconds: int) {
@@ -968,14 +1016,10 @@ fn run_match(seconds: int) {
 }
 
 fn glow_while(part: BasePart, lit: Lifetime) {
-    let light = PointLight(Parent: part)
+    let light = PointLight(Parent: part) until lit
 
     on RunService.Heartbeat until lit {
         light.Brightness = 1 + math.sin(os.clock() * 4)
-    }
-
-    on lit.ended {
-        light.Destroy()
     }
 }
 ```
@@ -1181,7 +1225,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
 
 ```rivet
 player struct Runner {
@@ -1267,6 +1311,38 @@ on Players.PlayerAdded |player| {
 fn to_start(spot: CFrame) {
     for player in Players.GetPlayers() {
         player.Character?.PivotTo(spot)
+    }
+}
+```
+
+What a character does while alive, a regen, a carried load, a timer from a press, ends with its life: `until life`, from `on Players.spawned |player, character, life|` or `player.life`, not `until` the body from `CharacterAdded`, which goes on in a dead body until the next spawn.
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+}
+
+fn slow(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 8
+
+    after(2) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
+```rivet,avoid
+on Players.PlayerAdded |player| {
+    on player.CharacterAdded until player |body| {
+        let character = body as? Character ?? return
+
+        on RunService.Heartbeat until body |dt| {
+            character.Humanoid.Health += dt
+        }
     }
 }
 ```
@@ -1553,6 +1629,23 @@ ding.Play()
 
 A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
 
+An image is named the same way, an `Image` field, and shown by name.
+
+```rivet
+asset struct Look {
+    @id(86471768414552)
+    coin: Image
+}
+
+client fn coin_icon(hud: ScreenGui) -> ImageLabel {
+    ImageLabel(Image: Look.coin, Parent: hud)
+}
+```
+
+```rivet,avoid
+let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+```
+
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
 A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
@@ -1611,7 +1704,7 @@ client {
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)
 
-            for weapon in Weapon.all() {
+            for weapon in Weapon.cases {
                 weapon_button(weapon)
             }
         }

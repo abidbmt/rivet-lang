@@ -163,10 +163,6 @@ pub enum Slot {
     RightHip
     Back
 
-    fn all() -> [Slot] {
-        [.LeftHip, .RightHip, .Back]
-    }
-
     -- Where it is from the character's root, and which way the item there points.
     fn spot(self) -> CFrame {
         match self {

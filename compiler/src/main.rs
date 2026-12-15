@@ -76,11 +76,13 @@ usage:
                                     moves each to what fits, --latest to the latest, raising
                                     its requirement in rivet.toml
   rivet convert <luau game> <folder> [--keep <path>]...
-                                    write a Luau game, laid out as Rojo lays it, again in
-                                    Rivet, in a new folder; a file that can't be written in
-                                    Rivet stays Luau under <folder>/place/, used from the
-                                    Rivet by its path, as --keep keeps one by its path in
-                                    the place (ServerScriptService/Modules/Shop)
+                                    write a Luau game, laid out as Rojo lays it or a place
+                                    file (.rbxl), again in Rivet, in a new folder; a file
+                                    that can't be written in Rivet stays Luau under
+                                    <folder>/place/, used from the Rivet by its path, as
+                                    --keep keeps one by its path in the place
+                                    (ServerScriptService/Modules/Shop); a place file's
+                                    world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]
                                     run the program's tests off Roblox, each on its own,
@@ -433,6 +435,13 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     for (name, text, _) in &out.kept {
         write(name, text)?;
     }
+    for (name, bytes) in &out.world {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
     print!("{}", rivet::convert::report(&out));
     Ok(())
 }
@@ -687,7 +696,7 @@ fn read(path: &Path) -> Result<SourceFile, String> {
     let name = path
         .file_name()
         .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
-    Ok(SourceFile::new(name, text))
+    Ok(SourceFile::alone(name, text))
 }
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on
@@ -957,8 +966,23 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         };
         // Tests that reach Roblox run on the stand-in server off Roblox,
         // and with --roblox on a real server too, where the two must agree.
+        // There Roblox is asked about each asset id too.
         let mut server = None;
         let mut turned_on = None;
+        let assets = if roblox && !run.next {
+            rivet::tests::asset_ids(&plan.program)
+        } else {
+            Vec::new()
+        };
+        let asks: Vec<u64> = assets.iter().map(|a| a.id).collect();
+        let place = || {
+            let dir = if path.is_dir() {
+                path
+            } else {
+                path.parent().unwrap_or(path)
+            };
+            rivet::tests::test_place(dir).or_else(|_| rivet::tests::test_place(Path::new(".")))
+        };
         let on = match &plan.roblox {
             Some((module, names)) => {
                 let stand_in = rivet::standin::run(module, names, &luau_binary())?;
@@ -968,8 +992,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     } else {
                         path.parent().unwrap_or(path)
                     };
-                    let place = rivet::tests::test_place(dir)
-                        .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
+                    let place = place()?;
                     // A test that needs physics needs it there too, since a
                     // Luau execution task runs none: it stays skipped.
                     let (physics, stand_in): (Vec<_>, Vec<_>) =
@@ -988,8 +1011,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         real
                     } else {
                         let (real, met) =
-                            rivet::tests::run_picked(module, names, &picks, place, None)?;
+                            rivet::tests::run_picked(module, names, &picks, place, None, &asks)?;
                         server = met;
+                        // With every test needing physics, no task asked.
+                        if picks.is_empty() && !asks.is_empty() {
+                            server = rivet::tests::ask_assets(&asks, place)?;
+                        }
                         rivet::standin::compare(real, &stand_in)
                     };
                     real.extend(physics);
@@ -998,9 +1025,18 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     Some(stand_in)
                 }
             }
-            None => None,
+            None => {
+                if !asks.is_empty() {
+                    server = rivet::tests::ask_assets(&asks, place()?)?;
+                }
+                None
+            }
         };
         let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+        if !assets.is_empty() {
+            let said = server.as_ref().map_or(&[][..], |s| &s.assets[..]);
+            outcomes.push(rivet::tests::asset_outcome(&assets, said));
+        }
         outcomes.extend(stories);
         print!(
             "{}",
@@ -1056,7 +1092,7 @@ fn test_next(
             trial.place.1
         );
         let (mut outcomes, server) =
-            rivet::tests::run_picked(module, names, picks, trial.place, Some(version))?;
+            rivet::tests::run_picked(module, names, picks, trial.place, Some(version), &[])?;
         let failed: Vec<usize> = (0..outcomes.len())
             .filter(|&k| !outcomes[k].passed)
             .collect();
@@ -1069,7 +1105,7 @@ fn test_next(
         for switch in &left {
             let version = trial.save_with(std::slice::from_ref(switch))?;
             let (alone, _) =
-                rivet::tests::run_picked(module, names, &again, trial.place, Some(version))?;
+                rivet::tests::run_picked(module, names, &again, trial.place, Some(version), &[])?;
             for (n, o) in alone.iter().enumerate() {
                 if !o.passed {
                     needs[n].push(switch.to_string());

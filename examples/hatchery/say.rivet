@@ -54,7 +54,7 @@ fn one(bird: Bird) -> string {
 }
 
 fn hatched(got: [Bird: int]) -> [string] {
-    Bird.all().filter(|b| (got[b] ?? 0) > 0).map(|b| counted(b, got[b] ?? 0))
+    Bird.cases.filter(|b| (got[b] ?? 0) > 0).map(|b| counted(b, got[b] ?? 0))
 }
 
 test("a hatch's line lists the birds that came out") {

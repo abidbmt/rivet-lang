@@ -1,0 +1,3 @@
+use world.{build_world}
+
+build_world()

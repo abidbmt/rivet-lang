@@ -278,7 +278,7 @@ pub fn grab(player: Player, hand: Hand) {
     }
 
     -- A slot on the body.
-    for slot in Slot.all() {
+    for slot in Slot.cases {
         let item = stowed(player, slot) ?? continue
         let spot = slot_at(player, slot) ?? continue
 
@@ -301,7 +301,7 @@ pub fn grab(player: Player, hand: Hand) {
 
     -- Without a headset a hand can't reach its hip: a grip with nothing near draws what is there.
     if not fighter.headset {
-        for slot in Slot.all() {
+        for slot in Slot.cases {
             let item = stowed(player, slot) ?? continue
             take(player, hand, item, CFrame())
             return
@@ -343,7 +343,7 @@ pub fn let_go(player: Player, hand: Hand) {
     let speed = hand_speed(player, hand)
     let thrown = speed.Magnitude >= THROW_SPEED
 
-    for slot in Slot.all() {
+    for slot in Slot.cases {
         if not item.kind.fits(slot) or stowed(player, slot) != nil {
             continue
         }
@@ -383,7 +383,7 @@ pub fn use_up(player: Player, hand: Hand) {
 
 -- Everything in a player's hands falls: they went down, or left.
 pub fn drop_all(player: Player) {
-    for hand in [Hand.Left, Hand.Right] {
+    for hand in Hand.cases {
         let grasp = grasp_of(player, hand) ?? continue
         grasp.slide = nil
 

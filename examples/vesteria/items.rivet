@@ -1,0 +1,815 @@
+pub enum Rarity {
+    Common
+    Rare
+    Legendary
+}
+
+-- Where a piece is worn, as the original's equipment positions are.
+pub enum Slot {
+    Weapon
+    Head
+    Upper
+    Lower
+    Offhand
+    Ammo
+}
+
+pub enum Gear {
+    Sword
+    Dagger
+    Greatsword
+    Bow
+    Axe
+    Pickaxe
+    FishingRod
+    Hat
+    Armor
+    Arrow
+}
+
+-- What a hero's numbers are made of: the four they raise with points, and what gear and food add.
+pub enum Stat {
+    Str
+    Int
+    Dex
+    Vit
+    Damage
+    Defense
+    MaxHealth
+    MaxMana
+    CriticalStrikeChance
+    Jump
+    Stamina
+    Woodcutting
+    Mining
+    Luck
+}
+
+-- What using an item does.
+pub enum Effect {
+    Heal(health: number, mana: number)
+    FullHeal
+    Feast(health: number, stat: Stat, by: number, seconds: number)
+    Poison(health: number)
+    Rune(town: string)
+    Gold
+    Scroll(slot: Slot, chance: number)
+    Rename
+    Lore
+    Megaphone
+
+    -- What a hero can use from the bag now; scrolls, name tags, ink and megaphones come later.
+    fn usable(self) -> bool {
+        match self {
+            Heal(_, _) | FullHeal | Feast(_, _, _, _) | Poison(_) | Rune(_) => true
+            Gold | Scroll(_, _) | Rename | Lore | Megaphone => false
+        }
+    }
+}
+
+pub struct ItemInfo {
+    name: string
+    about: string
+    rarity: Rarity = .Common
+    icon: string
+    slot: Slot? = nil
+    gear: Gear? = nil
+    min_level: int = 1
+    damage: number = 0
+    attack_speed: number? = nil
+    bonus: [Stat: number] = [:]
+    upgrade: [Stat: number] = [:]
+    effect: Effect? = nil
+    stack: int = 1
+    buy: int = 0
+    sell: int = 0
+}
+
+asset struct Icons {
+    @id(2528903584)
+    armor_scroll: Image
+
+    @id(2528903584)
+    headgear_scroll: Image
+
+    @id(2528903584)
+    weapon_scroll: Image
+
+    @id(4574376530)
+    red_apple: Image
+
+    @id(2744225103)
+    arrow: Image
+
+    @id(4635646183)
+    chicken_egg: Image
+
+    @id(4635643200)
+    chicken_feather: Image
+
+    @id(5048073993)
+    chicken_leg: Image
+
+    @id(2535600080)
+    mushcoin: Image
+
+    @id(5344159593)
+    copper_axe: Image
+
+    @id(5429389124)
+    copper_ore: Image
+
+    @id(5344159326)
+    copper_pickaxe: Image
+
+    @id(2528903917)
+    copper_sword: Image
+
+    @id(2528901664)
+    fish: Image
+
+    @id(4906325480)
+    frying_pan: Image
+
+    @id(2528902180)
+    red_potion: Image
+
+    @id(4899219006)
+    hog_headdress: Image
+
+    @id(3164395419)
+    hog_meat: Image
+
+    @id(4899155150)
+    hog_tusk_dagger: Image
+
+    @id(4849612961)
+    iron_ore: Image
+
+    @id(2856319694)
+    ink_and_quill: Image
+
+    @id(2858147882)
+    name_tag: Image
+
+    @id(4054263398)
+    leather_tunic: Image
+
+    @id(2528903811)
+    blue_potion: Image
+
+    @id(3109212291)
+    megaphone: Image
+
+    @id(2528901939)
+    elder_beard: Image
+
+    @id(2539157198)
+    mushroom_hat: Image
+
+    @id(2528902146)
+    red_mushroom: Image
+
+    @id(3164341819)
+    mushroom_soup: Image
+
+    @id(2538834712)
+    mushroom_spore: Image
+
+    @id(5344158782)
+    oak_axe: Image
+
+    @id(5344159105)
+    oak_pickaxe: Image
+
+    @id(2528901964)
+    oak_polearm: Image
+
+    @id(5319820628)
+    oak_wood: Image
+
+    @id(2661683979)
+    pear: Image
+
+    @id(2747737875)
+    rune_mushtown: Image
+
+    @id(3185379989)
+    rune_nilgarf: Image
+
+    @id(2528902431)
+    rusty_dagger: Image
+
+    @id(2528902858)
+    oak_shoulder_pads: Image
+
+    @id(4778835694)
+    pots_and_pans: Image
+
+    @id(2528902878)
+    stick: Image
+
+    @id(5344159446)
+    stone_axe: Image
+
+    @id(5344159226)
+    stone_pickaxe: Image
+
+    @id(5431762747)
+    stone: Image
+
+    @id(2744225022)
+    oak_bow: Image
+
+    @id(2528902806)
+    oak_club: Image
+
+    @id(2528902839)
+    oak_dagger: Image
+
+    @id(2544830441)
+    old_fishing_rod: Image
+
+    @id(2528902907)
+    oak_sword: Image
+
+    @id(3377146671)
+    worn_boots: Image
+
+    @id(2539240983)
+    yellow_pufferfish: Image
+}
+
+pub enum Item {
+    ArmorScroll
+    HeadgearScroll
+    WeaponScroll
+    RedApple
+    Arrow
+    ChickenEgg
+    ChickenFeather
+    ChickenLeg
+    Mushcoin
+    CopperAxe
+    CopperOre
+    CopperPickaxe
+    CopperSword
+    Fish
+    FryingPan
+    RedPotion
+    HogHeaddress
+    HogMeat
+    HogTuskDagger
+    IronOre
+    InkAndQuill
+    NameTag
+    LeatherTunic
+    BluePotion
+    Megaphone
+    ElderBeard
+    MushroomHat
+    RedMushroom
+    MushroomSoup
+    MushroomSpore
+    OakAxe
+    OakPickaxe
+    OakPolearm
+    OakWood
+    Pear
+    RuneMushtown
+    RuneNilgarf
+    RustyDagger
+    OakShoulderPads
+    PotsAndPans
+    Stick
+    StoneAxe
+    StonePickaxe
+    Stone
+    OakBow
+    OakClub
+    OakDagger
+    OldFishingRod
+    OakSword
+    WornBoots
+    YellowPufferfish
+
+    fn info(self) -> ItemInfo {
+        match self {
+            ArmorScroll => ItemInfo(
+                name: "Basic Armor DEF Scroll (100%)",
+                about: "A magical scroll that has the ability to increase an armor's defense.",
+                rarity: .Rare,
+                icon: Icons.armor_scroll,
+                effect: .Scroll(slot: .Upper, chance: 1),
+                buy: 12000,
+                sell: 400,
+            )
+            HeadgearScroll => ItemInfo(
+                name: "Basic Headgear Scroll (100%)",
+                about: "A magical scroll that has the ability to increase a headgear's stats.",
+                rarity: .Rare,
+                icon: Icons.headgear_scroll,
+                effect: .Scroll(slot: .Head, chance: 1),
+                buy: 10000,
+                sell: 700,
+            )
+            WeaponScroll => ItemInfo(
+                name: "Basic Weapon ATK Scroll (100%)",
+                about: "A magical scroll that has the ability to increase a weapon's attack power.",
+                rarity: .Rare,
+                icon: Icons.weapon_scroll,
+                effect: .Scroll(slot: .Weapon, chance: 1),
+                buy: 15000,
+                sell: 1000,
+            )
+            RedApple => ItemInfo(
+                name: "Red RedApple",
+                about: "A crisp red_apple fresh from the tree.",
+                icon: Icons.red_apple,
+                effect: .Heal(health: 30, mana: 0),
+                stack: 44,
+                buy: 200,
+                sell: 50,
+            )
+            Arrow => ItemInfo(
+                name: "Arrow",
+                about: "For shooting things.",
+                icon: Icons.arrow,
+                slot: .Ammo,
+                gear: .Arrow,
+                stack: 999,
+                buy: 10,
+                sell: 3,
+            )
+            ChickenEgg => ItemInfo(
+                name: "Chicken Egg",
+                about: "Makes for a great breakfast.",
+                icon: Icons.chicken_egg,
+                stack: 99,
+                buy: 150,
+                sell: 15,
+            )
+            ChickenFeather => ItemInfo(
+                name: "Chicken Feather",
+                about: "Plucked fresh from the source.",
+                icon: Icons.chicken_feather,
+                stack: 99,
+                buy: 150,
+                sell: 15,
+            )
+            ChickenLeg => ItemInfo(
+                name: "Chicken Leg",
+                about: "A rare treat.",
+                icon: Icons.chicken_leg,
+                effect: .Heal(health: 30, mana: 0),
+                stack: 16,
+                buy: 1000,
+                sell: 250,
+            )
+            Mushcoin => ItemInfo(
+                name: "Mushcoin",
+                about: "The main currency of Vesteria",
+                icon: Icons.mushcoin,
+                effect: .Gold,
+                stack: 99,
+            )
+            CopperAxe => ItemInfo(
+                name: "Copper Axe",
+                about: "A smelted bronze axe with a smoothed frame.",
+                icon: Icons.copper_axe,
+                slot: .Weapon,
+                gear: .Axe,
+                min_level: 5,
+                damage: 6,
+                bonus: [.Woodcutting: 7],
+                buy: 2000,
+                sell: 700,
+            )
+            CopperOre => ItemInfo(
+                name: "Copper Ore",
+                about: "An ore of shiny copper that is used in many recipes.",
+                icon: Icons.copper_ore,
+                stack: 99,
+                buy: 2500,
+                sell: 250,
+            )
+            CopperPickaxe => ItemInfo(
+                name: "Copper Pickaxe",
+                about: "A smelted bronze pickaxe with a smoothed frame.",
+                icon: Icons.copper_pickaxe,
+                slot: .Weapon,
+                gear: .Pickaxe,
+                min_level: 5,
+                damage: 6,
+                bonus: [.Mining: 7],
+                buy: 2000,
+                sell: 700,
+            )
+            CopperSword => ItemInfo(
+                name: "Copper Sword",
+                about: "A large sword forged from copper. It's not the strongest, but at least it's not falling apart.",
+                icon: Icons.copper_sword,
+                slot: .Weapon,
+                gear: .Sword,
+                min_level: 7,
+                damage: 9,
+                attack_speed: 3,
+                buy: 2000,
+                sell: 1000,
+            )
+            Fish => ItemInfo(
+                name: "Fresh Fish",
+                about: "A tasty freshly-caught fish that restores 100 HP & MP.",
+                icon: Icons.fish,
+                effect: .Heal(health: 100, mana: 100),
+                stack: 99,
+                buy: 300,
+                sell: 80,
+            )
+            FryingPan => ItemInfo(
+                name: "Frying Pan",
+                about: "You have to break a few eggs to make an omelette.",
+                icon: Icons.frying_pan,
+                slot: .Weapon,
+                gear: .Sword,
+                min_level: 6,
+                damage: 7,
+                attack_speed: 3,
+                buy: 1300,
+                sell: 400,
+            )
+            RedPotion => ItemInfo(
+                name: "Red Potion",
+                about: "A vibrant potion",
+                icon: Icons.red_potion,
+                effect: .Heal(health: 25, mana: 0),
+                stack: 32,
+                buy: 50,
+                sell: 20,
+            )
+            HogHeaddress => ItemInfo(
+                name: "Hog Headdress",
+                about: "Some hunters like to wear the remains of their enemies for good luck.",
+                rarity: .Rare,
+                icon: Icons.hog_headdress,
+                slot: .Head,
+                gear: .Hat,
+                min_level: 15,
+                bonus: [.MaxHealth: 10, .Luck: 1],
+            )
+            HogMeat => ItemInfo(
+                name: "Hog Meat",
+                about: "Mmm, fresh hog. Restores 70 HP and boosts Attack for 3 minutes.",
+                icon: Icons.hog_meat,
+                effect: .Feast(health: 70, stat: .Damage, by: 5, seconds: 180),
+                stack: 32,
+                buy: 2000,
+                sell: 200,
+            )
+            HogTuskDagger => ItemInfo(
+                name: "Hog Tusk Dagger",
+                about: "Not in a hog's face, but still used for stabbing.",
+                rarity: .Rare,
+                icon: Icons.hog_tusk_dagger,
+                slot: .Weapon,
+                gear: .Dagger,
+                min_level: 6,
+                damage: 4,
+                attack_speed: 5,
+                bonus: [.CriticalStrikeChance: 0.07],
+                buy: 800,
+                sell: 160,
+            )
+            IronOre => ItemInfo(
+                name: "Iron Ore",
+                about: "Rock rich in iron. Somehow the exposed metal hasn't rusted.",
+                icon: Icons.iron_ore,
+                stack: 99,
+                buy: 150,
+                sell: 30,
+            )
+            InkAndQuill => ItemInfo(
+                name: "Ink & Quill",
+                about: "Add a line of custom lore description to your equipment.",
+                rarity: .Legendary,
+                icon: Icons.ink_and_quill,
+                effect: .Lore,
+                buy: 1000000,
+                sell: 1000,
+            )
+            NameTag => ItemInfo(
+                name: "Name Tag",
+                about: "Give a piece of equipment a special name.",
+                rarity: .Legendary,
+                icon: Icons.name_tag,
+                effect: .Rename,
+                buy: 2000000,
+                sell: 1000,
+            )
+            LeatherTunic => ItemInfo(
+                name: "Leather Tunic",
+                about: "A small tunic made of rough leather. Any protection is better than nothing.",
+                icon: Icons.leather_tunic,
+                slot: .Upper,
+                gear: .Armor,
+                min_level: 1,
+                bonus: [.Defense: 1],
+                buy: 50,
+                sell: 40,
+            )
+            BluePotion => ItemInfo(
+                name: "Blue Potion",
+                about: "A magical potion",
+                icon: Icons.blue_potion,
+                effect: .Heal(health: 0, mana: 50),
+                stack: 32,
+                buy: 70,
+                sell: 30,
+            )
+            Megaphone => ItemInfo(
+                name: "Megaphone",
+                about: "Send a message to all online Vesteria players.",
+                rarity: .Legendary,
+                icon: Icons.megaphone,
+                effect: .Megaphone,
+                stack: 99,
+                buy: 2500,
+                sell: 400,
+            )
+            ElderBeard => ItemInfo(
+                name: "Elder Beard",
+                about: "A beard stolen from an Elder Shroom",
+                icon: Icons.elder_beard,
+                stack: 99,
+                buy: 100,
+                sell: 20,
+            )
+            MushroomHat => ItemInfo(
+                name: "Mushroom Hat",
+                about: "A unique mushroom-shaped hat found in the Mushroom Forest.",
+                icon: Icons.mushroom_hat,
+                slot: .Head,
+                gear: .Hat,
+                min_level: 5,
+                bonus: [.Jump: 10],
+                upgrade: [.Jump: 1],
+                buy: 5000,
+                sell: 1000,
+            )
+            RedMushroom => ItemInfo(
+                name: "Red Mushroom",
+                about: "A little red mushroom dropped by a felled Shroom",
+                icon: Icons.red_mushroom,
+                stack: 99,
+                sell: 15,
+            )
+            MushroomSoup => ItemInfo(
+                name: "Mushroom Soup",
+                about: "A hearty bowl of delicious mushroom soup. Fully recovers all HP and MP.",
+                icon: Icons.mushroom_soup,
+                effect: .FullHeal,
+                stack: 8,
+                buy: 50000,
+                sell: 5000,
+            )
+            MushroomSpore => ItemInfo(
+                name: "Mushroom Spore",
+                about: "A clump of spores dropped by a defeated Baby Shroom",
+                icon: Icons.mushroom_spore,
+                stack: 99,
+                buy: 100,
+                sell: 10,
+            )
+            OakAxe => ItemInfo(
+                name: "Oak Axe",
+                about: "A shoddy wooden axe that still gets the job done.",
+                icon: Icons.oak_axe,
+                slot: .Weapon,
+                gear: .Axe,
+                min_level: 1,
+                damage: 2,
+                bonus: [.Woodcutting: 3],
+                buy: 200,
+                sell: 150,
+            )
+            OakPickaxe => ItemInfo(
+                name: "Oak Pickaxe",
+                about: "A shoddy wooden pickaxe that still gets the job done.",
+                icon: Icons.oak_pickaxe,
+                slot: .Weapon,
+                gear: .Pickaxe,
+                min_level: 1,
+                damage: 2,
+                bonus: [.Mining: 3],
+                buy: 200,
+                sell: 150,
+            )
+            OakPolearm => ItemInfo(
+                name: "Oak Polearm",
+                about: "A sturdy polearm made from great oak. Great at felling large groups of monsters.",
+                icon: Icons.oak_polearm,
+                slot: .Weapon,
+                gear: .Greatsword,
+                min_level: 6,
+                damage: 11,
+                attack_speed: 2,
+                buy: 1500,
+                sell: 450,
+            )
+            OakWood => ItemInfo(
+                name: "Oak Wood",
+                about: "The oak is well-known for its sturdy wood that is used in many recipes.",
+                icon: Icons.oak_wood,
+                stack: 99,
+                buy: 1000,
+                sell: 100,
+            )
+            Pear => ItemInfo(
+                name: "Pear",
+                about: "A ripe pear bustling with flavor.",
+                icon: Icons.pear,
+                effect: .Feast(health: 50, stat: .Stamina, by: 1, seconds: 60),
+                stack: 44,
+                buy: 500,
+                sell: 100,
+            )
+            RuneMushtown => ItemInfo(
+                name: "Mushtown Rune",
+                about: "A magical gemstone that can be used to return to Mushtown.",
+                icon: Icons.rune_mushtown,
+                effect: .Rune(town: "Mushtown"),
+                stack: 99,
+                buy: 4000,
+                sell: 300,
+            )
+            RuneNilgarf => ItemInfo(
+                name: "Nilgarf Rune",
+                about: "A magical gemstone that can be used to return to Nilgarf.",
+                icon: Icons.rune_nilgarf,
+                effect: .Rune(town: "Nilgarf"),
+                stack: 99,
+                buy: 4000,
+                sell: 300,
+            )
+            RustyDagger => ItemInfo(
+                name: "Rusty Dagger",
+                about: "Give your enemies little tetanus kisses.",
+                icon: Icons.rusty_dagger,
+                slot: .Weapon,
+                gear: .Dagger,
+                min_level: 6,
+                damage: 4,
+                attack_speed: 5,
+                bonus: [.CriticalStrikeChance: 0.08],
+                buy: 1500,
+                sell: 600,
+            )
+            OakShoulderPads => ItemInfo(
+                name: "Oak Shoulder Pads",
+                about: "Wooden protection that's quite effective against soft targets.",
+                icon: Icons.oak_shoulder_pads,
+                slot: .Upper,
+                gear: .Armor,
+                min_level: 3,
+                bonus: [.Defense: 2],
+                buy: 400,
+                sell: 200,
+            )
+            PotsAndPans => ItemInfo(
+                name: "Pots and Pans",
+                about: "It might not be metal plate, but you're getting there.",
+                icon: Icons.pots_and_pans,
+                slot: .Upper,
+                gear: .Armor,
+                min_level: 5,
+                bonus: [.Defense: 3],
+                buy: 2000,
+                sell: 400,
+            )
+            Stick => ItemInfo(
+                name: "Stick",
+                about: "A particularly crisp stick.",
+                icon: Icons.stick,
+                slot: .Weapon,
+                gear: .Sword,
+                min_level: 1,
+                damage: 1,
+                attack_speed: 3,
+                buy: 100,
+                sell: 20,
+            )
+            StoneAxe => ItemInfo(
+                name: "Stone Axe",
+                about: "A sharp stone axe built on a sturdier oak frame.",
+                icon: Icons.stone_axe,
+                slot: .Weapon,
+                gear: .Axe,
+                min_level: 3,
+                damage: 4,
+                bonus: [.Woodcutting: 5],
+                buy: 500,
+                sell: 300,
+            )
+            StonePickaxe => ItemInfo(
+                name: "Stone Pickaxe",
+                about: "A sharp stone pickaxe built on a sturdier oak frame.",
+                icon: Icons.stone_pickaxe,
+                slot: .Weapon,
+                gear: .Pickaxe,
+                min_level: 3,
+                damage: 4,
+                bonus: [.Mining: 5],
+                buy: 500,
+                sell: 300,
+            )
+            Stone => ItemInfo(
+                name: "Stone",
+                about: "A chunk of rock that is used in many recipes.",
+                icon: Icons.stone,
+                stack: 99,
+                buy: 1000,
+                sell: 100,
+            )
+            OakBow => ItemInfo(
+                name: "Oak Bow",
+                about: "For those who prefer to fight from afar.",
+                icon: Icons.oak_bow,
+                slot: .Weapon,
+                gear: .Bow,
+                min_level: 4,
+                damage: 4,
+                attack_speed: 2,
+                buy: 900,
+                sell: 160,
+            )
+            OakClub => ItemInfo(
+                name: "Oak Club",
+                about: "A heavy wooden club",
+                icon: Icons.oak_club,
+                slot: .Weapon,
+                gear: .Sword,
+                min_level: 2,
+                damage: 3,
+                attack_speed: 3,
+                buy: 200,
+                sell: 150,
+            )
+            OakDagger => ItemInfo(
+                name: "Oak Dagger",
+                about: "A small wooden blade that can be swung very quickly.",
+                icon: Icons.oak_dagger,
+                slot: .Weapon,
+                gear: .Dagger,
+                min_level: 4,
+                damage: 3,
+                attack_speed: 5,
+                bonus: [.CriticalStrikeChance: 0.05],
+                buy: 700,
+                sell: 160,
+            )
+            OldFishingRod => ItemInfo(
+                name: "Old Fishing Rod",
+                about: "An ancient rod once used to catch fish.",
+                icon: Icons.old_fishing_rod,
+                slot: .Weapon,
+                gear: .FishingRod,
+                min_level: 3,
+                damage: 26,
+                buy: 400,
+                sell: 150,
+            )
+            OakSword => ItemInfo(
+                name: "Oak Sword",
+                about: "A wooden apprentice sword.",
+                icon: Icons.oak_sword,
+                slot: .Weapon,
+                gear: .Sword,
+                min_level: 4,
+                damage: 5,
+                attack_speed: 3,
+                buy: 800,
+                sell: 160,
+            )
+            WornBoots => ItemInfo(
+                name: "Worn Boots",
+                about: "A pair of hand-me-down leather boots to help you run longer.",
+                icon: Icons.worn_boots,
+                slot: .Lower,
+                gear: .Armor,
+                min_level: 2,
+                bonus: [.Stamina: 1],
+                buy: 8000,
+                sell: 1500,
+            )
+            YellowPufferfish => ItemInfo(
+                name: "Yellow Pufferfish",
+                about: "You probably don't want to eat this fish.",
+                icon: Icons.yellow_pufferfish,
+                effect: .Poison(health: 500),
+                stack: 99,
+                buy: 1000,
+                sell: 500,
+            )
+        }
+    }
+}

@@ -392,7 +392,9 @@ impl Lexer<'_> {
                 }
                 out.push(v as u8);
             }
-            _ => return err(self.line, format!("`\\{}` is not an escape", c as char)),
+            // Luau 0.750 keeps the character of an escape it doesn't
+            // know, as Lua 5.1 did: `"\%"` is `"%"`.
+            _ => out.push(c),
         }
         Ok(())
     }
@@ -1466,12 +1468,16 @@ impl Parser<'_> {
                 Tok::Sym(":") => {
                     self.i += 1;
                     let n = self.any_name()?;
+                    self.type_instantiation()?;
                     let args = self.call_args()?;
                     e = Expr {
                         kind: ExprKind::Method(Box::new(e), n, args),
                         line,
                         id: self.id(),
                     };
+                }
+                Tok::Sym("<") if matches!(self.tok_at(1), Tok::Sym("<")) => {
+                    self.type_instantiation()?;
                 }
                 Tok::Sym("(") | Tok::Sym("{") | Tok::Str(_) | Tok::Interp(..) => {
                     // A `(` on a new line still calls, as Luau reads it.
@@ -1485,6 +1491,23 @@ impl Parser<'_> {
                 _ => return Ok(e),
             }
         }
+    }
+
+    /// `<<T, U>>` before a call's values, the types a generic function is
+    /// called with (Luau 0.689 on): read past, since Rivet learns them.
+    fn type_instantiation(&mut self) -> Result<(), Error> {
+        if !(self.is("<") && matches!(self.tok_at(1), Tok::Sym("<"))) {
+            return Ok(());
+        }
+        self.i += 2;
+        loop {
+            self.ty_or_pack()?;
+            if !self.eat(",") {
+                break;
+            }
+        }
+        self.expect(">")?;
+        self.expect(">")
     }
 
     fn call_args(&mut self) -> Result<Vec<Expr>, Error> {
@@ -1806,6 +1829,20 @@ return M
         assert_eq!(c.comments.len(), 2);
         assert!(c.comments[0].trailing);
         assert_eq!(c.comments[1].text, vec![" a block", "comment"]);
+    }
+
+    #[test]
+    fn reads_the_types_a_call_is_given() {
+        // Luau 0.689 on, as Traitor writes it (`Shared/Util/KickOnVR.luau`).
+        let c = parse(
+            "Signal.Listen<<boolean>>(VRService, \"VREnabled\"):Connect(f)\nlocal p = o:Get<<{string}, number?>>(1)",
+        )
+        .unwrap();
+        assert_eq!(c.body.stmts.len(), 2);
+        let StmtKind::Local { values, .. } = &c.body.stmts[1].kind else {
+            panic!()
+        };
+        assert!(matches!(&values[0].kind, ExprKind::Method(_, n, a) if n == "Get" && a.len() == 1));
     }
 
     #[test]

@@ -61,6 +61,77 @@ pub fn studio() -> Option<PathBuf> {
     None
 }
 
+/// Studio's content folder, where `rbxasset://` paths start:
+/// `$RIVET_STUDIO_CONTENT`; else beside Studio's program on Windows,
+/// `content`, and in the app on macOS, `Contents/Resources/content`, as
+/// roblox_install 1.2.0 finds it (`src/lib.rs`, read 2026-12-15), which
+/// asphalt uses to show a file in Studio before it is uploaded.
+pub fn content() -> Option<PathBuf> {
+    if let Some(s) = std::env::var_os("RIVET_STUDIO_CONTENT").filter(|s| !s.is_empty()) {
+        return Some(PathBuf::from(s));
+    }
+    let program = studio()?;
+    let content = if cfg!(target_os = "macos") {
+        program
+            .parent()?
+            .parent()?
+            .join("Resources")
+            .join("content")
+    } else {
+        program.parent()?.join("content")
+    };
+    content.is_dir().then_some(content)
+}
+
+/// Copies each file a `rivet dev` build shows from Studio's content folder
+/// there (`Built::in_studio`), when its bytes changed. Gives a line for each
+/// copied, or one saying why none could be.
+pub fn copy_in(files: &[(PathBuf, String)]) -> String {
+    if files.is_empty() {
+        return String::new();
+    }
+    let Some(content) = content() else {
+        let names: Vec<String> = files
+            .iter()
+            .map(|(_, to)| format!("`{}`", to.splitn(3, '/').nth(2).unwrap_or(to)))
+            .collect();
+        let (show, them) = if names.len() == 1 {
+            ("shows", "it")
+        } else {
+            ("show", "them")
+        };
+        return format!(
+            "no Studio found, so {} {show} nothing until `rivet assets` uploads {them}\n",
+            names.join(", ")
+        );
+    };
+    let mut out = String::new();
+    for (from, to) in files {
+        let path = content.join(to);
+        let bytes = match std::fs::read(from) {
+            Ok(b) => b,
+            Err(e) => {
+                out.push_str(&format!("{}: {e}\n", from.display()));
+                continue;
+            }
+        };
+        if std::fs::read(&path).is_ok_and(|old| old == bytes) {
+            continue;
+        }
+        let made = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| std::fs::write(&path, &bytes));
+        match made {
+            Ok(()) => out.push_str(&format!(
+                "in Studio before it is uploaded: rbxasset://{to}\n"
+            )),
+            Err(e) => out.push_str(&format!("{}: {e}\n", path.display())),
+        }
+    }
+    out
+}
+
 /// Opens Studio on a place file, without waiting for it.
 pub fn open(place: &Path) -> Result<String, String> {
     let Some(studio) = studio() else {

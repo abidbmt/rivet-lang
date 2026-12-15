@@ -1,0 +1,394 @@
+--!nocheck
+--!nolint
+--!optimize 2
+-- Written by Rivet from wire-fields.rivet at -O1. Edit the Rivet file, not this one.
+local Players = game:GetService("Players")
+local rivet_thread
+
+do
+	local map, files, shift = "1 0 388 15 389 16 390 17 391 18 394 0", {"wire-fields.rivet", 0}, debug.info(1, "l") - 9
+	local source = debug.info(1, "s")
+	local starts, lines
+
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+
+		local low, high, found = 1, #starts, 0
+
+		while low <= high do
+			local mid = (low + high) // 2
+
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+
+		local line = lines[found]
+
+		if line == nil or line == 0 then
+			return nil
+		end
+
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+
+		return nil
+	end
+
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
+
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
+		local level = 2
+
+		while true do
+			local s, l, name = debug.info(level, "sln")
+
+			if s == nil then
+				break
+			end
+
+			local at = s == source and place(l)
+
+			if at and not framework(at) then
+				first = first or at
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+
+			level += 1
+		end
+
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
+		return table.concat(out, "\n")
+	end
+
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?,
+		heard: number?
+	): (...any) -> ()
+		return function(...)
+			local t = 0
+
+			if timed then
+				if begin then
+					begin(started)
+				end
+
+				t = os.clock()
+			end
+
+			if setcategory then
+				setcategory(started)
+			end
+
+			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
+
+			if timed then
+				local took = os.clock() - t
+
+				if finish then
+					finish()
+				end
+
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
+				end
+			end
+
+			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
+
+				local text = `{message}\n  in the {started}`
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
+
+				error(text, 0)
+			end
+		end
+	end
+end
+
+local function rivet_entity(name: string, keys: { string }): any
+	local e: any = { 0, 0, {}, {}, {}, name, keys }
+
+	for _, k in keys do
+		e[k] = {}
+	end
+
+	return e
+end
+
+local function rivet_remove(e: any, h: number)
+	local s = h % 16777216
+	local ids = e[5]
+
+	if ids[s] ~= h then
+		return
+	end
+
+	ids[s] = false
+	e[2] -= 1
+	local free = e[3]
+	free[#free + 1] = s
+
+	for _, k in e[7] do
+		e[k][s] = nil
+	end
+end
+
+local function rivet_has(e: any, h: number): boolean
+	return e[5][h % 16777216] == h
+end
+
+local function rivet_slot(e: any, h: number, ...): number
+	local s = h % 16777216
+
+	if e[5][s] == h then
+		return s
+	end
+
+	error(`this {e[6]} was removed`, 2)
+end
+
+local Mob = rivet_entity("Mob", {"turn"})
+local Mob_turn = Mob.turn
+
+local function rivet_add_Mob(v1)
+	local free = Mob[3]
+	local s = #free
+
+	if s > 0 then
+		local f = free[s]
+		free[s] = nil
+		s = f
+	else
+		s = Mob[1] + 1
+		Mob[1] = s
+	end
+
+	Mob[2] += 1
+	local n = (Mob[4][s] or 0) + 1
+	Mob[4][s] = n
+	local h = s + n * 16777216
+	Mob[5][s] = h
+	Mob_turn[s] = v1
+	return h
+end
+
+local rivet_remotes = Instance.new("Folder")
+rivet_remotes.Name = "RivetRemotes"
+local remote_seen = Instance.new("RemoteEvent")
+remote_seen.Name = "seen"
+remote_seen.Parent = rivet_remotes
+rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+local rivet_pack, rivet_unpack = {}, {}
+
+do
+	local out, room = buffer.create(256), 256
+
+	@native local function grow(need: number)
+		while room < need do
+			room *= 2
+		end
+
+		local bigger = buffer.create(room)
+		buffer.copy(bigger, 0, out)
+		out = bigger
+	end
+
+	local function taken(at: number): buffer
+		local b = buffer.create(at)
+		buffer.copy(b, 0, out, 0, at)
+		return b
+	end
+
+	-- A count: 7 bits a byte, low first, the high bit on all but the last.
+	@native local function uint(b: buffer, at: number, n: number): number
+		while n >= 128 do
+			buffer.writeu8(b, at, n % 128 + 128)
+			n //= 128
+			at += 1
+		end
+
+		buffer.writeu8(b, at, n)
+		return at + 1
+	end
+
+	-- The bytes a count takes.
+	@native local function uintsize(n: number): number
+		local size = 1
+
+		while n >= 128 do
+			n //= 128
+			size += 1
+		end
+
+		return size
+	end
+
+	-- An int: zigzag, so a small negative int is small too, then as a count.
+	-- Past 2^52 either way, eight bytes no count starts with, then the f64.
+	@native local function int(at: number, n: number): number
+		if n >= 0 then
+			if n < 64 then
+				buffer.writeu8(out, at, n + n)
+				return at + 1
+			elseif n < 4503599627370496 then
+				return uint(out, at, n + n)
+			end
+		elseif n >= -64 then
+			buffer.writeu8(out, at, -n - n - 1)
+			return at + 1
+		elseif n > -4503599627370496 then
+			return uint(out, at, -n - n - 1)
+		end
+
+		buffer.writeu32(out, at, 0x80808080)
+		buffer.writeu32(out, at + 4, 0x80808080)
+		buffer.writef64(out, at + 8, n)
+		return at + 16
+	end
+
+	@native local function str(at: number, s: string): number
+		local n = #s
+
+		if at + n + 8 > room then
+			grow(at + n + 8)
+		end
+
+		at = uint(out, at, n)
+		buffer.writestring(out, at, s, n)
+		return at + n
+	end
+
+	-- A count at `at`, and where the next value starts; nil past the end, or
+	-- when all eight bytes go on.
+	@native local function readuint(b: buffer, at: number, len: number): (number?, number)
+		local n, scale = 0, 1
+
+		for i = at, math.min(at + 7, len - 1) do
+			local c = buffer.readu8(b, i)
+
+			if c < 128 then
+				return n + c * scale, i + 1
+			end
+
+			n += (c - 128) * scale
+			scale *= 128
+		end
+
+		return nil, at
+	end
+
+	@native local function readint(b: buffer, at: number, len: number): (number?, number)
+		if at < len then
+			local c = buffer.readu8(b, at)
+
+			if c < 128 then
+				return if c % 2 == 0 then c // 2 else -(c + 1) // 2, at + 1
+			end
+		end
+
+		local z, after = readuint(b, at, len)
+
+		if z ~= nil then
+			return if z % 2 == 0 then z // 2 else -(z + 1) // 2, after
+		end
+
+		if at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+			local n = buffer.readf64(b, at + 8)
+
+			if n // 1 == n and n * 0 == 0 then
+				return n, at + 16
+			end
+		end
+
+		return nil, at
+	end
+
+	@native function rivet_pack.seen(a1)
+		local n1 = #a1
+		local out, at = buffer.create(n1 * 1), 0
+		local l2 = a1
+
+		for i3 = 1, n1 do
+			local v4 = l2[i3]
+			buffer.writeu8(out, at, v4.turn)
+			at += 1
+		end
+
+		return out
+	end
+end
+
+Players.PlayerAdded:Connect(rivet_thread("`on` at wire-fields.rivet:15", function(player)
+	local mob = rivet_add_Mob(0)
+	Mob_turn[rivet_slot(Mob, mob)] = 90000
+	remote_seen:FireClient(player, rivet_pack.seen({{turn = Mob_turn[rivet_slot(Mob, mob)] % 256}}))
+end, true))
+
+return nil

@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1948 95 1956 37 1957 38 1960 39 1961 38 1963 40 1964 38 1966 41 1967 38 1968 37 1970 127 1971 128 1972 129 1973 130 1974 131 1975 132 1977 134 1978 135 1980 136 1981 137 1983 139 1984 140 1985 141 1991 134 1992 562 2003 563 2014 564 2025 706 2026 707 2027 706 2029 716 2030 717 2031 718 2032 719 2035 720 2038 723 2041 720 2043 728 2044 729 2045 730 2048 729 2050 748 2052 750 2053 751 2057 752 2058 751 2060 753 2061 751 2063 755 2064 756 2065 755 2066 750 2068 761 2069 762 2070 761 2072 766 2073 767 2074 766 2076 770 2077 771 2078 772 2079 773 2080 774 2081 775 2082 776 2083 777 2084 771 2085 770 2087 781 2088 782 2099 783 2107 785 2109 786 2110 787 2111 788 2112 789 2113 790 2114 791 2115 792 2116 785 2120 782 2121 785 2123 817 2137 797 2139 798 2140 799 2146 801 2147 802 2148 803 2149 804 2152 807 2155 809 2156 810 2162 815 2167 816 2168 817 2182 818 2183 819 2184 820 2185 821 2186 822 2187 823 2188 824 2189 825 2191 826 2192 827 2198 828 2206 816 2207 831 2209 832 2218 833 2219 834 2220 835 2221 836 2222 837 2223 838 2224 839 2226 840 2227 841 2234 831 2235 844 2236 845 2237 846 2238 847 2239 848 2240 849 2242 850 2243 851 2249 852 2257 853 2263 854 2264 855 2265 856 2268 844 2269 859 2270 860 2271 861 2272 862 2273 863 2274 864 2276 865 2277 866 2283 867 2291 868 2297 869 2299 871 2301 872 2314 859 2315 876 2319 877 2325 878 2330 879 2331 880 2332 881 2333 882 2334 883 2335 884 2336 885 2338 886 2339 887 2346 876 2349 815 2355 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 332, "moves.rivet", 393, "rivet/round.rivet", 523, "round.rivet", 542, "rivet/time.rivet", 704, "screen.rivet", 736, "main.rivet", 890}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1961 95 1969 30 1970 37 1973 38 1974 37 1976 39 1977 37 1979 40 1980 37 1981 30 1983 127 1984 128 1985 129 1986 130 1987 131 1988 132 1990 134 1991 135 1993 136 1994 137 1996 139 1997 140 1998 141 2004 134 2005 558 2016 559 2027 560 2038 702 2039 703 2040 702 2042 712 2043 713 2044 714 2045 715 2048 716 2051 719 2054 716 2056 724 2057 725 2058 726 2061 725 2063 744 2065 746 2066 747 2070 748 2071 747 2073 749 2074 747 2076 751 2077 752 2078 751 2079 746 2081 757 2082 758 2083 757 2085 762 2086 763 2087 762 2089 766 2090 767 2091 768 2092 769 2093 770 2094 771 2095 772 2096 773 2097 767 2098 766 2100 777 2101 778 2112 779 2120 781 2122 782 2123 783 2124 784 2125 785 2126 786 2127 787 2128 788 2129 781 2133 778 2134 781 2136 813 2150 793 2152 794 2153 795 2159 797 2160 798 2161 799 2162 800 2165 803 2168 805 2169 806 2175 811 2180 812 2181 813 2195 814 2196 815 2197 816 2198 817 2199 818 2200 819 2201 820 2202 821 2204 822 2205 823 2211 824 2219 812 2220 827 2222 828 2231 829 2232 830 2233 831 2234 832 2235 833 2236 834 2237 835 2239 836 2240 837 2247 827 2248 840 2249 841 2250 842 2251 843 2252 844 2253 845 2255 846 2256 847 2262 848 2270 849 2276 850 2277 851 2278 852 2281 840 2282 855 2283 856 2284 857 2285 858 2286 859 2287 860 2289 861 2290 862 2296 863 2304 864 2310 865 2312 867 2314 868 2327 855 2328 872 2332 873 2338 874 2343 875 2344 876 2345 877 2346 878 2347 879 2348 880 2349 881 2351 882 2352 883 2359 872 2362 811 2368 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 328, "moves.rivet", 389, "rivet/round.rivet", 519, "round.rivet", 538, "rivet/time.rivet", 700, "screen.rivet", 732, "main.rivet", 886}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -49,13 +49,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -67,13 +68,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -1953,16 +1966,16 @@ end, {
 	{"coins", "int", nil},
 }, rivet_shows[6], rivet_shows[7], rivet_shows[8])
 
-local function summit_text(summit: {any})
-	local _1 = summit[1]
+local function Summit_text(self: {any})
+	local _1 = self[1]
 
 	if _1 == "Empty" then
 		return "Nobody holds the summit"
 	elseif _1 == "Held" then
-		local name = summit[2]
+		local name = self[2]
 		return name .. " holds the summit"
 	else
-		local count = summit[2]
+		local count = self[2]
 		return `{count} fight for the summit`
 	end
 end
@@ -2210,7 +2223,7 @@ do
 				if crowned then
 					textlabel_.Text = "You stand in the crown"
 				else
-					textlabel_.Text = summit_text(summit)
+					textlabel_.Text = Summit_text(summit)
 				end
 			end
 
@@ -2354,7 +2367,9 @@ end
 
 return {
 	["rules"] = {
-		summit_text = summit_text,
+		Summit = {
+			text = Summit_text,
+		},
 	},
 	["champion"] = {},
 	["hill"] = {},

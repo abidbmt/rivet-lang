@@ -150,7 +150,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` gives back a value, after `->`",
             "`*` takes exactly the value on its right",
             "`fn *` is a struct's or an enum's operator",
-            "`every` waits more than 0 seconds*",
+            "`*` is a block, given after the call, so it is the last value",
+            "`*` takes no block after its call",
+            "this call takes no block after it",
+            "the block of `*` is given * value*",
         ],
     ),
     (
@@ -373,7 +376,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is an asset struct*",
             "* isn't one of a character's moves*",
             "a `*` can't play an animation",
-            "`until` after a call goes with an asset struct*",
             "* doesn't say which sound it is",
             "`priority:` *",
             "* has no asset `*`",
@@ -392,6 +394,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*.mine` can't hold *",
             "* is each player's own, made as they join*",
             "* needs a default: each player's starts*",
+            "a saved field is kept between visits, so `*` can't go back each life",
+            "a field that lasts `until life` is a player's*",
+            "a player's field lasts `until life`*",
         ],
     ),
     (
@@ -425,14 +430,15 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "lifetime",
         &[
             "`Lifetime` takes *",
-            "an Instance's children go with it: they take no `until`",
             "`until` *",
             "a `defer` *",
             "`defer` *",
             "* can't leave a `defer`*",
             "a `Lifetime` *",
             "a handler, timer or `spawn` block takes `until`*",
-            "this repeat never ends*",
+            "`*` lasts until its `until`, and these lines can run more than once*",
+            "`*` starts nothing that lasts, so it takes no `until`",
+            "`*` is what the call's `until` gave*",
         ],
     ),
     (
@@ -580,6 +586,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is the remote that sends `*`*",
             "* is set twice",
+            "* writes every case of * again: *",
             "* is named twice after `->`",
             "a field takes one `@*`",
             "* is already a field of *",
@@ -594,6 +601,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "generic",
         &[
+            "`*(...)` is no type: types it takes go in `[ ]`",
             "* is not a trait: *",
             "a trait's method *",
             "* is a * of *, and * names a method *",
@@ -739,6 +747,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a method of a list: call it*",
             "* is written `*`",
             "every struct has `copy()`*",
+            "* is Rivet's own: every case of an enum*",
+            "* is every case of *, and isn't called",
+            "* has no `cases`: *",
             "* has no `self`, so it is called on the struct's name*",
             "* is called on a *",
             "* cannot be indexed",
@@ -753,6 +764,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "`*` is given *, not *",
             "a value struct holds *",
             "`*` starts a missing entry at 0*",
             "* compares two moments, and these are *",

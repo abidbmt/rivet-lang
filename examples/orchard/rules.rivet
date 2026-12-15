@@ -41,10 +41,6 @@ pub enum Fruit {
             Plum => 1
         }
     }
-
-    fn all() -> [Fruit] {
-        [.Apple, .Pear, .Plum]
-    }
 }
 
 pub let REACH = 12        -- how near a tree or the stall a player must stand
@@ -60,7 +56,7 @@ pub fn held(basket: [Fruit: int], fruit: Fruit) -> int {
 pub fn basket_count(basket: [Fruit: int]) -> int {
     var n = 0
 
-    for fruit in Fruit.all() {
+    for fruit in Fruit.cases {
         n += held(basket, fruit)
     }
 
@@ -71,7 +67,7 @@ pub fn basket_count(basket: [Fruit: int]) -> int {
 pub fn pies_in(basket: [Fruit: int]) -> int {
     var pies = BASKET
 
-    for fruit in Fruit.all() {
+    for fruit in Fruit.cases {
         pies = math.min(pies, held(basket, fruit) // fruit.needs())
     }
 
@@ -83,7 +79,7 @@ pub fn sale(basket: [Fruit: int]) -> int {
     let pies = pies_in(basket)
     var coins = pies * PIE
 
-    for fruit in Fruit.all() {
+    for fruit in Fruit.cases {
         coins += (held(basket, fruit) - pies * fruit.needs()) * fruit.price()
     }
 

@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 959 30 963 0 965 5 967 6 968 7 969 8 970 9 971 5 973 18 974 19 976 22 977 23 978 22 980 26 981 27 982 26 984 30 994 31 1007 35 1008 36 1009 38 1011 39 1012 40 1013 41 1014 42 1015 43 1016 44 1017 45 1018 46 1019 47 1021 50 1022 51 1028 52 1030 53 1032 55 1033 56 1038 61 1039 62 1042 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 972 30 976 0 978 5 980 6 981 7 982 8 983 9 984 5 986 18 987 19 989 22 990 23 991 22 993 26 994 27 995 26 997 30 1007 31 1020 35 1021 36 1022 38 1024 39 1025 40 1026 41 1027 42 1028 43 1029 44 1030 45 1031 46 1032 47 1034 50 1035 51 1041 52 1043 53 1045 55 1046 56 1051 61 1052 62 1055 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -873,7 +886,7 @@ local rivet_shows = {
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 

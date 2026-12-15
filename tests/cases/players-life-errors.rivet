@@ -1,0 +1,14 @@
+saved struct Garden {
+    coins: int = 0 until life
+}
+
+struct Spot {
+    near: bool = false until life
+}
+
+let round = Lifetime()
+
+player struct Guise {
+    disguised: bool = false until round
+    combo: int = 0 until life
+}

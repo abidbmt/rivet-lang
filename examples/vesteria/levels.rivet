@@ -1,0 +1,47 @@
+pub let LEVEL_CAP = 49
+
+pub fn exp_for_level(level: int) -> number {
+    7 + 5 * (level - 2) + 4 * (level - 2) ^ 2
+}
+
+pub fn exp_to_next_level(level: int) -> number {
+    exp_for_level(level + 1)
+}
+
+pub fn quest_gold(level: int) -> int {
+    100 + math.floor(level ^ 1.18 * 300)
+}
+
+pub fn quest_exp(level: int) -> number {
+    10 + exp_to_next_level(level) * (1 / 1.5) * level ^ (-1 / 6)
+}
+
+pub fn monster_exp(level: int) -> number {
+    let kills_to_level = 7 * (1 + level ^ 1.21 - level ^ 1.1)
+    exp_to_next_level(level) / kills_to_level
+}
+
+pub fn monster_gold(level: int) -> int {
+    10 + 3 * (level - 1)
+}
+
+pub fn stat_points(level: int) -> int {
+    3 * (level - 1)
+}
+
+test("each level's experience is the original's") {
+    let levels = [1, 2, 3, 5, 10, 25, 50]
+    let to_next = [7, 16, 33, 91, 376, 2431, 9856]
+    let gold = [400, 779, 1196, 2104, 4640, 13487, 30432]
+    let monster_golds = [10, 13, 16, 22, 37, 82, 157]
+
+    for (i, level) in levels.enumerate() {
+        expect(exp_to_next_level(level) == to_next[i])
+        expect(quest_gold(level) == gold[i])
+        expect(monster_gold(level) == monster_golds[i])
+    }
+
+    expect(math.abs(quest_exp(10) - 180.777212) < 0.000001)
+    expect(math.abs(monster_exp(25) - 22.183785) < 0.000001)
+    expect(stat_points(50) == 147)
+}

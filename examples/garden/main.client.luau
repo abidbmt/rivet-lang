@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1119 69 1130 134 1140 1 1141 2 1143 4 1144 5 1146 6 1147 7 1149 9 1150 10 1151 11 1157 4 1159 335 1160 336 1162 337 1163 338 1164 339 1165 338 1167 342 1169 343 1170 344 1176 346 1181 347 1183 348 1184 349 1185 350 1186 351 1187 347 1190 352 1199 347 1202 355 1204 356 1205 357 1206 358 1207 359 1208 360 1209 355 1213 346 1219 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1132 91 1143 156 1153 1 1154 2 1156 4 1157 5 1159 6 1160 7 1162 9 1163 10 1164 11 1170 4 1172 356 1173 357 1175 358 1176 359 1177 360 1178 359 1180 363 1182 364 1183 365 1189 367 1194 368 1196 369 1197 370 1198 371 1199 372 1200 368 1203 373 1212 368 1215 376 1217 377 1218 378 1219 379 1220 380 1221 381 1222 376 1226 367 1232 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -1167,7 +1180,7 @@ end
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:330")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:329")
 
 		if gui == nil then
 			return

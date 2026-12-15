@@ -14,7 +14,7 @@ Copies the running `rivet`, and the `luau` beside it, into `%LOCALAPPDATA%\Rivet
 
 ### `rivet update`
 
-Downloads the newest build of `rivet`, made by CI from every merge to main and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. Rivet is private, so it signs in to GitHub as you: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the GitHub CLI's login, then the one git keeps for github.com, which may ask you to sign in once. When you already have the newest, it says so and changes nothing. When the new build changes how a form is written, `rivet fix` rewrites your game.
+Downloads the newest build of `rivet`, made by CI from every merge to main and kept on the release [latest](https://github.com/abidbmt/rivet-lang/releases/tag/latest), and installs it with that build's own `rivet setup`: `rivet`, `luau`, the VS Code extension and the Studio plugin. It needs no sign-in; with `$GITHUB_TOKEN`, `$GH_TOKEN` or the GitHub CLI's login it asks GitHub as you, which GitHub limits less. When you already have the newest, it says so and changes nothing. When the new build changes how a form is written, `rivet fix` rewrites your game.
 
 ### `rivet --version`
 
@@ -37,7 +37,7 @@ Makes a game to start from in `<folder>`, from one of four starting points:
 | `round` | rounds: wait for players, count down, take the most coins; wins kept |
 | `lobby` | a lobby and a match, two places of one game sharing code ([several places](project.md#several-places)) |
 
-Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitignore`, which leaves out `build/`, and `.github/workflows/rivet.yml`, which checks and tests the game on GitHub on every pull request and push to main: it installs Rivet, then runs `rivet fmt --check`, `rivet check` and `rivet test`. While Rivet is private the repository needs a secret, `RIVET_TOKEN`, a GitHub token that can read Rivet's releases. `rivet new` writes over nothing.
+Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitignore`, which leaves out `build/`, and `.github/workflows/rivet.yml`, which checks and tests the game on GitHub on every pull request and push to main: it installs Rivet, then runs `rivet fmt --check`, `rivet check` and `rivet test`. It needs no secret: Rivet's releases are public. `rivet new` writes over nothing.
 
 ## Working
 
@@ -179,7 +179,7 @@ Lists each package of the game that is behind: the version `rivet.lock` holds, t
 
 ### `rivet convert <luau game> <folder> [--keep <path>]...`
 
-Turns a Luau game laid out for Rojo (`default.project.json` and its files) into a new Rivet game in `<folder>`: a `.rivet` file for each script and module. A file Rivet can't write yet stays Luau in the game's `place/` folder, and the Rivet uses it by its path, `use "@game/..."`; the command says why for each. `--keep ServerScriptService/Shop` keeps that one as Luau too. Tests, stories and packages are left out, and named. Rivet's warnings on what it wrote come last, `by hand`: each names a form of Rivet's to rewrite a part in.
+Turns a Luau game laid out for Rojo (`default.project.json` and its files), or a place file (`.rbxl` or `.rbxlx`), into a new Rivet game in `<folder>`: a `.rivet` file for each script and module. A file Rivet can't write yet stays Luau in the game's `place/` folder, and the Rivet uses it by its path, `use "@game/..."`; the command says why for each. `--keep ServerScriptService/Shop` keeps that one as Luau too; so does a module that Luau it keeps requires. From a place file, everything else in the place is kept in `place/` as models, each child of a service a file, so the game builds into the same place. Tests, stories and packages are left out, and named. Rivet's warnings on what it wrote come last, `by hand`: each names a form of Rivet's to rewrite a part in.
 
 ### `rivet fix <path>...`
 

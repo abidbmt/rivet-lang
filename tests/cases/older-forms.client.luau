@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 163 128 165 129 166 130 169 133 175 135 176 136 179 139 180 140 187 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 176 133 178 134 179 135 182 138 188 140 189 141 192 144 193 145 200 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -49,13 +49,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -67,13 +68,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -162,7 +175,7 @@ end
 
 do
 	local function _1()
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at older-forms.rivet:129", function(input)
+		UserInputService.InputBegan:Connect(rivet_thread("`on` at older-forms.rivet:134", function(input)
 			print(input.KeyCode == Enum.KeyCode.E)
 		end, true))
 
@@ -172,11 +185,11 @@ do
 			return
 		end
 
-		mouse.Button1Down:Connect(rivet_thread("`on` at older-forms.rivet:135", function()
+		mouse.Button1Down:Connect(rivet_thread("`on` at older-forms.rivet:140", function()
 			print(mouse.Hit.Position.X)
 		end, true))
 
-		UserInputService.InputChanged:Connect(rivet_thread("`on` at older-forms.rivet:139", function(input)
+		UserInputService.InputChanged:Connect(rivet_thread("`on` at older-forms.rivet:144", function(input)
 			print(input.Delta.X)
 		end, true))
 	end

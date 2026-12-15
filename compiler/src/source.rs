@@ -47,6 +47,12 @@ pub struct SourceFile {
     /// The id on Roblox of each file an asset struct's `@file` names, by its
     /// path in the game, from `assets.lock` (`crate::assets`).
     pub assets: std::collections::HashMap<String, u64>,
+    /// For `rivet dev`'s build alone, which goes to Studio: the folder under
+    /// Studio's content folder that holds the game's files no `assets.lock`
+    /// id is kept for yet, `rivet/<game>`. Each such `@file` is then
+    /// `rbxasset://rivet/<game>/<path>`, which `rivet dev` copies there; in
+    /// any other build it is empty.
+    pub in_studio: Option<String>,
     /// The data stores the game's saves.lock names, each with the saved
     /// struct that kept its saves there (`crate::saves`); `None` for a file
     /// alone, or a game with no lock.
@@ -136,9 +142,30 @@ impl SourceFile {
             scopes: std::collections::HashMap::new(),
             products: std::collections::HashMap::new(),
             assets: std::collections::HashMap::new(),
+            in_studio: None,
             saves: None,
             api: std::sync::OnceLock::new(),
         }
+    }
+
+    /// One file, compiled alone: with the framework's prelude before it when
+    /// it names what the prelude gives (`every`), as a game's files have it.
+    pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
+        let (name, text) = (name.into(), text.into());
+        let prelude = crate::project::uses_of(&text)
+            .is_ok_and(|uses| uses.iter().any(|u| u.file == crate::framework::PRELUDE));
+        if !prelude {
+            return SourceFile::new(name, text);
+        }
+        let given = crate::framework::FILES
+            .iter()
+            .find(|(f, _)| *f == crate::framework::PRELUDE)
+            .map(|(_, t)| t.to_string())
+            .unwrap_or_default();
+        SourceFile::join(vec![
+            (crate::framework::PRELUDE.to_string(), given),
+            (name, text),
+        ])
     }
 
     /// The files of a project as one text, in the order given, which is the
