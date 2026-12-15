@@ -42,6 +42,11 @@ client fn rod_ready() -> bool {
     rod < MAX_ROD and Angler.mine.coins >= rod_price(rod + 1)
 }
 
+client input struct Fishing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+    cast: bool
+}
+
 client {
     let player = Players.LocalPlayer!
     let gui = await player.PlayerGui ?? return
@@ -159,13 +164,7 @@ client {
 
     let mouse = player.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
-
-        if input.UserInputType == .MouseButton1 or input.KeyCode == .E {
-            cast(mouse.Hit.Position)
-        }
+    on Fishing.cast.Pressed {
+        cast(mouse.Hit.Position)
     }
 }

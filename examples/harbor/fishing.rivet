@@ -9,14 +9,17 @@ struct Line {
     biting: bool
 }
 
-var lines: [Player: Line] = [:]
+player struct Fisher {
+    line: Line? = nil
+}
 
 -- One button for the whole of fishing: cast when no line is out, reel when one is.
 @limit(per_second: 4)
 pub server remote fn cast(player: Player, at: Vector3) {
     let angler = Angler.of(player) ?? return
+    let fisher = Fisher.of(player) ?? return
 
-    if let line = lines[player] {
+    if let line = fisher.line {
         reel(player, angler, line)
         return
     }
@@ -56,7 +59,7 @@ pub server remote fn cast(player: Player, at: Vector3) {
     )
 
     let line = Line(float: float, biting: false)
-    lines[player] = line
+    fisher.line = line
     let rod = angler.rod
 
     spawn until float {
@@ -71,8 +74,9 @@ pub server remote fn cast(player: Player, at: Vector3) {
 }
 
 fn end_line(player: Player) {
-    let line = lines[player] ?? return
-    lines.remove(player)
+    let fisher = Fisher.of(player) ?? return
+    let line = fisher.line ?? return
+    fisher.line = nil
     line.float.Destroy()
 }
 

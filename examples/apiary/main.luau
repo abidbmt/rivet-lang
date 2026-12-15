@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 885 17 886 18 889 19 890 18 891 20 892 18 893 21 894 18 895 22 896 18 897 17 899 26 900 27 904 28 905 27 907 29 908 27 909 30 910 27 911 26 913 34 914 35 918 36 919 35 921 37 922 35 923 38 924 35 925 34 927 43 928 44 932 45 933 44 935 46 936 44 937 47 938 44 939 43 941 52 942 53 943 54 946 57 947 54 949 61 950 62 951 61 953 86 954 87 955 88 956 89 957 90 958 91 959 92 960 93 961 94 962 103 964 106 965 107 966 108 967 109 968 110 969 111 970 112 971 113 972 114 974 115 975 116 977 117 978 118 979 119 980 120 981 121 982 122 983 116 987 126 988 127 989 126 991 131 992 132 993 133 995 134 998 137 999 138 1000 139 1003 143 1004 144 1005 145 1007 147 1008 148 1009 149 1011 151 1012 152 1013 153 1017 157 1018 153 1020 161 1021 162 1027 163 1028 165 1032 166 1034 167 1035 168 1036 169 1037 170 1038 171 1039 172 1040 166 1043 175 1045 176 1046 177 1047 178 1048 179 1049 180 1050 181 1051 182 1052 175 1055 185 1057 186 1058 187 1059 188 1060 189 1061 190 1062 191 1063 192 1064 185 1068 165 1070 196 1071 197 1072 198 1073 199 1074 200 1075 201 1078 204 1079 201 1081 235 1084 237 1085 238 1086 239 1087 240 1091 244 1092 240 1094 247 1095 248 1097 249 1100 252 1101 253 1122 265 1124 268 1126 270 1127 271 1128 272 1130 274 1133 275 1136 278 1137 279 1139 280 1141 281 1142 282 1143 283 1146 326 1147 327 1153 328 1159 329 1160 330 1161 332 1164 333 1165 334 1167 335 1168 336 1171 339 1177 340 1180 342 1181 343 1184 346 1185 347 1187 348 1190 375 1191 376 1192 377 1195 380 1197 382 1198 383 1199 384 1204 390 1205 391 1206 392 1210 415 1211 416 1213 418 1214 419 1217 422 1218 423 1224 424 1225 425 1227 426 1231 430 1232 431 1238 432 1240 433 1243 442 1244 443 1250 444 1251 445 1252 446 1253 447 1255 448 1258 450 1259 451 1264 453 1265 454 1268 457 1269 458 1271 460 1272 461 1276 465 1279 467 1280 468 1281 469 1285 474 1286 475 1287 476 1291 481 1292 482 1293 483 1295 485 1296 486 1303 494 1304 495 1307 673 1308 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 254, "bees.rivet", 311, "meadow.rivet", 369, "rivet/note.rivet", 394, "purse.rivet", 408, "quests.rivet", 434, "screen.rivet", 530, "main.rivet", 670}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 895 268 899 0 976 17 977 18 980 19 981 18 982 20 983 18 984 21 985 18 986 22 987 18 988 17 990 26 991 27 995 28 996 27 998 29 999 27 1000 30 1001 27 1002 26 1004 34 1005 35 1009 36 1010 35 1012 37 1013 35 1014 38 1015 35 1016 34 1018 43 1019 44 1023 45 1024 44 1026 46 1027 44 1028 47 1029 44 1030 43 1032 52 1033 53 1034 54 1037 57 1038 54 1040 61 1041 62 1042 61 1044 86 1045 87 1046 88 1047 89 1048 90 1049 91 1050 92 1051 93 1052 94 1053 103 1055 106 1056 107 1057 108 1058 109 1059 110 1060 111 1061 112 1062 113 1063 114 1065 115 1066 116 1068 117 1069 118 1070 119 1071 120 1072 121 1073 122 1074 116 1078 126 1079 127 1080 126 1082 131 1083 132 1084 133 1086 134 1089 137 1090 138 1091 139 1094 143 1095 144 1096 145 1098 147 1099 148 1100 149 1102 151 1103 152 1104 153 1108 157 1109 153 1111 161 1112 162 1118 163 1119 165 1123 166 1125 167 1126 168 1127 169 1128 170 1129 171 1130 172 1131 166 1134 175 1136 176 1137 177 1138 178 1139 179 1140 180 1141 181 1142 182 1143 175 1146 185 1148 186 1149 187 1150 188 1151 189 1152 190 1153 191 1154 192 1155 185 1159 165 1161 196 1162 197 1163 198 1164 199 1165 200 1166 201 1169 204 1170 201 1172 235 1175 237 1176 238 1177 239 1178 240 1182 244 1183 240 1185 247 1186 248 1188 249 1191 252 1192 253 1213 265 1216 272 1217 273 1223 274 1224 275 1226 277 1229 278 1232 281 1233 282 1235 283 1237 284 1239 286 1240 287 1253 289 1254 290 1258 294 1259 295 1262 338 1263 339 1269 340 1275 341 1276 342 1277 344 1280 345 1281 346 1283 347 1284 348 1287 351 1293 352 1296 354 1297 355 1300 358 1301 359 1303 360 1306 387 1307 388 1308 389 1311 392 1313 394 1314 395 1315 396 1320 402 1321 403 1322 404 1326 427 1327 428 1329 430 1330 431 1333 434 1334 435 1340 436 1341 437 1343 438 1347 442 1348 443 1354 444 1356 445 1359 454 1360 455 1366 456 1367 457 1368 458 1369 459 1371 460 1374 462 1375 463 1380 465 1381 466 1384 469 1385 470 1387 472 1388 473 1392 477 1395 479 1396 480 1397 481 1401 486 1402 487 1403 488 1407 493 1408 494 1409 495 1411 497 1412 498 1419 506 1420 507 1423 685 1424 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 254, "bees.rivet", 323, "meadow.rivet", 381, "rivet/note.rivet", 406, "purse.rivet", 420, "quests.rivet", 446, "screen.rivet", 542, "main.rivet", 682}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -806,6 +806,97 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 end
 
 local input_Bee = rivet_heard(remote_input_Bee, {"gather"}, {"Bool"})
+local rivet_joined = {}
+local rivet_per_players = {}
+
+local function rivet_per_player(fresh: () -> any, keys: { string })
+	local handlers = {}
+	local kind = { of = {}, fresh = fresh, keys = keys }
+
+	kind.added = {
+		Connect = function(_, f)
+			table.insert(handlers, f)
+
+			for _, p in rivet_joined do
+				local x = kind.of[p]
+
+				if x ~= nil then
+					task.spawn(f, p, x)
+				end
+			end
+
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, f)
+
+					if i ~= nil then
+						table.remove(handlers, i)
+					end
+				end,
+			}
+		end,
+	}
+
+	kind.handlers = handlers
+	table.insert(rivet_per_players, kind)
+	return kind
+end
+
+local function rivet_join(p: Player)
+	if table.find(rivet_joined, p) ~= nil then
+		return
+	end
+
+	table.insert(rivet_joined, p)
+
+	for _, kind in rivet_per_players do
+		local x = kind.fresh()
+		kind.of[p] = x
+
+		for _, f in kind.handlers do
+			task.spawn(f, p, x)
+		end
+	end
+end
+
+local function rivet_per_player_start()
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(rivet_join)
+
+	Players.PlayerRemoving:Connect(function(p)
+		task.defer(function()
+			local i = table.find(rivet_joined, p)
+
+			if i ~= nil then
+				table.remove(rivet_joined, i)
+			end
+
+			for _, kind in rivet_per_players do
+				kind.of[p] = nil
+			end
+		end)
+	end)
+
+	for _, p in Players:GetPlayers() do
+		rivet_join(p)
+	end
+end
+
+local function rivet_reset(kind: any)
+	for _, x in kind.of do
+		local fresh = kind.fresh()
+
+		for _, k in kind.keys do
+			x[k] = fresh[k]
+		end
+	end
+end
+
+local Share = rivet_per_player(function()
+	return {nectar = 0}
+end, { "nectar" })
+
+rivet_per_player_start()
 local rivet_events = {}
 rivet_events.__index = rivet_events
 local rivet_hearing = {}
@@ -1121,10 +1212,15 @@ end, true))
 
 local hive: {any} = {nectar = 0, jars = 0}
 rivet_syncs[2] = rivet_sync(function() return hive end, function(v) remote_synced_hive:FireAllClients(rivet_pack.synced_hive(v)) end, function(p, v) remote_synced_hive:FireClient(p, rivet_pack.synced_hive(v)) end)
-local shares: {any} = {}
 
-brought:Connect("`on` at hive.rivet:16", function(player, nectar: number)
-	shares[player] = (shares[player] or 0) + nectar
+brought:Connect("`on` at hive.rivet:18", @native function(player, nectar: number)
+	local share_: {any} = Share.of[player]
+
+	if share_ == nil then
+		return
+	end
+
+	share_.nectar += nectar
 	hive.nectar += nectar
 	rivet_synced(2)
 	local hive_nectar: number = hive.nectar
@@ -1138,8 +1234,28 @@ brought:Connect("`on` at hive.rivet:16", function(player, nectar: number)
 	rivet_synced(2)
 	hive.jars += jars
 	rivet_synced(2)
-	local paid: {any} = shares
-	shares = {}
+	local paid: {any} = {}
+
+	for _, bee in Players:GetPlayers() do
+		local given: number
+		local it_: {any}? = Share.of[bee]
+
+		if it_ ~= nil then
+			given = it_.nectar
+		else
+			given = nil
+		end
+
+		if given == nil then
+			given = 0
+		end
+
+		if given > 0 then
+			paid[bee] = given
+		end
+	end
+
+	rivet_reset(Share)
 	rivet_fire(honey_made, jars, paid)
 end)
 
