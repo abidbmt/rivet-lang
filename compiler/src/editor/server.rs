@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
+use super::{fixes, outline, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
 use crate::names::{Recv, Sym};
@@ -118,6 +119,10 @@ struct Server {
     uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
 }
 
+/// A unit that stopped at one file's mistake: that file's URI, its text and
+/// the mistake.
+type Stopped = (String, String, Box<Diagnostic>);
+
 /// Why a request failed: shown to the person in the editor.
 struct Failed(String);
 
@@ -211,6 +216,10 @@ impl Server {
             "textDocument/completion" => self.completion(params),
             "textDocument/hover" => self.hover(params),
             "textDocument/formatting" => self.formatting(params),
+            "textDocument/codeAction" => self.code_action(params),
+            "textDocument/documentSymbol" => self.document_symbol(params),
+            "textDocument/signatureHelp" => self.signature_help(params),
+            "textDocument/inlayHint" => self.inlay_hint(params),
             _ => Err(Failed(String::new())),
         });
         if matches!(&result, Err(Failed(m)) if m.is_empty()) {
@@ -271,7 +280,7 @@ impl Server {
         &self,
         key: &UnitKey,
         change: Option<(&str, &str)>,
-    ) -> Result<(SourceFile, Vec<String>), (String, String, Diagnostic)> {
+    ) -> Result<(SourceFile, Vec<String>), Stopped> {
         match key {
             UnitKey::File(uri) => {
                 let text = match change {
@@ -321,7 +330,11 @@ impl Server {
                     }
                     Err(crate::project::LoadError::Io(e)) => {
                         let main = self.uri_for(&root.join("main.rivet"));
-                        Err((main, String::new(), Diagnostic::new(Span::default(), e)))
+                        Err((
+                            main,
+                            String::new(),
+                            Box::new(Diagnostic::new(Span::default(), e)),
+                        ))
                     }
                 }
             }
@@ -526,6 +539,157 @@ impl Server {
             ),
             ("range", range_in(a, span)),
         ])
+    }
+
+    /// Each fix of each diagnostic in the range, as a quick fix.
+    fn code_action(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        let Some((_, a, part)) = self.find(uri) else {
+            return Ok(Json::Arr(Vec::new()));
+        };
+        let text = a.part_text(part);
+        let base = a.file.parts[part].start;
+        let from = position_to_offset(text, params.at("range.start"));
+        let to = position_to_offset(text, params.at("range.end"));
+        let mut out = Vec::new();
+        for d in &a.diags {
+            if a.part_of(d.span.start) != part || d.fixes().is_empty() {
+                continue;
+            }
+            let local = Span {
+                start: d.span.start - base,
+                end: d.span.end.max(d.span.start) - base,
+            };
+            if local.end < from || local.start > to {
+                continue;
+            }
+            for (i, fix) in d.fixes().iter().enumerate() {
+                let shifted = shift(fix, base);
+                let Some(edits) = fixes::edits(text, local, &shifted) else {
+                    continue;
+                };
+                let edits: Vec<Json> = edits
+                    .into_iter()
+                    .map(|(sp, new)| obj![("range", span_range(text, sp)), ("newText", new)])
+                    .collect();
+                out.push(obj![
+                    ("title", fix.title()),
+                    ("kind", "quickfix"),
+                    ("diagnostics", vec![diagnostic(text, local, d)]),
+                    ("isPreferred", i == 0 && !d.is_warning()),
+                    ("edit", obj![("changes", obj![(uri, edits)])]),
+                ]);
+            }
+        }
+        Ok(Json::Arr(out))
+    }
+
+    /// What the file declares, from its tokens, so a file that doesn't
+    /// parse yet still has its outline.
+    fn document_symbol(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        let Some(text) = self.docs.get(uri) else {
+            return Ok(Json::Arr(Vec::new()));
+        };
+        let toks = analysis::lex_lenient(text);
+        Ok(Json::Arr(
+            outline::outline(text, &toks)
+                .iter()
+                .map(|i| symbol(text, i))
+                .collect(),
+        ))
+    }
+
+    /// The call the cursor is in: its signatures, and the value being
+    /// written. When the text doesn't parse, as while a call is half
+    /// typed, the last check that did names the function.
+    fn signature_help(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        let Some(text) = self.docs.get(uri) else {
+            return Ok(Json::Null);
+        };
+        let at = position_to_offset(text, params.at("position"));
+        let Some(call) = signature::call_at(text, at) else {
+            return Ok(Json::Null);
+        };
+        let unit = self.units.get(&self.unit_of(uri));
+        let now = self.find(uri).filter(|(_, a, _)| a.parsed);
+        let sigs = match now {
+            Some((_, a, part)) => {
+                let base = a.file.parts[part].start;
+                signature::signatures(a, Some(base + call.callee.start), &call)
+            }
+            None => match unit.and_then(|u| u.good.as_ref()) {
+                Some(g) => signature::signatures(g, None, &call),
+                None => Vec::new(),
+            },
+        };
+        if sigs.is_empty() {
+            return Ok(Json::Null);
+        }
+        let active_param = |sig: &signature::Sig| -> u32 {
+            if let Some(name) = &call.named
+                && let Some(i) = sig.params.iter().position(|p| p.name == *name)
+            {
+                return i as u32;
+            }
+            call.comma.min(sig.params.len().saturating_sub(1) as u32)
+        };
+        let active = sigs
+            .iter()
+            .position(|s| s.params.len() as u32 > call.comma || s.rest)
+            .unwrap_or(0);
+        let signatures: Vec<Json> = sigs
+            .iter()
+            .map(|sig| {
+                obj![
+                    ("label", sig.label.as_str()),
+                    (
+                        "parameters",
+                        sig.params
+                            .iter()
+                            .map(|p| obj![("label", vec![Json::from(p.from), Json::from(p.to)])])
+                            .collect::<Vec<_>>()
+                    ),
+                    ("activeParameter", active_param(sig)),
+                ]
+            })
+            .collect();
+        Ok(obj![
+            ("signatures", signatures),
+            ("activeSignature", active as u32),
+            ("activeParameter", active_param(&sigs[active])),
+        ])
+    }
+
+    /// The type of each name declared without one, after it.
+    fn inlay_hint(&self, params: &Json) -> Result<Json, Failed> {
+        let uri = params.at("textDocument.uri").str().unwrap_or("");
+        let Some((_, a, part)) = self.find(uri) else {
+            return Ok(Json::Arr(Vec::new()));
+        };
+        if !a.parsed {
+            return Ok(Json::Arr(Vec::new()));
+        }
+        let text = a.part_text(part);
+        let base = a.file.parts[part].start;
+        let from = position_to_offset(text, params.at("range.start"));
+        let to = position_to_offset(text, params.at("range.end"));
+        let lines = Lines::new(text);
+        let mut out = Vec::new();
+        for (end, label) in signature::type_hints(a, part) {
+            let local = end - base;
+            if local < from || local > to {
+                continue;
+            }
+            let (line, character) = lines.pos(text, local);
+            out.push(obj![
+                ("position", obj![("line", line), ("character", character)]),
+                ("label", label),
+                ("kind", 1u32),
+            ]);
+        }
+        Ok(Json::Arr(out))
     }
 
     fn formatting(&self, params: &Json) -> Result<Json, Failed> {
@@ -970,6 +1134,19 @@ fn capabilities() -> Json {
                 ("referencesProvider", true),
                 ("hoverProvider", true),
                 ("documentFormattingProvider", true),
+                (
+                    "codeActionProvider",
+                    obj![("codeActionKinds", vec![Json::from("quickfix")])]
+                ),
+                ("documentSymbolProvider", true),
+                (
+                    "signatureHelpProvider",
+                    obj![
+                        ("triggerCharacters", vec![Json::from("("), Json::from(",")]),
+                        ("retriggerCharacters", vec![Json::from(":")]),
+                    ]
+                ),
+                ("inlayHintProvider", true),
                 ("renameProvider", obj![("prepareProvider", true)]),
                 (
                     "completionProvider",
@@ -1026,6 +1203,51 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         fields.push(("tags".to_string(), Json::Arr(vec![Json::from(1u32)])));
     }
     d
+}
+
+/// A fix with its spans moved from the joined text into its own file's.
+fn shift(fix: &crate::diag::Fix, base: u32) -> crate::diag::Fix {
+    use crate::diag::Fix;
+    let by = |s: Span| Span {
+        start: s.start.saturating_sub(base),
+        end: s.end.saturating_sub(base),
+    };
+    match fix.clone() {
+        Fix::Replace { title, span, text } => Fix::Replace {
+            title,
+            span: by(span),
+            text,
+        },
+        Fix::RemoveLine { title, span } => Fix::RemoveLine {
+            title,
+            span: by(span),
+        },
+        Fix::Unname(span) => Fix::Unname(by(span)),
+        other => other,
+    }
+}
+
+/// An outline item as the editor's `DocumentSymbol`.
+fn symbol(text: &str, item: &outline::Item) -> Json {
+    let mut o = obj![
+        ("name", item.name.as_str()),
+        ("kind", item.kind as u32),
+        ("range", span_range(text, item.span)),
+        ("selectionRange", span_range(text, item.name_span)),
+        (
+            "children",
+            item.children
+                .iter()
+                .map(|c| symbol(text, c))
+                .collect::<Vec<_>>()
+        ),
+    ];
+    if !item.detail.is_empty()
+        && let Json::Obj(fields) = &mut o
+    {
+        fields.push(("detail".to_string(), Json::from(item.detail.as_str())));
+    }
+    o
 }
 
 /// Line starts of a text, for turning bytes into the editor's positions:

@@ -408,6 +408,39 @@ task.spawn(|| {
 })
 ```
 
+A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`.
+
+```rivet
+use rivet.time.{clock_to}
+
+synced var vote_ends = Moment.now()
+
+fn open_vote() {
+    vote_ends = Moment.now() + 30
+}
+
+client {
+    TextLabel(Text: "Vote: {clock_to(vote_ends)}", Visible: Moment.now() < vote_ends)
+}
+```
+
+```rivet,avoid
+synced var vote_left = 0
+
+spawn {
+    vote_left = 30
+
+    while vote_left > 0 {
+        await task.wait(1)
+        vote_left -= 1
+    }
+}
+
+client {
+    TextLabel(Text: "Vote: {vote_left // 60}:{string.format("%02d", vote_left % 60)}")
+}
+```
+
 Parts of a game tell each other what happened through the game's own events: `event fn`, with its values and no body, in one file the others `use`. Fire it by calling it, hear it with `on`, for a while with `until`, and wait for the next with `await`. Not a signal library, a `BindableEvent`, or a struct holding a list of functions.
 
 ```rivet
@@ -430,6 +463,47 @@ on delivered.Event |who, crates| {
 }
 
 delivered.Fire(player, 2)
+```
+
+A round is a loop that waits, one stage after another, written in the order it is played. Each frame's step is for what moves.
+
+```rivet
+use rivet.round.{count_down, wait_for_players}
+
+enum Phase {
+    Waiting
+    Starting(seconds: int)
+    Playing
+}
+
+var phase = Phase.Waiting
+
+spawn {
+    loop {
+        phase = .Waiting
+        await wait_for_players(2)
+        await count_down(10, |seconds| { phase = .Starting(seconds) })
+        phase = .Playing
+        await task.wait(90)
+    }
+}
+```
+
+```rivet,avoid
+var starts = os.clock() + 10
+
+on RunService.Heartbeat {
+    let now = os.clock()
+
+    match phase {
+        Starting(_) => {
+            if now >= starts {
+                phase = .Playing
+            }
+        }
+        _ => {}
+    }
+}
 ```
 
 ## Cleaning up
@@ -488,6 +562,43 @@ fn run_match(seconds: int) {
     await task.wait(seconds)
     running = false
     arena.Destroy()
+}
+```
+
+A handler that runs once ends its own `Lifetime`, with no flag to test.
+
+```rivet
+fn coin_at(spot: Vector3) {
+    let coin = Part(
+        Name: "Coin",
+        Size: Vector3(0.4, 3, 3),
+        Position: spot,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    )
+
+    let untaken = Lifetime(within: coin)
+
+    on coin.Touched until untaken |hit| {
+        let character = hit.Parent as? Model ?? return
+        Players.GetPlayerFromCharacter(character) ?? return
+        untaken.end()
+        coin.Destroy()
+    }
+}
+```
+
+```rivet,avoid
+var taken = false
+
+on coin.Touched |hit| {
+    if taken {
+        return
+    }
+
+    taken = true
+    coin.Destroy()
 }
 ```
 
@@ -858,6 +969,10 @@ fn share_of(pot: int, players: int) -> int {
 ## Speed
 
 Write the plain form first. Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, and an `entity struct` keeps its fields in columns. `rivet profile` names the lines that are slow, in Rivet's names.
+
+## Studio plugins
+
+A tool for Studio is a Rivet folder with `[plugin]` in its `rivet.toml`, built and tested as a game is, not a Luau plugin kept beside the game. Its logic sits in functions its tests call off Roblox; its button handlers only read the selection, call them and record one undo step. `examples/tidy` is one.
 
 ## Files
 

@@ -84,23 +84,14 @@ fn step(dt: number) {
 }
 
 fn middle(times: [number]) -> number {
-    for i in 2..times.len() {
-        var j = i
-
-        while j > 1 and times[j - 1] > times[j] {
-            let t = times[j]
-            times[j] = times[j - 1]
-            times[j - 1] = t
-            j -= 1
-        }
-    }
+    times.sort(|a, b| a < b)
 
     times[(times.len() + 1) // 2]
 }
 
 let times: [number] = []
 
-for run in 1..RUNS {
+for _ in 1..RUNS {
     mobs.clear()
 
     for k in 1..COUNT {
@@ -114,7 +105,7 @@ for run in 1..RUNS {
     chosen = 0
     let started = os.clock()
 
-    for s in 1..STEPS {
+    for _ in 1..STEPS {
         step(1 / 60)
     }
 

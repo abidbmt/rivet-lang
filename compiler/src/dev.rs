@@ -137,12 +137,88 @@ fn shown(path: &Path) -> String {
         .to_string()
 }
 
+/// Waits for the next save, and gives the files as they are once still.
+fn next_save(seen: &mut Snapshot, dir: &Path) {
+    loop {
+        std::thread::sleep(Duration::from_millis(100));
+        let now = snapshot(dir);
+        if now == *seen {
+            continue;
+        }
+        // An editor may write a file in more than one go: wait until it is
+        // still for a moment.
+        let mut settled = now;
+        loop {
+            std::thread::sleep(Duration::from_millis(60));
+            let again = snapshot(dir);
+            if again == settled {
+                break;
+            }
+            settled = again;
+        }
+        *seen = settled;
+        return;
+    }
+}
+
+/// Puts a plugin's good build in Studio's plugins folder, and says where.
+fn install(outcome: &Result<project::Built, String>) -> String {
+    let Ok(built) = outcome else {
+        return String::new();
+    };
+    let model = crate::plugin::write(&built.build, &built.layout);
+    match model.and_then(|_| crate::plugin::install(&built.layout)) {
+        Ok(Some(file)) => format!("put in {}\n", shown(&file)),
+        Ok(None) => format!(
+            "no Studio here: built {}\n",
+            shown(&built.build.join(crate::plugin::MODEL))
+        ),
+        Err(e) => format!("not put in Studio: {e}\n"),
+    }
+}
+
+/// `rivet dev` on a Studio plugin: builds and tests it on every save, and
+/// puts each good build in Studio's plugins folder, which Studio loads again
+/// when its "Reload plugins on file changed" setting is on.
+fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
+    let mut stdout = std::io::stdout();
+    let mut seen = snapshot(dir);
+    let mut first = true;
+    loop {
+        if !first {
+            next_save(&mut seen, dir);
+        }
+        let (text, outcome) = step(dir, level);
+        let _ = write!(
+            stdout,
+            "{}{text}{}",
+            if first { "" } else { "\n" },
+            install(&outcome)
+        );
+        if outcome.is_ok() {
+            let _ = write!(stdout, "{}", tests(dir, level, luau));
+        }
+        if first {
+            let _ = writeln!(
+                stdout,
+                "watching {} (Ctrl+C stops); turn on Studio's \"Reload plugins on file changed\" to load each build, or restart Studio",
+                dir.display()
+            );
+            first = false;
+        }
+        let _ = stdout.flush();
+    }
+}
+
 /// Builds and tests, then again after every save, until stopped. Each build
 /// goes to Studio. The plugin is put in Studio's plugins folder if it isn't
 /// there, and the game's place is made if there is none, so the first
 /// `rivet dev` needs nothing else.
 pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     let mut stdout = std::io::stdout();
+    if project::is_plugin(dir).unwrap_or(false) {
+        plugin(dir, level, luau);
+    }
     match sync::install_plugin() {
         Ok(sync::Installed::Written(file)) => println!(
             "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it",
@@ -205,23 +281,7 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", dir.display());
     let _ = stdout.flush();
     loop {
-        std::thread::sleep(Duration::from_millis(100));
-        let now = snapshot(dir);
-        if now == seen {
-            continue;
-        }
-        // An editor may write a file in more than one go: wait until it is
-        // still for a moment.
-        let mut settled = now;
-        loop {
-            std::thread::sleep(Duration::from_millis(60));
-            let again = snapshot(dir);
-            if again == settled {
-                break;
-            }
-            settled = again;
-        }
-        seen = settled;
+        next_save(&mut seen, dir);
         let (text, outcome) = step(dir, level);
         // The build is the plugin's before the line saying so is printed.
         send(&server, dir, &outcome);

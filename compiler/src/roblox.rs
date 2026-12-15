@@ -151,10 +151,27 @@ pub struct Api {
     pub source: String,
 }
 
-/// Roblox's API alone, as api.txt has it.
+/// Roblox's API alone, as api.txt has it, for a game's scripts.
 pub fn base() -> &'static Api {
     static API: OnceLock<Api> = OnceLock::new();
-    API.get_or_init(|| parse(API_TEXT).unwrap_or_else(|e| panic!("compiler/roblox/api.txt: {e}")))
+    API.get_or_init(|| {
+        parse(API_TEXT, false).unwrap_or_else(|e| panic!("compiler/roblox/api.txt: {e}"))
+    })
+}
+
+/// Roblox's API for a Studio plugin's script: a game's, with what only a
+/// plugin may use (api.txt's members marked `plugin`), `plugin` itself, and
+/// properties a plugin may set that a game only reads (`plugin-set`).
+pub fn plugin_base() -> &'static Api {
+    static API: OnceLock<Api> = OnceLock::new();
+    API.get_or_init(|| {
+        parse(API_TEXT, true).unwrap_or_else(|e| panic!("compiler/roblox/api.txt: {e}"))
+    })
+}
+
+/// The API a program is checked against: a plugin's or a game's.
+pub fn base_for(plugin: bool) -> &'static Api {
+    if plugin { plugin_base() } else { base() }
 }
 
 thread_local! {
@@ -180,24 +197,32 @@ pub struct Packages {
     pub key: String,
     /// Where the packages go in the place, and beside the tests.
     pub layout: crate::packages::Layout,
+    /// The program is a Studio plugin (`[plugin]` in its rivet.toml), so it
+    /// is checked against `plugin_base`.
+    pub plugin: bool,
 }
 
 /// Runs `f` with the API of a game that uses `packages`: Roblox's, with the
 /// packages' added. The same set of packages gives the same API, made once,
 /// so the editor checking a game on every change makes it once.
 pub fn with<R>(packages: Option<&Packages>, f: impl FnOnce() -> R) -> R {
-    let merged = packages.filter(|p| !p.luau.is_empty()).map(|p| {
-        use std::sync::Mutex;
-        static MADE: OnceLock<Mutex<HashMap<String, &'static Api>>> = OnceLock::new();
-        let key = p.key.clone();
-        let made = MADE.get_or_init(|| Mutex::new(HashMap::new()));
-        if let Some(&a) = made.lock().unwrap().get(&key) {
-            return a;
-        }
-        let a: &'static Api = Box::leak(Box::new(merge(base(), p)));
-        made.lock().unwrap().insert(key, a);
-        a
-    });
+    let merged = packages
+        .filter(|p| !p.luau.is_empty() || p.plugin)
+        .map(|p| {
+            use std::sync::Mutex;
+            static MADE: OnceLock<Mutex<HashMap<String, &'static Api>>> = OnceLock::new();
+            if p.luau.is_empty() {
+                return plugin_base();
+            }
+            let key = format!("{}{}", if p.plugin { "plugin\n" } else { "" }, p.key);
+            let made = MADE.get_or_init(|| Mutex::new(HashMap::new()));
+            if let Some(&a) = made.lock().unwrap().get(&key) {
+                return a;
+            }
+            let a: &'static Api = Box::leak(Box::new(merge(base_for(p.plugin), p)));
+            made.lock().unwrap().insert(key, a);
+            a
+        });
     let before = CURRENT.with(|c| c.replace(merged));
     struct Restore(Option<&'static Api>);
     impl Drop for Restore {
@@ -290,7 +315,9 @@ impl Api {
     }
 }
 
-fn parse(text: &str) -> Result<Api, String> {
+/// Reads api.txt. A line marked `plugin` is read only for a plugin's API, and
+/// a property marked `plugin-set` is read-only in a game's.
+fn parse(text: &str, plugin: bool) -> Result<Api, String> {
     let mut api = Api::default();
     let mut supers: Vec<Option<String>> = Vec::new();
     enum In {
@@ -312,6 +339,17 @@ fn parse(text: &str) -> Result<Api, String> {
         if line.trim().is_empty() {
             continue;
         }
+        let line = match line.strip_suffix(" plugin") {
+            Some(_) if !plugin => continue,
+            Some(l) => l,
+            None => line,
+        };
+        let line: std::borrow::Cow<str> = match line.strip_suffix(" plugin-set") {
+            Some(l) if plugin => l.into(),
+            Some(l) => format!("{l} readonly").into(),
+            None => line.into(),
+        };
+        let line: &str = &line;
         let (word, rest) = line.trim().split_once(' ').unwrap_or((line.trim(), ""));
         if !line.starts_with(' ') {
             match word {

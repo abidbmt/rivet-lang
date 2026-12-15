@@ -1,0 +1,63 @@
+use tidy.{line_up, snapped}
+
+let toolbar = plugin.CreateToolbar("Tidy")!
+let line_button = toolbar.CreateButton("TidyLineUp", "Space the selected parts evenly between the first and the last", "", "Line up")!
+let snap_button = toolbar.CreateButton("TidySnap", "Move each selected part onto Studio's grid", "", "Snap")!
+line_button.ClickableWhenViewportHidden = true
+snap_button.ClickableWhenViewportHidden = true
+
+fn selected_parts() -> [BasePart] {
+    var parts: [BasePart] = []
+
+    for picked in Selection.Get() {
+        if let part = picked as? BasePart {
+            parts.push(part)
+        }
+    }
+
+    parts
+}
+
+fn begin(name: string) -> string? {
+    ChangeHistoryService.TryBeginRecording(name, name) as? string
+}
+
+fn finish(recording: string?) {
+    if let id = recording {
+        ChangeHistoryService.FinishRecording(id, .Commit, nil)
+    }
+}
+
+on line_button.Click {
+    let parts = selected_parts()
+
+    if parts.len() < 3 {
+        print("Tidy: select three parts or more to line up")
+        return
+    }
+
+    var spots: [Vector3] = []
+
+    for part in parts {
+        spots.push(part.Position)
+    }
+
+    let recording = begin("Line up")
+    let lined = line_up(spots)
+
+    for i in 1..parts.len() {
+        parts[i].Position = lined[i]
+    }
+
+    finish(recording)
+}
+
+on snap_button.Click {
+    let recording = begin("Snap")
+
+    for part in selected_parts() {
+        part.Position = snapped(part.Position, plugin.GridSize)
+    }
+
+    finish(recording)
+}

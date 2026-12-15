@@ -36,7 +36,7 @@ client remote fn tell(text: string) {
 
 client {
     print(shared_add())
-    let p = Progress.of(Players.LocalPlayer ?? return)
+    let p = Progress.of(Players.LocalPlayer!)
     show()
 }
 

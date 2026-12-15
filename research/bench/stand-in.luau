@@ -360,6 +360,8 @@ if __standin then
 	-- A live server's answer; a benchmark sets __standin_studio to play a Studio playtest.
 	methods.IsStudio = function(self) return __standin_studio == true end
 	methods.IsRunning = function(self) return true end
+	-- Roblox's server time: Unix seconds, moving with the stand-in's clock.
+	methods.GetServerTimeNow = function(self) return 1765700000 + now end
 	methods.IsLoaded = function(self) return true end -- the DataModel's, as a client asks
 	methods.IsRunMode = function(self) return false end -- a live server's answer
 	methods.IsEdit = function(self) return false end
@@ -455,6 +457,12 @@ if __standin then
 	v2mt.Min = function(a, b) return v2(math.min(a.X, b.X), math.min(a.Y, b.Y)) end
 	v2mt.Abs = function(a) return v2(math.abs(a.X), math.abs(a.Y)) end
 	v2mt.Lerp = function(a, b, t) return v2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t) end
+	v2mt.Dot = function(a, b) return a.X * b.X + a.Y * b.Y end
+	v2mt.__index = function(v, k)
+		if k == "Magnitude" then return math.sqrt(v.X * v.X + v.Y * v.Y) end
+		if k == "Unit" then local m = math.sqrt(v.X * v.X + v.Y * v.Y); return if m == 0 then v2(0 / 0, 0 / 0) else v2(v.X / m, v.Y / m) end
+		return rawget(v2mt, k)
+	end
 	Vector2 = { new = v2, zero = v2(0, 0), one = v2(1, 1), xAxis = v2(1, 0), yAxis = v2(0, 1) }
 	local udmt, udim = valueType("UDim", function(s, o) return { Scale = s or 0, Offset = o or 0 } end)
 	udmt.__add = function(a, b) return udim(a.Scale + b.Scale, a.Offset + b.Offset) end

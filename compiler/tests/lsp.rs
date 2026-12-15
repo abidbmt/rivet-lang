@@ -860,3 +860,268 @@ fn uris_read_as_vs_code_writes_them() {
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
 }
+
+impl Editor {
+    /// The quick fixes the server offers over a span of a file's text.
+    fn fixes(&mut self, file: &str, at: (u32, u32), end: (u32, u32)) -> Vec<Json> {
+        let uri = self.uri(file);
+        let r = self.request(
+            "textDocument/codeAction",
+            &format!(
+                r#"{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":{},"character":{}}},"end":{{"line":{},"character":{}}}}},"context":{{"diagnostics":[]}}}}"#,
+                at.0, at.1, end.0, end.1
+            ),
+        );
+        r.arr().to_vec()
+    }
+}
+
+/// The text with a code action's edits made, as the editor makes them.
+fn fix_applied(text: &str, uri: &str, action: &Json) -> String {
+    let offset = |p: &Json| {
+        let line = p.at("line").num().unwrap() as usize;
+        let col = p.at("character").num().unwrap() as usize;
+        text.split_inclusive('\n')
+            .take(line)
+            .map(str::len)
+            .sum::<usize>()
+            + col
+    };
+    // A URI's dots aren't a path to `at`.
+    let Json::Obj(changes) = action.at("edit.changes") else {
+        panic!("no changes in {action:?}");
+    };
+    let (_, edits) = changes.iter().find(|(k, _)| k == uri).unwrap();
+    let mut edits: Vec<(usize, usize, String)> = edits
+        .arr()
+        .iter()
+        .map(|e| {
+            (
+                offset(e.at("range.start")),
+                offset(e.at("range.end")),
+                e.at("newText").str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+    let mut out = text.to_string();
+    for (s, e, t) in edits {
+        out.replace_range(s..e, &t);
+    }
+    out
+}
+
+fn position_of(text: &str, what: &str) -> (u32, u32) {
+    let at = text.find(what).unwrap_or_else(|| panic!("no `{what}`"));
+    let line = text[..at].matches('\n').count() as u32;
+    let col = (at - text[..at].rfind('\n').map_or(0, |i| i + 1)) as u32;
+    (line, col)
+}
+
+#[test]
+fn an_errors_own_fix_is_a_quick_fix() {
+    let mut e = Editor::on("tests/editor/game", "fixes");
+    e.open("round.rivet");
+    e.open("rules.rivet");
+    let uri = e.uri("round.rivet");
+
+    // A typo: the fix writes the name it meant.
+    let good = e.text("round.rivet");
+    let bad = good.replacen("left -= dt", "lft -= dt", 1);
+    e.change("round.rivet", &bad);
+    assert_eq!(e.errors("round.rivet").len(), 1);
+    let at = position_of(&bad, "lft");
+    let fixes = e.fixes("round.rivet", at, (at.0, at.1 + 3));
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(fixes[0].at("title").str(), Some("Change to `left`"));
+    assert_eq!(fixes[0].at("kind").str(), Some("quickfix"));
+    assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(true));
+    assert_eq!(fix_applied(&bad, &uri, &fixes[0]), good);
+    e.change("round.rivet", &good);
+
+    // A `match` that misses a case: the fix adds its arm, and the file
+    // checks.
+    let ruri = e.uri("rules.rivet");
+    let rules = e.text("rules.rivet");
+    let missing = rules.replacen(
+        "        Red => \"Red\"\n        Blue => \"Blue\"\n",
+        "        Red => \"Red\"\n",
+        1,
+    );
+    e.change("rules.rivet", &missing);
+    let errs = e.errors("rules.rivet");
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(
+        errs[0].3.starts_with("this `match` misses `Blue`"),
+        "{errs:?}"
+    );
+    let at = (errs[0].0, errs[0].1);
+    let fixes = e.fixes("rules.rivet", at, at);
+    assert_eq!(fixes[0].at("title").str(), Some("Add `Blue => ...`"));
+    let fixed = fix_applied(&missing, &ruri, &fixes[0]);
+    assert!(
+        fixed.contains("        Red => \"Red\"\n        Blue => error(\"not written yet\")\n    }"),
+        "{fixed}"
+    );
+    e.change("rules.rivet", &fixed);
+    assert_eq!(e.errors("rules.rivet"), vec![]);
+    e.change("rules.rivet", &rules);
+
+    // A warning's fix: a name never read goes, with its line.
+    let unused = rules.replacen(
+        "    let full = 10 + level * 3\n",
+        "    let full = 10 + level * 3\n    let spare = full * 2\n",
+        1,
+    );
+    e.change("rules.rivet", &unused);
+    let at = position_of(&unused, "spare");
+    let fixes = e.fixes("rules.rivet", at, at);
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(fixes[0].at("title").str(), Some("Remove `spare`"));
+    assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(false));
+    assert_eq!(fix_applied(&unused, &ruri, &fixes[0]), rules);
+    e.close();
+}
+
+#[test]
+fn a_call_shows_what_it_takes_as_it_is_written() {
+    let mut e = Editor::on("tests/editor/game", "signature");
+    e.open("rules.rivet");
+    let rules = e.text("rules.rivet");
+    let sig = |e: &mut Editor, line: u32, col: u32| {
+        e.request(
+            "textDocument/signatureHelp",
+            &e.at("rules.rivet", line, col),
+        )
+    };
+
+    // Roblox's own: the second value of `math.min`.
+    let (line, col) = position_of(&rules, "math.min(1, ");
+    let r = sig(&mut e, line, col + "math.min(1, ".len() as u32);
+    let label = r.at("signatures").arr()[0]
+        .at("label")
+        .str()
+        .unwrap()
+        .to_string();
+    assert!(label.starts_with("math.min("), "{label}");
+    assert_eq!(r.at("activeParameter").num(), Some(1.0));
+
+    // The game's own, half typed, so the file doesn't parse: the last
+    // check that did knows it.
+    let half = rules.replacen(
+        "    let full = 10 + level * 3\n",
+        "    let full = 10 + level * 3\n    orb_damage(level, \n",
+        1,
+    );
+    e.change("rules.rivet", &half);
+    let (line, col) = position_of(&half, "orb_damage(level, ");
+    let r = sig(&mut e, line, col + "orb_damage(level, ".len() as u32);
+    let s = &r.at("signatures").arr()[0];
+    assert_eq!(
+        s.at("label").str(),
+        Some("orb_damage(level: int, flown: number) -> int")
+    );
+    assert_eq!(r.at("activeParameter").num(), Some(1.0));
+    let p = s.at("parameters").arr()[1].at("label").arr();
+    let (from, to) = (p[0].num().unwrap() as usize, p[1].num().unwrap() as usize);
+    assert_eq!(&s.at("label").str().unwrap()[from..to], "flown: number");
+
+    // Outside any call, nothing.
+    e.change("rules.rivet", &rules);
+    assert_eq!(sig(&mut e, 0, 0), Json::Null);
+    e.close();
+}
+
+#[test]
+fn a_name_without_a_type_shows_the_one_it_has() {
+    let mut e = Editor::on("tests/editor/game", "hints");
+    e.open("rules.rivet");
+    let rules = e.text("rules.rivet");
+    let uri = e.uri("rules.rivet");
+    let lines = rules.matches('\n').count();
+    let r = e.request(
+        "textDocument/inlayHint",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{uri}"}},"range":{{"start":{{"line":0,"character":0}},"end":{{"line":{lines},"character":0}}}}}}"#
+        ),
+    );
+    let hints: Vec<(u32, u32, String)> = r
+        .arr()
+        .iter()
+        .map(|h| {
+            (
+                h.at("position.line").num().unwrap() as u32,
+                h.at("position.character").num().unwrap() as u32,
+                h.at("label").str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let after = |what: &str, name: &str| {
+        let (l, c) = position_of(&rules, what);
+        let c = c + what.find(name).unwrap() as u32 + name.len() as u32;
+        (l, c)
+    };
+    let (l, c) = after("let full = 10", "full");
+    assert!(hints.contains(&(l, c, ": int".into())), "{hints:?}");
+    let (l, c) = after("let past = math.min", "past");
+    assert!(hints.contains(&(l, c, ": number".into())), "{hints:?}");
+    // A parameter has its type written: no hint.
+    let (l, _) = position_of(&rules, "pub fn orb_damage(level: int");
+    assert!(!hints.iter().any(|h| h.0 == l), "{hints:?}");
+    e.close();
+}
+
+#[test]
+fn the_outline_lists_what_a_file_declares() {
+    let mut e = Editor::on("tests/editor/game", "outline");
+    e.open("rules.rivet");
+    let uri = e.uri("rules.rivet");
+    let r = e.request(
+        "textDocument/documentSymbol",
+        &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
+    );
+    let names: Vec<String> = r
+        .arr()
+        .iter()
+        .map(|s| s.at("name").str().unwrap().to_string())
+        .collect();
+    for n in ["Side", "Goal", "ORB_REACH", "orb_damage", "price"] {
+        assert!(names.contains(&n.to_string()), "{n}: {names:?}");
+    }
+    let side = r
+        .arr()
+        .iter()
+        .find(|s| s.at("name").str() == Some("Side"))
+        .unwrap();
+    assert_eq!(side.at("kind").num(), Some(10.0), "an enum");
+    let cases: Vec<&str> = side
+        .at("children")
+        .arr()
+        .iter()
+        .map(|c| c.at("name").str().unwrap())
+        .collect();
+    assert_eq!(cases, ["Red", "Blue"]);
+    let price = r
+        .arr()
+        .iter()
+        .find(|s| s.at("name").str() == Some("price"))
+        .unwrap();
+    assert_eq!(price.at("detail").str(), Some("(level: int) -> int"));
+    e.close();
+}
+
+/// Neovim's syntax file is the one the compiler writes from its own words.
+#[test]
+fn the_neovim_syntax_is_the_compilers() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../editors/nvim/syntax/rivet.vim");
+    let want = rivet::editor::grammar::vim();
+    if std::env::var("RIVET_ACCEPT").is_ok() {
+        std::fs::write(&path, &want).unwrap();
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        have == want,
+        "{} is not what the compiler writes: RIVET_ACCEPT=1 cargo test",
+        path.display()
+    );
+}

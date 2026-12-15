@@ -14,7 +14,7 @@ pub saved struct Gatherer {
 
 -- A star landed beside you: you are thrown away from it.
 client remote fn shaken(from: Vector3) {
-    let root = Players.LocalPlayer?.Character?.HumanoidRootPart ?? return
+    let root = Players.LocalPlayer!.Character?.HumanoidRootPart ?? return
     let away = root.Position - from
     let flat = Vector3(away.X, 0, away.Z)
     let push = if flat.Magnitude > 0.1 { flat.Unit } else { Vector3(1, 0, 0) }

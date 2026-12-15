@@ -51,6 +51,7 @@ const OFF_ROBLOX: &[&str] = &[
     "vector.",
     "os.clock",
     "os.time",
+    "rivet_now",
     "Vector3.new",
     "task.wait",
     "task.delay",
@@ -447,9 +448,6 @@ pub fn merge(
     out
 }
 
-/// Runs each test of a tests' module, each in a Luau of its own so that no
-/// test sees what another changed, with Luau's line numbers turned into
-/// Rivet's.
 /// What Luau printed, out then errors, with its lines ended by `\n`: Luau on
 /// Windows ends them with `\r\n`.
 pub fn printed(out: &std::process::Output) -> String {
@@ -461,6 +459,9 @@ pub fn lf(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+/// Runs each test of a tests' module, each in a Luau of its own so that no
+/// test sees what another changed, with Luau's line numbers turned into
+/// Rivet's.
 pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, String> {
     run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
 }
@@ -499,6 +500,16 @@ pub fn run_counting(
     Ok((outcomes, hits.map(|h| covered(module, &h))))
 }
 
+/// A Luau given by a path made absolute, since its run starts in another
+/// folder; a bare name is left to the PATH.
+pub fn absolute(luau: &Path) -> std::path::PathBuf {
+    if luau.components().count() > 1 {
+        std::path::absolute(luau).unwrap_or_else(|_| luau.to_path_buf())
+    } else {
+        luau.to_path_buf()
+    }
+}
+
 static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Each test's outcome, and with a folder to count in, how many times each
@@ -510,15 +521,25 @@ fn run_each(
     file: &Path,
     counting: Option<&Path>,
 ) -> Result<(Vec<Outcome>, Option<HashMap<u32, u64>>), String> {
-    let chunk = file.to_string_lossy().into_owned();
+    // Run from the file's own folder, by its bare name, so Luau names it
+    // the same on every system and finds the packages beside it: on Windows
+    // a full path comes back with its slashes turned and its folders
+    // shortened.
+    let here = file.parent().unwrap_or(Path::new("."));
+    let chunk = format!(
+        "./{}",
+        file.file_name().unwrap_or_default().to_string_lossy()
+    );
+    let luau = &absolute(luau);
     let mut hits: Option<HashMap<u32, u64>> = counting.map(|_| HashMap::new());
     let mut go = |args: &[String], count: bool| -> Result<String, String> {
         let mut command = Command::new(luau);
-        if let Some(dir) = counting.filter(|_| count) {
-            command.arg("--coverage").current_dir(dir);
+        command.current_dir(here);
+        if counting.is_some() && count {
+            command.arg("--coverage");
         }
         let out = command
-            .arg(file)
+            .arg(&chunk)
             .arg("-a")
             .args(args)
             .output()

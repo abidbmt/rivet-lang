@@ -9,11 +9,11 @@
           "title": "A coin that pays once, then comes back",
           "file": "main.rivet",
           "line": 52,
-          "note": "Three things can be missing when a part touches a coin: a model, a player, the player's collector, gone once they leave. Rivet will not let the code read one before it handles the `nil`; `?? return` does.",
-          "rivet": "on coin.Touched |hit| {\n    if taken { return }\n    let character = hit.Parent as? Model ?? return\n    let player = Players.GetPlayerFromCharacter(character) ?? return\n    let collector = Collector.of(player) ?? return\n    taken = true\n    collector.coins += kind.value\n    coin.Parent = nil\n\n    after(COME_BACK) {\n        coin.Position = random_spot()\n        coin.Parent = workspace\n        taken = false\n    }\n}\n",
-          "server": "coin.Touched:Connect(rivet_thread(\"`on` at main.rivet:52\", function(hit)\n\tif taken then\n\t\treturn\n\tend\n\n\tlocal character = hit.Parent\n\n\tif character ~= nil and not character:IsA(\"Model\") then\n\t\tcharacter = nil\n\tend\n\n\tif character == nil then\n\t\treturn\n\tend\n\n\tlocal player = Players:GetPlayerFromCharacter(character)\n\n\tif player == nil then\n\t\treturn\n\tend\n\n\tlocal collector: {any} = Collector.of[player]\n\n\tif collector == nil then\n\t\treturn\n\tend\n\n\ttaken = true\n\tcollector.coins += kind.value\n\trivet_show(rivet_shows[1])\n\tcoin.Parent = nil\n\n\ttask.delay(5, rivet_thread(\"`after` at main.rivet:61\", function()\n\t\tcoin.Position = random_spot()\n\t\tcoin.Parent = workspace\n\t\ttaken = false\n\tend, true))\nend, true))\n",
+          "note": "Three things can be missing when a part touches a coin: a model, a player, the player's collector, gone once they leave. Rivet will not let the code read one before it handles the `nil`; `?? return` does. A coin pays once: its handler ends with `untaken`, so no flag is tested on every touch.",
+          "rivet": "on coin.Touched until untaken |hit| {\n    let character = hit.Parent as? Model ?? return\n    let player = Players.GetPlayerFromCharacter(character) ?? return\n    let collector = Collector.of(player) ?? return\n    untaken.end()\n    collector.coins += kind.value\n    coin.Destroy()\n\n    after(COME_BACK) {\n        place_coin()\n    }\n}\n",
+          "server": "rivet_tie(coin.Touched:Connect(rivet_thread(\"`on` at main.rivet:52\", function(hit)\n\tlocal character = hit.Parent\n\n\tif character ~= nil and not character:IsA(\"Model\") then\n\t\tcharacter = nil\n\tend\n\n\tif character == nil then\n\t\treturn\n\tend\n\n\tlocal player = Players:GetPlayerFromCharacter(character)\n\n\tif player == nil then\n\t\treturn\n\tend\n\n\tlocal collector: {any} = Collector.of[player]\n\n\tif collector == nil then\n\t\treturn\n\tend\n\n\trivet_life_end(untaken)\n\tcollector.coins += kind.value\n\trivet_show(rivet_shows[1])\n\tcoin:Destroy()\n\n\ttask.delay(5, rivet_thread(\"`after` at main.rivet:60\", function()\n\t\tplace_coin()\n\tend, true))\nend, true)), untaken)\n",
           "client": null,
-          "by_hand": "local taken = false\n\ncoin.Touched:Connect(function(hit)\n\tif taken then\n\t\treturn\n\tend\n\n\tlocal character = hit.Parent\n\n\tif character == nil or not character:IsA(\"Model\") then\n\t\treturn\n\tend\n\n\tlocal player = Players:GetPlayerFromCharacter(character)\n\n\tif player == nil then\n\t\treturn\n\tend\n\n\tlocal counter = counters[player]\n\n\tif counter == nil then\n\t\treturn\n\tend\n\n\ttaken = true\n\tcounter.Value += kind.value\n\tcoin.Parent = nil\n\n\ttask.delay(COME_BACK, function()\n\t\tcoin.Position = randomSpot()\n\t\tcoin.Parent = workspace\n\t\ttaken = false\n\tend)\nend)\n"
+          "by_hand": "local taken = false\n\ncoin.Touched:Connect(function(hit)\n\tif taken then\n\t\treturn\n\tend\n\n\tlocal character = hit.Parent\n\n\tif character == nil or not character:IsA(\"Model\") then\n\t\treturn\n\tend\n\n\tlocal player = Players:GetPlayerFromCharacter(character)\n\n\tif player == nil then\n\t\treturn\n\tend\n\n\tlocal counter = counters[player]\n\n\tif counter == nil then\n\t\treturn\n\tend\n\n\ttaken = true\n\tcounter.Value += kind.value\n\tcoin:Destroy()\n\n\ttask.delay(COME_BACK, placeCoin)\nend)\n"
         }
       ],
       "slips": [
@@ -29,20 +29,20 @@
         {
           "title": "A player who might not be there",
           "file": "main.rivet",
-          "line": 55,
+          "line": 54,
           "before": "let player = Players.GetPlayerFromCharacter(character) ?? return",
           "after": "let player = Players.GetPlayerFromCharacter(character)",
           "note": "In Luau, a part that is no one's character gives `nil`, and `counters[nil]` reads nothing without a word.",
-          "error": "main.rivet:56:38: error[maybe-nil]: expected Player, and this is Player?\n  56 |         let collector = Collector.of(player) ?? return\n     |                                      ^^^^^^\n    help: handle the nil where `player` is made: `let player = Players.GetPlayerFromCharacter(character) ?? return`\n"
+          "error": "main.rivet:55:38: error[maybe-nil]: expected Player, and this is Player?\n  55 |         let collector = Collector.of(player) ?? return\n     |                                      ^^^^^^\n    help: handle the nil where `player` is made: `let player = Players.GetPlayerFromCharacter(character) ?? return`\n"
         },
         {
           "title": "A typo in a field",
           "file": "main.rivet",
-          "line": 58,
+          "line": 57,
           "before": "collector.coins += kind.value",
           "after": "collector.coins += kind.valeu",
           "note": "In Luau, `kind.valeu` is `nil`, and the script stops the first time a player touches a coin.",
-          "error": "main.rivet:58:33: error[no-member]: `Kind` has no field `valeu`\n  58 |         collector.coins += kind.valeu\n     |                                 ^^^^^\n    help: did you mean `value`?\n"
+          "error": "main.rivet:57:33: error[no-member]: `Kind` has no field `valeu`\n  57 |         collector.coins += kind.valeu\n     |                                 ^^^^^\n    help: did you mean `value`?\n"
         }
       ]
     },
@@ -54,7 +54,7 @@
         {
           "title": "The client asks to build, the server checks",
           "file": "main.rivet",
-          "line": 151,
+          "line": 150,
           "note": "The client calls `build(.Turret, mouse.Hit.Position)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.",
           "rivet": "server remote fn build(player: Player, kind: Kind, at: Vector3) {\n    let progress = Progress.of(player) ?? return\n    let cost = price(kind)\n\n    if progress.coins < cost {\n        tell(player, \"A {name(kind)} costs {cost} coins, and you have {progress.coins}\")\n        return\n    }\n\n    let key = key_of(at)\n\n    if grid[key] != nil or at.Magnitude > 120 {\n        tell(player, \"You can't build there\")\n        return\n    }\n\n    let spot = Vector3(\n        math.floor(at.X / CELL + 0.5) * CELL,\n        0,\n        math.floor(at.Z / CELL + 0.5) * CELL,\n    )\n\n    let height = if kind == .Turret { 5 } else { 3 }\n\n    let part = Part(\n        Name: name(kind),\n        Size: Vector3(CELL, height, CELL),\n        CFrame: CFrame(spot + Vector3(0, height / 2, 0)),\n        Color: if kind == .Turret { Color3.fromRGB(60, 120, 230) } else { Color3.fromRGB(130, 130, 130) },\n        Anchored: true,\n        Parent: workspace,\n    )\n\n    let building = Building(kind: kind, owner: player, key: key, center: spot, part: part)\n    buildings.push(building)\n    grid[key] = building\n    pay(player, -cost)\n}\n",
           "server": "local function build(player, rivet_b)\n\tif type(rivet_b) ~= \"buffer\" then\n\t\treturn\n\tend\n\n\tif buffer.len(rivet_b) ~= 13 then\n\t\treturn\n\tend\n\n\tlocal rivet_at = 0\n\tlocal kind = buffer.readu8(rivet_b, rivet_at)\n\n\tif kind > 1 then\n\t\treturn\n\tend\n\n\tlocal at = vector.create(buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9))\n\n\tif (at.X + at.Y + at.Z) * 0 ~= 0 then\n\t\treturn\n\tend\n\n\tlocal rivet_r = rivet_ring\n\trivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b\n\tlocal progress: {any} = Progress.saves[player]\n\n\tif progress == nil then\n\t\treturn\n\tend\n\n\tlocal cost: number = price(kind)\n\tlocal progress_coins: number = progress.coins\n\n\tif progress_coins < cost then\n\t\tremote_tell:FireClient(player, `A {name(kind)} costs {cost} coins, and you have {progress_coins}`)\n\t\treturn\n\tend\n\n\tlocal key: number = key_of(at)\n\n\tif grid[key] ~= nil or vector.magnitude(at) > 120 then\n\t\tremote_tell:FireClient(player, \"You can't build there\")\n\t\treturn\n\tend\n\n\tlocal spot: vector = Vector3.new(math.floor(at.X / 4 + 0.5) * 4, 0, math.floor(at.Z / 4 + 0.5) * 4)\n\tlocal height: number = if kind == 0 then 5 else 3\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = name(kind)\n\tpart.Size = Vector3.new(4, height, 4)\n\tpart.CFrame = CFrame.new(spot + Vector3.new(0, height / 2, 0))\n\tpart.Color = if kind == 0 then Color3.fromRGB(60, 120, 230) else Color3.fromRGB(130, 130, 130)\n\tpart.Anchored = true\n\tpart.Parent = workspace\n\tlocal building: {any} = {kind = kind, owner = player, key = key, center = spot, part = part, health = 40, next_shot = 0}\n\ttable.insert(buildings, building)\n\tgrid[key] = building\n\tpay(player, -cost)\nend\n\nremote_build.OnServerEvent:Connect(rivet_thread(\"remote `build`\", build, true, nil, 1))\nrivet_said[1] = {\"build\", rivet_unpack.build, {\"Turret\", \"Wall\"}, \"v\"}\n\n",
@@ -64,10 +64,10 @@
         {
           "title": "An enemy walks, hits or is stunned",
           "file": "main.rivet",
-          "line": 195,
+          "line": 194,
           "note": "`Goal` is an enum whose cases carry their own values: a building only while hitting, an end time only while stunned. The `match` must handle every case.",
           "rivet": "match enemy.goal {\n    Walking => {\n        if enemy.next > PATH.len() {\n            base_health -= 1\n            enemy.health = 0\n            continue\n        }\n\n        if let building = grid[key_of(enemy.position)] {\n            enemy.goal = .Hitting(building, next_swing: now + SWING)\n            continue\n        }\n\n        let offset = PATH[enemy.next] - enemy.position\n\n        if offset.Magnitude <= reach {\n            enemy.position = PATH[enemy.next]\n            enemy.next += 1\n        } else {\n            enemy.position += offset.Unit * reach\n        }\n    }\n    Hitting(building, next_swing) => {\n        if building.health <= 0 {\n            enemy.goal = .Walking\n        } else if now >= next_swing {\n            building.health -= HIT\n            enemy.goal = .Hitting(building, next_swing: now + SWING)\n        }\n    }\n    Stunned(ends) => {\n        if now >= ends {\n            enemy.goal = .Walking\n        }\n    }\n}\n",
-          "server": "local _7 = enemy.goal\n\nif _7 == \"Walking\" then\n\tlocal enemy_next: number = enemy.next\n\n\tif enemy_next > PATH_len then\n\t\tbase_health -= 1\n\t\tenemy.health = 0\n\t\tcontinue\n\tend\n\n\tlocal enemy_position: vector = enemy.position\n\tlocal building: {any}? = grid[key_of(enemy_position)]\n\n\tif building ~= nil then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Hitting\", building, now + 1\n\t\tcontinue\n\tend\n\n\tlocal PATH_item: vector = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)\n\tlocal offset: vector = PATH_item - enemy_position\n\n\tif vector.magnitude(offset) <= reach then\n\t\tenemy.position = PATH_item\n\t\tenemy.next = enemy_next + 1\n\telse\n\t\tenemy.position = enemy_position + vector.normalize(offset) * reach\n\tend\nelseif _7 == \"Hitting\" then\n\tlocal building, next_swing = enemy.goal_1, enemy.goal_2\n\tlocal building_health: number = building.health\n\n\tif building_health <= 0 then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Walking\", false, false\n\telseif now >= next_swing then\n\t\tbuilding.health = building_health - 10\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Hitting\", building, now + 1\n\tend\nelse\n\tlocal ends = enemy.goal_1\n\n\tif now >= ends then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Walking\", false, false\n\tend\nend\n",
+          "server": "local _11 = enemy.goal\n\nif _11 == \"Walking\" then\n\tif enemy.next > #PATH then\n\t\tbase_health -= 1\n\t\trivet_show(rivet_shows[2])\n\t\tenemy.health = 0\n\t\tcontinue\n\tend\n\n\tlocal enemy_position: vector = enemy.position\n\tlocal building: {any}? = grid[key_of(enemy_position)]\n\n\tif building ~= nil then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Hitting\", building, now + 1\n\t\tcontinue\n\tend\n\n\tlocal enemy_next: number = enemy.next\n\tlocal PATH_item: vector = PATH[enemy_next] or rivet_past_end(PATH, enemy_next)\n\tlocal offset: vector = PATH_item - enemy_position\n\n\tif vector.magnitude(offset) <= reach then\n\t\tenemy.position = PATH_item\n\t\tenemy.next = enemy_next + 1\n\telse\n\t\tenemy.position = enemy_position + vector.normalize(offset) * reach\n\tend\nelseif _11 == \"Hitting\" then\n\tlocal building, next_swing = enemy.goal_1, enemy.goal_2\n\tlocal building_health: number = building.health\n\n\tif building_health <= 0 then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Walking\", false, false\n\telseif now >= next_swing then\n\t\tbuilding.health = building_health - 10\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Hitting\", building, now + 1\n\tend\nelse\n\tlocal ends = enemy.goal_1\n\n\tif now >= ends then\n\t\tenemy.goal, enemy.goal_1, enemy.goal_2 = \"Walking\", false, false\n\tend\nend\n",
           "client": null,
           "by_hand": "for _, enemy in enemies do\n\tlocal goal = enemy.goal\n\n\tif goal.kind == \"Walking\" then\n\t\tif enemy.next > #PATH then\n\t\t\tbaseHealth -= 1\n\t\t\tenemy.health = 0\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal building = grid[keyOf(enemy.position)]\n\n\t\tif building ~= nil then\n\t\t\tenemy.goal = { kind = \"Hitting\", building = building, nextSwing = now + SWING }\n\t\t\tcontinue\n\t\tend\n\n\t\tlocal offset = PATH[enemy.next] - enemy.position\n\n\t\tif offset.Magnitude <= reach then\n\t\t\tenemy.position = PATH[enemy.next]\n\t\t\tenemy.next += 1\n\t\telse\n\t\t\tenemy.position += offset.Unit * reach\n\t\tend\n\telseif goal.kind == \"Hitting\" then\n\t\tif goal.building.health <= 0 then\n\t\t\tenemy.goal = WALKING\n\t\telseif now >= goal.nextSwing then\n\t\t\tgoal.building.health -= HIT\n\t\t\tenemy.goal = { kind = \"Hitting\", building = goal.building, nextSwing = now + SWING }\n\t\tend\n\telseif goal.kind == \"Stunned\" then\n\t\tif now >= goal.ends then\n\t\t\tenemy.goal = WALKING\n\t\tend\n\tend\nend\n"
         }
@@ -76,29 +76,29 @@
         {
           "title": "A case left out of a match",
           "file": "main.rivet",
-          "line": 44,
+          "line": 45,
           "before": "Wall => \"wall\"",
           "after": "",
           "note": "In Luau, a wall's name is `nil`, and the part is named \"Part\" without a word.",
-          "error": "main.rivet:42:5: error[match]: this `match` misses `Wall`\n  42 |     match kind {\n     |     ^^^^^^^^^^^^\n    help: add `Wall => ...`, or `_ => ...` for the rest\n"
+          "error": "main.rivet:43:5: error[match]: this `match` misses `Wall`\n  43 |     match kind {\n     |     ^^^^^^^^^^^^\n    help: add `Wall => ...`, or `_ => ...` for the rest\n"
         },
         {
           "title": "The wrong kind of value sent to the server",
           "file": "main.rivet",
-          "line": 424,
+          "line": 413,
           "before": "build(.Turret, mouse.Hit.Position)",
           "after": "build(.Turret, mouse.Hit)",
           "note": "In Luau, the server gets a CFrame where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.",
-          "error": "main.rivet:424:24: error[wrong-type]: expected Vector3, and this is CFrame\n  424 |         build(.Turret, mouse.Hit)\n      |                        ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
+          "error": "main.rivet:413:24: error[wrong-type]: expected Vector3, and this is CFrame\n  413 |         build(.Turret, mouse.Hit)\n      |                        ^^^^^^^^^\n     help: a CFrame's place is its `Position`: `mouse.Hit.Position`\n"
         },
         {
           "title": "Server code called from the client",
           "file": "main.rivet",
-          "line": 428,
+          "line": 417,
           "before": "build(.Wall, mouse.Hit.Position)",
           "after": "pay(player, 1000)",
           "note": "In Luau, a client can't reach the server's functions, and the line stops with \"attempt to call a nil value\" when a player presses R.",
-          "error": "main.rivet:142:20: error[side]: `Progress` is saved on the server, and this runs on the client\n  142 |     let progress = Progress.of(player) ?? return\n      |                    ^^^^^^^^^^^^^^^^^^^\n     help: a client reads its own player's as `Progress.mine`\n"
+          "error": "main.rivet:417:13: error[no-name]: no name `player` here\n  417 |         pay(player, 1000)\n      |             ^^^^^^\n     help: `Player` is a type: a value of it is named first, as a function's value `player: Player` or with `let player = ...`\n"
         }
       ]
     },
@@ -142,7 +142,7 @@
           "title": "The client's screen used on the server",
           "file": "main.rivet",
           "line": 362,
-          "before": "flash(body.root.Position, Color3.fromRGB(80, 230, 120), 6)",
+          "before": "flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)",
           "after": "ready_at.clear()",
           "note": "In Luau, the server's script has no `ready_at`: it is a global that reads `nil`, and the heal stops there.",
           "error": "main.rivet:362:5: error[side]: `ready_at` lives on the client, and this runs on the server\n  362 |     ready_at.clear()\n      |     ^^^^^^^^\n     help: the server changes what a client has through a `client remote fn`, which runs there\n"
@@ -169,7 +169,7 @@
           "line": 37,
           "note": "`saved struct` is the whole of the saving: load with retries, a session lock, saves on a timer and when the player leaves. `@leaderboard` makes the leaderboard's column and keeps it in step with `wins`. The saving itself is Rivet's runtime, written once at the top of the module, so the Luau for these lines is short. The hand-written version uses ProfileStore (MadStudioRoblox/ProfileStore at 45c9847, 2,242 lines), the library most games reach for, with the steps its docs give.",
           "rivet": "saved struct Record {\n    @leaderboard\n    wins: int = 0\n\n    played: int = 0\n}\n\nfn add_win(player: Player) {\n    let record = Record.of(player) ?? return\n    record.wins += 1\n}\n",
-          "server": "local Record = rivet_saved(\"Record\", function()\n\treturn {wins = 0, played = 0}\nend, {\n\t{\"wins\", \"int\", nil},\n\t{\"played\", \"int\", nil},\n}, false)\n\nlocal standing\nlocal LOBBY: vector = Vector3.new(0, 3, 0)\nlocal ARENA: vector = Vector3.new(0, 80, 160)\n\ndo\n\tlocal _1 = Instance.new(\"Part\")\n\t_1.Name = \"Lobby\"\n\t_1.Size = Vector3.new(70, 2, 70)\n\t_1.CFrame = CFrame.new(Vector3.new(0, -1, 0))\n\t_1.Color = Color3.fromRGB(110, 160, 110)\n\t_1.Material = Enum.Material.Grass\n\t_1.Anchored = true\n\t_1.Parent = workspace\nend\n\ndo\n\tlocal _2 = Instance.new(\"SpawnLocation\")\n\t_2.Size = Vector3.new(10, 1, 10)\n\t_2.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))\n\t_2.Anchored = true\n\t_2.Parent = workspace\nend\n\nlocal status: string = \"Joining\"\nrivet_syncs[1] = rivet_sync(function() return status end, function(v) remote_synced_status:FireAllClients(v) end, function(p, v) remote_synced_status:FireClient(p, v) end)\n\nRecord.loaded:Connect(rivet_thread(\"`on` at main.rivet:37\", function(rivet_player, rivet_it: {any})\n\tlocal rivet_board = rivet_player:FindFirstChild(\"leaderstats\")\n\n\tif rivet_board == nil then\n\t\tlocal _3 = Instance.new(\"Folder\")\n\t\t_3.Name = \"leaderstats\"\n\t\t_3.Parent = rivet_player\n\t\trivet_board = _3\n\tend\n\n\tdo\n\t\tlocal _4 = Instance.new(\"IntValue\")\n\t\t_4.Name = \"Wins\"\n\n\t\tlocal function _5()\n\t\t\t_4.Value = rivet_it.wins\n\t\tend\n\n\t\trivet_follow(_4, _5, rivet_shows[3])\n\t\t_4.Parent = rivet_board\n\tend\nend, true))\n\n@native local function add_win(player)\n\tlocal record: {any} = Record.saves[player]\n\n\tif record == nil then\n\t\treturn\n\tend\n\n\trecord.wins += 1\n\trivet_show(rivet_shows[3])\nend\n\n",
+          "server": "local Record = rivet_saved(\"Record\", function()\n\treturn {wins = 0, played = 0}\nend, {\n\t{\"wins\", \"int\", nil},\n\t{\"played\", \"int\", nil},\n}, false)\n\nlocal tile_at, standing\nlocal LOBBY: vector = Vector3.new(0, 3, 0)\nlocal ARENA: vector = Vector3.new(0, 80, 160)\n\ndo\n\tlocal _1 = Instance.new(\"Part\")\n\t_1.Name = \"Lobby\"\n\t_1.Size = Vector3.new(70, 2, 70)\n\t_1.CFrame = CFrame.new(Vector3.new(0, -1, 0))\n\t_1.Color = Color3.fromRGB(110, 160, 110)\n\t_1.Material = Enum.Material.Grass\n\t_1.Anchored = true\n\t_1.Parent = workspace\nend\n\ndo\n\tlocal _2 = Instance.new(\"SpawnLocation\")\n\t_2.Size = Vector3.new(10, 1, 10)\n\t_2.CFrame = CFrame.new(Vector3.new(0, 0.5, 0))\n\t_2.Anchored = true\n\t_2.Parent = workspace\nend\n\nlocal status: string = \"Joining\"\nrivet_syncs[1] = rivet_sync(function() return status end, function(v) remote_synced_status:FireAllClients(v) end, function(p, v) remote_synced_status:FireClient(p, v) end)\n\nRecord.loaded:Connect(rivet_thread(\"`on` at main.rivet:37\", function(rivet_player, rivet_it: {any})\n\tlocal rivet_board = rivet_player:FindFirstChild(\"leaderstats\")\n\n\tif rivet_board == nil then\n\t\tlocal _3 = Instance.new(\"Folder\")\n\t\t_3.Name = \"leaderstats\"\n\t\t_3.Parent = rivet_player\n\t\trivet_board = _3\n\tend\n\n\tdo\n\t\tlocal _4 = Instance.new(\"IntValue\")\n\t\t_4.Name = \"Wins\"\n\n\t\tlocal function _5()\n\t\t\t_4.Value = rivet_it.wins\n\t\tend\n\n\t\trivet_follow(_4, _5, rivet_shows[3])\n\t\t_4.Parent = rivet_board\n\tend\nend, true))\n\n@native local function add_win(player)\n\tlocal record: {any} = Record.saves[player]\n\n\tif record == nil then\n\t\treturn\n\tend\n\n\trecord.wins += 1\n\trivet_show(rivet_shows[3])\nend\n\n",
           "client": null,
           "by_hand": "local ProfileStore = require(ServerScriptService.ProfileStore)\n\nlocal store = ProfileStore.New(\"Record\", { wins = 0, played = 0 })\nlocal profiles: { [Player]: any } = {}\nlocal counters: { [Player]: IntValue } = {}\n\nlocal function onPlayerAdded(player: Player)\n\tlocal profile = store:StartSessionAsync(`{player.UserId}`, {\n\t\tCancel = function()\n\t\t\treturn player.Parent ~= Players\n\t\tend,\n\t})\n\n\tif profile == nil then\n\t\tplayer:Kick(\"Your data could not be loaded. Please rejoin.\")\n\t\treturn\n\tend\n\n\tprofile:AddUserId(player.UserId)\n\tprofile:Reconcile()\n\n\tprofile.OnSessionEnd:Connect(function()\n\t\tprofiles[player] = nil\n\t\tplayer:Kick(\"Your data was loaded on another server. Please rejoin.\")\n\tend)\n\n\tif player.Parent ~= Players then\n\t\tprofile:EndSession()\n\t\treturn\n\tend\n\n\tprofiles[player] = profile\n\tlocal stats = Instance.new(\"Folder\")\n\tstats.Name = \"leaderstats\"\n\tstats.Parent = player\n\tlocal wins = Instance.new(\"IntValue\")\n\twins.Name = \"Wins\"\n\twins.Value = profile.Data.wins\n\twins.Parent = stats\n\tcounters[player] = wins\nend\n\nfor _, player in Players:GetPlayers() do\n\ttask.spawn(onPlayerAdded, player)\nend\n\nPlayers.PlayerAdded:Connect(onPlayerAdded)\n\nPlayers.PlayerRemoving:Connect(function(player)\n\tcounters[player] = nil\n\tlocal profile = profiles[player]\n\n\tif profile ~= nil then\n\t\tprofile:EndSession()\n\tend\nend)\n"
         },
@@ -188,20 +188,20 @@
         {
           "title": "A wait that doesn't say so",
           "file": "main.rivet",
-          "line": 245,
+          "line": 243,
           "before": "await task.wait(1)",
           "after": "task.wait(1)",
           "note": "In Luau, nothing marks a call that waits, so code after it can read a world that changed while it waited: a player gone, an arena destroyed.",
-          "error": "main.rivet:245:9: error[await]: `task.wait` can wait, and other code runs meanwhile: write `await` before the call\n  245 |         task.wait(1)\n      |         ^^^^^^^^^^^^\n"
+          "error": "main.rivet:243:9: error[await]: `task.wait` can wait, and other code runs meanwhile: write `await` before the call\n  243 |         task.wait(1)\n      |         ^^^^^^^^^^^^\n"
         },
         {
           "title": "A body that might be gone",
           "file": "main.rivet",
-          "line": 220,
+          "line": 218,
           "before": "let root = root_of(player) ?? return false",
           "after": "let root = root_of(player)",
           "note": "In Luau, a player who left or died mid-match makes `root.Position` stop the match loop, and the lobby's clock with it.",
-          "error": "main.rivet:222:8: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`\n  222 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`\n"
+          "error": "main.rivet:220:8: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`\n  220 |     if root.Position.Y >= OUT_BELOW {\n      |        ^^^^\n     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`\n"
         },
         {
           "title": "A message to one player, with no player named",
@@ -770,7 +770,7 @@
           "file": "treasure.rivet",
           "line": 176,
           "note": "`type Chest = Model { Base: BasePart { Glow: PointLight } ... }` declares what a chest holds. `await chest as? Chest` waits until every child is there, with the right class, and then `whole.Base.Glow` reads with no string and no `nil` check. By hand, each child is a `WaitForChild` with a timeout and a class check.",
-          "rivet": "client remote fn unearthed(chest: Model, find: Find) {\n    let whole = await chest as? Chest ?? return\n    let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)\n    whole.Base.Glow.Brightness = 3\n\n    BillboardGui(\n        Size: UDim2(0, 160, 0, 40),\n        StudsOffset: Vector3(0, 4, 0),\n        AlwaysOnTop: true,\n        Parent: whole.Prize,\n    ) {\n        TextLabel(Text: \"+{worth(find)}\", Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextColor3: find_color(find), TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)\n    }\n\n    for step in 1..12 {\n        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n        whole.Prize.CFrame *= CFrame(0, 0.12, 0)\n        await task.wait(0.03)\n    }\n}\n",
+          "rivet": "client remote fn unearthed(chest: Model, find: Find) {\n    let whole = await chest as? Chest ?? return\n    let hinge = whole.Base.CFrame * CFrame(0, 0.8, 1)\n    whole.Base.Glow.Brightness = 3\n\n    BillboardGui(\n        Size: UDim2(0, 160, 0, 40),\n        StudsOffset: Vector3(0, 4, 0),\n        AlwaysOnTop: true,\n        Parent: whole.Prize,\n    ) {\n        TextLabel(\n            Text: \"+{worth(find)}\",\n            Size: UDim2(1, 0, 1, 0),\n            BackgroundTransparency: 1,\n            TextColor3: find_color(find),\n            TextStrokeTransparency: 0.3,\n            TextScaled: true,\n            Font: .BuilderSansBold,\n        )\n    }\n\n    for step in 1..12 {\n        whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n        whole.Prize.CFrame *= CFrame(0, 0.12, 0)\n        await task.wait(0.03)\n    }\n}\n",
           "server": null,
           "client": "@native local function unearthed(chest, find: number)\n\tlocal whole = rivet_wait_kids(chest, nil, rivet_kids_Chest, \"treasure.rivet:177\")\n\n\tif whole == nil then\n\t\treturn\n\tend\n\n\tlocal whole_Base = rivet_child_sure(whole, \"Base\")\n\tlocal hinge: CFrame = whole_Base.CFrame * CFrame.new(0, 0.8, 1)\n\trivet_child_sure(whole_Base, \"Glow\").Brightness = 3\n\tlocal billboardgui = Instance.new(\"BillboardGui\")\n\tbillboardgui.Size = UDim2.new(0, 160, 0, 40)\n\tbillboardgui.StudsOffset = Vector3.new(0, 4, 0)\n\tbillboardgui.AlwaysOnTop = true\n\n\tdo\n\t\tdo\n\t\t\tlocal _1 = Instance.new(\"TextLabel\")\n\t\t\t_1.Text = `+{worth(find)}`\n\t\t\t_1.Size = UDim2.new(1, 0, 1, 0)\n\t\t\t_1.BackgroundTransparency = 1\n\t\t\t_1.TextColor3 = find_color(find)\n\t\t\t_1.TextStrokeTransparency = 0.3\n\t\t\t_1.TextScaled = true\n\t\t\t_1.Font = Enum.Font.BuilderSansBold\n\t\t\t_1.Parent = billboardgui\n\t\tend\n\tend\n\n\tbillboardgui.Parent = rivet_child_sure(whole, \"Prize\")\n\n\tfor step = 1, 12 do\n\t\trivet_child_sure(whole, \"Lid\").CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tlocal whole_Prize = rivet_child_sure(whole, \"Prize\")\n\t\twhole_Prize.CFrame *= CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend\n\nremote_unearthed.OnClientEvent:Connect(rivet_thread(\"remote `unearthed`\", function(...)\n\tunearthed(rivet_unpack.unearthed(...))\nend))\n\n",
           "by_hand": "unearthedRemote.OnClientEvent:Connect(function(chest: Instance?, find: string)\n\tif chest == nil or not chest:IsA(\"Model\") then\n\t\treturn\n\tend\n\n\t-- The model can arrive before its parts: wait for each, but not forever.\n\tlocal base = chest:WaitForChild(\"Base\", 5)\n\tlocal lid = chest:WaitForChild(\"Lid\", 5)\n\tlocal prize = chest:WaitForChild(\"Prize\", 5)\n\n\tif not (base and base:IsA(\"BasePart\") and lid and lid:IsA(\"BasePart\") and prize and prize:IsA(\"BasePart\")) then\n\t\treturn\n\tend\n\n\tlocal glow = base:WaitForChild(\"Glow\", 5)\n\n\tif not (glow and glow:IsA(\"PointLight\")) then\n\t\treturn\n\tend\n\n\tlocal hinge = base.CFrame * CFrame.new(0, 0.8, 1)\n\tglow.Brightness = 3\n\tlocal sign = Instance.new(\"BillboardGui\")\n\tsign.Size = UDim2.new(0, 160, 0, 40)\n\tsign.StudsOffset = Vector3.new(0, 4, 0)\n\tsign.AlwaysOnTop = true\n\tlocal label = Instance.new(\"TextLabel\")\n\tlabel.Text = `+{worth(find)}`\n\tlabel.Size = UDim2.new(1, 0, 1, 0)\n\tlabel.BackgroundTransparency = 1\n\tlabel.TextColor3 = findColor(find)\n\tlabel.TextStrokeTransparency = 0.3\n\tlabel.TextScaled = true\n\tlabel.Font = Enum.Font.BuilderSansBold\n\tlabel.Parent = sign\n\tsign.Parent = prize\n\n\tfor step = 1, 12 do\n\t\tlid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame.new(0, 0.3, -1)\n\t\tprize.CFrame = prize.CFrame * CFrame.new(0, 0.12, 0)\n\t\ttask.wait(0.03)\n\tend\nend)\n"
@@ -793,7 +793,7 @@
           "before": "Lid: BasePart",
           "after": "Lid: BasePart?",
           "note": "In Luau, nothing tells the code a child might not be there until a player sees the error.",
-          "error": "treasure.rivet:164:13: error[maybe-nil]: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  164 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:191:9: error[maybe-nil]: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  191 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
+          "error": "treasure.rivet:164:13: error[maybe-nil]: `chest.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  164 |             chest.Lid.CFrame = base * CFrame(0, 1.1, 0)\n      |             ^^^^^^^^^\n     help: handle the nil first: `let lid = chest.Lid ?? continue`\ntreasure.rivet:199:9: error[maybe-nil]: `whole.Lid` may be nil (BasePart?), so it has no `CFrame` to set\n  199 |         whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)\n      |         ^^^^^^^^^\n     help: handle the nil first: `let lid = whole.Lid ?? continue`\n"
         },
         {
           "title": "A backpack read as always there",
@@ -1133,6 +1133,82 @@
           "after": "on brought |who, nectar| {",
           "note": "In Luau, the forgotten connection keeps counting after the quest is done, and a bee that leaves and comes back counts twice.",
           "error": "quests.rivet:40:16: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed\n  40 |             on brought |who, nectar| {\n     |                ^^^^^^^\n    help: say when it ends, as in `on brought until arena |...| { }`, or move it to the top level\n"
+        }
+      ]
+    },
+    {
+      "game": "clocktower",
+      "title": "Game 22: Clocktower",
+      "about": "A tower with a stair winding round it and a bell at the top. The glowing steps stand only on their beat and the iron pistons rise and fall, on every screen at once. Ring the bell fastest before the three-minute climb ends. Every time in the game is a `Moment`, on the clock the server and every client share, sent once and counted from on each screen.",
+      "beside": [
+        {
+          "title": "A climb ends at a moment, sent once",
+          "file": "round.rivet",
+          "line": 31,
+          "note": "The server sets when the climb ends and when each climber started, once. By hand, the server counts the seconds down and sends each one, or sends a time that each client reads against its own clock:",
+          "rivet": "pub fn begin_round() {\n    let now = Moment.now()\n    round = .Climbing(ends: now + ROUND)\n\n    for row in board {\n        row.started = now\n        row.best = nil\n        row.rings = 0\n    }\n\n    for player in Players.GetPlayers() {\n        to_base(player)\n    }\n}\n",
+          "server": "@native local function begin_round()\n\tlocal now: number = workspace:GetServerTimeNow()\n\tround = {\"Climbing\", now + 180}\n\trivet_synced(2)\n\n\tfor _, row: {any} in board do\n\t\trow.started = now\n\t\trow.best = nil\n\t\trow.rings = 0\n\t\trivet_synced(1)\n\tend\n\n\tfor _, player in Players:GetPlayers() do\n\t\tto_base(player)\n\tend\nend\n\n",
+          "client": null,
+          "by_hand": "local ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Players = game:GetService(\"Players\")\n\nlocal TimeLeft = ReplicatedStorage.Remotes.TimeLeft\nlocal ROUND = 180\n\nlocal function beginRound()\n\tlocal now = workspace:GetServerTimeNow()\n\n\tfor _, row in board do\n\t\trow.started = now\n\t\trow.best = nil\n\t\trow.rings = 0\n\tend\n\n\tBoardChanged:FireAllClients(board)\n\n\tfor _, player in Players:GetPlayers() do\n\t\ttoBase(player)\n\tend\n\n\tfor left = ROUND, 1, -1 do\n\t\tTimeLeft:FireAllClients(left)\n\t\ttask.wait(1)\n\tend\nend\n"
+        },
+        {
+          "title": "The screen counts down by itself",
+          "file": "screen.rivet",
+          "line": 15,
+          "note": "`clock_to(ends)` reads the shared clock, so the label is worked out every frame and set only when the text changes, once a second. By hand, a handler on every frame formats the time and sets the text:",
+          "rivet": "client fn round_text() -> string {\n    match round {\n        Waiting => \"Waiting for a climber\"\n        Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"\n        Resting(next, winner, took) => {\n            let who = if let name = winner { \"{name} rang fastest, in {clock(took, places: 2)}\" } else { \"Nobody rang the bell\" }\n            \"{who}. Next climb in {clock_to(next)}\"\n        }\n    }\n}\n",
+          "server": null,
+          "client": "local function round_text()\n\tlocal _33 = round\n\tlocal _34 = _33[1]\n\n\tif _34 == \"Waiting\" then\n\t\treturn \"Waiting for a climber\"\n\telseif _34 == \"Climbing\" then\n\t\tlocal ends = _33[2]\n\t\treturn `Ring the bell at the top: {clock_to(ends, 0)} left`\n\telse\n\t\tlocal next, winner, took = _33[2], _33[3], _33[4]\n\t\tlocal who: string = if winner ~= nil then `{winner} rang fastest, in {clock(took, 2)}` else \"Nobody rang the bell\"\n\t\treturn `{who}. Next climb in {clock_to(next, 0)}`\n\tend\nend\n\n",
+          "by_hand": "local RunService = game:GetService(\"RunService\")\n\nlocal function clock(seconds: number, places: number?): string\n\tlocal scale = 10 ^ (places or 0)\n\tlocal ticks = math.floor(math.max(seconds, 0) * scale + 0.000001)\n\tlocal whole = ticks // scale\n\tlocal text = string.format(\"%d:%02d\", whole // 60, whole % 60)\n\n\tif places and places > 0 then\n\t\ttext ..= string.format(\".%0\" .. places .. \"d\", ticks % scale)\n\tend\n\n\treturn text\nend\n\nlocal function clockTo(ends: number): string\n\treturn clock(math.ceil(ends - workspace:GetServerTimeNow() - 0.000001))\nend\n\nlocal last = nil\n\nRunService.PreRender:Connect(function()\n\tlocal text\n\n\tif round.kind == \"Waiting\" then\n\t\ttext = \"Waiting for a climber\"\n\telseif round.kind == \"Climbing\" then\n\t\ttext = `Ring the bell at the top: {clockTo(round.ends)} left`\n\telse\n\t\tlocal who = if round.winner\n\t\t\tthen `{round.winner} rang fastest, in {clock(round.took, 2)}`\n\t\t\telse \"Nobody rang the bell\"\n\t\ttext = `{who}. Next climb in {clockTo(round.next)}`\n\tend\n\n\tif text ~= last then\n\t\tlast = text\n\t\troundLabel.Text = text\n\tend\nend)\n"
+        },
+        {
+          "title": "Steps that stand on their beat, on every screen at once",
+          "file": "clockwork.rivet",
+          "line": 37,
+          "note": "Each client works out from the shared clock whether a step stands, so every player sees it vanish at the same moment and the server sends nothing. By hand, a loop on every frame sets each step:",
+          "rivet": "Beat(odd) => {\n    Part(\n        Name: \"Beat {n}\",\n        Size: Vector3(7, 1, 6),\n        CFrame: step_at(n),\n        Color: if odd { BEAT_ODD } else { BEAT_EVEN },\n        Material: .Neon,\n        Anchored: true,\n        Transparency: step_look(odd, since()),\n        CanCollide: standing(odd, since()),\n    )\n}\n",
+          "server": null,
+          "client": "do\n\tlocal _11 = Instance.new(\"Part\")\n\t_11.Name = `Beat {n}`\n\t_11.Size = Vector3.new(7, 1, 6)\n\t_11.CFrame = step_at(n)\n\t_11.Color = if odd then BEAT_ODD else BEAT_EVEN\n\t_11.Material = Enum.Material.Neon\n\t_11.Anchored = true\n\tlocal _12\n\n\tlocal function _13()\n\t\tlocal _14\n\t\t_14 = step_look(odd, since())\n\n\t\tif _14 ~= _12 then\n\t\t\t_12 = _14\n\t\t\t_11.Transparency = _14\n\t\tend\n\tend\n\n\trivet_follow(_11, _13, rivet_shows[3], rivet_shows[10])\n\tlocal _15\n\n\tlocal function _16()\n\t\tlocal _17\n\t\t_17 = standing(odd, since())\n\n\t\tif _17 ~= _15 then\n\t\t\t_15 = _17\n\t\t\t_11.CanCollide = _17\n\t\tend\n\tend\n\n\trivet_follow(_11, _16, rivet_shows[3], rivet_shows[10])\n\t_11.Parent = folder\nend\n",
+          "by_hand": "local RunService = game:GetService(\"RunService\")\n\nlocal beats = {}\n\nfor n = 1, STEPS do\n\tlocal kind = stepKind(n)\n\n\tif kind.kind == \"Beat\" then\n\t\tlocal part = Instance.new(\"Part\")\n\t\tpart.Name = `Beat {n}`\n\t\tpart.Size = Vector3.new(7, 1, 6)\n\t\tpart.CFrame = stepAt(n)\n\t\tpart.Color = if kind.odd then BEAT_ODD else BEAT_EVEN\n\t\tpart.Material = Enum.Material.Neon\n\t\tpart.Anchored = true\n\t\tpart.Parent = clockwork\n\t\ttable.insert(beats, { part = part, odd = kind.odd })\n\tend\nend\n\nRunService.PreRender:Connect(function()\n\tlocal since = workspace:GetServerTimeNow() - woundAt.Value\n\n\tfor _, beat in beats do\n\t\tlocal look = stepLook(beat.odd, since)\n\t\tlocal stands = standing(beat.odd, since)\n\n\t\tif beat.part.Transparency ~= look then\n\t\t\tbeat.part.Transparency = look\n\t\tend\n\n\t\tif beat.part.CanCollide ~= stands then\n\t\t\tbeat.part.CanCollide = stands\n\t\tend\n\tend\nend)\n"
+        },
+        {
+          "title": "A gift kept in a save, due at the same time on any server",
+          "file": "keeper.rivet",
+          "line": 39,
+          "note": "The save keeps a moment, so the next server reads the same time. By hand, `os.time()` is whole seconds and a different clock from the one clients read, and the remote's rate is limited by hand:",
+          "rivet": "pub server remote fn open_gift(player: Player) {\n    let keeper = Keeper.of(player) ?? return\n\n    if let next = keeper.gift {\n        if Moment.now() < next {\n            return\n        }\n    }\n\n    keeper.coins += GIFT_COINS\n    keeper.gift = Moment.now() + GIFT_EVERY\n    tell(player, \"A gift of {GIFT_COINS} coins\")\n}\n",
+          "server": "local keeper: {any} = Keeper.saves[player]\n\nif keeper == nil then\n\treturn\nend\n\nlocal next: number? = keeper.gift\n\nif next ~= nil then\n\tif workspace:GetServerTimeNow() < next then\n\t\treturn\n\tend\nend\n\nkeeper.coins += 50\nrivet_show(rivet_shows[6])\nrivet_dirty(Keeper, keeper)\nkeeper.gift = workspace:GetServerTimeNow() + 72000\nrivet_dirty(Keeper, keeper)\nremote_tell:FireClient(player, `A gift of {50} coins`)\n",
+          "client": null,
+          "by_hand": "local GIFT_EVERY = 72000\nlocal lastOpened: { [Player]: number } = {}\n\nOpenGift.OnServerEvent:Connect(function(player: Player)\n\tlocal now = os.clock()\n\n\tif lastOpened[player] and now - lastOpened[player] < 0.5 then\n\t\treturn\n\tend\n\n\tlastOpened[player] = now\n\tlocal data = profiles[player] and profiles[player].Data\n\n\tif not data then\n\t\treturn\n\tend\n\n\tif data.gift and os.time() < data.gift then\n\t\treturn\n\tend\n\n\tdata.coins += GIFT_COINS\n\tdata.gift = os.time() + GIFT_EVERY\n\tTell:FireClient(player, `A gift of {GIFT_COINS} coins`)\nend)\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A climb timed on one side's own clock",
+          "file": "climbers.rivet",
+          "line": 38,
+          "before": "let took = Moment.now() - started",
+          "after": "let took = os.clock() - started",
+          "note": "In Luau, `os.clock() - started` is a number like -1797300000, and the board shows a climb of minus fifty-seven years.",
+          "error": "climbers.rivet:38:16: error[wrong-type]: `-` does not work on number and Moment\n  38 |     let took = os.clock() - started\n     |                ^^^^^^^^^^^^^^^^^^^^\n    help: a moment and seconds make a moment, `Moment.now() + 5`; two moments give the seconds between them, `ends - Moment.now()`\n"
+        },
+        {
+          "title": "A moment shown as its number",
+          "file": "screen.rivet",
+          "line": 18,
+          "before": "Climbing(ends) => \"Ring the bell at the top: {clock_to(ends)} left\"",
+          "after": "Climbing(ends) => \"Ring the bell at the top: {ends} left\"",
+          "note": "In Luau, the label reads \"Ring the bell at the top: 1797302940.2 left\".",
+          "error": "screen.rivet:18:55: error[wrong-type]: a `{value}` in a string is never a moment's own number\n  18 |         Climbing(ends) => \"Ring the bell at the top: {ends} left\"\n     |                                                       ^^^^\n    help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`\n"
+        },
+        {
+          "title": "Seconds where a moment goes",
+          "file": "round.rivet",
+          "line": 48,
+          "before": "round = .Resting(next: Moment.now() + REST, winner: top?.name, took: top?.best ?? 0)",
+          "after": "round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)",
+          "note": "In Luau, the next climb is due in 1970, so the countdown reads 0:00 for the whole rest.",
+          "error": "round.rivet:48:28: error[wrong-type]: expected Moment, and this is int\n  48 |     round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)\n     |                            ^^^^\n"
         }
       ]
     }

@@ -12,6 +12,8 @@ aliases) find the module inside the bundle.
 The benchmark sees the folder as `Packages` and calls `require(Packages.Name)`. A Name with
 slashes nests folders: `node_modules/@rbxts/trash=...` lays out an npm package the way roblox-ts
 finds it, beside `rbxts_include` (roblox-ts's RuntimeLib and Promise, from the roblox-ts package).
+A mount inside another mount replaces the child of that name: `Combo/Actions=game/actions.luau`
+is the game's own copy of a file the library asks its users to edit.
 
 Off Roblox the file starts with stand-in.luau (task, Instance, game and friends, written for these
 benchmarks only); on Roblox the same file runs as it is, since stand-in.luau steps aside when
@@ -249,6 +251,8 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
                 found = Node(f, "folder")
                 parent.children.append(found)
             parent = found
+        # A mount over a module's own child replaces it: a library set up by editing its own file.
+        parent.children = [c for c in parent.children if c.name != name]
         parent.children.append(load(path, name))
     nodes = []
 
@@ -287,6 +291,8 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
     shrink = strip if small else (lambda source: source)
     stand = (lambda source: shrink(roblox_only(source))) if ROBLOX else shrink
     out = [stand(open(os.path.join(HERE, "stand-in.luau"), encoding="utf-8").read()), ""]
+    # Roblox's own Instance, before a stand-in of the bench's own shadows it, for --instances.
+    out.append("local __bundle_Instance = Instance")
     first = open(bench, encoding="utf-8").readline()
     if first.startswith("--!stand-in "):
         for extra in first.split()[1:]:
@@ -406,7 +412,7 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         out.append("-- --instances: on Roblox the tree is real Instances, the ModuleScripts empty, run by the bundle.")
         out.append("if not __standin then")
         out.append("  for i, n in nodes do")
-        out.append("    local inst = Instance.new(if n.module then 'ModuleScript' elseif n.value then 'StringValue' else 'Folder')")
+        out.append("    local inst = __bundle_Instance.new(if n.module then 'ModuleScript' elseif n.value then 'StringValue' else 'Folder')")
         out.append("    inst.Name = n.name")
         out.append("    if n.value then inst.Value = n.value end")
         out.append("    n.object = inst")

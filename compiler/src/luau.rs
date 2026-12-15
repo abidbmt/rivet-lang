@@ -90,6 +90,7 @@ const LUAU_GLOBALS_USED: &[&str] = &[
     "Instance",
     "Enum",
     "workspace",
+    "plugin",
     "typeof",
     "type",
     "vector",
@@ -612,6 +613,8 @@ fn write_with(
         "rivet_owned",
         "rivet_life",
         "rivet_life_end",
+        "rivet_now",
+        "rivet_clock",
         "rivet_lives",
         "rivet_tie",
         "rivet_tied",
@@ -783,6 +786,7 @@ fn write_with(
         storage,
         cols,
         followed: HashSet::new(),
+        clock_follows: false,
         waiting: crate::waits::waiting_fns(program),
         row_each: None,
         row: None,
@@ -1059,6 +1063,9 @@ fn write_with(
         }
     }
     w.followed = followed.clone();
+    w.clock_follows = followed
+        .iter()
+        .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     w.patch_rows = patch_rows;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
@@ -1095,6 +1102,11 @@ fn write_with(
         });
     if until {
         w.lines(&crate::runtime::until(defer && threads));
+    }
+    // `Moment.now()` reads the frame's moment while what follows the clock
+    // is worked out, and Roblox's server time at any other time.
+    if w.clock_follows {
+        w.line("local rivet_clock: number? = nil");
     }
     if used
         .iter()
@@ -1143,6 +1155,7 @@ fn write_with(
                     }
                     ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
                     ShowKey::Prop(service, prop) => format!("{service}.{prop}"),
+                    ShowKey::Clock => "the clock".into(),
                     ShowKey::Input(s, f) => {
                         let def = &program.structs[*s as usize];
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
@@ -1180,6 +1193,13 @@ fn write_with(
                     i + 1
                 )),
                 ShowKey::Input(s, a) => w.input_watches.push((*s, *a, i + 1)),
+                // The clock moves every frame: on a client before it is
+                // drawn, on the server after its physics.
+                ShowKey::Clock => w.line(&format!(
+                    "game:GetService(\"RunService\").{}:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
+                    if side == Side::Client { "PreRender" } else { "Heartbeat" },
+                    i + 1
+                )),
                 _ => {}
             }
         }
@@ -2884,6 +2904,9 @@ struct Writer<'a> {
     /// The sets of what follows a change (`crate::follow`) that this side's
     /// code reads: a change to anything else runs nothing here.
     followed: HashSet<u32>,
+    /// Whether this side follows the clock, so `Moment.now()` reads the
+    /// frame's moment while that is worked out.
+    clock_follows: bool,
     /// Which functions can wait, so a thread that can't is timed.
     waiting: Vec<bool>,
     /// The next `for` written is a keyed remake's: each row made by one
@@ -3593,7 +3616,7 @@ impl Writer<'_> {
         let api = crate::roblox::api();
         match self.p.types.get(ty) {
             Ty::Int => "\"int\"".into(),
-            Ty::Number => "\"number\"".into(),
+            Ty::Number | Ty::Moment => "\"number\"".into(),
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d, _) => format!("\"{}\"", api.datatypes[*d as usize].name),
@@ -3613,7 +3636,7 @@ impl Writer<'_> {
         let api = crate::roblox::api();
         match self.p.types.get(ty) {
             Ty::Int => format!("type({v}) == \"number\" and {v} // 1 == {v} and {v} * 0 == 0"),
-            Ty::Number => format!("type({v}) == \"number\" and {v} * 0 == 0"),
+            Ty::Number | Ty::Moment => format!("type({v}) == \"number\" and {v} * 0 == 0"),
             Ty::String => format!("type({v}) == \"string\""),
             Ty::Bool => format!("type({v}) == \"boolean\""),
             Ty::Data(d, _) => {
@@ -6380,8 +6403,18 @@ impl Writer<'_> {
             let target = format!("{name}{}", field_access(prop));
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
                 let (shows, f) = (shows.clone(), *f);
+                // One that follows the clock runs every frame, and mostly
+                // works out what it set last: it tells Roblox only a change.
+                let clock = shows
+                    .iter()
+                    .any(|&i| matches!(self.p.shows[i as usize], ShowKey::Clock));
+                let last = clock.then(|| {
+                    let last = self.temp();
+                    self.line(&format!("local {last}"));
+                    last
+                });
                 let set = self.temp();
-                self.setter(&set, f, &target);
+                self.setter(&set, f, &target, last.as_deref());
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
@@ -6394,7 +6427,7 @@ impl Writer<'_> {
                 let item = self.names[params[0] as usize].clone();
                 let (fields, f) = (fields.clone(), *f);
                 let set = self.temp();
-                self.setter(&set, f, &target);
+                self.setter(&set, f, &target, None);
                 self.line(&format!("{set}({item})"));
                 let row = match &self.row {
                     Some((r, _)) => r.clone(),
@@ -6450,7 +6483,9 @@ impl Writer<'_> {
     /// `local function name(...) target = <value> end`, for a property that
     /// follows what it reads: the function value `f` gives the value, and the
     /// function written sets it, so a change runs one function, not two.
-    fn setter(&mut self, name: &str, f: TExprId, target: &str) {
+    /// With `last`, a local that holds the value set last, the value is
+    /// set only when it differs.
+    fn setter(&mut self, name: &str, f: TExprId, target: &str, last: Option<&str>) {
         let x = self.p.expr(f);
         let TExprKind::Closure { params, body } = &x.kind else {
             unreachable!("a following property's value is a function value")
@@ -6476,6 +6511,16 @@ impl Writer<'_> {
             self.line(&format!("local {t}"));
             self.fn_block(body, &Tail::Assign(t.clone()));
             self.line(&format!("{target} = rivet_play.real({t})"));
+        } else if let Some(last) = last {
+            let t = self.temp();
+            self.line(&format!("local {t}"));
+            self.fn_block(body, &Tail::Assign(t.clone()));
+            self.line(&format!("if {t} ~= {last} then"));
+            self.indent += 1;
+            self.line(&format!("{last} = {t}"));
+            self.line(&format!("{target} = {t}"));
+            self.indent -= 1;
+            self.line("end");
         } else {
             self.fn_block(body, &Tail::Assign(target.to_string()));
         }
@@ -6542,6 +6587,7 @@ impl Writer<'_> {
             Ty::Bool
             | Ty::Int
             | Ty::Number
+            | Ty::Moment
             | Ty::String
             | Ty::Nil
             | Ty::Unit
@@ -6971,7 +7017,7 @@ impl Writer<'_> {
     /// helps: functions, Instances, Roblox enums, Results.
     fn luau_type(&self, ty: crate::types::TypeId) -> Option<String> {
         Some(match self.p.types.get(ty) {
-            Ty::Int | Ty::Number => "number".into(),
+            Ty::Int | Ty::Number | Ty::Moment => "number".into(),
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
             Ty::Buffer => "buffer".into(),
@@ -8587,6 +8633,17 @@ impl Writer<'_> {
                     text: format!("{} // {}", va.at(P_MUL), vb.at(P_MUL + 1)),
                     prec: P_MUL,
                 }
+            }
+            // `Moment.now()`: Roblox's server time, the same on every side.
+            // Off Roblox, the tests' own clock.
+            // While what follows the clock is worked out, every read is the
+            // frame's one moment, read once.
+            TExprKind::Static(path, _) if path == "rivet_now" && !self.testing => {
+                Val::atom(if self.clock_follows {
+                    "(rivet_clock or workspace:GetServerTimeNow())".into()
+                } else {
+                    "workspace:GetServerTimeNow()".into()
+                })
             }
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
