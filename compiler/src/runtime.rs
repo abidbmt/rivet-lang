@@ -1179,6 +1179,81 @@ end"#;
 /// players once the code running now is done, so many changes send once.
 /// Whether two values are the same, table by table. Used by `MIRROR` and by
 /// keyed rows in `FOLLOW`.
+/// A game's own events, `event fn`: each a chain of the handlers listening,
+/// oldest first. A call runs each in turn, the ones that were listening when
+/// it began and still are when their turn comes, so a handler that begins
+/// listening meanwhile waits for the next call. A handler that can't wait
+/// runs inside the call, and one that can on a thread of its own, so the
+/// call never waits; a stop in either ends that handler alone. `await e`
+/// waits for the next call and gives its values.
+pub const EVENTS: &str = r#"local rivet_events = {}
+rivet_events.__index = rivet_events
+local rivet_hearing = {}
+rivet_hearing.__index = rivet_hearing
+local function rivet_event(): any
+	return setmetatable({ head = false, tail = false, count = 0 }, rivet_events)
+end
+local function rivet_fire(event: any, ...: any)
+	local node, top = event.head, event.count
+	while node do
+		local f = node.f
+		if f and node.n <= top then
+			local ok, message = pcall(f, ...)
+			if not ok then
+				task.spawn(error, message, 0)
+			end
+		end
+		node = node.next
+	end
+end
+local function rivet_event_on(event: any, f: any): any
+	event.count += 1
+	local node = setmetatable({ f = f, n = event.count, next = false, prev = event.tail, event = event }, rivet_hearing)
+	if event.tail then
+		event.tail.next = node
+	else
+		event.head = node
+	end
+	event.tail = node
+	return node
+end
+-- Ends a handler: a call going over the chain now skips it, and goes on
+-- past it, since it keeps its `next`.
+function rivet_hearing.Disconnect(node: any)
+	if not node.f then
+		return
+	end
+	node.f = false
+	local event, prev, next = node.event, node.prev, node.next
+	if prev then
+		prev.next = next
+	else
+		event.head = next
+	end
+	if next then
+		next.prev = prev
+	else
+		event.tail = prev
+	end
+end
+rivet_events.Connect = rivet_event_on
+function rivet_events.ConnectThread(event: any, f: any): any
+	return rivet_event_on(event, function(...)
+		task.spawn(f, ...)
+	end)
+end
+local function rivet_wait_event(event: any): ...any
+	local thread = coroutine.running()
+	local node
+	node = rivet_event_on(event, function(...)
+		node:Disconnect()
+		if coroutine.status(thread) == "suspended" then
+			task.spawn(thread, ...)
+		end
+	end)
+	return coroutine.yield()
+end"#;
+
 pub const SAME: &str = r#"local function rivet_same(a: any, b: any): boolean
 	if a == b then
 		return true

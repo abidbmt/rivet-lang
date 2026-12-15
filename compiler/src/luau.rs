@@ -389,7 +389,9 @@ impl Spill {
                 TStmt::Let { local, .. } if !storage.columns.contains_key(local) => {
                     all.push((uses_local[*local as usize], usize::MAX - i, Ok(*local)))
                 }
-                TStmt::Fn { f, .. } if p.fns[*f as usize].remote == Remote::No => {
+                TStmt::Fn { f, .. }
+                    if p.fns[*f as usize].remote == Remote::No && !p.fns[*f as usize].event =>
+                {
                     all.push((uses_fn[*f as usize], usize::MAX - i, Err(*f)))
                 }
                 _ => {}
@@ -1363,11 +1365,31 @@ fn write_with(
     // which Luau can inline and calls faster. The rest are named first, so the
     // file's functions can call each other in any order.
     w.early = named_early(program, &body);
+    // The game's own events, made before any line can call one or listen.
+    let events: Vec<FnId> = body
+        .stmts
+        .iter()
+        .filter_map(|s| match s {
+            TStmt::Fn { f, .. } if program.fns[*f as usize].event => Some(*f),
+            _ => None,
+        })
+        .collect();
+    if !events.is_empty() {
+        w.lines(crate::runtime::EVENTS);
+    }
+    for &f in &events {
+        let name = w.fn_names[f as usize].clone();
+        w.line(&format!("local {name} = rivet_event()"));
+    }
     let top_fns: Vec<String> = body
         .stmts
         .iter()
         .filter_map(|s| match s {
-            TStmt::Fn { f, .. } if w.early.contains(f) && !spill.fns.contains(f) => {
+            TStmt::Fn { f, .. }
+                if w.early.contains(f)
+                    && !spill.fns.contains(f)
+                    && !program.fns[*f as usize].event =>
+            {
                 Some(w.fn_names[*f as usize].clone())
             }
             _ => None,
@@ -1780,6 +1802,26 @@ fn named_early(p: &Program, body: &Block) -> HashSet<FnId> {
 /// Whether a block runs a loop, in its own lines: not in a function value,
 /// handler, timer or `spawn` block inside it, which are functions of their
 /// own in the Luau.
+/// Whether a block holds a `defer` in its own lines or blocks inside them,
+/// not in a handler, timer or `spawn` block of its own.
+fn has_defer(p: &Program, b: &Block) -> bool {
+    b.stmts.iter().any(|s| match s {
+        TStmt::Defer { .. } => true,
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            has_defer(p, body)
+        }
+        _ => {
+            let mut found = false;
+            for e in crate::effects::stmt_roots(s) {
+                for inner in p.inner_blocks(e) {
+                    found |= has_defer(p, inner);
+                }
+            }
+            found
+        }
+    })
+}
+
 /// `e` without the `await` marks around it.
 fn unawaited(p: &Program, mut e: TExprId) -> TExprId {
     while let TExprKind::Await(a) = p.expr(e).kind {
@@ -1793,7 +1835,10 @@ fn unawaited(p: &Program, mut e: TExprId) -> TExprId {
 fn is_call(p: &Program, e: TExprId) -> bool {
     matches!(
         p.expr(unawaited(p, e)).kind,
-        TExprKind::Call(..) | TExprKind::Method(..) | TExprKind::Static(..)
+        TExprKind::Call(..)
+            | TExprKind::Method(..)
+            | TExprKind::Static(..)
+            | TExprKind::EventWait(..)
     )
 }
 
@@ -2517,6 +2562,11 @@ fn uses_roblox(p: &Program) -> bool {
         "buffer",
         "vector",
     ];
+    // The game's own events run a stop's report and a handler that waits on
+    // `task`.
+    if p.fns.iter().any(|f| f.event) {
+        return true;
+    }
     p.exprs.iter().any(|e| match &e.kind {
         TExprKind::Service(_)
         | TExprKind::NewInstance(..)
@@ -5300,6 +5350,8 @@ impl Writer<'_> {
                 self.line("end");
                 self.unpromote(promoted);
             }
+            // Made at the top of the module (`write_side`).
+            TStmt::Fn { f, .. } if self.p.fns[*f as usize].event => {}
             TStmt::Fn { f, .. } if self.fuses.contains_key(f) => self.fused_fn(*f),
             TStmt::Fn { f, .. } if self.hears.contains_key(f) => self.heard_fn(*f),
             TStmt::Fn { f, .. } => {
@@ -5397,12 +5449,26 @@ impl Writer<'_> {
                     TExprKind::Field(o, name) if matches!(&self.p.expr(*o).kind, TExprKind::Service(svc) if svc == "RunService")
                         && matches!(name.as_str(), "Heartbeat" | "Stepped" | "RenderStepped" | "PreSimulation" | "PostSimulation" | "PreAnimation" | "PreRender"));
                 let native = self.native_head(body, frame);
+                // A handler of the game's own event runs inside the call,
+                // which is timed itself, unless it can wait or holds a
+                // `defer`: then on a thread of its own.
+                let event = matches!(self.p.expr(*signal).kind,
+                    TExprKind::Fn(f) if self.p.fns[f as usize].event);
+                let connect = if event && (self.can_wait(body) || has_defer(self.p, body)) {
+                    "ConnectThread"
+                } else {
+                    "Connect"
+                };
                 let head = format!(
-                    "{}:Connect(rivet_thread({started}, {native}function({})",
+                    "{}:{connect}(rivet_thread({started}, {native}function({})",
                     s.at(P_ATOM),
                     params.join(", ")
                 );
-                let close = self.thread_close(body);
+                let close = if event {
+                    "end))".to_string()
+                } else {
+                    self.thread_close(body)
+                };
                 self.name_thread("`on`");
                 self.handler_body(&head, body, owner, &close);
             }
@@ -6723,6 +6789,7 @@ impl Writer<'_> {
             | TExprKind::ListRemove(..)
             | TExprKind::AssetOf(..)
             | TExprKind::Animate(..)
+            | TExprKind::EventWait(..)
             | TExprKind::Play(..) => match &x.kind {
                 TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
                     let values = values.clone();
@@ -8288,6 +8355,16 @@ impl Writer<'_> {
                 }
                 Val::atom(format!("{r}:{how}({})", args.join(", ")))
             }
+            TExprKind::Call(f, args)
+                if let TExprKind::Fn(fid) = self.p.expr(*f).kind
+                    && self.p.fns[fid as usize].event =>
+            {
+                let mut all = vec![*f];
+                all.extend(args);
+                let vs = self.values(&all);
+                let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                Val::atom(format!("rivet_fire({})", args.join(", ")))
+            }
             TExprKind::Call(f, args) => {
                 let slots = match self.p.expr(*f).kind {
                     TExprKind::Fn(fid) => self.passed_slots(fid, args),
@@ -8867,6 +8944,10 @@ impl Writer<'_> {
                 let kids = self.kids_name(*s);
                 let at = self.place_of(x.span);
                 Val::atom(format!("rivet_wait_kids({}, nil, {kids}, {at})", v.text))
+            }
+            TExprKind::EventWait(e) => {
+                let e = self.value(*e);
+                Val::atom(format!("rivet_wait_event({})", e.text))
             }
             TExprKind::ChildWait(o, s, i) => {
                 let o = self.value(*o);
