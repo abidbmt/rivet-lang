@@ -1211,6 +1211,63 @@
           "error": "round.rivet:48:28: error[wrong-type]: expected Moment, and this is int\n  48 |     round = .Resting(next: REST, winner: top?.name, took: top?.best ?? 0)\n     |                            ^^^^\n"
         }
       ]
+    },
+    {
+      "game": "summit",
+      "title": "Game 23: Summit",
+      "about": "King of the hill. Stand alone in the glowing crown on top to score a point a second; two or more in it and nobody scores. Lava burns while you stand in it, springs throw you up, a pool heals you, and you shove or sling a pebble at whoever is in your way. Nothing uses `Touched`: every area asks Rivet who is in it, and the sling asks `rivet.hits` what its ray met.",
+      "beside": [
+        {
+          "title": "Lava that burns while you stand in it",
+          "file": "hill.rivet",
+          "line": 117,
+          "note": "`entered` runs once when a player's body comes in, and `stay` ends when they step out, die or leave. By hand, `Touched` fires for every part of a body many times a step, so a table remembers who is in, and `TouchEnded` fires as a walking leg lifts, so a loop checks each frame who is still there:",
+          "rivet": "on Lava.added |lava| {\n    on lava.entered |player, stay| {\n        let body = player.Character ?? return\n        tell(player, \"Lava! Get out\")\n\n        on RunService.Heartbeat until stay |dt| {\n            body.Humanoid.TakeDamage(lava.burn * dt)\n        }\n    }\n}\n\non Spring.added |spring| {\n    on spring.entered |player| {\n        let body = player.Character ?? return\n        body.HumanoidRootPart.AssemblyLinearVelocity = throw_from(spring.Position)\n    }\n}\n",
+          "server": "rivet_tag_signal(\"Lava\", \"Part\", true):Connect(rivet_thread(\"`on` at hill.rivet:117\", function(lava_)\n\trivet_entered(lava_):Connect(rivet_thread(\"`on` at hill.rivet:118\", function(player, stay)\n\t\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\t\tif body == nil then\n\t\t\treturn\n\t\tend\n\n\t\tremote_tell:FireClient(player, \"Lava! Get out\")\n\n\t\trivet_tie(RunService.Heartbeat:Connect(rivet_thread(\"`on` at hill.rivet:122\", @native function(dt: number)\n\t\t\trivet_child_sure(body, \"Humanoid\"):TakeDamage(rivet_Lava_burn(lava_) * dt)\n\t\tend, true)), stay)\n\tend, true))\nend, true))\n\nrivet_tag_signal(\"Spring\", \"Part\", true):Connect(rivet_thread(\"`on` at hill.rivet:128\", function(spring)\n\trivet_entered(spring):Connect(rivet_thread(\"`on` at hill.rivet:129\", function(player)\n\t\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\t\tif body == nil then\n\t\t\treturn\n\t\tend\n\n\t\trivet_child_sure(body, \"HumanoidRootPart\").AssemblyLinearVelocity = throw_from(spring.Position)\n\tend, true))\nend, true))\n\n",
+          "client": null,
+          "by_hand": "local CollectionService = game:GetService(\"CollectionService\")\nlocal Players = game:GetService(\"Players\")\nlocal RunService = game:GetService(\"RunService\")\n\nlocal function inside(part: BasePart, root: BasePart): boolean\n\tlocal offset = part.CFrame:PointToObjectSpace(root.Position)\n\tlocal half = part.Size / 2 + Vector3.new(1, 3, 1)\n\treturn math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z\nend\n\nlocal function watchLava(lava: BasePart)\n\tlocal burning: { [Player]: RBXScriptConnection } = {}\n\n\tlava.Touched:Connect(function(hit)\n\t\tlocal character = hit.Parent\n\t\tlocal player = character and Players:GetPlayerFromCharacter(character)\n\n\t\tif not player or burning[player] then\n\t\t\treturn\n\t\tend\n\n\t\tlocal humanoid = character:FindFirstChildOfClass(\"Humanoid\")\n\t\tlocal root = character:FindFirstChild(\"HumanoidRootPart\")\n\n\t\tif not humanoid or not root then\n\t\t\treturn\n\t\tend\n\n\t\tTell:FireClient(player, \"Lava! Get out\")\n\n\t\tburning[player] = RunService.Heartbeat:Connect(function(dt)\n\t\t\tif not root.Parent or humanoid.Health <= 0 or not inside(lava, root) then\n\t\t\t\tburning[player]:Disconnect()\n\t\t\t\tburning[player] = nil\n\t\t\t\treturn\n\t\t\tend\n\n\t\t\thumanoid:TakeDamage(lava:GetAttribute(\"burn\") * dt)\n\t\tend)\n\tend)\n\n\tlava.Destroying:Connect(function()\n\t\tfor _, connection in burning do\n\t\t\tconnection:Disconnect()\n\t\tend\n\tend)\nend\n\nfor _, lava in CollectionService:GetTagged(\"Lava\") do\n\twatchLava(lava)\nend\n\nCollectionService:GetInstanceAddedSignal(\"Lava\"):Connect(watchLava)\n"
+        },
+        {
+          "title": "A pebble that hits the first player in its way",
+          "file": "moves.rivet",
+          "line": 70,
+          "note": "`ray` skips the thrower's body and names the player whose body it met. By hand, the parameters are filled each time and the hit part walked up to a player:",
+          "rivet": "on Moves.sling.Pressed |player| {\n    let fighter = Fighter.of(player) ?? return\n    let body = player.Character ?? return\n    let now = Moment.now()\n\n    if now < fighter.sling_ready {\n        return\n    }\n\n    fighter.sling_ready = now + SLING_EVERY\n    let from = body.HumanoidRootPart.Position + Vector3(0, 0.5, 0)\n    let to = from + body.HumanoidRootPart.CFrame.LookVector * SLING_RANGE\n    let hit = ray(from, to, except: [body])\n    let landed = hit?.at ?? to\n    trail(from, landed)\n\n    if let other = hit?.player {\n        knock(other, from, SLING_PUSH)\n        tell(other, \"{player.Name}'s pebble hit you\")\n    }\n}\n\ntest(\"a shove knocks back whoever is just in front, not behind, and waits to come again\") {\n    let ana = await join(\"Ana\", at: START)\n    let bo = await join(\"Bo\", at: START)\n    let cy = await join(\"Cy\", at: START)\n    await task.wait(1.5)\n    put(ana, Vector3(0, 3, 80))\n    put(bo, Vector3(0, 3, 77))\n    put(cy, Vector3(0, 3, 84))\n    press(ana, .F)\n    expect(tell.last(bo) == \"Ana shoved you\")\n    expect(tell.last(cy) == nil)\n    put(cy, Vector3(1, 3, 78))\n    press(ana, .F)\n    expect(tell.last(cy) == nil)\n    await task.wait(SHOVE_EVERY)\n    press(ana, \"Shove\")\n    expect(tell.last(cy) == \"Ana shoved you\")\n}\n",
+          "server": "input_Moves.sling.Pressed:Connect(rivet_thread(\"`on` at moves.rivet:70\", function(player)\n\tlocal fighter: {any} = Fighter.of[player]\n\n\tif fighter == nil then\n\t\treturn\n\tend\n\n\tlocal body = rivet_as_kids(player.Character, rivet_kids_Character, false)\n\n\tif body == nil then\n\t\treturn\n\tend\n\n\tlocal now: number = workspace:GetServerTimeNow()\n\n\tif now < fighter.sling_ready then\n\t\treturn\n\tend\n\n\tfighter.sling_ready = now + 0.8\n\tlocal body_HumanoidRootPart = rivet_child_sure(body, \"HumanoidRootPart\")\n\tlocal from: vector = body_HumanoidRootPart.Position + Vector3.new(0, 0.5, 0)\n\tlocal to: vector = from + body_HumanoidRootPart.CFrame.LookVector * 90\n\tlocal hit: {any}? = ray(from, to, {body})\n\tlocal landed: vector = (if hit ~= nil then hit.at else nil) or to\n\ttrail(from, landed)\n\tlocal other = if hit ~= nil then hit.player else nil\n\n\tif other ~= nil then\n\t\tknock(other, from, 45)\n\t\tremote_tell:FireClient(other, `{player.Name}'s pebble hit you`)\n\tend\nend, true))\n\n",
+          "client": null,
+          "by_hand": "local Players = game:GetService(\"Players\")\n\nlocal lastSling: { [Player]: number } = {}\n\nSling.OnServerEvent:Connect(function(player: Player)\n\tlocal character = player.Character\n\tlocal root = character and character:FindFirstChild(\"HumanoidRootPart\")\n\n\tif not root then\n\t\treturn\n\tend\n\n\tlocal now = workspace:GetServerTimeNow()\n\n\tif lastSling[player] and now < lastSling[player] then\n\t\treturn\n\tend\n\n\tlastSling[player] = now + SLING_EVERY\n\tlocal from = root.Position + Vector3.new(0, 0.5, 0)\n\tlocal to = from + root.CFrame.LookVector * SLING_RANGE\n\n\tlocal params = RaycastParams.new()\n\tparams.FilterType = Enum.RaycastFilterType.Exclude\n\tparams.FilterDescendantsInstances = { character }\n\tlocal result = workspace:Raycast(from, to - from, params)\n\ttrail(from, if result then result.Position else to)\n\n\tif not result then\n\t\treturn\n\tend\n\n\tlocal model = result.Instance:FindFirstAncestorOfClass(\"Model\")\n\tlocal other = model and Players:GetPlayerFromCharacter(model)\n\n\tif other then\n\t\tknock(other, from, SLING_PUSH)\n\t\tTell:FireClient(other, `{player.Name}'s pebble hit you`)\n\tend\nend)\n"
+        },
+        {
+          "title": "Who holds the crown",
+          "file": "round.rivet",
+          "line": 37,
+          "note": "`crown.players` is who is in the crown now. By hand, every player's body is tested against the crown's box each second:",
+          "rivet": "pub fn score(crown: Part) {\n    let names = crown.players.map(|player| player.Name)\n    summit = summit_of(names)\n\n    crown.Color = colour_of(summit)\n\n    if names.len() == 1 {\n        let row = board.find(|row| row.name == names[1]) ?? return\n        row.points += 1\n    }\n}\n\nfn colour_of(summit: Summit) -> Color3 {\n    match summit {\n        Empty => CROWN_EMPTY\n        Held(_) => CROWN_HELD\n        Contested(_) => CROWN_FOUGHT\n    }\n}\n",
+          "server": "local function score(crown)\n\tlocal _22 = rivet_inside(crown)\n\tlocal _23 = table.create(#_22)\n\n\tfor _24, player in _22 do\n\t\t_23[_24] = player.Name\n\tend\n\n\tlocal names: {any} = _23\n\tsummit = summit_of(names)\n\trivet_synced(3)\n\tcrown.Color = colour_of(summit)\n\n\tif #names == 1 then\n\t\tlocal _26 = board\n\t\tlocal _27 = nil\n\n\t\tfor _, row: {any} in _26 do\n\t\t\tif row.name == (names[1] or rivet_past_end(names, 1)) then\n\t\t\t\t_27 = row\n\t\t\t\tbreak\n\t\t\tend\n\t\tend\n\n\t\tlocal _25 = _27\n\n\t\tif _25 == nil then\n\t\t\treturn\n\t\tend\n\n\t\tlocal row: {any} = _25\n\t\trow.points += 1\n\t\trivet_synced(2)\n\tend\nend\n\nfunction colour_of(summit: {any})\n\tlocal _28 = summit[1]\n\n\tif _28 == \"Empty\" then\n\t\treturn CROWN_EMPTY\n\telseif _28 == \"Held\" then\n\t\treturn CROWN_HELD\n\telse\n\t\treturn CROWN_FOUGHT\n\tend\nend\n\n",
+          "client": null,
+          "by_hand": "local Players = game:GetService(\"Players\")\n\nlocal function score(crown: BasePart)\n\tlocal names = {}\n\n\tfor _, player in Players:GetPlayers() do\n\t\tlocal character = player.Character\n\t\tlocal root = character and character:FindFirstChild(\"HumanoidRootPart\")\n\t\tlocal humanoid = character and character:FindFirstChildOfClass(\"Humanoid\")\n\n\t\tif root and humanoid and humanoid.Health > 0 and inside(crown, root) then\n\t\t\ttable.insert(names, player.Name)\n\t\tend\n\tend\n\n\tsummit = summitOf(names)\n\tSummitChanged:FireAllClients(summit)\n\tcrown.Color = colourOf(summit)\n\n\tif #names == 1 then\n\t\tfor _, row in board do\n\t\t\tif row.name == names[1] then\n\t\t\t\trow.points += 1\n\t\t\t\tBoardChanged:FireAllClients(board)\n\t\t\tend\n\t\tend\n\tend\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "A handler that expects the part too",
+          "file": "hill.rivet",
+          "line": 118,
+          "before": "on lava.entered |player, stay| {",
+          "after": "on lava.entered |player, stay, part| {",
+          "note": "In Luau, `part` is `nil`, and the handler stops at its first use, on a server, with nobody watching.",
+          "error": "hill.rivet:118:36: error[event]: this event gives 2 values\n  118 |     on lava.entered |player, stay, part| {\n      |                                    ^^^^\n"
+        },
+        {
+          "title": "A pebble that may have hit nobody",
+          "file": "moves.rivet",
+          "line": 86,
+          "before": "if let other = hit?.player {",
+          "after": "if let other = hit.player {",
+          "note": "In Luau, a pebble that meets nothing stops the script with \"attempt to index nil with 'player'\".",
+          "error": "moves.rivet:86:20: error[maybe-nil]: `hit` may be nil (Hit?), so it has no `player`\n  86 |     if let other = hit.player {\n     |                    ^^^\n    help: handle the nil where `hit` is made: `let hit = ray(from, to, except: [body]) ?? return`\n"
+        }
+      ]
     }
   ]
 }

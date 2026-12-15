@@ -1,0 +1,61 @@
+-- What a ray met: the part, the point, the way the face it met looks, and whose body it is.
+pub struct Hit {
+    part: BasePart
+    at: Vector3
+    normal: Vector3
+    player: Player?
+}
+
+-- The first part a ray from `from` to `to` meets, as Roblox's raycast finds it, skipping each of
+-- `except` and everything inside it: a shooter's own body, the shot itself.
+pub fn ray(from: Vector3, to: Vector3, except: [Instance] = []) -> Hit? {
+    let params = RaycastParams.new()
+    params.ExcludeInstances = except
+    let found = workspace.Raycast(from, to - from, params) ?? return nil
+
+    Hit(
+        part: found.Instance,
+        at: found.Position,
+        normal: found.Normal,
+        player: player_of(found.Instance),
+    )
+}
+
+-- The player whose character holds this part, however deep: a hand, a hat, a tool.
+pub fn player_of(part: Instance) -> Player? {
+    var at = part.Parent
+
+    while let here = at {
+        if let body = here as? Model {
+            if let player = Players.GetPlayerFromCharacter(body) {
+                return player
+            }
+        }
+
+        at = here.Parent
+    }
+
+    nil
+}
+
+-- Every player whose character is alive with its root within `reach` studs of `at`, nearest first,
+-- but those in `except`.
+pub fn players_near(at: Vector3, reach: number, except: [Player] = []) -> [Player] {
+    var near: [Player] = []
+
+    for player in Players.GetPlayers() {
+        let body = player.Character ?? continue
+
+        if body.Humanoid.Health > 0 and (body.HumanoidRootPart.Position - at).Magnitude <= reach and not except.contains(player) {
+            near.push(player)
+        }
+    }
+
+    near.sort(|a, b| distance(a, at) < distance(b, at))
+    near
+}
+
+fn distance(player: Player, at: Vector3) -> number {
+    let body = player.Character ?? return math.huge
+    (body.HumanoidRootPart.Position - at).Magnitude
+}

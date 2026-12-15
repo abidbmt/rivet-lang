@@ -1,0 +1,91 @@
+pub let ROUND = 120             -- seconds
+pub let REST = 8                -- seconds
+pub let GOAL = 30               -- points: a second alone on the summit is one
+pub let WIN_COINS = 25
+pub let POINT_COINS = 1
+
+pub let SHOVE_EVERY = 1.2       -- seconds
+pub let SHOVE_AHEAD = 3         -- studs in front of the one who shoves
+pub let SHOVE_REACH = 3.5       -- studs round that point
+pub let SHOVE_PUSH = 70         -- studs a second
+pub let SLING_EVERY = 0.8       -- seconds
+pub let SLING_RANGE = 90        -- studs
+pub let SLING_PUSH = 45         -- studs a second
+pub let PUSH = 62               -- studs a second up, off a spring
+pub let THROW = 42              -- studs a second toward the hill, off a spring
+
+-- The hill: three tiers, each four studs above the last, and the summit's crown of light above
+-- the top one.
+pub let TIERS = [60, 36, 16]    -- studs across
+pub let TIER = 4                -- studs high
+pub let TOP = 12                -- studs: the summit's floor
+pub let CROWN = Vector3(14, 6, 14)
+pub let MOAT = 30               -- studs from the middle to the lava's inner edge
+pub let MOAT_WIDE = 8
+pub let SPRING_OUT = 46         -- studs from the middle to each spring
+pub let START = Vector3(0, 3, 70)
+pub let POOL = Vector3(24, 0.3, 64)
+
+-- Who stands on the summit: nobody, one player who holds it, or several who fight for it.
+pub enum Summit {
+    Empty
+    Held(name: string)
+    Contested(count: int)
+}
+
+-- The summit as every screen says it.
+pub fn summit_text(summit: Summit) -> string {
+    match summit {
+        Empty => "Nobody holds the summit"
+        Held(name) => "{name} holds the summit"
+        Contested(count) => "{count} fight for the summit"
+    }
+}
+
+pub fn summit_of(names: [string]) -> Summit {
+    match names.len() {
+        0 => .Empty
+        1 => .Held(name: names[1])
+        _ => .Contested(count: names.len())
+    }
+}
+
+-- Where the n-th player starts a round, in a row facing the hill.
+pub fn start_of(n: int) -> Vector3 {
+    START + Vector3((n - 1) % 8 * 5 - 17.5, 0, (n - 1) // 8 * 5)
+}
+
+-- A spring at each side of the hill, and the way it throws a player: up, and in over the lava.
+pub fn springs() -> [Vector3] {
+    [
+        Vector3(0, 0.5, SPRING_OUT),
+        Vector3(SPRING_OUT, 0.5, 0),
+        Vector3(0, 0.5, -SPRING_OUT),
+        Vector3(-SPRING_OUT, 0.5, 0),
+    ]
+}
+
+pub fn throw_from(at: Vector3) -> Vector3 {
+    Vector3(-at.X, 0, -at.Z).Unit * THROW + Vector3(0, PUSH, 0)
+}
+
+test("one on the summit holds it, two or more fight for it") {
+    expect(summit_of([]) == .Empty)
+    expect(summit_text(summit_of(["Ana"])) == "Ana holds the summit")
+    expect(summit_text(summit_of(["Ana", "Bo", "Cy"])) == "3 fight for the summit")
+}
+
+test("a round's starts stand in rows of eight, five studs apart") {
+    expect(start_of(1) == START + Vector3(-17.5, 0, 0))
+    expect(start_of(8) == START + Vector3(17.5, 0, 0))
+    expect(start_of(9) == START + Vector3(-17.5, 0, 5))
+}
+
+test("a spring throws up, and in toward the summit") {
+    for at in springs() {
+        let throw = throw_from(at)
+        expect(throw.Y == PUSH)
+        expect(math.abs(Vector3(throw.X, 0, throw.Z).Magnitude - THROW) < 0.001)
+        expect(Vector3(throw.X, 0, throw.Z).Dot(at) < 0)
+    }
+}

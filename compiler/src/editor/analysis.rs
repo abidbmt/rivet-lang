@@ -1371,6 +1371,19 @@ pub fn sig_text(s: &Sig) -> String {
 /// A member of a Roblox class, or of the classes it inherits, as Rivet
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
+    if crate::check::zone_member(c as u32, name) {
+        return Some(if name == "entered" {
+            (
+                Kind::Event,
+                "BasePart.entered: an event giving (player: Player, stay: Lifetime), once each time a player's body comes in; `stay` ends when they leave".to_string(),
+            )
+        } else {
+            (
+                Kind::Property,
+                "BasePart.players: [Player], who is in the part now (read only)".to_string(),
+            )
+        });
+    }
     let api = api();
     let (owner, m) = api.member(c, name)?;
     let owner = &api.classes[owner].name;

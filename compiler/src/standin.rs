@@ -111,6 +111,7 @@ const ALWAYS: &[&str] = &[
 const ENUMS: &[&str] = &[
     "Material",
     "PartType",
+    "RaycastFilterType",
     "SurfaceType",
     "TextXAlignment",
     "TextYAlignment",

@@ -161,6 +161,25 @@ main.rivet:10:10: error[no-member]: () has no field `Rewarded`
 
 A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
 
+### a Model has no `entered`
+
+```rivet,fails
+let hut = Model(Parent: workspace)
+
+on hut.entered |player| {
+    print("{player.Name} came in")
+}
+```
+
+```text
+main.rivet:3:8: error[no-member]: Model has no `entered`
+  3 | on hut.entered |player| {
+    |        ^^^^^^^
+   help: a part holds players: `entered` and `players` are a `BasePart`'s
+```
+
+A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.
+
 ## `order`: a name used before the line that makes it
 
 ```rivet,fails

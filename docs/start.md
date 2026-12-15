@@ -73,9 +73,7 @@ fn progress(steps: int) -> number {
 
 var steps = 0
 
-on pad.Touched |hit| {
-    let character = hit.Parent as? Model ?? return
-    Players.GetPlayerFromCharacter(character) ?? return
+on pad.entered {
     steps += 1
     pad.Color = Color3.fromRGB(80, 160, 255).Lerp(Color3.fromRGB(255, 200, 40), progress(steps))
 }
@@ -94,7 +92,7 @@ Read it top to bottom, since that is how it runs:
 - `SpawnLocation(...)` and `Part(...)` make Instances, with their properties named. `Parent` is set last, whatever order you write it in, so the part is whole before it enters the world.
 - `let` names a value that never changes; `var` one that does.
 - `fn progress` is a function. Its last line is its value.
-- `on pad.Touched |hit|` runs each time something touches the pad. `?? return` leaves the handler when the toucher is not a player's character, so the lines after it know they have one.
+- `on pad.entered` runs each time a player steps onto the pad, once until they step off.
 - `test(...)` is a test. The game never runs it; `rivet test` does.
 
 The [tour](tour/README.md) takes each of these in turn.

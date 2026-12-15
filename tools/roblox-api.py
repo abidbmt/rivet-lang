@@ -214,6 +214,22 @@ OVERRIDES = {
     ("DataStoreIncrementOptions", "SetMetadata"): [
         "SetMetadata(attributes: [string: any]) -> ()",
     ],
+    # "Contains the results of a raycast operation, or `nil` if no eligible
+    # `Class.BasePart` or `Class.Terrain` cell was hit" (Raycast; the three
+    # shapecasts say the same): the docs type each `RaycastResult?`, which the
+    # dump calls a Variant.
+    ("WorldRoot", "Raycast"): [
+        "Raycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> RaycastResult?",
+    ],
+    ("WorldRoot", "Blockcast"): [
+        "Blockcast(cframe: CFrame, size: Vector3, direction: Vector3, params: RaycastParams = default) -> RaycastResult?",
+    ],
+    ("WorldRoot", "Spherecast"): [
+        "Spherecast(position: Vector3, radius: number, direction: Vector3, params: RaycastParams = default) -> RaycastResult?",
+    ],
+    ("WorldRoot", "Shapecast"): [
+        "Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> RaycastResult?",
+    ],
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything
