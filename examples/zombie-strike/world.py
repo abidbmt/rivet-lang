@@ -280,7 +280,21 @@ def zombie(name, rgb):
         '<token name="DisplayDistanceType">2</token>',
     ])
     zname = value("StringValue", "ZombieName", NAMES.get(name, f"{name} Zombie"))
-    return model(name, root, body + joints + [humanoid, zname])
+    extra = [shield()] if name == "Shielder" else []
+    return model(name, root, body + joints + [humanoid, zname] + extra)
+
+
+def shield():
+    """The Shielder's shield: a slab with a health of its own, held in front of the left
+    arm, where the original's ShieldGrip meets the elbow."""
+    hitbox = part("Hitbox", (-1.5, 3, -1), (2.6, 4, 0.4), (110, 110, 120), anchored=False, collide=False)
+    hitbox.add(attachment("ShieldGrip", (0, 0, 0.5)))
+    humanoid = Item("Humanoid", "Humanoid", [
+        '<float name="MaxHealth">100</float>',
+        '<float name="Health">100</float>',
+        '<token name="DisplayDistanceType">2</token>',
+    ])
+    return model("Shield", hitbox, [humanoid])
 
 
 # Each gun's models, by the highest number any campaign drops (campaigns.rivet), and how

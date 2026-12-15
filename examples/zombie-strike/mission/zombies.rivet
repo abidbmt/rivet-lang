@@ -2,6 +2,7 @@ use campaigns.{ZombieKind, Stat}
 use dungeon.{Mode}
 use here.{DUNGEON, START_PAD}
 use rivet.hits.{ray}
+use specials.{ready, fallen}
 
 -- A zombie's body, as the campaign's folder of zombies holds it.
 pub type ZombieBody = Model {
@@ -35,6 +36,8 @@ pub struct Walker {
     defenses: [number] = []    -- each takes its share off every hit
     speeds: [number] = []      -- each adds its share to its speed while it hunts
     gives_xp: bool = true      -- a boss's goons give none
+    enraged: bool = false      -- a Shielder whose shield broke
+    whole: bool = true         -- a Splitter that came back from a baby splits no more
     alive: Lifetime
 }
 
@@ -55,10 +58,20 @@ let HEALTH_PER_PLAYER = 0.35
 let SWING_TIME = 0.4
 
 pub let zombies_folder = Folder(Name: "Zombies", Parent: workspace)
+
+-- Where every zombie stands, for files that run before this one.
+pub fn all_zombies() -> Folder {
+    zombies_folder
+}
+
 pub let walkers: [Walker] = []
 
 fn stat(kind: ZombieKind, which: Stat) -> number? {
     DUNGEON.info().stat(kind, which, DUNGEON.difficulty)
+}
+
+pub fn stat_of(walker: Walker, which: Stat) -> number? {
+    stat(walker.kind, which)
 }
 
 fn model_name(kind: ZombieKind) -> string {
@@ -88,7 +101,8 @@ pub fn speed_of(walker: Walker) -> number {
         share += more
     }
 
-    math.max(0, (stat(walker.kind, .Speed) ?? 16) * share)
+    let speed = if walker.enraged { stat(walker.kind, .EnragedSpeed) } else { stat(walker.kind, .Speed) }
+    math.max(0, (speed ?? 16) * share)
 }
 
 -- A zombie runs faster or slower by a share of its speed for a while: -1 stops it.
@@ -414,6 +428,7 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
 
     jump_now_and_then(walker)
     wander(walker)
+    ready(walker)
     walker
 }
 
@@ -462,6 +477,13 @@ pub fn walker_of(body: Instance) -> Walker? {
     walkers.find(|walker| walker.body == body)
 }
 
+-- A zombie taken out of the world without dying: no kill, no XP.
+pub fn remove(walker: Walker) {
+    walker.alive.end()
+    walkers.retain(|w| w != walker)
+    walker.body.Destroy()
+}
+
 pub fn die(walker: Walker) {
     if walker.mind == .Dead {
         return
@@ -473,6 +495,7 @@ pub fn die(walker: Walker) {
     walkers.retain(|w| w != walker)
     zombie_killed.all(walker.body)
     zombie_died(walker)
+    fallen(walker)
     let body = walker.body
 
     after(LIFETIME) {

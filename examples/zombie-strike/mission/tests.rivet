@@ -1,7 +1,9 @@
 use here.{DUNGEON, ROOMS, START_PAD}
+use dungeon.{Dungeon}
+use specials.{ShieldModel}
 use rooms.{point}
 use run.{stage, Stage}
-use zombies.{Walker, spawn_zombie}
+use zombies.{Walker, walkers, spawn_zombie, stat_of, die}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
@@ -298,4 +300,48 @@ test("Medic heals a teammate it shoots, and the shooter") {
     teammate_shot(ana, gun_with(.Medic), 100, bo.Character!.Humanoid)
     let heal = 100 * perk_value(.Medic, 9, 0, 1)
     expect(near(bo.Character!.Humanoid.Health, 10 + heal) and near(ana.Character!.Humanoid.Health, 10 + heal))
+}
+
+test("a Shielder's shield takes the shots until it breaks, and then it runs faster") {
+    DUNGEON = Dungeon(campaign: 1, difficulty: 3)
+    let ana = await join("Ana")
+    let body = ana.Character!
+    let walker = spawn_zombie(.Shielder, 1, body.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
+    walker.body.HumanoidRootPart.Anchored = true
+    walker.mind = .Hunt(focus: ana)
+    let shield = walker.body.FindFirstChild("Shield") as? ShieldModel ?? error("no shield")
+    shield.Hitbox.Anchored = true
+    let health = walker.body.Humanoid.Health
+    shoot(ana, body.HumanoidRootPart.Position, [shield.Hitbox])
+    expect(shield.Humanoid.Health < shield.Humanoid.MaxHealth)
+    expect(walker.body.Humanoid.Health == health)
+    shield.Humanoid.Health = 0
+    await task.wait()
+    expect(walker.enraged and walker.body.Humanoid.WalkSpeed == stat_of(walker, .EnragedSpeed)!)
+    expect(shield.Parent == workspace)
+}
+
+test("a Splitter breaks into babies that give no XP, and a baby comes back whole, never to split again") {
+    DUNGEON = Dungeon(campaign: 1, difficulty: 3)
+    let splitter = spawn_zombie(.Splitter, 1, START_PAD.Position + Vector3(0, 3, -30), true)
+    splitter.body.HumanoidRootPart.Anchored = true
+    die(splitter)
+    let babies = walkers.filter(|walker| walker.kind == .SplitterBaby)
+
+    for baby in babies {
+        for thing in baby.body.GetDescendants() {
+            if let part = thing as? BasePart {
+                part.Anchored = true
+            }
+        }
+    }
+
+    expect(babies.len() == stat_of(splitter, .BabiesSpawned)!)
+    expect(babies.find(|baby| baby.gives_xp) == nil)
+    await task.wait(stat_of(babies[1], .RespawnTime)! + 0.1)
+    let back = walkers.filter(|walker| walker.kind == .Splitter)
+    expect(back.len() == babies.len() and walkers.filter(|walker| walker.kind == .SplitterBaby).len() == 0)
+    back[1].body.HumanoidRootPart.Anchored = true
+    die(back[1])
+    expect(walkers.filter(|walker| walker.kind == .SplitterBaby).len() == 0)
 }

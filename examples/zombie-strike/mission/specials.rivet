@@ -1,0 +1,85 @@
+use zombies.{Walker, stat_of, spawn_zombie, hunt, remove, all_zombies}
+use rivet.hits.{ray}
+
+-- The Shielder's shield, with a health of its own.
+pub type ShieldModel = Model {
+    Hitbox: BasePart {
+        ShieldGrip: Attachment
+    }
+
+    Humanoid: Humanoid
+}
+
+let SHIELD_FALL = 3
+let SPLIT_REACH = 5
+
+-- A special zombie just stood up: a Shielder takes up its shield, and a Splitter's baby comes
+-- back whole after a while.
+pub fn ready(walker: Walker) {
+    match walker.kind {
+        Shielder => shield_up(walker)
+        SplitterBaby => {
+            after(stat_of(walker, .RespawnTime) ?? 8) until walker.alive {
+                let whole = spawn_zombie(.Splitter, walker.level, walker.body.HumanoidRootPart.Position, true)
+                whole.whole = false
+                whole.gives_xp = false
+                hunt(whole, nil)
+                remove(walker)
+            }
+        }
+        _ => {}
+    }
+}
+
+-- A special zombie just died: a Splitter, unless it came back from a baby, breaks into babies
+-- that come running.
+pub fn fallen(walker: Walker) {
+    if walker.kind != .Splitter or not walker.whole {
+        return
+    }
+
+    let at = walker.body.HumanoidRootPart.Position
+
+    for _ in 1..math.floor(stat_of(walker, .BabiesSpawned) ?? 0) {
+        let to = at + Vector3(math.random(-SPLIT_REACH, SPLIT_REACH), 0, math.random(-SPLIT_REACH, SPLIT_REACH))
+        let spot = ray(at, to, except: [all_zombies()])?.at ?? to
+        let baby = spawn_zombie(.SplitterBaby, walker.level, spot, true)
+        baby.gives_xp = false
+        hunt(baby, nil)
+    }
+}
+
+fn shield_up(walker: Walker) {
+    let shield = walker.body.FindFirstChild("Shield") as? ShieldModel ?? return
+    let arm = walker.body.FindFirstChild("Left Arm") as? BasePart ?? return
+    let grip = WeldConstraint(Part0: arm, Part1: shield.Hitbox, Parent: arm)
+    shield.Humanoid.MaxHealth = walker.body.Humanoid.MaxHealth
+    shield.Humanoid.Health = shield.Humanoid.MaxHealth
+
+    on shield.Humanoid.HealthChanged until walker.alive |health| {
+        if health > 0 or walker.enraged {
+            return
+        }
+
+        walker.enraged = true
+        walker.body.Humanoid.WalkSpeed = stat_of(walker, .EnragedSpeed) ?? walker.body.Humanoid.WalkSpeed
+        grip.Destroy()
+        shield.Hitbox.CanCollide = true
+        shield.Parent = workspace
+
+        after(SHIELD_FALL) {
+            shield.Destroy()
+        }
+    }
+}
+
+-- The shield a part is of, while it holds.
+pub fn shield_of(part: BasePart) -> ShieldModel? {
+    let shield = part.Parent as? ShieldModel ?? return nil
+
+    if shield.Humanoid.Health <= 0 {
+        return nil
+    }
+
+    shield
+}

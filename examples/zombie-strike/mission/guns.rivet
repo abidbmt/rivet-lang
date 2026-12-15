@@ -2,6 +2,7 @@ use items.{Gun, GunStats, GunType}
 use profile.{Profile}
 use zombies.{Zombie, ZombieBody, walker_of, hurt_zombie, damage_number}
 use powerups.{powerup}
+use specials.{shield_of}
 use perked.{Perked, hit, shot_landed, killed, teammate_shot, reloaded_with, reload_time, fire_rate, reloaded}
 use rivet.hits.{ray, player_of}
 
@@ -149,6 +150,23 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
         if let mate = player_of(part) {
             if mate != player {
                 teammate_shot(player, hand.gun, hand.stats.damage, mate.Character!.Humanoid)
+            }
+
+            continue
+        }
+
+        -- A shot at a Shielder's shield hurts the shield, until it breaks.
+        if let shield = shield_of(part) {
+            if (part.Position - from).Magnitude <= hand.stats.range {
+                var damage: number = damage_at(hand.stats, part, from)
+                let crit = math.random() <= hand.stats.crit_chance
+
+                if crit {
+                    damage *= hand.stats.crit_damage
+                }
+
+                shield.Humanoid.TakeDamage(damage)
+                show_damage(player, shield, damage, crit)
             }
 
             continue
