@@ -90,6 +90,7 @@ pub fn check_names(
         const_reads: Vec::new(),
         below: Vec::new(),
         turned_away: Vec::new(),
+        every_case_fns: HashSet::new(),
         product_names: HashMap::new(),
         in_test: false,
         plays: Vec::new(),
@@ -598,6 +599,9 @@ struct Checker<'a> {
     below: Vec<String>,
     /// Functions whose name was already taken, so their body is not checked.
     turned_away: Vec<Span>,
+    /// Each function of an enum that gives every case in order, written by
+    /// hand: an old form, which `Ore.cases` says.
+    every_case_fns: HashSet<FnId>,
     /// Each developer product's name, where it was declared.
     product_names: HashMap<String, Span>,
     /// Checking a `test`'s block, where `expect` may be called.
@@ -5122,6 +5126,16 @@ impl<'a> Checker<'a> {
             self.error(f.name.span, msg);
             return;
         }
+        if f.name.text == "cases" && matches!(owner, Owner::Enum(_)) {
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    format!("`{sname}.cases` is Rivet's own: every case of an enum whose cases hold nothing, in order"),
+                )
+                .help("name this function another way"),
+            );
+            return;
+        }
         let clash = match owner {
             Owner::Struct(sid) => self.p.structs[sid as usize]
                 .fields
@@ -5218,6 +5232,33 @@ impl<'a> Checker<'a> {
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.owner_methods_mut(owner)
             .push((f.name.text.clone(), fid));
+        // `fn all() -> [Ore] { [.Stone, .Copper] }`, every case written
+        // again, is `Ore.cases`.
+        if let Owner::Enum(e) = owner
+            && !has_self
+            && self.every_case_list(e, f, ret)
+        {
+            self.every_case_fns.insert(fid);
+            let mut d = Diagnostic::new(
+                f.name.span,
+                format!(
+                    "`{sname}.{}` writes every case of `{sname}` again: `{sname}.cases` is that list",
+                    f.name.text
+                ),
+            );
+            if let Some(body) = &f.body {
+                d = d.old_form(Fix::RemoveLines {
+                    title: format!("Take out `{}`, which `{sname}.cases` says", f.name.text),
+                    span: Span {
+                        start: f.name.span.start,
+                        end: body.span.end,
+                    },
+                });
+            }
+            self.diags.push(d.help(format!(
+                "`{sname}.cases` gives every case in order, and a case added later too"
+            )));
+        }
         if let (Some(a), Some(sid)) = (board, sid) {
             let alone = has_self && self.p.fns[fid as usize].params.len() == 1;
             if !alone {
@@ -9683,6 +9724,26 @@ impl<'a> Checker<'a> {
                     let ty = self.p.types.add(Ty::List(me));
                     self.p.add(TExprKind::Entities(sid), ty, it.span)
                 }
+                // `for ore in Ore` is `for ore in Ore.cases`.
+                ExprKind::Name(n)
+                    if let Some(Binding::Enum(e)) = self.lookup(n)
+                        && !self.p.enums[e as usize].has_data() =>
+                {
+                    let whole = format!("{n}.cases");
+                    self.diags.push(
+                        Diagnostic::new(
+                            it.span,
+                            format!("`{n}` is an enum; name one of its cases, or every one with `{whole}`"),
+                        )
+                        .help(format!("write `{whole}`, its cases in order"))
+                        .fix(Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span: it.span,
+                            text: whole.clone(),
+                        }),
+                    );
+                    return;
+                }
                 _ => self.expr(iter, None),
             };
             let lty = self.p.expr(list).ty;
@@ -10575,6 +10636,100 @@ impl<'a> Checker<'a> {
         Some(self.p.types.add(Ty::OwnEnum(e, args)))
     }
 
+    /// `Ore.cases`: every case of an enum whose cases hold nothing, in the
+    /// order written, as a new list each read, as a list written out is.
+    fn enum_cases(
+        &mut self,
+        e: EnumId,
+        field: &tree::Name,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        self.member(field.span, Recv::OwnEnum(e));
+        let def = self.p.enums[e as usize].clone();
+        if let Some(c) = def.cases.iter().find(|c| !c.fields.is_empty()) {
+            let msg = format!("`{}` has no `cases`: `{}` holds values", def.name, c.name);
+            self.diags.push(
+                Diagnostic::new(field.span, msg)
+                    .help("`.cases` lists the cases of an enum whose cases hold nothing"),
+            );
+            return self.err_expr(span);
+        }
+        self.every_case_value(e, hint, span)
+    }
+
+    /// The list `Ore.cases` gives: each case, made where it is read.
+    pub(super) fn every_case_value(
+        &mut self,
+        e: EnumId,
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
+        let def = self.p.enums[e as usize].clone();
+        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        if let Some(h) = hint
+            && let Ty::List(item) = self.p.types.get(self.p.types.strip_optional(h)).clone()
+            && let Ty::OwnEnum(he, hargs) = self.p.types.get(item).clone()
+            && he == e
+        {
+            found.extend(def.params.iter().copied().zip(hargs));
+        }
+        let Some(ty) = self.enum_of(e, &found, span) else {
+            return self.err_expr(span);
+        };
+        let items = (0..def.cases.len())
+            .map(|c| {
+                self.p
+                    .add(TExprKind::NewCase(e, c as u32, Vec::new()), ty, span)
+            })
+            .collect();
+        let list = self.p.types.add(Ty::List(ty));
+        self.p.add(TExprKind::NewList(items), list, span)
+    }
+
+    /// Whether a function of an enum gives every case of it in order, written
+    /// out by hand: `fn all() -> [Ore] { [.Stone, .Copper] }`, which
+    /// `Ore.cases` says.
+    fn every_case_list(&self, e: EnumId, f: &tree::FnDecl, ret: TypeId) -> bool {
+        let def = &self.p.enums[e as usize];
+        if !def.params.is_empty() || !f.params.is_empty() || def.cases.is_empty() || def.has_data()
+        {
+            return false;
+        }
+        let Ty::List(item) = self.p.types.get(ret) else {
+            return false;
+        };
+        if !matches!(self.p.types.get(*item), Ty::OwnEnum(i, args) if *i == e && args.is_empty()) {
+            return false;
+        }
+        let Some(body) = &f.body else {
+            return false;
+        };
+        let [only] = body.stmts.as_slice() else {
+            return false;
+        };
+        let StmtKind::Expr(x) = &self.tree.stmt(*only).kind else {
+            return false;
+        };
+        let x = match &self.tree.expr(*x).kind {
+            ExprKind::Return(Some(r)) => *r,
+            _ => *x,
+        };
+        let ExprKind::List(items) = &self.tree.expr(x).kind else {
+            return false;
+        };
+        items.len() == def.cases.len() && items.iter().zip(&def.cases).all(|(&i, c)| {
+            match &self.tree.expr(i).kind {
+                ExprKind::Case(n) => n.text == c.name,
+                ExprKind::Field(o, n) => {
+                    n.text == c.name
+                        && matches!(&self.tree.expr(*o).kind, ExprKind::Name(en) if *en == def.name)
+                }
+                _ => false,
+            }
+        })
+    }
+
     fn enum_item(&mut self, e: usize, item: &tree::Name, ty: TypeId, span: Span) -> TExprId {
         self.member(item.span, Recv::RobloxEnum(e));
         let en = &api().enums[e];
@@ -10897,6 +11052,9 @@ impl<'a> Checker<'a> {
                 self.member(field.span, Recv::Struct(sid));
             }
             match self.lookup(n) {
+                Some(Binding::Enum(e)) if field.text == "cases" => {
+                    return self.enum_cases(e, field, hint, span);
+                }
                 Some(Binding::Enum(e)) => return self.new_case(e, field, None, hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {
                     let added = match field.text.as_str() {
@@ -12629,6 +12787,25 @@ impl<'a> Checker<'a> {
                         .any(|(n, _)| *n == method.text) =>
                 {
                     return self.enum_fn(e, callee, method, args, hint, span);
+                }
+                Some(Binding::Enum(_)) if method.text == "cases" => {
+                    for a in args {
+                        self.expr(a.value, None);
+                    }
+                    let whole = format!("{n}.cases");
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{whole}` is every case of `{n}`, and isn't called"),
+                        )
+                        .help(format!("write `{whole}`"))
+                        .fix(Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span,
+                            text: whole.clone(),
+                        }),
+                    );
+                    return self.err_expr(span);
                 }
                 Some(Binding::Enum(e)) => return self.new_case(e, method, Some(args), hint, span),
                 Some(Binding::Struct(sid)) if self.p.structs[sid as usize].tag.is_some() => {

@@ -1,0 +1,20 @@
+enum-cases-errors.rivet:5:8: error[no-member]: `Ore.cases` is Rivet's own: every case of an enum whose cases hold nothing, in order
+  5 |     fn cases() -> [Ore] {
+    |        ^^^^^
+   help: name this function another way
+enum-cases-errors.rivet:15:12: error[no-member]: `Ore` is an enum; name one of its cases, or every one with `Ore.cases`
+  15 | for ore in Ore {
+     |            ^^^
+    help: write `Ore.cases`, its cases in order
+enum-cases-errors.rivet:19:7: error[no-member]: `Ore.cases` is every case of `Ore`, and isn't called
+  19 | print(Ore.cases())
+     |       ^^^^^^^^^^^
+    help: write `Ore.cases`
+enum-cases-errors.rivet:20:12: error[no-member]: `Goal` has no `cases`: `Walk` holds values
+  20 | print(Goal.cases)
+     |            ^^^^^
+    help: `.cases` lists the cases of an enum whose cases hold nothing
+enum-cases-errors.rivet:21:26: error[no-member]: `Goal` has no `cases`: `Walk` holds values
+  21 | let goals: [Goal] = Goal.cases
+     |                          ^^^^^
+    help: `.cases` lists the cases of an enum whose cases hold nothing

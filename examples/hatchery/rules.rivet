@@ -9,10 +9,6 @@ pub enum Bird {
     Peacock
     Phoenix
 
-    fn all() -> [Bird] {
-        [.Sparrow, .Goose, .Owl, .Peacock, .Phoenix]
-    }
-
     -- Coins a bird lays each second at its owner's nest.
     fn coins(self) -> int {
         match self {
@@ -53,7 +49,7 @@ pub fn chance(bird: Bird, warmth: int) -> number {
     let lift = 1.5 ^ warmth
 
     if bird == .Sparrow {
-        let rarer = Bird.all().filter(|b| b != .Sparrow).map(|b| chance(b, warmth))
+        let rarer = Bird.cases.filter(|b| b != .Sparrow).map(|b| chance(b, warmth))
         var taken = 0.0
 
         for c in rarer {
@@ -72,14 +68,14 @@ pub fn chance(bird: Bird, warmth: int) -> number {
 
 -- The bird an egg hatches, from a roll between 0 and 1.
 pub fn hatch_of(roll: number, warmth: int) -> Bird {
-    pick(Bird.all(), |b| chance(b, warmth), roll) ?? .Sparrow
+    pick(Bird.cases, |b| chance(b, warmth), roll) ?? .Sparrow
 }
 
 -- One in how many eggs hatch a bird, rounded to the nearest.
 pub fn odds(bird: Bird, warmth: int) -> int {
     var all = 0.0
 
-    for b in Bird.all() {
+    for b in Bird.cases {
         all += chance(b, warmth)
     }
 

@@ -206,7 +206,7 @@ client {
         ) {
             UIListLayout(Padding: UDim(0, 8))
 
-            for power in Power.all() {
+            for power in Power.cases {
                 shop_row(power)
             }
         }

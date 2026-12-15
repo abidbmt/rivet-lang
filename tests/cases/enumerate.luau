@@ -16,17 +16,14 @@ local function rivet_show_Fish(value: number)
 	end
 end
 
-local function Fish_all()
-	return {0, 1, 2}
-end
-
 local names: {any} = {"Ana", "Bo", "Cy"}
 
 for i: number, name: string in names do
 	print(`{i}. {name}`)
 end
 
-for i: number, fish: number in Fish_all() do
+for i: number = 1, 3 do
+	local fish: number = i - 1
 	print(`{rivet_show_Fish(fish)} costs {i * 10}`)
 end
 
@@ -163,8 +160,8 @@ end
 
 print(#growing)
 
-for i = 1, #Fish_all() do
-	local _3 = Fish_all()
+for i = 1, 3 do
+	local _3 = {0, 1, 2}
 	print(rivet_show_Fish(_3[i] or rivet_past_end(_3, i)))
 end
 
