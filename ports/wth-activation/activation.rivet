@@ -13,21 +13,21 @@ client fn activation_key_code(instance: Instance) -> Enum.KeyCode? {
     instance.GetAttribute("ActivationKeyCode") as? Enum.KeyCode
 }
 
-client fn new_click_detector(scope: Folder, parent: Instance) -> ClickDetector {
+client fn new_click_detector(life: Lifetime, parent: Instance) -> ClickDetector {
     let detector = ClickDetector(
         Name: "ActivationClickDetector",
         MaxActivationDistance: math.huge,
         Parent: parent,
     )
 
-    on scope.Destroying {
+    on life.ended {
         detector.Destroy()
     }
 
     detector
 }
 
-client fn click_detector_of(scope: Folder, parent: Instance) -> ClickDetector {
+client fn click_detector_of(life: Lifetime, parent: Instance) -> ClickDetector {
     let found = parent.FindFirstChild("ActivationClickDetector")
 
     let detector = if let real = found as? ClickDetector {
@@ -38,7 +38,7 @@ client fn click_detector_of(scope: Folder, parent: Instance) -> ClickDetector {
             fake.Name = fake.Name + "_FAKE"
         }
 
-        new_click_detector(scope, parent)
+        new_click_detector(life, parent)
     }
 
     if let max = max_activation_distance(parent) {
@@ -48,7 +48,7 @@ client fn click_detector_of(scope: Folder, parent: Instance) -> ClickDetector {
     detector
 }
 
-client fn new_proximity_prompt(scope: Folder, parent: Instance) -> ProximityPrompt {
+client fn new_proximity_prompt(life: Lifetime, parent: Instance) -> ProximityPrompt {
     let prompt = ProximityPrompt(
         Name: "ActivationProximityPrompt",
         ActionText: "",
@@ -57,14 +57,14 @@ client fn new_proximity_prompt(scope: Folder, parent: Instance) -> ProximityProm
         Parent: parent,
     )
 
-    on scope.Destroying {
+    on life.ended {
         prompt.Destroy()
     }
 
     prompt
 }
 
-client fn proximity_prompt_of(scope: Folder, parent: Instance) -> ProximityPrompt {
+client fn proximity_prompt_of(life: Lifetime, parent: Instance) -> ProximityPrompt {
     let found = parent.FindFirstChild("ActivationProximityPrompt")
 
     let prompt = if let real = found as? ProximityPrompt {
@@ -75,14 +75,14 @@ client fn proximity_prompt_of(scope: Folder, parent: Instance) -> ProximityPromp
             fake.Name = fake.Name + "_FAKE"
         }
 
-        new_proximity_prompt(scope, parent)
+        new_proximity_prompt(life, parent)
     }
 
     if let max = max_activation_distance(parent) {
         prompt.MaxActivationDistance = max
     }
 
-    on scope.Destroying {
+    on life.ended {
         prompt.Enabled = false
     }
 
@@ -90,14 +90,14 @@ client fn proximity_prompt_of(scope: Folder, parent: Instance) -> ProximityPromp
     prompt
 }
 
-client fn implement(scope: Folder, instance: Instance, when_activated: fn(Instance)) {
+client fn implement(life: Lifetime, instance: Instance, when_activated: fn(Instance)) {
     let me = Players.LocalPlayer
 
     match instance.GetAttribute("ActivationBehavior") as? string ?? "" {
         "Touch" => {
             let part = instance as? BasePart ?? return
 
-            on part.Touched until scope |toucher| {
+            on part.Touched until life |toucher| {
                 if is_toucher_valid(instance, toucher) {
                     when_activated(instance)
                 }
@@ -107,12 +107,12 @@ client fn implement(scope: Folder, instance: Instance, when_activated: fn(Instan
             let prompt = if let own = instance as? ProximityPrompt {
                 own
             } else if let part = instance as? BasePart {
-                proximity_prompt_of(scope, part)
+                proximity_prompt_of(life, part)
             } else {
                 return
             }
 
-            on prompt.Triggered until scope |player| {
+            on prompt.Triggered until life |player| {
                 if player == me {
                     when_activated(instance)
                 }
@@ -122,19 +122,19 @@ client fn implement(scope: Folder, instance: Instance, when_activated: fn(Instan
             let click = if let own = instance as? ClickDetector {
                 own
             } else if let part = instance as? BasePart {
-                click_detector_of(scope, part)
+                click_detector_of(life, part)
             } else {
                 return
             }
 
-            on click.MouseClick until scope |player| {
+            on click.MouseClick until life |player| {
                 if player == me {
                     when_activated(instance)
                 }
             }
         }
         "KeyCode" => {
-            on UserInputService.InputBegan until scope |input, processed| {
+            on UserInputService.InputBegan until life |input, processed| {
                 if not processed and input.KeyCode == activation_key_code(instance) {
                     when_activated(instance)
                 }
@@ -146,22 +146,18 @@ client fn implement(scope: Folder, instance: Instance, when_activated: fn(Instan
 }
 
 pub client fn on_activated(instance: Instance, when_activated: fn(Instance)) {
-    var scope = Folder(Name: "Activation")
+    var activation = Lifetime(within: instance)
 
     if activatable(instance) {
-        implement(scope, instance, when_activated)
+        implement(activation, instance, when_activated)
     }
 
     on instance.GetAttributeChangedSignal("Activatable") until instance {
-        scope.Destroy()
-        scope = Folder(Name: "Activation")
+        activation.end()
+        activation = Lifetime(within: instance)
 
         if activatable(instance) {
-            implement(scope, instance, when_activated)
+            implement(activation, instance, when_activated)
         }
-    }
-
-    on instance.Destroying {
-        scope.Destroy()
     }
 }

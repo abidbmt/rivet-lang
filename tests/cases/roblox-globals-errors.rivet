@@ -1,0 +1,4 @@
+let then = tick()
+let shop = require("@game/ReplicatedStorage/Shop")
+let other = require(workspace)
+let two = Random.new(1).NextNumber(1)

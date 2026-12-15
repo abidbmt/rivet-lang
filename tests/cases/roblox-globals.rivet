@@ -1,0 +1,13 @@
+-- Roblox's own global functions a game calls: `time()` and `require`; and a
+-- data type's method of two forms.
+let started = time()
+let dice = Random.new(7)
+let roll = dice.NextNumber()
+let wide = dice.NextNumber(10, 20)
+
+if let module = ReplicatedStorage.FindFirstChild("Settings") as? ModuleScript {
+    let settings = require(module) as? [string: any] ?? [:]
+    print(settings["speed"] as? number ?? 16)
+}
+
+print(time() - started + roll + wide)

@@ -99,7 +99,9 @@ pub struct DataType {
     pub constructors: Vec<(String, Sig)>,
     pub consts: HashMap<String, ApiType>,
     pub fields: HashMap<String, ApiType>,
-    pub methods: HashMap<String, Sig>,
+    /// Each method's forms, in order: `Random.NextNumber()` and
+    /// `NextNumber(min, max)`.
+    pub methods: HashMap<String, Vec<Sig>>,
     pub statics: Vec<(String, Sig)>,
     /// `(left, op, right) -> result`.
     pub ops: Vec<(ApiType, String, ApiType, ApiType)>,
@@ -438,7 +440,7 @@ fn parse(text: &str) -> Result<Api, String> {
                     "static" => d.statics.push(name_and_sig(rest).map_err(fail)?),
                     "method" => {
                         let (n, s) = name_and_sig(rest).map_err(fail)?;
-                        d.methods.insert(n, s);
+                        d.methods.entry(n).or_default().push(s);
                     }
                     "const" | "field" => {
                         let (name, ty) = rest

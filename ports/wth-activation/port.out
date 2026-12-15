@@ -19,6 +19,7 @@
   (Bo triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
   (Ana triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
   Workspace.Tower.PromptPad.Activatable = false
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.Enabled = false
   - Workspace.Tower.PromptPad.ActivationProximityPrompt
   Workspace.Tower.PromptPad.ButtonPressed = true
   pressed PromptPad
@@ -81,6 +82,7 @@
   pressed TouchPad
   (Ana triggers Workspace.Tower.PromptPad.ActivationProximityPrompt)
   Workspace.Tower.PromptPad.Activatable = false
+  Workspace.Tower.PromptPad.ActivationProximityPrompt.Enabled = false
   - Workspace.Tower.PromptPad.ActivationProximityPrompt
   Workspace.Tower.PromptPad.ButtonPressed = true
   pressed PromptPad
