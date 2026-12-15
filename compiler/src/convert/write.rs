@@ -5890,9 +5890,6 @@ impl<'g, 'a> Writer<'g, 'a> {
                 R::new("nil", L_POSTFIX)
             }
             "setmetatable" if args.len() == 2 => {
-                if !matches!(args[0].kind, ExprKind::Table(_)) {
-                    return Some(self.expr(&args[0], L_ANY));
-                }
                 let t = self.ty(&args[0]);
                 return Some(R::new(self.table_into(&args[0], &t), L_POSTFIX));
             }

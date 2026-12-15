@@ -71,7 +71,7 @@ Connections dropped by hand: "onUnequipped this player's equipment to avoid memo
 berezaa, 29 October 2020: rbxlx-to-rojo still left a lot of manual work before anything ran, and other developers hit problems with it that the team never solved ([DevForum #19](https://devforum.roblox.com/t/vesteria-open-source/842436/19)). The README: "Multiple global refactors followed, hackily attempting to salvage the game's codebase."
 
 - **On Roblox:** yes (pain 33).
-- **Rivet:** Rivet writes its own place and syncs it to Studio. Moving a Luau game in is `rivet convert`, which this study ran on Vesteria: before it could, three crashes and three slow walks had to be fixed (it took over ten minutes and then crashed; it now finishes in 85 seconds).
+- **Rivet:** Rivet writes its own place and syncs it to Studio. Moving a Luau game in is `rivet convert`, which this study ran on Vesteria: before it could, two crashes (one also met and fixed by Zombie Strike's thread) and three walks of every file, repeated per struct, field and expression, had to be fixed: it took over ten minutes and then crashed, and now finishes in 85 seconds.
 
 ### 10. Many places of one game
 
