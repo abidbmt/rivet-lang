@@ -2,12 +2,13 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1961 95 1969 30 1970 37 1973 38 1974 37 1976 39 1977 37 1979 40 1980 37 1981 30 1983 127 1984 128 1985 129 1986 130 1987 131 1988 132 1990 134 1991 135 1993 136 1994 137 1996 139 1997 140 1998 141 2004 134 2005 558 2016 559 2027 560 2038 702 2039 703 2040 702 2042 712 2043 713 2044 714 2045 715 2048 716 2051 719 2054 716 2056 724 2057 725 2058 726 2061 725 2063 744 2065 746 2066 747 2070 748 2071 747 2073 749 2074 747 2076 751 2077 752 2078 751 2079 746 2081 757 2082 758 2083 757 2085 762 2086 763 2087 762 2089 766 2090 767 2091 768 2092 769 2093 770 2094 771 2095 772 2096 773 2097 767 2098 766 2100 777 2101 778 2112 779 2120 781 2122 782 2123 783 2124 784 2125 785 2126 786 2127 787 2128 788 2129 781 2133 778 2134 781 2136 813 2150 793 2152 794 2153 795 2159 797 2160 798 2161 799 2162 800 2165 803 2168 805 2169 806 2175 811 2180 812 2181 813 2195 814 2196 815 2197 816 2198 817 2199 818 2200 819 2201 820 2202 821 2204 822 2205 823 2211 824 2219 812 2220 827 2222 828 2231 829 2232 830 2233 831 2234 832 2235 833 2236 834 2237 835 2239 836 2240 837 2247 827 2248 840 2249 841 2250 842 2251 843 2252 844 2253 845 2255 846 2256 847 2262 848 2270 849 2276 850 2277 851 2278 852 2281 840 2282 855 2283 856 2284 857 2285 858 2286 859 2287 860 2289 861 2290 862 2296 863 2304 864 2310 865 2312 867 2314 868 2327 855 2328 872 2332 873 2338 874 2343 875 2344 876 2345 877 2346 878 2347 879 2348 880 2349 881 2351 882 2352 883 2359 872 2362 811 2368 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "hill.rivet", 144, "rivet/hits.rivet", 328, "moves.rivet", 389, "rivet/round.rivet", 519, "round.rivet", 538, "rivet/time.rivet", 700, "screen.rivet", 732, "main.rivet", 886}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1703 95 1711 30 1712 37 1715 38 1716 37 1718 39 1719 37 1721 40 1722 37 1723 30 1725 127 1726 128 1727 129 1728 130 1729 131 1730 132 1732 134 1733 135 1735 136 1736 137 1738 139 1739 140 1740 141 1746 134 1747 190 1748 191 1749 192 1750 193 1751 194 1752 195 1753 196 1755 200 1756 201 1757 202 1760 205 1766 207 1769 208 1772 211 1773 212 1774 213 1776 215 1777 216 1780 219 1782 220 1783 221 1784 223 1785 221 1787 234 1788 235 1789 236 1790 238 1791 239 1792 240 1793 241 1794 242 1795 243 1796 244 1797 245 1798 246 1799 247 1800 249 1801 247 1803 270 1804 271 1805 272 1806 274 1807 275 1808 276 1809 277 1810 278 1811 279 1812 280 1813 281 1814 282 1815 283 1816 284 1817 285 1818 287 1820 305 1821 306 1824 309 1825 311 1827 317 1828 318 1831 321 1832 322 1833 323 1834 325 1835 323 1837 333 1838 334 1839 335 1841 337 1842 338 1848 339 1849 340 1851 342 1854 343 1855 344 1856 345 1857 347 1860 348 1862 350 1863 351 1867 355 1868 356 1869 357 1872 360 1873 361 1876 364 1877 365 1878 366 1879 367 1880 366 1882 371 1883 372 1884 373 1886 375 1887 376 1888 377 1890 379 1891 380 1892 381 1893 382 1894 383 1896 385 1897 386 1902 388 1903 389 1905 390 1908 391 1910 393 1911 394 1912 395 1913 396 1916 389 1920 402 1921 403 1922 404 1925 407 1928 408 1931 409 1934 410 1939 415 1942 416 1943 417 1944 418 1948 422 1949 423 1952 424 1958 432 1959 433 1962 436 1964 438 1965 439 1968 440 1969 441 1972 443 1973 444 1976 447 1977 448 1980 451 1981 452 1986 457 1989 462 1990 463 1991 464 1994 467 1996 469 1997 470 1998 471 2001 474 2007 475 2024 477 2025 478 2028 481 2029 482 2035 483 2036 484 2040 488 2041 516 2042 517 2043 519 2046 520 2048 522 2050 524 2051 525 2052 526 2057 531 2058 532 2061 535 2062 536 2063 537 2065 539 2066 540 2071 958 2082 959 2093 960 2104 1102 2105 1103 2106 1102 2108 1112 2109 1113 2110 1114 2111 1115 2114 1116 2117 1119 2120 1116 2122 1124 2123 1125 2124 1126 2127 1125 2129 1144 2131 1146 2132 1147 2136 1148 2137 1147 2139 1149 2140 1147 2142 1151 2143 1152 2144 1151 2145 1146 2147 1157 2148 1158 2149 1157 2151 1162 2152 1163 2153 1162 2155 1166 2156 1167 2157 1168 2158 1169 2159 1170 2160 1171 2161 1172 2162 1173 2163 1167 2164 1166 2166 1177 2167 1178 2178 1179 2186 1181 2188 1182 2189 1183 2190 1184 2191 1185 2192 1186 2193 1187 2194 1188 2195 1181 2199 1178 2200 1181 2202 1213 2216 1193 2218 1194 2219 1195 2225 1197 2226 1198 2227 1199 2228 1200 2231 1203 2234 1205 2235 1206 2243 1211 2248 1212 2249 1213 2263 1214 2264 1215 2265 1216 2266 1217 2267 1218 2268 1219 2269 1220 2270 1221 2272 1222 2273 1223 2279 1224 2287 1212 2288 1227 2290 1228 2299 1229 2300 1230 2301 1231 2302 1232 2303 1233 2304 1234 2305 1235 2307 1236 2308 1237 2315 1227 2316 1240 2317 1241 2318 1242 2319 1243 2320 1244 2321 1245 2323 1246 2324 1247 2330 1248 2338 1249 2344 1250 2345 1251 2346 1252 2349 1240 2350 1255 2351 1256 2352 1257 2353 1258 2354 1259 2355 1260 2357 1261 2358 1262 2364 1263 2372 1264 2378 1265 2380 1267 2382 1268 2395 1255 2396 1272 2400 1273 2406 1274 2411 1275 2412 1276 2413 1277 2414 1278 2415 1279 2416 1280 2417 1281 2419 1282 2420 1283 2427 1272 2430 1211 2436 0", {"rules.rivet", 0, "champion.rivet", 91, "look.rivet", 116, "rivet/note.rivet", 130, "rivet/parts.rivet", 144, "hill.rivet", 544, "rivet/hits.rivet", 728, "moves.rivet", 789, "rivet/round.rivet", 919, "round.rivet", 938, "rivet/time.rivet", 1100, "screen.rivet", 1132, "main.rivet", 1286}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -170,6 +171,14 @@ do
 				error(text, 0)
 			end
 		end
+	end
+end
+
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
+
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -409,305 +418,6 @@ local function rivet_life(within: any?): any
 	end
 
 	return life
-end
-
-local rivet_zone_players = game:GetService("Players")
-local rivet_zones = {}
-local rivet_zone_beat = nil
-local rivet_zone_time = 0
-local rivet_zone_last = {}
-local rivet_zone_spare = {}
-
-local function rivet_body(player: any): (CFrame?, vector, number, BasePart?)
-	local body = player.Character
-
-	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
-		return nil, vector.zero, 0, nil
-	end
-
-	local root = body:FindFirstChild("HumanoidRootPart")
-	local humanoid = body:FindFirstChildOfClass("Humanoid")
-
-	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
-		return nil, vector.zero, 0, nil
-	end
-
-	local size: vector = root.Size
-	local legs: number = humanoid.HipHeight
-
-	if legs <= 0 then
-		legs = 2
-	end
-
-	local down = size.y / 2 + legs + 0.5
-	local up = size.y / 2 + 1.5
-	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
-	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half), root
-end
-
-local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
-	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
-	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
-	local e = 0.00001
-	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
-	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
-	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
-	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
-	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
-	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
-	local d = b.Position - a.Position
-	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
-	local x0, x1, x2 = ha.x, ha.y, ha.z
-	local y0, y1, y2 = hb.x, hb.y, hb.z
-	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
-	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
-	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
-	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
-	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
-	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
-	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
-	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
-	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
-	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
-	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
-	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
-	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
-	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
-	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
-	return true
-end
-
-local function rivet_sweeps(a: CFrame, ha: vector, b: CFrame, hb: vector, d: vector): boolean
-	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
-	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
-	local e = 0.00001
-	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
-	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
-	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
-	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
-	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
-	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
-	local c = b.Position - d / 2 - a.Position
-	local t0, t1, t2 = vector.dot(c, a0), vector.dot(c, a1), vector.dot(c, a2)
-	local u0, u1, u2 = vector.dot(d, a0) / 2, vector.dot(d, a1) / 2, vector.dot(d, a2) / 2
-	local v0, v1, v2 = vector.dot(d, b0) / 2, vector.dot(d, b1) / 2, vector.dot(d, b2) / 2
-	local x0, x1, x2 = ha.x, ha.y, ha.z
-	local y0, y1, y2 = hb.x, hb.y, hb.z
-	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 + math.abs(u0) then return false end
-	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 + math.abs(u1) then return false end
-	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 + math.abs(u2) then return false end
-	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 + math.abs(v0) then return false end
-	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 + math.abs(v1) then return false end
-	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 + math.abs(v2) then return false end
-	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 + math.abs(u2 * r10 - u1 * r20) then return false end
-	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 + math.abs(u2 * r11 - u1 * r21) then return false end
-	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 + math.abs(u2 * r12 - u1 * r22) then return false end
-	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 + math.abs(u0 * r20 - u2 * r00) then return false end
-	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 + math.abs(u0 * r21 - u2 * r01) then return false end
-	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 + math.abs(u0 * r22 - u2 * r02) then return false end
-	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 + math.abs(u1 * r00 - u0 * r10) then return false end
-	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 + math.abs(u1 * r01 - u0 * r11) then return false end
-	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 + math.abs(u1 * r02 - u0 * r12) then return false end
-	local n = (math.abs(u0) + math.abs(u1) + math.abs(u2)) * e
-	if math.abs(u1 * t2 - u2 * t1) > x1 * math.abs(u2) + x2 * math.abs(u1) + y0 * math.abs(u1 * r20 - u2 * r10) + y1 * math.abs(u1 * r21 - u2 * r11) + y2 * math.abs(u1 * r22 - u2 * r12) + n then return false end
-	if math.abs(u2 * t0 - u0 * t2) > x0 * math.abs(u2) + x2 * math.abs(u0) + y0 * math.abs(u2 * r00 - u0 * r20) + y1 * math.abs(u2 * r01 - u0 * r21) + y2 * math.abs(u2 * r02 - u0 * r22) + n then return false end
-	if math.abs(u0 * t1 - u1 * t0) > x0 * math.abs(u1) + x1 * math.abs(u0) + y0 * math.abs(u0 * r10 - u1 * r00) + y1 * math.abs(u0 * r11 - u1 * r01) + y2 * math.abs(u0 * r12 - u1 * r02) + n then return false end
-	local w00, w10, w20 = v1 * r02 - v2 * r01, v1 * r12 - v2 * r11, v1 * r22 - v2 * r21
-	local w01, w11, w21 = v2 * r00 - v0 * r02, v2 * r10 - v0 * r12, v2 * r20 - v0 * r22
-	local w02, w12, w22 = v0 * r01 - v1 * r00, v0 * r11 - v1 * r10, v0 * r21 - v1 * r20
-	if math.abs(t0 * w00 + t1 * w10 + t2 * w20) > x0 * math.abs(w00) + x1 * math.abs(w10) + x2 * math.abs(w20) + y1 * math.abs(v2) + y2 * math.abs(v1) + n then return false end
-	if math.abs(t0 * w01 + t1 * w11 + t2 * w21) > x0 * math.abs(w01) + x1 * math.abs(w11) + x2 * math.abs(w21) + y0 * math.abs(v2) + y2 * math.abs(v0) + n then return false end
-	if math.abs(t0 * w02 + t1 * w12 + t2 * w22) > x0 * math.abs(w02) + x1 * math.abs(w12) + x2 * math.abs(w22) + y0 * math.abs(v1) + y1 * math.abs(v0) + n then return false end
-	return true
-end
-
-local function rivet_inside(part: BasePart): { Player }
-	local out = {}
-
-	if not part:IsDescendantOf(workspace) then
-		return out
-	end
-
-	local pcf = part.CFrame
-	local phalf: vector = part.Size / 2
-	local pat, preach = pcf.Position, vector.magnitude(phalf)
-
-	for _, player in rivet_zone_players:GetPlayers() do
-		local cf, half, reach = rivet_body(player)
-
-		if cf ~= nil and vector.magnitude(pat - cf.Position) <= reach + preach and rivet_overlaps(pcf, phalf, cf, half) then
-			table.insert(out, player)
-		end
-	end
-
-	return out
-end
-
-local function rivet_zone_step(dt: number)
-	rivet_zone_time += dt
-	local time = rivet_zone_time
-	local last = rivet_zone_last
-	local seen = rivet_zone_spare
-	local bodies = {}
-
-	for _, player in rivet_zone_players:GetPlayers() do
-		local cf, half, reach, root = rivet_body(player)
-
-		if cf ~= nil then
-			local at = cf.Position
-			local was = last[root]
-			local moved = nil
-
-			if was == nil then
-				was = { at = at, since = time, speed = 0 }
-			elseif at ~= was.at then
-				local d = at - was.at
-				local far = vector.magnitude(d)
-				local speed = 0
-
-				if far > math.min(half.x, half.y, half.z) then
-					speed = vector.magnitude((root :: BasePart).AssemblyLinearVelocity)
-
-					if far <= math.max(speed, was.speed) * (time - was.since) * 1.5 then
-						moved = d
-					end
-				end
-
-				was.at = at
-				was.since = time
-				was.speed = speed
-			end
-
-			seen[root] = was
-			table.insert(bodies, { player, cf, half, reach, moved })
-		end
-	end
-
-	rivet_zone_last = seen
-	rivet_zone_spare = last
-	table.clear(last)
-
-	for part, zone in rivet_zones do
-		local now = {}
-		local crossed = nil
-
-		if part:IsDescendantOf(workspace) then
-			local pcf = part.CFrame
-			local phalf: vector = part.Size / 2
-			local pat, preach = pcf.Position, vector.magnitude(phalf)
-
-			for _, b in bodies do
-				local cf, d = b[2], b[5]
-
-				if vector.magnitude(pat - cf.Position) <= b[4] + preach and rivet_overlaps(pcf, phalf, cf, b[3]) then
-					now[b[1]] = true
-				elseif d ~= nil and vector.magnitude(pat - cf.Position + d / 2) <= b[4] + preach + vector.magnitude(d) / 2 and rivet_sweeps(pcf, phalf, cf, b[3], d) then
-					crossed = crossed or {}
-					crossed[b[1]] = true
-				end
-			end
-		end
-
-		for _, h in table.clone(zone.heard) do
-			if h.live then
-				if crossed ~= nil then
-					for _, b in bodies do
-						local player = b[1]
-
-						if crossed[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
-							local stay = rivet_life(part)
-							task.spawn(h.f, player, stay)
-							rivet_life_end(stay)
-						end
-					end
-				end
-
-				for player, stay in h.inside do
-					if not now[player] then
-						h.inside[player] = nil
-						rivet_life_end(stay)
-					end
-				end
-
-				for _, b in bodies do
-					local player = b[1]
-
-					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
-						local stay = rivet_life(part)
-						h.inside[player] = stay
-						task.spawn(h.f, player, stay)
-					end
-				end
-			end
-		end
-	end
-end
-
-local function rivet_zone_drop(part: BasePart, h: any)
-	local zone = rivet_zones[part]
-
-	if not h.live then
-		return
-	end
-
-	h.live = false
-
-	for player, stay in h.inside do
-		h.inside[player] = nil
-		rivet_life_end(stay)
-	end
-
-	if zone ~= nil then
-		local i = table.find(zone.heard, h)
-
-		if i ~= nil then
-			table.remove(zone.heard, i)
-		end
-
-		if #zone.heard == 0 then
-			rivet_zones[part] = nil
-			zone.gone:Disconnect()
-
-			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
-				rivet_zone_beat:Disconnect()
-				rivet_zone_beat = nil
-				table.clear(rivet_zone_last)
-			end
-		end
-	end
-end
-
-local function rivet_entered(part: BasePart): any
-	return {
-		Connect = function(_, f)
-			local h = { f = f, inside = {}, live = true }
-			local zone = rivet_zones[part]
-
-			if zone == nil then
-				zone = { heard = {} }
-
-				zone.gone = part.Destroying:Connect(function()
-					for _, x in table.clone(zone.heard) do
-						rivet_zone_drop(part, x)
-					end
-				end)
-
-				rivet_zones[part] = zone
-			end
-
-			table.insert(zone.heard, h)
-
-			if rivet_zone_beat == nil then
-				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
-			end
-
-			return {
-				Disconnect = function()
-					rivet_zone_drop(part, h)
-				end,
-			}
-		end,
-	}
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1334,6 +1044,38 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	added:Disconnect()
 	gone:Disconnect()
 	return v
+end
+
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+
+	return c
+end
+
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+
+local function rivet_is_Character(x: Instance?, class: boolean?)
+	if x == nil or class ~= false and not x:IsA("Model") then
+		return nil, nil, nil
+	end
+
+	local c1 = x:FindFirstChild("Humanoid")
+
+	if c1 == nil or not c1:IsA("Humanoid") then
+		return nil, nil, nil
+	end
+
+	local c2 = x:FindFirstChild("HumanoidRootPart")
+
+	if c2 == nil or not c2:IsA("BasePart") then
+		return nil, nil, nil
+	end
+
+	return x, c1, c2
 end
 
 local Summit_Empty = table.freeze({"Empty"})
@@ -2002,6 +1744,330 @@ local notes: number = 0
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+local part_hearers: {any} = {}
+local parts_beat = nil
+local parts_clock: number = 0
+local roots_last: {any} = {}
+local roots_spare: {any} = {}
+local stays_ending: {any} = {}
+local stays_coming: {any} = {}
+
+@native local function body_box(player)
+	if player.Presence ~= Enum.PlayerPresence.Connected then
+		return nil
+	end
+
+	local body, _2, _3 = rivet_is_Character(player.Character, false)
+
+	if body == nil then
+		return nil
+	end
+
+	local body_Humanoid = _2
+
+	if body_Humanoid.Health <= 0 then
+		return nil
+	end
+
+	local root = _3
+	local size: vector = root.Size
+	local legs: number = body_Humanoid.HipHeight
+
+	if legs <= 0 then
+		legs = 2
+	end
+
+	local size_Y: number = size.Y
+	local down: number = size_Y / 2 + legs + 0.5
+	local up: number = size_Y / 2 + 1.5
+	local half: vector = Vector3.new(size.X / 2, (up + down) / 2, size.Z / 2)
+	return {player = player, at = root.CFrame * CFrame.new(0, (up - down) / 2, 0), half = half, reach = vector.magnitude(half), root = root, moved = nil}
+end
+
+@native local function boxes_overlap(a: CFrame, ha: vector, b: CFrame, hb: vector)
+	local a0: vector, a1: vector, a2: vector = a.RightVector, a.UpVector, a.LookVector
+	local b0: vector, b1: vector, b2: vector = b.RightVector, b.UpVector, b.LookVector
+	local r00: number, r01: number, r02: number = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10: number, r11: number, r12: number = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20: number, r21: number, r22: number = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00: number, q01: number, q02: number = math.abs(r00) + 1e-5, math.abs(r01) + 1e-5, math.abs(r02) + 1e-5
+	local q10: number, q11: number, q12: number = math.abs(r10) + 1e-5, math.abs(r11) + 1e-5, math.abs(r12) + 1e-5
+	local q20: number, q21: number, q22: number = math.abs(r20) + 1e-5, math.abs(r21) + 1e-5, math.abs(r22) + 1e-5
+	local d: vector = b.Position - a.Position
+	local t0: number, t1: number, t2: number = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0: number, x1: number, x2: number = ha.X, ha.Y, ha.Z
+	local y0: number, y1: number, y2: number = hb.X, hb.Y, hb.Z
+	return not (math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 or math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 or math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 or math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 or math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 or math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 or math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 or math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 or math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 or math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 or math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 or math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 or math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 or math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 or math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20)
+end
+
+@native local function box_sweeps(a: CFrame, ha: vector, b: CFrame, hb: vector, d: vector)
+	local a0: vector, a1: vector, a2: vector = a.RightVector, a.UpVector, a.LookVector
+	local b0: vector, b1: vector, b2: vector = b.RightVector, b.UpVector, b.LookVector
+	local r00: number, r01: number, r02: number = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10: number, r11: number, r12: number = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20: number, r21: number, r22: number = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00: number, q01: number, q02: number = math.abs(r00) + 1e-5, math.abs(r01) + 1e-5, math.abs(r02) + 1e-5
+	local q10: number, q11: number, q12: number = math.abs(r10) + 1e-5, math.abs(r11) + 1e-5, math.abs(r12) + 1e-5
+	local q20: number, q21: number, q22: number = math.abs(r20) + 1e-5, math.abs(r21) + 1e-5, math.abs(r22) + 1e-5
+	local c: vector = b.Position - d / 2 - a.Position
+	local t0: number, t1: number, t2: number = vector.dot(c, a0), vector.dot(c, a1), vector.dot(c, a2)
+	local u0: number, u1: number, u2: number = vector.dot(d, a0) / 2, vector.dot(d, a1) / 2, vector.dot(d, a2) / 2
+	local v0: number, v1: number, v2: number = vector.dot(d, b0) / 2, vector.dot(d, b1) / 2, vector.dot(d, b2) / 2
+	local x0: number, x1: number, x2: number = ha.X, ha.Y, ha.Z
+	local y0: number, y1: number, y2: number = hb.X, hb.Y, hb.Z
+	local by_faces: boolean = math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 + math.abs(u0) or math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 + math.abs(u1) or math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 + math.abs(u2) or math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 + math.abs(v0) or math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 + math.abs(v1) or math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 + math.abs(v2) or math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 + math.abs(u2 * r10 - u1 * r20) or math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 + math.abs(u2 * r11 - u1 * r21) or math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 + math.abs(u2 * r12 - u1 * r22) or math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 + math.abs(u0 * r20 - u2 * r00) or math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 + math.abs(u0 * r21 - u2 * r01) or math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 + math.abs(u0 * r22 - u2 * r02) or math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 + math.abs(u1 * r00 - u0 * r10) or math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 + math.abs(u1 * r01 - u0 * r11) or math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 + math.abs(u1 * r02 - u0 * r12)
+
+	if by_faces then
+		return false
+	end
+
+	local n: number = (math.abs(u0) + math.abs(u1) + math.abs(u2)) * 1e-5
+	local by_way: boolean = math.abs(u1 * t2 - u2 * t1) > x1 * math.abs(u2) + x2 * math.abs(u1) + y0 * math.abs(u1 * r20 - u2 * r10) + y1 * math.abs(u1 * r21 - u2 * r11) + y2 * math.abs(u1 * r22 - u2 * r12) + n or math.abs(u2 * t0 - u0 * t2) > x0 * math.abs(u2) + x2 * math.abs(u0) + y0 * math.abs(u2 * r00 - u0 * r20) + y1 * math.abs(u2 * r01 - u0 * r21) + y2 * math.abs(u2 * r02 - u0 * r22) + n or math.abs(u0 * t1 - u1 * t0) > x0 * math.abs(u1) + x1 * math.abs(u0) + y0 * math.abs(u0 * r10 - u1 * r00) + y1 * math.abs(u0 * r11 - u1 * r01) + y2 * math.abs(u0 * r12 - u1 * r02) + n
+
+	if by_way then
+		return false
+	end
+
+	local w00: number, w10: number, w20: number = v1 * r02 - v2 * r01, v1 * r12 - v2 * r11, v1 * r22 - v2 * r21
+	local w01: number, w11: number, w21: number = v2 * r00 - v0 * r02, v2 * r10 - v0 * r12, v2 * r20 - v0 * r22
+	local w02: number, w12: number, w22: number = v0 * r01 - v1 * r00, v0 * r11 - v1 * r10, v0 * r21 - v1 * r20
+	return not (math.abs(t0 * w00 + t1 * w10 + t2 * w20) > x0 * math.abs(w00) + x1 * math.abs(w10) + x2 * math.abs(w20) + y1 * math.abs(v2) + y2 * math.abs(v1) + n or math.abs(t0 * w01 + t1 * w11 + t2 * w21) > x0 * math.abs(w01) + x1 * math.abs(w11) + x2 * math.abs(w21) + y0 * math.abs(v2) + y2 * math.abs(v0) + n or math.abs(t0 * w02 + t1 * w12 + t2 * w22) > x0 * math.abs(w02) + x1 * math.abs(w12) + x2 * math.abs(w22) + y0 * math.abs(v1) + y1 * math.abs(v0) + n)
+end
+
+@native local function body_boxes()
+	local seen: {any} = roots_spare
+	local bodies: {any} = {}
+
+	for _, player in Players:GetPlayers() do
+		local b: {any} = body_box(player)
+
+		if b == nil then
+			continue
+		end
+
+		local here: vector = b.at.Position
+		local b_root = b.root
+		local was: {any} = roots_last[b_root] or {at = here, since = parts_clock, speed = 0}
+		local was_at: vector = was.at
+
+		if here ~= was_at then
+			local d: vector = here - was_at
+			local far: number = vector.magnitude(d)
+			local speed: number = 0
+			local b_half: vector = b.half
+
+			if far > math.min(b_half.X, b_half.Y, b_half.Z) then
+				speed = vector.magnitude(b_root.AssemblyLinearVelocity)
+
+				if far <= math.max(speed, was.speed) * (parts_clock - was.since) * 1.5 then
+					b.moved = d
+				end
+			end
+
+			was.at = here
+			was.since = parts_clock
+			was.speed = speed
+		end
+
+		seen[b_root] = was
+		table.insert(bodies, b)
+	end
+
+	roots_spare = roots_last
+	roots_last = seen
+	table.clear(roots_spare)
+	return bodies
+end
+
+@native local function parts_frame(dt: number)
+	parts_clock += dt
+	local bodies: {any} = body_boxes()
+
+	for part, heard: {any} in part_hearers do
+		local now: {any} = {}
+		local crossed: {any}? = nil
+
+		if part:IsDescendantOf(workspace) then
+			local at: CFrame = part.CFrame
+			local half: vector = part.Size / 2
+			local middle: vector = at.Position
+			local reach: number = vector.magnitude(half)
+
+			for _, b: {any} in bodies do
+				local b_at_: CFrame = b.at
+				local b_at_Position: vector = b_at_.Position
+				local b_reach: number = b.reach
+				local near: boolean = vector.magnitude(middle - b_at_Position) <= b_reach + reach
+
+				if near and boxes_overlap(at, half, b_at_, b.half) then
+					now[b.player] = true
+				else
+					local d: vector? = b.moved
+
+					if d ~= nil then
+						local swept: boolean = vector.magnitude(middle - b_at_Position + d / 2) <= b_reach + reach + vector.magnitude(d) / 2
+
+						if swept and box_sweeps(at, half, b_at_, b.half, d) then
+							local more: {any} = crossed or {}
+							more[b.player] = true
+							crossed = more
+						end
+					end
+				end
+			end
+		end
+
+		for _, h: {any} in heard do
+			if not h.live then
+				continue
+			end
+
+			local passed: {any}? = crossed
+
+			if passed ~= nil then
+				local h_inside: {any} = h.inside
+
+				for _, b: {any} in bodies do
+					local b_player = b.player
+
+					if passed[b_player] ~= nil and h_inside[b_player] == nil then
+						table.insert(stays_coming, {h = h, part = part, player = b_player, through = true})
+					end
+				end
+			end
+
+			local h_inside_: {any} = h.inside
+
+			for player, stay in h_inside_ do
+				if not (now[player] ~= nil) then
+					h_inside_[player] = nil
+					table.insert(stays_ending, stay)
+				end
+			end
+
+			for _, b: {any} in bodies do
+				local b_player_ = b.player
+
+				if now[b_player_] ~= nil and h_inside_[b_player_] == nil then
+					table.insert(stays_coming, {h = h, part = part, player = b_player_, through = false})
+				end
+			end
+		end
+	end
+
+	for _, stay in stays_ending do
+		rivet_life_end(stay)
+	end
+
+	table.clear(stays_ending)
+
+	for _, c: {any} in stays_coming do
+		local c_h: {any} = c.h
+
+		if c_h.live and c_h.inside[c.player] == nil and c.part.Parent ~= nil then
+			local stay = rivet_life(c.part)
+			local c_h_: {any} = c.h
+			local run = c_h_.heard
+
+			if not c.through then
+				c_h_.inside[c.player] = stay
+			end
+
+			task.spawn(rivet_thread("`spawn` at rivet/parts.rivet:303", function()
+				rivet_run(run, c.player, stay)
+			end))
+
+			if c.through then
+				rivet_life_end(stay)
+			end
+		end
+	end
+
+	table.clear(stays_coming)
+end
+
+@native local function drop_hearer(part, h: {any})
+	if not h.live then
+		return
+	end
+
+	h.live = false
+
+	for player, stay in table.clone(h.inside) do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+
+	local heard: {any} = part_hearers[part]
+
+	if heard == nil then
+		return
+	end
+
+	do
+		local _4 = 0
+
+		for _5 = 1, #heard do
+			local x = heard[_5]
+
+			if x ~= h then
+				_4 += 1
+				heard[_4] = x
+			end
+		end
+
+		for _5 = #heard, _4 + 1, -1 do
+			heard[_5] = nil
+		end
+	end
+
+	if #heard == 0 then
+		part_hearers[part] = nil
+	end
+
+	if next(part_hearers) == nil then
+		local it = parts_beat
+
+		if it ~= nil then
+			rivet_life_end(it)
+		end
+
+		parts_beat = nil
+		table.clear(roots_last)
+	end
+end
+
+local function BasePart_entered(self, heard, life)
+	local h: {any} = {heard = heard, inside = {}, live = true}
+	local part = self
+	local mine: {any}? = part_hearers[part]
+
+	if mine ~= nil then
+		table.insert(mine, h)
+	else
+		part_hearers[part] = {h}
+
+		part.Destroying:Connect(rivet_thread("`on` at rivet/parts.rivet:380", @native function()
+			for _, x: {any} in table.clone(part_hearers[part] or {}) do
+				drop_hearer(part, x)
+			end
+		end, true))
+	end
+
+	life:Connect(rivet_thread("`on` at rivet/parts.rivet:387", function()
+		drop_hearer(part, h)
+	end, true))
+
+	if parts_beat == nil then
+		local b = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+		parts_beat = b
+
+		rivet_tie(RunService.Heartbeat:Connect(rivet_thread("`on` at rivet/parts.rivet:395", @native function(dt: number)
+			parts_frame(dt)
+		end, true)), b)
+	end
+end
+
 local round: {any} = Round_Waiting
 
 local function synced_round(value: {any})
@@ -2042,39 +2108,39 @@ end
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
-		local _2 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-		local ticks: number = _2
+		local _6 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _6 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _6
 		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
-	local _3 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _3 * 0 ~= 0 then rivet_whole("math.floor") end
-	return whole_clock(_3)
+	local _7 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _7 * 0 ~= 0 then rivet_whole("math.floor") end
+	return whole_clock(_7)
 end
 
 @native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
-	local _4 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
-	if _4 * 0 ~= 0 then rivet_whole("math.ceil") end
-	return clock(_4 / scale, places)
+	local _8 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
+	if _8 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_8 / scale, places)
 end
 
 local crowned: boolean = false
 
 @native local function round_text()
-	local _5 = round
-	local _6 = _5[1]
+	local _9 = round
+	local _10 = _9[1]
 
-	if _6 == "Waiting" then
+	if _10 == "Waiting" then
 		return "Waiting for a climber"
-	elseif _6 == "Playing" then
-		local ends = _5[2]
+	elseif _10 == "Playing" then
+		local ends = _9[2]
 		return `Stand alone in the crown: {30} points wins. {clock_to(ends, 0)} left`
 	else
-		local winner, next = _5[2], _5[3]
+		local winner, next_ = _9[2], _9[3]
 		local who: string = if winner ~= nil then winner .. " holds the hill" else "Nobody held the hill"
-		return who .. ". Next round in " .. clock_to(next, 0)
+		return who .. ". Next round in " .. clock_to(next_, 0)
 	end
 end
 
@@ -2087,46 +2153,46 @@ local function by_touch()
 end
 
 local function label(text: string, colour: Color3, high: number)
-	local _7 = Instance.new("TextLabel")
-	_7.Text = text
-	_7.Size = UDim2.new(1, 0, 0, high)
-	_7.BackgroundTransparency = 1
-	_7.TextColor3 = colour
-	_7.TextScaled = true
-	_7.TextXAlignment = Enum.TextXAlignment.Left
-	return _7
+	local _11 = Instance.new("TextLabel")
+	_11.Text = text
+	_11.Size = UDim2.new(1, 0, 0, high)
+	_11.BackgroundTransparency = 1
+	_11.TextColor3 = colour
+	_11.TextScaled = true
+	_11.TextXAlignment = Enum.TextXAlignment.Left
+	return _11
 end
 
 local function hint(action, text: string)
 	local frame = Instance.new("Frame")
 
-	local function _8()
+	local function _12()
 		frame.Visible = not by_touch()
 	end
 
-	rivet_follow(frame, _8, rivet_shows[9])
+	rivet_follow(frame, _12, rivet_shows[9])
 	frame.Size = UDim2.new(1, 0, 0, 22)
 	frame.BackgroundTransparency = 1
 
 	do
 		do
-			local _9 = Instance.new("InputActionLabel")
-			_9.InputAction = action
-			_9.Size = UDim2.new(0, 22, 0, 22)
-			_9.TextColor3 = LIGHT
-			_9.Parent = frame
+			local _13 = Instance.new("InputActionLabel")
+			_13.InputAction = action
+			_13.Size = UDim2.new(0, 22, 0, 22)
+			_13.TextColor3 = LIGHT
+			_13.Parent = frame
 		end
 
 		do
-			local _10 = Instance.new("TextLabel")
-			_10.Text = text
-			_10.Position = UDim2.new(0, 28, 0, 0)
-			_10.Size = UDim2.new(1, -28, 1, 0)
-			_10.BackgroundTransparency = 1
-			_10.TextColor3 = DIM
-			_10.TextScaled = true
-			_10.TextXAlignment = Enum.TextXAlignment.Left
-			_10.Parent = frame
+			local _14 = Instance.new("TextLabel")
+			_14.Text = text
+			_14.Position = UDim2.new(0, 28, 0, 0)
+			_14.Size = UDim2.new(1, -28, 1, 0)
+			_14.BackgroundTransparency = 1
+			_14.TextColor3 = DIM
+			_14.TextScaled = true
+			_14.TextXAlignment = Enum.TextXAlignment.Left
+			_14.Parent = frame
 		end
 	end
 
@@ -2134,21 +2200,21 @@ local function hint(action, text: string)
 end
 
 table.insert(rivet_tick_runs, @native function()
-	local _11 = rivet_ticks[1]
-	local _12, _13 = _11[1], _11[2]
+	local _15 = rivet_ticks[1]
+	local _16, _17 = _15[1], _15[2]
 
-	for _14 = #_12, 1, -1 do
-		local _15 = round_text()
+	for _18 = #_16, 1, -1 do
+		local _19 = round_text()
 
-		if _15 ~= _13[_14] then
-			_13[_14] = _15
-			_12[_14].Text = _15
+		if _19 ~= _17[_18] then
+			_17[_18] = _19
+			_16[_18].Text = _19
 		end
 	end
 end)
 
 do
-	local function _16()
+	local function _20()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:63")
 
@@ -2157,7 +2223,7 @@ do
 		end
 
 		rivet_tag_signal("Crown", "Part", true):Connect(rivet_thread("`on` at screen.rivet:65", function(crown)
-			rivet_entered(crown):Connect(rivet_thread("`on` at screen.rivet:66", function(player, stay)
+			local _21 = rivet_thread("`entered` at screen.rivet:66", function(player, stay)
 				if player ~= me then
 					return
 				end
@@ -2169,7 +2235,9 @@ do
 					crowned = false
 					rivet_show(rivet_shows[5])
 				end, true))
-			end, true))
+			end, true)
+
+			BasePart_entered(crown, _21, rivet_life(crown))
 		end, true))
 
 		local screengui = Instance.new("ScreenGui")
@@ -2178,20 +2246,20 @@ do
 
 		do
 			local textlabel = Instance.new("TextLabel")
-			local _17 = rivet_tick(rivet_ticks[1], textlabel, nil)
+			local _22 = rivet_tick(rivet_ticks[1], textlabel, nil)
 
-			local function _18()
-				local _19
-				_19 = round_text()
-				local _20 = _17[1]
+			local function _23()
+				local _24
+				_24 = round_text()
+				local _25 = _22[1]
 
-				if _20 ~= nil and _19 ~= rivet_ticks[1][2][_20] then
-					rivet_ticks[1][2][_20] = _19
-					textlabel.Text = _19
+				if _25 ~= nil and _24 ~= rivet_ticks[1][2][_25] then
+					rivet_ticks[1][2][_25] = _24
+					textlabel.Text = _24
 				end
 			end
 
-			rivet_follow(textlabel, _18, rivet_shows[2])
+			rivet_follow(textlabel, _23, rivet_shows[2])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 10)
 			textlabel.Size = UDim2.new(0, 560, 0, 40)
@@ -2203,23 +2271,23 @@ do
 
 			do
 				do
-					local _21 = Instance.new("UICorner")
-					_21.CornerRadius = UDim.new(0, 10)
-					_21.Parent = textlabel
+					local _26 = Instance.new("UICorner")
+					_26.CornerRadius = UDim.new(0, 10)
+					_26.Parent = textlabel
 				end
 
 				do
-					local _22 = Instance.new("UIPadding")
-					_22.PaddingLeft = UDim.new(0, 12)
-					_22.PaddingRight = UDim.new(0, 12)
-					_22.Parent = textlabel
+					local _27 = Instance.new("UIPadding")
+					_27.PaddingLeft = UDim.new(0, 12)
+					_27.PaddingRight = UDim.new(0, 12)
+					_27.Parent = textlabel
 				end
 			end
 
 			textlabel.Parent = screengui
 			local textlabel_ = Instance.new("TextLabel")
 
-			local function _23()
+			local function _28()
 				if crowned then
 					textlabel_.Text = "You stand in the crown"
 				else
@@ -2227,7 +2295,7 @@ do
 				end
 			end
 
-			rivet_follow(textlabel_, _23, rivet_shows[4], rivet_shows[5])
+			rivet_follow(textlabel_, _28, rivet_shows[4], rivet_shows[5])
 			textlabel_.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel_.Position = UDim2.new(0.5, 0, 0, 56)
 			textlabel_.Size = UDim2.new(0, 340, 0, 30)
@@ -2238,9 +2306,9 @@ do
 
 			do
 				do
-					local _24 = Instance.new("UICorner")
-					_24.CornerRadius = UDim.new(0, 8)
-					_24.Parent = textlabel_
+					local _29 = Instance.new("UICorner")
+					_29.CornerRadius = UDim.new(0, 8)
+					_29.Parent = textlabel_
 				end
 			end
 
@@ -2254,23 +2322,23 @@ do
 
 			do
 				do
-					local _25 = Instance.new("UICorner")
-					_25.CornerRadius = UDim.new(0, 10)
-					_25.Parent = frame_
+					local _30 = Instance.new("UICorner")
+					_30.CornerRadius = UDim.new(0, 10)
+					_30.Parent = frame_
 				end
 
 				do
-					local _26 = Instance.new("UIPadding")
-					_26.PaddingTop = UDim.new(0, 8)
-					_26.PaddingLeft = UDim.new(0, 12)
-					_26.PaddingRight = UDim.new(0, 12)
-					_26.Parent = frame_
+					local _31 = Instance.new("UIPadding")
+					_31.PaddingTop = UDim.new(0, 8)
+					_31.PaddingLeft = UDim.new(0, 12)
+					_31.PaddingRight = UDim.new(0, 12)
+					_31.Parent = frame_
 				end
 
 				do
-					local _27 = Instance.new("UIListLayout")
-					_27.Padding = UDim.new(0, 4)
-					_27.Parent = frame_
+					local _32 = Instance.new("UIListLayout")
+					_32.Padding = UDim.new(0, 4)
+					_32.Parent = frame_
 				end
 
 				label(`{Champion.record.wins} wins, {Champion.record.coins} coins`, GOLD, 26).Parent = frame_
@@ -2288,40 +2356,40 @@ do
 
 			do
 				do
-					local _28 = Instance.new("UICorner")
-					_28.CornerRadius = UDim.new(0, 10)
-					_28.Parent = frame__
+					local _33 = Instance.new("UICorner")
+					_33.CornerRadius = UDim.new(0, 10)
+					_33.Parent = frame__
 				end
 
 				do
-					local _29 = Instance.new("UIPadding")
-					_29.PaddingTop = UDim.new(0, 8)
-					_29.PaddingLeft = UDim.new(0, 12)
-					_29.PaddingRight = UDim.new(0, 12)
-					_29.Parent = frame__
+					local _34 = Instance.new("UIPadding")
+					_34.PaddingTop = UDim.new(0, 8)
+					_34.PaddingLeft = UDim.new(0, 12)
+					_34.PaddingRight = UDim.new(0, 12)
+					_34.Parent = frame__
 				end
 
 				do
-					local _30 = Instance.new("UIListLayout")
-					_30.Padding = UDim.new(0, 4)
-					_30.Parent = frame__
+					local _35 = Instance.new("UIListLayout")
+					_35.Padding = UDim.new(0, 4)
+					_35.Parent = frame__
 				end
 
 				label("Points", DIM, 24).Parent = frame__
 
-				@native local function _31()
-					local function _32(row: {any}, _33)
-						local _34 = label(row_text(row), LIGHT, 22)
-						_34.Parent = frame__
-						rivet_made(_33, _34)
+				@native local function _36()
+					local function _37(row: {any}, _38)
+						local _39 = label(row_text(row), LIGHT, 22)
+						_39.Parent = frame__
+						rivet_made(_38, _39)
 					end
 
 					for _, row: {any} in board do
-						rivet_row(row, _32)
+						rivet_row(row, _37)
 					end
 				end
 
-				rivet_rows(frame__, _31, true, "flat", rivet_shows[3])
+				rivet_rows(frame__, _36, true, "flat", rivet_shows[3])
 			end
 
 			frame__.Parent = screengui
@@ -2329,17 +2397,17 @@ do
 			textlabel__.AutoLocalize = false
 			textlabel__.RichText = true
 
-			local function _35()
+			local function _40()
 				textlabel__.Text = note
 			end
 
-			rivet_follow(textlabel__, _35, rivet_shows[1])
+			rivet_follow(textlabel__, _40, rivet_shows[1])
 
-			local function _36()
+			local function _41()
 				textlabel__.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel__, _36, rivet_shows[1])
+			rivet_follow(textlabel__, _41, rivet_shows[1])
 			textlabel__.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel__.Position = UDim2.new(0.5, 0, 0, 94)
 			textlabel__.Size = UDim2.new(0, 340, 0, 30)
@@ -2350,9 +2418,9 @@ do
 
 			do
 				do
-					local _37 = Instance.new("UICorner")
-					_37.CornerRadius = UDim.new(0, 8)
-					_37.Parent = textlabel__
+					local _42 = Instance.new("UICorner")
+					_42.CornerRadius = UDim.new(0, 8)
+					_42.Parent = textlabel__
 				end
 			end
 
@@ -2362,7 +2430,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_16()
+	_20()
 end
 
 return {

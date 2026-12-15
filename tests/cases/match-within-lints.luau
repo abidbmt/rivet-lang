@@ -395,7 +395,7 @@ local function rivet_life(within: any?): any
 	return life
 end
 
-local function every(seconds: number, turn, life)
+local function every_(seconds: number, turn, life)
 	if not (seconds > 0) then
 		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
 	end
@@ -434,7 +434,7 @@ local function twice(coins: number)
 	end
 end
 
-local function every_(coins: number)
+local function every(coins: number)
 	local _2 = buy(coins)
 
 	if type(_2) ~= "table" then
@@ -489,7 +489,7 @@ local function after_all(coins: number)
 end
 
 print(twice(1))
-print(every_(1))
+print(every(1))
 print(whole(1))
 print(split(1))
 print(after_all(1))

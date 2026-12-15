@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 752 1 753 2 755 4 756 5 758 6 759 7 761 9 762 10 763 11 769 4 771 35 772 36 773 35 775 45 776 46 777 47 778 48 781 49 784 52 787 49 789 57 790 58 791 59 794 58 796 108 807 306 808 307 812 308 813 307 814 309 815 307 817 310 818 307 820 311 821 307 822 306 824 317 825 318 838 319 841 317 843 333 857 323 859 324 860 325 866 327 871 328 873 329 874 330 875 331 876 332 877 333 891 328 894 336 896 337 897 338 898 339 899 340 900 341 901 342 902 336 905 343 910 336 914 327 920 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 33, "main.rivet", 65}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 752 1 753 2 755 4 756 5 758 6 759 7 761 9 762 10 763 11 769 4 771 35 772 36 773 35 775 45 776 46 777 47 778 48 781 49 784 52 787 49 789 57 790 58 791 59 794 58 796 508 807 706 808 707 812 708 813 707 814 709 815 707 817 710 818 707 820 711 821 707 822 706 824 717 825 718 838 719 841 717 843 733 857 723 859 724 860 725 866 727 871 728 873 729 874 730 875 731 876 732 877 733 891 728 894 736 896 737 897 738 898 739 899 740 900 741 901 742 902 736 905 743 910 736 914 727 920 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 33, "rivet/parts.rivet", 65, "main.rivet", 465}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -823,10 +823,10 @@ end
 
 local function knocked(push: vector)
 	local root
-	local it = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
+	local it_ = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
-	if it ~= nil then
-		root = rivet_child_sure(it, "HumanoidRootPart")
+	if it_ ~= nil then
+		root = rivet_child_sure(it_, "HumanoidRootPart")
 	else
 		root = nil
 	end

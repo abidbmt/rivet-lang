@@ -105,7 +105,7 @@ fn one_file_of_a_game() {
         out.contains("error[twice]: `Step.all` writes every case"),
         "{out}"
     );
-    assert!(out.ends_with("rewrote 3 old forms in 1 file\n"), "{out}");
+    assert!(out.ends_with("rewrote 4 old forms in 1 file\n"), "{out}");
     assert_eq!(
         read(&base.join("game/main.rivet")),
         read(&here().join("fixed/main.rivet"))

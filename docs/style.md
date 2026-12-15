@@ -771,6 +771,28 @@ on workspace.ChildAdded |child| {
 
 `FindFirstChild` with a name is for something the game neither made nor typed, such as the template's `Baseplate`.
 
+What the game asks of any part, wherever it is, is a method of its class, `impl BasePart`, called as Roblox's are, `pad.top()`: never a module of functions that take the part first, as `PartUtil.top(pad)` is in Luau.
+
+```rivet
+impl BasePart {
+    fn top(self) -> Vector3 {
+        self.Position + Vector3(0, self.Size.Y / 2, 0)
+    }
+}
+
+let pad = Part(Parent: workspace, Anchored: true)
+print(pad.top())
+```
+
+```rivet,avoid
+fn part_top(part: BasePart) -> Vector3 {
+    part.Position + Vector3(0, part.Size.Y / 2, 0)
+}
+
+let pad = Part(Parent: workspace, Anchored: true)
+print(part_top(pad))
+```
+
 ## Events and time
 
 `on` runs a block each time an event fires, `after(n)` once later, `every(n)` every `n` seconds, and `spawn` on a thread of its own. A wait is written with `await`. `os.clock()` measures time in a server or client; `os.time()` is the wall clock a save keeps.
@@ -1082,7 +1104,7 @@ on coin.Touched |hit| {
 
 ## Areas and hits
 
-A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players()` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
 
 ```rivet
 use rivet.hits.{ray, players_near}

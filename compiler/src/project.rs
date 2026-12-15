@@ -566,13 +566,31 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             });
         }
     }
-    // The prelude, for a file that names what it gives.
+    // The prelude, for a file that names what it gives; `parts`, for one
+    // that calls a method it adds to parts, `pad.players()`, or hears
+    // `on pad.entered`. `Players.entered` is the compiler's own.
     let names = tree.exprs.iter().any(|e| {
         matches!(&e.kind, crate::syntax::tree::ExprKind::Name(n)
             if crate::framework::PRELUDE_NAMES.contains(&n.as_str()))
     });
-    if names {
-        let file = crate::framework::PRELUDE.to_string();
+    use crate::syntax::tree::ExprKind;
+    let member = |e: crate::syntax::tree::ExprId, name: &str| {
+        matches!(&tree.expr(e).kind, ExprKind::Field(o, n)
+            if n.text == name
+                && !matches!(&tree.expr(*o).kind, ExprKind::Name(p) if p.as_str() == "Players"))
+    };
+    let parts = (0..tree.exprs.len()).any(|i| {
+        let e = i as crate::syntax::tree::ExprId;
+        member(e, "entered")
+            || matches!(&tree.expr(e).kind, ExprKind::Call(f, _) if member(*f, "players"))
+    });
+    for (file, given) in [
+        (crate::framework::PRELUDE, names),
+        (crate::framework::PARTS, parts),
+    ] {
+        if !given {
+            continue;
+        }
         let path: Vec<String> = file
             .trim_end_matches(".rivet")
             .split('/')
@@ -580,7 +598,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             .collect();
         let at = crate::source::Span { start: 0, end: 0 };
         out.push(Use {
-            file,
+            file: file.to_string(),
             path,
             span: at,
             first: at,

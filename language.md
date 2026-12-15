@@ -912,6 +912,26 @@ if let copy = coin.Clone() {
 }
 ```
 
+`impl BasePart { ... }` adds methods to a Roblox class and to each class that is one. Each takes `self` first and is named in lower case, so it never meets Roblox's own, which start with a capital: a name the class has already is an error. They are the game's in every file. A method whose last value is a `block` takes its lines after the call, as a function's does (Functions), and `on pad.entered |player, stay|` calls one as a handler, `pad.entered() |player, stay| { }` written as `on` writes events. Rivet's framework gives a part `entered` and `players()` this way (Areas and hits).
+
+```rivet
+impl BasePart {
+    fn top(self) -> Vector3 {
+        self.Position + Vector3(0, self.Size.Y / 2, 0)
+    }
+}
+
+impl Instance {
+    fn path(self) -> string {
+        self.GetFullName()
+    }
+}
+
+let stand = Part(Parent: workspace, Anchored: true)
+print(stand.top())
+print(stand.path())
+```
+
 A Roblox callback, a function Roblox calls for an answer, is an error that names Rivet's form for the job: `OnServerInvoke` is a `server remote fn` that gives back a value, `ProcessReceipt` is `@product`, and `OnInvoke` is a call to a file's `pub fn`. `OnClientInvoke` has none, since the server would wait on a client. Chat's callbacks are planned.
 
 `?.` reads a field or calls a method through a `nil`, giving `nil`, and skips the rest of the chain after it: `head?.CFrame.LookVector` is a `Vector3?`. `!` takes the value out of an optional, and stops with an error naming the expression when it is `nil`: `` `model` is nil ``.
@@ -1634,7 +1654,7 @@ client {
 
 ### Areas and hits
 
-A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character of a player who can play does (see Players). `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players` is who is in it now. Rivet works it out each frame from where the bodies and the part are, and where each body went since the last frame, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A body that went through a part between two frames, as a fall, a dash or a car does, comes in and goes out in the frame it is past it: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so it goes through nothing on the way. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
+A player is in a part while their body overlaps the part's box: the body is a box as wide and deep as their character's root part, from half a stud under their feet up to their head, so standing on a part counts, and only a living character of a player who can play does (see Players). `on pad.entered |player, stay|` runs when a player comes into `pad`, any `BasePart`, on either side, once until they leave: `stay` is a `Lifetime` that ends when they step out, when their character dies or goes, when they leave the game, or when the part or the `on` ends. `pad.players()` is who is in it now. Both are Rivet's framework's, written in Rivet as methods of `BasePart` (`impl BasePart`, Roblox), which a game that names them reads without `use`. Rivet works it out each frame from where the bodies and the part are, and where each body went since the last frame, never from `Touched` and never from Roblox's physics, so a part that is anchored, moved by code, `CanTouch: false` or `CanCollide: false` counts the same, and tests that move players run alike off Roblox and on it. A body that went through a part between two frames, as a fall, a dash or a car does, comes in and goes out in the frame it is past it: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so it goes through nothing on the way. A part is its box: a ball or a cylinder counts as the box around it. A part that marks an area and should not stop rays says `CanCollide: false` and `CanQuery: false`.
 
 ```rivet
 tag struct Lava: Part {
@@ -1660,7 +1680,7 @@ let crown = Part(
 )
 
 fn holder() -> Player? {
-    let inside = crown.players
+    let inside = crown.players()
 
     if inside.len() == 1 {
         inside[1]
@@ -2291,7 +2311,7 @@ a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 
 ### Rivet's framework
 
-What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`.
+What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`, and a part's `entered` and `players()` (Areas and hits) are `rivet.parts`', which a game that names them reads without `use`.
 
 | `use` | What it gives |
 |---|---|

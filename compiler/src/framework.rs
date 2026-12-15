@@ -20,6 +20,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/note.rivet"),
     ),
     (
+        "rivet/parts.rivet",
+        include_str!("../../framework/parts.rivet"),
+    ),
+    (
         "rivet/prelude.rivet",
         include_str!("../../framework/prelude.rivet"),
     ),
@@ -49,6 +53,17 @@ pub const PRELUDE: &str = "rivet/prelude.rivet";
 /// The names the prelude gives.
 pub const PRELUDE_NAMES: &[&str] = &["every"];
 
+/// The file whose `impl BasePart` adds `entered` and `players` to every
+/// part: part of a game that calls one, `on pad.entered |player, stay|`.
+pub const PARTS: &str = "rivet/parts.rivet";
+
+/// The methods `parts` adds to `BasePart`.
+pub const PARTS_MEMBERS: &[&str] = &["entered", "players"];
+
+/// The files a game reads without `use`, each part of a game that names
+/// what it gives.
+pub const GIVEN: &[&str] = &[PRELUDE, PARTS];
+
 /// The framework's name, which a game's file or folder can't take.
 pub const NAME: &str = "rivet";
 
@@ -69,7 +84,7 @@ pub fn file(path: &[String]) -> String {
 pub fn missing(file: &str) -> String {
     let have: Vec<String> = FILES
         .iter()
-        .filter(|(f, _)| *f != PRELUDE)
+        .filter(|(f, _)| !GIVEN.contains(f))
         .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
         .collect();
     format!(

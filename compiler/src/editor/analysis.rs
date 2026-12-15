@@ -313,6 +313,18 @@ impl Analysis {
     }
 
     /// A struct's or enum's functions, by name.
+    /// The methods `impl`s add to a Roblox class and the classes it is.
+    fn class_fns(&self, class: u32, out: &mut Vec<(String, Kind, String)>) {
+        let api = api();
+        let mut c = Some(class as usize);
+        while let Some(i) = c {
+            if let Some(ms) = self.program.class_methods.get(&(i as u32)) {
+                self.type_fns(ms, true, out);
+            }
+            c = api.classes[i].superclass;
+        }
+    }
+
     fn type_fns(
         &self,
         methods: &[(String, u32)],
@@ -1106,6 +1118,7 @@ impl Analysis {
                 Ty::Tag(s) | Ty::Kids(s) => {
                     struct_fields(*s, &mut out);
                     if let Some(&c) = p.types.tag_bases.get(s) {
+                        self.class_fns(c, &mut out);
                         names = api
                             .member_names(c as usize)
                             .into_iter()
@@ -1119,17 +1132,15 @@ impl Analysis {
                         .into_iter()
                         .map(String::from)
                         .collect();
-                    // Rivet's own: a part's `entered` and `players`,
-                    // `Players.entered`, `Players.spawned` and
-                    // `Players.playing`, and `player.life`.
-                    for own in ["entered", "players", "spawned", "playing", "life"] {
-                        if crate::check::zone_member(*c, own)
-                            || crate::check::game_member(*c, own)
-                            || crate::check::life_member(*c, own)
+                    // Rivet's own: `Players.entered`, `Players.spawned`
+                    // and `Players.playing`, and `player.life`.
+                    for own in ["entered", "spawned", "playing", "life"] {
+                        if crate::check::game_member(*c, own) || crate::check::life_member(*c, own)
                         {
                             names.push(own.to_string());
                         }
                     }
+                    self.class_fns(*c, &mut out);
                 }
                 Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
@@ -1512,19 +1523,6 @@ pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
             (
                 Kind::Property,
                 "Players.playing: [Player], who can play now, in the order they came in: not those still loading or watching a pre-roll ad (read only)".to_string(),
-            )
-        });
-    }
-    if crate::check::zone_member(c as u32, name) {
-        return Some(if name == "entered" {
-            (
-                Kind::Event,
-                "BasePart.entered: an event giving (player: Player, stay: Lifetime), once each time a player's body comes in; `stay` ends when they leave".to_string(),
-            )
-        } else {
-            (
-                Kind::Property,
-                "BasePart.players: [Player], who is in the part now (read only)".to_string(),
             )
         });
     }

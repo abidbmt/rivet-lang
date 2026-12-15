@@ -30,7 +30,7 @@ A part is its box: a ball or a cylinder counts as the box around it. A part outs
 
 ## Who is in it now
 
-`part.players` is the list of who is in it now:
+`part.players()` is the list of who is in it now, worked out at each call:
 
 ```rivet
 let crown = Part(
@@ -43,7 +43,7 @@ let crown = Part(
 )
 
 fn holder() -> Player? {
-    let inside = crown.players
+    let inside = crown.players()
 
     if inside.len() == 1 {
         inside[1]

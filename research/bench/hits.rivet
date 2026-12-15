@@ -20,7 +20,7 @@ pub fn stop(life: Lifetime) {
 }
 
 pub fn inside(part: BasePart) -> [Player] {
-    part.players
+    part.players()
 }
 
 pub fn shoot(from: Vector3, to: Vector3, body: Model) -> Hit? {

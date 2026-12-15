@@ -39,7 +39,7 @@ The pains it removes (plan.md):
 47. **Hits and areas: `Touched` misfires, raycasts need filter lists by hand, and hitboxes and
     zones come from libraries.** `on part.entered |player, stay|` runs once when a player's body
     comes into a part, and `stay` ends when they step out, die or leave, or the part goes.
-    `part.players` is who is in it now. Rivet works both out each frame from where the bodies and
+    `part.players()` is who is in it now. Rivet works both out each frame from where the bodies and
     parts are, never from `Touched`. `rivet.hits` gives `ray(from, to, except: [body])`, which
     names the player it hit, `players_near(at, reach, except: [player])` and `player_of(part)`.
 

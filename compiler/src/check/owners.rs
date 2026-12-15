@@ -17,6 +17,7 @@ impl Checker<'_> {
                 let d = &self.p.enums[e as usize];
                 (d.name.clone(), d.params.clone())
             }
+            Owner::Class(c) => (api().classes[c as usize].name.clone(), Vec::new()),
         }
     }
 
@@ -26,6 +27,7 @@ impl Checker<'_> {
         let t = match owner {
             Owner::Struct(s) => Ty::Struct(s, params),
             Owner::Enum(e) => Ty::OwnEnum(e, params),
+            Owner::Class(c) => Ty::Class(c),
         };
         self.p.types.add(t)
     }
@@ -34,6 +36,7 @@ impl Checker<'_> {
         match owner {
             Owner::Struct(s) => &self.p.structs[s as usize].methods,
             Owner::Enum(e) => &self.p.enums[e as usize].methods,
+            Owner::Class(c) => self.p.class_methods.get(&c).map_or(&[], |v| v.as_slice()),
         }
     }
 
@@ -41,6 +44,7 @@ impl Checker<'_> {
         match owner {
             Owner::Struct(s) => &mut self.p.structs[s as usize].methods,
             Owner::Enum(e) => &mut self.p.enums[e as usize].methods,
+            Owner::Class(c) => self.p.class_methods.entry(c).or_default(),
         }
     }
 
@@ -159,4 +163,132 @@ impl Checker<'_> {
         let cspan = self.tree.expr(callee).span;
         self.fn_call(fid, None, cspan, args, hint, span)
     }
+}
+
+impl Checker<'_> {
+    /// The Roblox class an `impl` adds methods to. An `impl` of a struct or
+    /// enum is an error: its methods go inside it.
+    pub(super) fn impl_class(&mut self, ty: tree::TypeId) -> Option<u32> {
+        let t = self.ty(ty);
+        let span = self.tree.ty(ty).span;
+        match self.p.types.get(t).clone() {
+            Ty::Class(c) => Some(c),
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
+                let name = self.name_of(t);
+                self.diags.push(
+                    Diagnostic::new(span, format!("`{name}` is the game's own: its methods go inside it"))
+                    .help(format!("write them inside `{name}`'s braces; an `impl` adds methods to a Roblox class, `impl BasePart {{ }}`")),
+                );
+                None
+            }
+            Ty::Error => None,
+            _ => {
+                let name = self.name_of(t);
+                self.diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("an `impl` adds methods to a Roblox class, and `{name}` is none"),
+                    )
+                    .help("`impl BasePart { fn players(self) -> [Player] { ... } }`"),
+                );
+                None
+            }
+        }
+    }
+
+    /// Whether a method an `impl` adds to a Roblox class may take its
+    /// name: never one Roblox's class has, and always in lower case, so it
+    /// can't be one Roblox adds later.
+    pub(super) fn class_method_name(&mut self, class: u32, f: &tree::FnDecl) -> bool {
+        let api = api();
+        let cname = &api.classes[class as usize].name;
+        if api.member(class as usize, &f.name.text).is_some() {
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    format!("`{}` is Roblox's own member of `{cname}`", f.name.text),
+                )
+                .help("name this method another way, in lower case as Rivet's are"),
+            );
+            return false;
+        }
+        if !f.name.text.starts_with(|c: char| c.is_ascii_lowercase()) {
+            self.diags.push(
+                Diagnostic::new(
+                    f.name.span,
+                    format!(
+                        "a method an `impl` adds to `{cname}` starts with a lower case letter: Roblox's start with a capital, and may add `{}` one day",
+                        f.name.text
+                    ),
+                )
+                .help(format!("`{}`", snake(&f.name.text))),
+            );
+            return false;
+        }
+        if !f.params.first().is_some_and(|p| p.is_self) {
+            self.diags.push(Diagnostic::new(
+                f.name.span,
+                format!(
+                    "`{}` is called on {} `{cname}`, so it takes `self` first",
+                    f.name.text,
+                    if cname.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                        "an"
+                    } else {
+                        "a"
+                    }
+                ),
+            ));
+            return false;
+        }
+        true
+    }
+
+    /// The Roblox class an `impl` adds a method of this name to, when one
+    /// does: `BasePart` for `entered`.
+    pub(super) fn method_owner(&self, name: &str) -> Option<String> {
+        let mut owners: Vec<u32> = self
+            .p
+            .class_methods
+            .iter()
+            .filter(|(_, ms)| ms.iter().any(|(n, _)| n == name))
+            .map(|(c, _)| *c)
+            .collect();
+        owners.sort();
+        owners
+            .first()
+            .map(|&c| api().classes[c as usize].name.clone())
+    }
+
+    /// The method an `impl` added to the class, or to a class it is: the
+    /// nearest, `BasePart`'s before `Instance`'s.
+    pub(super) fn class_method(&self, class: u32, name: &str) -> Option<FnId> {
+        let api = api();
+        let mut c = Some(class as usize);
+        while let Some(i) = c {
+            if let Some(ms) = self.p.class_methods.get(&(i as u32))
+                && let Some(&(_, f)) = ms.iter().find(|(n, _)| n == name)
+            {
+                return Some(f);
+            }
+            c = api.classes[i].superclass;
+        }
+        None
+    }
+}
+
+/// A capitalised name in lower case with underscores: `Players` as
+/// `players`, `IsHome` as `is_home`.
+fn snake(name: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in name.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }

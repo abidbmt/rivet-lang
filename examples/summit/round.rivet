@@ -35,7 +35,7 @@ on Players.PlayerRemoving |player| {
 
 -- Who stands in the crown now; one alone scores a point.
 pub fn score(crown: Part) {
-    let names = crown.players.map(|player| player.Name)
+    let names = crown.players().map(|player| player.Name)
     summit = summit_of(names)
 
     crown.Color = colour_of(summit)

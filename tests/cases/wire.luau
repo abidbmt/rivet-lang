@@ -1165,7 +1165,7 @@ do
 	end
 end
 
-local function every(seconds: number, turn, life)
+local function every_(seconds: number, turn, life)
 	if not (seconds > 0) then
 		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
 	end
@@ -1182,7 +1182,7 @@ local function every(seconds: number, turn, life)
 	end)), life))
 end
 
-local function every_(player, rivet_b, rivet_x)
+local function every(player, rivet_b, rivet_x)
 	if type(rivet_b) ~= "buffer" then
 		return
 	end
@@ -1371,7 +1371,7 @@ local function every_(player, rivet_b, rivet_x)
 	rivet_logs:Output("every {i}", { i = i })
 end
 
-remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", every_, true, nil, 1))
+remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", every, true, nil, 1))
 rivet_said[1] = {"every", rivet_unpack.every, "v", "v", "s", "v", {"Small", "Big"}, "v", "v", "v", "v", "v", "i", "i", "v", "v", {"Small", "Big"}}
 
 local function aim(player, rivet_b)

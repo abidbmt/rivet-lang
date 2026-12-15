@@ -370,7 +370,7 @@ impl Checker<'_> {
             if self.iterator_named(s) {
                 match owner {
                     Owner::Struct(sid) => self.iterator(sid, s, at),
-                    Owner::Enum(_) => {
+                    Owner::Enum(_) | Owner::Class(_) => {
                         let span = self.tree.ty(s).span;
                         self.diags.push(
                             Diagnostic::new(span, "an enum can't be an `Iterator`".to_string())
@@ -413,6 +413,7 @@ impl Checker<'_> {
                         .iter()
                         .any(|c| c.name == mname)
                         .then_some("case"),
+                    Owner::Class(_) => None,
                 };
                 if let Some(f) = own {
                     let func = &self.p.fns[f as usize];

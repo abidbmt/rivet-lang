@@ -56,3 +56,6 @@ for step in Step.all() {
 
 let order: [Step] = [.Walk, .Run, .Leap]
 print(order.len())
+
+let pad = Part(Parent: workspace, Anchored: true)
+print(pad.players.len())

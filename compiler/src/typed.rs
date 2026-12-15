@@ -1180,6 +1180,9 @@ pub struct Program {
     /// value, with the word a stop in it names: "`every`" for "in the
     /// `every` at main.rivet:6".
     pub blocks: HashMap<TExprId, String>,
+    /// The methods an `impl` adds to each Roblox class, by the class's
+    /// index in Roblox's API: `impl BasePart { fn players(self) }`.
+    pub class_methods: HashMap<u32, Vec<(String, FnId)>>,
     /// The changes of a state machine's place that `crate::goes` proves
     /// go, by their `Builtin::Go`: the writer leaves the check out, at
     /// every level, since the proof is the checker's.
