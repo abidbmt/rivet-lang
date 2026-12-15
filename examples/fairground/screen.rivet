@@ -1,4 +1,4 @@
-use rules.{Prize, GONDOLAS, UP, needle, radians, gondola_turn, coins_text, tickets_text}
+use rules.{Prize, GONDOLAS, UP, needle, gondola_turn, coins_text, tickets_text}
 use look.{RED, BRASS, STEEL, SKY, PANEL, LIGHT, DIM, GOLD, TICKET}
 use purse.{Purse, board, since_opened}
 use fair.{Hands, DIAL_AT}
@@ -10,13 +10,13 @@ pub let SPOKE = 22
 
 -- Where a gondola hangs, seconds after the fair opened.
 pub fn gondola_at(n: int, seconds: number) -> CFrame {
-    let turn = radians(gondola_turn(n, seconds))
+    let turn = math.rad(gondola_turn(n, seconds))
     CFrame(HUB + Vector3(math.cos(turn) * SPOKE, math.sin(turn) * SPOKE, 0))
 }
 
 -- The dial's needle, pointing where the striker reads it.
 pub fn needle_at(seconds: number) -> CFrame {
-    CFrame(DIAL_AT + Vector3(0, 0, 0.4)) * CFrame.Angles(0, 0, radians(needle(seconds) - UP)) * CFrame(0, 1.6, 0)
+    CFrame(DIAL_AT + Vector3(0, 0, 0.4)) * CFrame.Angles(0, 0, math.rad(needle(seconds) - UP)) * CFrame(0, 1.6, 0)
 }
 
 client fn by_touch() -> bool {

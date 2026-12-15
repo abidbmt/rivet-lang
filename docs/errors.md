@@ -1225,6 +1225,23 @@ main.rivet:5:5: error[kinds]: `+` on Coins and Tickets: one would pass for the o
 
 `Coins` and `Tickets` are both ints in Luau, and that is how a game ends up adding tickets to coins, a user's id where a place's goes, or degrees where Roblox wants radians: nothing in a bare number says what it counts. A type of its own says it, and Rivet keeps each kind apart: two of a kind add, take away and compare, one is scaled by a plain number, `coins * 2`, and two of a kind divide into a plain number, `coins / price`. A number written out takes the kind it meets, `coins - 3`; a number in a name doesn't, so `coins + count` with `count` an int is an error too, and so is `coins * coins`. Where one kind really becomes another, `as` says so, with the rule written beside it: `(tickets * 2) as Coins`. An int becomes one the same way, `count as Coins`, and a number is rounded first, `math.round(x) as Coins` ([language.md](../language.md), Types).
 
+```rivet,fails
+let TILT: Degrees = 30
+
+fn lean(part: Part) {
+    part.CFrame *= CFrame.Angles(0, 0, TILT)
+}
+```
+
+```text
+main.rivet:4:40: error[kinds]: expected Radians, and this is Degrees: one would pass for the other
+  4 |     part.CFrame *= CFrame.Angles(0, 0, TILT)
+    |                                        ^^^^
+   help: `math.rad(TILT)` turns degrees into radians
+```
+
+Roblox's angles are two kinds Rivet has, `Radians` and `Degrees`, since Roblox keeps some in each: `CFrame.Angles` and `math.cos` take radians, a hinge's `TargetAngle` and a frame's `Rotation` are degrees. `math.rad` and `math.deg` turn one into the other, and `as` doesn't, since it would call 30 degrees 30 radians. A plain number fits either, as Luau's own math gives radians as plain numbers; a game's own kind doesn't.
+
 ## `test`: tests and benches
 
 ```rivet,fails

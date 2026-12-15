@@ -24,6 +24,13 @@ pub const BUILT_IN_KINDS: &[(&str, TypeId, bool)] = &[
     ("ProductId", INT, false),
     ("GamePassId", INT, false),
     ("BadgeId", INT, false),
+    // Roblox's angles: `CFrame.Angles` and `math.cos` take radians, a
+    // hinge's `TargetAngle` and a frame's `Rotation` are degrees. A plain
+    // number fits either, since Luau's own math gives radians as plain
+    // numbers (`math.pi`); degrees never pass for radians, nor radians for
+    // degrees: `math.rad` and `math.deg` turn one into the other.
+    ("Radians", NUMBER, true),
+    ("Degrees", NUMBER, true),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -723,6 +730,17 @@ impl Types {
                 }
                 None => ANY,
             },
+        }
+    }
+}
+
+impl Types {
+    /// The name of a kind built into Rivet, `Radians`, for its type; `None`
+    /// for any other type, a game's own kind of the same name too.
+    pub fn built_in_name(&self, id: TypeId) -> Option<&'static str> {
+        match self.get(id) {
+            Ty::Distinct(d) => BUILT_IN_KINDS.get(*d as usize).map(|k| k.0),
+            _ => None,
         }
     }
 }

@@ -153,6 +153,16 @@ let rows = purse / price
 let plain: int = purse
 ```
 
+Roblox's angles are two kinds that Rivet has: `Radians`, which `CFrame.Angles`, `math.cos` and a motor's `DesiredAngle` take and `math.atan2` and `ToOrientation` give, and `Degrees`, which a hinge's `TargetAngle`, a frame's `Rotation`, a camera's `FieldOfView` and a light's `Angle` are. `math.rad` turns degrees into radians and `math.deg` radians into degrees. A plain number fits either, since Luau's own math gives radians as plain numbers, and beside one it takes the kind, `turn + 0.5`; degrees never pass for radians, nor radians for degrees, nor a game's own kind for either, and `as` between the two is an error whose help names `math.rad` or `math.deg`. A game's own `type Degrees` is an error: it is Rivet's.
+
+```rivet
+let SWING: Degrees = 40
+let door = HingeConstraint(TargetAngle: SWING)
+let shut = CFrame.Angles(0, math.rad(SWING), 0)
+let aim = math.atan2(3, 4)
+let shown: Degrees = math.deg(aim) + 5
+```
+
 `string.match` and `string.find` with a written pattern give its captures, each a `string` (an empty `()` an `int`), or the whole match where there are none; `string.find` gives the start and end first. The result may be `nil`, unless no start is given and every piece of the pattern may be left out, so it always matches.
 
 ```rivet

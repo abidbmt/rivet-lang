@@ -233,7 +233,7 @@ class AppUpdateService Instance service
 class ArcHandles HandlesBase creatable
   event MouseButton1Down(axis: Enum.Axis)
   event MouseButton1Up(axis: Enum.Axis)
-  event MouseDrag(axis: Enum.Axis, relativeAngle: number, deltaRadius: number)
+  event MouseDrag(axis: Enum.Axis, relativeAngle: Radians, deltaRadius: number)
   event MouseEnter(axis: Enum.Axis)
   event MouseLeave(axis: Enum.Axis)
   prop Axes: Axes
@@ -784,9 +784,9 @@ class BallSocketConstraint Constraint creatable
   prop Radius: number
   prop Restitution: number
   prop TwistLimitsEnabled: bool
-  prop TwistLowerAngle: number
-  prop TwistUpperAngle: number
-  prop UpperAngle: number
+  prop TwistLowerAngle: Degrees
+  prop TwistUpperAngle: Degrees
+  prop UpperAngle: Degrees
 class BanHistoryPages Pages
 class BaseCoreGuiConfiguration Instance
   prop Enabled: bool
@@ -1066,13 +1066,13 @@ class Camera PVInstance creatable
   prop CFrame: CFrame
   prop CameraSubject: Instance?
   prop CameraType: Enum.CameraType
-  prop DiagonalFieldOfView: number
-  prop FieldOfView: number
+  prop DiagonalFieldOfView: Degrees
+  prop FieldOfView: Degrees
   prop FieldOfViewMode: Enum.FieldOfViewMode
   prop Focus: CFrame
   prop HeadLocked: bool
   prop HeadScale: number
-  prop MaxAxisFieldOfView: number
+  prop MaxAxisFieldOfView: Degrees
   prop NearPlaneZ: number readonly
   prop OrthographicMode: Enum.OrthographicMode
   prop OrthographicSize: number
@@ -1432,7 +1432,7 @@ class CustomLog Instance creatable
   fn WriteAppend(append: string) -> ()
 class CustomSoundEffect SoundEffect
 class CylinderHandleAdornment HandleAdornment creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop DoubleSided: bool
   prop Height: number
   prop InnerRadius: number
@@ -1446,15 +1446,15 @@ class CylindricalConstraint SlidingBallConstraint creatable
   prop AngularRestitution: number
   prop AngularSpeed: number
   prop AngularVelocity: number
-  prop CurrentAngle: number readonly
-  prop InclinationAngle: number
-  prop LowerAngle: number
+  prop CurrentAngle: Degrees readonly
+  prop InclinationAngle: Degrees
+  prop LowerAngle: Degrees
   prop MotorMaxAngularAcceleration: number
   prop MotorMaxTorque: number
   prop RotationAxisVisible: bool
   prop ServoMaxTorque: number
-  prop TargetAngle: number
-  prop UpperAngle: number
+  prop TargetAngle: Degrees
+  prop UpperAngle: Degrees
   prop WorldRotationAxis: Vector3 readonly
 class DataModel ServiceProvider
   event ClientMemoryPressureChanged(level: Enum.MemoryPressure)
@@ -1585,7 +1585,7 @@ class Decal FaceInstance creatable
   prop NormalMap: any
   prop NormalMapContent: Content
   prop ResampleMode: Enum.ResamplerMode
-  prop Rotation: number
+  prop Rotation: Degrees
   prop RoughnessMap: any
   prop RoughnessMapContent: Content
   prop Texture: any
@@ -1698,11 +1698,11 @@ class DragDetector ClickDetector creatable
   prop Enabled: bool
   prop GamepadModeSwitchKeyCode: Enum.KeyCode
   prop KeyboardModeSwitchKeyCode: Enum.KeyCode
-  prop MaxDragAngle: number
+  prop MaxDragAngle: Degrees
   prop MaxDragTranslation: Vector3
   prop MaxForce: number
   prop MaxTorque: number
-  prop MinDragAngle: number
+  prop MinDragAngle: Degrees
   prop MinDragTranslation: Vector3
   prop Orientation: Vector3
   prop PermissionPolicy: Enum.DragDetectorPermissionPolicy
@@ -1724,7 +1724,7 @@ class Dragger Instance creatable
 class DraggerService Instance service
   prop AlignDraggedObjects: bool
   prop AngleSnapEnabled: bool
-  prop AngleSnapIncrement: number
+  prop AngleSnapIncrement: Degrees
   prop AnimateHover: bool
   prop CollisionsEnabled: bool
   prop DraggerCoordinateSpace: Enum.DraggerCoordinateSpace
@@ -1738,7 +1738,7 @@ class DraggerService Instance service
   prop ShowHover: bool
   prop ShowPivotIndicator: bool
 class DynamicRotate JointInstance
-  prop BaseAngle: number
+  prop BaseAngle: Radians
 class EchoSoundEffect SoundEffect creatable
   prop Delay: number
   prop DryLevel: number
@@ -1749,7 +1749,7 @@ class EditableImage Object
   fn DrawCircle(center: Vector2, radius: int, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, antiAliasing: Enum.AntiAliasing = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawImage(position: Vector2, image: EditableImage, combineType: Enum.ImageCombineType = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawImageProjected(projectionSource: Object, projection: any, brushConfig: any) -> ()
-  fn DrawImageTransformed(position: Vector2, scale: Vector2, rotation: number, image: EditableImage, options: any) -> ()
+  fn DrawImageTransformed(position: Vector2, scale: Vector2, rotation: Degrees, image: EditableImage, options: any) -> ()
   fn DrawLine(p1: Vector2, p2: Vector2, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, antiAliasing: Enum.AntiAliasing = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn DrawRectangle(position: Vector2, size: Vector2, color: Color3, transparency: number = default, combineType: Enum.ImageCombineType = default, alphaBlendType: Enum.ImageAlphaType = default) -> ()
   fn ReadPixelsBuffer(position: Vector2, size: Vector2) -> any
@@ -2195,7 +2195,7 @@ class GuiBase Instance
 class GuiBase2d GuiBase
   event SelectionChanged(amISelected: bool, previousSelection: GuiObject, newSelection: GuiObject)
   prop AbsolutePosition: Vector2 readonly
-  prop AbsoluteRotation: number readonly
+  prop AbsoluteRotation: Degrees readonly
   prop AbsoluteSize: Vector2 readonly
   prop AutoLocalize: bool
   prop RootLocalizationTable: LocalizationTable?
@@ -2260,7 +2260,7 @@ class GuiObject GuiBase2d
   prop NextSelectionRight: GuiObject?
   prop NextSelectionUp: GuiObject?
   prop Position: UDim2
-  prop Rotation: number
+  prop Rotation: Degrees
   prop Selectable: bool
   prop SelectionImageObject: GuiObject?
   prop SelectionOrder: int
@@ -2357,16 +2357,16 @@ class HingeConstraint Constraint creatable
   prop AngularResponsiveness: number
   prop AngularSpeed: number
   prop AngularVelocity: number
-  prop CurrentAngle: number readonly
+  prop CurrentAngle: Degrees readonly
   prop LimitsEnabled: bool
-  prop LowerAngle: number
+  prop LowerAngle: Degrees
   prop MotorMaxAcceleration: number
   prop MotorMaxTorque: number
   prop Radius: number
   prop Restitution: number
   prop ServoMaxTorque: number
-  prop TargetAngle: number
-  prop UpperAngle: number
+  prop TargetAngle: Degrees
+  prop UpperAngle: Degrees
 class Hint Message creatable deprecated
 class Hole Feature creatable deprecated
 class Hopper Instance service deprecated
@@ -2450,7 +2450,7 @@ class Humanoid Instance creatable
   prop JumpHeight: number
   prop JumpPower: number
   prop MaxHealth: number
-  prop MaxSlopeAngle: number
+  prop MaxSlopeAngle: Degrees
   prop MoveDirection: Vector3 readonly
   prop NameDisplayDistance: number
   prop NameOcclusion: Enum.NameOcclusion
@@ -2916,7 +2916,7 @@ class Lighting Instance service
   prop FogColor: Color3
   prop FogEnd: number
   prop FogStart: number
-  prop GeographicLatitude: number
+  prop GeographicLatitude: Degrees
   prop GlobalShadows: bool
   prop LightAttenuationMode: Enum.LightAttenuationMode
   prop LightingStyle: Enum.LightingStyle
@@ -3228,9 +3228,9 @@ class ModuleScript LuaSourceContainer creatable
   prop Source: any
 class MomentsService Instance service
 class Motor JointInstance creatable
-  fn SetDesiredAngle(value: number) -> ()
-  prop CurrentAngle: number
-  prop DesiredAngle: number
+  fn SetDesiredAngle(value: Radians) -> ()
+  prop CurrentAngle: Radians
+  prop DesiredAngle: Radians
   prop MaxVelocity: number
 class Motor6D Motor creatable
   prop Transform: CFrame
@@ -3392,7 +3392,7 @@ class PartAdornment GuiBase3d
 class PartOperation TriangleMeshPart creatable
   fn SubstituteGeometry(source: Instance) -> ()
   prop RenderFidelity: Enum.RenderFidelity
-  prop SmoothingAngle: number
+  prop SmoothingAngle: Degrees
   prop TriangleCount: int readonly
   prop UsePartColor: bool
 class PartOperationAsset Instance creatable
@@ -3483,7 +3483,7 @@ class ParticleEmitter2D Instance creatable
   prop DetailSquash: NumberSequence
   prop DetailWarpStrength: NumberSequence
   prop Drag: number
-  prop EmissionAngle: number
+  prop EmissionAngle: Degrees
   prop EmissionMode: Enum.ParticleEmitter2DEmissionMode
   prop EmissionOffset: Vector2
   prop EmissionSpread: Vector2
@@ -3503,7 +3503,7 @@ class ParticleEmitter2D Instance creatable
   prop Rotation: NumberRange
   prop Size: NumberSequence
   prop Speed: NumberRange
-  prop SpreadAngle: number
+  prop SpreadAngle: Degrees
   prop Squash: NumberSequence
   prop TextureContent: Content
   prop TimeScale: number
@@ -4143,8 +4143,8 @@ class RocketPropulsion BodyMover creatable deprecated
 class RodConstraint Constraint creatable
   prop CurrentDistance: number readonly
   prop Length: number
-  prop LimitAngle0: number
-  prop LimitAngle1: number
+  prop LimitAngle0: Degrees
+  prop LimitAngle1: Degrees
   prop LimitsEnabled: bool
   prop Thickness: number
 class RolloutValidation Instance
@@ -4466,7 +4466,7 @@ class Skin CharacterAppearance creatable deprecated
   prop SkinColor: BrickColor
 class Sky Instance creatable
   prop CelestialBodiesShown: bool
-  prop MoonAngularSize: number
+  prop MoonAngularSize: Degrees
   prop MoonTextureContent: Content
   prop MoonTextureId: any
   prop SkyboxBackContent: Content
@@ -4483,7 +4483,7 @@ class Sky Instance creatable
   prop SkyboxUp: any
   prop SkyboxUpContent: Content
   prop StarCount: int
-  prop SunAngularSize: number
+  prop SunAngularSize: Degrees
   prop SunTextureContent: Content
   prop SunTextureId: any
 class SlidingBallConstraint Constraint
@@ -4616,7 +4616,7 @@ class SphereHandleAdornment HandleAdornment creatable
   prop Radius: number
   prop Shading: Enum.AdornShading
 class SpotLight Light creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop Face: Enum.NormalId
   prop Range: number
 class SpringConstraint Constraint creatable
@@ -4664,7 +4664,7 @@ class StarterPlayer Instance service
   prop CharacterBreakJointsOnDeath: bool
   prop CharacterJumpHeight: number
   prop CharacterJumpPower: number
-  prop CharacterMaxSlopeAngle: number
+  prop CharacterMaxSlopeAngle: Degrees
   prop CharacterUseJumpPower: bool
   prop CharacterWalkSpeed: number
   prop ClassicDeath: bool
@@ -4910,7 +4910,7 @@ class StudioService Instance service
   prop ActiveScript: Instance? readonly
   prop DraggerSolveConstraints: bool readonly
   prop GridSize: number readonly
-  prop RotateIncrement: number readonly
+  prop RotateIncrement: Degrees readonly
   prop ShowConstraintDetails: bool readonly
   prop StudioLocaleId: string readonly
   prop UseLocalSpace: bool
@@ -4997,7 +4997,7 @@ class SurfaceGuiBase LayerCollector
   prop Adornee: Instance?
   prop Face: Enum.NormalId
 class SurfaceLight Light creatable
-  prop Angle: number
+  prop Angle: Degrees
   prop Face: Enum.NormalId
   prop Range: number
 class SurfaceSelection PartAdornment creatable
@@ -5443,10 +5443,10 @@ class Torque Constraint creatable
   prop Torque: Vector3
 class TorsionSpringConstraint Constraint creatable
   prop Coils: number
-  prop CurrentAngle: number readonly
+  prop CurrentAngle: Degrees readonly
   prop Damping: number
   prop LimitsEnabled: bool
-  prop MaxAngle: number
+  prop MaxAngle: Degrees
   prop MaxTorque: number
   prop Radius: number
   prop Restitution: number
@@ -5547,7 +5547,7 @@ class UIDragDetector UIComponent creatable
   prop CursorIconContent: Content
   prop DragAxis: Vector2
   prop DragRelativity: Enum.UIDragDetectorDragRelativity
-  prop DragRotation: number
+  prop DragRotation: Degrees
   prop DragSpace: Enum.UIDragDetectorDragSpace
   prop DragStyle: Enum.UIDragDetectorDragStyle
   prop DragUDim2: UDim2
@@ -5572,7 +5572,7 @@ class UIGradient UIComponent creatable
   prop Color: ColorSequence
   prop Enabled: bool
   prop Offset: Vector2
-  prop Rotation: number
+  prop Rotation: Degrees
   prop Scale: number
   prop TileMode: Enum.GradientTileMode
   prop Transparency: NumberSequence
@@ -5660,7 +5660,7 @@ class UniqueIdLookupService Instance service
   fn GetOrCreateUniqueIdRemoteCommand(instance: Instance) -> string
 class UniversalConstraint Constraint creatable
   prop LimitsEnabled: bool
-  prop MaxAngle: number
+  prop MaxAngle: Degrees
   prop Radius: number
   prop Restitution: number
 class UnreliableRemoteEvent BaseRemoteEvent creatable
@@ -5713,7 +5713,7 @@ class UserInputService Instance service
   event TouchMoved(touch: InputObject, gameProcessedEvent: bool)
   event TouchPan(touchPositions: any, totalTranslation: Vector2, velocity: Vector2, state: Enum.UserInputState, gameProcessedEvent: bool)
   event TouchPinch(touchPositions: any, scale: number, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
-  event TouchRotate(touchPositions: any, rotation: number, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
+  event TouchRotate(touchPositions: any, rotation: Degrees, velocity: number, state: Enum.UserInputState, gameProcessedEvent: bool)
   event TouchStarted(touch: InputObject, gameProcessedEvent: bool)
   event TouchSwipe(swipeDirection: Enum.SwipeDirection, numberOfTouches: int, gameProcessedEvent: bool)
   event TouchTap(touchPositions: any, gameProcessedEvent: bool)
@@ -5826,7 +5826,7 @@ class VehicleSeat BasePart creatable
   prop Torque: number
   prop TurnSpeed: number
 class VelocityMotor JointInstance creatable
-  prop CurrentAngle: number
+  prop CurrentAngle: Radians
   prop DesiredAngle: number
   prop Hole: Hole?
   prop MaxVelocity: number
@@ -10510,12 +10510,12 @@ datatype CFrame
   new lookAt(at: Vector3, lookAt: Vector3, up: Vector3 = default) -> CFrame
   new lookAlong(at: Vector3, direction: Vector3, up: Vector3 = default) -> CFrame
   new fromRotationBetweenVectors(from: Vector3, to: Vector3) -> CFrame
-  new fromEulerAngles(rx: number, ry: number, rz: number, order: Enum.RotationOrder = default) -> CFrame
-  new fromEulerAnglesXYZ(rx: number, ry: number, rz: number) -> CFrame
-  new fromEulerAnglesYXZ(rx: number, ry: number, rz: number) -> CFrame
-  new Angles(rx: number, ry: number, rz: number) -> CFrame
-  new fromOrientation(rx: number, ry: number, rz: number) -> CFrame
-  new fromAxisAngle(v: Vector3, r: number) -> CFrame
+  new fromEulerAngles(rx: Radians, ry: Radians, rz: Radians, order: Enum.RotationOrder = default) -> CFrame
+  new fromEulerAnglesXYZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromEulerAnglesYXZ(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new Angles(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromOrientation(rx: Radians, ry: Radians, rz: Radians) -> CFrame
+  new fromAxisAngle(v: Vector3, r: Radians) -> CFrame
   new fromMatrix(pos: Vector3, vX: Vector3, vY: Vector3, vZ: Vector3 = default) -> CFrame
   const identity: CFrame
   field Position: Vector3
@@ -10539,14 +10539,14 @@ datatype CFrame
   method VectorToWorldSpace(...: Vector3) -> any
   method VectorToObjectSpace(...: Vector3) -> any
   method GetComponents() -> any
-  method ToEulerAngles(order: Enum.RotationOrder = default) -> (number, number, number)
-  method ToEulerAnglesXYZ() -> (number, number, number)
-  method ToEulerAnglesYXZ() -> (number, number, number)
-  method ToOrientation() -> (number, number, number)
-  method ToAxisAngle() -> (Vector3, number)
+  method ToEulerAngles(order: Enum.RotationOrder = default) -> (Radians, Radians, Radians)
+  method ToEulerAnglesXYZ() -> (Radians, Radians, Radians)
+  method ToEulerAnglesYXZ() -> (Radians, Radians, Radians)
+  method ToOrientation() -> (Radians, Radians, Radians)
+  method ToAxisAngle() -> (Vector3, Radians)
   method components() -> any
   method FuzzyEq(other: CFrame, epsilon: number = default) -> bool
-  method AngleBetween(other: CFrame) -> number
+  method AngleBetween(other: CFrame) -> Radians
   op CFrame * CFrame -> CFrame
   op CFrame * Vector3 -> Vector3
   op CFrame + Vector3 -> CFrame
@@ -10850,7 +10850,7 @@ datatype Vector2
   method Ceil() -> Vector2
   method Floor() -> Vector2
   method Sign() -> Vector2
-  method Angle(other: Vector2, isSigned: bool = default) -> number
+  method Angle(other: Vector2, isSigned: bool = default) -> Radians
   method Dot(v: Vector2) -> number
   method Lerp(v: Vector2, alpha: number) -> Vector2
   method Max(others...: any) -> Vector2
@@ -10891,7 +10891,7 @@ datatype Vector3
   method Floor() -> Vector3
   method Sign() -> Vector3
   method Cross(other: Vector3) -> Vector3
-  method Angle(other: Vector3, axis: Vector3 = default) -> number
+  method Angle(other: Vector3, axis: Vector3 = default) -> Radians
   method Dot(other: Vector3) -> number
   method FuzzyEq(other: Vector3, epsilon: number = default) -> bool
   method Lerp(goal: Vector3, alpha: number) -> Vector3
@@ -10995,15 +10995,15 @@ library math
   const sqrt2: number
   const tau: number
   static abs(x: number) -> number
-  static acos(x: number) -> number
-  static asin(x: number) -> number
-  static atan(x: number) -> number
-  static atan2(y: number, x: number) -> number
+  static acos(x: number) -> Radians
+  static asin(x: number) -> Radians
+  static atan(x: number) -> Radians
+  static atan2(y: number, x: number) -> Radians
   static ceil(x: number) -> int
   static clamp(x: number, min: number, max: number) -> number
-  static cos(x: number) -> number
+  static cos(x: Radians) -> number
   static cosh(x: number) -> number
-  static deg(x: number) -> number
+  static deg(x: Radians) -> Degrees
   static exp(x: number) -> number
   static floor(x: number) -> int
   static fmod(x: number, y: number) -> number
@@ -11021,17 +11021,17 @@ library math
   static modf(x: number) -> (number, number)
   static noise(x: number, y: number = default, z: number = default) -> number
   static pow(x: number, y: number) -> number
-  static rad(x: number) -> number
+  static rad(x: Degrees) -> Radians
   static random() -> number
   static random(m: int) -> int
   static random(m: int, n: int) -> int
   static randomseed(x: number) -> ()
   static round(x: number) -> number
   static sign(x: number) -> int
-  static sin(x: number) -> number
+  static sin(x: Radians) -> number
   static sinh(x: number) -> number
   static sqrt(x: number) -> number
-  static tan(x: number) -> number
+  static tan(x: Radians) -> number
   static tanh(x: number) -> number
 library os
   static clock() -> number
@@ -11099,7 +11099,7 @@ library vector
   static normalize(vec: any) -> any
   static cross(vec1: any, vec2: any) -> any
   static dot(vec1: any, vec2: any) -> number
-  static angle(vec1: any, vec2: any, axis: any) -> number
+  static angle(vec1: any, vec2: any, axis: any) -> Radians
   static floor(vec: any) -> any
   static ceil(vec: any) -> any
   static abs(vec: any) -> any

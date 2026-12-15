@@ -83,7 +83,7 @@ let standings: Standings = ["Ana": 3, "Bo": 1]
 print(standings)
 ```
 
-Two amounts, units or ids that a game keeps apart, coins and tickets, degrees and studs, are each a type of its own, `type Coins: int`, not two ints that a comment tells apart. The kind goes on the field and the `let` that tunes it, and where one kind becomes another, `as` says so beside the rule.
+Two amounts, units or ids that a game keeps apart, coins and tickets, studs and seconds, are each a type of its own, `type Coins: int`, not two ints that a comment tells apart. The kind goes on the field and the `let` that tunes it, and where one kind becomes another, `as` says so beside the rule.
 
 ```rivet
 type Coins: int
@@ -105,6 +105,28 @@ let LOT = 2     -- tickets
 
 fn exchange(coins: int) -> int {
     coins // FARE * LOT
+}
+```
+
+An angle is Rivet's `Degrees` or `Radians`, the kinds Roblox's own angles are: tune it in degrees, and where Roblox wants radians turn it with `math.rad`, never with a helper of the game's or a bare number that a comment says is degrees.
+
+```rivet
+let SWING: Degrees = 75
+
+fn open(door: Part, shut: CFrame) {
+    door.CFrame = shut * CFrame.Angles(0, math.rad(SWING), 0)
+}
+```
+
+```rivet,avoid
+let SWING = 75    -- degrees
+
+fn radians(turn: number) -> number {
+    turn * math.pi / 180
+}
+
+fn open(door: Part, shut: CFrame) {
+    door.CFrame = shut * CFrame.Angles(0, radians(SWING), 0)
 }
 ```
 

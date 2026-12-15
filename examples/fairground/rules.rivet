@@ -1,10 +1,9 @@
 use rivet.text.{count}
 
 -- What the fair counts, each a kind of its own, so one never passes for another: coins buy
--- swings and tickets, tickets buy prizes, and the striker's dial reads degrees.
+-- swings and tickets, tickets buy prizes, and the striker's dial reads Rivet's own Degrees.
 pub type Coins: int
 pub type Tickets: int
-pub type Degrees: number
 pub type Studs: number
 
 -- The prizes at the booth, cheapest first.
@@ -95,11 +94,6 @@ pub fn next_prize(has: Set[Prize]) -> Prize? {
     Prize.cases.find(|p| not has.has(p))
 }
 
--- Degrees as Roblox's CFrame.Angles takes them.
-pub fn radians(turn: Degrees) -> number {
-    math.rad(turn)
-}
-
 -- How far round a gondola is, seconds after the fair opened.
 pub fn gondola_turn(n: int, seconds: number) -> Degrees {
     WHEEL_TURN * seconds + ROUND / GONDOLAS * (n - 1)
@@ -152,5 +146,4 @@ test("the gondolas stand apart and turn together") {
     expect(gondola_turn(1, 0) == 0)
     expect(gondola_turn(3, 0) == 90)
     expect(gondola_turn(1, 10) == 90)
-    expect(radians(180) == math.pi)
 }

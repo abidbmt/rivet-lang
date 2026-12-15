@@ -1,0 +1,48 @@
+angles-errors.rivet:2:6: error[twice]: `Radians` is already a type
+  2 | type Radians: number
+    |      ^^^^^^^
+   help: Rivet has `Radians` built in, as Roblox's API takes and gives it: take this line out to use it
+angles-errors.rivet:9:26: error[kinds]: expected Radians, and this is Degrees: one would pass for the other
+  9 | let a = CFrame.Angles(0, turn, 0)
+    |                          ^^^^
+   help: `math.rad(turn)` turns degrees into radians
+angles-errors.rivet:11:26: error[kinds]: expected Radians, and this is Studs: one would pass for the other
+  11 | let c = CFrame.Angles(0, tall, 0)
+     |                          ^^^^
+    help: this takes radians: if Studs holds degrees, `math.rad(tall)`; if it holds radians, `tall as Radians`
+angles-errors.rivet:12:18: error[kinds]: expected Radians, and this is Degrees: one would pass for the other
+  12 | let d = math.cos(turn)
+     |                  ^^^^
+    help: `math.rad(turn)` turns degrees into radians
+angles-errors.rivet:13:9: error[kinds]: `as` makes Degrees of Radians without turning them: 90 degrees would be 90 radians
+  13 | let e = way as Degrees
+     |         ^^^^^^^^^^^^^^
+    help: `math.deg(way)` turns radians into degrees
+angles-errors.rivet:14:9: error[kinds]: `as` makes Radians of Degrees without turning them: 90 degrees would be 90 radians
+  14 | let f = turn as Radians
+     |         ^^^^^^^^^^^^^^^
+    help: `math.rad(turn)` turns degrees into radians
+angles-errors.rivet:15:21: error[kinds]: expected Degrees, and this is Radians: one would pass for the other
+  15 | hinge.TargetAngle = math.rad(30)
+     |                     ^^^^^^^^^^^^
+    help: this takes degrees: give them as they are, `30`
+angles-errors.rivet:16:21: error[kinds]: expected Degrees, and this is Radians: one would pass for the other
+  16 | hinge.TargetAngle = way
+     |                     ^^^
+    help: `math.deg(way)` turns radians into degrees
+angles-errors.rivet:18:9: error[kinds]: `+` on Radians and Degrees: one would pass for the other
+  18 | let g = way + turn
+     |         ^^^^^^^^^^
+    help: turn one into the other: `math.rad(x)` gives radians, `math.deg(x)` degrees
+angles-errors.rivet:19:9: error[kinds]: `<` on Radians and Degrees: one would pass for the other
+  19 | let h = way < turn
+     |         ^^^^^^^^^^
+    help: turn one into the other: `math.rad(x)` gives radians, `math.deg(x)` degrees
+angles-errors.rivet:20:18: error[kinds]: expected Radians, and this is Degrees: one would pass for the other
+  20 | let i: Radians = hinge.CurrentAngle
+     |                  ^^^^^^^^^^^^^^^^^^
+    help: `math.rad(hinge.CurrentAngle)` turns degrees into radians
+angles-errors.rivet:21:18: error[kinds]: expected Degrees, and this is Radians: one would pass for the other
+  21 | let j = math.rad(math.rad(turn))
+     |                  ^^^^^^^^^^^^^^
+    help: this takes degrees: give them as they are, `turn`

@@ -1,5 +1,4 @@
--- Angles are degrees round a fighter, 0 straight ahead and more to their right.
-pub type Degrees: number
+-- Angles are Degrees round a fighter, 0 straight ahead and more to their right.
 
 -- A blade's way through the air: across in front, down from above, or straight out.
 pub enum Plane {
@@ -214,13 +213,13 @@ pub value struct Seen {
     rise: Degrees
 }
 
-pub fn seen_from(at: Vector3, face: number, other: Vector3) -> Seen {
+pub fn seen_from(at: Vector3, face: Radians, other: Vector3) -> Seen {
     let d = other - at
     let far = math.sqrt(d.X * d.X + d.Z * d.Z)
     let ahead = Vector3(math.sin(face), 0, math.cos(face))
     let right = Vector3(-math.cos(face), 0, math.sin(face))
-    let turn = math.deg(math.atan2(d.X * right.X + d.Z * right.Z, d.X * ahead.X + d.Z * ahead.Z)) as Degrees
-    let rise = math.deg(math.atan2(d.Y, math.max(far, 0.5))) as Degrees
+    let turn = math.deg(math.atan2(d.X * right.X + d.Z * right.Z, d.X * ahead.X + d.Z * ahead.Z))
+    let rise = math.deg(math.atan2(d.Y, math.max(far, 0.5)))
     Seen(turn: turn, far: far, rise: rise)
 }
 
@@ -232,7 +231,7 @@ pub fn passes(move: Move, before: number, now: number, seen: Seen) -> bool {
         return false
     }
 
-    let wide = math.deg(math.atan(BODY / math.max(seen.far, 0.5))) as Degrees
+    let wide = math.deg(math.atan(BODY / math.max(seen.far, 0.5)))
 
     match move.plane {
         Flat => {
@@ -292,18 +291,18 @@ pub fn next_light(set: Moveset, last: int, gap: number) -> int {
     }
 }
 
--- The way a fighter faces as a number of radians, from the way they look.
-pub fn face_of(look: Vector3) -> number {
+-- The way a fighter faces, from the way they look.
+pub fn face_of(look: Vector3) -> Radians {
     math.atan2(look.X, look.Z)
 }
 
 -- A place turned to face `face`, as Roblox's CFrames face.
-pub fn facing_at(at: Vector3, face: number) -> CFrame {
+pub fn facing_at(at: Vector3, face: Radians) -> CFrame {
     CFrame(at) * CFrame.Angles(0, face + math.pi, 0)
 }
 
 -- Straight ahead of a fighter facing `face`, turned `turn` to their right, along the ground.
-pub fn toward(face: number, turn: Degrees) -> Vector3 {
+pub fn toward(face: Radians, turn: Degrees) -> Vector3 {
     let way = face - math.rad(turn)
     Vector3(math.sin(way), 0, math.cos(way))
 }
