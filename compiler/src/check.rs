@@ -5982,9 +5982,7 @@ impl<'a> Checker<'a> {
             } => {
                 let pat_id = *pat;
                 let pat = self.tree.pat(*pat);
-                if let PatKind::Tuple(_) = &pat.kind
-                    && children.is_none()
-                {
+                if self.takes_apart(pat_id) && children.is_none() {
                     let from = out.stmts.len();
                     self.let_parts(pat_id, *ty, *value, client, span, out);
                     // `var (a, b) = f()`: each name it gives can change.
@@ -6261,13 +6259,22 @@ impl<'a> Checker<'a> {
         } else {
             Side::Server
         };
-        let whole = self.parts_local(pat, vty);
-        self.p.locals[whole as usize].side = side;
-        out.stmts.push(TStmt::Let {
-            local: whole,
-            value: v,
-            span,
-        });
+        // `let Tile(x, y) = tile` reads `tile` itself; anything else is held
+        // in a name first, so it runs once. A tuple's parts are written as
+        // one Luau line from a name of their own (`luau.rs`, `parts_let`).
+        let whole = match self.p.expr(v).kind {
+            TExprKind::Local(l) if declared.is_none() && self.struct_pat(pat).is_some() => l,
+            _ => {
+                let whole = self.parts_local(pat, vty);
+                self.p.locals[whole as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: whole,
+                    value: v,
+                    span,
+                });
+                whole
+            }
+        };
         let from = out.stmts.len();
         self.take_apart(pat, whole, side, span, out);
         for s in &out.stmts[from..] {
@@ -6277,15 +6284,21 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// A name for a whole tuple a pattern takes apart, named for its parts.
+    /// A name for a whole tuple or struct a pattern takes apart, named for
+    /// its parts.
     fn parts_local(&mut self, pat: tree::PatId, ty: TypeId) -> LocalId {
+        let part_name = |this: &Self, q: tree::PatId| match &this.tree.pat(q).kind {
+            PatKind::Name(n) if n != "_" => n.clone(),
+            PatKind::Named(_, r) => match &this.tree.pat(*r).kind {
+                PatKind::Name(n) if n != "_" => n.clone(),
+                _ => "x".to_string(),
+            },
+            _ => "x".to_string(),
+        };
         let name = match &self.tree.pat(pat).kind {
-            PatKind::Tuple(ps) => ps
+            PatKind::Tuple(ps) | PatKind::Case { args: Some(ps), .. } => ps
                 .iter()
-                .map(|&q| match &self.tree.pat(q).kind {
-                    PatKind::Name(n) if n != "_" => n.clone(),
-                    _ => "x".to_string(),
-                })
+                .map(|&q| part_name(self, q))
                 .collect::<Vec<_>>()
                 .join("_"),
             _ => "parts".to_string(),
@@ -6302,8 +6315,28 @@ impl<'a> Checker<'a> {
         id
     }
 
-    /// A `let` for each name of a tuple pattern, reading its part of
-    /// `whole`, which holds the tuple.
+    /// The struct a pattern takes apart, `Tile(x, y)`: a case's pattern whose
+    /// name is a struct's.
+    fn struct_pat(&self, pat: tree::PatId) -> Option<StructId> {
+        match &self.tree.pat(pat).kind {
+            PatKind::Case {
+                path,
+                args: Some(_),
+            } if path.len() == 1 => match self.lookup(&path[0].text) {
+                Some(Binding::Struct(sid)) => Some(sid),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Whether a pattern takes a tuple or a struct apart into names.
+    fn takes_apart(&self, pat: tree::PatId) -> bool {
+        matches!(self.tree.pat(pat).kind, PatKind::Tuple(_)) || self.struct_pat(pat).is_some()
+    }
+
+    /// A `let` for each name of a tuple or struct pattern, reading its part
+    /// of `whole`, which holds the tuple or the struct.
     fn take_apart(
         &mut self,
         pat: tree::PatId,
@@ -6312,6 +6345,9 @@ impl<'a> Checker<'a> {
         span: Span,
         out: &mut Block,
     ) {
+        if let Some(sid) = self.struct_pat(pat) {
+            return self.take_struct_apart(pat, sid, whole, side, span, out);
+        }
         let p = self.tree.pat(pat);
         let ty = self.p.locals[whole as usize].ty;
         let PatKind::Tuple(ps) = &p.kind else {
@@ -6342,34 +6378,137 @@ impl<'a> Checker<'a> {
             .zip(ts.iter().chain(std::iter::repeat(&ERROR)))
             .enumerate()
         {
-            let qp = self.tree.pat(q);
-            let qspan = qp.span;
+            let qspan = self.tree.pat(q).span;
             let held = self.p.add(TExprKind::Local(whole), ty, qspan);
             let part = self.p.add(TExprKind::TupleGet(held, i as u32), t, qspan);
-            match &qp.kind {
-                PatKind::Name(n) if n == "_" => {}
-                PatKind::Name(n) => {
-                    let n = n.clone();
-                    let l = self.new_local(&n, t, false, qspan);
-                    self.p.locals[l as usize].side = side;
-                    out.stmts.push(TStmt::Let {
-                        local: l,
-                        value: part,
-                        span,
-                    });
-                }
-                PatKind::Tuple(_) => {
-                    let inner = self.parts_local(q, t);
-                    self.p.locals[inner as usize].side = side;
-                    out.stmts.push(TStmt::Let {
-                        local: inner,
-                        value: part,
-                        span,
-                    });
-                    self.take_apart(q, inner, side, span, out);
-                }
-                _ => self.planned(qspan, "this pattern inside a tuple"),
+            self.bind_part(q, part, side, span, out, "a tuple");
+        }
+    }
+
+    /// `Tile(x, y: row)`: a `let` for each field the pattern names, by the
+    /// field's own name or the pattern after `:`.
+    fn take_struct_apart(
+        &mut self,
+        pat: tree::PatId,
+        sid: StructId,
+        whole: LocalId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+    ) {
+        let ty = self.p.locals[whole as usize].ty;
+        let PatKind::Case {
+            path,
+            args: Some(args),
+        } = &self.tree.pat(pat).kind
+        else {
+            return;
+        };
+        let (path, args) = (path.clone(), args.clone());
+        self.names.uses.push((path[0].span, Sym::Struct(sid)));
+        let sname = self.p.structs[sid as usize].name.clone();
+        match self.p.types.get(ty) {
+            Ty::Struct(s, _) if *s == sid => {}
+            Ty::Error => return,
+            _ => {
+                let msg = format!(
+                    "this is {}, and `{sname}(...)` takes a {sname} apart",
+                    self.name_of(ty)
+                );
+                self.error(path[0].span, msg);
+                return;
             }
+        }
+        let mut seen: Vec<String> = Vec::new();
+        for q in args {
+            let qp = self.tree.pat(q);
+            let qspan = qp.span;
+            let (field, sub) = match &qp.kind {
+                PatKind::Named(n, r) => (n.clone(), *r),
+                PatKind::Name(n) if n != "_" => (
+                    tree::Name {
+                        text: n.clone(),
+                        span: qspan,
+                    },
+                    q,
+                ),
+                _ => {
+                    self.diags.push(
+                        Diagnostic::new(
+                            qspan,
+                            format!("a struct's pattern names its fields: this names none of `{sname}`'s"),
+                        )
+                        .help(format!("`{sname}(x, y: row)` takes `x` into `x` and `y` into `row`; leave out a field it doesn't take")),
+                    );
+                    continue;
+                }
+            };
+            let def = &self.p.structs[sid as usize];
+            let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == field.text) else {
+                let near =
+                    Self::nearest(&field.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
+                let mut d = Diagnostic::new(
+                    field.span,
+                    format!("`{sname}` has no field `{}`", field.text),
+                );
+                if let Some(near) = near {
+                    d = d.did_you_mean(&near);
+                }
+                self.diags.push(d);
+                continue;
+            };
+            if seen.contains(&field.text) {
+                self.error(field.span, format!("`{}` is given twice", field.text));
+                continue;
+            }
+            seen.push(field.text.clone());
+            let t = self.of_args(ty, fty);
+            let held = self.p.add(TExprKind::Local(whole), ty, qspan);
+            let part = self
+                .p
+                .add(TExprKind::Field(held, field.text.clone()), t, qspan);
+            self.bind_part(sub, part, side, span, out, "a struct's pattern");
+        }
+    }
+
+    /// One part of a tuple or a struct, `part`, into the names pattern `q`
+    /// gives it: a name, nothing for `_`, or a tuple or struct taken apart
+    /// again.
+    fn bind_part(
+        &mut self,
+        q: tree::PatId,
+        part: TExprId,
+        side: Side,
+        span: Span,
+        out: &mut Block,
+        of: &str,
+    ) {
+        let t = self.p.expr(part).ty;
+        let qp = self.tree.pat(q);
+        let qspan = qp.span;
+        match &qp.kind {
+            PatKind::Name(n) if n == "_" => {}
+            PatKind::Name(n) => {
+                let n = n.clone();
+                let l = self.new_local(&n, t, false, qspan);
+                self.p.locals[l as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: l,
+                    value: part,
+                    span,
+                });
+            }
+            _ if self.takes_apart(q) => {
+                let inner = self.parts_local(q, t);
+                self.p.locals[inner as usize].side = side;
+                out.stmts.push(TStmt::Let {
+                    local: inner,
+                    value: part,
+                    span,
+                });
+                self.take_apart(q, inner, side, span, out);
+            }
+            _ => self.planned(qspan, &format!("this pattern inside {of}")),
         }
     }
 
@@ -8321,8 +8460,9 @@ impl<'a> Checker<'a> {
                 PatKind::Name(name) => {
                     (name != "_").then(|| self.new_local(name, item, false, p.span))
                 }
-                // `for (name, score) in scores`, over a list of tuples.
-                PatKind::Tuple(_) => {
+                // `for (name, score) in scores`, over a list of tuples, or
+                // `for Tile(x, y) in tiles`.
+                _ if self.takes_apart(pat) => {
                     let whole = self.parts_local(pat, item);
                     self.p.locals[whole as usize].made = Made::Read;
                     self.take_apart(pat, whole, Side::Both, span, &mut pre);
@@ -9985,8 +10125,8 @@ impl<'a> Checker<'a> {
         let name = match &pat.kind {
             PatKind::Name(n) if n != "_" => n.clone(),
             // `if let (a, b) = f()`: the tuple in a name of its own,
-            // taken apart at the start of the block.
-            PatKind::Tuple(_) => {
+            // taken apart at the start of the block; a struct's the same.
+            _ if self.takes_apart(pat_id) => {
                 self.scopes.push(HashMap::new());
                 let whole = self.parts_local(pat_id, inner);
                 let mut parts = Block {
@@ -13814,7 +13954,12 @@ impl<'a> Checker<'a> {
                     self.error(span, format!("`{}` holds no values", last.text));
                     return Pattern::Case(c, Vec::new());
                 }
-                if args.len() != fields.len() {
+                // `Hitting(next_swing: t)` takes the values it names, by name;
+                // values in order name them all.
+                let named = args
+                    .iter()
+                    .any(|&a| matches!(self.tree.pat(a).kind, PatKind::Named(..)));
+                if args.len() != fields.len() && !named {
                     let msg = format!(
                         "`{}` holds {} value{}, and this names {}",
                         last.text,
@@ -13824,13 +13969,54 @@ impl<'a> Checker<'a> {
                     );
                     self.error(span, msg);
                 }
-                let mut binds = Vec::new();
-                for (i, &a) in args.iter().enumerate() {
-                    let ty = fields.get(i).map_or(ERROR, |(_, t)| *t);
-                    let ty = self.of_args(sty, ty);
-                    binds.push(self.value_pattern(a, ty, c, i, alternatives));
+                let mut binds: Vec<Option<LocalId>> = vec![None; fields.len()];
+                let mut taken = vec![false; fields.len()];
+                let mut after_name = false;
+                for (k, &a) in args.iter().enumerate() {
+                    let ap = self.tree.pat(a);
+                    let (i, q) = match &ap.kind {
+                        PatKind::Named(n, r) => {
+                            after_name = true;
+                            match fields.iter().position(|(f, _)| *f == n.text) {
+                                Some(i) => (i, *r),
+                                None => {
+                                    let near = Self::nearest(
+                                        &n.text,
+                                        fields.iter().map(|(f, _)| f.as_str()),
+                                    );
+                                    let mut d = Diagnostic::new(
+                                        n.span,
+                                        format!("`{}` has no value named `{}`", last.text, n.text),
+                                    );
+                                    if let Some(near) = near {
+                                        d = d.did_you_mean(&near);
+                                    }
+                                    self.diags.push(d);
+                                    continue;
+                                }
+                            }
+                        }
+                        _ if after_name => {
+                            self.diags.push(
+                                Diagnostic::new(ap.span, "a value after a named one is named too")
+                                    .help("values without names come first, in order"),
+                            );
+                            continue;
+                        }
+                        _ => (k, a),
+                    };
+                    if i >= fields.len() {
+                        continue;
+                    }
+                    if taken[i] {
+                        let msg = format!("`{}` is given twice", fields[i].0);
+                        self.error(ap.span, msg);
+                        continue;
+                    }
+                    taken[i] = true;
+                    let ty = self.of_args(sty, fields[i].1);
+                    binds[i] = self.value_pattern(q, ty, c, i, alternatives);
                 }
-                binds.resize(fields.len(), None);
                 Pattern::Case(c, binds)
             }
             PatKind::Lit(lit) => {
@@ -13958,6 +14144,10 @@ impl<'a> Checker<'a> {
                 self.names.uses.push((path[0].span, Sym::Enum(e)));
                 let k = self.case_index(e, &path[1].text, path[1].span)?;
                 self.inner_test(InValue::Own(e, k), ty, c, slot, span)
+            }
+            // `Ok(Tile(x, y))`: the struct in a name, taken apart as a tuple is.
+            PatKind::Case { .. } if !alternatives && self.struct_pat(q).is_some() => {
+                Some(self.tuple_in_pattern(q, ty))
             }
             PatKind::Case { args: Some(_), .. } => {
                 self.planned(span, "a case's values named inside another case's values");

@@ -1,0 +1,76 @@
+struct Tile {
+    x: int
+    y: int
+    owner: string = "nobody"
+}
+
+value struct Spot {
+    row: int
+    col: int
+}
+
+struct Move {
+    from: Spot
+    to: Spot
+    cost: int
+}
+
+enum Goal {
+    Walking
+    Hitting(wall: Tile, next_swing: number)
+    Stunned(ends: number)
+}
+
+let tile = Tile(x: 3, y: 4, owner: "Ana")
+let Tile(x, y) = tile
+print(x + y)
+
+let Tile(x: col, owner: who) = tile
+print("{col} {who}")
+
+let Move(from: Spot(row, col: c), to, cost) = Move(from: Spot(row: 1, col: 2), to: Spot(row: 5, col: 6), cost: 9)
+print("{row} {c} {to.row} {cost}")
+
+let (Tile(owner), n) = (tile, 2)
+print("{owner} {n}")
+
+let tiles = [Tile(x: 1, y: 2), Tile(x: 5, y: 6)]
+var sum = 0
+
+for Tile(x: tx, y: ty) in tiles {
+    sum += tx * ty
+}
+
+print(sum)
+
+fn find_tile(want: int) -> Tile? {
+    tiles.find(|t| t.x == want)
+}
+
+if let Tile(y: found_y) = find_tile(5) {
+    print(found_y)
+}
+
+if let Tile(y: missing) = find_tile(9) {
+    print(missing)
+} else {
+    print("none")
+}
+
+let goals = [Goal.Hitting(tile, next_swing: 2.5), Goal.Stunned(ends: 1), .Walking]
+
+for goal in goals {
+    match goal {
+        Hitting(next_swing: t) if t > 3 => print("late")
+        Hitting(Tile(owner: name), next_swing: t) => print("{name} at {t}")
+        Stunned(ends: e) => print("stunned {e}")
+        Walking => print("walking")
+    }
+}
+
+let found: Result[Tile, string] = Ok(tile)
+
+match found {
+    Ok(Tile(x, y: _)) => print("ok {x}")
+    Err(why) => print(why)
+}
