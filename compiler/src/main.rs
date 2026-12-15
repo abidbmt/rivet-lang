@@ -8,6 +8,9 @@ use rivet::source::SourceFile;
 
 const USAGE: &str = "\
 usage:
+  rivet setup                       put rivet, and the luau beside it, on your PATH, and
+                                    install the VS Code extension beside it
+  rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
                                     Studio's Script Sync shows each change in the place
   rivet build <project> [-O0|-O1]   write the project's build folder
@@ -60,7 +63,7 @@ usage:
                                     compiler/grammar/rivet.y, one a line
 
 The level is -O1 unless given. `rivet run`, `rivet test` and `rivet dev` find Luau through $RIVET_LUAU,
-which `eval \"$(sh tools/build-luau.sh)\"` sets.";
+which `eval \"$(sh tools/build-luau.sh)\"` sets, then beside rivet, then on the PATH.";
 
 fn main() -> ExitCode {
     // Code nested deep is read by recursion: room for it.
@@ -80,13 +83,13 @@ fn command() -> ExitCode {
     let result = match rest.as_slice() {
         ["build", dir] => rivet::project::build(Path::new(dir), level).map(|b| {
             eprint!("{}", b.warnings);
-            println!("built {}", b.build.display())
+            println!("built {}", shown(&b.build))
         }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive)) => {
                 rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
                     eprint!("{}", o.warnings);
-                    println!("built {}\nbuilt {}", o.place.display(), o.model.display())
+                    println!("built {}\nbuilt {}", shown(&o.place), shown(&o.model))
                 })
             }
             None => Err(USAGE.to_string()),
@@ -104,8 +107,10 @@ fn command() -> ExitCode {
             Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
-        ["dev"] => rivet::dev::run(Path::new("."), level, &luau_binary()),
-        ["dev", dir] => rivet::dev::run(Path::new(dir), level, &luau_binary()),
+        ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
+        ["new", dir] => rivet::setup::new_game(Path::new(dir)).map(|r| print!("{r}")),
+        ["dev"] => dev(Path::new("."), level),
+        ["dev", dir] => dev(Path::new(dir), level),
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
@@ -160,6 +165,29 @@ fn command() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A path as a person types it: Windows' canonical paths start with `\\?\`.
+fn shown(path: &Path) -> String {
+    path.display()
+        .to_string()
+        .trim_start_matches(r"\\?\")
+        .to_string()
+}
+
+/// `rivet dev`, once the folder holds a game.
+fn dev(dir: &Path, level: Level) -> Result<(), String> {
+    if !dir.join("main.rivet").is_file() {
+        let here = if dir == Path::new(".") {
+            "this folder".to_string()
+        } else {
+            dir.display().to_string()
+        };
+        return Err(format!(
+            "no game in {here}: a game is a folder with main.rivet. `rivet new <folder>` makes one"
+        ));
+    }
+    rivet::dev::run(dir, level, &luau_binary())
 }
 
 /// What `rivet add` and a build say as they fetch packages.
@@ -547,6 +575,20 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
     }
 }
 
+/// Luau: $RIVET_LUAU, then the one beside rivet, as `rivet setup` puts it,
+/// then the PATH's.
 fn luau_binary() -> PathBuf {
-    std::env::var_os("RIVET_LUAU").map_or_else(|| PathBuf::from("luau"), PathBuf::from)
+    if let Some(set) = std::env::var_os("RIVET_LUAU") {
+        return PathBuf::from(set);
+    }
+    let beside = std::env::current_exe().ok().and_then(|me| {
+        Some(
+            me.parent()?
+                .join(format!("luau{}", std::env::consts::EXE_SUFFIX)),
+        )
+    });
+    match beside {
+        Some(p) if p.is_file() => p,
+        _ => PathBuf::from("luau"),
+    }
 }

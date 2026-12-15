@@ -445,6 +445,17 @@ pub fn merge(
 /// Runs each test of a tests' module, each in a Luau of its own so that no
 /// test sees what another changed, with Luau's line numbers turned into
 /// Rivet's.
+/// What Luau printed, out then errors, with its lines ended by `\n`: Luau on
+/// Windows ends them with `\r\n`.
+pub fn printed(out: &std::process::Output) -> String {
+    lf(&String::from_utf8_lossy(&out.stdout)) + &lf(&String::from_utf8_lossy(&out.stderr))
+}
+
+/// `\r\n` as `\n`.
+pub fn lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, String> {
     run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
 }
@@ -507,8 +518,7 @@ fn run_each(
             .args(args)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-        let mut text = String::from_utf8_lossy(&out.stdout).into_owned()
-            + &String::from_utf8_lossy(&out.stderr);
+        let mut text = printed(&out);
         if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
             text = text
                 .lines()
