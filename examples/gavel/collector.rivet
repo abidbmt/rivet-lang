@@ -37,7 +37,7 @@ pub fn pay(player: Player, curio: Curio, price: int) -> bool {
 
 -- Every ten seconds each collector in the hall gets a little more to spend.
 every(10) {
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         if let collector = Collector.of(player) {
             collector.coins += INCOME
         }

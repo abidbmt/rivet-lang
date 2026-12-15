@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 640 11 641 12 642 13 643 14 649 16 653 25 654 26 656 28 660 29 667 30 670 31 674 35 676 28 680 38 681 28 683 43 684 44 686 46 687 47 693 49 694 50 698 54 703 55 704 54 706 58 707 59 713 60 714 59 716 64 717 65 718 66 719 67 720 68 721 69 722 72 724 74 725 75 727 77 728 78 732 97 734 99 735 100 736 101 737 102 738 103 739 104 740 105 741 106 743 109 744 110 745 111 748 114 749 111 751 154 752 155 753 156 754 157 755 158 756 159 758 162 760 163 761 164 762 165 763 166 764 167 765 168 766 169 767 162 769 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 701 11 702 12 703 13 704 14 710 16 714 25 715 26 717 28 721 29 728 30 731 31 735 35 737 28 741 38 742 28 744 43 745 44 747 46 748 47 754 49 755 50 759 54 764 55 765 54 767 58 768 59 774 60 775 59 777 64 778 65 779 66 780 67 781 68 782 69 783 72 785 74 786 75 788 77 789 78 793 108 795 110 796 111 797 112 798 113 799 114 800 115 801 116 802 117 804 120 805 121 806 122 809 125 810 122 812 165 813 166 814 167 815 168 816 169 817 170 819 173 821 174 822 175 823 176 824 177 825 178 826 179 827 180 828 173 830 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -407,7 +407,7 @@ local rivet_zone_beat = nil
 local function rivet_body(player: any): (CFrame?, vector, number)
 	local body = player.Character
 
-	if body == nil then
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
 		return nil, vector.zero, 0
 	end
 
@@ -603,6 +603,67 @@ local function rivet_entered(part: BasePart): any
 	}
 end
 
+local rivet_in_players = game:GetService("Players")
+local rivet_in_list = {}
+local rivet_in_waits = {}
+
+local function rivet_in_come(player: Player)
+	rivet_in_waits[player] = nil
+
+	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+		return
+	end
+
+	table.insert(rivet_in_list, player)
+end
+
+local function rivet_in_join(player: Player)
+	if rivet_in_waits[player] ~= nil then
+		return
+	end
+
+	if player.Presence == Enum.PlayerPresence.Connected then
+		rivet_in_come(player)
+		return
+	end
+
+	local watch: any
+
+	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			watch:Disconnect()
+			rivet_in_come(player)
+		end
+	end)
+
+	rivet_in_waits[player] = watch
+end
+
+rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+
+rivet_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = rivet_in_waits[player]
+
+	if watch ~= nil then
+		rivet_in_waits[player] = nil
+		watch:Disconnect()
+	end
+
+	local i = table.find(rivet_in_list, player)
+
+	if i ~= nil then
+		table.remove(rivet_in_list, i)
+	end
+end)
+
+for _, player in rivet_in_players:GetPlayers() do
+	rivet_in_join(player)
+end
+
+local function rivet_playing(): { Player }
+	return table.clone(rivet_in_list)
+end
+
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
@@ -683,7 +744,7 @@ end
 @native local function players_near(at: vector, reach: number, except: {any})
 	local near: {any} = {}
 
-	for _, player in Players:GetPlayers() do
+	for _, player in rivet_playing() do
 		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
 		if body == nil then
@@ -740,7 +801,7 @@ local function drop_coin(at: vector)
 	coin.CanCollide = false
 	coin.Parent = workspace
 
-	rivet_entered(coin):Connect(rivet_thread("`on` at main.rivet:48", function()
+	rivet_entered(coin):Connect(rivet_thread("`on` at main.rivet:59", function()
 		coin:Destroy()
 		paid += 1
 	end, true))

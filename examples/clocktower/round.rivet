@@ -24,7 +24,7 @@ pub fn to_base(player: Player) {
     body.PivotTo(CFrame(BASE, Vector3(0, BASE.Y, 0)))
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     board.push(Row(name: player.Name, started: if climbing() { Moment.now() } else { nil }))
 }
 
@@ -38,7 +38,7 @@ pub fn begin_round() {
         row.rings = 0
     }
 
-    for player in Players.GetPlayers() {
+    for player in Players.playing {
         to_base(player)
     }
 }
@@ -102,4 +102,25 @@ test("a climber who joins halfway starts their own clock") {
     let started = row_of(cy)!.started!
     expect(Moment.now() - started < 1)
     expect(started - row_of(ana)!.started! > 28)
+}
+
+test("a climber still loading, or watching an ad, starts their clock once they can play") {
+    let ana = await join("Ana", at: BASE)
+    await task.wait(30)
+    let cy = await join("Cy", at: BASE, loading: 8)
+    await task.wait(5)
+    expect(row_of(cy) == nil)
+    await task.wait(3.5)
+    let started = row_of(cy)!.started!
+    expect(Moment.now() - started < 1)
+    expect(started - row_of(ana)!.started! > 36)
+}
+
+test("no climb starts while the only player is still loading") {
+    let ana = await join("Ana", at: BASE, loading: 8)
+    await task.wait(5)
+    expect(not climbing())
+    await task.wait(5)
+    expect(climbing())
+    expect(row_of(ana)!.started != nil)
 }

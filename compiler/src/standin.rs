@@ -107,10 +107,12 @@ const ALWAYS: &[&str] = &[
     "PlayerGui",
 ];
 
-/// Enums the stand-in's own defaults use.
+/// Enums the stand-in's own defaults use, and its test players
+/// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
     "Material",
     "PartType",
+    "PlayerPresence",
     "RaycastFilterType",
     "SurfaceType",
     "TextXAlignment",

@@ -72,7 +72,7 @@ client remote fn built(text: string) {
     news = text
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     built(player, "Welcome! Press B to build.")
 }
 ```

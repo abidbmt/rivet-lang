@@ -1085,7 +1085,15 @@ impl Analysis {
                         .member_names(*c as usize)
                         .into_iter()
                         .map(String::from)
-                        .collect()
+                        .collect();
+                    // Rivet's own: a part's `entered` and `players`, and
+                    // `Players.entered` and `Players.playing`.
+                    for own in ["entered", "players", "playing"] {
+                        if crate::check::zone_member(*c, own) || crate::check::game_member(*c, own)
+                        {
+                            names.push(own.to_string());
+                        }
+                    }
                 }
                 Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
@@ -1444,6 +1452,19 @@ pub fn sig_text(s: &Sig) -> String {
 /// A member of a Roblox class, or of the classes it inherits, as Rivet
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
+    if crate::check::game_member(c as u32, name) {
+        return Some(if name == "entered" {
+            (
+                Kind::Event,
+                "Players.entered: an event giving (player: Player, stay: Lifetime), once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave".to_string(),
+            )
+        } else {
+            (
+                Kind::Property,
+                "Players.playing: [Player], who can play now, in the order they came in: not those still loading or watching a pre-roll ad (read only)".to_string(),
+            )
+        });
+    }
     if crate::check::zone_member(c as u32, name) {
         return Some(if name == "entered" {
             (

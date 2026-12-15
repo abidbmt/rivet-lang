@@ -60,7 +60,7 @@ client remote fn say(text: string) {
     news = text
 }
 
-on Players.PlayerAdded |player| {
+on Players.entered |player| {
     say(player, "Welcome, {player.Name}")
 }
 ```
