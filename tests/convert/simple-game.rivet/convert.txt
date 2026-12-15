@@ -1,10 +1,10 @@
 wrote game_logic_server.rivet, 2 lines
 wrote main.rivet, 83 lines
 wrote coin_manager.rivet, 95 lines
-wrote game_logic.rivet, 81 lines
+wrote environment_manager.rivet, 65 lines
+wrote game_logic.rivet, 79 lines
 wrote client_shop_client.rivet, 6 lines
 wrote music_player_client.rivet, 6 lines
-kept place/ServerScriptService/Modules/EnvironmentManager.luau as Luau: environment_manager.rivet:24: OverlapParams has no field `FilterType` to set
 kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
 kept place/StarterPlayer/StarterPlayerScripts/ClientCoinAnimator.client.luau as Luau: line 2: `script`: Rivet's code is not a script of the place
 kept place/StarterPlayer/StarterPlayerScripts/ClientInit.client.luau as Luau: client_init.rivet:11: a function value can't wait: it may run where nothing can
@@ -21,4 +21,5 @@ left StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.spec: a test 
 left StarterPlayer/StarterPlayerScripts/Modules/ClientShop.spec: a test or story, left out
 left StarterPlayer/StarterPlayerScripts/Modules/MusicPlayer.spec: a test or story, left out
 by hand coin_manager.rivet:127: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-by hand game_logic.rivet:81: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
+by hand environment_manager.rivet:23: `WaitForChild` waits for a child by a name nothing checks: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
+by hand game_logic.rivet:78: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field

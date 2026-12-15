@@ -10,7 +10,10 @@
 //! - `x.port`, when there is one, names a port in `ports/` that plays the
 //!   same game: the converted server runs on that port's `stand-in.luau`,
 //!   at every level, and must print the port's `expected.out`, which is
-//!   what the original prints.
+//!   what the original prints. A line `keep <path>` after it names a module
+//!   the port's world stands in for, as it does for the original's (one
+//!   that loads models from Roblox's cloud): the game is converted again
+//!   with `--keep` for each, and that one plays.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -151,9 +154,45 @@ fn every_game_converts_builds_and_plays() {
                 continue;
             }
         };
-        let port = std::fs::read_to_string(root.join(format!("{name}.port")))
-            .ok()
-            .map(|p| repo().join(p.trim()));
+        let port_text =
+            std::fs::read_to_string(root.join(format!("{name}.port"))).unwrap_or_default();
+        let mut port_lines = port_text.lines().map(str::trim).filter(|l| !l.is_empty());
+        let port = port_lines.next().map(|p| repo().join(p));
+        let keep: Vec<String> = port_lines
+            .filter_map(|l| l.strip_prefix("keep "))
+            .map(|k| k.trim().to_string())
+            .collect();
+        // What plays: the converted game, with what the port's world
+        // stands in for kept as Luau.
+        let played = if keep.is_empty() {
+            None
+        } else {
+            let out = match rivet::convert::convert(game, &keep, &scratch.join(&name)) {
+                Ok(o) => o,
+                Err(e) => {
+                    failures.push(format!("{name} with {keep:?} kept: {e}"));
+                    continue;
+                }
+            };
+            let dir = scratch.join(format!("{name}-played"));
+            for (path, text) in out
+                .files
+                .iter()
+                .map(|(p, t)| (p, t))
+                .chain(out.kept.iter().map(|(p, t, _)| (p, t)))
+            {
+                let p = dir.join(path);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, text).unwrap();
+            }
+            match rivet::project::load(&dir) {
+                Ok(f) => Some(f),
+                Err(e) => {
+                    failures.push(format!("{name} with {keep:?} kept: {e}"));
+                    continue;
+                }
+            }
+        };
         for &level in &Level::ALL {
             let sides = match rivet::compile_sides(&file, level) {
                 Ok(s) => s,
@@ -172,7 +211,20 @@ fn every_game_converts_builds_and_plays() {
                 &std::fs::read_to_string(port.join("stand-in.luau")).unwrap(),
             );
             let want = std::fs::read_to_string(port.join("expected.out")).unwrap();
-            let luau = sides.server;
+            let luau = match &played {
+                None => sides.server,
+                Some(f) => match rivet::compile_sides(f, level) {
+                    Ok(s) => s.server,
+                    Err(d) => {
+                        failures.push(format!(
+                            "{name} with {keep:?} kept did not build at {}:\n{}",
+                            level.name(),
+                            rivet::diag::render_all(&d, f)
+                        ));
+                        continue;
+                    }
+                },
+            };
             let rest = luau.text.split_once('\n').map_or("", |(_, rest)| rest);
             let around = if around.lines().any(|l| l == "--#program") {
                 around.replace("\n--#program\n", "\nprogram()\n")
