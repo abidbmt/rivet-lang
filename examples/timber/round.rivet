@@ -63,12 +63,12 @@ on Players.entered |player| {
 
 on Players.PlayerRemoving |player| {
     board.retain(|row| row.name != player.Name)
-    Cutter.of(player)?.carrying?.end()
 }
 
 on Net.chop.Pressed |player| {
     let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
+    let life = player.life ?? return
 
     if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
         return
@@ -78,21 +78,21 @@ on Net.chop.Pressed |player| {
     Axe.of(body).chop.Play()
     Axe.of(body).swish.Play()
 
-    after(BITE) until body {
+    after(BITE) until life {
         let tree = nearest_tree(body.HumanoidRootPart.Position, REACH) ?? return
         strike(tree)
     }
 }
 
--- A log on the shoulder: held with both arms, walked under slowly, until it is put down, sold
--- or its woodcutter is gone.
-fn lift(cutter: Cutter, body: Character, log: Log) {
+-- A log on the shoulder: held with both arms, walked under slowly, until it is put down, sold,
+-- or its woodcutter dies or is gone.
+fn lift(cutter: Cutter, body: Character, life: Lifetime, log: Log) {
     let root = body.HumanoidRootPart
     log.Anchored = false
     log.CanCollide = false
     log.Massless = true
     log.CFrame = root.CFrame * CFrame(0, 1.2, -1.5) * CFrame.Angles(0, math.rad(90), 0)
-    let carrying = Lifetime(within: body)
+    let carrying = Lifetime(within: life)
     WeldConstraint(Part0: root, Part1: log, Parent: log) until carrying
     cutter.log = log
     cutter.carrying = carrying
@@ -147,12 +147,13 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
 on Net.lift.Pressed |player| {
     let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
+    let life = player.life ?? return
 
     if let log = cutter.log {
         put_down(player, cutter, body, log)
     } else if round.stage == .Chopping {
         let log = nearest_log(body.HumanoidRootPart.Position, REACH) ?? return
-        lift(cutter, body, log)
+        lift(cutter, body, life, log)
     }
 }
 
@@ -281,6 +282,29 @@ test("a log put down in the woods lies there, and so does one whose woodcutter l
     await task.wait(0.1)
     expect(log.Anchored)
     expect(log.Parent != nil)
+}
+
+test("a woodcutter who dies drops their log, and can't chop or lift until they spawn again") {
+    let di = await join("Di", at: Vector3(0, 3, -300))
+    let body = di.Character!
+    let log = a_log(Vector3(2, 1, -300), 2)
+    let tree = plant(Vector3(-4, 0, -300), 1, workspace)
+    press(di, .E)
+    expect(Heavy.animates(body))
+    body.Humanoid.Health = 0
+    await task.wait(0.1)
+    expect(log.Anchored)
+    expect(not Heavy.animates(body))
+    expect(Cutter.of(di)!.log == nil)
+    press(di, .E)
+    press(di, .MouseLeftButton)
+    await task.wait(BITE + 0.05)
+    expect(log.Anchored)
+    expect(tree.hits == 0)
+    await di.LoadCharacterAsync()
+    press(di, .MouseLeftButton)
+    await task.wait(BITE + 0.05)
+    expect(tree.hits == 1)
 }
 
 test("the round ends with the best sawyer, and puts down every log") {

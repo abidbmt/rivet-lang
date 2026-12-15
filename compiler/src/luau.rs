@@ -674,6 +674,7 @@ fn write_with(
         "rivet_in_join",
         "rivet_playing",
         "rivet_game_entered",
+        "rivet_live",
         "rivet_zones",
         "rivet_zone_players",
         "rivet_zone_beat",
@@ -1307,7 +1308,18 @@ fn write_with(
         matches!(&program.expr(e).kind,
             TExprKind::Static(path, _) if path == "rivet_game_entered")
     });
+    // `Players.spawned` and `player.life`: each life of a character.
+    let spawned = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_live.spawned")
+    });
+    let lives = spawned
+        || used.iter().any(|&e| {
+            matches!(&program.expr(e).kind,
+                TExprKind::Static(path, _) if path == "rivet_live.of")
+        });
     let playing = game_entered
+        || lives
         || used.iter().any(|&e| {
             matches!(&program.expr(e).kind,
                 TExprKind::Static(path, _) if path == "rivet_playing")
@@ -1341,6 +1353,7 @@ fn write_with(
     }
     if zones
         || game_entered
+        || lives
         || states
         || used
             .iter()
@@ -1355,7 +1368,15 @@ fn write_with(
         w.lines(crate::runtime::ZONES);
     }
     if playing {
-        w.lines(&crate::runtime::playing(game_entered));
+        // A test runs where there is no physics, on the stand-in server or
+        // in a Luau execution task, so no Humanoid dies but by its health,
+        // and hearing `Died` would set the test aside.
+        let died = tests.is_none();
+        w.lines(&crate::runtime::playing(
+            game_entered,
+            lives.then_some(died),
+            spawned,
+        ));
     }
     let mine_sent = side == Side::Server
         && !testing

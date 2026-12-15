@@ -141,6 +141,10 @@ pub enum Lint {
     /// A list of every case of an enum, written out in order, which
     /// `Ore.cases` says, with a case added later.
     EveryCase,
+    /// `until body` inside `on player.CharacterAdded |body|`: work that ends
+    /// when the body is destroyed, seconds after it dies, which a life from
+    /// `on Players.spawned` ends at the death.
+    UntilBody,
 }
 
 impl Lint {
@@ -190,6 +194,7 @@ impl Lint {
             Lint::IndexLoop => "index_loop",
             Lint::EveryCase => "every_case",
             Lint::TagsInString => "tags_in_string",
+            Lint::UntilBody => "until_body",
         }
     }
 

@@ -706,7 +706,15 @@ impl<'a> Linter<'a> {
     /// expression in it.
     pub(super) fn older_in_stmt(&mut self, s: &TStmt) {
         match s {
-            TStmt::On { signal, .. } => self.input_by_hand(*signal),
+            TStmt::On {
+                signal,
+                params,
+                body,
+                ..
+            } => {
+                self.input_by_hand(*signal);
+                self.until_body(*signal, params, body);
+            }
             TStmt::Spawn { until, body, span } => self.repeat_by_hand(*span, *until, body),
             TStmt::Range {
                 var: Some(i),
@@ -1338,6 +1346,43 @@ impl<'a> Linter<'a> {
         }
     }
 
+    /// `until body` inside `on player.CharacterAdded |body|`, or a
+    /// `Lifetime(within: body)`, where `body` is the character or a part of
+    /// it named from it: what it ends runs on in a dead character, until the
+    /// body is destroyed at the next spawn. A life from `on Players.spawned`
+    /// ends at the death.
+    fn until_body(&mut self, signal: TExprId, params: &[LocalId], body: &Block) {
+        let p = self.p;
+        let TExprKind::Field(o, name) = &p.expr(signal).kind else {
+            return;
+        };
+        let player = crate::roblox::api().class("Player").unwrap() as u32;
+        if name != "CharacterAdded" || p.types.class_of(p.expr(*o).ty) != Some(player) {
+            return;
+        }
+        let Some(&first) = params.first() else {
+            return;
+        };
+        let mut bodies = vec![first];
+        let mut found = Vec::new();
+        ends_with_body(p, body, &mut bodies, &mut found);
+        for e in found {
+            let x = p.expr(e);
+            let named = match &x.kind {
+                TExprKind::Local(l) => p.locals[*l as usize].name.clone(),
+                _ => "body".to_string(),
+            };
+            self.warn(
+                Lint::UntilBody,
+                x.span,
+                format!(
+                    "`{named}` is destroyed seconds after the character dies, at its next spawn, so what ends with it runs on in a dead body"
+                ),
+                "end it with the character's life: `on Players.spawned |player, character, life|`, then `until life`; a life ends at death, a respawn or leaving",
+            );
+        }
+    }
+
     /// `on UserInputService.InputBegan` and a Mouse's buttons: controls read
     /// by hand, for a keyboard and mouse only.
     fn input_by_hand(&mut self, signal: TExprId) {
@@ -1364,6 +1409,56 @@ impl<'a> Linter<'a> {
             format!("controls read from `{name}` by hand, for a keyboard and mouse alone"),
             "name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button",
         );
+    }
+}
+
+/// The `until`s of a block, and its `Lifetime(within: x)`s, whose `x` is one
+/// of `bodies`, into `found`; a `let` of a value read from one of them that
+/// is an Instance joins `bodies`. A function declared inside is its own.
+fn ends_with_body(p: &Program, b: &Block, bodies: &mut Vec<LocalId>, found: &mut Vec<TExprId>) {
+    let is_body = |bodies: &[LocalId], e: TExprId| matches!(p.expr(e).kind, TExprKind::Local(l) if bodies.contains(&l));
+    for s in &b.stmts {
+        match s {
+            TStmt::Let { local, value, .. } => {
+                let ty = p.types.strip_optional(p.locals[*local as usize].ty);
+                let instance = matches!(p.types.get(ty), Ty::Class(_) | Ty::Kids(_));
+                let mut reads = false;
+                p.each_expr(*value, &mut |e| reads |= is_body(bodies, e));
+                if instance && reads {
+                    bodies.push(*local);
+                }
+            }
+            TStmt::On { until, .. } | TStmt::After { until, .. } | TStmt::Spawn { until, .. } => {
+                if let Some(u) = until
+                    && is_body(bodies, *u)
+                {
+                    found.push(*u);
+                }
+            }
+            _ => {}
+        }
+        if matches!(s, TStmt::Fn { .. }) {
+            continue;
+        }
+        match s {
+            TStmt::While { body, .. }
+            | TStmt::Range { body, .. }
+            | TStmt::Each { body, .. }
+            | TStmt::On { body, .. }
+            | TStmt::After { body, .. }
+            | TStmt::Spawn { body, .. } => ends_with_body(p, body, bodies, found),
+            _ => {}
+        }
+        p.each_expr_in_stmt(s, &mut |e| {
+            if let TExprKind::Static(path, args) = &p.expr(e).kind
+                && path == "rivet_life"
+                && let [w] = args.as_slice()
+                && is_body(bodies, *w)
+                && !found.contains(w)
+            {
+                found.push(*w);
+            }
+        });
     }
 }
 

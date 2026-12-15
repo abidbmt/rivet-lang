@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 423 12 425 14 426 15 427 16 430 19 435 21 436 22 439 25 440 22 442 28 443 29 444 28 446 32 447 33 459 34 464 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 427 12 429 14 430 15 431 16 434 19 439 21 440 22 443 25 444 22 446 28 447 29 448 28 450 32 451 33 463 34 468 0", {"made-until.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -158,15 +158,19 @@ do
 	end
 end
 
-local rivet_made_meta = {}
-rivet_made_meta.__index = rivet_made_meta
+local rivet_made
 
-function rivet_made_meta.Disconnect(made: any)
-	made[1]:Destroy()
-end
+do
+	local meta = {}
+	meta.__index = meta
 
-local function rivet_made(item: any): any
-	return setmetatable({ item }, rivet_made_meta)
+	function meta.Disconnect(made: any)
+		made[1]:Destroy()
+	end
+
+	function rivet_made(item: any): any
+		return setmetatable({ item }, meta)
+	end
 end
 
 local function rivet_go(m: any, from: number, to: number, place: string, ...)

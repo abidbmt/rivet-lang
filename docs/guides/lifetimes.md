@@ -125,6 +125,34 @@ fn drop(gem: Gem) {
 
 A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Rivet knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
 
+## A character's life
+
+A character lives from its spawn until it dies, it is taken away for a new one, or its player leaves. `on Players.spawned` runs once for each life, and its `life` ends at whichever comes first, so a regen or a carried load stops at the death:
+
+```rivet
+on Players.spawned |player, character, life| {
+    on RunService.Heartbeat until life |dt| {
+        character.Humanoid.Health += dt
+    }
+
+    on life.ended {
+        print("{player.Name} is down")
+    }
+}
+
+fn sprint(player: Player) {
+    let life = player.life ?? return
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.WalkSpeed = 24
+
+    after(3) until life {
+        humanoid.WalkSpeed = 16
+    }
+}
+```
+
+`player.life` is the life now, or `nil` while their character is dead or not there, so a press or a remote ties its timer to it, and does nothing for a dead player. In Luau that is `CharacterAdded`, then `Died` and `CharacterRemoving` heard each time, and a Maid cleaned in both; most libraries clean only when the body is destroyed, seconds after the death, at the next spawn. So `until body` under `CharacterAdded` warns, naming `life`. A dead body's own things, a corpse's glow, still go `until` the body.
+
 ## defer
 
 `defer` runs its block when the block it is in ends: at its last line, at a `return`, `break` or `continue`, at a `?? return` or `try` that leaves, at a stop, or when `until` ends its thread.
@@ -150,6 +178,7 @@ The bubble goes after 10 seconds, or as soon as the arena does, whichever is fir
 - Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
 - Something made for a stretch of time that code decides, such as a round or a power-up: a `Lifetime`, ended by `life.end()`.
 - Something that belongs to one state of a thing, such as a dropped gem's way home: `until` the state's place.
+- Something for one life of a character, such as a regen or a carried log: `until life`, from `on Players.spawned` or `player.life`.
 - Something one thread holds while it runs: `defer`.
 
 ## Where it is in the reference
