@@ -60,6 +60,9 @@ pub enum Lint {
     Dropped,
     /// `Color3.new(255, 0, 0)`: a part past 1.
     ColorRange,
+    /// `Moment.now()` read on both sides of a comparison or a `-`, where
+    /// Roblox's two reads may differ or not.
+    TwoNows,
     // Code a form of Rivet says better: each names the form, as
     // docs/style.md does.
     /// `x = x + v`, which `x += v` says.
@@ -117,6 +120,7 @@ impl Lint {
             Lint::Backward => "backward",
             Lint::Dropped => "dropped",
             Lint::ColorRange => "color_range",
+            Lint::TwoNows => "two_nows",
             Lint::Compound => "compound",
             Lint::Joined => "joined_string",
             Lint::BoolCompare => "bool_compare",
@@ -638,7 +642,8 @@ impl<'a> Linter<'a> {
                     self.expr(*v);
                 }
             }
-            ExprKind::Binary(_, a, b) => {
+            ExprKind::Binary(op, a, b) => {
+                self.two_nows(*op, *a, *b, span);
                 let mut said = std::mem::take(&mut self.joined);
                 self.joined(e, &mut said);
                 self.joined = said;
@@ -892,6 +897,58 @@ impl<'a> Linter<'a> {
                 ),
                 &format!("keep the old value first: `let old = {a}`, then `{a} = {b}` and `{b} = old`"),
             );
+        }
+    }
+
+    /// `Moment.now() < (gift ?? Moment.now())`: on Roblox the server time
+    /// moves within a frame, so two reads differ about one time in five when
+    /// nothing runs between them (tests/standin/probe.luau), and the answer
+    /// is a coin toss.
+    fn two_nows(&mut self, op: TBinOp, a: ExprId, b: ExprId, span: Span) {
+        let compares = matches!(
+            op,
+            TBinOp::Eq
+                | TBinOp::Ne
+                | TBinOp::Lt
+                | TBinOp::Le
+                | TBinOp::Gt
+                | TBinOp::Ge
+                | TBinOp::Sub
+        );
+        if compares && self.reads_now(a) && self.reads_now(b) {
+            self.warn(
+                Lint::TwoNows,
+                span,
+                "this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not"
+                    .into(),
+                "read it once, into a `let`, and use that on both sides",
+            );
+        }
+    }
+
+    /// Whether an expression reads `Moment.now()`, outside any block or
+    /// function in it.
+    fn reads_now(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Call(callee, args) => {
+                let now = matches!(&self.tree.expr(*callee).kind,
+                    ExprKind::Field(o, f) if f.text == "now"
+                        && matches!(&self.tree.expr(*o).kind, ExprKind::Name(n) if n == "Moment"));
+                now || self.reads_now(*callee) || args.iter().any(|a| self.reads_now(a.value))
+            }
+            ExprKind::Binary(_, a, b) => self.reads_now(*a) || self.reads_now(*b),
+            ExprKind::Prefix(_, a)
+            | ExprKind::Is(a, _)
+            | ExprKind::As(a, _)
+            | ExprKind::AsOpt(a, _)
+            | ExprKind::Field(a, _)
+            | ExprKind::OptField(a, _)
+            | ExprKind::Unwrap(a) => self.reads_now(*a),
+            ExprKind::Index(o, keys) => {
+                self.reads_now(*o) || keys.iter().any(|&k| self.reads_now(k))
+            }
+            ExprKind::Tuple(xs) | ExprKind::List(xs) => xs.iter().any(|&x| self.reads_now(x)),
+            _ => false,
         }
     }
 
