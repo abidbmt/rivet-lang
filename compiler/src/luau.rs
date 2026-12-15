@@ -47,6 +47,9 @@ pub struct Luau {
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
+    /// In the tests' module `rivet debug` runs, each place it can stop, in
+    /// the order of their ids (`crate::debug`).
+    pub stops: Vec<crate::debug::Stop>,
     /// For writing around Luau's limits: the lines of each block written as
     /// a function's or a scope's, in the order reached, and each `let`
     /// declared as a Luau local, with the lines its statement took and its
@@ -841,6 +844,10 @@ fn write_with(
         testing,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
+        debug: tests
+            .filter(|r| r.debug)
+            .map(|_| crate::debug::scopes(program)),
+        stops: Vec::new(),
         covered: HashSet::new(),
         many_ret: false,
         analysis: None,
@@ -876,7 +883,12 @@ fn write_with(
     // (decisions.md).
     w.line("--!nocheck");
     w.line("--!nolint");
-    w.line("--!optimize 2");
+    // `rivet debug` shows every function's frame: Luau inlines none at 1.
+    w.line(if w.debug.is_some() {
+        "--!optimize 1"
+    } else {
+        "--!optimize 2"
+    });
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
         // Luau keeps 200 locals at most: the names used least live here.
@@ -887,6 +899,9 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        if w.debug.is_some() {
+            w.lines(crate::debug::HOOK);
+        }
         w.lines(crate::runtime::EXPECT);
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH);
@@ -1543,6 +1558,7 @@ fn write_with(
             beside: Vec::new(),
             packages: None,
             past: Vec::new(),
+            stops: Vec::new(),
             regions: w.regions,
             lets: w.lets,
         };
@@ -1594,6 +1610,7 @@ fn write_with(
             beside: Vec::new(),
             packages: None,
             past: Vec::new(),
+            stops: w.stops,
             regions: w.regions,
             lets: w.lets,
         };
@@ -1688,6 +1705,7 @@ fn write_with(
         beside: Vec::new(),
         packages: None,
         past: Vec::new(),
+        stops: Vec::new(),
         regions: w.regions,
         lets: w.lets,
     }
@@ -3032,6 +3050,10 @@ struct Writer<'a> {
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
     /// player is a table, so one given to Roblox is its stand-in Instance.
     play: bool,
+    /// For `rivet debug`: the names each statement sees, by where it
+    /// starts, and each place written so far that can stop.
+    debug: Option<HashMap<u32, Vec<LocalId>>>,
+    stops: Vec<crate::debug::Stop>,
     /// What `Luau::functions` holds, as it is written.
     functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
@@ -5187,6 +5209,7 @@ impl Writer<'_> {
                 continue;
             }
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
+            self.stop_here(s.span().start);
             self.stmt(s, last);
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
@@ -5196,6 +5219,9 @@ impl Writer<'_> {
             Some(Frame::Block(ds)) => ds.first().cloned(),
             _ => None,
         };
+        if let Some(t) = b.tail {
+            self.stop_here(self.p.expr(t).span.start);
+        }
         match (first, b.tail) {
             (None, Some(t)) => self.tail(t, tail),
             (None, None) => {}
@@ -5329,6 +5355,33 @@ impl Writer<'_> {
             }
         }
         self.at = saved;
+    }
+
+    /// For `rivet debug`: a line that can stop before the statement or last
+    /// value at `at`, given what its names hold.
+    fn stop_here(&mut self, at: u32) {
+        let Some(scopes) = &self.debug else {
+            return;
+        };
+        let Some(seen) = scopes.get(&at) else {
+            return;
+        };
+        let locals: Vec<LocalId> = seen
+            .iter()
+            .copied()
+            .filter(|&l| self.names[l as usize] != "_")
+            .collect();
+        let locals = locals[locals.len().saturating_sub(crate::debug::MOST)..].to_vec();
+        let line = self.file.text_line(at);
+        let mut call = format!("rivet_at({}", self.stops.len());
+        for &l in &locals {
+            call.push_str(", ");
+            call.push_str(&self.names[l as usize]);
+        }
+        call.push(')');
+        self.at = line;
+        self.line(&call);
+        self.stops.push(crate::debug::Stop { line, locals });
     }
 
     fn stmt(&mut self, s: &TStmt, last: bool) {

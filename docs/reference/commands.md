@@ -45,6 +45,10 @@ Beside the game it writes `rivet.toml`, naming the Rivet that made it, `.gitigno
 
 Builds the game and runs its tests, then again each time a `.rivet` file in it is saved. Leave it running while you work. Rivet's Studio plugin finds it on `127.0.0.1`, ports 34890 to 34894, and puts each build into the open place by itself, when that place is this game's (`rivet place` and `rivet dev` mark it); another place gets a Sync button. It puts the plugin in Studio's plugins folder if it isn't there, and makes `build/place.rbxl` if there is none. In a playtest, each build restarts the game where it runs, players kept: the parts, remotes and screens the last run made are taken out first. A build with a mistake writes nothing, so Studio keeps the last one that compiled. What the game keeps in `place/` comes back: a change made to it in Studio is written to its file ([a game's files](project.md#place)). For a Studio plugin, it puts each good build in Studio's plugins folder instead, named for the folder. The project is the current folder when none is given.
 
+### `rivet play [<project>] [-O0|-O1]`
+
+`rivet dev`, and Studio opened on the game's place with a playtest started once it has the build. A Studio already open on the place plays without a second one opening; with a `rivet dev` of the game already running, `rivet play` asks it to play. Studio's output follows in the terminal, `[server]` or `[client]` before each line, with each line of the game's Luau named by its Rivet line, `round.rivet:31`. VS Code's ▶ on a `.rivet` file and Neovim's `:RivetPlay` run it.
+
 ### `rivet build <project> [-O0|-O1]`
 
 Writes the project's `build/` folder: the Luau of each side and its line maps ([a game's files](project.md#build)). It rewrites only the files whose text changed.
@@ -93,6 +97,10 @@ Prints the Luau Rivet writes for a file: the server's, then each player's client
 ### `rivet lsp`
 
 Rivet's language server, on stdin and stdout, for an editor to start: errors as you type, colours, completion, go to definition, find every use, rename, hover and format. The VS Code extension starts it.
+
+### `rivet debug`
+
+Rivet's debugger, on stdin and stdout, for an editor to start (the Debug Adapter Protocol): a game's tests, off Roblox as `rivet test` runs them, stopped at breakpoints on Rivet lines, with the call stack in Rivet's functions and each name's value as Rivet writes it. Step Over, Into and Out go by Rivet lines. VS Code's F5 on a `.rivet` file starts it, and Neovim's nvim-dap.
 
 ## Packages
 

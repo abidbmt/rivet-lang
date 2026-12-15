@@ -1,7 +1,7 @@
 {
   "name": "rivet",
   "displayName": "Rivet",
-  "description": "Rivet, the language for Roblox games: colours, errors as you type, completion, go to definition and rename, from Rivet's own compiler.",
+  "description": "Rivet, the language for Roblox games: colours, errors as you type, completion, go to definition and rename, breakpoints on Rivet lines, from Rivet's own compiler.",
   "version": "0.1.0",
   "publisher": "rivet-lang",
   "private": true,
@@ -15,6 +15,10 @@
   },
   "categories": [
     "Programming Languages"
+  ],
+  "activationEvents": [
+    "onDebugResolve:rivet",
+    "onDebugDynamicConfigurations:rivet"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -69,6 +73,69 @@
       {
         "command": "rivet.restart",
         "title": "Rivet: Restart the language server"
+      },
+      {
+        "command": "rivet.play",
+        "title": "Rivet: Play in Studio",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "rivet.play",
+          "when": "resourceLangId == rivet",
+          "group": "navigation"
+        }
+      ]
+    },
+    "breakpoints": [
+      {
+        "language": "rivet"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "rivet",
+        "label": "Rivet tests",
+        "languages": [
+          "rivet"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "A .rivet file or the game's folder: the game whose tests run.",
+                "default": "${file}"
+              },
+              "test": {
+                "type": "string",
+                "description": "Only the test of this name."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "rivet",
+            "request": "launch",
+            "name": "Rivet: debug the tests",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Rivet: debug the tests",
+            "description": "Run the game's tests, stopping at breakpoints on Rivet lines.",
+            "body": {
+              "type": "rivet",
+              "request": "launch",
+              "name": "Rivet: debug the tests",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
       }
     ]
   },

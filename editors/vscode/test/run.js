@@ -20,6 +20,10 @@ async function main() {
   for (const f of fs.readdirSync(from)) {
     if (f.endsWith(".rivet")) fs.copyFileSync(path.join(from, f), path.join(game, f));
   }
+  // Studio, for "Rivet: Play in Studio": a program that writes down how it
+  // was started.
+  const studio = path.join(game, ".studio.sh");
+  fs.writeFileSync(studio, `#!/bin/sh\necho "$@" > "${path.join(game, ".studio-opened")}"\n`, { mode: 0o755 });
   fs.mkdirSync(path.join(game, ".vscode"));
   fs.writeFileSync(
     path.join(game, ".vscode/settings.json"),
@@ -30,6 +34,7 @@ async function main() {
       version: process.env.VSCODE_VERSION || "stable",
       extensionDevelopmentPath: path.resolve(__dirname, ".."),
       extensionTestsPath: path.resolve(__dirname, "suite.js"),
+      extensionTestsEnv: { RIVET_STUDIO: studio, RIVET_PLUGINS_DIR: path.join(game, ".plugins") },
       launchArgs: [game, "--disable-extensions", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes"],
     });
   } finally {
