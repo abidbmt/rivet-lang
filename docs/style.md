@@ -359,7 +359,7 @@ fn tracer(shot: Shot) -> number {
 
 ## Lists, maps and sets
 
-A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
 
 ```rivet
 struct Score {
@@ -405,6 +405,28 @@ print(stones[Square(row: 3, column: 4)] ?? "empty")
 let stones: [string: string] = [:]
 stones["{3},{4}"] = "black"
 ```
+
+Count per key with `+=`: a missing entry starts at 0. A place of a list changes in place the same way, never read and set again by hand.
+
+```rivet
+enum Ore {
+    Iron
+    Gold
+}
+
+let bag: [Ore: int] = [:]
+bag[.Iron] += 1
+let laps_each = [0, 0, 0]
+laps_each[2] += 1
+print("{bag[.Iron] ?? 0} iron, {laps_each[2]} laps")
+```
+
+```rivet,avoid
+bag[.Iron] = (bag[.Iron] ?? 0) + 1
+laps_each[2] = laps_each[2] + 1
+```
+
+An entry that must be there, where a missing one is a mistake, says so with `!`: `in_degree[child] = in_degree[child]! + 1` stops, naming the line, where `+=` would start it at 0.
 
 Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
 
@@ -512,8 +534,6 @@ table.insert(in_line, "Cy")
 let served = table.remove(in_line) ?? "nobody"
 print(table.concat(in_line, ", "))
 ```
-
-A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
 Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
@@ -886,6 +906,7 @@ saved struct Racer {
     wins: int = 0
 
     coins: int = 0
+    tracks: Set[string] = Set(["harbor"])
 }
 
 fn finish(player: Player) {
@@ -897,6 +918,7 @@ fn finish(player: Player) {
 
 on Racer.added |player, racer| {
     racer.coins += 5
+    racer.tracks.add("summit")
 }
 
 @product("500 coins", robux: 40)
@@ -955,7 +977,7 @@ fn gift_by_hand(from: Player, to: Player, coins: int) {
 
 ## Server and client
 
-A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state.
+A client asks the server through a `server remote fn`, whose values the server checks before it runs; `@limit` caps how often. What every client shows of the server's state is a `synced var`: the server changes it, and the screens follow. A `client remote fn` is for something that happens to one player, or a moment everyone sees, never to copy state. A client that needs the server's answer waits on a server remote that gives it back, several values as a tuple, `-> (bool, string)`: not a RemoteFunction set up by hand with `OnServerInvoke`.
 
 ```rivet
 enum Stage {
@@ -1174,6 +1196,8 @@ fn chime(at: BasePart) {
 let ding = Sound(SoundId: "rbxassetid://9120972444", Volume: 0.4, Parent: part)
 ding.Play()
 ```
+
+A sound played again before it ends is heard twice, so a quick swing, step or shot is played as it is, not cloned by hand into a new `Sound` each time.
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 

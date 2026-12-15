@@ -1,0 +1,191 @@
+use shop_manager.{process_purchase}
+
+pub client fn client_shop_init() {
+    let local_player = Players.LocalPlayer ?? return
+
+    let player_gui = await local_player.WaitForChild("PlayerGui")
+
+    -- Wait for the purchase function to appear from the server
+
+    -- 1. Create the interface
+    let screen_gui = ScreenGui(
+        Name: "ShopGui",
+        ResetOnSpawn: false,
+        Parent: player_gui,
+    )
+
+    -- Shop open button (middle left)
+    let open_button = TextButton(
+        Size: UDim2(0, 120, 0, 50),
+        Position: UDim2(0, 20, 0.5, -25),
+        Text: "🛒 Shop",
+        Font: Enum.Font.FredokaOne,
+        TextScaled: true,
+        BackgroundColor3: Color3(0.2, 0.6, 1),
+        TextColor3: Color3(1, 1, 1),
+    )
+
+    UICorner(Parent: open_button).CornerRadius = UDim(0, 10)
+
+    -- ADDED: Padding for the Shop button (so icon and text don't stick to edges)
+    let open_padding = UIPadding(Parent: open_button)
+    open_padding.PaddingLeft = UDim(0, 12)
+    open_padding.PaddingRight = UDim(0, 12)
+    open_padding.PaddingTop = UDim(0, 8)
+    open_padding.PaddingBottom = UDim(0, 8)
+
+    open_button.Parent = screen_gui
+
+    -- Background button to close shop when clicking outside
+    let close_background = TextButton(
+        Name: "CloseBackground",
+        Size: UDim2(1, 0, 1, 0),
+        BackgroundTransparency: 1,
+        Text: "",
+        Visible: false,
+        Parent: screen_gui,
+    )
+
+    -- Main shop panel (center screen, hidden by default)
+
+    -- Increased panel height for coin balance
+    let shop_frame = Frame(
+        Size: UDim2(0, 300, 0, 260),
+        Position: UDim2(0.5, -150, 0.5, -130),
+        BackgroundColor3: Color3(0.1, 0.1, 0.15),
+        BackgroundTransparency: 0.1,
+        Visible: false,
+        Active: true,
+    )
+
+    -- Prevent clicks passing through to the background
+    UICorner(Parent: shop_frame).CornerRadius = UDim(0, 15)
+    shop_frame.Parent = screen_gui
+
+    -- Panel title
+    let title = TextLabel(
+        Size: UDim2(1, 0, 0, 50),
+        Text: "UPGRADE SHOP",
+        Font: Enum.Font.FredokaOne,
+        TextScaled: true,
+        TextColor3: Color3(1, 0.8, 0),
+        BackgroundTransparency: 1,
+    )
+
+    -- ADDED: Padding for the title
+    let title_padding = UIPadding(Parent: title)
+    title_padding.PaddingTop = UDim(0, 20)
+    title_padding.PaddingBottom = UDim(0, 4)
+
+    title.Parent = shop_frame
+
+    -- ADDED: Display current coin balance
+
+    -- Position right below the title
+    let coins_display = TextLabel(
+        Size: UDim2(1, 0, 0, 25),
+        Position: UDim2(0, 0, 0, 50),
+        Font: Enum.Font.GothamMedium,
+        TextScaled: true,
+        TextColor3: Color3(1, 0.9, 0),
+        BackgroundTransparency: 1,
+        Text: "💰 Coins: 0",
+    )
+
+    let coins_display_padding = UIPadding(Parent: coins_display)
+    coins_display_padding.PaddingTop = UDim(0, 4)
+    coins_display_padding.PaddingBottom = UDim(0, 4)
+
+    coins_display.Parent = shop_frame
+
+    -- Logic for updating balance in the shop interface
+    spawn {
+        if let leaderstats = await local_player.WaitForChild("leaderstats", 10) {
+            if let coins = await leaderstats.WaitForChild("Coins", 10) as? IntValue {
+                -- Initial value
+                coins_display.Text = "💰 Coins: {coins.Value}"
+
+                -- Subscribe to changes
+                on coins.Changed |new_val| {
+                    coins_display.Text = "💰 Coins: {new_val}"
+                }
+            }
+        }
+    }
+
+    -- Updated function to generate purchase buttons
+    fn create_buy_button(id: string, text: string, base_cost: int, y_pos: int) {
+        -- Slightly increased button height
+        let btn = TextButton(
+            Size: UDim2(0.8, 0, 0, 55),
+            Position: UDim2(0.1, 0, 0, y_pos),
+            Font: Enum.Font.GothamBold,
+            TextScaled: true,
+            BackgroundColor3: Color3(0.2, 0.8, 0.2),
+            TextColor3: Color3(1, 1, 1),
+        )
+
+        UICorner(Parent: btn).CornerRadius = UDim(0, 8)
+
+        -- ADDED: Padding inside purchase buttons
+        let btn_padding = UIPadding(Parent: btn)
+        btn_padding.PaddingTop = UDim(0, 8)
+        btn_padding.PaddingBottom = UDim(0, 8)
+        btn_padding.PaddingLeft = UDim(0, 10)
+        btn_padding.PaddingRight = UDim(0, 10)
+
+        btn.Parent = shop_frame
+
+        -- Function that updates the text on the button
+        fn update_button_text() {
+            let purchases = local_player.GetAttribute("{id}Purchases") as? int ?? 0
+            let current_cost = base_cost * 2 ^ purchases
+            btn.Text = "{text}\n({current_cost} coins)"
+        }
+
+        -- Set the initial text
+        update_button_text()
+
+        -- Automatically update text whenever the purchase counter changes!
+        on local_player.GetAttributeChangedSignal("{id}Purchases") {
+            update_button_text()
+        }
+
+        on btn.MouseButton1Click {
+            -- Send request to server
+            let (success, message) = await process_purchase(id)
+
+            -- Show message from server
+            btn.Text = message
+
+            if success {
+                btn.BackgroundColor3 = Color3(1, 0.8, 0) -- Yellow (success)
+            } else {
+                btn.BackgroundColor3 = Color3(0.9, 0.2, 0.2) -- Red (error)
+            }
+
+            -- After 1.5 seconds, revert to normal color and new price
+            await task.wait(1.5)
+            update_button_text()
+            btn.BackgroundColor3 = Color3(0.2, 0.8, 0.2)
+        }
+    }
+
+    -- Add items to the storefront (passing the base price)
+    -- Shifted buttons slightly lower (from 60/130 to 75/145) to make room for coins
+    create_buy_button("Speed", "🏃 +Speed", 10, 75)
+    create_buy_button("Jump", "⬆️ +Jump", 15, 145)
+
+    -- "Open/Close" button logic
+    on open_button.MouseButton1Click {
+        let new_state = not shop_frame.Visible
+        shop_frame.Visible = new_state
+        close_background.Visible = new_state
+    }
+
+    -- Close shop when clicking outside it
+    on close_background.MouseButton1Click {
+        shop_frame.Visible = false
+        close_background.Visible = false
+    }
+}

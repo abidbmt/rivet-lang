@@ -1,2 +1,3 @@
 ports/simple-game
 keep ServerScriptService/Modules/EnvironmentManager
+keep ServerScriptService/Modules/ShopManager

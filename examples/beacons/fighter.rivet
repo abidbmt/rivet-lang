@@ -13,7 +13,7 @@ pub saved struct Fighter {
     losses: int = 0
     deaths: int = 0
     guns: [Weapon: int] = [.Blaster: 1]       -- the weapons owned, each at its level
-    powers: [Ability: bool] = [.Dash: true]   -- the abilities owned
+    powers: Set[Ability] = Set([.Dash])       -- the abilities owned
     weapon: Weapon = .Blaster
     ability: Ability = .Dash
     packs: int = 0                            -- coin packs bought with Robux
@@ -64,7 +64,7 @@ pub server remote fn buy_ability(player: Player, ability: Ability) {
     let fighter = Fighter.of(player) ?? return
     let name = "{ability}"
 
-    if fighter.powers[ability] == true {
+    if fighter.powers.has(ability) {
         fighter.ability = ability
         tell(player, "{name} is ready on Q")
         return
@@ -78,7 +78,7 @@ pub server remote fn buy_ability(player: Player, ability: Ability) {
     }
 
     fighter.coins -= cost
-    fighter.powers[ability] = true
+    fighter.powers.add(ability)
     fighter.ability = ability
     tell(player, "{name} is yours, ready on Q")
 }

@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use super::{Lint, Linter};
+use crate::diag::Fix;
 use crate::source::Span;
 use crate::syntax::tree::{
     self, AssignOp, BinOp as TBinOp, Block as TBlock, Cond, DeclKind, Else, ExprId, ExprKind,
@@ -21,12 +22,14 @@ const MOUSE_BUTTONS: [&str; 4] = ["Button1Down", "Button1Up", "Button2Down", "Bu
 impl<'a> Linter<'a> {
     // ---- On the syntax tree: how the code is written. ----
 
-    /// `x = x + v`, which `x += v` says.
+    /// `x = x + v`, which `x += v` says: of a name, a field or a list's
+    /// place; and `m[k] = (m[k] ?? 0) + v`, a count kept per key, which
+    /// `m[k] += v` says, since `+=` starts a missing entry at 0.
     pub(super) fn compound(&mut self, span: Span, op: AssignOp, target: ExprId, value: ExprId) {
         if op != AssignOp::Set {
             return;
         }
-        let ExprKind::Binary(bop, a, _) = &self.tree.expr(value).kind else {
+        let ExprKind::Binary(bop, a, b) = &self.tree.expr(value).kind else {
             return;
         };
         let with = match bop {
@@ -39,24 +42,72 @@ impl<'a> Linter<'a> {
             TBinOp::Pow => "^=",
             _ => return,
         };
-        // A list's place can't take `+=` yet, so only a name or a field.
-        if !self.name_or_field(target) || self.tree.sexp_expr(*a) != self.tree.sexp_expr(target) {
+        // A place read twice the same: names, fields and written values,
+        // so `+=` reading it once changes nothing.
+        if !self.same_place(target) {
+            return;
+        }
+        let place = self.tree.sexp_expr(target);
+        let from_zero = matches!(bop, TBinOp::Add | TBinOp::Sub)
+            && matches!(self.tree.expr(target).kind, ExprKind::Index(..))
+            && matches!(
+                &self.tree.expr(*a).kind,
+                ExprKind::Binary(TBinOp::Coalesce, read, zero)
+                    if self.tree.sexp_expr(*read) == place
+                        && matches!(self.tree.expr(*zero).kind, ExprKind::Number(n, _) if n == 0.0)
+            );
+        if !from_zero && self.tree.sexp_expr(*a) != place {
             return;
         }
         let what = self.text(self.tree.expr(target).span).to_string();
-        self.warn(
+        let by = self.text(self.tree.expr(*b).span).to_string();
+        let message = if from_zero {
+            format!(
+                "this counts `{what}` from 0 by hand: `{what} {with} ...` starts a missing entry at 0"
+            )
+        } else {
+            format!("this sets `{what}` from itself: `{what} {with} ...` says it")
+        };
+        let new = format!("{what} {with} {by}");
+        self.warn_fix(
             Lint::Compound,
             span,
-            format!("this sets `{what}` from itself: `{what} {with} ...` says it"),
-            &format!("write `{what} {with}` and the value after the operator"),
+            message,
+            &format!("write `{new}`"),
+            Fix::Replace {
+                title: format!("Write `{new}`"),
+                span,
+                text: new.clone(),
+            },
         );
     }
 
-    fn name_or_field(&self, e: ExprId) -> bool {
+    /// A name, a field of one, or a place of a list or map indexed by
+    /// such values and values written out: reading it twice reads the same.
+    fn same_place(&self, e: ExprId) -> bool {
         match &self.tree.expr(e).kind {
             ExprKind::Name(_) | ExprKind::SelfValue => true,
-            ExprKind::Field(o, _) => self.name_or_field(*o),
+            ExprKind::Field(o, _) => self.same_place(*o),
+            ExprKind::Index(o, keys) => {
+                keys.len() == 1 && self.same_place(*o) && self.plain_value(keys[0])
+            }
             _ => false,
+        }
+    }
+
+    fn plain_value(&self, e: ExprId) -> bool {
+        match &self.tree.expr(e).kind {
+            ExprKind::Number(..) | ExprKind::String(_) | ExprKind::Bool(_) | ExprKind::Case(_) => {
+                true
+            }
+            ExprKind::Binary(op, a, b) => {
+                matches!(
+                    op,
+                    TBinOp::Add | TBinOp::Sub | TBinOp::Mul | TBinOp::FloorDiv | TBinOp::Mod
+                ) && self.plain_value(*a)
+                    && self.plain_value(*b)
+            }
+            _ => self.same_place(e),
         }
     }
 

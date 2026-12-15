@@ -74,6 +74,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a Studio plugin has no *",
         ],
     ),
+    // Roblox's callbacks whose messages say "in Rivet", before the Luau
+    // globals that do too.
+    ("remote", &["Roblox's `OnClientInvoke`*"]),
+    ("files", &["Roblox's `OnInvoke`*"]),
     // A Luau global Rivet writes another way, before the words its message
     // shares with others.
     (
@@ -139,6 +143,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a list cannot hold nil*",
             "a set cannot hold nil*",
             "a map cannot hold nil*",
+            "a map's entry may be missing*",
             "a `nil` in a tuple needs its type*",
         ],
     ),
@@ -146,6 +151,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "await",
         &[
             "* can wait, and other code runs meanwhile*",
+            "* can wait, so it is only called*",
             "`await` goes before *",
             "* can't wait*",
             "an Instance's children are made all at once, so nothing among them can wait",
@@ -220,6 +226,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a test can't buy a developer product*",
             "* is a developer product*",
             "a developer product is bought*",
+            "Roblox's `ProcessReceipt`*",
         ],
     ),
     (
@@ -230,6 +237,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a client remote *",
             "a remote *",
             "a server remote's first value*",
+            "Roblox's `OnServerInvoke`*",
             "a client calls `*` without the player*",
             "* packs into at least *",
             "`@limit*",
@@ -645,6 +653,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "wrong-type",
         &[
             "a value struct holds *",
+            "`*` starts a missing entry at 0*",
             "* compares two moments, and these are *",
             "expected *, and this is *",
             "this is *, and the value is *",

@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1351 74 1352 75 1353 74 1355 107 1356 108 1357 109 1358 110 1359 317 1370 318 1381 320 1383 323 1384 324 1386 325 1388 327 1389 328 1390 329 1396 323 1398 601 1399 602 1400 603 1401 604 1404 605 1407 608 1410 610 1411 608 1413 619 1414 620 1415 621 1418 620 1420 635 1421 636 1422 637 1433 636 1435 640 1436 641 1440 642 1441 641 1443 643 1444 641 1445 640 1447 648 1448 649 1449 648 1451 653 1452 654 1457 655 1459 656 1460 657 1461 658 1462 655 1465 661 1467 662 1468 663 1469 664 1470 665 1471 666 1472 667 1473 668 1474 669 1475 661 1479 654 1480 661 1482 708 1496 674 1498 675 1499 676 1505 677 1507 679 1508 680 1509 681 1510 682 1512 683 1518 685 1519 686 1522 687 1527 688 1528 689 1529 690 1530 691 1531 692 1532 686 1536 680 1539 697 1544 698 1545 699 1546 700 1547 701 1548 702 1549 703 1551 704 1552 705 1558 707 1560 708 1574 709 1575 710 1576 711 1577 712 1578 713 1579 714 1580 707 1583 717 1586 718 1622 719 1623 720 1624 721 1625 722 1626 723 1627 717 1631 698 1632 727 1634 728 1639 729 1640 730 1641 731 1642 732 1644 733 1645 734 1651 735 1652 736 1655 727 1656 739 1657 740 1658 741 1659 742 1660 743 1661 744 1663 745 1664 746 1670 747 1678 748 1684 750 1686 751 1687 752 1688 753 1689 754 1690 755 1691 750 1694 758 1696 759 1699 760 1704 761 1705 762 1706 763 1707 764 1708 765 1709 759 1722 739 1723 770 1725 771 1731 772 1736 773 1737 774 1738 775 1739 776 1740 777 1741 778 1742 779 1744 780 1745 781 1752 770 1755 697 1761 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 100, "forest.rivet", 110, "round.rivet", 287, "rivet/time.rivet", 598, "screen.rivet", 627, "main.rivet", 784}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1387 74 1388 75 1389 74 1391 107 1392 108 1393 109 1394 110 1395 317 1406 318 1417 320 1419 323 1420 324 1422 325 1424 327 1425 328 1426 329 1432 323 1434 602 1435 603 1436 604 1437 605 1440 606 1443 609 1446 611 1447 609 1449 620 1450 621 1451 622 1454 621 1456 636 1457 637 1458 638 1469 637 1471 641 1472 642 1476 643 1477 642 1479 644 1480 642 1481 641 1483 649 1484 650 1485 649 1487 654 1488 655 1493 656 1495 657 1496 658 1497 659 1498 656 1501 662 1503 663 1504 664 1505 665 1506 666 1507 667 1508 668 1509 669 1510 670 1511 662 1515 655 1516 662 1518 709 1532 675 1534 676 1535 677 1541 678 1543 680 1544 681 1545 682 1546 683 1548 684 1554 686 1555 687 1558 688 1563 689 1564 690 1565 691 1566 692 1567 693 1568 687 1572 681 1575 698 1580 699 1581 700 1582 701 1583 702 1584 703 1585 704 1587 705 1588 706 1594 708 1596 709 1610 710 1611 711 1612 712 1613 713 1614 714 1615 715 1616 708 1619 718 1622 719 1658 720 1659 721 1660 722 1661 723 1662 724 1663 718 1667 699 1668 728 1670 729 1675 730 1676 731 1677 732 1678 733 1680 734 1681 735 1687 736 1688 737 1691 728 1692 740 1693 741 1694 742 1695 743 1696 744 1697 745 1699 746 1700 747 1706 748 1714 749 1720 751 1722 752 1723 753 1724 754 1725 755 1726 756 1727 751 1730 759 1732 760 1735 761 1740 762 1741 763 1742 764 1743 765 1744 766 1745 760 1758 740 1759 771 1761 772 1767 773 1772 774 1773 775 1774 776 1775 777 1776 778 1777 779 1778 780 1780 781 1781 782 1788 771 1791 698 1797 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 100, "forest.rivet", 110, "round.rivet", 287, "rivet/time.rivet", 599, "screen.rivet", 628, "main.rivet", 785}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1310,6 +1310,7 @@ local function rivet_animator(x: Instance, ...): Animator
 end
 
 local rivet_held = setmetatable({}, { __mode = "k" })
+local rivet_voices = setmetatable({}, { __mode = "k" })
 
 local function rivet_asset(item: any, x: Instance, ...): any
 	local held = rivet_held[x]
@@ -1335,12 +1336,47 @@ local function rivet_asset(item: any, x: Instance, ...): any
 		else
 			v = rivet_template(item):Clone()
 			v.Parent = x
+			rivet_voices[v] = {}
 		end
 
 		held[item] = v
 	end
 
 	return v
+end
+
+local function rivet_sound_play(s: Sound)
+	local copies = rivet_voices[s]
+
+	if copies == nil or not s.IsPlaying or s.Looped then
+		s:Play()
+		return
+	end
+
+	local copy = s:Clone()
+	copy.TimePosition = 0
+	copy.Parent = s.Parent
+	copies[copy] = true
+
+	copy.Ended:Once(function()
+		copies[copy] = nil
+		copy:Destroy()
+	end)
+
+	copy:Play()
+end
+
+local function rivet_sound_stop(s: Sound)
+	s:Stop()
+	local copies = rivet_voices[s]
+
+	if copies ~= nil then
+		for copy in copies do
+			copy:Destroy()
+		end
+
+		table.clear(copies)
+	end
 end
 
 local asset_Forest = {
@@ -1383,7 +1419,7 @@ local note: string = ""
 local function tell(text: string)
 	note = text
 	rivet_show(rivet_shows[3])
-	rivet_asset(asset_Forest.ding, SoundService):Play()
+	rivet_sound_play(rivet_asset(asset_Forest.ding, SoundService))
 
 	task.delay(3, rivet_thread("`after` at round.rivet:40", function()
 		if note == text then
@@ -1502,7 +1538,7 @@ do
 			return
 		end
 
-		rivet_asset(asset_Forest.birds, SoundService):Play()
+		rivet_sound_play(rivet_asset(asset_Forest.birds, SoundService))
 
 		rivet_tag_signal("Tree", "Part", true):Connect(rivet_thread("`on` at screen.rivet:52", function(tree)
 			local billboardgui = Instance.new("BillboardGui")

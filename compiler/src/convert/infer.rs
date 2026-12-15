@@ -292,6 +292,15 @@ pub struct Types {
     pub problems: Vec<(usize, u32, String)>,
     /// The tables Roblox's calls give, by the call and its value.
     api_tables: HashMap<(u32, usize), usize>,
+    /// RemoteFunctions the game answers by hand, Rivet's `server remote
+    /// fn`s (`remotes.rs`).
+    pub remotes: Vec<super::remotes::HandRemote>,
+    /// Each client's `InvokeServer` on one of them, by the call's id.
+    pub invokes: HashMap<u32, usize>,
+    /// The variables that hold one, which go.
+    pub remote_vars: HashMap<usize, usize>,
+    /// Each `OnServerInvoke` set, by its target's id, which goes.
+    pub remote_sets: HashMap<u32, usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -943,7 +952,10 @@ impl Types {
                         self.want(callee, Want::Member(m.to_string()));
                         return;
                     };
-                    if let Member::Method(sig) = member {
+                    if let Member::Method(_) = member {
+                        let forms: Vec<roblox::Sig> =
+                            api.method_forms(k, m).into_iter().cloned().collect();
+                        let sig = pick(&forms, args.len());
                         self.api_sig(sig, args, rets, expr, Some(k));
                     }
                 }
@@ -1258,6 +1270,8 @@ pub fn infer(units: &[Unit]) -> Types {
         w.stmts(&u.chunk.body.stmts);
         w.t.solve();
     }
+    t.solve();
+    super::remotes::link(&mut t, units);
     t.solve();
     t
 }

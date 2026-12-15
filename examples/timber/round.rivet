@@ -230,6 +230,7 @@ test("three swings fell a small tree, each a chop, a swish and a thunk") {
     expect(tree.hits == 1)
     await task.wait(SWING)
     press(ana, .ButtonR2)
+    expect(body.GetChildren().filter(|c| c.Name == "swish").len() == 2)
     await task.wait(SWING)
     press(ana, "Chop")
     await task.wait(BITE + 0.05)
