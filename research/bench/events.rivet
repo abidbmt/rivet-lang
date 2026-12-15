@@ -1,0 +1,230 @@
+-- Pain 59 in Rivet: game 21's event `gathered`, heard by three handlers, watched for one fire, and
+-- waited for; then the questions research/bench/events.luau asks of every library. The bench calls
+-- these functions; `_event` stands where a library's calls take the event.
+pub event fn gathered(bee: Model, flower: Part, nectar: int)
+
+pub event fn rang()
+
+pub event fn counted(bag: [int], gap: int?, nectar: int)
+
+var total = 0
+var quests = 0
+var last: Model? = nil
+var heard = 0
+var got = 0
+var seen: [string] = []
+
+pub fn reset() {
+    total = 0
+    quests = 0
+    last = nil
+    heard = 0
+    got = 0
+}
+
+pub fn fired() -> string {
+    let name = last?.Name ?? "nobody"
+    "total {total}, quests {quests}, last {name}"
+}
+
+pub fn watched() -> string {
+    "the watch {heard}"
+}
+
+pub fn waited() -> string {
+    "the waits {got}"
+}
+
+pub fn listen() -> Lifetime {
+    let life = Lifetime()
+
+    on gathered until life |_, _, nectar| {
+        total += nectar
+    }
+
+    on gathered until life |_, _, nectar| {
+        if nectar > 3 {
+            quests += 1
+        }
+    }
+
+    on gathered until life |bee| {
+        last = bee
+    }
+
+    life
+}
+
+pub fn fire(_event: int?, bee: Model, flower: Part, nectar: int) {
+    gathered(bee, flower, nectar)
+}
+
+pub fn watch(_event: int?, _handler: int?) -> Lifetime {
+    let life = Lifetime()
+
+    on gathered until life |_, _, nectar| {
+        heard += nectar
+    }
+
+    life
+}
+
+pub fn wait_one(_event: int?) {
+    let (_, _, nectar) = await gathered
+    got += nectar
+}
+
+-- The questions. Each sets its handlers up and gives the Lifetime that ends them; `ring` fires.
+pub fn ring() {
+    rang()
+}
+
+pub fn seen_now() -> string {
+    seen.join(" ")
+}
+
+pub fn order() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+
+    on rang until life {
+        seen.push("1")
+    }
+
+    on rang until life {
+        seen.push("2")
+    }
+
+    on rang until life {
+        seen.push("3")
+    }
+
+    life
+}
+
+pub fn stop() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+
+    on rang until life {
+        error("no nectar")
+    }
+
+    on rang until life {
+        seen.push("2")
+    }
+
+    on rang until life {
+        seen.push("3")
+    }
+
+    life
+}
+
+pub fn waits() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+
+    on rang until life {
+        await task.wait(0.05)
+        seen.push("1")
+    }
+
+    on rang until life {
+        seen.push("2")
+    }
+
+    life
+}
+
+pub fn joined() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+    var started = false
+
+    on rang until life {
+        if not started {
+            started = true
+
+            on rang until life {
+                seen.push("late")
+            }
+        }
+    }
+
+    life
+}
+
+pub fn left() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+    let third = Lifetime(within: life)
+
+    on rang until life {
+        third.end()
+    }
+
+    on rang until life {
+        seen.push("2")
+    }
+
+    on rang until third {
+        seen.push("3")
+    }
+
+    life
+}
+
+pub fn once() -> Lifetime {
+    seen = []
+    let life = Lifetime()
+
+    on rang until life {
+        seen.push("once")
+        life.end()
+    }
+
+    life
+}
+
+pub fn values() -> bool {
+    let bag: [int] = []
+    let life = Lifetime()
+
+    on counted until life |into, gap, nectar| {
+        if gap == nil and nectar == 3 {
+            into.push(nectar)
+        }
+    }
+
+    counted(bag, nil, 3)
+    life.end()
+    bag.len() == 1
+}
+
+pub fn wait_values() -> bool {
+    let bag: [int] = []
+    var same = false
+
+    spawn {
+        let (into, gap, nectar) = await counted
+        into.push(nectar)
+        same = gap == nil and bag.len() == 1
+    }
+
+    counted(bag, nil, 3)
+    same
+}
+
+pub fn before() -> bool {
+    var ran = false
+    let life = Lifetime()
+
+    on rang until life {
+        ran = true
+    }
+
+    rang()
+    life.end()
+    ran
+}

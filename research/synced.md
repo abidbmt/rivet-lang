@@ -67,8 +67,8 @@ pub fn bid(name: string, price: int) {
 
 - **Rivet sends the fewest bytes.** A lot of game 17 (opened, 30 seconds, 5 bids, sold) is 709 bytes to each player. Mirror sends 1,122, DataStream 1,165, Reflex 1,503, Replica 1,767, Replion 1,922 and charm-sync 2,334.
 - **A player who joins gets 77 bytes from Rivet,** in two sends, without asking. The others wait for the client to ask (14 to 26 bytes), then send 280 bytes (Mirror) to 607 (DataStream).
-- **Rivet's server time is second, after Replica's.** A tick costs 8.0 µs on Roblox. Replica costs 1.0 µs, because it hands Roblox tables to pack, in nine sends a tick. Reflex costs 9.0, Replion 9.3, Mirror 12.7, DataStream 28.6 and charm-sync 31.2. Rivet's hammer costs 22.0 µs: it compares, copies and packs the whole board.
-- **Nothing changes, and some still pay.** In a frame with no change, charm-sync costs 7.1 µs and Mirror 2.6, every frame. Reflex sends the whole state again to every player each minute: 519 bytes each. Rivet, Replica, Replion and DataStream do nothing.
+- **Rivet's server time is second, after Replica's.** A tick costs 4.0 µs on Roblox. Replica costs 1.5 µs, because it hands Roblox tables to pack, in nine sends a tick. Replion costs 5.0, Reflex 5.1, DataStream 15.8, Mirror 16.2 and charm-sync 16.8. Rivet's hammer costs 11.5 µs: it compares, copies and packs the whole board.
+- **Nothing changes, and some still pay.** In a frame with no change, charm-sync costs 3.7 µs and Mirror 3.0, every frame, where the bench alone costs 0.4. Reflex sends the whole state again to every player each minute: 519 bytes each. Rivet, Replica, Replion and DataStream do nothing.
 - **Replion loses a change to one row of a list.** Its update for row 4 is `{board = {[4] = row}}`. Roblox turns the key 4 into `"4"` (checked on Roblox, below), and Replion's client then writes `board["4"]`, so row 4 keeps its old worth.
 
 Bytes to each player, by the model of RemotePacketSizeCounter that [bench/wire](../bench/wire/README.md) uses (9 bytes a send, 14 from a client, each value by its kind; a buffer of 100 bytes or more as zstd packs it on Roblox). Sends, then bytes:
@@ -97,20 +97,20 @@ charm-sync   SyncEvent({{data = {lot = {bid = 110, leader = "Cy"}}, type = "patc
 
 Rivet sends the whole lot each time, packed by its type: no names, enums as numbers. Mirror and DataStream pack too, and name each path once per player. The rest send Luau tables, field names and all. Reflex sends the action and its arguments, and each client runs the action again.
 
-Server time on Roblox, in µs, the middle of 300 rounds: from the change to the game's last remote call, for nine players. A Luau execution task has no players, so what Roblox does inside a remote call (packing a table, sending) is not in it. Rivet, Mirror and DataStream pack their own bytes, in their time. A task runs no native code ([limits-and-native.md](limits-and-native.md)), so Mirror's `--!native` and Rivet's `@native` packers run as bytecode here.
+Server time on Roblox, in µs: in each run the middle of 300 rounds, from the change to the game's last remote call, for nine players; then the median of 10 runs, each a Luau execution task of its own, taking only the runs on the server speed most runs had ([bench/README.md](bench/README.md), "Two server speeds"; every run is in [synced-runs.out](bench/synced-runs.out)). A Luau execution task has no players, so what Roblox does inside a remote call (packing a table, sending) is not in it. Rivet, Mirror and DataStream pack their own bytes, in their time. A task runs no native code ([limits-and-native.md](limits-and-native.md)), so Mirror's `--!native` and Rivet's `@native` packers run as bytecode here.
 
 | Library | Open | Tick | Bid | Hammer | A frame, no change | A lot's moments |
 |---|---|---|---|---|---|---|
-| Replica | 1.4 | 1.0 | 1.1 | 2.0 | 0.4 | 39 |
-| Rivet `synced var` | 9.7 | 8.0 | 8.7 | 22.0 | 0.7 | 314 |
-| Reflex (broadcaster) | 11.5 | 9.0 | 10.5 | 11.0 | 1.1 | 345 |
-| Replion | 8.5 | 9.3 | 10.2 | 15.9 | 0.7 | 355 |
-| Mirror | 17.5 | 12.7 | 17.3 | 22.9 | 2.6 | 508 |
-| DataStream | 33.4 | 28.6 | 36.3 | 58.7 | 0.7 | 1,130 |
-| charm-sync | 30.8 | 31.2 | 31.3 | 38.6 | 7.1 | 1,161 |
-| the bench alone | 0.5 | 0.3 | 0.2 | 0.2 | 0.3 | 10 |
+| Replica | 1.9 | 1.5 | 1.6 | 2.7 | 0.5 | 58 |
+| Rivet `synced var` | 4.9 | 4.0 | 4.5 | 11.5 | 0.4 | 160 |
+| Replion | 4.6 | 5.0 | 5.4 | 8.5 | 0.5 | 189 |
+| Reflex (broadcaster) | 6.2 | 5.1 | 5.7 | 5.8 | 0.7 | 193 |
+| charm-sync | 16.5 | 16.8 | 15.8 | 19.0 | 3.7 | 617 |
+| DataStream | 19.4 | 15.8 | 19.9 | 32.0 | 0.4 | 626 |
+| Mirror | 22.4 | 16.2 | 22.2 | 28.9 | 3.0 | 648 |
+| the bench alone | 0.6 | 0.4 | 0.3 | 0.3 | 0.4 | 15 |
 
-A lot's moments are its open, 30 ticks, 5 bids and hammer. Its 30 seconds also hold about 1,760 frames with no change. Beyond the bench's own 0.3 µs a frame, they cost charm-sync 11.9 ms more, which diffs every synced atom against what it last sent each frame ([server.luau#L192](https://github.com/littensy/charm/blob/af4eb5262d640cf89c56217ab7feb403e939cbd2/packages/charm-sync/src/server.luau#L192), [#L349-L355](https://github.com/littensy/charm/blob/af4eb5262d640cf89c56217ab7feb403e939cbd2/packages/charm-sync/src/server.luau#L349-L355)), and Mirror 3.9 ms, whose flush runs each frame while anyone is in the game ([Server.luau#L347-L348](https://github.com/Synvasive/Mirror/blob/b4b4ca0c95948af9e3384bcd90a2cdd9c7263dc6/src/Context/Server.luau#L347-L348), [#L650](https://github.com/Synvasive/Mirror/blob/b4b4ca0c95948af9e3384bcd90a2cdd9c7263dc6/src/Context/Server.luau#L650)). Off Roblox, Replica, Rivet, Reflex and Replion come first in the same order, and Mirror is last.
+A lot's moments are its open, 30 ticks, 5 bids and hammer. Its 30 seconds also hold about 1,760 frames with no change. Beyond the bench's own 0.4 µs a frame, they cost charm-sync 5.8 ms more, which diffs every synced atom against what it last sent each frame ([server.luau#L192](https://github.com/littensy/charm/blob/af4eb5262d640cf89c56217ab7feb403e939cbd2/packages/charm-sync/src/server.luau#L192), [#L349-L355](https://github.com/littensy/charm/blob/af4eb5262d640cf89c56217ab7feb403e939cbd2/packages/charm-sync/src/server.luau#L349-L355)), and Mirror 4.5 ms, whose flush runs each frame while anyone is in the game ([Server.luau#L347-L348](https://github.com/Synvasive/Mirror/blob/b4b4ca0c95948af9e3384bcd90a2cdd9c7263dc6/src/Context/Server.luau#L347-L348), [#L650](https://github.com/Synvasive/Mirror/blob/b4b4ca0c95948af9e3384bcd90a2cdd9c7263dc6/src/Context/Server.luau#L650)). Off Roblox, Replica and Rivet come first in the same order, Reflex before Replion, and Mirror is last.
 
 What a joiner gets:
 
@@ -151,5 +151,5 @@ Rivet's `synced var` is checked on real Roblox by `tests/roblox/run.py synced`.
 ### So
 
 1. **No change to `synced var`.** No library sends fewer bytes, or gives a joiner less to wait for. Replica's Luau is faster because Roblox packs its tables, in one send per player per change.
-2. **Lists stay whole.** Rivet's hammer sends the whole board, 45 bytes of its 77, and costs the most of its moments (22 µs). A row patch would cut both for a long list; it waits for a game with one, without a change to how Rivet looks.
+2. **Lists stay whole.** Rivet's hammer sends the whole board, 45 bytes of its 77, and costs the most of its moments (11.5 µs). A row patch would cut both for a long list; it waits for a game with one, without a change to how Rivet looks.
 3. **Nothing on quiet frames.** Rivet sends at the end of the moment that changed something. charm-sync and Mirror pay every frame, and Reflex every minute.

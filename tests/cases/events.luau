@@ -363,12 +363,12 @@ scored:Connect("`on` at events.rivet:7", function(name: string, points: number)
 end)
 
 scored:Connect("`on` at events.rivet:12", function(name: string)
-	print(`second: {name}`)
+	print("second: " .. name)
 end)
 
 local function listen_once(life)
 	rivet_tie(scored:Connect("`on` at events.rivet:17", function(name: string)
-		print(`once: {name}`)
+		print("once: " .. name)
 		rivet_life_end(life)
 	end), life)
 end

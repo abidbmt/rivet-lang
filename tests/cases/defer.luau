@@ -227,10 +227,10 @@ local function round(players: number)
 	end
 
 	local _14 = rivet_defer(function()
-		note(`{leader} steps down`)
+		note(leader .. " steps down")
 	end)
 
-	note(`{leader} leads`)
+	note(leader .. " leads")
 	rivet_done(_13)
 end
 

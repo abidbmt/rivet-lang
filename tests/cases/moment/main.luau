@@ -1336,7 +1336,7 @@ end, { "ready" })
 
 rivet_per_player_start()
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -1351,14 +1351,14 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _3 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
 	return clock(_3 / scale, places)
 end
 
-local function clock_since(start_: number, places: number)
+@native local function clock_since(start_: number, places: number)
 	return clock(workspace:GetServerTimeNow() - start_, places)
 end
 

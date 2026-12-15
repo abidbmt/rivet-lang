@@ -22,6 +22,7 @@ pub mod doc;
 pub mod editor;
 pub mod effects;
 pub mod entities;
+pub mod fix;
 pub mod follow;
 pub mod framework;
 pub mod json;

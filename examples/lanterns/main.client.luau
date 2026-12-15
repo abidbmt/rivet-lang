@@ -953,7 +953,7 @@ local function hue_text(hue: number)
 	local keeper: {any} = Keeper.record
 
 	if keeper.hue == hue then
-		return `{rivet_show_Hue(hue)} *`
+		return rivet_show_Hue(hue) .. " *"
 	else
 		local _1 = keeper.hues[hue]
 
@@ -962,7 +962,7 @@ local function hue_text(hue: number)
 		end
 
 		if _1 then
-			return `{rivet_show_Hue(hue)}`
+			return rivet_show_Hue(hue)
 		elseif keeper.released < Hue_needs(hue) then
 			return `{rivet_show_Hue(hue)}: {Hue_needs(hue)} lanterns`
 		else

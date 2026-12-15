@@ -550,10 +550,12 @@ impl Server {
         ])
     }
 
-    /// Each fix of each diagnostic in the range, as a quick fix.
+    /// Each fix of each diagnostic in the range, as a quick fix. A fix may
+    /// change another of the game's files: `: Moves` goes where the struct
+    /// is declared.
     fn code_action(&self, params: &Json) -> Result<Json, Failed> {
         let uri = params.at("textDocument.uri").str().unwrap_or("");
-        let Some((_, a, part)) = self.find(uri) else {
+        let Some((unit, a, part)) = self.find(uri) else {
             return Ok(Json::Arr(Vec::new()));
         };
         let text = a.part_text(part);
@@ -573,20 +575,30 @@ impl Server {
                 continue;
             }
             for (i, fix) in d.fixes().iter().enumerate() {
-                let shifted = shift(fix, base);
-                let Some(edits) = fixes::edits(text, local, &shifted) else {
+                let Some(edits) = fixes::in_parts(&a.file, d.span, fix) else {
                     continue;
                 };
-                let edits: Vec<Json> = edits
+                let mut by_part: Vec<(usize, Vec<Json>)> = Vec::new();
+                for (p, sp, new) in edits {
+                    let edit = obj![("range", span_range(a.part_text(p), sp)), ("newText", new)];
+                    match by_part.iter_mut().find(|(q, _)| *q == p) {
+                        Some((_, list)) => list.push(edit),
+                        None => by_part.push((p, vec![edit])),
+                    }
+                }
+                let Some(changes) = by_part
                     .into_iter()
-                    .map(|(sp, new)| obj![("range", span_range(text, sp)), ("newText", new)])
-                    .collect();
+                    .map(|(p, list)| unit.uris.get(p).map(|u| (u.clone(), Json::Arr(list))))
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    continue;
+                };
                 out.push(obj![
                     ("title", fix.title()),
                     ("kind", "quickfix"),
                     ("diagnostics", vec![diagnostic(text, local, d)]),
                     ("isPreferred", i == 0 && !d.is_warning()),
-                    ("edit", obj![("changes", obj![(uri, edits)])]),
+                    ("edit", obj![("changes", Json::Obj(changes))]),
                 ]);
             }
         }
@@ -1212,28 +1224,6 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         fields.push(("tags".to_string(), Json::Arr(vec![Json::from(1u32)])));
     }
     d
-}
-
-/// A fix with its spans moved from the joined text into its own file's.
-fn shift(fix: &crate::diag::Fix, base: u32) -> crate::diag::Fix {
-    use crate::diag::Fix;
-    let by = |s: Span| Span {
-        start: s.start.saturating_sub(base),
-        end: s.end.saturating_sub(base),
-    };
-    match fix.clone() {
-        Fix::Replace { title, span, text } => Fix::Replace {
-            title,
-            span: by(span),
-            text,
-        },
-        Fix::RemoveLine { title, span } => Fix::RemoveLine {
-            title,
-            span: by(span),
-        },
-        Fix::Unname(span) => Fix::Unname(by(span)),
-        other => other,
-    }
 }
 
 /// An outline item as the editor's `DocumentSymbol`.

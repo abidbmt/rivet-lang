@@ -173,7 +173,16 @@ downloaded the build of main at 7a935885bcd3
 
 It installs the newest build as `setup` did: `rivet`, `luau`, the extension and the Studio plugin, even while an old `rivet dev` is running. Reload VS Code after, and restart Studio. Rivet is private, so the first time it may ask you to sign in to GitHub. `rivet --version` says which build you have.
 
-Rivet is not stable yet, so a new version can change how a form is written. When one does, `rivet check my-game` lists each line to change, and [language.md](../language.md) and [decisions.md](../decisions.md) show the form before and after.
+Rivet is not stable yet, so a new version can change how a form is written. When one does, the old form is an error that names the new one, and `rivet fix` rewrites it in every file of the game:
+
+```text
+$ rivet fix my-game
+my-game/main.rivet:7:11: Write `on Garden.added`
+my-game/shop.rivet:30:22: Write `coin_pack.buy()`
+rewrote 2 old forms in 2 files
+```
+
+[language.md](../language.md) and [decisions](../decisions/README.md) show each form before and after.
 
 ## Next
 

@@ -137,7 +137,7 @@ local function goal_text(goal: {any})
 end
 
 for _, coins: number in {3, 4, 7, 10, 25} do
-	print(`{said(coins)}, {short(coins)}, {guarded(coins)}`)
+	print(said(coins) .. ", " .. short(coins) .. ", " .. guarded(coins))
 end
 
 for _, n: number in {0, 1, 2} do

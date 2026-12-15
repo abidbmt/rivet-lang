@@ -37,7 +37,7 @@ end
 		table.insert(parts, `{item}`)
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 @native local function rivet_show_list_string(value: {any})
@@ -47,7 +47,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local grid: {any} = {{1, 2, 3}, {4, 0, 6}, {7, 8, 9}}

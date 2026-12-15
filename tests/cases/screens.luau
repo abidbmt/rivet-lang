@@ -1780,7 +1780,7 @@ do
 					do
 						local _11 = Instance.new("StringValue")
 						_11.Name = name
-						_11.Value = `{name}!`
+						_11.Value = name .. "!"
 						_11.Parent = sign
 						rivet_made(_10, _11)
 					end
@@ -1835,7 +1835,7 @@ do
 						local _18 = Instance.new("BoolValue")
 
 						local function _19(ware: {any})
-							_18.Name = `{ware.name} sold out`
+							_18.Name = ware.name .. " sold out"
 						end
 
 						_19(ware)

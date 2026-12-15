@@ -19,7 +19,7 @@ end
 		table.insert(parts, rivet_quote(item))
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 @native local function rivet_show_list_int(value: {any})
@@ -29,7 +29,7 @@ end
 		table.insert(parts, `{item}`)
 	end
 
-	return `[{table.concat(parts, ", ")}]`
+	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local board: {any} = {{name = "Ana", caught = 3}, {name = "Bo", caught = 0}, {name = "Cy", caught = 7}}

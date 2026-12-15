@@ -280,11 +280,11 @@ local function guard(arena, name: string)
 
 	local _1 = rivet_defer(function()
 		bubble:Destroy()
-		print(`{name}'s bubble is gone`)
+		print(name .. "'s bubble is gone")
 	end)
 
 	task.wait(5)
-	print(`{name} kept the bubble the whole time`)
+	print(name .. " kept the bubble the whole time")
 	rivet_done(_1)
 end
 
