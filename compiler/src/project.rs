@@ -50,6 +50,9 @@ pub struct Layout {
     /// The game's Luau packages, in each Rivet folder as `Packages`.
     pub packages: Option<crate::packages::tree::Item>,
     pub client_packages: Option<crate::packages::tree::Item>,
+    /// The game's own Luau files, from its `place/` folder, each put in
+    /// the place where it sits there (`packages::tree::place`).
+    pub luau: Option<crate::packages::tree::Item>,
 }
 
 /// One script in a Rivet folder.
@@ -520,6 +523,7 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
         client_scripts,
         packages: layout.server,
         client_packages,
+        luau: crate::packages::tree::place(&dir)?,
     };
     Ok(Built {
         build,
@@ -812,6 +816,41 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
             layout.client_packages.as_ref(),
             Some(scripts),
         );
+    }
+    if let Some(luau) = &layout.luau {
+        for top in &luau.children {
+            let service = dom.service(&top.name);
+            place_item(dom, top, service);
+        }
+    }
+}
+
+/// Puts the children of one of the game's `place/` folders into the place's
+/// instance `at`: a folder into the one of its name there, made if missing;
+/// a script in place of any of its name.
+fn place_item(dom: &mut Dom, it: &crate::packages::tree::Item, at: usize) {
+    use crate::packages::tree::Kind;
+    for c in &it.children {
+        let there = dom.child(Some(at), &c.name);
+        if c.kind == Kind::Folder {
+            let inside = match there {
+                Some(x) => x,
+                None => {
+                    // `StarterPlayerScripts` and its like are of their own class.
+                    let class = match c.name.as_str() {
+                        "StarterPlayerScripts" | "StarterCharacterScripts" => c.name.as_str(),
+                        _ => "Folder",
+                    };
+                    dom.add(Instance::new(class, &c.name), Some(at))
+                }
+            };
+            place_item(dom, c, inside);
+        } else {
+            if let Some(old) = there {
+                dom.remove(old);
+            }
+            item(dom, c, at);
+        }
     }
 }
 

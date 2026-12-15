@@ -1448,6 +1448,24 @@ shop.init()
 print(shop.VERSION)
 ```
 
+A game's own Luau goes in its `place/` folder, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+
+```text
+my-game/
+    main.rivet
+    place/ServerScriptService/Modules/ShopManager.luau
+```
+
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks with no warning, and builds.
+
+```text
+$ rivet convert simple-game simple-game-rivet
+wrote coin_manager.rivet, 95 lines
+wrote game_logic.rivet, 81 lines
+kept place/ServerScriptService/Modules/ShopManager.luau as Luau: shop_manager.rivet:17: `OnServerInvoke` is not a property
+left ServerScriptService/Modules/CoinManager.spec: a test or story, left out
+```
+
 A Rivet package is a folder with `lib.rivet`, used as files of the game are: `use shapes.{area}` reads its `lib.rivet`, `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
 
 ```rivet

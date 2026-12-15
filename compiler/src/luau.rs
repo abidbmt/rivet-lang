@@ -6152,6 +6152,22 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether `b` reads a local made before `own` whose Luau name is
+    /// `name`. Locals are numbered as they are made, so one made inside `b`
+    /// comes after `own`.
+    fn block_mentions(&self, b: &Block, name: &str, own: LocalId) -> bool {
+        let mut found = false;
+        self.p.each_expr_in_block(b, &mut |x| {
+            if let TExprKind::Local(l) = self.p.expr(x).kind
+                && l < own
+                && self.names[l as usize] == name
+            {
+                found = true;
+            }
+        });
+        found
+    }
+
     /// Whether `e` reads a local other than `own` whose Luau name is `name`.
     fn mentions(&self, e: TExprId, name: &str, own: LocalId) -> bool {
         let mut found = false;
@@ -7221,6 +7237,26 @@ impl Writer<'_> {
                     let read = self.field_at(*o, &ov, f);
                     self.line(&format!("local {typed} = {read}"));
                     self.line(&format!("if {name} then"));
+                } else if let Some(b) = els
+                    && !name.contains('.')
+                    && !self.spilled.contains(&l)
+                    && !self.storage.columns.contains_key(&l)
+                    && self.block_mentions(b, &name, l)
+                {
+                    // The `else` reads an outer name the new one would hide
+                    // there: the value waits in a temporary, and the name
+                    // is made inside.
+                    let t = self.temp();
+                    let typed_t = match self.luau_type(self.p.expr(cond).ty) {
+                        Some(ty) => format!("{t}: {ty}"),
+                        None => t.clone(),
+                    };
+                    let v = self.value(cond);
+                    self.line(&format!("local {typed_t} = {}", v.text));
+                    self.line(&format!("if {t} ~= nil then"));
+                    self.indent += 1;
+                    self.line(&format!("local {typed} = {t}"));
+                    self.indent -= 1;
                 } else {
                     self.let_as(l, cond, typed);
                     self.line(&format!("if {name} ~= nil then"));
