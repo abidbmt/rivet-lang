@@ -17,4 +17,4 @@ With [nvim-dap](https://github.com/mfussenegger/nvim-dap), breakpoints on Rivet 
 
 Quick fixes are Neovim's own code actions (`gra` in 0.11), hover is `K`, the outline `gO`, signature help `<C-s>` in insert mode.
 
-`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints, colours, `:RivetPlay` with a stand-in Studio and that nvim-dap gets `rivet debug`; CI runs it on the newest Neovim and on 0.11.
+`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints, colours, `:RivetPlay` with a stand-in Studio and that nvim-dap gets `rivet debug`; CI runs it on Neovim's newest release.

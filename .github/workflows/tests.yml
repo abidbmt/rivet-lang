@@ -104,9 +104,6 @@ jobs:
 
   neovim:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        nvim: [v0.13.0, v0.11.6]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       - name: Check out the branch
@@ -123,10 +120,11 @@ jobs:
         working-directory: compiler
         run: cargo build
 
-      - name: Neovim ${{ matrix.nvim }}
+      # Only the newest release, as the owner asked (decisions.md).
+      - name: Neovim, its newest release
         run: |
           mkdir -p "$RUNNER_TEMP/nvim"
-          curl -fsSL "https://github.com/neovim/neovim/releases/download/${{ matrix.nvim }}/nvim-linux-x86_64.tar.gz" | tar xz -C "$RUNNER_TEMP/nvim"
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$RUNNER_TEMP/nvim"
 
       - name: Neovim itself, with Rivet's plugin, on a copy of the editor game
         run: NVIM="$RUNNER_TEMP/nvim/nvim-linux-x86_64/bin/nvim" editors/nvim/test/run.sh
