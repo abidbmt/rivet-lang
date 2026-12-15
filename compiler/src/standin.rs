@@ -304,7 +304,13 @@ fn run_in(
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
     write("server.luau", SERVER)?;
-    write("data.luau", &data(&module.text))?;
+    if module.kept.is_empty() {
+        write("data.luau", &data(&module.text))?;
+    } else {
+        let kept = kept_luau(&module.kept);
+        write("data.luau", &data(&format!("{}\n{kept}", module.text)))?;
+        write("kept.luau", &kept)?;
+    }
     // The game's packages, as the tests off Roblox have them.
     for (rel, text) in &module.beside {
         let path = dir.join(rel);
@@ -525,5 +531,210 @@ pub fn stories_report(shown: &[Shown]) -> String {
             out.push('\n');
         }
     }
+    out
+}
+
+/// Names a saved property goes by that a script doesn't: `BasePart.Size` is
+/// saved as `size`. Any other saved name is the script's.
+const SAVED_AS: &[(&str, &str)] = &[
+    ("size", "Size"),
+    ("shape", "Shape"),
+    ("Color3uint8", "Color"),
+    ("formFactorRaw", "FormFactor"),
+    ("Health_XML", "Health"),
+    ("WorldPivotData", "WorldPivot"),
+];
+
+/// The Luau that makes, on the stand-in, what a game keeps of its place
+/// (`project::kept`): a function of the stand-in that gives a Folder holding,
+/// for each kept instance, a Folder named by its path with the instance in
+/// it. A test's task on Roblox gets the same Folder as its binary input
+/// (`project::input_model`), and `tests::PUT_KEPT` puts each in its place.
+/// A saved property no script can set, such as a part's `UniqueId`, is left
+/// out: the stand-in has no way to hold it.
+pub fn kept_luau(kept: &[crate::project::Kept]) -> String {
+    use crate::place::Value;
+    let api = api();
+    let mut classes: Vec<String> = Vec::new();
+    let mut enums: Vec<String> = Vec::new();
+    let index = |list: &mut Vec<String>, name: &str| match list.iter().position(|c| c == name) {
+        Some(i) => i + 1,
+        None => {
+            list.push(name.to_string());
+            list.len()
+        }
+    };
+    let num = |n: f64| {
+        if n.is_nan() {
+            "0/0".to_string()
+        } else if n.is_infinite() {
+            if n > 0.0 { "math.huge" } else { "-math.huge" }.to_string()
+        } else {
+            format!("{n}")
+        }
+    };
+    let f = |n: f32| num(n as f64);
+    let fs = |ns: &[f32]| ns.iter().map(|&n| f(n)).collect::<Vec<_>>().join(", ");
+    let mut body = String::new();
+    let mut n = 0usize;
+    for k in kept {
+        index(&mut classes, &k.path[0]);
+        let dom = &k.dom;
+        n += 1;
+        let holder = n;
+        body.push_str(&format!(
+            "n[{holder}] = make({}, 0, {})\nn[{holder}].Parent = kept\n",
+            index(&mut classes, "Folder"),
+            luau_string(k.key().as_bytes())
+        ));
+        // References name an instance of the file by its index there: each
+        // is set once every instance of the file is made.
+        let mut refs: Vec<(usize, &str, usize)> = Vec::new();
+        // Each instance of the file, parents first, by its number here.
+        let mut at: Vec<usize> = vec![0; dom.instances.len()];
+        let mut todo: Vec<(usize, usize)> = vec![(dom.roots[0], holder)];
+        while let Some((i, parent)) = todo.pop() {
+            let inst = &dom.instances[i];
+            n += 1;
+            at[i] = n;
+            let me = n;
+            body.push_str(&format!(
+                "n[{me}] = make({}, {parent}, {})\n",
+                index(&mut classes, &inst.class),
+                luau_string(inst.name().as_bytes())
+            ));
+            let class = api.class(&inst.class);
+            for (saved, value) in &inst.props {
+                if saved == "Name" {
+                    continue;
+                }
+                if saved == "Tags" {
+                    if let Value::String(bytes) = value {
+                        for tag in bytes.split(|&b| b == 0).filter(|t| !t.is_empty()) {
+                            body.push_str(&format!("n[{me}]:AddTag({})\n", luau_string(tag)));
+                        }
+                    }
+                    continue;
+                }
+                let name = SAVED_AS
+                    .iter()
+                    .find(|(s, _)| s == saved)
+                    .map_or(saved.as_str(), |(_, to)| to);
+                let Some((
+                    _,
+                    Member::Prop {
+                        ty,
+                        readonly: false,
+                    },
+                )) = class.and_then(|c| api.member(c, name))
+                else {
+                    continue;
+                };
+                let expr = match value {
+                    Value::String(s) => Some(luau_string(s)),
+                    Value::Bool(b) => Some(b.to_string()),
+                    Value::Int32(v) => Some(v.to_string()),
+                    Value::Int64(v) => Some(v.to_string()),
+                    Value::Float32(v) => Some(f(*v)),
+                    Value::Float64(v) => Some(num(*v)),
+                    Value::UDim(s, o) => Some(format!("UDim.new({}, {o})", f(*s))),
+                    Value::UDim2(s, o) => Some(format!(
+                        "UDim2.new({}, {}, {}, {})",
+                        f(s[0]),
+                        o[0],
+                        f(s[1]),
+                        o[1]
+                    )),
+                    Value::BrickColor(c) => Some(format!("BrickColor.new({c})")),
+                    Value::Color3(c) => Some(format!("Color3.new({})", fs(c))),
+                    Value::Color3uint8([r, g, b]) => Some(format!("Color3.fromRGB({r}, {g}, {b})")),
+                    Value::Vector2(v) => Some(format!("Vector2.new({})", fs(v))),
+                    Value::Vector3(v) => Some(format!("Vector3.new({})", fs(v))),
+                    Value::CFrame { rot, pos, .. } => {
+                        Some(format!("CFrame.new({}, {})", fs(pos), fs(rot)))
+                    }
+                    Value::OptionalCFrame(Some((rot, _, pos))) => {
+                        Some(format!("CFrame.new({}, {})", fs(pos), fs(rot)))
+                    }
+                    Value::NumberRange(a, b) => {
+                        Some(format!("NumberRange.new({}, {})", f(*a), f(*b)))
+                    }
+                    Value::Enum(v) => match ty {
+                        ApiType::Enum(e) => {
+                            Some(format!("enums[{}]:FromValue({v})", index(&mut enums, e)))
+                        }
+                        _ => None,
+                    },
+                    Value::Content(crate::place::Content::Uri(s)) => Some(luau_string(s)),
+                    Value::Ref(Some(r)) => {
+                        refs.push((me, name, *r));
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(expr) = expr {
+                    body.push_str(&format!(
+                        "n[{me}][{}] = {expr}\n",
+                        luau_string(name.as_bytes())
+                    ));
+                }
+            }
+            for &c in inst.children.iter().rev() {
+                todo.push((c, me));
+            }
+        }
+        for (me, name, r) in refs {
+            if let Some(&to) = at.get(r).filter(|&&to| to != 0) {
+                body.push_str(&format!(
+                    "n[{me}][{}] = n[{to}]\n",
+                    luau_string(name.as_bytes())
+                ));
+            }
+        }
+    }
+    let quoted = |list: &[String]| {
+        list.iter()
+            .map(|c| luau_string(c.as_bytes()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let enum_list: Vec<String> = enums.iter().map(|e| format!("Enum.{e}")).collect();
+    format!(
+        "-- What the game keeps of its place, made on the stand-in by Rivet.\n\
+         return function(S)\n\
+         local Instance, Vector2, Vector3, CFrame, Color3, BrickColor, UDim, UDim2, NumberRange, Enum = S.Instance, S.Vector2, S.Vector3, S.CFrame, S.Color3, S.BrickColor, S.UDim, S.UDim2, S.NumberRange, S.Enum\n\
+         local classes = {{ {} }}\n\
+         local enums = {{ {} }}\n\
+         local n = {{}}\n\
+         local function make(class, parent, name)\n\
+         \tlocal i = Instance.new(classes[class])\n\
+         \ti.Name = name\n\
+         \tif parent ~= 0 then\n\
+         \t\ti.Parent = n[parent]\n\
+         \tend\n\
+         \treturn i\n\
+         end\n\
+         local kept = Instance.new(\"Folder\")\n\
+         kept.Name = \"Kept\"\n\
+         {body}\
+         return kept\n\
+         end\n",
+        quoted(&classes),
+        enum_list.join(", "),
+    )
+}
+
+/// A Luau string literal of any bytes.
+fn luau_string(bytes: &[u8]) -> String {
+    let mut out = String::from("\"");
+    for &b in bytes {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            0x20..=0x7e => out.push(b as char),
+            _ => out.push_str(&format!("\\{b:03}")),
+        }
+    }
+    out.push('"');
     out
 }

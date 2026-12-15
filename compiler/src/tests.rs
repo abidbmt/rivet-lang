@@ -1070,9 +1070,11 @@ pub fn run_picked(
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let (universe, _) = place;
-    let input = match &module.packages {
-        Some(p) => Some(binary_input(universe, &crate::project::packages_model(p)?)?),
-        None => None,
+    let input = if module.packages.is_some() || !module.kept.is_empty() {
+        let model = crate::project::input_model(module.packages.as_ref(), &module.kept)?;
+        Some(binary_input(universe, &model)?)
+    } else {
+        None
     };
     let next = AtomicUsize::new(0);
     type Ran = Result<(Outcome, Option<Server>), String>;
@@ -1121,17 +1123,26 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         .text
         .strip_suffix("return nil\n")
         .unwrap_or(&module.text);
-    let (head, body) = match &module.packages {
-        Some(_) if on_roblox => (
-            "local rivet_packages = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1].Packages; ",
+    let kept = !module.kept.is_empty();
+    let (mut head, body) = match &module.packages {
+        _ if on_roblox && (module.packages.is_some() || kept) => (
+            "local rivet_input = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1]; local rivet_packages = rivet_input:FindFirstChild(\"Packages\"); ".to_string(),
             body.replace("script.Parent.Packages", "rivet_packages"),
         ),
-        Some(_) => (
-            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ",
+        Some(_) if !on_roblox => (
+            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ".to_string(),
             stand_in_requires(body),
         ),
-        None => ("", body.to_string()),
+        _ => (String::new(), body.to_string()),
     };
+    if kept {
+        let from = if on_roblox {
+            "rivet_input.Kept"
+        } else {
+            "rivet_require(\"./kept\")(rivet_s)"
+        };
+        head.push_str(&PUT_KEPT.replace("KEPT", from));
+    }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
         "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
@@ -1148,6 +1159,13 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
             )
     )
 }
+
+/// Puts each instance a game keeps of its place (`project::input_model`) in
+/// the task's world before the game runs, as a place built by Rivet holds it
+/// (`project::put_kept`): in its service, under Folders made where a name on
+/// the way isn't there, in place of anything of its name. One line, so the
+/// game's lines keep their numbers.
+const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at = game:GetService(path[1]) for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end while at:FindFirstChild(path[#path]) do at:FindFirstChild(path[#path]):Destroy() end k:GetChildren()[1].Parent = at end; ";
 
 /// `require(script.Parent.Packages.name)` as the stand-in server finds it:
 /// `rivet_require("./Packages/name")`, the tests' copy beside the task.

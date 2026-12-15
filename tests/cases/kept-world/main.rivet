@@ -1,0 +1,48 @@
+type Arena = Model {
+    Floor: Part { Start: Attachment }
+    Goal: Part
+    Title: StringValue
+}
+
+struct Shot {
+    target: BasePart
+    at: Part
+}
+
+let arena = (ServerStorage.FindFirstChild("Maps")?.FindFirstChild("Arena")?.Clone() as? Arena)!
+arena.Parent = workspace
+arena.PivotTo(CFrame(0, 10, 0))
+
+var hit = 0
+
+@limit(per_second: 10, parts: 5)
+server remote fn struck(player: Player, from: Vector3, parts: [BasePart]) {
+    if from.Magnitude < 100 {
+        hit += parts.len()
+    }
+}
+
+server remote fn shot(player: Player, from: Vector3, shots: [Shot]) {
+    if from.Magnitude < 100 {
+        hit += shots.len()
+    }
+}
+
+test("the arena is as Studio built it, put where the game puts it") {
+    expect(arena.Floor.Size == Vector3(40, 1, 40))
+    expect(arena.Floor.Color == Color3.fromRGB(0, 255, 0))
+    expect(arena.Floor.Material == .Neon)
+    expect(arena.PrimaryPart == arena.Floor)
+    expect(arena.Title.Value == "The \"Pit\" & its goal")
+    expect(arena.Goal.Position == Vector3(0, 12, 15))
+    expect(arena.Floor.Start.WorldPosition == Vector3(0, 13, -10))
+    expect(arena.Goal.HasTag("Goal"))
+    expect(arena.Goal.HasTag("Glow"))
+}
+
+test("a remote takes a list of parts, and of structs of parts") {
+    let ana = await join("Ana")
+    struck(ana, Vector3(0, 0, 0), [arena.Floor, arena.Goal])
+    shot(ana, Vector3(0, 0, 0), [Shot(target: arena.Goal, at: arena.Floor)])
+    expect(hit == 3)
+}
