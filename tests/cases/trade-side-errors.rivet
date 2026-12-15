@@ -1,0 +1,11 @@
+saved struct Purse {
+    coins: int = 0
+}
+
+client {
+    let me = Players.LocalPlayer!
+
+    let mine = await Purse.trade(me, me, |a, b| {
+        a.coins = 1
+    })
+}

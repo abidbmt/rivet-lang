@@ -66,6 +66,11 @@ usage:
                                     then writes `use <name>`, by default the package's own
                                     name. rivet.toml asks for it, rivet.lock pins it
   rivet remove [<project>] <name>   take a package out of the game
+  rivet outdated [<project>] [<name>...] [--update | --latest]
+                                    each package behind: the version rivet.lock holds, the
+                                    newest its requirement fits and the latest; --update
+                                    moves each to what fits, --latest to the latest, raising
+                                    its requirement in rivet.toml
   rivet convert <luau game> <folder> [--keep <path>]...
                                     write a Luau game, laid out as Rojo lays it, again in
                                     Rivet, in a new folder; a file that can't be written in
@@ -205,6 +210,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
         ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),
+        ["outdated", args @ ..] => outdated(args),
         ["remove", name] => {
             rivet::packages::remove(Path::new("."), name, &mut log).map(|r| println!("{r}"))
         }
@@ -405,6 +411,34 @@ fn add(args: &[&str]) -> Result<(), String> {
         _ => return Err(USAGE.to_string()),
     };
     rivet::packages::add(dir, spec, alias, &mut log).map(|r| println!("{r}"))
+}
+
+/// `rivet outdated [<project>] [<name>...] [--update | --latest]`.
+fn outdated(args: &[&str]) -> Result<(), String> {
+    let update = args.contains(&"--update");
+    let latest = args.contains(&"--latest");
+    let rest: Vec<&str> = args
+        .iter()
+        .copied()
+        .filter(|a| *a != "--update" && *a != "--latest")
+        .collect();
+    if let Some(flag) = rest.iter().find(|a| a.starts_with("--")) {
+        return Err(format!(
+            "`{flag}` is not a flag of `rivet outdated`\n\n{USAGE}"
+        ));
+    }
+    let (dir, names) = match rest.as_slice() {
+        [first, names @ ..] if rivet::project::is_game(Path::new(first)) => {
+            (Path::new(*first), names)
+        }
+        names => (Path::new("."), names),
+    };
+    let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+    if update || latest {
+        rivet::packages::outdated::update(dir, &names, latest, &mut log).map(|r| println!("{r}"))
+    } else {
+        rivet::packages::outdated::outdated(dir, &names, &mut log).map(|r| println!("{r}"))
+    }
 }
 
 /// A place id, as `rivet publish` and `rivet products` take it.

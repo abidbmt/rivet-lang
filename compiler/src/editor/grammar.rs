@@ -75,7 +75,7 @@ pub fn textmate() -> String {
                 pattern("meta.attribute.rivet", "@[A-Za-z_][A-Za-z0-9_]*".into()),
                 pattern(
                     "keyword.operator.rivet",
-                    "\\?\\?|\\?\\.|->|=>|\\.\\.|//=?|[-+*/%^=!<>]=?|[?!]".into()
+                    "\\?\\?|\\?\\.|->|=>|\\.\\.\\.?|//=?|[-+*/%^=!<>]=?|[?!]".into()
                 ),
             ]
         ),
@@ -117,7 +117,7 @@ pub fn vim() -> String {
     out.push_str(
         "syntax match rivetAttribute /@\\h\\w*/\n\
          syntax match rivetNumber /\\v<(0x[0-9a-fA-F_]+|0b[01_]+|\\d[0-9_]*(\\.[0-9_]+)?([eE][+-]?[0-9_]+)?)>/\n\
-         syntax match rivetOperator /\\v\\?\\?|\\?\\.|-\\>|\\=\\>|\\.\\.|\\/\\/\\=?|[-+*/%^=!<>]\\=?/\n\
+         syntax match rivetOperator /\\v\\?\\?|\\?\\.|-\\>|\\=\\>|\\.\\.\\.?|\\/\\/\\=?|[-+*/%^=!<>]\\=?/\n\
          syntax region rivetString start=/\"/ skip=/\\\\./ end=/\"/ contains=rivetEscape,rivetInterpolation\n\
          syntax match rivetEscape /\\\\./ contained\n\
          syntax region rivetInterpolation matchgroup=rivetInterpolationDelimiter start=/{/ end=/}/ contained contains=TOP\n\

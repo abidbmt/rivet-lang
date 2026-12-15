@@ -21,6 +21,7 @@ sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.ne
 | `rivet add my-game https://github.com/you/shapes#v1.2` | a Rivet package from git, at a tag |
 | `rivet add my-game rivet:you/dice` | a Rivet package from the game's Rivet registry, its newest version |
 | `rivet remove my-game numbers` | takes it out |
+| `rivet outdated my-game` | lists what has a newer version; `--update` takes it |
 
 Three files keep them:
 
@@ -29,6 +30,42 @@ Three files keep them:
 - `packages/` holds the files, so a build needs no network.
 
 A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+
+A roblox-ts package from npm, such as `@rbxts/ripple`, isn't read. Most wrap a Luau library that is on Wally, `littensy/ripple` there, and `rivet add` takes that one, typed from its Luau.
+
+## Keeping packages up to date
+
+`rivet outdated` lists each package with a newer version: the version `rivet.lock` holds, the newest its requirement in `rivet.toml` fits, and the latest. A git package's are commits and tags: what its tag or branch names now, and its newest version tag.
+
+```text
+$ rivet outdated my-game
+fetching the registry https://github.com/you/rivet-packages.git
+package  from                    locked  fits   latest
+signal   sleitnick/signal@2.0.0  2.0.0   2.0.3  3.0.0
+dice     rivet:you/dice@0.1.0    0.1.0   0.1.0  0.2.0
+
+2 of 3 are behind: `rivet outdated my-game --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in rivet.toml
+```
+
+`--update` moves each package to what fits, and leaves `rivet.toml` as it is. `--latest` raises a requirement first, so a package moves past its line: from `2.0` to `3.0`, which may change what its code gives. Name packages to move only those.
+
+```text
+$ rivet outdated my-game --update
+fetching the registry https://github.com/you/rivet-packages.git
+fetching sleitnick/signal@2.0.3
+removing sleitnick_signal@2.0.0
+updated
+sleitnick/signal 2.0.0 → 2.0.3
+```
+
+```text
+$ rivet outdated my-game dice --latest
+fetching the registry https://github.com/you/rivet-packages.git
+fetching rivet:you/dice@0.2.0
+updated
+dice = "rivet:you/dice@0.2.0" in rivet.toml, which was "rivet:you/dice@0.1.0"
+dice 0.1.0 → 0.2.0
+```
 
 ## Using a Luau package
 

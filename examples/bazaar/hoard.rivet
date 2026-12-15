@@ -1,0 +1,52 @@
+use rules.{Gem, NECKLACE, NECKLACE_COINS, held, can_make, least_dug}
+
+-- What a player keeps between visits: the gem they dig, the gems they hold, and what they made.
+pub saved struct Hoard {
+    @leaderboard
+    necklaces: int = 0
+
+    @leaderboard
+    coins: int = 0
+
+    gem: Gem? = nil
+    gems: [Gem: int] = [:]
+    swaps: int = 0
+}
+
+-- Who digs what, for every screen.
+pub struct Digger {
+    name: string
+    gem: Gem
+}
+
+pub synced var diggers: [Digger] = []
+
+-- A newcomer is given the gem fewest players here dig, and keeps it.
+on Hoard.added |player, hoard| {
+    let gem = hoard.gem ?? least_dug(diggers.map(|d| d.gem))
+    hoard.gem = gem
+    diggers.push(Digger(name: player.Name, gem: gem))
+}
+
+on Players.PlayerRemoving |player| {
+    diggers.retain(|d| d.name != player.Name)
+}
+
+pub fn add(hoard: Hoard, gem: Gem, count: int) {
+    hoard.gems[gem] = held(hoard.gems, gem) + count
+}
+
+-- Two of each gem become a necklace, which the jeweller pays for.
+pub fn make_necklace(hoard: Hoard) -> bool {
+    if not can_make(hoard.gems) {
+        return false
+    }
+
+    for gem in Gem.all() {
+        add(hoard, gem, -NECKLACE)
+    }
+
+    hoard.necklaces += 1
+    hoard.coins += NECKLACE_COINS
+    true
+}

@@ -1048,3 +1048,161 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
     assert!(!ok && out.contains("does not check"), "{out}");
     assert!(!folder.join("abid/dice/1.0.2").exists());
 }
+
+#[test]
+fn outdated_packages_listed_then_updated() {
+    // Three packages, one from each place a newer version comes from:
+    // Wally, a Rivet registry and git.
+    let registry = Arc::new(Mutex::new(Registry::default()));
+    let kit = |v: &str| {
+        format!(
+            "local Kit = {{}}\nfunction Kit.version(): string\n\treturn \"{v}\"\nend\nreturn Kit\n"
+        )
+    };
+    registry
+        .lock()
+        .unwrap()
+        .publish("acme/kit", "1.0.0", &[], &[("init.luau", &kit("1.0.0"))]);
+    let base = stand_in(registry.clone());
+    let place = fresh("outdated");
+    let cache = place.join("cache");
+    let run = |args: &[&str]| -> (bool, String) {
+        let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .args(args)
+            .env("RIVET_WALLY", &base)
+            .env("RIVET_CACHE", &cache)
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
+            .env("GIT_AUTHOR_NAME", "Rivet test")
+            .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
+            .env("GIT_COMMITTER_NAME", "Rivet test")
+            .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+            .output()
+            .unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        (out.status.success(), text)
+    };
+    let shelf = place.join("shelf");
+    let pkg = place.join("dice");
+    let publish_dice = |version: &str, rolled: &str| {
+        dice(&pkg, shelf.to_str().unwrap(), version, rolled);
+        let (ok, out) = run(&["publish", pkg.to_str().unwrap()]);
+        assert!(ok, "{out}");
+    };
+    publish_dice("0.1.0", "sides");
+    let repo = place.join("shapes");
+    std::fs::create_dir_all(&repo).unwrap();
+    git_in(&repo, &["init", "--quiet"]);
+    let tag = |sides: &str, tag: &str| {
+        std::fs::write(
+            repo.join("lib.rivet"),
+            format!("pub fn sides() -> int {{\n    {sides}\n}}\n"),
+        )
+        .unwrap();
+        git_in(&repo, &["add", "--all"]);
+        git_in(&repo, &["commit", "--quiet", "-m", tag]);
+        git_in(&repo, &["tag", tag]);
+        let out = Command::new("git")
+            .current_dir(&repo)
+            .args(["rev-parse", "--short=7", "HEAD"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    let first = tag("4", "v1.0.0");
+    let url = file_url(&repo);
+
+    let game = fresh("outdated-game");
+    std::fs::write(
+        game.join("rivet.toml"),
+        format!("[registry]\nrivet = '{}'\n", shelf.display()),
+    )
+    .unwrap();
+    std::fs::write(
+        game.join("main.rivet"),
+        "use dice.{roll}\nuse kit\nuse shapes.{sides}\n\ntest(\"packages\") {\n    expect(kit.version() != \"\")\n    expect(roll(sides()) > 0)\n}\n",
+    )
+    .unwrap();
+    let g = game.to_str().unwrap();
+    for spec in ["acme/kit", "rivet:abid/dice", &format!("{url}#v1.0.0")] {
+        let (ok, out) = run(&["add", g, spec]);
+        assert!(ok, "{out}");
+    }
+    let (ok, out) = run(&["outdated", g]);
+    assert!(
+        ok && out.contains("every package is up to date (3 of 3)"),
+        "{out}"
+    );
+
+    // Newer versions come out: in the line each requirement takes, and past it.
+    {
+        let mut r = registry.lock().unwrap();
+        r.publish("acme/kit", "1.0.1", &[], &[("init.luau", &kit("1.0.1"))]);
+        r.publish("acme/kit", "2.0.0", &[], &[("init.luau", &kit("2.0.0"))]);
+    }
+    publish_dice("0.1.1", "sides");
+    publish_dice("0.2.0", "sides - 1");
+    let second = tag("6", "v1.1.0");
+
+    let (ok, out) = run(&["outdated", g]);
+    assert!(ok, "{out}");
+    let shapes = format!("{url}#v1.0.0");
+    let w = shapes.len();
+    let want = format!(
+        "package  {:<w$}  locked   fits     latest\n\
+         kit      {:<w$}  1.0.0    1.0.1    2.0.0\n\
+         dice     {:<w$}  0.1.0    0.1.1    0.2.0\n\
+         shapes   {shapes}  {first}  {first}  v1.1.0\n\
+         \n\
+         3 of 3 are behind: `rivet outdated {g} --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in rivet.toml\n",
+        "from", "acme/kit@1.0.0", "rivet:abid/dice@0.1.0"
+    );
+    assert!(out.ends_with(&want), "{out}\n--- want\n{want}");
+
+    // --update moves each to what fits, and rivet.toml stays.
+    let toml_before = read(&game.join("rivet.toml"));
+    let (ok, out) = run(&["outdated", g, "--update"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.starts_with("updated\nacme/kit 1.0.0 → 1.0.1\ndice 0.1.0 → 0.1.1\n"),
+        "{out}"
+    );
+    assert_eq!(read(&game.join("rivet.toml")), toml_before);
+
+    // --latest with a name moves that one past its requirement.
+    let (ok, out) = run(&["outdated", g, "shapes", "--latest"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.starts_with(&format!(
+            "updated\nshapes = \"{url}#v1.1.0\" in rivet.toml, which was \"{shapes}\"\nshapes {first} → {second}\n"
+        )),
+        "{out}"
+    );
+    let (ok, out) = run(&["outdated", g, "--latest"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("kit = \"acme/kit@2.0.0\" in rivet.toml"),
+        "{out}"
+    );
+    assert!(out.contains("acme/kit 1.0.1 → 2.0.0"), "{out}");
+    assert!(out.contains("dice 0.1.1 → 0.2.0"), "{out}");
+    let (ok, out) = run(&["outdated", g]);
+    assert!(
+        ok && out.contains("every package is up to date (3 of 3)"),
+        "{out}"
+    );
+    let (ok, out) = run(&["test", g]);
+    assert!(ok && out.contains("1 passed"), "{out}");
+
+    // A name the game doesn't have.
+    let (ok, out) = run(&["outdated", g, "dise", "--update"]);
+    assert!(
+        !ok && out
+            .contains("`dise` is not a package of this game: rivet.toml names kit, dice, shapes"),
+        "{out}"
+    );
+}

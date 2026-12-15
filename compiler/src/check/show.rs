@@ -100,6 +100,7 @@ impl Checker<'_> {
             name,
             generics: Vec::new(),
             params: vec![param],
+            many: false,
             defaults: Vec::new(),
             ret: STRING,
             body: Block::default(),

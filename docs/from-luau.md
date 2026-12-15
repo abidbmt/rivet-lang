@@ -10,6 +10,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 |---|---|
 | `local x = 1` | `let x = 1`, or `var x = 1` if it changes |
 | `local function f(a: number): number` | `fn f(a: number) -> number` |
+| `local function f(...: number)`, then `{...}` | `fn f(values: number...)`, a list inside |
+| `f(table.unpack(list))` | `f(list...)`, with no limit on its length |
 | `if a then ... elseif b then ... else ... end` | `if a { ... } else if b { ... } else { ... }` |
 | `for i = 1, 10 do ... end` | `for i in 1..10 { ... }` |
 | `for _, v in list do` / `for k, v in map do` | `for v in list` / `for (k, v) in map` |

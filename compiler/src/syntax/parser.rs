@@ -685,14 +685,18 @@ impl Parser {
                 is_self: true,
                 ty: None,
                 default: None,
+                many: false,
             });
         }
         let name = self.name("a parameter's name")?;
         let mut ty = None;
         let mut default = None;
+        let mut many = false;
         if self.eat(&Tok::Colon) {
             ty = Some(self.ty()?);
-            if self.eat(&Tok::Eq) {
+            if self.eat(&Tok::DotDotDot) {
+                many = true;
+            } else if self.eat(&Tok::Eq) {
                 default = Some(self.expr()?);
             }
         }
@@ -701,6 +705,7 @@ impl Parser {
             is_self: false,
             ty,
             default,
+            many,
         })
     }
 
@@ -720,6 +725,7 @@ impl Parser {
                 is_self: false,
                 ty,
                 default: None,
+                many: false,
             });
             if !self.eat(&Tok::Comma) {
                 break;
@@ -1275,7 +1281,12 @@ impl Parser {
                 None
             };
             let value = self.expr()?;
-            args.push(Arg { name, value });
+            let spread = self.eat(&Tok::DotDotDot);
+            args.push(Arg {
+                name,
+                value,
+                spread,
+            });
             if !self.eat(&Tok::Comma) {
                 break;
             }

@@ -70,6 +70,28 @@ print(spawn_ring(8, label: "stars"))
 
 A default is worked out at each call, so a default `[]` is a new list every time.
 
+## Any number of values
+
+The last value can be any number of values: `scores: int...`. Inside, `scores` is a list of them. A list you have already gives its values with `...` after it:
+
+```rivet
+fn best_of(scores: int...) -> int {
+    var best = 0
+
+    for s in scores {
+        best = math.max(best, s)
+    }
+
+    best
+}
+
+print(best_of(3, 9, 4))
+print(best_of())
+
+let rounds = [7, 2]
+print(best_of(rounds...))
+```
+
 ## Function values
 
 `|x| ...` is a function value. Its type is written `fn(int) -> int`. A function's name is a function value too.
@@ -148,6 +170,9 @@ true
 ring: 8 at 10
 ring: 8 at 20
 stars: 8 at 10
+9
+0
+7
 14
 0
 7

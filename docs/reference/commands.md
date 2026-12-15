@@ -171,6 +171,10 @@ Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` 
 
 Takes a package out of the game.
 
+### `rivet outdated [<project>] [<name>...] [--update | --latest]`
+
+Lists each package of the game that is behind: the version `rivet.lock` holds, the newest its requirement fits, and the latest; for a git package, commits and its newest version tag. A folder's package is never behind. `--update` moves each to what fits; `--latest` raises each requirement in `rivet.toml` to the latest first. Names pick packages; with none, every one. See [Keeping packages up to date](../guides/packages.md#keeping-packages-up-to-date).
+
 ## Moving to Rivet
 
 ### `rivet convert <luau game> <folder> [--keep <path>]...`

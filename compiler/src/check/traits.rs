@@ -127,6 +127,12 @@ impl Checker<'_> {
                     let at = self.tree.expr(d).span;
                     self.planned(at, "a default value in a trait's method");
                 }
+                if p.many {
+                    self.planned(
+                        p.name.span,
+                        "a trait's method that takes any number of values",
+                    );
+                }
                 let ty = match p.ty {
                     Some(t) => self.ty(t),
                     None => {
@@ -157,6 +163,7 @@ impl Checker<'_> {
                     name: format!("{tname}.{}", f.name.text),
                     generics: vec![me],
                     params: locals,
+                    many: false,
                     defaults: Vec::new(),
                     ret,
                     body: Block::default(),
@@ -519,6 +526,7 @@ impl Checker<'_> {
             name: format!("{oname}.{mname}"),
             generics: oparams,
             params: locals,
+            many: false,
             defaults: Vec::new(),
             ret,
             body: Block::default(),
