@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1549 108 1559 0 1561 132 1571 1 1572 2 1573 3 1574 5 1575 6 1576 7 1577 8 1578 9 1580 12 1581 13 1582 12 1584 41 1585 42 1587 44 1588 45 1590 46 1591 47 1593 49 1594 50 1595 51 1601 44 1603 59 1604 65 1605 66 1606 65 1607 67 1608 65 1609 68 1610 65 1611 59 1614 74 1617 75 1618 74 1619 76 1620 74 1621 77 1622 74 1624 80 1625 81 1628 84 1629 81 1631 59 1632 88 1633 59 1635 92 1636 93 1637 92 1639 96 1640 97 1641 96 1643 104 1644 105 1645 104 1647 121 1648 122 1649 121 1651 232 1662 233 1673 369 1675 371 1676 372 1679 374 1680 375 1685 371 1686 491 1697 492 1708 613 1709 614 1710 613 1712 623 1713 624 1714 625 1715 626 1718 627 1721 630 1724 627 1726 635 1727 636 1728 637 1731 636 1733 652 1735 654 1736 655 1739 656 1740 655 1741 657 1742 655 1743 658 1744 655 1745 659 1746 655 1747 660 1748 655 1749 661 1750 655 1751 654 1753 665 1754 666 1755 665 1757 669 1758 670 1759 669 1761 674 1762 675 1767 676 1773 678 1776 679 1781 680 1782 681 1783 682 1784 683 1785 684 1786 685 1787 686 1788 678 1791 689 1794 690 1799 691 1800 692 1801 693 1802 694 1803 695 1804 696 1805 689 1808 699 1810 700 1815 701 1816 702 1818 703 1823 704 1824 705 1825 706 1827 707 1828 708 1835 699 1837 711 1838 712 1844 675 1845 712 1847 718 1848 719 1850 720 1855 721 1857 722 1862 723 1864 724 1873 725 1874 719 1875 718 1877 755 1891 740 1893 741 1894 742 1900 744 1905 746 1906 747 1907 748 1908 749 1909 750 1911 751 1912 752 1918 754 1920 755 1934 756 1935 757 1936 758 1937 759 1938 760 1939 761 1940 754 1943 764 1944 765 1945 766 1946 767 1948 768 1949 769 1955 771 1957 772 1963 773 1973 774 1974 775 1981 771 1984 764 1987 746 1989 781 1992 782 1997 783 1998 784 1999 785 2000 786 2001 787 2002 788 2003 789 2004 790 2005 781 2008 794 2009 795 2010 796 2011 797 2012 798 2013 799 2014 800 2015 801 2017 802 2018 803 2025 794 2026 806 2028 807 2037 808 2038 809 2040 810 2049 811 2050 812 2051 813 2053 814 2054 815 2061 806 2063 818 2066 819 2072 820 2077 821 2078 822 2079 823 2080 824 2081 825 2082 826 2083 818 2086 830 2088 831 2097 832 2098 833 2099 834 2100 835 2101 836 2102 837 2104 838 2105 839 2112 830 2114 842 2115 843 2119 846 2121 847 2126 848 2127 849 2128 850 2130 851 2131 852 2137 854 2139 855 2144 846 2145 860 2147 861 2152 862 2153 863 2154 864 2155 865 2157 866 2158 867 2164 868 2172 869 2179 871 2181 872 2194 860 2197 744 2199 877 2200 878 2203 881 2204 882 2207 885 2208 886 2216 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 139, "powers.rivet", 328, "rivet/round.rivet", 437, "round.rivet", 456, "rivet/time.rivet", 611, "screen.rivet", 643, "main.rivet", 888}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1552 108 1562 0 1564 132 1574 1 1575 2 1576 3 1577 5 1578 6 1579 7 1580 8 1581 9 1583 12 1584 13 1585 12 1587 41 1588 42 1590 44 1591 45 1593 46 1594 47 1596 49 1597 50 1598 51 1604 44 1606 59 1607 65 1608 66 1609 65 1610 67 1611 65 1612 68 1613 65 1614 59 1617 74 1620 75 1621 74 1622 76 1623 74 1624 77 1625 74 1627 80 1628 81 1631 84 1632 81 1634 59 1635 88 1636 59 1638 92 1639 93 1640 92 1642 96 1643 97 1644 96 1646 104 1647 105 1648 104 1650 121 1651 122 1652 121 1654 232 1665 233 1676 380 1678 382 1679 383 1682 385 1683 386 1688 382 1689 501 1700 502 1711 623 1712 624 1713 623 1715 633 1716 634 1717 635 1718 636 1721 637 1724 640 1727 637 1729 645 1730 646 1731 647 1734 646 1736 662 1738 664 1739 665 1742 666 1743 665 1744 667 1745 665 1746 668 1747 665 1748 669 1749 665 1750 670 1751 665 1752 671 1753 665 1754 664 1756 675 1757 676 1758 675 1760 679 1761 680 1762 679 1764 684 1765 685 1770 686 1776 688 1779 689 1784 690 1785 691 1786 692 1787 693 1788 694 1789 695 1790 696 1791 688 1794 699 1797 700 1802 701 1803 702 1804 703 1805 704 1806 705 1807 706 1808 699 1811 709 1813 710 1818 711 1819 712 1821 713 1826 714 1827 715 1828 716 1830 717 1831 718 1838 709 1840 721 1841 722 1847 685 1848 722 1850 728 1851 729 1853 730 1858 731 1860 732 1865 733 1867 734 1876 735 1877 729 1878 728 1880 759 1894 744 1896 745 1897 746 1903 748 1908 750 1909 751 1910 752 1911 753 1912 754 1914 755 1915 756 1921 758 1923 759 1937 760 1938 761 1939 762 1940 763 1941 764 1942 765 1943 758 1946 768 1947 769 1948 770 1949 771 1951 772 1952 773 1958 775 1960 776 1966 777 1976 778 1977 779 1984 775 1987 768 1990 750 1992 785 1995 786 2000 787 2001 788 2002 789 2003 790 2004 791 2005 792 2006 793 2007 794 2008 785 2011 798 2012 799 2013 800 2014 801 2015 802 2016 803 2017 804 2018 805 2020 806 2021 807 2028 798 2029 810 2031 811 2040 812 2041 813 2043 814 2052 815 2053 816 2054 817 2056 818 2057 819 2064 810 2066 822 2069 823 2075 824 2080 825 2081 826 2082 827 2083 828 2084 829 2085 830 2086 822 2089 834 2091 835 2100 836 2101 837 2102 838 2103 839 2104 840 2105 841 2107 842 2108 843 2115 834 2117 846 2118 847 2122 850 2124 851 2129 852 2130 853 2131 854 2133 855 2134 856 2140 858 2142 859 2147 850 2148 864 2150 865 2155 866 2156 867 2157 868 2158 869 2160 870 2161 871 2167 872 2175 873 2182 875 2184 876 2197 864 2200 748 2202 881 2203 882 2211 0", {"look.rivet", 0, "rivet/note.rivet", 40, "hero.rivet", 54, "monsters.rivet", 139, "powers.rivet", 328, "rivet/round.rivet", 447, "round.rivet", 466, "rivet/time.rivet", 621, "screen.rivet", 653, "main.rivet", 884}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -752,12 +752,12 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_buy = rivet_remotes:WaitForChild("buy")
 local remote_nova_cooled = rivet_remotes:WaitForChild("nova_cooled")
-local remote_bolt = rivet_remotes:WaitForChild("bolt")
-local remote_nova = rivet_remotes:WaitForChild("nova")
 local remote_synced_heart = rivet_remotes:WaitForChild("synced_heart")
 local remote_synced_left = rivet_remotes:WaitForChild("synced_left")
 local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
 local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
+local remote_input_Spells_bolt = rivet_remotes:WaitForChild("input Spells.bolt")
+local remote_input_Spells_nova = rivet_remotes:WaitForChild("input Spells.nova")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -1283,12 +1283,15 @@ end
 
 local input_Spells, input_Spells_actions = rivet_input("Spells", {
 	{ "bolt", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, nil },
-	{ "nova", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonL1 } }, "Nova" },
-	{ "shop", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Shop" },
+	{ "nova", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonL1 } }, "Nova", "presses", remote_input_Spells_nova },
 })
 
 local input_Spells_aims = rivet_aims(input_Spells, input_Spells_actions, {
-	{ "bolt", nil },
+	{ "bolt", nil, "presses", remote_input_Spells_bolt },
+})
+
+local input_Menu, input_Menu_actions = rivet_input("Menu", {
+	{ "shop", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Shop" },
 })
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
@@ -1644,7 +1647,7 @@ function bolt_wait(level_: number)
 	return math.max(0.15, 0.6 - level_ * 0.05)
 end
 
-@native local function level(hero: {any}, power: number)
+local function level(hero: {any}, power: number)
 	return hero.levels[power] or 1
 end
 
@@ -1676,7 +1679,7 @@ local function nova_cooled(seconds: number)
 	nova_ready = false
 	rivet_show(rivet_shows[4])
 
-	task.delay(seconds, rivet_thread("`after` at powers.rivet:46", function()
+	task.delay(seconds, rivet_thread("`after` at powers.rivet:57", function()
 		nova_ready = true
 		rivet_show(rivet_shows[4])
 	end, true))
@@ -1891,7 +1894,7 @@ end)
 do
 	local function _23()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:99")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:93")
 
 		if gui == nil then
 			return
@@ -2111,7 +2114,7 @@ do
 
 			shop_button.Parent = screengui
 
-			shop_button.Activated:Connect(rivet_thread("`on` at screen.rivet:199", function()
+			shop_button.Activated:Connect(rivet_thread("`on` at screen.rivet:193", function()
 				shop_open = not shop_open
 				rivet_show(rivet_shows[7])
 			end, true))
@@ -2196,15 +2199,7 @@ do
 
 		screengui.Parent = gui
 
-		input_Spells_aims.bolt:Connect(rivet_thread("`on` at screen.rivet:234", function(aim: {any})
-			remote_bolt:FireServer(aim.at)
-		end, true))
-
-		input_Spells_actions.nova.Pressed:Connect(rivet_thread("`on` at screen.rivet:238", function()
-			remote_nova:FireServer()
-		end, true))
-
-		input_Spells_actions.shop.Pressed:Connect(rivet_thread("`on` at screen.rivet:242", function()
+		input_Menu_actions.shop.Pressed:Connect(rivet_thread("`on` at screen.rivet:228", function()
 			shop_open = not shop_open
 			rivet_show(rivet_shows[7])
 		end, true))

@@ -2,10 +2,10 @@
 
 Enemies walk a path toward the base, in five waves. Players spend coins on turrets and walls; coins and the best wave are saved between visits.
 
-## beside: The client asks to build, the server checks
-rivet: main.rivet "server remote fn build"
+## beside: A player builds where they aim, the server checks
+rivet: main.rivet "fn build"
 
-The client calls `build(.Turret, aim.at)` like a function. Rivet makes the RemoteEvent, and the server's side drops a call whose values are not a `Kind` and a `Vector3` before a line of it runs.
+The server hears the press itself: `on Placing.turret.Pressed |player, aim|` calls `build(player, .Turret, aim.at)`. Rivet makes the RemoteEvent the press comes through, with where the player aimed on a mouse, a gamepad or touch, and drops one whose point is not a finite `Vector3` before a line runs. By hand, the client sends its own remote, and every value is checked:
 
 ```luau
 local buildRemote = Instance.new("RemoteEvent")
@@ -112,12 +112,12 @@ main.rivet: `        Wall => "wall"` → ``
 
 In Luau, a wall's name is `nil`, and the part is named "Part" without a word.
 
-## slip: The wrong kind of value sent to the server
-main.rivet: `build(.Turret, aim.at)` → `build(.Turret, aim.part)`
+## slip: The wrong kind of value
+main.rivet: `build(player, .Turret, aim.at)` → `build(player, .Turret, aim.part)`
 
-In Luau, the server gets a part, or nothing at the sky, where it expects a Vector3, and either its check drops the click with no word, or, with no check, the game stops on the server.
+In Luau, `build` gets a part, or nothing at the sky, where it expects a Vector3, and the server stops on `at.Magnitude` when a player clicks.
 
-## slip: Server code called from the client
-main.rivet: `build(.Wall, aim.at)` → `pay(player, 1000)`
+## slip: Server state read on the client
+main.rivet: `Text: if note == "" { HINT } else { note },` → `Text: if note == "" { HINT } else { "{note} ({base_health} left)" },`
 
-In Luau, a client can't reach the server's functions, and the line stops with "attempt to call a nil value" when a player presses R.
+In Luau, the client's `baseHealth` is a copy of its own that the server never changes, so the screen shows the base at full health while it falls.

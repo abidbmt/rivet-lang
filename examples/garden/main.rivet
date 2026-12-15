@@ -130,8 +130,7 @@ fn show_plant(plot: Plot, plant: Plant) {
 }
 
 -- A click on the ground: harvest a ripe plant there, or plant a seed.
-@limit(per_second: 8)
-server remote fn tap(player: Player, at: Vector3) {
+fn tap(player: Player, at: Vector3) {
     let garden = Garden.of(player) ?? return
     let plot = Gardener.of(player)?.plot ?? return
     let offset = at - plot.center
@@ -192,13 +191,12 @@ fn harvest(player: Player, garden: Garden, plot: Plot, plant: Plant) {
     }
 }
 
-server remote fn pick(player: Player, seed: Seed) {
+fn pick(player: Player, seed: Seed) {
     let garden = Garden.of(player) ?? return
     garden.chosen = seed
 }
 
-@limit(per_second: 4)
-server remote fn buy(player: Player) {
+fn buy(player: Player) {
     let garden = Garden.of(player) ?? return
     let cost = garden.chosen.price()
 
@@ -211,8 +209,7 @@ server remote fn buy(player: Player) {
     garden.seeds[garden.chosen] += 1
 }
 
-@limit(per_second: 2)
-server remote fn paint(player: Player) {
+fn paint(player: Player) {
     let garden = Garden.of(player) ?? return
     let plot = Gardener.of(player)?.plot ?? return
     garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
@@ -272,16 +269,10 @@ on Garden.added |player, garden| {
     }
 }
 
--- The line at the bottom of each player's screen.
-client fn line_of(garden: Garden) -> string {
-    let carrots = garden.seeds[.Carrot] ?? 0
-    let pumpkins = garden.seeds[.Pumpkin] ?? 0
-    let sunflowers = garden.seeds[.Sunflower] ?? 0
-    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {garden.chosen}"
-}
-
-client input struct Gardening {
+-- A click on the ground plants or harvests; 1, 2 and 3 pick a seed, B buys one, C paints the plot.
+input struct Gardening {
     @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 8)
     tap: Aim
 
     @keys(.One, .DPadLeft, touch: "Carrot")
@@ -294,10 +285,44 @@ client input struct Gardening {
     sunflower: bool
 
     @keys(.B, .ButtonY, touch: "Buy")
+    @limit(per_second: 4)
     buy: bool
 
     @keys(.C, .ButtonX, touch: "Paint")
+    @limit(per_second: 2)
     paint: bool
+}
+
+on Gardening.tap.Pressed |player, aim| {
+    tap(player, aim.at)
+}
+
+on Gardening.carrot.Pressed |player| {
+    pick(player, .Carrot)
+}
+
+on Gardening.pumpkin.Pressed |player| {
+    pick(player, .Pumpkin)
+}
+
+on Gardening.sunflower.Pressed |player| {
+    pick(player, .Sunflower)
+}
+
+on Gardening.buy.Pressed |player| {
+    buy(player)
+}
+
+on Gardening.paint.Pressed |player| {
+    paint(player)
+}
+
+-- The line at the bottom of each player's screen.
+client fn line_of(garden: Garden) -> string {
+    let carrots = garden.seeds[.Carrot] ?? 0
+    let pumpkins = garden.seeds[.Pumpkin] ?? 0
+    let sunflowers = garden.seeds[.Sunflower] ?? 0
+    "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {garden.chosen}"
 }
 
 client {
@@ -320,29 +345,5 @@ client {
             TextScaled: true,
             Text: "Click your plot to plant or harvest. 1, 2, 3 pick a seed. B buys one. C paints your plot.",
         )
-    }
-
-    on Gardening.tap.Pressed |aim| {
-        tap(aim.at)
-    }
-
-    on Gardening.carrot.Pressed {
-        pick(.Carrot)
-    }
-
-    on Gardening.pumpkin.Pressed {
-        pick(.Pumpkin)
-    }
-
-    on Gardening.sunflower.Pressed {
-        pick(.Sunflower)
-    }
-
-    on Gardening.buy.Pressed {
-        buy()
-    }
-
-    on Gardening.paint.Pressed {
-        paint()
     }
 }

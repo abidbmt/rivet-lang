@@ -22,10 +22,12 @@ The pains it removes (plan.md):
    that misses a case does not compile.
 6. **One table type for everything.** `enemies` is a `[Enemy]`: it cannot hold `nil`, so it never
    has holes, and a read past its end stops with an error naming the line.
-11. **A client can send a remote anything.** `build`'s `kind` and `at` are checked on the server
-   before the body runs: a client that sends a string for `at` is turned away.
-12. **Remote names are strings.** A remote is a function: `build(.Turret, at)` on the client,
-   `tell(player, text)`, from Rivet's framework, on the server. A typo is a compile error.
+11. **A client can send a remote anything.** The server hears each press of `Placing.turret` and
+   `Placing.wall` itself, with where the player aimed, and drops a press whose point is not a finite
+   `Vector3` before a handler runs.
+12. **Remote names are strings.** Rivet makes the RemoteEvent each press comes through, and
+   `tell(player, text)`, from Rivet's framework, is a client remote called as a function. A typo is
+   a compile error.
 14. **Calling the wrong side fails at run time.** `HINT` lives on the client; using it in the
    server's code is a compile error.
 15. **Shared code is duplicated.** One file. `PATH`, `Kind` and `price` are written once and used on

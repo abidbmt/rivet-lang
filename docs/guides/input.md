@@ -226,7 +226,7 @@ on Throwing.throw.Pressed |player, aim| {
 So an `Aim` needs no `touch:`. A struct with several gives each a touch button, which picks the one a tap presses, the first until another is picked:
 
 ```rivet
-client input struct Placing {
+input struct Placing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
     turret: Aim
 

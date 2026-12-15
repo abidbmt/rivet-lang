@@ -1026,9 +1026,9 @@ slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 $ rivet profile examples/wave-defense wave-defense.json
 1.20 s profiled by Studio's Script Profiler
    all   self
- 83.3%  16.7%  the `on` at main.rivet:356
- 66.7%  66.7%  step, main.rivet:182
-  8.3%   8.3%  the remote `build`
+ 83.3%  16.7%  the `on` at main.rivet:379
+ 66.7%  66.7%  step, main.rivet:190
+  8.3%   8.3%  the `on` at main.rivet:396
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 

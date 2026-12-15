@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 969 162 979 1 980 2 982 4 983 5 985 6 986 7 988 9 989 10 990 11 996 4 998 117 999 118 1000 119 1001 118 1002 120 1003 118 1004 121 1005 118 1006 122 1007 118 1008 117 1010 475 1011 476 1013 483 1014 484 1018 483 1022 487 1023 488 1025 489 1033 488 1035 492 1037 493 1038 494 1044 496 1045 497 1049 500 1054 501 1056 502 1057 503 1058 504 1059 505 1061 506 1066 501 1069 509 1071 510 1072 511 1073 512 1074 513 1075 514 1076 515 1078 516 1087 509 1091 500 1093 520 1094 521 1100 522 1110 523 1116 524 1129 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 959 162 969 1 970 2 972 4 973 5 975 6 976 7 978 9 979 10 980 11 986 4 987 474 988 475 990 477 991 478 995 477 999 481 1000 482 1002 483 1010 482 1012 486 1014 487 1015 488 1021 490 1022 491 1026 494 1031 495 1033 496 1034 497 1035 498 1036 499 1038 500 1043 495 1046 503 1048 504 1049 505 1050 506 1051 507 1052 508 1053 509 1055 510 1064 503 1068 494 1074 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -477,11 +477,10 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	return v
 end
 
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_cast = rivet_remotes:WaitForChild("cast")
 local remote_cooled = rivet_remotes:WaitForChild("cooled")
+local remote_input_Casting_cast = rivet_remotes:WaitForChild("input Casting.cast")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -605,15 +604,6 @@ do
 		end
 
 		return nil, at
-	end
-
-	function rivet_pack.cast(a1, a2)
-		local out, at = buffer.create(13), 0
-		buffer.writeu8(out, at, a1)
-		buffer.writef32(out, at + 1, a2.X)
-		buffer.writef32(out, at + 5, a2.Y)
-		buffer.writef32(out, at + 9, a2.Z)
-		return out
 	end
 
 	function rivet_unpack.cooled(b, x)
@@ -963,7 +953,7 @@ local input_Casting, input_Casting_actions = rivet_input("Casting", {
 })
 
 local input_Casting_aims = rivet_aims(input_Casting, input_Casting_actions, {
-	{ "cast", nil },
+	{ "cast", nil, "presses", remote_input_Casting_cast },
 })
 
 local function rivet_show_Ability(value: number)
@@ -994,19 +984,6 @@ local function tell(text: string)
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-
-local function ability_named(name: string)
-	if name == "Sword" then
-		return 0
-	elseif name == "Fireball" then
-		return 1
-	elseif name == "Heal" then
-		return 2
-	else
-		return nil
-	end
-end
-
 local ready_at: {any} = {}
 local now: number = 0
 
@@ -1035,13 +1012,13 @@ end
 do
 	local function _3()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:419")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:413")
 
 		if gui == nil then
 			return
 		end
 
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:421", @native function()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:415", @native function()
 			now = os.clock()
 			rivet_show(rivet_shows[2])
 		end, true))
@@ -1089,38 +1066,6 @@ do
 		end
 
 		screengui.Parent = gui
-
-		input_Casting_aims.cast:Connect(rivet_thread("`on` at main.rivet:445", function(aim: {any})
-			local character = rivet_as_kids(me.Character, rivet_kids_Character, false)
-
-			if character == nil then
-				return
-			end
-
-			local tool = character:FindFirstChildOfClass("Tool")
-
-			if tool ~= nil and not tool:IsA("Tool") then
-				tool = nil
-			end
-
-			if tool == nil then
-				return
-			end
-
-			local ability: number = ability_named(tool.Name)
-
-			if ability == nil then
-				return
-			end
-
-			local _8 = buffer.create(13)
-			buffer.writeu8(_8, 0, ability)
-			local _9 = aim.at
-			buffer.writef32(_8, 1, _9.X)
-			buffer.writef32(_8, 5, _9.Y)
-			buffer.writef32(_8, 9, _9.Z)
-			remote_cast:FireServer(_8)
-		end, true))
 	end
 
 	_3()
