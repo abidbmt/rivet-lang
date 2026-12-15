@@ -6721,8 +6721,11 @@ impl<'a> Checker<'a> {
                         ) =>
                     {
                         self.diags.push(
-                            Diagnostic::new(tspan, "`list[a..b]` is a new list, so it can't be set")
-                                .help("set each place: `for i in a..b { list[i] = ... }`"),
+                            Diagnostic::new(
+                                tspan,
+                                "`list[a..b]` is a new list, so it can't be set",
+                            )
+                            .help("set each place: `for i in a..b { list[i] = ... }`"),
                         );
                         return;
                     }
@@ -8404,8 +8407,11 @@ impl<'a> Checker<'a> {
                         // `list[a..b]`: a new list of the items at `a` to `b`.
                         let a = self.expr_to(a, INT);
                         let b = self.expr_to(b, INT);
-                        self.p
-                            .add(TExprKind::Builtin(Builtin::SubList, vec![o, a, b]), oty, span)
+                        self.p.add(
+                            TExprKind::Builtin(Builtin::SubList, vec![o, a, b]),
+                            oty,
+                            span,
+                        )
                     }
                     Ty::List(v) if keys.len() == 1 => {
                         let key = self.expr_to(keys[0], INT);
@@ -9886,7 +9892,10 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
             B::Range => {
-                self.error(span, "a range, `a..b`, goes after `for x in`, or in `list[a..b]`");
+                self.error(
+                    span,
+                    "a range, `a..b`, goes after `for x in`, or in `list[a..b]`",
+                );
                 self.err_expr(span)
             }
             B::Add | B::Sub | B::Mul | B::Div | B::FloorDiv | B::Mod | B::Pow => {
