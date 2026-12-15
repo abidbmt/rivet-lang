@@ -48,8 +48,8 @@ client input struct Fishing {
 }
 
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Harbor", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
@@ -162,7 +162,7 @@ client {
         }
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
     on Fishing.cast.Pressed {
         cast(mouse.Hit.Position)

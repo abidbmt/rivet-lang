@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 752 1 753 2 755 4 756 5 758 6 759 7 761 9 762 10 763 11 769 4 771 421 773 422 779 423 785 425 790 426 792 427 793 428 794 429 795 430 797 431 806 426 810 425 811 435 817 437 818 438 827 441 828 442 841 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 752 1 753 2 755 4 756 5 758 6 759 7 761 9 762 10 763 11 769 4 771 427 773 428 774 429 780 431 785 432 787 433 788 434 789 435 790 436 792 437 801 432 805 431 806 441 812 443 813 444 822 447 823 448 836 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "main.rivet", 31}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -770,13 +770,8 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 do
 	local function _1()
-		local player = Players.LocalPlayer
-
-		if player == nil then
-			return
-		end
-
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:409")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:398")
 
 		if gui == nil then
 			return
@@ -808,13 +803,13 @@ do
 		end
 
 		screengui.Parent = gui
-		local mouse = player:GetMouse()
+		local mouse = me:GetMouse()
 
 		if mouse == nil then
 			return
 		end
 
-		input_Placing_actions.turret.Pressed:Connect(rivet_thread("`on` at main.rivet:423", function()
+		input_Placing_actions.turret.Pressed:Connect(rivet_thread("`on` at main.rivet:412", function()
 			local _4 = buffer.create(13)
 			buffer.writeu8(_4, 0, 0)
 			local _5 = mouse.Hit.Position
@@ -824,7 +819,7 @@ do
 			remote_build:FireServer(_4)
 		end, true))
 
-		input_Placing_actions.wall.Pressed:Connect(rivet_thread("`on` at main.rivet:427", function()
+		input_Placing_actions.wall.Pressed:Connect(rivet_thread("`on` at main.rivet:416", function()
 			local _6 = buffer.create(13)
 			buffer.writeu8(_6, 0, 1)
 			local _7 = mouse.Hit.Position

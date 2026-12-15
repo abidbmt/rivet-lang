@@ -432,6 +432,47 @@ on delivered.Event |who, crates| {
 delivered.Fire(player, 2)
 ```
 
+A round is a loop that waits, one stage after another, written in the order it is played. Each frame's step is for what moves.
+
+```rivet
+use rivet.round.{count_down, wait_for_players}
+
+enum Phase {
+    Waiting
+    Starting(seconds: int)
+    Playing
+}
+
+var phase = Phase.Waiting
+
+spawn {
+    loop {
+        phase = .Waiting
+        await wait_for_players(2)
+        await count_down(10, |seconds| { phase = .Starting(seconds) })
+        phase = .Playing
+        await task.wait(90)
+    }
+}
+```
+
+```rivet,avoid
+var starts = os.clock() + 10
+
+on RunService.Heartbeat {
+    let now = os.clock()
+
+    match phase {
+        Starting(_) => {
+            if now >= starts {
+                phase = .Playing
+            }
+        }
+        _ => {}
+    }
+}
+```
+
 ## Cleaning up
 
 What belongs to something ends with it. `until owner` ends a handler, timer or `spawn` block when that Instance is destroyed. A `Lifetime` is one that code ends. `defer` runs when its block ends, however it ends, so cleanup is written once, beside what it cleans up.
@@ -488,6 +529,43 @@ fn run_match(seconds: int) {
     await task.wait(seconds)
     running = false
     arena.Destroy()
+}
+```
+
+A handler that runs once ends its own `Lifetime`, with no flag to test.
+
+```rivet
+fn coin_at(spot: Vector3) {
+    let coin = Part(
+        Name: "Coin",
+        Size: Vector3(0.4, 3, 3),
+        Position: spot,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    )
+
+    let untaken = Lifetime(within: coin)
+
+    on coin.Touched until untaken |hit| {
+        let character = hit.Parent as? Model ?? return
+        Players.GetPlayerFromCharacter(character) ?? return
+        untaken.end()
+        coin.Destroy()
+    }
+}
+```
+
+```rivet,avoid
+var taken = false
+
+on coin.Touched |hit| {
+    if taken {
+        return
+    }
+
+    taken = true
+    coin.Destroy()
 }
 ```
 

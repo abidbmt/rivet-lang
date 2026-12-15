@@ -9,10 +9,38 @@ local function rivet_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local rivet_pending = setmetatable({}, { __mode = "k" })
+
+local function rivet_defer(f: () -> ()): () -> ()
+	local co = coroutine.running()
+	local list = rivet_pending[co]
+
+	if list == nil then
+		rivet_pending[co] = { f }
+	else
+		table.insert(list, f)
+	end
+
+	return f
+end
+
+local function rivet_done(f: () -> ())
+	local list = rivet_pending[coroutine.running()]
+
+	while true do
+		local g = table.remove(list)
+		g()
+
+		if g == f then
+			return
+		end
+	end
+end
+
+local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 1130 51 1137 0 1138 20 1139 21 1141 30 1143 31 1144 32 1145 33 1146 34 1147 35 1148 36 1149 37 1150 30 1152 40 1154 41 1155 42 1156 43 1157 44 1158 40 1160 48 1163 51 1173 52 1186 58 1187 59 1193 60 1197 63 1198 64 1204 65 1207 69 1208 70 1214 71 1215 70 1217 74 1218 75 1224 76 1227 81 1228 82 1232 85 1233 86 1234 87 1235 89 1236 90 1237 91 1238 92 1239 93 1240 94 1241 95 1242 96 1243 99 1245 101 1246 102 1247 103 1250 106 1260 108 1261 109 1262 110 1264 112 1265 113 1266 114 1273 121 1274 114 1276 126 1277 127 1278 128 1280 130 1281 131 1282 132 1283 133 1284 134 1288 138 1289 139 1290 140 1293 143 1295 145 1296 146 1314 151 1315 152 1316 153 1317 154 1318 155 1319 156 1320 157 1321 158 1322 159 1323 162 1324 163 1325 164 1327 166 1328 167 1329 168 1330 169 1331 170 1333 172 1334 173 1335 174 1338 177 1344 178 1345 179 1346 180 1348 182 1349 183 1350 184 1351 185 1356 190 1357 191 1358 192 1360 194 1361 195 1363 196 1380 198 1383 199 1386 202 1392 205 1393 206 1394 207 1395 208 1397 210 1402 212 1405 213 1406 214 1408 216 1410 218 1411 219 1414 222 1416 212 1418 225 1420 227 1421 228 1425 233 1426 234 1432 236 1433 237 1436 240 1437 241 1438 242 1439 241 1441 247 1442 248 1444 250 1445 251 1446 252 1448 253 1450 255 1452 256 1455 259 1459 298 1460 299 1461 300 1462 301 1464 302 1468 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1310 51 1317 0 1318 20 1319 21 1321 30 1323 31 1324 32 1325 33 1326 34 1327 35 1328 36 1329 37 1330 30 1332 40 1334 41 1335 42 1336 43 1337 44 1338 40 1340 48 1343 51 1353 52 1366 58 1367 59 1373 60 1377 63 1378 64 1384 65 1387 69 1388 70 1394 71 1395 70 1397 74 1398 75 1404 76 1407 80 1408 83 1412 84 1414 85 1416 86 1423 83 1427 93 1428 94 1429 95 1430 96 1431 97 1432 98 1433 99 1434 100 1435 103 1437 105 1438 106 1448 107 1454 108 1455 109 1457 111 1458 112 1459 113 1463 117 1464 113 1466 122 1467 123 1469 125 1470 126 1473 129 1475 131 1476 132 1477 133 1478 134 1479 135 1483 139 1486 140 1490 143 1492 145 1493 146 1511 151 1512 152 1513 153 1514 154 1515 155 1516 156 1517 157 1518 158 1519 159 1520 162 1521 163 1522 164 1524 166 1525 167 1526 168 1527 169 1528 170 1530 172 1531 173 1532 174 1535 177 1541 178 1542 179 1543 180 1545 182 1546 183 1547 184 1548 185 1553 190 1554 191 1555 192 1557 194 1558 195 1560 196 1577 198 1580 199 1583 202 1589 205 1590 206 1591 207 1592 208 1594 210 1599 212 1602 213 1603 214 1605 216 1607 218 1608 219 1611 222 1613 212 1615 225 1616 226 1622 231 1623 232 1629 234 1630 235 1633 238 1634 239 1635 240 1636 239 1638 245 1639 246 1641 248 1642 249 1643 250 1645 251 1647 253 1649 254 1652 257 1656 294 1657 295 1658 296 1659 297 1661 298 1665 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 43
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -82,6 +110,29 @@ do
 		return table.concat(out, "\n")
 	end
 
+	-- What a thread left to clean up when it stopped or `until` ended it:
+	-- each `defer` it reached, last first. Their stops, as text, or nil.
+	function rivet_unwind(thread: thread): string?
+		local list = rivet_pending[thread]
+
+		if list == nil then
+			return nil
+		end
+
+		rivet_pending[thread] = nil
+		local failed
+
+		for i = #list, 1, -1 do
+			local ok, message = xpcall(list[i], trace)
+
+			if not ok then
+				failed = if failed then `{failed}\n{message}` else message
+			end
+		end
+
+		return failed
+	end
+
 	-- On Roblox, a stop's first line (its Rivet place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
@@ -142,6 +193,12 @@ do
 				end
 
 				local text = `{message}\n  in the {started}`
+				local failed = rivet_unwind(coroutine.running())
+
+				if failed then
+					text ..= `\nthen, cleaning up: {failed}`
+				end
+
 				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 
 				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
@@ -156,6 +213,23 @@ end
 
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
+local rivet_started = 0
+
+local function rivet_end(thread: thread)
+	local status = coroutine.status(thread)
+
+	if status == "suspended" then
+		task.cancel(thread)
+		local failed = rivet_unwind(thread)
+
+		if failed then
+			task.spawn(error, `{failed}\n  in a \`defer\`, run as \`until\` ended its thread`, 0)
+		end
+	elseif status ~= "dead" then
+		task.defer(rivet_end, thread)
+	end
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -174,21 +248,127 @@ local function rivet_until<T>(item: T, owner: Instance): T
 				connection:Disconnect()
 			end
 
-			for thread in bag.threads do
-				if not pcall(task.cancel, thread) then
-					task.defer(task.cancel, thread)
-				end
+			local ending = {}
+
+			for thread, n in bag.threads do
+				table.insert(ending, { n, thread })
+			end
+
+			table.sort(ending, function(a, b)
+				return a[1] > b[1]
+			end)
+
+			for _, t in ending do
+				rivet_end(t[2])
 			end
 		end)
 	end
 
 	if type(item) == "thread" then
-		bag.threads[item] = true
+		rivet_started += 1
+		bag.threads[item] = rivet_started
 	else
 		table.insert(bag.connections, item)
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		rivet_end(item)
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -1134,7 +1314,7 @@ end, {
 	{"played", "int", nil},
 }, false)
 
-local standing
+local tile_at, standing
 local LOBBY: vector = Vector3.new(0, 3, 0)
 local ARENA: vector = Vector3.new(0, 80, 160)
 
@@ -1224,57 +1404,72 @@ end
 	character:PivotTo(CFrame.new(to))
 end
 
-@native local function build_arena()
-	local arena = Instance.new("Folder")
-	arena.Name = "Arena"
-	arena.Parent = workspace
+local function build_arena()
+	local folder = Instance.new("Folder")
+	folder.Name = "Arena"
 
-	for x = 1, 9 do
-		for z = 1, 9 do
-			local light: boolean = (x + z) % 2 == 0
-			local tile = Instance.new("Part")
-			tile.Name = "Tile"
-			tile.Size = Vector3.new(7.7, 1, 7.7)
-			tile.CFrame = CFrame.new(ARENA + Vector3.new((x - 5) * 8, 0, (z - 5) * 8))
-			tile.Color = if light then Color3.fromRGB(235, 235, 245) else Color3.fromRGB(150, 160, 200)
-			tile.Material = Enum.Material.SmoothPlastic
-			tile.Anchored = true
-			tile.Parent = arena
-			local stepped: boolean = false
-
-			tile.Touched:Connect(rivet_thread("`on` at main.rivet:87", function(hit)
-				if stepped then
-					return
+	do
+		do
+			for x = 1, 9 do
+				do
+					for z = 1, 9 do
+						tile_at(x - 5, z - 5).Parent = folder
+					end
 				end
-
-				local character = hit.Parent
-
-				if character ~= nil and not character:IsA("Model") then
-					character = nil
-				end
-
-				if character == nil then
-					return
-				end
-
-				if Players:GetPlayerFromCharacter(character) ~= nil then
-					stepped = true
-					tile.Color = Color3.fromRGB(230, 70, 60)
-
-					rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:98", function()
-						tile.Anchored = false
-						tile.CanCollide = false
-					end, true)), arena)
-				end
-			end, true))
+			end
 		end
 	end
 
-	return arena
+	folder.Parent = workspace
+	return folder
+end
+
+function tile_at(x: number, z: number)
+	local tile = Instance.new("Part")
+	tile.Name = "Tile"
+	tile.Size = Vector3.new(7.7, 1, 7.7)
+	tile.CFrame = CFrame.new(ARENA + Vector3.new(x * 8, 0, z * 8))
+	tile.Color = if (x + z) % 2 == 0 then Color3.fromRGB(235, 235, 245) else Color3.fromRGB(150, 160, 200)
+	tile.Material = Enum.Material.SmoothPlastic
+	tile.Anchored = true
+	local untouched = rivet_life(tile)
+
+	rivet_tie(tile.Touched:Connect(rivet_thread("`on` at main.rivet:91", function(hit)
+		local character = hit.Parent
+
+		if character ~= nil and not character:IsA("Model") then
+			character = nil
+		end
+
+		if character == nil then
+			return
+		end
+
+		local _6 = Players:GetPlayerFromCharacter(character)
+
+		if _6 == nil then
+			return
+		end
+
+		rivet_life_end(untouched)
+		tile.Color = Color3.fromRGB(230, 70, 60)
+
+		rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:97", function()
+			tile.Anchored = false
+			tile.CanCollide = false
+		end, true)), tile)
+	end, true)), untouched)
+
+	return tile
 end
 
 @native local function play(players: {any})
 	local arena = build_arena()
+
+	local _7 = rivet_defer(function()
+		arena:Destroy()
+	end)
+
 	local alive: {any} = {}
 
 	for _, player in players do
@@ -1285,28 +1480,30 @@ end
 		end
 	end
 
-	if #alive < 1 then
-		arena:Destroy()
+	local alive_len: number = #alive
+
+	if alive_len < 1 then
+		rivet_done(_7)
 		return
 	end
 
-	local alone: boolean = #alive == 1
+	local alone: boolean = alive_len == 1
 
 	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:131", @native function(player)
 		do
-			local _6 = 0
+			local _8 = 0
 
-			for _7 = 1, #alive do
-				local p = alive[_7]
+			for _9 = 1, #alive do
+				local p = alive[_9]
 
 				if p ~= player then
-					_6 += 1
-					alive[_6] = p
+					_8 += 1
+					alive[_8] = p
 				end
 			end
 
-			for _7 = #alive, _6 + 1, -1 do
-				alive[_7] = nil
+			for _9 = #alive, _8 + 1, -1 do
+				alive[_9] = nil
 			end
 		end
 	end, true)), arena)
@@ -1361,31 +1558,31 @@ end
 		task.wait(0.25)
 
 		do
-			local _8 = 0
+			local _10 = 0
 
-			for _9 = 1, #alive do
-				local player = alive[_9]
+			for _11 = 1, #alive do
+				local player = alive[_11]
 
 				if standing(player) then
-					_8 += 1
-					alive[_8] = player
+					_10 += 1
+					alive[_10] = player
 				end
 			end
 
-			for _9 = #alive, _8 + 1, -1 do
-				alive[_9] = nil
+			for _11 = #alive, _10 + 1, -1 do
+				alive[_11] = nil
 			end
 		end
 
-		local alive_len: number = #alive
+		local alive_len_: number = #alive
 
-		if alive_len == 0 or not alone and alive_len == 1 then
+		if alive_len_ == 0 or not alone and alive_len_ == 1 then
 			break
 		end
 
-		local _10 = math.ceil(ends - os.clock())
-		if _10 * 0 ~= 0 then rivet_whole("math.ceil") end
-		status = `{alive_len} standing, {_10} s left`
+		local _12 = math.ceil(ends - os.clock())
+		if _12 * 0 ~= 0 then rivet_whole("math.ceil") end
+		status = `{alive_len_} standing, {_12} s left`
 		rivet_synced(1)
 	end
 
@@ -1394,18 +1591,18 @@ end
 			remote_tell:FireAllClients("You lasted the whole match!")
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		else
-			local _11 = math.floor(os.clock() - start)
-			if _11 * 0 ~= 0 then rivet_whole("math.floor") end
-			remote_tell:FireAllClients(`You lasted {_11} s`)
+			local _13 = math.floor(os.clock() - start)
+			if _13 * 0 ~= 0 then rivet_whole("math.floor") end
+			remote_tell:FireAllClients(`You lasted {_13} s`)
 		end
 	else
-		local alive_len_: number = #alive
+		local alive_len__: number = #alive
 
-		if alive_len_ == 1 then
+		if alive_len__ == 1 then
 			remote_tell:FireAllClients(`{alive[1].Name} wins!`)
 			add_win(alive[1] or rivet_past_end(alive, 1))
-		elseif alive_len_ > 1 then
-			remote_tell:FireAllClients(`Time! {alive_len_} players share the win`)
+		elseif alive_len__ > 1 then
+			remote_tell:FireAllClients(`Time! {alive_len__} players share the win`)
 
 			for _, player in alive do
 				add_win(player)
@@ -1415,11 +1612,11 @@ end
 		end
 	end
 
-	arena:Destroy()
-
 	for _, player in alive do
 		send(player, LOBBY)
 	end
+
+	rivet_done(_7)
 end
 
 @native function standing(player)
@@ -1456,7 +1653,7 @@ end
 	end
 end
 
-task.spawn(rivet_thread("`spawn` at main.rivet:284", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:280", @native function()
 	while true do
 		wait_in_lobby()
 		status = "Match on"

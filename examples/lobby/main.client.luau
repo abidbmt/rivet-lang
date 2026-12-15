@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 478 1 479 2 481 4 482 5 484 6 485 7 487 9 488 10 489 11 495 4 496 48 505 265 506 266 512 267 518 268 524 269 527 265 529 273 531 274 537 275 543 277 548 278 550 279 551 280 552 281 553 282 555 283 560 278 563 286 565 287 566 288 567 289 568 290 569 291 570 292 572 293 577 286 581 277 587 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 488 1 489 2 491 4 492 5 494 6 495 7 497 9 498 10 499 11 505 4 506 48 515 263 516 264 529 265 532 263 534 269 536 270 537 271 543 273 548 274 550 275 551 276 552 277 553 278 555 279 560 274 563 282 565 283 566 284 567 285 568 286 569 287 570 288 572 289 577 282 581 273 587 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -470,6 +470,16 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	return v
 end
 
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+
+	return c
+end
+
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
@@ -503,19 +513,14 @@ end
 remote_synced_status.OnClientEvent:Connect(rivet_thread("remote `synced_status`", synced_status, true))
 
 @native local function knocked(push: vector)
-	local player = Players.LocalPlayer
+	local root
+	local it = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
-	if player == nil then
-		return
+	if it ~= nil then
+		root = rivet_child_sure(it, "HumanoidRootPart")
+	else
+		root = nil
 	end
-
-	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if character == nil then
-		return
-	end
-
-	local root = character.PrimaryPart
 
 	if root == nil then
 		return
@@ -528,13 +533,8 @@ remote_knocked.OnClientEvent:Connect(rivet_thread("remote `knocked`", knocked, t
 
 do
 	local function _1()
-		local player = Players.LocalPlayer
-
-		if player == nil then
-			return
-		end
-
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "main.rivet:261")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:257")
 
 		if gui == nil then
 			return
