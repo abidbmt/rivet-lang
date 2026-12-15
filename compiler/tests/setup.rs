@@ -70,7 +70,7 @@ fn setup_copies_rivet_and_says_how_to_reach_it() {
     );
     assert!(said.contains("export PATH="), "{said}");
     assert!(
-        said.contains("no rivet-vscode-win32-x64.vsix beside rivet"),
+        said.contains(&format!("no {} beside rivet", rivet::setup::extension())),
         "{said}"
     );
     // Run again from where it was put: nothing to copy.

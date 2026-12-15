@@ -6,9 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::cloud;
-
-/// The commit this rivet was built from, when CI built it.
-pub const COMMIT: Option<&str> = option_env!("RIVET_COMMIT");
+use crate::version;
 
 const REPO: &str = "abidbmt/rivet-lang";
 
@@ -91,7 +89,8 @@ pub fn update() -> Result<String, String> {
         ("Accept", "application/vnd.github+json"),
         ("User-Agent", "rivet"),
     ];
-    let url = format!("{}/repos/{REPO}/releases/tags/latest", base());
+    // The newest numbered release, as GitHub marks it.
+    let url = format!("{}/repos/{REPO}/releases/latest", base());
     let answer = cloud::send_with("GET", &url, &headers, &cloud::Body::None, None)?;
     match answer.status {
         200 => {}
@@ -105,11 +104,16 @@ pub fn update() -> Result<String, String> {
         n => return Err(format!("GitHub gave {n} for the release \"latest\"")),
     }
     let release = crate::json::parse(&answer.text())?;
-    let commit = release.get_str("target_commitish").unwrap_or("");
-    let short = &commit[..commit.len().min(12)];
-    if COMMIT.is_some_and(|c| c == commit) {
+    let tag = release.get_str("tag_name").unwrap_or("");
+    let newest = version::parse(tag)
+        .ok_or_else(|| format!("the newest release's tag, `{tag}`, is no version"))?;
+    let newest_text = tag.trim_start_matches('v');
+    if let Some(have) = version::RELEASE.and_then(version::parse)
+        && have >= newest
+    {
         return Ok(format!(
-            "rivet is already the newest build (main at {short})\n"
+            "rivet {} is the newest release\n",
+            version::RELEASE.unwrap_or_default()
         ));
     }
     let name = asset_name();
@@ -120,9 +124,7 @@ pub fn update() -> Result<String, String> {
         .iter()
         .find(|a| a.get_str("name") == Some(name.as_str()))
         .ok_or_else(|| {
-            format!(
-                "the release has no {name}: builds are made for Windows only, so build rivet from the repository"
-            )
+            format!("release {newest_text} has no {name}, so build rivet from the repository")
         })?;
     let id = asset
         .get("id")
@@ -156,7 +158,10 @@ pub fn update() -> Result<String, String> {
     executable(&new);
     executable(&unzipped.join(format!("luau{}", std::env::consts::EXE_SUFFIX)));
 
-    println!("downloaded the build of main at {short}");
+    match version::RELEASE {
+        Some(have) => println!("downloaded rivet {newest_text} (this is {have})"),
+        None => println!("downloaded rivet {newest_text}"),
+    }
     // The new rivet installs itself, so what setup does is always the newest.
     let status = Command::new(&new)
         .arg("setup")
@@ -180,11 +185,3 @@ fn executable(path: &Path) {
 
 #[cfg(not(unix))]
 fn executable(_: &Path) {}
-
-/// `rivet --version`: the commit it was built from.
-pub fn version() -> String {
-    match COMMIT {
-        Some(c) => format!("rivet, built from main at {}\n", &c[..c.len().min(12)]),
-        None => "rivet, built here (not by CI)\n".to_string(),
-    }
-}
