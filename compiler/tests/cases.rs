@@ -118,11 +118,7 @@ fn analyzed(dir: &Path) -> String {
         .unwrap_or_else(|e| {
             panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
         });
-    format!(
-        "{}{}",
-        String::from_utf8_lossy(&run.stdout),
-        String::from_utf8_lossy(&run.stderr)
-    )
+    rivet::tests::printed(&run)
 }
 
 /// What one file did at one level.
