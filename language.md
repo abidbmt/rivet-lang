@@ -1633,6 +1633,39 @@ client {
 }
 ```
 
+### Studio plugins
+
+A folder whose `rivet.toml` has `[plugin]` is a Studio plugin, not a game. It may use what Roblox lets only a plugin use, such as `plugin`, `Selection.Get()` and `ChangeHistoryService`; a game that does is told so. A plugin runs in Studio's editor, so `client`, remotes, `saved`, `player`, `synced` and `input` are errors in one. `rivet place` builds `build/plugin.rbxm`, and `rivet dev` puts each build in Studio's plugins folder, named for the folder. Its tests run off Roblox as a game's do.
+
+```toml
+# rivet.toml
+[plugin]
+```
+
+```rivet
+-- tidy/main.rivet
+fn snapped(at: Vector3, grid: number) -> Vector3 {
+    Vector3(math.round(at.X / grid) * grid, at.Y, math.round(at.Z / grid) * grid)
+}
+
+let toolbar = plugin.CreateToolbar("Tidy")!
+let snap = toolbar.CreateButton("TidySnap", "Move each selected part onto the grid", "", "Snap")!
+
+on snap.Click {
+    let id = ChangeHistoryService.TryBeginRecording("Snap", "Snap") as? string
+
+    for picked in Selection.Get() {
+        if let part = picked as? BasePart {
+            part.Position = snapped(part.Position, plugin.GridSize)
+        }
+    }
+
+    if let recording = id {
+        ChangeHistoryService.FinishRecording(recording, .Commit, nil)
+    }
+}
+```
+
 ### Errors
 
 `Result[T, E]` holds a value, `Ok(v)`, or an error, `Err(e)`. `try` gives back the error at once, and gives the value otherwise. Before a Roblox call, `try` catches the call's error as a `string`. `??` gives a value for an error, as for a `nil`. `match` takes `Ok` and `Err` apart. A call that gives back a Result nobody looks at is a compile error; `let _ =` drops it on purpose.
