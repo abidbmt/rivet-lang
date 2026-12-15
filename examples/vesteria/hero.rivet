@@ -134,13 +134,12 @@ pub fn gain_exp(player: Player, amount: number) {
     }
 }
 
--- Puts `count` of an item in the bag, on its stacks first: all of them, or none when they don't fit.
-pub fn give(player: Player, item: Item, count: int = 1) -> bool {
-    let hero = Hero.of(player) ?? return false
+-- Puts `count` of an item in a bag, on its stacks first: all of them, or none when they don't fit.
+pub fn stow(bag: [Stack], item: Item, count: int) -> bool {
     let most = item.info().stack
-    var room = (BAG_SIZE - hero.bag.len()) * most
+    var room = (BAG_SIZE - bag.len()) * most
 
-    for stack in hero.bag {
+    for stack in bag {
         if stack.item == item {
             room += most - stack.count
         }
@@ -152,7 +151,7 @@ pub fn give(player: Player, item: Item, count: int = 1) -> bool {
 
     var left = count
 
-    for stack in hero.bag {
+    for stack in bag {
         if left > 0 and stack.item == item and stack.count < most {
             let put = math.min(left, most - stack.count)
             stack.count += put
@@ -162,11 +161,49 @@ pub fn give(player: Player, item: Item, count: int = 1) -> bool {
 
     while left > 0 {
         let put = math.min(left, most)
-        hero.bag.push(Stack(item: item, count: put))
+        bag.push(Stack(item: item, count: put))
         left -= put
     }
 
     true
+}
+
+-- How many of an item a bag holds, over all its stacks.
+pub fn held(bag: [Stack], item: Item) -> int {
+    var count = 0
+
+    for stack in bag {
+        if stack.item == item {
+            count += stack.count
+        }
+    }
+
+    count
+}
+
+-- Takes `count` of an item out of a bag: all of them, or none when it holds fewer.
+pub fn unstow(bag: [Stack], item: Item, count: int) -> bool {
+    if held(bag, item) < count {
+        return false
+    }
+
+    var left = count
+
+    for stack in bag {
+        if left > 0 and stack.item == item {
+            let took = if stack.count < left { stack.count } else { left }
+            stack.count -= took
+            left -= took
+        }
+    }
+
+    bag.retain(|stack| stack.count > 0)
+    true
+}
+
+pub fn give(player: Player, item: Item, count: int = 1) -> bool {
+    let hero = Hero.of(player) ?? return false
+    stow(hero.bag, item, count)
 }
 
 -- Takes one from the stack at `place` in the bag, and gives what it was.

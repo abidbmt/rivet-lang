@@ -3,6 +3,8 @@ use hero.{Hero, Vitals, Stack, BAG_SIZE, raise, equip, unequip, use_item, drop_i
 use levels.{exp_to_next_level}
 use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
+use party.{Partying, invite, join_party, turn_down, leave_party, kick}
+use trade.{Dealing, Offer, ask_trade, accept_trade, turn_down_trade, put_up, take_down, put_up_gold, set_ready, cancel_trade}
 use rivet.note.{note}
 use rivet.text.{grouped}
 
@@ -183,7 +185,9 @@ client fn action_text(stack: Stack?) -> string {
 client fn drop_text(stack: Stack?) -> string {
     let held = stack ?? return ""
 
-    if shop_open {
+    if Dealing.mine.with_name != "" {
+        "Offer"
+    } else if shop_open {
         "Sell for {grouped(held.item.info().sell * held.count)}"
     } else {
         "Drop"
@@ -282,7 +286,9 @@ client fn bag_window() -> Frame {
             let stack = picked_stack() ?? return
             picked = nil
 
-            if shop_open {
+            if Dealing.mine.with_name != "" {
+                put_up(place, stack.count)
+            } else if shop_open {
                 await sell(place, stack.count)
             } else {
                 drop_item(place)
@@ -549,6 +555,226 @@ client fn shop_window() -> Frame {
     }
 }
 
+client fn small_button(text: string, x: number, width: int) -> TextButton {
+    TextButton(
+        Position: UDim2(x, 0, 1, -34),
+        Size: UDim2(0, width, 0, 30),
+        BackgroundColor3: EDGE,
+        Text: text,
+        TextColor3: LIGHT,
+        Font: .SourceSansBold,
+        TextScaled: true,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+    }
+}
+
+-- A question from another player, with a yes and a no.
+client fn asking(text: string, shown: bool, yes: fn(), no: fn()) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0),
+        Position: UDim2(0.5, 0, 0, 110),
+        Size: UDim2(0, 360, 0, 84),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.1,
+        Visible: shown,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        TextLabel(
+            Position: UDim2(0, 10, 0, 6),
+            Size: UDim2(1, -20, 0, 34),
+            BackgroundTransparency: 1,
+            Text: text,
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        let accept = small_button("Accept", 0.1, 120)
+        let decline = small_button("Decline", 0.55, 120)
+
+        on accept.Activated {
+            yes()
+        }
+
+        on decline.Activated {
+            no()
+        }
+    }
+}
+
+client fn member_row(name: string, id: int, leader: int) -> Frame {
+    let me = Players.LocalPlayer?.UserId ?? 0
+
+    Frame(Size: UDim2(1, 0, 0, 24), BackgroundTransparency: 1) {
+        TextLabel(
+            Size: UDim2(1, -30, 1, 0),
+            BackgroundTransparency: 1,
+            Text: if id == leader { "{name} (leader)" } else { name },
+            TextColor3: if id == me { GOLD } else { LIGHT },
+            TextStrokeTransparency: 0.5,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let out = TextButton(
+            Position: UDim2(1, -26, 0, 0),
+            Size: UDim2(0, 26, 1, 0),
+            BackgroundColor3: EDGE,
+            Text: "x",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            Visible: leader == me and id != me,
+        )
+
+        on out.Activated {
+            kick(Players.playing.find(|one| one.UserId == id) ?? return)
+        }
+    }
+}
+
+client fn party_window() -> Frame {
+    let partying = Partying.mine
+    let members = partying.names
+
+    Frame(
+        Position: UDim2(0, 16, 0, 80),
+        Size: UDim2(0, 200, 0, 40 + members.len() * 26),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.3,
+        Visible: members.len() > 0,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+        UIPadding(PaddingTop: UDim(0, 6), PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+
+        Frame(Size: UDim2(1, 0, 1, -40), BackgroundTransparency: 1) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            for (i, name) in members.enumerate() {
+                member_row(name, partying.ids[i], partying.ids[1])
+            }
+        }
+
+        let leave = small_button("Leave party", 0, 184)
+
+        on leave.Activated {
+            leave_party()
+        }
+    }
+}
+
+client fn offer_lines(offer: Offer, mine: bool) -> ScrollingFrame {
+    ScrollingFrame(
+        Position: UDim2(0, 0, 0, 30),
+        Size: UDim2(1, 0, 1, -100),
+        BackgroundTransparency: 1,
+        AutomaticCanvasSize: .Y,
+        CanvasSize: UDim2(0, 0, 0, 0),
+    ) {
+        UIListLayout(Padding: UDim(0, 2))
+
+        for (index, stack) in offer.stacks.enumerate() {
+            let line = TextButton(
+                Size: UDim2(1, 0, 0, 24),
+                BackgroundColor3: PANEL,
+                Text: "{stack.item.info().name} x{stack.count}",
+                TextColor3: LIGHT,
+                Font: .SourceSans,
+                TextScaled: true,
+                TextXAlignment: .Left,
+                AutoButtonColor: mine,
+            )
+
+            on line.Activated {
+                if mine {
+                    take_down(index)
+                }
+            }
+        }
+    }
+}
+
+client fn offer_side(title: string, offer: Offer, mine: bool, x: number) -> Frame {
+    Frame(
+        Position: UDim2(x, 0, 0, 34),
+        Size: UDim2(0.48, 0, 1, -84),
+        BackgroundTransparency: 1,
+    ) {
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: if offer.ready { "{title} (ready)" } else { title },
+            TextColor3: if offer.ready { STAMINA } else { LIGHT },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        offer_lines(offer, mine)
+
+        let gold = TextBox(
+            Position: UDim2(0, 0, 1, -62),
+            Size: UDim2(1, 0, 0, 28),
+            BackgroundColor3: PANEL,
+            Text: "{offer.gold}",
+            PlaceholderText: "gold",
+            TextColor3: GOLD,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextEditable: mine,
+            ClearTextOnFocus: false,
+        )
+
+        on gold.FocusLost {
+            if mine {
+                put_up_gold(int.parse(gold.Text) ?? 0)
+            }
+        }
+    }
+}
+
+client fn trade_window() -> Frame {
+    let dealing = Dealing.mine
+    let them = dealing.with_name
+
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0, 16, 0.5, -40),
+        Size: UDim2(0, 420, 0, 400),
+        BackgroundColor3: Color3.fromRGB(24, 20, 30),
+        BackgroundTransparency: 0.1,
+        Visible: them != "",
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+        UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: if dealing.counting { "Both ready: trading in a few seconds" } else { "Trading with {them}" },
+            TextColor3: if dealing.counting { STAMINA } else { LIGHT },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        offer_side("You", dealing.mine, true, 0)
+        offer_side(them, dealing.theirs, false, 0.52)
+
+        let ready = small_button(if dealing.mine.ready { "Not ready" } else { "Ready" }, 0, 190)
+        let cancel = small_button("Cancel", 0.52, 190)
+
+        on ready.Activated {
+            set_ready(not Dealing.mine.mine.ready)
+        }
+
+        on cancel.Activated {
+            cancel_trade()
+        }
+    }
+}
+
 client fn fallen_window() -> Frame {
     Frame(
         Size: UDim2(1, 0, 1, 0),
@@ -644,6 +870,45 @@ client {
         }
     }
 
+    -- Another player's body offers a party and a trade.
+    on Players.spawned |player, character, life| {
+        if player == me {
+            return
+        }
+
+        let root = character.HumanoidRootPart
+
+        let asking_party = ProximityPrompt(
+            ActionText: "Invite to party",
+            ObjectText: player.Name,
+            MaxActivationDistance: 12,
+            HoldDuration: 0,
+            RequiresLineOfSight: false,
+            Parent: root,
+        ) until life
+
+        let asking_trade = ProximityPrompt(
+            ActionText: "Trade",
+            ObjectText: player.Name,
+            KeyboardKeyCode: .F,
+            GamepadKeyCode: .ButtonB,
+            UIOffset: Vector2(0, 80),
+            MaxActivationDistance: 12,
+            HoldDuration: 0,
+            RequiresLineOfSight: false,
+            Parent: root,
+        ) until life
+
+        on asking_party.Triggered {
+            invite(player)
+        }
+
+        on asking_trade.Triggered {
+            ask_trade(player)
+            bag_open = true
+        }
+    }
+
     ScreenGui(Name: "Vesteria", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         hud()
         skill_bar()
@@ -651,6 +916,26 @@ client {
         bag_window()
         stats_window()
         shop_window()
+        party_window()
+        trade_window()
+
+        asking(
+            "{Partying.mine.invite_from} invites you to their party",
+            Partying.mine.invite_from != "",
+            || join_party(),
+            || turn_down(),
+        )
+
+        asking(
+            "{Dealing.mine.asked_from} wants to trade",
+            Dealing.mine.asked_from != "",
+            || {
+                accept_trade()
+                bag_open = true
+            },
+            || turn_down_trade(),
+        )
+
         fallen_window()
 
         TextLabel(
