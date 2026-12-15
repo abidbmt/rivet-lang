@@ -1881,4 +1881,33 @@ end
 build_meadow()
 run_sky()
 rivet_saved_start({Gatherer})
-return nil
+
+return {
+	["rules"] = {
+		in_shower = in_shower,
+		stars_per_second = stars_per_second,
+		motes_of = motes_of,
+		burst = burst,
+		bounce = bounce,
+		settled = settled,
+		dropped = dropped,
+		spot = spot,
+		title = title,
+		short = short,
+	},
+	["gatherer"] = {
+		gather = gather,
+		bank = bank,
+		knock = knock,
+	},
+	["look"] = {
+		flash = flash,
+	},
+	["meadow"] = {
+		build_meadow = build_meadow,
+	},
+	["sky"] = {
+		drift = drift,
+		run_sky = run_sky,
+	},
+}

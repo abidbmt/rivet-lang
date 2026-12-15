@@ -2551,4 +2551,24 @@ end
 local _, cinder = build_courtyard()
 burn(cinder)
 rivet_saved_start({Keeper})
-return nil
+
+return {
+	["courtyard"] = {
+		build_courtyard = build_courtyard,
+	},
+	["rules"] = {
+		pass_to = pass_to,
+		fuse_for = fuse_for,
+		title = title,
+		names_of = names_of,
+		Pass = {
+			text = Pass_text,
+		},
+	},
+	["round"] = {
+		headline = headline,
+		light = light,
+		begin = begin,
+		burn = burn,
+	},
+}

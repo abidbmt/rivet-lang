@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2039 741 2054 0 2140 456 2144 0 2146 575 2154 764 2166 801 2178 3 2179 8 2180 9 2181 8 2182 10 2183 8 2184 3 2186 15 2187 22 2188 23 2189 22 2190 24 2191 22 2192 25 2193 22 2194 26 2195 22 2196 15 2199 31 2200 32 2201 31 2202 33 2203 31 2204 34 2205 31 2206 35 2207 31 2208 15 2211 40 2212 41 2213 40 2214 42 2215 40 2216 43 2217 40 2218 44 2219 40 2220 15 2223 49 2224 15 2226 53 2227 60 2228 61 2229 60 2230 62 2231 60 2232 63 2233 60 2234 64 2235 60 2236 53 2239 70 2240 71 2241 70 2242 72 2243 70 2244 73 2245 70 2246 74 2247 70 2248 53 2251 79 2252 80 2253 79 2254 81 2255 79 2256 82 2257 79 2258 83 2259 79 2260 53 2263 88 2264 53 2266 126 2267 127 2268 128 2269 129 2272 131 2273 132 2278 135 2279 136 2282 135 2284 140 2285 141 2286 142 2289 145 2292 142 2294 149 2295 150 2296 149 2298 154 2299 155 2300 156 2301 157 2302 158 2307 162 2308 163 2309 162 2311 166 2312 167 2313 166 2315 171 2316 172 2317 173 2319 174 2320 175 2321 176 2322 177 2323 176 2325 187 2326 188 2327 187 2329 201 2330 202 2335 206 2336 207 2337 208 2340 211 2341 212 2342 213 2346 217 2347 213 2349 221 2350 222 2351 223 2354 226 2355 227 2358 230 2359 227 2361 234 2362 235 2365 234 2367 238 2368 239 2369 238 2371 243 2372 244 2373 245 2376 248 2377 249 2380 252 2381 249 2383 255 2384 256 2385 255 2387 266 2388 267 2389 266 2391 389 2392 390 2393 391 2394 392 2395 393 2396 394 2397 395 2398 396 2399 397 2400 398 2402 400 2403 401 2404 402 2405 401 2406 403 2407 401 2408 400 2410 407 2411 408 2412 407 2414 412 2415 413 2416 414 2417 413 2418 415 2419 413 2420 416 2421 413 2422 417 2423 413 2424 412 2426 421 2427 422 2428 423 2429 422 2430 424 2431 422 2432 425 2433 422 2434 426 2435 422 2436 421 2438 434 2439 469 2440 470 2441 471 2442 472 2443 473 2444 476 2445 477 2446 478 2447 479 2448 480 2450 483 2451 484 2452 485 2453 484 2454 486 2455 484 2456 483 2458 490 2459 491 2460 490 2462 494 2463 495 2464 494 2466 498 2467 499 2469 501 2470 502 2480 503 2484 507 2485 503 2487 510 2488 511 2489 512 2490 513 2494 517 2495 513 2497 520 2498 521 2514 520 2516 524 2517 525 2519 527 2520 528 2521 529 2525 533 2526 529 2528 537 2529 538 2531 540 2533 541 2534 542 2535 543 2536 544 2537 545 2538 546 2540 547 2549 548 2550 549 2551 550 2552 551 2553 540 2555 554 2557 555 2558 556 2560 557 2569 558 2570 554 2573 562 2574 563 2577 564 2582 565 2584 566 2593 567 2594 563 2596 570 2599 573 2600 574 2601 575 2602 576 2603 577 2604 578 2605 579 2606 580 2607 581 2608 582 2609 583 2610 586 2613 589 2614 590 2615 591 2616 592 2617 593 2618 594 2619 595 2620 596 2621 597 2622 600 2625 603 2626 604 2628 605 2629 606 2630 607 2631 608 2632 609 2633 610 2634 611 2635 612 2636 604 2638 615 2640 616 2641 617 2642 618 2643 619 2644 620 2645 621 2646 622 2647 623 2648 624 2649 615 2651 627 2652 628 2653 629 2656 633 2657 634 2659 636 2661 637 2662 638 2663 639 2664 640 2665 641 2666 642 2667 643 2668 636 2670 646 2671 647 2673 648 2674 649 2675 650 2676 651 2677 652 2678 653 2679 654 2680 647 2683 658 2684 659 2685 661 2686 662 2687 663 2688 664 2689 665 2690 666 2691 667 2693 669 2694 670 2698 671 2700 672 2701 673 2702 674 2703 675 2704 676 2705 677 2706 678 2707 679 2708 671 2712 670 2715 661 2717 684 2719 685 2720 686 2721 687 2722 688 2723 689 2724 690 2725 691 2726 684 2729 696 2730 697 2731 698 2734 701 2735 702 2736 703 2737 704 2741 709 2742 710 2748 711 2751 715 2752 716 2754 718 2755 719 2756 720 2760 741 2770 742 2782 745 2795 761 2817 763 2823 764 2824 766 2827 767 2828 768 2829 769 2832 772 2833 774 2836 775 2837 776 2840 779 2842 780 2844 781 2845 782 2848 785 2849 787 2852 788 2853 789 2856 792 2858 793 2860 794 2862 795 2865 762 2868 798 2890 800 2896 801 2898 803 2899 804 2901 805 2902 806 2905 809 2906 811 2909 812 2910 813 2913 816 2915 817 2917 818 2919 819 2922 799 2925 823 2947 825 2953 827 2954 828 2955 829 2958 832 2962 824 2965 836 2966 838 2968 839 2970 840 2973 847 2975 848 2978 851 2979 852 2986 851 2988 890 2989 891 2995 892 2996 891 2998 896 2999 897 3001 899 3002 900 3008 902 3009 903 3012 906 3018 908 3019 909 3023 913 3024 909 3026 917 3027 918 3040 919 3046 920 3047 921 3048 923 3051 924 3054 927 3055 928 3058 931 3059 933 3062 934 3066 937 3067 938 3070 939 3074 942 3080 944 3083 945 3086 948 3087 949 3093 950 3096 951 3098 952 3101 955 3102 956 3105 957 3108 960 3109 961 3110 963 3113 964 3117 968 3118 969 3121 970 3124 973 3125 974 3126 976 3129 977 3132 980 3133 981 3134 982 3138 987 3139 988 3141 989 3145 991 3146 992 3148 994 3149 995 3150 996 3151 997 3154 1000 3157 1004 3158 1005 3159 1006 3163 1047 3164 1048 3165 1049 3166 1050 3167 1051 3169 1053 3170 1054 3171 1055 3172 1056 3177 1061 3178 1062 3179 1064 3180 1075 3183 1078 3184 1079 3185 1078 3187 1082 3188 1083 3189 1082 3191 1087 3192 1088 3193 1089 3194 1090 3198 1092 3199 1093 3200 1094 3201 1095 3203 1097 3204 1098 3209 1103 3210 1104 3211 1105 3213 1107 3214 1108 3219 1113 3220 1114 3221 1115 3223 1117 3224 1118 3229 1123 3230 1124 3240 1125 3243 1128 3263 1129 3265 1131 3266 1132 3271 1137 3272 1138 3273 1139 3275 1141 3276 1142 3279 1145 3282 1154 3283 1155 3284 1156 3285 1157 3289 1159 3290 1160 3291 1161 3292 1162 3295 1165 3296 1166 3300 1170 3301 1171 3302 1172 3303 1173 3306 1176 3307 1177 3311 1181 3312 1182 3313 1183 3314 1184 3317 1187 3318 1188 3322 1192 3323 1193 3333 1194 3336 1197 3356 1199 3357 1200 3358 1201 3359 1202 3362 1205 3364 1207 3365 1208 3366 1209 3369 1212 3374 1218 3375 1219 3376 1220 3377 1221 3380 1222 3381 1223 3383 1225 3384 1226 3386 1228 3390 1232 3407 1234 3408 1235 3409 1236 3412 1239 3413 1240 3414 1241 3418 1245 3419 1246 3420 1247 3423 1250 3425 1252 3426 1253 3427 1254 3431 1342 3433 1385 3434 1387 3435 1388 3438 1391 3444 1392 3450 1393 3456 1394 3469 1395 3470 1396 3476 1397 3477 1398 3479 1400 3480 1401 3483 1404 3485 1406 3486 1407 3489 1410 3491 1411 3492 1412 3494 1414 3495 1415 3496 1416 3499 1419 3504 1420 3508 1386 3524 1433 3525 1435 3526 1436 3529 1439 3535 1440 3541 1441 3547 1442 3560 1443 3562 1445 3563 1446 3566 1449 3568 1451 3569 1452 3572 1455 3573 1456 3575 1458 3576 1459 3578 1460 3580 1461 3582 1462 3586 1434 3598 1466 3599 1467 3600 1468 3601 1469 3604 1473 3605 1474 3606 1476 3607 1477 3608 1478 3609 1479 3610 1480 3611 1481 3612 1482 3613 1483 3614 1484 3615 1485 3616 1486 3617 1487 3619 1490 3626 1492 3627 1493 3631 1498 3632 1499 3633 1500 3643 1501 3646 1504 3652 1506 3653 1507 3654 1508 3658 1512 3661 1516 3662 1517 3663 1518 3664 1520 3665 1521 3666 1522 3667 1523 3668 1524 3669 1525 3670 1526 3672 1528 3673 1529 3675 1530 3676 1531 3677 1532 3678 1533 3679 1534 3680 1535 3681 1536 3682 1537 3683 1529 3687 1520 3688 1541 3690 1543 3691 1544 3693 1546 3694 1547 3695 1548 3696 1549 3702 1550 3703 1551 3706 1554 3710 1559 3711 1560 3712 1561 3714 1563 3715 1564 3725 1565 3728 1568 3748 1569 3750 1571 3751 1572 3752 1573 3756 1577 3757 1573 3759 1580 3760 1581 3761 1582 3765 1632 3767 1633 3769 1634 3772 1654 3794 1656 3800 1658 3801 1659 3802 1660 3806 1655 3809 1664 3810 1666 3816 1668 3817 1669 3818 1670 3822 1665 3834 1674 3835 1676 3841 1678 3842 1679 3843 1680 3847 1675 3862 1684 3864 1686 3865 1687 3867 1689 3868 1690 3878 1691 3882 1695 3883 1691 3885 1698 3886 1699 3888 1701 3889 1702 3899 1703 3903 1707 3904 1703 3906 1710 3907 1711 3909 1713 3910 1714 3916 1715 3922 1717 3927 1727 3928 1717 3930 1730 3931 1731 3932 1732 3934 1734 3935 1735 3937 1737 3938 1738 3939 1739 3943 1743 3944 1739 3946 1747 3947 1748 3948 1749 3954 1750 3955 1751 3956 1752 3957 1753 3960 1754 3964 1758 3965 1759 3967 1760 3968 1761 3969 1762 3970 1763 3973 1765 3974 1766 3987 1767 3993 1768 3994 1769 3997 1771 3998 1772 4002 1774 4006 1777 4007 1785 4011 1789 4012 1790 4013 1791 4014 1792 4015 1793 4016 1794 4018 1795 4019 1796 4021 1797 4025 1799 4026 1800 4029 1803 4030 1804 4033 1807 4034 1808 4035 1809 4036 1810 4037 1811 4038 1812 4039 1813 4042 1816 4043 1817 4044 1818 4046 1819 4047 1820 4049 1821 4052 1823 4053 1824 4054 1825 4056 1827 4057 1828 4060 1831 4062 1833 4063 1834 4068 1838 4069 1839 4074 1846 4075 1847 4076 1848 4077 1849 4079 1850 4081 1851 4083 1852 4085 1853 4090 2066 4091 2067 4092 2068 4093 2069 4096 2070 4099 2073 4102 2075 4103 2073 4105 2084 4106 2085 4107 2086 4110 2085 4112 2090 4113 2091 4114 2090 4116 2676 4118 2678 4119 2679 4122 0", {"rules.rivet", 0, "look.rivet", 386, "arena.rivet", 428, "rivet/note.rivet", 722, "fighter.rivet", 736, "combat.rivet", 841, "rivet/round.rivet", 990, "shots.rivet", 1008, "weapons.rivet", 1334, "round.rivet", 1584, "shop.rivet", 1855, "rivet/time.rivet", 2063, "screen.rivet", 2092, "main.rivet", 2672}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 2091 802 2106 0 2192 456 2196 0 2199 575 2207 825 2219 862 2231 3 2232 8 2233 9 2234 8 2235 10 2236 8 2237 3 2239 15 2240 22 2241 23 2242 22 2243 24 2244 22 2245 25 2246 22 2247 26 2248 22 2249 15 2252 31 2253 32 2254 31 2255 33 2256 31 2257 34 2258 31 2259 35 2260 31 2261 15 2264 40 2265 41 2266 40 2267 42 2268 40 2269 43 2270 40 2271 44 2272 40 2273 15 2276 49 2277 15 2279 53 2280 60 2281 61 2282 60 2283 62 2284 60 2285 63 2286 60 2287 64 2288 60 2289 53 2292 70 2293 71 2294 70 2295 72 2296 70 2297 73 2298 70 2299 74 2300 70 2301 53 2304 79 2305 80 2306 79 2307 81 2308 79 2309 82 2310 79 2311 83 2312 79 2313 53 2316 88 2317 53 2319 126 2320 127 2321 128 2322 129 2325 131 2326 132 2331 135 2332 136 2335 135 2337 140 2338 141 2339 142 2342 145 2345 142 2347 149 2348 150 2349 149 2351 154 2352 155 2353 156 2354 157 2355 158 2360 162 2361 163 2362 162 2364 166 2365 167 2366 166 2368 171 2369 172 2370 173 2372 174 2373 175 2374 176 2375 177 2376 176 2378 187 2379 188 2380 187 2382 201 2383 202 2388 206 2389 207 2390 208 2393 211 2394 212 2395 213 2399 217 2400 213 2402 221 2403 222 2404 223 2407 226 2408 227 2411 230 2412 227 2414 234 2415 235 2418 234 2420 238 2421 239 2422 238 2424 243 2425 244 2426 245 2429 248 2430 249 2433 252 2434 249 2436 255 2437 256 2438 255 2440 266 2441 267 2442 266 2444 389 2445 390 2446 391 2447 392 2448 393 2449 394 2450 395 2451 396 2452 397 2453 398 2455 400 2456 401 2457 402 2458 401 2459 403 2460 401 2461 400 2463 407 2464 408 2465 407 2467 412 2468 413 2469 414 2470 413 2471 415 2472 413 2473 416 2474 413 2475 417 2476 413 2477 412 2479 421 2480 422 2481 423 2482 422 2483 424 2484 422 2485 425 2486 422 2487 426 2488 422 2489 421 2491 434 2492 469 2493 470 2494 471 2495 472 2496 473 2497 476 2498 477 2499 478 2500 479 2501 480 2503 483 2504 484 2505 485 2506 484 2507 486 2508 484 2509 483 2511 490 2512 491 2513 490 2515 494 2516 495 2517 494 2519 498 2520 499 2522 501 2523 502 2533 503 2537 507 2538 503 2540 510 2541 511 2542 512 2543 513 2547 517 2548 513 2550 520 2551 521 2567 520 2569 524 2570 525 2572 527 2573 528 2574 529 2578 533 2579 529 2581 537 2582 538 2584 540 2586 541 2587 542 2588 543 2589 544 2590 545 2591 546 2593 547 2602 548 2603 549 2604 550 2605 551 2606 540 2608 554 2610 555 2611 556 2613 557 2622 558 2623 554 2626 562 2627 563 2630 564 2635 565 2637 566 2646 567 2647 563 2649 570 2652 573 2653 574 2654 575 2655 576 2656 577 2657 578 2658 579 2659 580 2660 581 2661 582 2662 583 2663 586 2666 589 2667 590 2668 591 2669 592 2670 593 2671 594 2672 595 2673 596 2674 597 2675 600 2678 603 2679 604 2681 605 2682 606 2683 607 2684 608 2685 609 2686 610 2687 611 2688 612 2689 604 2691 615 2693 616 2694 617 2695 618 2696 619 2697 620 2698 621 2699 622 2700 623 2701 624 2702 615 2704 627 2705 628 2706 629 2709 633 2710 634 2712 636 2714 637 2715 638 2716 639 2717 640 2718 641 2719 642 2720 643 2721 636 2723 646 2724 647 2726 648 2727 649 2728 650 2729 651 2730 652 2731 653 2732 654 2733 647 2736 658 2737 659 2738 661 2739 662 2740 663 2741 664 2742 665 2743 666 2744 667 2746 669 2747 670 2751 671 2753 672 2754 673 2755 674 2756 675 2757 676 2758 677 2759 678 2760 679 2761 671 2765 670 2768 661 2770 684 2772 685 2773 686 2774 687 2775 688 2776 689 2777 690 2778 691 2779 684 2782 696 2783 697 2784 698 2787 701 2788 702 2789 703 2790 704 2794 709 2795 710 2801 711 2804 715 2805 716 2807 718 2808 719 2809 720 2813 747 2814 748 2815 749 2816 750 2822 752 2826 761 2827 762 2829 764 2833 765 2840 766 2843 767 2847 771 2849 764 2853 774 2854 764 2856 779 2857 780 2859 782 2860 783 2866 785 2867 786 2871 790 2876 791 2877 790 2879 794 2880 795 2886 796 2887 795 2889 802 2899 803 2911 806 2924 822 2946 824 2952 825 2953 827 2956 828 2957 829 2958 830 2961 833 2962 835 2965 836 2966 837 2969 840 2971 841 2973 842 2974 843 2977 846 2978 848 2981 849 2982 850 2985 853 2987 854 2989 855 2991 856 2994 823 2997 859 3019 861 3025 862 3027 864 3028 865 3030 866 3031 867 3034 870 3035 872 3038 873 3039 874 3042 877 3044 878 3046 879 3048 880 3051 860 3054 884 3076 886 3082 888 3083 889 3084 890 3087 893 3091 885 3094 897 3095 899 3097 900 3099 901 3102 909 3104 910 3107 913 3108 914 3115 913 3117 952 3118 953 3124 954 3125 953 3127 958 3128 959 3130 961 3131 962 3137 964 3138 965 3142 969 3143 965 3145 973 3146 974 3159 975 3165 976 3166 977 3167 979 3170 980 3173 983 3174 984 3177 987 3178 989 3181 990 3185 993 3186 994 3189 995 3193 998 3199 1000 3202 1001 3205 1004 3206 1005 3212 1006 3215 1007 3217 1008 3220 1011 3221 1012 3224 1013 3227 1016 3228 1017 3229 1019 3232 1020 3236 1024 3237 1025 3240 1026 3243 1029 3244 1030 3245 1032 3248 1033 3251 1036 3252 1037 3253 1038 3257 1043 3258 1044 3260 1045 3264 1047 3265 1048 3267 1050 3268 1051 3269 1052 3270 1053 3273 1056 3276 1060 3277 1061 3278 1062 3282 1104 3283 1105 3284 1106 3285 1107 3286 1108 3288 1110 3289 1111 3290 1112 3291 1113 3296 1118 3297 1119 3298 1121 3299 1132 3302 1135 3303 1136 3304 1135 3306 1139 3307 1140 3308 1139 3310 1144 3311 1145 3312 1146 3313 1147 3317 1149 3318 1150 3319 1151 3320 1152 3322 1154 3323 1155 3328 1160 3329 1161 3330 1162 3332 1164 3333 1165 3338 1170 3339 1171 3340 1172 3342 1174 3343 1175 3348 1180 3349 1181 3359 1182 3362 1185 3382 1186 3384 1188 3385 1189 3390 1194 3391 1195 3392 1196 3394 1198 3395 1199 3398 1202 3401 1211 3402 1212 3403 1213 3404 1214 3408 1216 3409 1217 3410 1218 3411 1219 3414 1222 3415 1223 3419 1227 3420 1228 3421 1229 3422 1230 3425 1233 3426 1234 3430 1238 3431 1239 3432 1240 3433 1241 3436 1244 3437 1245 3441 1249 3442 1250 3452 1251 3455 1254 3456 1255 3457 1256 3460 1259 3462 1261 3463 1262 3464 1263 3467 1266 3471 1271 3472 1272 3473 1273 3474 1274 3477 1275 3478 1276 3480 1278 3481 1279 3483 1281 3487 1285 3504 1287 3505 1288 3506 1289 3509 1292 3510 1293 3511 1294 3515 1298 3516 1299 3517 1300 3520 1303 3522 1305 3523 1306 3524 1307 3528 1396 3530 1439 3531 1441 3532 1442 3535 1445 3541 1446 3547 1447 3553 1448 3566 1449 3567 1450 3573 1451 3574 1452 3576 1454 3577 1455 3580 1458 3582 1460 3583 1461 3586 1464 3588 1465 3589 1466 3591 1468 3592 1469 3593 1470 3596 1473 3601 1474 3605 1440 3621 1487 3622 1489 3623 1490 3626 1493 3632 1494 3638 1495 3644 1496 3657 1497 3659 1499 3660 1500 3663 1503 3665 1505 3666 1506 3669 1509 3670 1510 3672 1512 3673 1513 3675 1514 3677 1515 3679 1516 3683 1488 3695 1520 3696 1521 3697 1522 3698 1523 3701 1527 3702 1528 3703 1530 3704 1531 3705 1532 3706 1533 3707 1534 3708 1535 3709 1536 3710 1537 3711 1538 3712 1539 3713 1540 3714 1541 3716 1544 3723 1546 3724 1547 3728 1552 3729 1553 3730 1554 3740 1555 3743 1558 3756 1559 3759 1562 3762 1566 3763 1567 3764 1568 3765 1570 3766 1571 3767 1572 3768 1573 3769 1574 3770 1575 3771 1576 3773 1578 3774 1579 3776 1580 3777 1581 3778 1582 3779 1583 3780 1584 3781 1585 3782 1586 3783 1587 3784 1579 3788 1570 3789 1591 3791 1593 3792 1594 3794 1596 3795 1597 3796 1598 3797 1599 3803 1600 3804 1601 3807 1604 3811 1609 3812 1610 3843 1611 3857 1610 3859 1614 3860 1615 3861 1616 3865 1666 3867 1667 3869 1668 3872 1688 3894 1690 3900 1692 3901 1693 3902 1694 3906 1689 3909 1698 3910 1700 3916 1702 3917 1703 3918 1704 3922 1699 3934 1708 3935 1710 3941 1712 3942 1713 3943 1714 3947 1709 3962 1718 3964 1720 3965 1721 3967 1723 3968 1724 3978 1725 3982 1729 3983 1725 3985 1732 3986 1733 3988 1735 3989 1736 3999 1737 4003 1741 4004 1737 4006 1744 4007 1745 4009 1747 4010 1748 4016 1749 4022 1751 4027 1761 4028 1751 4030 1764 4031 1765 4032 1766 4034 1768 4035 1769 4037 1771 4038 1772 4039 1773 4043 1777 4044 1773 4046 1781 4047 1782 4048 1783 4054 1784 4055 1785 4056 1786 4057 1787 4060 1788 4064 1792 4065 1793 4067 1794 4068 1795 4069 1796 4070 1797 4073 1799 4074 1800 4087 1801 4093 1802 4094 1803 4097 1805 4098 1806 4102 1808 4106 1811 4107 1819 4111 1823 4112 1824 4113 1825 4114 1826 4115 1827 4116 1828 4118 1829 4119 1830 4121 1831 4125 1833 4126 1834 4129 1837 4130 1838 4133 1841 4134 1842 4135 1843 4136 1844 4137 1845 4138 1846 4139 1847 4142 1850 4143 1851 4144 1852 4146 1853 4147 1854 4149 1855 4152 1857 4153 1858 4154 1859 4156 1861 4157 1862 4160 1865 4162 1867 4163 1868 4168 1872 4169 1873 4174 1880 4175 1881 4176 1882 4177 1883 4179 1884 4181 1885 4183 1886 4185 1887 4190 2100 4191 2101 4192 2102 4193 2103 4196 2104 4199 2107 4202 2109 4203 2107 4205 2118 4206 2119 4207 2120 4210 2119 4212 2124 4213 2125 4214 2124 4216 2710 4218 2712 4219 2713 4222 0", {"rules.rivet", 0, "look.rivet", 386, "arena.rivet", 428, "rivet/note.rivet", 722, "rivet/hits.rivet", 736, "fighter.rivet", 797, "combat.rivet", 902, "rivet/round.rivet", 1046, "shots.rivet", 1064, "weapons.rivet", 1387, "round.rivet", 1618, "shop.rivet", 1889, "rivet/time.rivet", 2097, "screen.rivet", 2126, "main.rivet", 2706}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -239,6 +239,58 @@ end
 
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
+end
+
+local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+
+			list[j + 1] = x
+		end
+	end
+
+	if n <= 16 then
+		return
+	end
+
+	local from, to = list, table.create(n)
+	local width = 16
+
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+
+		from, to = to, from
+		width *= 2
+	end
+
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -2142,6 +2194,7 @@ local Soldier = rivet_per_player(function()
 end, { "pick", "ready", "side", "kills", "deaths", "hurt", "broke", "shield", "fire", "ability" })
 
 rivet_per_player_start()
+local distance
 
 @native local function rivet_show_Side(value: number)
 	if value == 0 then
@@ -2757,38 +2810,114 @@ end
 	end
 end
 
+function rivet_top.ray(from: vector, to: vector, except: {any})
+	local params: RaycastParams = RaycastParams.new()
+	params.ExcludeInstances = except
+	local found: RaycastResult = workspace:Raycast(from, to - from, params)
+
+	if found == nil then
+		return nil
+	end
+
+	local found_Instance = found.Instance
+	return {part = found_Instance, at = found.Position, normal = found.Normal, player = rivet_top.player_of(found_Instance)}
+end
+
+@native function rivet_top.player_of(part)
+	local at = part.Parent
+
+	while true do
+		local here = at
+
+		if here ~= nil then
+			local body = here
+
+			if not body:IsA("Model") then
+				body = nil
+			end
+
+			if body ~= nil then
+				local player = Players:GetPlayerFromCharacter(body)
+
+				if player ~= nil then
+					return player
+				end
+			end
+
+			at = here.Parent
+		else
+			break
+		end
+	end
+
+	return nil
+end
+
+@native local function players_near(at: vector, reach: number, except: {any})
+	local near: {any} = {}
+
+	for _, player in rivet_playing() do
+		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+		if body == nil then
+			continue
+		end
+
+		if rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) <= reach and not (table.find(except, player) ~= nil) then
+			table.insert(near, player)
+		end
+	end
+
+	local function _21(a, b)
+		return distance(a, at) < distance(b, at)
+	end
+
+	rivet_sort(near, _21)
+	return near
+end
+
+function distance(player, at: vector)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return math.huge
+	end
+
+	return vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at)
+end
+
 Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:5", function(rivet_player, rivet_it: {any})
 	local rivet_board = rivet_player:FindFirstChild("leaderstats")
 
 	if rivet_board == nil then
-		local _21 = Instance.new("Folder")
-		_21.Name = "leaderstats"
-		_21.Parent = rivet_player
-		rivet_board = _21
+		local _22 = Instance.new("Folder")
+		_22.Name = "leaderstats"
+		_22.Parent = rivet_player
+		rivet_board = _22
 	end
 
 	do
-		local _22 = Instance.new("IntValue")
-		_22.Name = "Wins"
+		local _23 = Instance.new("IntValue")
+		_23.Name = "Wins"
 
-		local function _23()
-			_22.Value = rivet_it.wins
+		local function _24()
+			_23.Value = rivet_it.wins
 		end
 
-		rivet_follow(_22, _23, rivet_shows[22])
-		_22.Parent = rivet_board
+		rivet_follow(_23, _24, rivet_shows[22])
+		_23.Parent = rivet_board
 	end
 
 	do
-		local _24 = Instance.new("IntValue")
-		_24.Name = "Kills"
+		local _25 = Instance.new("IntValue")
+		_25.Name = "Kills"
 
-		local function _25()
-			_24.Value = rivet_it.kills
+		local function _26()
+			_25.Value = rivet_it.kills
 		end
 
-		rivet_follow(_24, _25, rivet_shows[20])
-		_24.Parent = rivet_board
+		rivet_follow(_25, _26, rivet_shows[20])
+		_25.Parent = rivet_board
 	end
 end, true))
 
@@ -2976,13 +3105,13 @@ local blue_kills: number = 0
 rivet_syncs[2] = rivet_sync(function() return blue_kills end, function(v) remote_synced_blue_kills:FireAllClients(rivet_pack.synced_blue_kills(v)) end, function(p, v) remote_synced_blue_kills:FireClient(p, rivet_pack.synced_blue_kills(v)) end)
 
 local function soldier(player)
-	local _26 = player
+	local _27 = player
 
-	if _26 == nil then
+	if _27 == nil then
 		return nil
 	end
 
-	return Soldier.of[_26]
+	return Soldier.of[_27]
 end
 
 @native local function body_of(player)
@@ -2998,24 +3127,14 @@ end
 @native function rivet_top.shielded(at: vector, side: number)
 	local now: number = os.clock()
 
-	for _, player in rivet_playing() do
+	for _, player in players_near(at, 8, {}) do
 		local soldier_: {any} = Soldier.of[player]
 
 		if soldier_ == nil then
 			continue
 		end
 
-		if soldier_.side ~= Side_other(side) or soldier_.shield < now then
-			continue
-		end
-
-		local body = body_of(player)
-
-		if body == nil then
-			continue
-		end
-
-		if vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) < 8 then
+		if soldier_.side == Side_other(side) and soldier_.shield >= now then
 			return true
 		end
 	end
@@ -3098,7 +3217,7 @@ end
 	remote_tell:FireClient(taker, `You took down {player.DisplayName}: +{5} coins`)
 end
 
-@native local function hit_beacon(beacon_, damage_: number, by)
+@native function rivet_top.hit_beacon(beacon_, damage_: number, by)
 	local beacon_hp__: number = rivet_Beacon_hp(beacon_)
 
 	if beacon_hp__ <= 0 then
@@ -3114,7 +3233,7 @@ end
 	end
 end
 
-@native local function hit_relay(relay_, damage_: number, by)
+@native function rivet_top.hit_relay(relay_, damage_: number, by)
 	local relay_hp_: number = rivet_Relay_hp(relay_)
 
 	if relay_hp_ <= 0 then
@@ -3166,7 +3285,7 @@ local next_id: number = 0
 local flew: {any} = {}
 local landed: {any} = {}
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at shots.rivet:45", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at shots.rivet:46", @native function(player)
 	for _, shot: {any} in shots do
 		if shot.by == player then
 			shot.by = nil
@@ -3184,16 +3303,16 @@ end
 	return if shot.turret then 9 else damage(shot.weapon, shot.level, shot.flown)
 end
 
-@native local function with(shot: {any})
+@native function rivet_top.with(shot: {any})
 	return if shot.turret then "Turret" else `{rivet_show_Weapon(shot.weapon)}`
 end
 
 @native function rivet_top.burst(shot: {any}, radius: number)
 	local enemy: number = Side_other(shot.side)
 	local full: number = power(shot)
-	local _27 = math.round(full * Weapon_gun(shot.weapon).walls)
-	if _27 * 0 ~= 0 then rivet_whole("math.round") end
-	local walls: number = _27
+	local _28 = math.round(full * Weapon_gun(shot.weapon).walls)
+	if _28 * 0 ~= 0 then rivet_whole("math.round") end
+	local walls: number = _28
 
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == enemy then
@@ -3201,7 +3320,7 @@ end
 			local hit: number = blast(walls, d, radius)
 
 			if hit > 0 then
-				hit_beacon(beacon_, hit, shot.by)
+				rivet_top.hit_beacon(beacon_, hit, shot.by)
 			end
 		end
 	end
@@ -3211,7 +3330,7 @@ end
 			local hit: number = blast(walls, vector.magnitude(relay_.Position - shot.at), radius)
 
 			if hit > 0 then
-				hit_relay(relay_, hit, shot.by)
+				rivet_top.hit_relay(relay_, hit, shot.by)
 			end
 		end
 	end
@@ -3226,17 +3345,17 @@ end
 		end
 	end
 
-	for _, player in rivet_playing() do
-		local _28
+	for _, player in players_near(shot.at, radius, {}) do
+		local _29
 		local it___: {any}? = Soldier.of[player]
 
 		if it___ ~= nil then
-			_28 = it___.side
+			_29 = it___.side
 		else
-			_28 = nil
+			_29 = nil
 		end
 
-		if _28 ~= enemy then
+		if _29 ~= enemy then
 			continue
 		end
 
@@ -3263,7 +3382,7 @@ end
 		local hit: number = blast(full, vector.magnitude(at - shot.at), radius)
 
 		if hit > 0 then
-			hurt(player, hit, shot.by, with(shot), shot.side)
+			hurt(player, hit, shot.by, rivet_top.with(shot), shot.side)
 		end
 	end
 end
@@ -3282,14 +3401,14 @@ end
 @native function rivet_top.strike(shot: {any})
 	local g: {any} = Weapon_gun(shot.weapon)
 	local enemy: number = Side_other(shot.side)
-	local _29 = math.round(power(shot) * g.walls)
-	if _29 * 0 ~= 0 then rivet_whole("math.round") end
-	local walls: number = _29
+	local _30 = math.round(power(shot) * g.walls)
+	if _30 * 0 ~= 0 then rivet_whole("math.round") end
+	local walls: number = _30
 
 	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
 		if rivet_Beacon_side(beacon_) == enemy and vector.magnitude(beacon_.Position - shot.at) < beacon_.Size.X / 2 + 1 then
 			if g.splash == 0 then
-				hit_beacon(beacon_, walls, shot.by)
+				rivet_top.hit_beacon(beacon_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3300,7 +3419,7 @@ end
 	for _, relay_ in rivet_tagged("Relay", "BasePart") do
 		if rivet_Relay_side(relay_) == enemy and rivet_Relay_hp(relay_) > 0 and vector.magnitude(relay_.Position - shot.at) < 4 then
 			if g.splash == 0 then
-				hit_relay(relay_, walls, shot.by)
+				rivet_top.hit_relay(relay_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3319,55 +3438,33 @@ end
 		end
 	end
 
-	for _, player in rivet_playing() do
-		local _30
+	for _, player in players_near(shot.at, 3.5, {}) do
+		local _31
 		local it______: {any}? = Soldier.of[player]
 
 		if it______ ~= nil then
-			_30 = it______.side
+			_31 = it______.side
 		else
-			_30 = nil
+			_31 = nil
 		end
 
-		if _30 ~= enemy or shot.last == player then
+		if _31 ~= enemy or shot.last == player then
 			continue
 		end
 
-		local at: vector
-		local it________
-		local it_______ = body_of(player)
-
-		if it_______ ~= nil then
-			it________ = rivet_child_sure(it_______, "HumanoidRootPart")
-		else
-			it________ = nil
+		if g.splash > 0 then
+			land(shot)
+			return
 		end
 
-		if it________ ~= nil then
-			at = it________.Position
-		else
-			at = nil
+		hurt(player, power(shot), shot.by, rivet_top.with(shot), shot.side)
+
+		if not g.pierces then
+			land(shot)
+			return
 		end
 
-		if at == nil then
-			continue
-		end
-
-		if vector.magnitude(at - shot.at) < 3.5 then
-			if g.splash > 0 then
-				land(shot)
-				return
-			end
-
-			hurt(player, power(shot), shot.by, with(shot), shot.side)
-
-			if not g.pierces then
-				land(shot)
-				return
-			end
-
-			shot.last = player
-		end
+		shot.last = player
 	end
 end
 
@@ -3388,19 +3485,19 @@ end
 	end
 
 	do
-		local _31 = 0
+		local _32 = 0
 
-		for _32 = 1, #shots do
-			local shot = shots[_32]
+		for _33 = 1, #shots do
+			local shot = shots[_33]
 
 			if not shot.done then
-				_31 += 1
-				shots[_31] = shot
+				_32 += 1
+				shots[_32] = shot
 			end
 		end
 
-		for _32 = #shots, _31 + 1, -1 do
-			shots[_32] = nil
+		for _33 = #shots, _32 + 1, -1 do
+			shots[_33] = nil
 		end
 	end
 
@@ -3454,10 +3551,10 @@ local fighting: boolean = false
 	end
 
 	local root
-	local it_________ = body_of(player)
+	local it_______ = body_of(player)
 
-	if it_________ ~= nil then
-		root = rivet_child_sure(it_________, "HumanoidRootPart")
+	if it_______ ~= nil then
+		root = rivet_child_sure(it_______, "HumanoidRootPart")
 	else
 		root = nil
 	end
@@ -3545,10 +3642,10 @@ local function use_ability(player)
 	end
 
 	local root
-	local it__________ = body_of(player)
+	local it________ = body_of(player)
 
-	if it__________ ~= nil then
-		root = rivet_child_sure(it__________, "HumanoidRootPart")
+	if it________ ~= nil then
+		root = rivet_child_sure(it________, "HumanoidRootPart")
 	else
 		root = nil
 	end
@@ -3617,42 +3714,46 @@ function rivet_top.shield(soldier_: {any}, root)
 	bubble.Parent = workspace
 
 	do
-		local _33 = Instance.new("WeldConstraint")
-		_33.Part0 = root
-		_33.Part1 = bubble
-		_33.Parent = bubble
+		local _34 = Instance.new("WeldConstraint")
+		_34.Part0 = root
+		_34.Part1 = bubble
+		_34.Parent = bubble
 	end
 
-	task.delay(4, rivet_thread("`after` at weapons.rivet:158", function()
+	task.delay(4, rivet_thread("`after` at weapons.rivet:159", function()
 		bubble:Destroy()
 	end, true))
 end
 
 @native function rivet_top.mend(root, side: number)
-	for _, player in rivet_playing() do
-		local _34
-		local it___________: {any}? = Soldier.of[player]
+	for _, player in players_near(root.Position, 18, {}) do
+		local _35
+		local it_________: {any}? = Soldier.of[player]
 
-		if it___________ ~= nil then
-			_34 = it___________.side
+		if it_________ ~= nil then
+			_35 = it_________.side
 		else
-			_34 = nil
+			_35 = nil
 		end
 
-		if _34 ~= side then
+		if _35 ~= side then
 			continue
 		end
 
-		local body = body_of(player)
+		local humanoid
+		local it__________ = body_of(player)
 
-		if body == nil then
+		if it__________ ~= nil then
+			humanoid = rivet_child_sure(it__________, "Humanoid")
+		else
+			humanoid = nil
+		end
+
+		if humanoid == nil then
 			continue
 		end
 
-		if vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - root.Position) <= 18 then
-			local humanoid = rivet_child_sure(body, "Humanoid")
-			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 35)
-		end
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 35)
 	end
 
 	remote_ring:FireAllClients(root.Position, ability_color(2), 36)
@@ -3671,23 +3772,23 @@ function rivet_top.set_turret(player, root, side: number)
 
 	do
 		do
-			local _35 = Instance.new("Part")
-			_35.Name = "Eye"
-			_35.Shape = Enum.PartType.Ball
-			_35.Size = Vector3.new(1.6, 1.6, 1.6)
-			_35.CFrame = CFrame.new(Vector3.new(at.X, 4.4, at.Z))
-			_35.Color = ability_color(3)
-			_35.Material = Enum.Material.Neon
-			_35.Anchored = true
-			_35.CanCollide = false
-			_35.Parent = part
+			local _36 = Instance.new("Part")
+			_36.Name = "Eye"
+			_36.Shape = Enum.PartType.Ball
+			_36.Size = Vector3.new(1.6, 1.6, 1.6)
+			_36.CFrame = CFrame.new(Vector3.new(at.X, 4.4, at.Z))
+			_36.Color = ability_color(3)
+			_36.Material = Enum.Material.Neon
+			_36.Anchored = true
+			_36.CanCollide = false
+			_36.Parent = part
 		end
 	end
 
 	part.Parent = workspace
 	local turret = rivet_tag(part, "Turret", "side", rivet_names_Side[side + 1], "hp", 80)
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at weapons.rivet:209", @native function()
+	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at weapons.rivet:206", @native function()
 		local ends: number = os.clock() + 12
 
 		while os.clock() < ends and rivet_Turret_hp(turret) > 0 and fighting do
@@ -3707,53 +3808,52 @@ function rivet_top.set_turret(player, root, side: number)
 	end)), part))
 end
 
-@native function rivet_top.nearest(from: vector, enemy: number)
-	local best: vector? = nil
-	local near: number = 70
+function rivet_top.nearest(from: vector, enemy: number)
+	local _37 = players_near(from, 70, {})
 
-	for _, player in rivet_playing() do
-		local _36
-		local it____________: {any}? = Soldier.of[player]
+	local function _38(p)
+		local _39
+		local it___________: {any}? = Soldier.of[p]
 
-		if it____________ ~= nil then
-			_36 = it____________.side
+		if it___________ ~= nil then
+			_39 = it___________.side
 		else
-			_36 = nil
+			_39 = nil
 		end
 
-		if _36 ~= enemy then
-			continue
-		end
+		return _39 == enemy
+	end
 
-		local at: vector
-		local it______________
-		local it_____________ = body_of(player)
+	local _40 = _38
+	local _41 = nil
 
-		if it_____________ ~= nil then
-			it______________ = rivet_child_sure(it_____________, "HumanoidRootPart")
-		else
-			it______________ = nil
-		end
-
-		if it______________ ~= nil then
-			at = it______________.Position
-		else
-			at = nil
-		end
-
-		if at == nil then
-			continue
-		end
-
-		local d: number = vector.magnitude(at - from)
-
-		if d < near then
-			near = d
-			best = at
+	for _, _42 in _37 do
+		if _40(_42) then
+			_41 = _42
+			break
 		end
 	end
 
-	return best
+	local player = _41
+
+	if player == nil then
+		return nil
+	end
+
+	local it_____________
+	local it____________ = body_of(player)
+
+	if it____________ ~= nil then
+		it_____________ = rivet_child_sure(it____________, "HumanoidRootPart")
+	else
+		it_____________ = nil
+	end
+
+	if it_____________ ~= nil then
+		return it_____________.Position
+	else
+		return nil
+	end
 end
 
 @native function rivet_top.clear_turrets()
@@ -3865,16 +3965,16 @@ local won: number? = nil
 	local n: number = 0
 
 	for _, player in rivet_playing() do
-		local _37
-		local it_______________: {any}? = Soldier.of[player]
+		local _43
+		local it______________: {any}? = Soldier.of[player]
 
-		if it_______________ ~= nil then
-			_37 = it_______________.pick
+		if it______________ ~= nil then
+			_43 = it______________.pick
 		else
-			_37 = nil
+			_43 = nil
 		end
 
-		if _37 == side then
+		if _43 == side then
 			n += 1
 		end
 	end
@@ -3886,16 +3986,16 @@ end
 	local n: number = 0
 
 	for _, player in rivet_playing() do
-		local _38
-		local it________________: {any}? = Soldier.of[player]
+		local _44
+		local it_______________: {any}? = Soldier.of[player]
 
-		if it________________ ~= nil then
-			_38 = it________________.ready
+		if it_______________ ~= nil then
+			_44 = it_______________.ready
 		else
-			_38 = nil
+			_44 = nil
 		end
 
-		if _38 == true then
+		if _44 == true then
 			n += 1
 		end
 	end
@@ -3954,9 +4054,9 @@ end
 		local side: number = pick_side(soldier_.pick, count(0), count(1))
 		soldier_.side = side
 		player.Team = team_of(side)
-		local _39 = buffer.create(1)
-		buffer.writeu8(_39, 0, side)
-		remote_show_side:FireClient(player, _39)
+		local _45 = buffer.create(1)
+		buffer.writeu8(_45, 0, side)
+		remote_show_side:FireClient(player, _45)
 		send_to(player, spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-10, 10)))
 	end
 end
@@ -3972,10 +4072,10 @@ end
 
 	for _, player in rivet_playing() do
 		local side: number
-		local it_________________: {any}? = Soldier.of[player]
+		local it________________: {any}? = Soldier.of[player]
 
-		if it_________________ ~= nil then
-			side = it_________________.side
+		if it________________ ~= nil then
+			side = it________________.side
 		else
 			side = nil
 		end
@@ -4090,23 +4190,23 @@ end))
 local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
-		local _40 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _40 * 0 ~= 0 then rivet_whole("math.floor") end
-		local ticks: number = _40
+		local _46 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _46 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _46
 		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
 	end
 
-	local _41 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _41 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _41
+	local _47 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _47 * 0 ~= 0 then rivet_whole("math.floor") end
+	local whole: number = _47
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
 local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
-	local _42 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
-	if _42 * 0 ~= 0 then rivet_whole("math.ceil") end
-	return clock(_42 / scale, places)
+	local _48 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _48 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_48 / scale, places)
 end
 
 function rivet_top.clock_since(start: number, places: number)
@@ -4120,4 +4220,93 @@ task.spawn(rivet_thread("`spawn` at main.rivet:6", function()
 end))
 
 rivet_saved_start({Fighter}, { [3746135600] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
-return nil
+
+return {
+	["rules"] = {
+		damage = damage,
+		blast = blast,
+		beacon_damage = beacon_damage,
+		pellet = pellet,
+		fly = fly,
+		fall = fall,
+		lob = lob,
+		covers = covers,
+		inside = rivet_top.inside,
+		blocked = blocked,
+		pick_side = pick_side,
+		upgrade_price = upgrade_price,
+		over = over,
+		winner = winner,
+		reward = reward,
+		score = score,
+		Side = {
+			Red = 0,
+			Blue = 1,
+			other = Side_other,
+		},
+		Weapon = {
+			Blaster = 0,
+			Scatter = 1,
+			Lance = 2,
+			Mortar = 3,
+			gun = Weapon_gun,
+			says = rivet_top.Weapon_says,
+			price = Weapon_price,
+			all = Weapon_all,
+		},
+		Ability = {
+			Dash = 0,
+			Shield = 1,
+			Mend = 2,
+			Turret = 3,
+			says = rivet_top.Ability_says,
+			cooldown = Ability_cooldown,
+			price = Ability_price,
+			all = rivet_top.Ability_all,
+		},
+	},
+	["look"] = {
+		side_color = side_color,
+		maybe_color = maybe_color,
+		shot_size = rivet_top.shot_size,
+		ability_color = ability_color,
+	},
+	["arena"] = {
+		team_of = team_of,
+		base_x = base_x,
+		spawn_at = spawn_at,
+		count = count,
+		beacon_of = rivet_top.beacon_of,
+		beacon_hp = beacon_hp,
+		relays_up = relays_up,
+		build_arena = rivet_top.build_arena,
+		mend_field = rivet_top.mend_field,
+		send_to = send_to,
+		back_to_lobby = rivet_top.back_to_lobby,
+	},
+	["combat"] = {
+		body_of = body_of,
+		shielded = rivet_top.shielded,
+		hurt = hurt,
+		hit_beacon = rivet_top.hit_beacon,
+		hit_relay = rivet_top.hit_relay,
+		fresh_tallies = rivet_top.fresh_tallies,
+	},
+	["shots"] = {
+		launch = launch,
+		step_shots = rivet_top.step_shots,
+		clear_shots = rivet_top.clear_shots,
+	},
+	["weapons"] = {
+		clear_turrets = rivet_top.clear_turrets,
+	},
+	["round"] = {
+		run_matches = rivet_top.run_matches,
+		Stage = {
+			Waiting = 0,
+			Starting = 1,
+			Fighting = 2,
+			Over = 3,
+		},
+	},
+}

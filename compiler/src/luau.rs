@@ -22,6 +22,7 @@ use crate::typed::*;
 use crate::types::{NEVER, Ty, TypeId};
 
 mod entities;
+pub mod exports;
 pub mod limits;
 mod wire;
 
@@ -41,6 +42,9 @@ pub struct Luau {
     /// Files that go beside the module when it runs off Roblox, by their
     /// path from its folder: the tests' copy of the game's Luau packages.
     pub beside: Vec<(String, String)>,
+    /// The typed module of each of the game's files Luau code can require,
+    /// by its path in the side's `Rivet` folder (`exports::modules`).
+    pub modules: Vec<(String, String)>,
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
@@ -1605,6 +1609,7 @@ fn write_with(
             tests: Vec::new(),
             functions: w.functions,
             beside: Vec::new(),
+            modules: Vec::new(),
             packages: None,
             past: Vec::new(),
             stops: Vec::new(),
@@ -1657,6 +1662,7 @@ fn write_with(
             tests,
             functions: w.functions,
             beside: Vec::new(),
+            modules: Vec::new(),
             packages: None,
             past: Vec::new(),
             stops: w.stops,
@@ -1732,10 +1738,56 @@ fn write_with(
         }
         w.indent -= 1;
         w.line("}");
+    } else if tests.is_none() && !exports::exported(program, side).is_empty() {
+        // A ModuleScript must give exactly one value: here what each file
+        // gives Luau code, for its typed module.
+        w.line("return {");
+        w.indent += 1;
+        for x in exports::exported(program, side) {
+            let mut path = String::new();
+            string(&mut path, &x.export.path);
+            if x.fns.is_empty() && x.owners.is_empty() {
+                w.line(&format!("[{path}] = {{}},"));
+                continue;
+            }
+            w.line(&format!("[{path}] = {{"));
+            w.indent += 1;
+            for (name, f) in x.fns {
+                let line = format!("{} = {},", field_key(name), w.fn_names[f as usize]);
+                w.line(&line);
+            }
+            for o in x.owners {
+                w.line(&format!("{} = {{", field_key(o.name)));
+                w.indent += 1;
+                for (i, case) in o.cases.iter().enumerate() {
+                    w.line(&format!("{} = {i},", field_key(case)));
+                }
+                for (name, f) in o.methods {
+                    let line = format!("{} = {},", field_key(name), w.fn_names[f as usize]);
+                    w.line(&line);
+                }
+                w.indent -= 1;
+                w.line("},");
+            }
+            w.indent -= 1;
+            w.line("},");
+        }
+        w.indent -= 1;
+        w.line("}");
     } else {
         // A ModuleScript must give exactly one value.
         w.line("return nil");
     }
+    let modules = if tests.is_none() {
+        let module = if side == Side::Client {
+            "client"
+        } else {
+            "main"
+        };
+        exports::modules(program, side, module)
+    } else {
+        Vec::new()
+    };
     let moved = w.space_apart();
     let mut text = w.text;
     if let Some(line) = own_line {
@@ -1752,6 +1804,7 @@ fn write_with(
         tests: Vec::new(),
         functions: w.functions,
         beside: Vec::new(),
+        modules,
         packages: None,
         past: Vec::new(),
         stops: Vec::new(),

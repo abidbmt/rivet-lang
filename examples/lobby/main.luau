@@ -40,7 +40,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 1516 107 1523 0 1525 15 1526 16 1528 18 1529 19 1530 20 1531 21 1534 24 1537 28 1538 29 1539 30 1543 35 1544 36 1545 37 1546 38 1549 39 1552 42 1555 44 1556 42 1558 53 1559 54 1560 55 1563 54 1565 59 1566 60 1567 59 1569 69 1570 70 1572 79 1574 80 1575 81 1576 82 1577 83 1578 84 1579 85 1580 86 1581 79 1583 89 1585 90 1586 91 1587 92 1588 93 1589 89 1591 104 1594 107 1604 108 1617 114 1618 115 1624 116 1628 119 1629 120 1635 121 1638 125 1639 126 1645 127 1646 126 1648 130 1649 131 1655 132 1658 136 1659 139 1663 140 1665 141 1667 142 1674 139 1678 149 1679 150 1680 151 1681 152 1682 153 1683 154 1684 155 1685 156 1686 159 1688 161 1689 162 1699 163 1705 164 1706 165 1708 167 1709 168 1710 169 1714 173 1715 169 1717 178 1718 179 1720 181 1721 182 1724 185 1726 187 1727 188 1728 189 1729 190 1730 191 1734 195 1737 196 1741 199 1743 201 1744 202 1762 207 1763 208 1764 209 1765 210 1766 211 1767 212 1768 213 1769 214 1770 215 1771 218 1772 219 1773 220 1775 222 1776 223 1777 224 1778 225 1779 226 1781 228 1782 229 1783 230 1786 233 1792 234 1793 235 1794 236 1796 238 1797 239 1798 240 1799 241 1804 246 1805 247 1806 248 1808 250 1809 251 1811 252 1813 253 1830 255 1833 256 1837 260 1838 261 1839 262 1840 263 1842 265 1847 267 1850 268 1851 269 1853 271 1855 273 1856 274 1859 277 1861 267 1863 280 1864 281 1870 286 1871 287 1877 289 1878 290 1881 293 1882 294 1883 295 1884 294 1886 299 1887 300 1888 301 1890 302 1891 303 1892 304 1895 306 1896 307 1899 310 1900 311 1905 358 1906 359 1907 360 1908 361 1912 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 32, "main.rivet", 61}, debug.info(1, "l") - 43
+	local map, files, shift = "1 0 1719 107 1726 0 1728 15 1729 16 1731 18 1732 19 1733 20 1734 21 1737 24 1740 28 1741 29 1742 30 1746 35 1747 36 1748 37 1749 38 1752 39 1755 42 1758 44 1759 42 1761 53 1762 54 1763 55 1766 54 1768 59 1769 60 1770 59 1772 69 1773 70 1775 79 1777 80 1778 81 1779 82 1780 83 1781 84 1782 85 1783 86 1784 79 1786 89 1788 90 1789 91 1790 92 1791 93 1792 89 1794 104 1797 107 1807 108 1820 114 1821 115 1827 116 1831 119 1832 120 1838 121 1841 125 1842 126 1848 127 1849 126 1851 130 1852 131 1858 132 1861 136 1862 139 1866 140 1868 141 1870 142 1877 139 1881 149 1882 150 1883 151 1884 152 1885 153 1886 154 1887 155 1888 156 1889 159 1891 161 1892 162 1893 163 1895 165 1896 166 1897 167 1901 171 1902 167 1904 176 1905 177 1907 179 1908 180 1911 183 1913 185 1914 186 1915 187 1916 188 1917 189 1921 193 1924 194 1928 197 1930 199 1931 200 1949 205 1950 206 1951 207 1952 208 1953 209 1954 210 1955 211 1956 212 1957 213 1958 216 1959 217 1961 219 1962 220 1963 221 1964 222 1967 225 1968 226 1974 227 1975 228 1976 229 1979 232 1980 233 1981 234 1983 236 1984 237 1986 238 1988 239 2005 241 2008 242 2012 246 2013 247 2014 248 2015 249 2017 251 2022 253 2025 254 2026 255 2028 257 2030 259 2031 260 2034 263 2036 253 2038 266 2039 267 2045 272 2046 273 2052 275 2053 276 2056 279 2057 280 2058 281 2059 280 2061 285 2062 286 2063 287 2065 288 2066 289 2067 290 2070 292 2071 293 2074 296 2075 297 2080 344 2081 345 2082 346 2083 347 2087 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 32, "main.rivet", 61}, debug.info(1, "l") - 43
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -369,6 +369,209 @@ local function rivet_life(within: any?): any
 	end
 
 	return life
+end
+
+local rivet_zone_players = game:GetService("Players")
+local rivet_zones = {}
+local rivet_zone_beat = nil
+
+local function rivet_body(player: any): (CFrame?, vector, number)
+	local body = player.Character
+
+	if body == nil or player.Presence ~= Enum.PlayerPresence.Connected then
+		return nil, vector.zero, 0
+	end
+
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return nil, vector.zero, 0
+	end
+
+	local size: vector = root.Size
+	local legs: number = humanoid.HipHeight
+
+	if legs <= 0 then
+		legs = 2
+	end
+
+	local down = size.y / 2 + legs + 0.5
+	local up = size.y / 2 + 1.5
+	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+end
+
+local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local d = b.Position - a.Position
+	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
+	return true
+end
+
+local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+
+	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
+		return false
+	end
+
+	return rivet_overlaps(pcf, phalf, cf, half)
+end
+
+local function rivet_inside(part: BasePart): { Player }
+	local out = {}
+
+	if not part:IsDescendantOf(workspace) then
+		return out
+	end
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+			table.insert(out, player)
+		end
+	end
+
+	return out
+end
+
+local function rivet_zone_step()
+	local bodies = {}
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil then
+			table.insert(bodies, { player, cf, half, reach })
+		end
+	end
+
+	for part, zone in rivet_zones do
+		local now = {}
+
+		if part:IsDescendantOf(workspace) then
+			for _, b in bodies do
+				if rivet_holds(part, b[2], b[3], b[4]) then
+					now[b[1]] = true
+				end
+			end
+		end
+
+		for _, h in table.clone(zone.heard) do
+			if h.live then
+				for player, stay in h.inside do
+					if not now[player] then
+						h.inside[player] = nil
+						rivet_life_end(stay)
+					end
+				end
+
+				for _, b in bodies do
+					local player = b[1]
+
+					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+						local stay = rivet_life(part)
+						h.inside[player] = stay
+						task.spawn(h.f, player, stay)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_zone_drop(part: BasePart, h: any)
+	local zone = rivet_zones[part]
+
+	if not h.live then
+		return
+	end
+
+	h.live = false
+
+	for player, stay in h.inside do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+
+	if zone ~= nil then
+		local i = table.find(zone.heard, h)
+
+		if i ~= nil then
+			table.remove(zone.heard, i)
+		end
+
+		if #zone.heard == 0 then
+			rivet_zones[part] = nil
+			zone.gone:Disconnect()
+
+			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
+				rivet_zone_beat:Disconnect()
+				rivet_zone_beat = nil
+			end
+		end
+	end
+end
+
+local function rivet_entered(part: BasePart): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, inside = {}, live = true }
+			local zone = rivet_zones[part]
+
+			if zone == nil then
+				zone = { heard = {} }
+
+				zone.gone = part.Destroying:Connect(function()
+					for _, x in table.clone(zone.heard) do
+						rivet_zone_drop(part, x)
+					end
+				end)
+
+				rivet_zones[part] = zone
+			end
+
+			table.insert(zone.heard, h)
+
+			if rivet_zone_beat == nil then
+				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
+			end
+
+			return {
+				Disconnect = function()
+					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
 end
 
 local rivet_in_players = game:GetService("Players")
@@ -1685,27 +1888,11 @@ function tile_at(x: number, z: number)
 	tile.Anchored = true
 	local untouched = rivet_life(tile)
 
-	rivet_tie(tile.Touched:Connect(rivet_thread("`on` at main.rivet:100", function(hit)
-		local character = hit.Parent
-
-		if character ~= nil and not character:IsA("Model") then
-			character = nil
-		end
-
-		if character == nil then
-			return
-		end
-
-		local _9 = Players:GetPlayerFromCharacter(character)
-
-		if _9 == nil then
-			return
-		end
-
+	rivet_tie(rivet_entered(tile):Connect(rivet_thread("`on` at main.rivet:100", function(_)
 		rivet_life_end(untouched)
 		tile.Color = Color3.fromRGB(230, 70, 60)
 
-		rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:106", function()
+		rivet_until(task.delay(0.5, rivet_thread("`after` at main.rivet:104", function()
 			tile.Anchored = false
 			tile.CanCollide = false
 		end, true)), tile)
@@ -1717,7 +1904,7 @@ end
 @native local function play(players: {any})
 	local arena = build_arena()
 
-	local _10 = rivet_defer(function()
+	local _9 = rivet_defer(function()
 		arena:Destroy()
 	end)
 
@@ -1734,27 +1921,27 @@ end
 	local alive_len: number = #alive
 
 	if alive_len < 1 then
-		rivet_done(_10)
+		rivet_done(_9)
 		return
 	end
 
 	local alone: boolean = alive_len == 1
 
-	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:140", @native function(player)
+	rivet_until(Players.PlayerRemoving:Connect(rivet_thread("`on` at main.rivet:138", @native function(player)
 		do
-			local _11 = 0
+			local _10 = 0
 
-			for _12 = 1, #alive do
-				local p = alive[_12]
+			for _11 = 1, #alive do
+				local p = alive[_11]
 
 				if p ~= player then
-					_11 += 1
-					alive[_11] = p
+					_10 += 1
+					alive[_10] = p
 				end
 			end
 
-			for _12 = #alive, _11 + 1, -1 do
-				alive[_12] = nil
+			for _11 = #alive, _10 + 1, -1 do
+				alive[_11] = nil
 			end
 		end
 	end, true)), arena)
@@ -1770,36 +1957,24 @@ end
 	sweeper.Parent = arena
 	local angle: number = 0
 	local speed: number = 0.5
-	local hit_at: {any} = {}
 
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:161", @native function(dt: number)
+	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at main.rivet:158", @native function(dt: number)
 		speed += dt * 0.02
 		angle += speed * dt
 		sweeper.CFrame = CFrame.new(ARENA + Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
-		local now: number = os.clock()
-
-		for _, player in alive do
-			if now < (hit_at[player] or 0) then
-				continue
-			end
-
-			local root = root_of(player)
-
-			if root == nil then
-				continue
-			end
-
-			local offset: vector = root.Position - sweeper.Position
-			local along: number = vector.dot(offset, sweeper.CFrame.RightVector)
-			local across: number = vector.dot(offset, sweeper.CFrame.LookVector)
-
-			if math.abs(along) < 18 and math.abs(offset.Y) < 4 and math.abs(across) < 2.5 then
-				hit_at[player] = now + 1
-				local side: number = if across > 0 then 1 else -1
-				remote_knocked:FireClient(player, sweeper.CFrame.LookVector * side * 70 + Vector3.new(0, 35, 0))
-			end
-		end
 	end, true)), arena)
+
+	rivet_entered(sweeper):Connect(rivet_thread("`on` at main.rivet:164", function(player)
+		local root = root_of(player)
+
+		if root == nil then
+			return
+		end
+
+		local across: number = vector.dot(root.Position - sweeper.Position, sweeper.CFrame.LookVector)
+		local side: number = if across > 0 then 1 else -1
+		remote_knocked:FireClient(player, sweeper.CFrame.LookVector * side * 70 + Vector3.new(0, 35, 0))
+	end, true))
 
 	remote_tell:FireAllClients("Go! Don't fall")
 	local start: number = workspace:GetServerTimeNow()
@@ -1811,19 +1986,19 @@ end
 		task.wait(0.25)
 
 		do
-			local _13 = 0
+			local _12 = 0
 
-			for _14 = 1, #alive do
-				local player = alive[_14]
+			for _13 = 1, #alive do
+				local player = alive[_13]
 
 				if standing(player) then
-					_13 += 1
-					alive[_13] = player
+					_12 += 1
+					alive[_12] = player
 				end
 			end
 
-			for _14 = #alive, _13 + 1, -1 do
-				alive[_14] = nil
+			for _13 = #alive, _12 + 1, -1 do
+				alive[_13] = nil
 			end
 		end
 
@@ -1839,9 +2014,9 @@ end
 			remote_tell:FireAllClients("You lasted the whole match!")
 			add_win(alive[1] or rivet_past_end(alive, 1))
 		else
-			local _15 = math.floor(workspace:GetServerTimeNow() - start)
-			if _15 * 0 ~= 0 then rivet_whole("math.floor") end
-			remote_tell:FireAllClients(`You lasted {_15} s`)
+			local _14 = math.floor(workspace:GetServerTimeNow() - start)
+			if _14 * 0 ~= 0 then rivet_whole("math.floor") end
+			remote_tell:FireAllClients(`You lasted {_14} s`)
 		end
 	else
 		local alive_len__: number = #alive
@@ -1864,7 +2039,7 @@ end
 		send(player, LOBBY)
 	end
 
-	rivet_done(_10)
+	rivet_done(_9)
 end
 
 @native function standing(player)
@@ -1902,7 +2077,7 @@ end
 	end
 end
 
-task.spawn(rivet_thread("`spawn` at main.rivet:297", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:283", @native function()
 	while true do
 		wait_in_lobby()
 		play(rivet_playing())

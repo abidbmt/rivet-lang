@@ -1,5 +1,6 @@
 use rules.{Side, KILL_COINS, SHIELD_REACH, beacon_damage}
 use rivet.note.{tell}
+use rivet.hits.{players_near}
 use fighter.{Fighter}
 use arena.{Beacon, Relay, Soldier, relays_up}
 
@@ -55,16 +56,10 @@ pub fn body_of(player: Player) -> Character? {
 pub fn shielded(at: Vector3, side: Side) -> bool {
     let now = os.clock()
 
-    for player in Players.playing {
+    for player in players_near(at, SHIELD_REACH) {
         let soldier = Soldier.of(player) ?? continue
 
-        if soldier.side != side.other() or soldier.shield < now {
-            continue
-        }
-
-        let body = body_of(player) ?? continue
-
-        if (body.HumanoidRootPart.Position - at).Magnitude < SHIELD_REACH {
+        if soldier.side == side.other() and soldier.shield >= now {
             return true
         }
     }

@@ -2797,4 +2797,30 @@ rivet_said[1] = {"open_gift", false}
 build_tower()
 rounds()
 rivet_saved_start({Keeper})
-return nil
+
+return {
+	["assets"] = {},
+	["board"] = {
+		row_of = row_of,
+		fastest = fastest,
+	},
+	["rules"] = {
+		step_kind = step_kind,
+		step_at = step_at,
+		standing = standing,
+		step_look = step_look,
+		lift = lift,
+		sweep = sweep,
+	},
+	["round"] = {
+		climbing = climbing,
+		to_base = to_base,
+		begin_round = begin_round,
+		end_round = end_round,
+		rounds = rounds,
+	},
+	["climbers"] = {},
+	["tower"] = {
+		build_tower = build_tower,
+	},
+}

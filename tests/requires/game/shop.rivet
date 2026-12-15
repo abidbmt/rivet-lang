@@ -1,0 +1,59 @@
+use shared.money.{short}
+
+pub enum Rarity {
+    Common
+    Rare
+}
+
+pub enum Item {
+    Sword
+    Shield(strength: int)
+}
+
+pub struct Bag {
+    coins: int = 40
+    items: [Item] = []
+
+    fn spend(self, n: int) -> bool {
+        if self.coins < n {
+            return false
+        }
+
+        self.coins -= n
+        true
+    }
+
+    fn full() -> Bag {
+        Bag(coins: 1_000)
+    }
+}
+
+pub fn price(item: Item) -> int {
+    match item {
+        Sword => 15
+        Shield(s) => s * 10
+    }
+}
+
+pub fn rarity(item: Item) -> Rarity {
+    if price(item) > 100 { .Rare } else { .Common }
+}
+
+pub fn buy(bag: Bag, item: Item) -> string {
+    let cost = price(item)
+
+    if not bag.spend(cost) {
+        return "{short(cost)} is too much"
+    }
+
+    bag.items.push(item)
+    "bought for {cost}"
+}
+
+pub fn last(bag: Bag) -> Item? {
+    if bag.items.len() == 0 { nil } else { bag.items[bag.items.len()] }
+}
+
+pub fn counts(bag: Bag) -> (int, int) {
+    (bag.coins, bag.items.len())
+}
