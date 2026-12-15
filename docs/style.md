@@ -205,7 +205,7 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case in a list is `Weapon.all()`, a function inside the enum without `self`. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case, in order, is `Weapon.cases`, never a list written out, which skips a case added later. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
 
 ```rivet
 enum Weapon {
@@ -220,6 +220,18 @@ enum Weapon {
             Lance => 40
         }
     }
+}
+
+for weapon in Weapon.cases {
+    print("{weapon} hits for {weapon.damage(true)} up close")
+}
+```
+
+```rivet,avoid
+enum Weapon {
+    Blaster
+    Scatter
+    Lance
 
     fn all() -> [Weapon] {
         [.Blaster, .Scatter, .Lance]
@@ -614,7 +626,7 @@ enum Find {
     }
 }
 
-let found = pick([Find.BottleCap, .OldCoin, .Crown], |find| find.weight(), math.random()) ?? .BottleCap
+let found = pick(Find.cases, |find| find.weight(), math.random()) ?? .BottleCap
 let deck = [1, 2, 3, 4, 5]
 let dice = Random.new()
 dice.Shuffle(deck)
@@ -625,7 +637,7 @@ print("{found} {deck.len()}")
 fn pick(roll: int) -> Find {
     var left = roll
 
-    for find in [Find.BottleCap, .OldCoin, .Crown] {
+    for find in Find.cases {
         left -= find.weight()
 
         if left <= 0 {
@@ -1602,7 +1614,7 @@ client {
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)
 
-            for weapon in Weapon.all() {
+            for weapon in Weapon.cases {
                 weapon_button(weapon)
             }
         }

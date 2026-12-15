@@ -55,6 +55,21 @@ const IMAGES: [&str; 30] = [
 const MOUSE_BUTTONS: [&str; 4] = ["Button1Down", "Button1Up", "Button2Down", "Button2Up"];
 
 impl<'a> Linter<'a> {
+    /// Whether the file that holds `at` names the enum, so a fix may write
+    /// its name there.
+    fn names_enum(&self, e: EnumId, at: Span) -> bool {
+        let part = self.file.part_at(at.start);
+        let here = |s: &Span| self.file.part_at(s.start) == part;
+        self.names
+            .defs
+            .iter()
+            .any(|(s, sym)| *sym == crate::names::Sym::Enum(e) && here(s))
+            || self
+                .uses
+                .get(&crate::names::Sym::Enum(e))
+                .is_some_and(|spans| spans.iter().any(here))
+    }
+
     // ---- On the syntax tree: how the code is written. ----
 
     /// `x = x + v`, which `x += v` says: of a name, a field or a list's
@@ -642,6 +657,46 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let x = p.expr(e);
         match &x.kind {
+            // `[.Stone, .Copper, .Iron]`, every case of `Ore` in order,
+            // which `Ore.cases` says; `Ore.cases` itself is no list written.
+            TExprKind::NewList(items)
+                if items.len() >= 2
+                    && self.text(x.span).starts_with('[')
+                    && crate::luau::every_case(p, e).is_some() =>
+            {
+                let TExprKind::NewCase(en, _, _) = p.expr(items[0]).kind else {
+                    return;
+                };
+                let def = &p.enums[en as usize];
+                if !def.params.is_empty() {
+                    return;
+                }
+                let whole = format!("{}.cases", def.name);
+                let message = format!(
+                    "every case of `{}`, written out: `{whole}` is this list, and holds a case added later too",
+                    def.name
+                );
+                if self.names_enum(en, x.span) {
+                    self.warn_sure(
+                        Lint::EveryCase,
+                        x.span,
+                        message,
+                        &format!("write `{whole}`"),
+                        Fix::Replace {
+                            title: format!("Write `{whole}`"),
+                            span: x.span,
+                            text: whole.clone(),
+                        },
+                    );
+                } else {
+                    self.warn(
+                        Lint::EveryCase,
+                        x.span,
+                        message,
+                        &format!("write `{whole}`, with a `use` of `{}`", def.name),
+                    );
+                }
+            }
             TExprKind::Static(path, args) => {
                 if path == "math.floor"
                     && let [arg] = args.as_slice()

@@ -135,6 +135,9 @@ pub enum Lint {
     /// says, or with the place, `for (i, item) in list.enumerate()`; and
     /// `enumerate()` with its place or its item unnamed.
     IndexLoop,
+    /// A list of every case of an enum, written out in order, which
+    /// `Ore.cases` says, with a case added later.
+    EveryCase,
 }
 
 impl Lint {
@@ -181,6 +184,7 @@ impl Lint {
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
             Lint::IndexLoop => "index_loop",
+            Lint::EveryCase => "every_case",
             Lint::TagsInString => "tags_in_string",
         }
     }

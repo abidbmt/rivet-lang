@@ -137,7 +137,7 @@ client {
             UIListLayout(Padding: UDim(0, 4))
             label("Prizes", DIM, 22)
 
-            for prize in Prize.all() {
+            for prize in Prize.cases {
                 label(prize_text(prize), LIGHT, 22)
             }
 

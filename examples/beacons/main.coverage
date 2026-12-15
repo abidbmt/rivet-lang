@@ -1,11 +1,9 @@
-coverage: 93 of 151 lines ran
+coverage: 93 of 149 lines ran
   rules.rivet:31-35       match self {
   rules.rivet:42-44       Scatter => 60
-  rules.rivet:49          [.Blaster, .Scatter, .Lance, .Mortar]
-  rules.rivet:60-64       match self {
-  rules.rivet:70-74       match self {
-  rules.rivet:81-83       Shield => 80
-  rules.rivet:88          [.Dash, .Shield, .Mend, .Turret]
+  rules.rivet:56-60       match self {
+  rules.rivet:66-70       match self {
+  rules.rivet:77-79       Shield => 80
   look.rivet:27-31        match weapon {
   arena.rivet:64          if side == .Red { -BASE_X } else { BASE_X }
   arena.rivet:68          Vector3(base_x(side) * 0.88, 4, 0)
