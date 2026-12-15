@@ -18,3 +18,13 @@ pub struct Countdown {
         self.left + 1
     }
 }
+
+pub enum Step {
+    Walk
+    Run
+    Leap
+
+    fn all() -> [Step] {
+        [.Walk, .Run, .Leap]
+    }
+}

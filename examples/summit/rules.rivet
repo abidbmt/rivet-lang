@@ -31,14 +31,14 @@ pub enum Summit {
     Empty
     Held(name: string)
     Contested(count: int)
-}
 
--- The summit as every screen says it.
-pub fn summit_text(summit: Summit) -> string {
-    match summit {
-        Empty => "Nobody holds the summit"
-        Held(name) => "{name} holds the summit"
-        Contested(count) => "{count} fight for the summit"
+    -- The summit as every screen says it.
+    fn text(self) -> string {
+        match self {
+            Empty => "Nobody holds the summit"
+            Held(name) => "{name} holds the summit"
+            Contested(count) => "{count} fight for the summit"
+        }
     }
 }
 
@@ -71,8 +71,8 @@ pub fn throw_from(at: Vector3) -> Vector3 {
 
 test("one on the summit holds it, two or more fight for it") {
     expect(summit_of([]) == .Empty)
-    expect(summit_text(summit_of(["Ana"])) == "Ana holds the summit")
-    expect(summit_text(summit_of(["Ana", "Bo", "Cy"])) == "3 fight for the summit")
+    expect(summit_of(["Ana"]).text() == "Ana holds the summit")
+    expect(summit_of(["Ana", "Bo", "Cy"]).text() == "3 fight for the summit")
 }
 
 test("a round's starts stand in rows of eight, five studs apart") {
