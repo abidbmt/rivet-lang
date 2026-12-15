@@ -201,6 +201,25 @@ pub fn unstow(bag: [Stack], item: Item, count: int) -> bool {
     true
 }
 
+-- Whether a bag can lose some stacks and take others, all of them.
+pub fn fits(bag: [Stack], losing: [Stack], getting: [Stack]) -> bool {
+    let after = bag.map(|stack| Stack(item: stack.item, count: stack.count))
+
+    for stack in losing {
+        if not unstow(after, stack.item, stack.count) {
+            return false
+        }
+    }
+
+    for stack in getting {
+        if not stow(after, stack.item, stack.count) {
+            return false
+        }
+    }
+
+    true
+}
+
 pub fn give(player: Player, item: Item, count: int = 1) -> bool {
     let hero = Hero.of(player) ?? return false
     stow(hero.bag, item, count)

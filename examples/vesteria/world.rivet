@@ -1,6 +1,8 @@
 use foes.{Spawns, Kind}
 use hero.{TOWN_SPAWN}
 use shop.{Keeper}
+use gather.{Node, Source}
+use fishing.{Pond}
 
 let DAY_SECONDS = 1200      -- a whole day and night, as the original's
 let GROUND = Color3.fromRGB(96, 150, 72)
@@ -109,6 +111,44 @@ fn stall(at: Vector3) -> Model {
     }
 }
 
+fn oak(at: Vector3) -> Node {
+    let trunk = Part(
+        Name: "Oak Tree",
+        Size: Vector3(3, 12, 3),
+        CFrame: CFrame(at + Vector3(0, 6, 0)),
+        Color: WOOD,
+        Material: .Wood,
+        Anchored: true,
+    ) {
+        Part(
+            Name: "Leaves",
+            Shape: .Ball,
+            Size: Vector3(12, 10, 12),
+            CFrame: CFrame(at + Vector3(0, 15, 0)),
+            Color: Color3.fromRGB(70, 130, 60),
+            Material: .Grass,
+            Anchored: true,
+        )
+    }
+
+    Node.add(trunk, source: .Oak)
+}
+
+fn rock(at: Vector3, source: Source) -> Node {
+    let copper = source == .CopperRock
+
+    let stone = Part(
+        Name: source.info().name,
+        Size: Vector3(6, 4, 5),
+        CFrame: CFrame(at + Vector3(0, 2, 0)) * CFrame.Angles(0.2, at.X, 0.1),
+        Color: if copper { Color3.fromRGB(176, 110, 70) } else { Color3.fromRGB(130, 130, 136) },
+        Material: .Slate,
+        Anchored: true,
+    )
+
+    Node.add(stone, source: source, toughness: source.info().toughness)
+}
+
 fn region(name: string, at: Vector3, size: Vector3, kind: Kind, count: int) -> Spawns {
     Spawns.add(
         Part(
@@ -177,6 +217,34 @@ pub fn build_world() {
                     mushroom(Vector3(x, 0, z), 10 + (i * 7) % 14)
                 }
             }
+        }
+
+        Folder(Name: "Gathering") {
+            for i in 1..8 {
+                oak(Vector3(-110 + i * 9, 0, -40 - (i % 2) * 8))
+            }
+
+            for i in 1..5 {
+                rock(Vector3(90 + i * 8, 0, -40 - (i % 2) * 6), .Rock)
+            }
+
+            for i in 1..3 {
+                rock(Vector3(100 + i * 9, 0, -250), .CopperRock)
+            }
+
+            Pond.add(
+                Part(
+                    Name: "Pond",
+                    Size: Vector3(40, 0.2, 30),
+                    CFrame: CFrame(-70, 0.1, 50),
+                    Color: Color3.fromRGB(60, 120, 180),
+                    Material: .Glass,
+                    Transparency: 0.3,
+                    Anchored: true,
+                    CanCollide: false,
+                ),
+                ripples: 4,
+            )
         }
 
         Folder(Name: "Spawns") {

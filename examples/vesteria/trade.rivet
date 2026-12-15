@@ -1,4 +1,4 @@
-use hero.{Hero, Stack, stow, unstow, held}
+use hero.{Hero, Stack, stow, unstow, held, fits}
 use rivet.note.{tell}
 
 let COUNTDOWN = 6       -- seconds both must stay ready before the trade goes through, as the original's
@@ -97,25 +97,6 @@ fn changed(deal: Deal) {
     }
 
     show(deal)
-}
-
--- Whether a bag can lose some stacks and take others, all of them.
-fn fits(bag: [Stack], losing: [Stack], getting: [Stack]) -> bool {
-    let after = bag.map(|stack| Stack(item: stack.item, count: stack.count))
-
-    for stack in losing {
-        if not unstow(after, stack.item, stack.count) {
-            return false
-        }
-    }
-
-    for stack in getting {
-        if not stow(after, stack.item, stack.count) {
-            return false
-        }
-    }
-
-    true
 }
 
 -- Both saves change together, or neither does, wherever the server stops. The deal leaves the

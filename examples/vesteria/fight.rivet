@@ -2,6 +2,8 @@ use items.{Gear}
 use stats.{blow}
 use hero.{Hero, Vitals, alive}
 use foes.{Foe, brain_of, hurt_foe}
+use gather.{Node, harvest}
+use fishing.{Fishing, cast, reel}
 use rivet.hits.{ray}
 
 let SWING_TIME = 0.6    -- seconds a swing takes at an attack speed of 0
@@ -31,8 +33,8 @@ fn reach_of(gear: Gear?) -> number {
     }
 }
 
--- A swing hits every monster in front, within the weapon's reach; a bow shoots where the
--- player aims, if they carry an arrow.
+-- A swing hits every monster, tree and rock in front, within the weapon's reach; a bow shoots
+-- where the player aims, if they carry an arrow; a rod casts there, or reels in.
 on Fight.attack.Pressed |player, aim| {
     let hero = Hero.of(player) ?? return
     let vitals = Vitals.of(player) ?? return
@@ -52,6 +54,16 @@ on Fight.attack.Pressed |player, aim| {
     let weapon = hero.gear[.Weapon]
     let gear = weapon?.info().gear
     let hit: [Foe] = []
+
+    if gear == .FishingRod {
+        if Fishing.of(player)?.line == nil {
+            cast(player, aim.at)
+        } else {
+            reel(player)
+        }
+
+        return
+    }
 
     if gear == .Bow {
         let arrow = hero.bag.find(|stack| stack.item == .Arrow) ?? return
@@ -73,6 +85,15 @@ on Fight.attack.Pressed |player, aim| {
 
             if foe.health > 0 and gap <= reach and Vector3(way.X, 0, way.Z).Unit.Dot(facing) >= ARC {
                 hit.push(foe)
+            }
+        }
+
+        for node in Node {
+            let way = node.Position - root.Position
+            let gap = Vector3(way.X, 0, way.Z).Magnitude - node.Size.X / 2
+
+            if node.left > 0 and gap <= reach and Vector3(way.X, 0, way.Z).Unit.Dot(facing) >= ARC {
+                harvest(player, node)
             }
         }
     }

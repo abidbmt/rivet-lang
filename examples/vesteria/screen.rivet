@@ -1,8 +1,9 @@
 use items.{Item, Slot, Stat}
-use hero.{Hero, Vitals, Stack, BAG_SIZE, raise, equip, unequip, use_item, drop_item, go_home}
+use hero.{Hero, Vitals, Stack, BAG_SIZE, held, raise, equip, unequip, use_item, drop_item, go_home}
 use levels.{exp_to_next_level}
 use shop.{Keeper, shelf, price, buy, sell}
 use skills.{Skill, Casting, Cast, icon_of}
+use craft.{craft, craftable}
 use party.{Partying, invite, join_party, turn_down, leave_party, kick}
 use trade.{Dealing, Offer, ask_trade, accept_trade, turn_down_trade, put_up, take_down, put_up_gold, set_ready, cancel_trade}
 use rivet.note.{note}
@@ -25,6 +26,9 @@ client input struct Menus {
 
     @keys(.C, .ButtonX, touch: "Stats")
     stats: bool
+
+    @keys(.V, .DPadUp, touch: "Craft")
+    craft: bool
 }
 
 client var health: number = 0
@@ -33,6 +37,7 @@ client var bag_open = false
 client var stats_open = false
 client var picked: int? = nil
 client var shop_open = false
+client var craft_open = false
 
 client fn bar(color: Color3, filled: number, text: string, y: int) -> Frame {
     Frame(
@@ -775,6 +780,120 @@ client fn trade_window() -> Frame {
     }
 }
 
+client fn recipe_texts() -> [Item: string] {
+    let texts: [Item: string] = [:]
+
+    for item in craftable() {
+        let parts: [string] = []
+
+        for (part, count) in item.info().recipe {
+            parts.push("{count} {part.info().name}")
+        }
+
+        texts[item] = parts.join(", ")
+    }
+
+    texts
+}
+
+client let recipes = recipe_texts()
+
+client fn can_make(item: Item) -> bool {
+    for (part, count) in item.info().recipe {
+        if held(Hero.mine.bag, part) < count {
+            return false
+        }
+    }
+
+    true
+}
+
+client fn recipe_row(item: Item) -> Frame {
+    let info = item.info()
+    let ready = can_make(item)
+
+    Frame(Size: UDim2(1, 0, 0, 48), BackgroundColor3: PANEL, BorderSizePixel: 0) {
+        UICorner(CornerRadius: UDim(0, 6))
+        ImageLabel(Size: UDim2(0, 48, 0, 48), BackgroundTransparency: 1, Image: info.icon)
+
+        TextLabel(
+            Position: UDim2(0, 54, 0, 2),
+            Size: UDim2(1, -140, 0, 22),
+            BackgroundTransparency: 1,
+            Text: info.name,
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        TextLabel(
+            Position: UDim2(0, 54, 0, 24),
+            Size: UDim2(1, -140, 0, 20),
+            BackgroundTransparency: 1,
+            Text: recipes[item] ?? "",
+            TextColor3: if ready { GOLD } else { DIM },
+            Font: .SourceSans,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let making = TextButton(
+            AnchorPoint: Vector2(1, 0.5),
+            Position: UDim2(1, -6, 0.5, 0),
+            Size: UDim2(0, 76, 0, 32),
+            BackgroundColor3: if ready { EDGE } else { PANEL },
+            Text: "Craft",
+            TextColor3: if ready { LIGHT } else { DIM },
+            Font: .SourceSansBold,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        on making.Activated {
+            await craft(item)
+        }
+    }
+}
+
+client fn craft_window() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0, 0.5),
+        Position: UDim2(0, 16, 0.5, -40),
+        Size: UDim2(0, 360, 0, 460),
+        BackgroundColor3: Color3.fromRGB(24, 20, 30),
+        BackgroundTransparency: 0.1,
+        Visible: craft_open,
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+        UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+        TextLabel(
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            Text: "Crafting",
+            TextColor3: LIGHT,
+            Font: .SourceSansBold,
+            TextScaled: true,
+        )
+
+        ScrollingFrame(
+            Position: UDim2(0, 0, 0, 34),
+            Size: UDim2(1, 0, 1, -44),
+            BackgroundTransparency: 1,
+            AutomaticCanvasSize: .Y,
+            CanvasSize: UDim2(0, 0, 0, 0),
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+
+            for item in craftable() {
+                recipe_row(item)
+            }
+        }
+    }
+}
+
 client fn fallen_window() -> Frame {
     Frame(
         Size: UDim2(1, 0, 1, 0),
@@ -823,6 +942,13 @@ client {
 
     on Menus.stats.Pressed {
         stats_open = not stats_open
+        shop_open = false
+        craft_open = false
+    }
+
+    on Menus.craft.Pressed {
+        craft_open = not craft_open
+        stats_open = false
         shop_open = false
     }
 
@@ -916,6 +1042,7 @@ client {
         bag_window()
         stats_window()
         shop_window()
+        craft_window()
         party_window()
         trade_window()
 
