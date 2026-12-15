@@ -8048,7 +8048,13 @@ impl<'a> Checker<'a> {
         );
         if let Some(near) = Self::nearest(&field.text, ["add", "remove", "has", "len"].into_iter())
         {
-            d = d.help(format!("did you mean `{n}.{near}`?"));
+            d = d
+                .help(format!("did you mean `{n}.{near}`?"))
+                .fix(Fix::Replace {
+                    title: format!("Change to `{near}`"),
+                    span: field.span,
+                    text: near.to_string(),
+                });
         }
         self.diags.push(d);
     }
