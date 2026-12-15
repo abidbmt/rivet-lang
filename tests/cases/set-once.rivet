@@ -1,0 +1,43 @@
+client var round = 1
+client var asked = 0
+
+client fn announce(text: string) -> string {
+    asked += 1
+    "{text} ({asked})"
+}
+
+client fn since(start: Moment) -> int {
+    math.floor(Moment.now() - start)
+}
+
+client fn label(text: string) -> TextLabel {
+    TextLabel(Text: text, TextScaled: true)
+}
+
+client fn lines(texts: string...) -> TextLabel {
+    TextLabel(Text: texts.join(", "))
+}
+
+client fn banner() -> Frame {
+    let title = announce("Round {round}")
+    let opened = Moment.now()
+
+    Frame(Name: "Banner") {
+        TextLabel(Text: title)
+        label(announce("Round {round}"))
+        lines("Money", "Round {round}")
+        label("Open for {since(opened)}s")
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Hud", Parent: gui) {
+        banner()
+    }
+
+    after(60) {
+        round += 1
+    }
+}

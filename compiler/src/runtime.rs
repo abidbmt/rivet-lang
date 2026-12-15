@@ -3475,6 +3475,35 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
 
+/// What a function's parameter a screen follows was given (`Program::lazy`):
+/// the sets a call gives beside the value, joined with those of where the
+/// value is read, and a property that follows them, or is set once when the
+/// call gave none.
+pub const GIVEN: &str = r##"-- The sets a value given to a function follows: those of where it is read,
+-- then each list its parameters were given, none when a call gave none.
+local function rivet_given(own: { RivetSet }, ...: { RivetSet }?): { RivetSet }
+	local out = own
+	for i = 1, select("#", ...) do
+		local sets = select(i, ...)
+		if sets ~= nil then
+			if out == own then
+				out = table.clone(own)
+			end
+			table.move(sets, 1, #sets, #out + 1, out)
+		end
+	end
+	return out
+end
+-- A property that reads what a function was given: it follows the sets its
+-- call gave, and is set once when the value given follows nothing.
+local function rivet_follow_given(instance: Instance, show: () -> (), sets: { RivetSet }?)
+	if sets == nil or #sets == 0 then
+		show()
+	else
+		rivet_follow(instance, show, table.unpack(sets))
+	end
+end"##;
+
 /// A property that follows the clock is a row of its line's columns, which
 /// one function of that line works out every frame: `list[1]` holds each
 /// row's Instance, `list[2]` the value it set last, `list[3]` its handle,
