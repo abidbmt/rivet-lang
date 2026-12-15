@@ -266,3 +266,21 @@ test("a spot and its cell agree") {
     expect(room_in_jar(2) == 3 and room_in_jar(9) == 0)
     expect(title(0) == "Wanderer" and title(60) == "Night Warden")
 }
+
+bench("carving a maze") {
+    var seed = 1
+
+    measure {
+        expect(carve(seed).len() == SIZE * SIZE)
+        seed += 1
+    }
+}
+
+bench("the gardener's way across a maze") {
+    let open = carve(42)
+    let grid = grid_of(open)
+
+    measure {
+        expect(route(grid, open, Cell(x: MIDDLE, y: SIZE), Cell(x: 1, y: 1)).len() > 2)
+    }
+}

@@ -893,3 +893,19 @@ test("the top catch is the biggest") {
     expect(top!.who == "Bo")
 }
 ```
+
+A bench sits beside the test of what it times, never a script that reads `os.clock()` before and after a loop. Set up before `measure`, and use what the timed lines give in an `expect`, so the time is of work the game keeps.
+
+```rivet
+bench("the top catch of 1,000") {
+    let catches: [Catch] = []
+
+    for i in 1..1000 {
+        catches.push(Catch(who: "Ana", fish: i % 7))
+    }
+
+    measure {
+        expect(top_catch(catches)!.fish == 6)
+    }
+}
+```

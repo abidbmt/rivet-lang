@@ -3278,6 +3278,42 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
   undo:    easy: compiler/src/lints/older.rs
 
+2026-12-15  `bench` blocks: a game's own benchmarks, written like tests, timed by `rivet bench`
+  before:  -- a timing written by hand in a script, read off Studio's output, and lost:
+           local started = os.clock()
+
+           for i = 1, 1000 do
+               carve(i)
+           end
+
+           print((os.clock() - started) / 1000)
+  after:   bench("carving a maze") {
+               var seed = 1
+
+               measure {
+                   expect(carve(seed).len() == SIZE * SIZE)
+                   seed += 1
+               }
+           }
+
+           $ rivet bench examples/hedge
+           carving a maze
+                 interpreted   49.6 µs a run   ±0.4%   20,223 runs
+                 native        29.6 µs a run   ±0.4%   33,919 runs
+  why:     item P18 of research/product. Of the ten toolchains read, Rust, Go and Deno write a bench beside the tests and
+           run it with one command (research/product/ranking.md); Go's `for b.Loop() { ... }` and Rust's `b.iter(|| ...)`
+           both keep setup out of the timing, which is what a game's bench needs most: making 1,000 enemies is not the
+           step being timed. `measure { ... }` is that loop as a block, the shape `spawn`, `defer` and `client` already
+           have, so it takes no new syntax; a bench without one times its whole block, the common short case. It is
+           checked as `while rivet_measuring() { ... }`, so the optimizer and every pass see an ordinary loop: the timed
+           lines are optimized exactly as the game's are, and hard limit 1 holds. `rivet test` runs each bench once, as
+           Rust's `cargo test` does, so a bench that stops working fails in CI. Each bench is timed interpreted and
+           native, since a Roblox server runs `@native` functions natively and a client doesn't; the clock is read once
+           a batch, not once a run, so a 300 ns body still times true. The value the timed lines give must be used (a
+           call whose value nothing keeps is a warning), so no bench times work the optimizer could drop.
+           Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
+  undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
+
 2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
   before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
                Lobby(starts: number)
