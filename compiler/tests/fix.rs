@@ -1,8 +1,9 @@
-//! `rivet fix` rewrites each form Rivet changed as Rivet writes it now:
-//! tests/fix/game holds every old form that has a fix, across two files,
-//! and tests/fix/fixed what `rivet fix` makes of it, which checks with no
-//! error and no warning; game.out is what it prints. `RIVET_ACCEPT=1`
-//! writes fixed/ and game.out again.
+//! `rivet fix` rewrites each form Rivet changed as Rivet writes it now, and
+//! once the game checks, each warning whose fix is sure: tests/fix/game
+//! holds every old form that has a fix and every such warning, across two
+//! files, and tests/fix/fixed what `rivet fix` makes of it, which checks
+//! with no error and no warning; game.out is what it prints.
+//! `RIVET_ACCEPT=1` writes fixed/ and game.out again.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -78,12 +79,13 @@ fn every_old_form_is_rewritten() {
     assert!(ok, "{out}");
     let (ok, out) = rivet(&base, &["fix", "game"]);
     assert!(ok, "{out}");
-    assert_eq!(out, "no old forms: nothing to rewrite\n");
+    assert_eq!(out, "nothing to rewrite\n");
     let _ = std::fs::remove_dir_all(&base);
 }
 
 /// One file of a game is read with the game, and only it is written: the
-/// errors left are the other file's.
+/// errors left are the other file's, so its warnings' fixes wait until the
+/// game checks.
 #[test]
 fn one_file_of_a_game() {
     let base = copy("one");
@@ -102,6 +104,8 @@ fn one_file_of_a_game() {
     assert_eq!(
         read(&base.join("game/main.rivet")),
         read(&here().join("fixed/main.rivet"))
+            .replace("a > b", "a >= b")
+            .replace("math.lerp(low, high, 0.5)", "low + (high - low) * 0.5")
     );
     assert_eq!(
         read(&base.join("game/moves.rivet")),

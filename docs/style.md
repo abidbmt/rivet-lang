@@ -55,6 +55,25 @@ let summary = tostring(crates) + " crates for " + tostring(coins) + " coins"
 
 `math.round`, `math.floor` and `math.ceil` turn a `number` into an `int` where the game needs a whole one.
 
+A lerp is `math.lerp(a, b, t)`: it gives `a` at 0 and `b` at 1 exactly, where `a + (b - a) * t` can miss `b` by its last digit, 0.8999999999999999 for 0.9, at the same cost. The form written out warns, and `rivet fix` writes `math.lerp`.
+
+```rivet
+let SHUT_ANGLE = 0      -- degrees
+let OPEN_ANGLE = 110
+
+fn door_angle(opened: number) -> number {
+    math.lerp(SHUT_ANGLE, OPEN_ANGLE, opened)
+}
+
+print(door_angle(0.5))
+```
+
+```rivet,avoid
+fn door_angle(opened: number) -> number {
+    SHUT_ANGLE + (OPEN_ANGLE - SHUT_ANGLE) * opened
+}
+```
+
 A type written out more than once, or one whose meaning its name says better, gets a name with `type`. Show a value with `print(value)` or `"{value}"`, whole, rather than field by field.
 
 ```rivet
@@ -359,7 +378,7 @@ fn tracer(shot: Shot) -> number {
 
 ## Lists, maps and sets
 
-A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.
+A list for things in order, a map to look up by key, a `Set` for "is it in there", in a saved struct as anywhere. A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`. A sort's function compares with `>` or `<`, so tied items keep the order they had; `>=` or `<=` puts a tie both ways, turns ties around, and warns.
 
 ```rivet
 struct Score {
