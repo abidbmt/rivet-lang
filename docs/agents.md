@@ -145,7 +145,7 @@ ok    paying takes the price, or says what is missing
 - Make an Instance with its properties in one call, children in a block after it, `Parent` last: `Model(Name: "Shop", Parent: workspace) { Part(Name: "Counter") }`. Never set `.Parent` afterwards. A part the code keeps is a `let` in the block, seen after it; `shop.PrimaryPart = counter` goes in the block too.
 - State every client sees is a `synced var` on the server, not a remote you send by hand. A moment (a sound, a message) is a `client remote fn` the server calls.
 - Input is an `input struct`, never `UserInputService`; aiming is an `Aim` in it, never a mouse's `Hit`. Animations and sounds are an `asset struct`.
-- A handler or timer that should stop with a round takes `until`: `on part.Touched |hit| until round { ... }`.
+- A handler or timer that should stop with a round takes `until`: `on part.entered until round |player| { ... }`.
 - Time spans on one side use `os.clock()`; a time the server and clients share (a round's end) is a `Moment`, `Moment.now() + 120`, shown with `clock_to` from `rivet.time`; `os.time()` is for a date a save keeps.
 - On a client, the local player is `Players.LocalPlayer!`.
 - The top level runs in order, from the top: a top-level `on`, `spawn`, `after` or loop may call only functions declared above it. Write the functions first, then the lines that run.
