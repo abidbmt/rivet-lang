@@ -15,7 +15,7 @@ Each kind is one of plan.md's large games (step 22). A game that fits two kinds 
 | Kind | Games |
 |---|---|
 | Combined arms at scale | Arma 3 and Reforger, Squad, War Thunder, DCS, Sea Power, Escape from Tarkov, PlanetSide 2, Foxhole, Battlefield, BattleBit Remastered, Star Wars Battlefront 2, Carrier Command 2, Battlezone: Combat Commander, Star Citizen, Blackhawk Rescue Mission 5 (Roblox), Napoleonic Wars (Roblox) |
-| Tactical shooter | Counter-Strike, Rainbow Six Siege, Call of Duty, Insurgency Sandstorm, Escape from Tarkov, PUBG, Fortnite, Redliner (Roblox), Project Apex (Roblox; to check: a tactical shooter and a racing game share the name) |
+| Tactical shooter | Counter-Strike, Rainbow Six Siege, Call of Duty, Insurgency Sandstorm, Escape from Tarkov, PUBG, Fortnite, Redliner (Roblox), Project Apex (Roblox, the tactical shooter; a racing game shares the name) |
 | Vehicle simulation | DCS, VTOL VR, Flyout, Gunner HEAT PC, Sea Power, iRacing, Assetto Corsa, Le Mans Ultimate, Forza Horizon, Farming Simulator, Kerbal Space Program, Galaxy (Roblox) |
 | Strategy | Age of Empires 2, StarCraft 2, Star Wars Empire at War, Total War: Warhammer 3, Crusader Kings 3, Battlezone: Combat Commander, Mount & Blade 2, Foxhole |
 | Automation and building | Factorio, Industrialist (Roblox), Minecraft, Cities Skylines, Lego Fortnite, Kerbal Space Program |
