@@ -453,7 +453,9 @@ function gamePage(g) {
 
 // The docs: docs/*.md and language.md, read as the repository has them.
 const REPO = 'https://github.com/abidbmt/rivet-lang';
-const docId = path => path === 'language.md' ? 'docs/forms' : path.replace(/(\/README)?\.md$/, '');
+// A page's view is a plain #name, as the artifact's address keeps it: docs/guides/players.md
+// is #docs-guides-players, and its heading #docs-guides-players--the-leaderboard.
+const docId = path => path === 'language.md' ? 'docs-forms' : path.replace(/(\/README)?\.md$/, '').replace(/\//g, '-');
 const docOf = id => docs.find(d => docId(d.path) === id);
 const partOf = path => path === 'language.md' ? 'reference' : (path.match(/^docs\/(tour|guides|reference)\//) || [])[1] || '';
 const PARTS = {tour: 'The tour', guides: 'Guides', reference: 'Reference'};
@@ -464,14 +466,14 @@ const slug = raw => raw.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`|\*\*/
 function linkTo(raw, from) {
   if (/^[a-z]+:/i.test(raw)) return {href: raw, out: true};
   const [path, anchor] = raw.split('#');
-  if (!path) return {href: '#' + docId(from) + '#' + anchor};
+  if (!path) return {href: '#' + docId(from) + '--' + anchor};
   const at = from.split('/').slice(0, -1);
   for (const part of path.split('/')) {
     if (part === '..') at.pop();
     else if (part && part !== '.') at.push(part);
   }
   const full = at.join('/');
-  if (docs.some(d => d.path === full)) return {href: '#' + docId(full) + (anchor ? '#' + anchor : '')};
+  if (docs.some(d => d.path === full)) return {href: '#' + docId(full) + (anchor ? '--' + anchor : '')};
   const kind = /\.[a-z0-9]+$/i.test(full) ? 'blob' : 'tree';
   return {href: `${REPO}/${kind}/main/${full}${anchor ? '#' + anchor : ''}`, out: true};
 }
@@ -587,7 +589,7 @@ function render(page) {
       else {
         let s = slug(h[2]);
         if (seen[s] !== undefined) s += '-' + ++seen[s]; else seen[s] = 0;
-        html += `<h${n} id="${esc(s)}">${words}<a class="anchor" href="#${esc(id)}#${esc(s)}" aria-label="Link to this part">#</a></h${n}>`;
+        html += `<h${n} id="${esc(s)}">${words}<a class="anchor" href="#${esc(id)}--${esc(s)}" aria-label="Link to this part">#</a></h${n}>`;
       }
       i++;
       continue;
@@ -680,7 +682,7 @@ $('docs-search').oninput = () => {
     for (const m of d.text.matchAll(/^#{2,4}\s+(.*)$/gm)) {
       let s = slug(m[1]);
       if (seen[s] !== undefined) s += '-' + ++seen[s]; else seen[s] = 0;
-      if (m[1].toLowerCase().includes(q)) hits.push([`#${id}#${s}`, m[1].replace(/`/g, ''), d.title]);
+      if (m[1].toLowerCase().includes(q)) hits.push([`#${id}--${s}`, m[1].replace(/`/g, ''), d.title]);
     }
     if (!d.title.toLowerCase().includes(q) && d.text.toLowerCase().includes(q)) also.push([`#${id}`, d.title, 'mentions it']);
   }
@@ -690,16 +692,16 @@ $('docs-search').oninput = () => {
     : '<p>Nothing on any page.</p>';
 };
 
-// Views on the hash: #docs, #docs/<page>#<part>, #playground, #games, #<game>.
+// Views on the hash: #docs, #docs-<page>--<part>, #playground, #games, #<game>.
 function go(view) { if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); route(); }
 function route() {
   let h = location.hash.slice(1) || 'playground';
   let anchor = null;
-  const isDocs = /^docs($|[/#])/.test(h);
+  const isDocs = /^docs($|-)/.test(h);
   $('docs').classList.toggle('on', isDocs);
   $('nav-docs').toggleAttribute('aria-current', isDocs);
   if (isDocs) {
-    const [id, part] = h.split('#');
+    const cut = h.indexOf('--'), id = cut < 0 ? h : h.slice(0, cut), part = cut < 0 ? '' : h.slice(cut + 2);
     for (const v of ['play', 'games', 'game']) $(v).classList.remove('on');
     for (const v of ['nav-play', 'nav-games']) $(v).removeAttribute('aria-current');
     $('nav-game').value = '';

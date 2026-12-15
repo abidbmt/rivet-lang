@@ -25,8 +25,9 @@ const server = http.createServer((q, r) => {
     await go(page);
     for (const link of await p.$$eval('#docs-page a[href^="#docs"]', as => as.map(a => a.getAttribute('href')))) {
       await go(link);
-      const [id, part] = link.slice(1).split('#');
-      const there = await p.evaluate(([id, part]) => location.hash.slice(1).split('#')[0] === id && !!document.querySelector('#docs-page h1') && (!part || !!document.getElementById(part)), [id, part]);
+      const h = link.slice(1), cut = h.indexOf('--');
+      const [id, part] = cut < 0 ? [h, ''] : [h.slice(0, cut), h.slice(cut + 2)];
+      const there = await p.evaluate(([id, part]) => decodeURIComponent(location.hash.slice(1)).split('--')[0] === id && !!document.querySelector('#docs-page h1') && (!part || !!document.getElementById(part)), [id, part]);
       if (!there) wrong.push(`${page}: the link ${link} goes nowhere`);
     }
     await go(page);

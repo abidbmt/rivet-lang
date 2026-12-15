@@ -7,7 +7,7 @@ Plan.md's "Seeing Rivet and saying what you think", as two things the owner open
 | The docs, the playground and a page per game: Rivet beside Luau, and its slips with what Rivet says | the artifact "Rivet playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples, `docs/` and language.md |
 | language.md, to comment on | the doc "Rivet's forms", https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq (doc `5d4bbf59-432c-4fc0-8c41-ce735c29eeda`) | `mirror.py` over language.md |
 
-The page's addresses: `#playground` (the start), `#docs`, `#docs/tour/01-first-script` (a page of the docs, its path without `.md`; a folder's README is the folder), `#docs/guides/players#the-leaderboard` (a heading on it), `#docs/forms` (language.md), `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
+The page's addresses: `#playground` (the start), `#docs`, `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it), `#docs-forms` (language.md); plain names, which the artifact's address keeps, `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
 
 ## The docs
 
