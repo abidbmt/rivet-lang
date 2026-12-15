@@ -1361,6 +1361,53 @@ impl Program {
         }
     }
 
+    /// Puts each distinct type's base in its place everywhere: `Coins` is
+    /// an int once the checker is done, so nothing after it knows them.
+    pub fn erase_distinct(&mut self) {
+        if self.types.distinct_names.is_empty() {
+            return;
+        }
+        let t = &mut self.types;
+        for l in self.locals.iter_mut() {
+            l.ty = t.erase(l.ty);
+        }
+        for e in self.exprs.iter_mut() {
+            e.ty = t.erase(e.ty);
+        }
+        for f in self.fns.iter_mut() {
+            f.ret = t.erase(f.ret);
+            for g in f.generics.iter_mut() {
+                *g = t.erase(*g);
+            }
+        }
+        for (_, ty) in self.aliases.iter_mut() {
+            *ty = t.erase(*ty);
+        }
+        for s in self.structs.iter_mut() {
+            for (_, ty, _) in s.fields.iter_mut() {
+                *ty = t.erase(*ty);
+            }
+            for p in s.params.iter_mut() {
+                *p = t.erase(*p);
+            }
+        }
+        for e in self.enums.iter_mut() {
+            for c in e.cases.iter_mut() {
+                for (_, ty) in c.fields.iter_mut() {
+                    *ty = t.erase(*ty);
+                }
+            }
+            for p in e.params.iter_mut() {
+                *p = t.erase(*p);
+            }
+        }
+        for k in self.shows.iter_mut() {
+            if let ShowKey::List(ty) | ShowKey::Map(ty) = k {
+                *ty = t.erase(*ty);
+            }
+        }
+    }
+
     pub fn add(&mut self, kind: TExprKind, ty: TypeId, span: Span) -> TExprId {
         self.exprs.push(TExpr { kind, ty, span });
         (self.exprs.len() - 1) as TExprId

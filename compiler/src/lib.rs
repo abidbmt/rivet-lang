@@ -270,6 +270,7 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
         }
     }
     let warnings = lints::lint(&tree, &program, &names, file);
+    program.erase_distinct();
     // How entity structs are kept is chosen before any optimization level,
     // so every level keeps them the same way.
     program.grouped = entities::grouped(&program);

@@ -1,0 +1,3 @@
+use fair.{build_fair}
+
+build_fair()

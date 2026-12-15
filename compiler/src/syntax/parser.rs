@@ -500,14 +500,20 @@ impl Parser {
                 self.bump();
                 let name = self.name("the type's name")?;
                 let generics = self.generics()?;
-                self.expect(&Tok::Eq, "`=`")?;
+                // `type Coins: int` is a type of its own; `type Tally = ...`
+                // another name for one.
+                let distinct = generics.is_empty() && self.eat(&Tok::Colon);
+                if !distinct {
+                    self.expect(&Tok::Eq, "`=`, or `:` for a type of its own")?;
+                }
                 let ty = self.ty()?;
-                let children = self.children()?;
+                let children = if distinct { None } else { self.children()? };
                 Ok(DeclKind::TypeAlias {
                     name,
                     generics,
                     ty,
                     children,
+                    distinct,
                 })
             }
             Tok::Use => {
