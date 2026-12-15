@@ -128,6 +128,58 @@ for n in Countdown(left: 3) {
 }
 ```
 
+## Traits
+
+A trait names methods several structs have. A struct says it is one after `:`, and writes each method the trait names; a method the trait writes with a body is a default it may leave out. A generic function whose type parameter is bound by the trait, `[T: Priced]`, takes any struct that is one and calls its methods.
+
+```rivet
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+}
+
+struct Ware: Priced {
+    cost: int
+
+    fn price(self) -> int {
+        self.cost
+    }
+}
+
+struct Crate: Priced {
+    wares: [Ware]
+
+    fn price(self) -> int {
+        var sum = 0
+
+        for ware in self.wares {
+            sum += ware.price()
+        }
+
+        sum
+    }
+}
+
+fn total[T: Priced](items: [T]) -> int {
+    var sum = 0
+
+    for item in items {
+        sum += item.price()
+    }
+
+    sum
+}
+
+let wares = [Ware(cost: 4), Ware(cost: 9)]
+print(total(wares))
+print(Crate(wares: wares).label())
+```
+
+A trait is not a type: a list holds one type. Things of several kinds in one list are an enum's cases ([chapter 6](06-enums.md)).
+
 ```text
 $ rivet run tour/main.rivet
 5
@@ -139,6 +191,8 @@ $ rivet run tour/main.rivet
 3
 2
 1
+13
+13 coins
 ```
 
 Next: [enums and match](06-enums.md).
