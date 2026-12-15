@@ -1,0 +1,78 @@
+enum BuyError {
+    Locked
+    TooPoor
+    SoldOut
+}
+
+enum Tool {
+    Sword
+    Bow
+}
+
+enum Goal {
+    Walking
+    Hitting(tool: Tool, swing: number)
+}
+
+fn buy(coins: int) -> Result[int, BuyError] {
+    if coins > 20 {
+        return Err(.SoldOut)
+    }
+
+    Ok(coins)
+}
+
+fn spelt(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPor) => "poor"
+        Err(_) => "other"
+    }
+}
+
+fn some(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(TooPoor) => "poor"
+    }
+}
+
+fn goal_text(goal: Goal) -> string {
+    match goal {
+        Walking => "walking"
+        Hitting(Sword, _) => "sword"
+    }
+}
+
+fn text(coins: int) -> Result[int, string] {
+    Ok(coins)
+}
+
+fn capital(coins: int) -> string {
+    match text(coins) {
+        Ok(_) => "ok"
+        Err(Message) => "error"
+    }
+}
+
+fn mixed(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) | Err(TooPoor) => "fine"
+        Err(_) => "other"
+    }
+}
+
+fn other_enum(coins: int) -> string {
+    match buy(coins) {
+        Ok(_) => "ok"
+        Err(Tool.Sword) => "poor"
+        Err(_) => "other"
+    }
+}
+
+fn its_values(goal: Goal) -> string {
+    match goal {
+        Hitting(Sword(x), _) => "sword"
+        _ => "other"
+    }
+}

@@ -35,7 +35,7 @@ client fn click_detector_of(life: Lifetime, parent: Instance) -> ClickDetector {
     } else {
         if let fake = found {
             -- someones trying to troll the game
-            fake.Name = fake.Name + "_FAKE"
+            fake.Name += "_FAKE"
         }
 
         new_click_detector(life, parent)
@@ -72,7 +72,7 @@ client fn proximity_prompt_of(life: Lifetime, parent: Instance) -> ProximityProm
     } else {
         if let fake = found {
             -- someones trying to troll the game
-            fake.Name = fake.Name + "_FAKE"
+            fake.Name += "_FAKE"
         }
 
         new_proximity_prompt(life, parent)

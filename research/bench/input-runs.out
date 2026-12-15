@@ -1,0 +1,3060 @@
+server | nothing | a fixed loop | 28.36 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 1.71 us
+time | nothing | jar | 1.66 us
+time | nothing | unbound | 1.79 us
+time | nothing | frame | 0.42 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 2 us
+server | nothing | a fixed loop | 37.70 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 1.67 us
+time | nothing | jar | 1.65 us
+time | nothing | unbound | 1.76 us
+time | nothing | frame | 0.42 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 2 us
+server | nothing | a fixed loop | 28.34 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 2.46 us
+time | nothing | jar | 2.50 us
+time | nothing | unbound | 2.61 us
+time | nothing | frame | 0.59 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | a fixed loop | 93.91 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 4.36 us
+time | nothing | jar | 4.37 us
+time | nothing | unbound | 4.68 us
+time | nothing | frame | 1.06 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | a fixed loop | 72.13 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.82 us
+time | nothing | jar | 3.95 us
+time | nothing | unbound | 4.18 us
+time | nothing | frame | 0.88 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 4 us
+server | nothing | a fixed loop | 89.12 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.79 us
+time | nothing | jar | 3.84 us
+time | nothing | unbound | 4.03 us
+time | nothing | frame | 0.87 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | a fixed loop | 73.76 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.97 us
+time | nothing | jar | 4.02 us
+time | nothing | unbound | 4.26 us
+time | nothing | frame | 0.90 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 4 us
+server | nothing | a fixed loop | 63.48 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.71 us
+time | nothing | jar | 3.14 us
+time | nothing | unbound | 3.94 us
+time | nothing | frame | 0.84 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | a fixed loop | 66.73 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.77 us
+time | nothing | jar | 3.81 us
+time | nothing | unbound | 4.07 us
+time | nothing | frame | 0.88 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | nothing | a fixed loop | 84.03 us
+probe | nothing | swing, mouse | not heard
+probe | nothing | swing, gamepad | not heard
+probe | nothing | jar, keyboard | not heard
+probe | nothing | jar, gamepad | not heard
+probe | nothing | scores, keyboard then gamepad | opened false, shut true
+probe | nothing | Q typed in chat | not heard
+probe | nothing | swing's hint, gamepad then mouse | none, then none
+probe | nothing | touch buttons | none made
+probe | nothing | touch buttons ContextActionService made | 0
+sends | nothing | a swing | 0 sends, 0 bytes
+time | nothing | swing | 3.97 us
+time | nothing | jar | 4.03 us
+time | nothing | unbound | 4.26 us
+time | nothing | frame | 0.91 us
+time | nothing | swings heard | 0 of 320
+time | nothing | setup, once | 3 us
+server | Praxis Input | a fixed loop | 77.93 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.23 us
+time | Praxis Input | jar | 8.21 us
+time | Praxis Input | unbound | 7.83 us
+time | Praxis Input | frame | 0.92 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 190 us
+server | Praxis Input | a fixed loop | 78.28 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.43 us
+time | Praxis Input | jar | 8.54 us
+time | Praxis Input | unbound | 8.06 us
+time | Praxis Input | frame | 0.94 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 227 us
+server | Praxis Input | a fixed loop | 35.44 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 3.01 us
+time | Praxis Input | jar | 4.05 us
+time | Praxis Input | unbound | 3.78 us
+time | Praxis Input | frame | 0.43 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 117 us
+server | Praxis Input | a fixed loop | 31.32 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 2.87 us
+time | Praxis Input | jar | 3.90 us
+time | Praxis Input | unbound | 3.66 us
+time | Praxis Input | frame | 0.43 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 97 us
+server | Praxis Input | a fixed loop | 74.86 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.24 us
+time | Praxis Input | jar | 8.27 us
+time | Praxis Input | unbound | 7.75 us
+time | Praxis Input | frame | 0.87 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 194 us
+server | Praxis Input | a fixed loop | 60.53 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.33 us
+time | Praxis Input | jar | 8.42 us
+time | Praxis Input | unbound | 7.93 us
+time | Praxis Input | frame | 0.92 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 227 us
+server | Praxis Input | a fixed loop | 87.19 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.26 us
+time | Praxis Input | jar | 8.17 us
+time | Praxis Input | unbound | 7.85 us
+time | Praxis Input | frame | 0.89 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 287 us
+server | Praxis Input | a fixed loop | 69.05 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.70 us
+time | Praxis Input | jar | 8.76 us
+time | Praxis Input | unbound | 8.31 us
+time | Praxis Input | frame | 0.99 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 224 us
+server | Praxis Input | a fixed loop | 77.98 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 6.39 us
+time | Praxis Input | jar | 8.28 us
+time | Praxis Input | unbound | 7.83 us
+time | Praxis Input | frame | 0.92 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 198 us
+server | Praxis Input | a fixed loop | 83.10 us
+probe | Praxis Input | swing, mouse | heard
+probe | Praxis Input | swing, gamepad | heard
+probe | Praxis Input | jar, keyboard | heard
+probe | Praxis Input | jar, gamepad | heard
+probe | Praxis Input | scores, keyboard then gamepad | opened, then shut
+probe | Praxis Input | Q typed in chat | not heard
+probe | Praxis Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Praxis Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Praxis Input | touch buttons ContextActionService made | 0
+sends | Praxis Input | a swing | 1 sends, 14 bytes
+time | Praxis Input | swing | 5.55 us
+time | Praxis Input | jar | 7.23 us
+time | Praxis Input | unbound | 6.28 us
+time | Praxis Input | frame | 0.71 us
+time | Praxis Input | swings heard | 320 of 320
+time | Praxis Input | setup, once | 234 us
+server | InputContextHandler | a fixed loop | 88.32 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 11.45 us
+time | InputContextHandler | jar | 12.39 us
+time | InputContextHandler | unbound | 5.13 us
+time | InputContextHandler | frame | 0.89 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 353 us
+server | InputContextHandler | a fixed loop | 100.05 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 13.43 us
+time | InputContextHandler | jar | 15.12 us
+time | InputContextHandler | unbound | 5.85 us
+time | InputContextHandler | frame | 1.10 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 341 us
+server | InputContextHandler | a fixed loop | 70.49 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 12.03 us
+time | InputContextHandler | jar | 13.34 us
+time | InputContextHandler | unbound | 5.54 us
+time | InputContextHandler | frame | 0.97 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 328 us
+server | InputContextHandler | a fixed loop | 37.43 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 5.05 us
+time | InputContextHandler | jar | 5.62 us
+time | InputContextHandler | unbound | 2.32 us
+time | InputContextHandler | frame | 0.45 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 113 us
+server | InputContextHandler | a fixed loop | 78.17 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 9.78 us
+time | InputContextHandler | jar | 11.02 us
+time | InputContextHandler | unbound | 5.02 us
+time | InputContextHandler | frame | 0.90 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 257 us
+server | InputContextHandler | a fixed loop | 76.02 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 11.37 us
+time | InputContextHandler | jar | 12.40 us
+time | InputContextHandler | unbound | 5.31 us
+time | InputContextHandler | frame | 0.93 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 238 us
+server | InputContextHandler | a fixed loop | 79.11 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 10.52 us
+time | InputContextHandler | jar | 11.67 us
+time | InputContextHandler | unbound | 5.16 us
+time | InputContextHandler | frame | 0.91 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 265 us
+server | InputContextHandler | a fixed loop | 85.95 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 10.40 us
+time | InputContextHandler | jar | 11.49 us
+time | InputContextHandler | unbound | 5.02 us
+time | InputContextHandler | frame | 0.90 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 374 us
+server | InputContextHandler | a fixed loop | 68.41 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 9.88 us
+time | InputContextHandler | jar | 11.49 us
+time | InputContextHandler | unbound | 4.92 us
+time | InputContextHandler | frame | 0.79 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 214 us
+server | InputContextHandler | a fixed loop | 89.69 us
+probe | InputContextHandler | swing, mouse | heard
+probe | InputContextHandler | swing, gamepad | heard
+probe | InputContextHandler | jar, keyboard | heard
+probe | InputContextHandler | jar, gamepad | heard
+probe | InputContextHandler | scores, keyboard then gamepad | opened, then shut
+probe | InputContextHandler | Q typed in chat | not heard
+probe | InputContextHandler | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | InputContextHandler | touch buttons | drawn on touch: true, on a keyboard: false
+probe | InputContextHandler | touch buttons ContextActionService made | 0
+sends | InputContextHandler | a swing | 1 sends, 14 bytes
+time | InputContextHandler | swing | 10.38 us
+time | InputContextHandler | jar | 11.41 us
+time | InputContextHandler | unbound | 4.95 us
+time | InputContextHandler | frame | 0.80 us
+time | InputContextHandler | swings heard | 320 of 320
+time | InputContextHandler | setup, once | 277 us
+server | combo | a fixed loop | 31.83 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 8.12 us
+time | combo | jar | 8.53 us
+time | combo | unbound | 2.51 us
+time | combo | frame | 0.48 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 127 us
+server | combo | a fixed loop | 78.51 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 21.20 us
+time | combo | jar | 21.20 us
+time | combo | unbound | 5.78 us
+time | combo | frame | 1.07 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 297 us
+server | combo | a fixed loop | 75.65 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 18.52 us
+time | combo | jar | 19.44 us
+time | combo | unbound | 5.35 us
+time | combo | frame | 0.91 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 218 us
+server | combo | a fixed loop | 64.24 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 20.55 us
+time | combo | jar | 21.71 us
+time | combo | unbound | 5.46 us
+time | combo | frame | 0.95 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 168 us
+server | combo | a fixed loop | 68.31 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 22.11 us
+time | combo | jar | 23.34 us
+time | combo | unbound | 6.04 us
+time | combo | frame | 1.09 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 195 us
+server | combo | a fixed loop | 85.53 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 22.01 us
+time | combo | jar | 21.95 us
+time | combo | unbound | 6.50 us
+time | combo | frame | 1.15 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 311 us
+server | combo | a fixed loop | 81.98 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 17.57 us
+time | combo | jar | 17.99 us
+time | combo | unbound | 5.42 us
+time | combo | frame | 0.98 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 184 us
+server | combo | a fixed loop | 87.64 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 20.73 us
+time | combo | jar | 20.95 us
+time | combo | unbound | 5.97 us
+time | combo | frame | 1.15 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 257 us
+server | combo | a fixed loop | 83.20 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 17.58 us
+time | combo | jar | 16.99 us
+time | combo | unbound | 5.28 us
+time | combo | frame | 0.96 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 262 us
+server | combo | a fixed loop | 76.15 us
+probe | combo | swing, mouse | heard
+probe | combo | swing, gamepad | heard
+probe | combo | jar, keyboard | heard
+probe | combo | jar, gamepad | heard
+probe | combo | scores, keyboard then gamepad | opened, then shut
+probe | combo | Q typed in chat | not heard
+probe | combo | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | combo | touch buttons | drawn on touch: true, on a keyboard: false
+probe | combo | touch buttons ContextActionService made | 0
+sends | combo | a swing | 1 sends, 14 bytes
+time | combo | swing | 19.95 us
+time | combo | jar | 19.38 us
+time | combo | unbound | 5.60 us
+time | combo | frame | 1.04 us
+time | combo | swings heard | 320 of 320
+time | combo | setup, once | 359 us
+server | Nevermore input key maps | a fixed loop | 74.79 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 7.09 us
+time | Nevermore input key maps | jar | 9.83 us
+time | Nevermore input key maps | unbound | 8.43 us
+time | Nevermore input key maps | frame | 0.98 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 4757 us
+server | Nevermore input key maps | a fixed loop | 76.96 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.46 us
+time | Nevermore input key maps | jar | 8.94 us
+time | Nevermore input key maps | unbound | 8.02 us
+time | Nevermore input key maps | frame | 0.89 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 5621 us
+server | Nevermore input key maps | a fixed loop | 76.68 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.83 us
+time | Nevermore input key maps | jar | 9.66 us
+time | Nevermore input key maps | unbound | 8.24 us
+time | Nevermore input key maps | frame | 0.95 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 4793 us
+server | Nevermore input key maps | a fixed loop | 77.80 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.62 us
+time | Nevermore input key maps | jar | 9.17 us
+time | Nevermore input key maps | unbound | 8.07 us
+time | Nevermore input key maps | frame | 0.90 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 6147 us
+server | Nevermore input key maps | a fixed loop | 64.82 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.53 us
+time | Nevermore input key maps | jar | 9.19 us
+time | Nevermore input key maps | unbound | 7.85 us
+time | Nevermore input key maps | frame | 0.81 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 5198 us
+server | Nevermore input key maps | a fixed loop | 79.65 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.27 us
+time | Nevermore input key maps | jar | 8.93 us
+time | Nevermore input key maps | unbound | 7.62 us
+time | Nevermore input key maps | frame | 0.84 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 4717 us
+server | Nevermore input key maps | a fixed loop | 69.01 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.38 us
+time | Nevermore input key maps | jar | 8.94 us
+time | Nevermore input key maps | unbound | 7.83 us
+time | Nevermore input key maps | frame | 0.88 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 5297 us
+server | Nevermore input key maps | a fixed loop | 68.65 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 7.27 us
+time | Nevermore input key maps | jar | 10.06 us
+time | Nevermore input key maps | unbound | 8.54 us
+time | Nevermore input key maps | frame | 1.00 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 5843 us
+server | Nevermore input key maps | a fixed loop | 52.35 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 6.32 us
+time | Nevermore input key maps | jar | 8.98 us
+time | Nevermore input key maps | unbound | 7.78 us
+time | Nevermore input key maps | frame | 0.83 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 5164 us
+server | Nevermore input key maps | a fixed loop | 78.99 us
+probe | Nevermore input key maps | swing, mouse | heard
+probe | Nevermore input key maps | swing, gamepad | heard
+probe | Nevermore input key maps | jar, keyboard | heard
+probe | Nevermore input key maps | jar, gamepad | heard
+probe | Nevermore input key maps | scores, keyboard then gamepad | opened, then shut
+probe | Nevermore input key maps | Q typed in chat | not heard
+probe | Nevermore input key maps | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Nevermore input key maps | touch buttons | none made
+probe | Nevermore input key maps | touch buttons ContextActionService made | 3
+sends | Nevermore input key maps | a swing | 1 sends, 14 bytes
+time | Nevermore input key maps | swing | 7.22 us
+time | Nevermore input key maps | jar | 10.35 us
+time | Nevermore input key maps | unbound | 9.02 us
+time | Nevermore input key maps | frame | 1.12 us
+time | Nevermore input key maps | swings heard | 320 of 320
+time | Nevermore input key maps | setup, once | 6263 us
+server | mechanism | a fixed loop | 28.19 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 135.78 us
+time | mechanism | jar | 168.88 us
+time | mechanism | unbound | 167.40 us
+time | mechanism | frame | 0.50 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 238 us
+server | mechanism | a fixed loop | 74.51 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 276.50 us
+time | mechanism | jar | 340.42 us
+time | mechanism | unbound | 331.65 us
+time | mechanism | frame | 1.02 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 376 us
+server | mechanism | a fixed loop | 70.65 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 280.84 us
+time | mechanism | jar | 349.65 us
+time | mechanism | unbound | 341.33 us
+time | mechanism | frame | 1.05 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 400 us
+server | mechanism | a fixed loop | 82.96 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 274.78 us
+time | mechanism | jar | 348.12 us
+time | mechanism | unbound | 336.34 us
+time | mechanism | frame | 1.04 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 448 us
+server | mechanism | a fixed loop | 69.83 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 265.37 us
+time | mechanism | jar | 335.55 us
+time | mechanism | unbound | 323.91 us
+time | mechanism | frame | 1.00 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 472 us
+server | mechanism | a fixed loop | 89.59 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 263.23 us
+time | mechanism | jar | 328.35 us
+time | mechanism | unbound | 316.94 us
+time | mechanism | frame | 1.00 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 516 us
+server | mechanism | a fixed loop | 59.36 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 237.38 us
+time | mechanism | jar | 293.12 us
+time | mechanism | unbound | 294.61 us
+time | mechanism | frame | 0.93 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 419 us
+server | mechanism | a fixed loop | 77.04 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 267.29 us
+time | mechanism | jar | 333.66 us
+time | mechanism | unbound | 323.76 us
+time | mechanism | frame | 1.00 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 426 us
+server | mechanism | a fixed loop | 72.09 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 261.07 us
+time | mechanism | jar | 321.41 us
+time | mechanism | unbound | 311.26 us
+time | mechanism | frame | 0.93 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 420 us
+server | mechanism | a fixed loop | 71.08 us
+probe | mechanism | swing, mouse | heard
+probe | mechanism | swing, gamepad | heard
+probe | mechanism | jar, keyboard | heard
+probe | mechanism | jar, gamepad | heard
+probe | mechanism | scores, keyboard then gamepad | opened, then shut
+probe | mechanism | Q typed in chat | not heard
+probe | mechanism | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | mechanism | touch buttons | drawn on touch: true, on a keyboard: false
+probe | mechanism | touch buttons ContextActionService made | 0
+sends | mechanism | a swing | 1 sends, 14 bytes
+time | mechanism | swing | 265.98 us
+time | mechanism | jar | 322.59 us
+time | mechanism | unbound | 320.54 us
+time | mechanism | frame | 0.99 us
+time | mechanism | swings heard | 320 of 320
+time | mechanism | setup, once | 527 us
+server | GameJoy | a fixed loop | 35.23 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 135.74 us
+time | GameJoy | jar | 137.15 us
+time | GameJoy | unbound | 7.96 us
+time | GameJoy | frame | 0.55 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 2724 us
+server | GameJoy | a fixed loop | 80.94 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 303.90 us
+time | GameJoy | jar | 311.82 us
+time | GameJoy | unbound | 15.18 us
+time | GameJoy | frame | 1.03 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6796 us
+server | GameJoy | a fixed loop | 70.15 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 302.80 us
+time | GameJoy | jar | 304.25 us
+time | GameJoy | unbound | 14.67 us
+time | GameJoy | frame | 1.03 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6574 us
+server | GameJoy | a fixed loop | 88.94 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 332.41 us
+time | GameJoy | jar | 328.04 us
+time | GameJoy | unbound | 15.77 us
+time | GameJoy | frame | 1.08 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6932 us
+server | GameJoy | a fixed loop | 60.72 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 344.98 us
+time | GameJoy | jar | 347.02 us
+time | GameJoy | unbound | 16.35 us
+time | GameJoy | frame | 1.15 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6306 us
+server | GameJoy | a fixed loop | 87.92 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 338.88 us
+time | GameJoy | jar | 339.14 us
+time | GameJoy | unbound | 16.14 us
+time | GameJoy | frame | 1.09 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6624 us
+server | GameJoy | a fixed loop | 57.39 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 314.71 us
+time | GameJoy | jar | 320.12 us
+time | GameJoy | unbound | 14.88 us
+time | GameJoy | frame | 1.00 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6339 us
+server | GameJoy | a fixed loop | 84.32 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 308.91 us
+time | GameJoy | jar | 308.49 us
+time | GameJoy | unbound | 15.04 us
+time | GameJoy | frame | 1.02 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 5839 us
+server | GameJoy | a fixed loop | 65.98 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 269.24 us
+time | GameJoy | jar | 275.06 us
+time | GameJoy | unbound | 12.72 us
+time | GameJoy | frame | 0.94 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 5491 us
+server | GameJoy | a fixed loop | 85.56 us
+probe | GameJoy | swing, mouse | heard
+probe | GameJoy | swing, gamepad | heard 2 times
+probe | GameJoy | jar, keyboard | heard
+probe | GameJoy | jar, gamepad | heard
+probe | GameJoy | scores, keyboard then gamepad | opened, then shut
+probe | GameJoy | Q typed in chat | heard
+probe | GameJoy | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | GameJoy | touch buttons | drawn on touch: true, on a keyboard: false
+probe | GameJoy | touch buttons ContextActionService made | 0
+sends | GameJoy | a swing | 1 sends, 14 bytes
+time | GameJoy | swing | 304.41 us
+time | GameJoy | jar | 307.35 us
+time | GameJoy | unbound | 14.34 us
+time | GameJoy | frame | 1.03 us
+time | GameJoy | swings heard | 320 of 320
+time | GameJoy | setup, once | 6405 us
+server | clack | a fixed loop | 68.41 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.07 us
+time | clack | jar | 15.99 us
+time | clack | unbound | 11.95 us
+time | clack | frame | 0.85 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 371 us
+server | clack | a fixed loop | 80.59 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 15.26 us
+time | clack | jar | 18.62 us
+time | clack | unbound | 14.10 us
+time | clack | frame | 1.06 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 328 us
+server | clack | a fixed loop | 70.50 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 11.95 us
+time | clack | jar | 16.51 us
+time | clack | unbound | 12.59 us
+time | clack | frame | 0.95 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 387 us
+server | clack | a fixed loop | 89.89 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 13.16 us
+time | clack | jar | 17.01 us
+time | clack | unbound | 13.58 us
+time | clack | frame | 0.96 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 376 us
+server | clack | a fixed loop | 74.55 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 11.70 us
+time | clack | jar | 16.40 us
+time | clack | unbound | 12.19 us
+time | clack | frame | 0.82 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 322 us
+server | clack | a fixed loop | 67.83 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.58 us
+time | clack | jar | 16.35 us
+time | clack | unbound | 13.14 us
+time | clack | frame | 0.93 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 304 us
+server | clack | a fixed loop | 77.68 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.63 us
+time | clack | jar | 16.63 us
+time | clack | unbound | 13.27 us
+time | clack | frame | 0.94 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 389 us
+server | clack | a fixed loop | 81.46 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.63 us
+time | clack | jar | 16.16 us
+time | clack | unbound | 12.27 us
+time | clack | frame | 0.90 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 343 us
+server | clack | a fixed loop | 69.78 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.56 us
+time | clack | jar | 16.11 us
+time | clack | unbound | 12.51 us
+time | clack | frame | 0.90 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 354 us
+server | clack | a fixed loop | 84.19 us
+probe | clack | swing, mouse | heard
+probe | clack | swing, gamepad | heard
+probe | clack | jar, keyboard | heard
+probe | clack | jar, gamepad | heard
+probe | clack | scores, keyboard then gamepad | opened, then shut
+probe | clack | Q typed in chat | not heard
+probe | clack | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | clack | touch buttons | drawn on touch: true, on a keyboard: false
+probe | clack | touch buttons ContextActionService made | 0
+sends | clack | a swing | 1 sends, 14 bytes
+time | clack | swing | 12.63 us
+time | clack | jar | 17.31 us
+time | clack | unbound | 12.75 us
+time | clack | frame | 0.92 us
+time | clack | swings heard | 320 of 320
+time | clack | setup, once | 331 us
+server | input-actions | a fixed loop | 72.57 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 59.72 us
+time | input-actions | jar | 65.97 us
+time | input-actions | unbound | 10.73 us
+time | input-actions | frame | 0.95 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1278 us
+server | input-actions | a fixed loop | 31.30 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 23.37 us
+time | input-actions | jar | 26.21 us
+time | input-actions | unbound | 5.08 us
+time | input-actions | frame | 0.47 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 623 us
+server | input-actions | a fixed loop | 74.40 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 57.41 us
+time | input-actions | jar | 66.04 us
+time | input-actions | unbound | 10.45 us
+time | input-actions | frame | 0.96 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1473 us
+server | input-actions | a fixed loop | 65.35 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 52.90 us
+time | input-actions | jar | 60.69 us
+time | input-actions | unbound | 9.43 us
+time | input-actions | frame | 0.93 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1242 us
+server | input-actions | a fixed loop | 55.05 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 47.34 us
+time | input-actions | jar | 53.41 us
+time | input-actions | unbound | 7.86 us
+time | input-actions | frame | 0.75 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1006 us
+server | input-actions | a fixed loop | 84.42 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 57.26 us
+time | input-actions | jar | 59.53 us
+time | input-actions | unbound | 9.63 us
+time | input-actions | frame | 1.00 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1134 us
+server | input-actions | a fixed loop | 74.99 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 53.65 us
+time | input-actions | jar | 61.42 us
+time | input-actions | unbound | 9.33 us
+time | input-actions | frame | 0.91 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1173 us
+server | input-actions | a fixed loop | 74.32 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 59.05 us
+time | input-actions | jar | 64.14 us
+time | input-actions | unbound | 9.82 us
+time | input-actions | frame | 0.99 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1208 us
+server | input-actions | a fixed loop | 89.91 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 54.03 us
+time | input-actions | jar | 61.80 us
+time | input-actions | unbound | 9.21 us
+time | input-actions | frame | 0.84 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1271 us
+server | input-actions | a fixed loop | 58.54 us
+probe | input-actions | swing, mouse | heard
+probe | input-actions | swing, gamepad | heard
+probe | input-actions | jar, keyboard | heard
+probe | input-actions | jar, gamepad | heard
+probe | input-actions | scores, keyboard then gamepad | opened, then shut
+probe | input-actions | Q typed in chat | not heard
+probe | input-actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | input-actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | input-actions | touch buttons ContextActionService made | 0
+sends | input-actions | a swing | 1 sends, 14 bytes
+time | input-actions | swing | 60.89 us
+time | input-actions | jar | 67.19 us
+time | input-actions | unbound | 10.41 us
+time | input-actions | frame | 0.98 us
+time | input-actions | swings heard | 320 of 320
+time | input-actions | setup, once | 1014 us
+server | Rivet input struct | a fixed loop | 93.03 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 24.38 us
+time | Rivet input struct | jar | 29.08 us
+time | Rivet input struct | unbound | 6.27 us
+time | Rivet input struct | frame | 1.04 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 263 us
+server | Rivet input struct | a fixed loop | 83.94 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 24.47 us
+time | Rivet input struct | jar | 27.99 us
+time | Rivet input struct | unbound | 5.82 us
+time | Rivet input struct | frame | 0.95 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 318 us
+server | Rivet input struct | a fixed loop | 75.46 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 20.89 us
+time | Rivet input struct | jar | 23.40 us
+time | Rivet input struct | unbound | 5.52 us
+time | Rivet input struct | frame | 0.89 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 267 us
+server | Rivet input struct | a fixed loop | 67.26 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 23.55 us
+time | Rivet input struct | jar | 25.62 us
+time | Rivet input struct | unbound | 5.64 us
+time | Rivet input struct | frame | 0.97 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 220 us
+server | Rivet input struct | a fixed loop | 72.41 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 22.91 us
+time | Rivet input struct | jar | 27.28 us
+time | Rivet input struct | unbound | 5.84 us
+time | Rivet input struct | frame | 0.97 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 293 us
+server | Rivet input struct | a fixed loop | 89.51 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 23.78 us
+time | Rivet input struct | jar | 26.78 us
+time | Rivet input struct | unbound | 5.79 us
+time | Rivet input struct | frame | 0.96 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 257 us
+server | Rivet input struct | a fixed loop | 68.02 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 20.95 us
+time | Rivet input struct | jar | 23.60 us
+time | Rivet input struct | unbound | 5.40 us
+time | Rivet input struct | frame | 0.86 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 210 us
+server | Rivet input struct | a fixed loop | 67.04 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 24.10 us
+time | Rivet input struct | jar | 26.13 us
+time | Rivet input struct | unbound | 5.58 us
+time | Rivet input struct | frame | 0.91 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 208 us
+server | Rivet input struct | a fixed loop | 81.60 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 22.34 us
+time | Rivet input struct | jar | 25.83 us
+time | Rivet input struct | unbound | 5.91 us
+time | Rivet input struct | frame | 0.99 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 270 us
+server | Rivet input struct | a fixed loop | 93.09 us
+probe | Rivet input struct | swing, mouse | heard
+probe | Rivet input struct | swing, gamepad | heard
+probe | Rivet input struct | jar, keyboard | heard
+probe | Rivet input struct | jar, gamepad | heard
+probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
+probe | Rivet input struct | Q typed in chat | not heard
+probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Rivet input struct | touch buttons ContextActionService made | 0
+sends | Rivet input struct | a swing | 2 sends, 50 bytes
+time | Rivet input struct | swing | 22.99 us
+time | Rivet input struct | jar | 25.61 us
+time | Rivet input struct | unbound | 5.43 us
+time | Rivet input struct | frame | 0.90 us
+time | Rivet input struct | swings heard | 320 of 320
+time | Rivet input struct | setup, once | 279 us
+server | by hand, UserInputService | a fixed loop | 30.60 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 2.17 us
+time | by hand, UserInputService | jar | 2.98 us
+time | by hand, UserInputService | unbound | 2.73 us
+time | by hand, UserInputService | frame | 0.42 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 39 us
+server | by hand, UserInputService | a fixed loop | 60.03 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.07 us
+time | by hand, UserInputService | jar | 5.51 us
+time | by hand, UserInputService | unbound | 5.07 us
+time | by hand, UserInputService | frame | 0.76 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 66 us
+server | by hand, UserInputService | a fixed loop | 69.14 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 5.46 us
+time | by hand, UserInputService | jar | 7.32 us
+time | by hand, UserInputService | unbound | 6.92 us
+time | by hand, UserInputService | frame | 1.04 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 83 us
+server | by hand, UserInputService | a fixed loop | 67.15 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.71 us
+time | by hand, UserInputService | jar | 6.36 us
+time | by hand, UserInputService | unbound | 6.10 us
+time | by hand, UserInputService | frame | 0.80 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 78 us
+server | by hand, UserInputService | a fixed loop | 77.07 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.97 us
+time | by hand, UserInputService | jar | 6.90 us
+time | by hand, UserInputService | unbound | 6.47 us
+time | by hand, UserInputService | frame | 0.94 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 81 us
+server | by hand, UserInputService | a fixed loop | 65.94 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.71 us
+time | by hand, UserInputService | jar | 6.48 us
+time | by hand, UserInputService | unbound | 5.93 us
+time | by hand, UserInputService | frame | 0.78 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 81 us
+server | by hand, UserInputService | a fixed loop | 56.26 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 5.21 us
+time | by hand, UserInputService | jar | 7.03 us
+time | by hand, UserInputService | unbound | 6.60 us
+time | by hand, UserInputService | frame | 0.95 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 118 us
+server | by hand, UserInputService | a fixed loop | 74.69 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.63 us
+time | by hand, UserInputService | jar | 6.45 us
+time | by hand, UserInputService | unbound | 5.64 us
+time | by hand, UserInputService | frame | 0.73 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 82 us
+server | by hand, UserInputService | a fixed loop | 77.04 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 4.80 us
+time | by hand, UserInputService | jar | 6.52 us
+time | by hand, UserInputService | unbound | 6.20 us
+time | by hand, UserInputService | frame | 0.87 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 63 us
+server | by hand, UserInputService | a fixed loop | 73.34 us
+probe | by hand, UserInputService | swing, mouse | heard
+probe | by hand, UserInputService | swing, gamepad | heard
+probe | by hand, UserInputService | jar, keyboard | heard
+probe | by hand, UserInputService | jar, gamepad | heard
+probe | by hand, UserInputService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, UserInputService | Q typed in chat | not heard
+probe | by hand, UserInputService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, UserInputService | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, UserInputService | touch buttons ContextActionService made | 0
+sends | by hand, UserInputService | a swing | 1 sends, 14 bytes
+time | by hand, UserInputService | swing | 5.15 us
+time | by hand, UserInputService | jar | 6.99 us
+time | by hand, UserInputService | unbound | 6.58 us
+time | by hand, UserInputService | frame | 0.92 us
+time | by hand, UserInputService | swings heard | 320 of 320
+time | by hand, UserInputService | setup, once | 305 us
+server | by hand, ContextActionService | a fixed loop | 87.22 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 6.92 us
+time | by hand, ContextActionService | jar | 8.92 us
+time | by hand, ContextActionService | unbound | 7.56 us
+time | by hand, ContextActionService | frame | 1.09 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 78 us
+server | by hand, ContextActionService | a fixed loop | 62.44 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 5.20 us
+time | by hand, ContextActionService | jar | 6.51 us
+time | by hand, ContextActionService | unbound | 5.45 us
+time | by hand, ContextActionService | frame | 0.79 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 40 us
+server | by hand, ContextActionService | a fixed loop | 70.49 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 6.07 us
+time | by hand, ContextActionService | jar | 7.64 us
+time | by hand, ContextActionService | unbound | 6.50 us
+time | by hand, ContextActionService | frame | 0.91 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 74 us
+server | by hand, ContextActionService | a fixed loop | 62.76 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 5.97 us
+time | by hand, ContextActionService | jar | 7.51 us
+time | by hand, ContextActionService | unbound | 6.29 us
+time | by hand, ContextActionService | frame | 0.87 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 54 us
+server | by hand, ContextActionService | a fixed loop | 70.81 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 6.00 us
+time | by hand, ContextActionService | jar | 7.47 us
+time | by hand, ContextActionService | unbound | 6.46 us
+time | by hand, ContextActionService | frame | 0.92 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 57 us
+server | by hand, ContextActionService | a fixed loop | 79.88 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 5.90 us
+time | by hand, ContextActionService | jar | 7.48 us
+time | by hand, ContextActionService | unbound | 6.34 us
+time | by hand, ContextActionService | frame | 0.89 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 52 us
+server | by hand, ContextActionService | a fixed loop | 68.88 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 5.82 us
+time | by hand, ContextActionService | jar | 7.35 us
+time | by hand, ContextActionService | unbound | 6.29 us
+time | by hand, ContextActionService | frame | 0.92 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 51 us
+server | by hand, ContextActionService | a fixed loop | 72.16 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 4.84 us
+time | by hand, ContextActionService | jar | 6.11 us
+time | by hand, ContextActionService | unbound | 5.26 us
+time | by hand, ContextActionService | frame | 0.75 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 48 us
+server | by hand, ContextActionService | a fixed loop | 83.08 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 6.03 us
+time | by hand, ContextActionService | jar | 7.34 us
+time | by hand, ContextActionService | unbound | 6.19 us
+time | by hand, ContextActionService | frame | 0.89 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 56 us
+server | by hand, ContextActionService | a fixed loop | 70.81 us
+probe | by hand, ContextActionService | swing, mouse | heard
+probe | by hand, ContextActionService | swing, gamepad | heard
+probe | by hand, ContextActionService | jar, keyboard | heard
+probe | by hand, ContextActionService | jar, gamepad | heard
+probe | by hand, ContextActionService | scores, keyboard then gamepad | opened, then shut
+probe | by hand, ContextActionService | Q typed in chat | not heard
+probe | by hand, ContextActionService | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | by hand, ContextActionService | touch buttons | none made
+probe | by hand, ContextActionService | touch buttons ContextActionService made | 3
+sends | by hand, ContextActionService | a swing | 1 sends, 14 bytes
+time | by hand, ContextActionService | swing | 6.06 us
+time | by hand, ContextActionService | jar | 7.55 us
+time | by hand, ContextActionService | unbound | 6.41 us
+time | by hand, ContextActionService | frame | 0.93 us
+time | by hand, ContextActionService | swings heard | 320 of 320
+time | by hand, ContextActionService | setup, once | 65 us
+server | by hand, input actions | a fixed loop | 27.51 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 4.73 us
+time | by hand, input actions | jar | 5.05 us
+time | by hand, input actions | unbound | 2.23 us
+time | by hand, input actions | frame | 0.45 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 51 us
+server | by hand, input actions | a fixed loop | 33.09 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 4.89 us
+time | by hand, input actions | jar | 5.12 us
+time | by hand, input actions | unbound | 2.25 us
+time | by hand, input actions | frame | 0.44 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 79 us
+server | by hand, input actions | a fixed loop | 55.70 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 10.53 us
+time | by hand, input actions | jar | 10.87 us
+time | by hand, input actions | unbound | 5.20 us
+time | by hand, input actions | frame | 0.94 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 113 us
+server | by hand, input actions | a fixed loop | 61.67 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 9.44 us
+time | by hand, input actions | jar | 10.52 us
+time | by hand, input actions | unbound | 4.91 us
+time | by hand, input actions | frame | 0.87 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 82 us
+server | by hand, input actions | a fixed loop | 89.40 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 12.67 us
+time | by hand, input actions | jar | 13.16 us
+time | by hand, input actions | unbound | 5.27 us
+time | by hand, input actions | frame | 0.93 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 121 us
+server | by hand, input actions | a fixed loop | 56.66 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 10.20 us
+time | by hand, input actions | jar | 11.00 us
+time | by hand, input actions | unbound | 4.92 us
+time | by hand, input actions | frame | 0.80 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 113 us
+server | by hand, input actions | a fixed loop | 66.72 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 11.99 us
+time | by hand, input actions | jar | 12.16 us
+time | by hand, input actions | unbound | 5.21 us
+time | by hand, input actions | frame | 0.93 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 90 us
+server | by hand, input actions | a fixed loop | 71.78 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 12.02 us
+time | by hand, input actions | jar | 12.49 us
+time | by hand, input actions | unbound | 5.71 us
+time | by hand, input actions | frame | 1.06 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 119 us
+server | by hand, input actions | a fixed loop | 64.28 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 10.67 us
+time | by hand, input actions | jar | 10.22 us
+time | by hand, input actions | unbound | 5.04 us
+time | by hand, input actions | frame | 0.86 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 110 us
+server | by hand, input actions | a fixed loop | 71.93 us
+probe | by hand, input actions | swing, mouse | heard
+probe | by hand, input actions | swing, gamepad | heard
+probe | by hand, input actions | jar, keyboard | heard
+probe | by hand, input actions | jar, gamepad | heard
+probe | by hand, input actions | scores, keyboard then gamepad | opened, then shut
+probe | by hand, input actions | Q typed in chat | not heard
+probe | by hand, input actions | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | by hand, input actions | touch buttons | drawn on touch: true, on a keyboard: false
+probe | by hand, input actions | touch buttons ContextActionService made | 0
+sends | by hand, input actions | a swing | 1 sends, 14 bytes
+time | by hand, input actions | swing | 10.30 us
+time | by hand, input actions | jar | 10.60 us
+time | by hand, input actions | unbound | 5.11 us
+time | by hand, input actions | frame | 0.89 us
+time | by hand, input actions | swings heard | 320 of 320
+time | by hand, input actions | setup, once | 96 us
+server | Inputter | a fixed loop | 32.80 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 10.19 us
+time | Inputter | jar | 10.85 us
+time | Inputter | unbound | 4.44 us
+time | Inputter | frame | 0.42 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 135 us
+server | Inputter | a fixed loop | 34.04 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 10.85 us
+time | Inputter | jar | 11.39 us
+time | Inputter | unbound | 4.52 us
+time | Inputter | frame | 0.42 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 145 us
+server | Inputter | a fixed loop | 31.76 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 10.35 us
+time | Inputter | jar | 11.17 us
+time | Inputter | unbound | 4.26 us
+time | Inputter | frame | 0.42 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 124 us
+server | Inputter | a fixed loop | 67.65 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 25.32 us
+time | Inputter | jar | 26.17 us
+time | Inputter | unbound | 9.42 us
+time | Inputter | frame | 0.95 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 234 us
+server | Inputter | a fixed loop | 84.86 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 27.18 us
+time | Inputter | jar | 27.96 us
+time | Inputter | unbound | 9.25 us
+time | Inputter | frame | 0.91 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 341 us
+server | Inputter | a fixed loop | 72.55 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 25.84 us
+time | Inputter | jar | 27.12 us
+time | Inputter | unbound | 9.02 us
+time | Inputter | frame | 0.80 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 268 us
+server | Inputter | a fixed loop | 68.02 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 26.02 us
+time | Inputter | jar | 26.95 us
+time | Inputter | unbound | 9.33 us
+time | Inputter | frame | 0.92 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 279 us
+server | Inputter | a fixed loop | 68.87 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 24.19 us
+time | Inputter | jar | 24.72 us
+time | Inputter | unbound | 8.47 us
+time | Inputter | frame | 0.83 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 303 us
+server | Inputter | a fixed loop | 87.37 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 27.27 us
+time | Inputter | jar | 27.12 us
+time | Inputter | unbound | 9.18 us
+time | Inputter | frame | 0.82 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 345 us
+server | Inputter | a fixed loop | 76.74 us
+probe | Inputter | swing, mouse | heard
+probe | Inputter | swing, gamepad | heard
+probe | Inputter | jar, keyboard | heard
+probe | Inputter | jar, gamepad | heard
+probe | Inputter | scores, keyboard then gamepad | opened, then shut
+probe | Inputter | Q typed in chat | heard
+probe | Inputter | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | Inputter | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Inputter | touch buttons ContextActionService made | 0
+sends | Inputter | a swing | 1 sends, 14 bytes
+time | Inputter | swing | 28.35 us
+time | Inputter | jar | 29.59 us
+time | Inputter | unbound | 10.62 us
+time | Inputter | frame | 1.01 us
+time | Inputter | swings heard | 320 of 320
+time | Inputter | setup, once | 333 us
+server | spark | a fixed loop | 66.84 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 24.29 us
+time | spark | jar | 32.41 us
+time | spark | unbound | 25.82 us
+time | spark | frame | 6.41 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 211 us
+server | spark | a fixed loop | 79.18 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 25.98 us
+time | spark | jar | 33.05 us
+time | spark | unbound | 28.03 us
+time | spark | frame | 8.14 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 283 us
+server | spark | a fixed loop | 33.41 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 11.30 us
+time | spark | jar | 14.84 us
+time | spark | unbound | 12.45 us
+time | spark | frame | 3.45 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 117 us
+server | spark | a fixed loop | 33.65 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 12.37 us
+time | spark | jar | 16.15 us
+time | spark | unbound | 13.61 us
+time | spark | frame | 3.60 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 142 us
+server | spark | a fixed loop | 85.16 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 25.62 us
+time | spark | jar | 33.84 us
+time | spark | unbound | 27.50 us
+time | spark | frame | 7.88 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 253 us
+server | spark | a fixed loop | 62.73 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 24.48 us
+time | spark | jar | 31.90 us
+time | spark | unbound | 26.17 us
+time | spark | frame | 7.72 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 234 us
+server | spark | a fixed loop | 66.99 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 24.95 us
+time | spark | jar | 31.00 us
+time | spark | unbound | 26.90 us
+time | spark | frame | 7.76 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 239 us
+server | spark | a fixed loop | 83.54 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 23.31 us
+time | spark | jar | 30.61 us
+time | spark | unbound | 25.80 us
+time | spark | frame | 7.60 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 260 us
+server | spark | a fixed loop | 84.37 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 26.09 us
+time | spark | jar | 33.83 us
+time | spark | unbound | 28.04 us
+time | spark | frame | 8.12 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 303 us
+server | spark | a fixed loop | 76.64 us
+probe | spark | swing, mouse | heard
+probe | spark | swing, gamepad | heard
+probe | spark | jar, keyboard | heard
+probe | spark | jar, gamepad | heard
+probe | spark | scores, keyboard then gamepad | opened, then shut
+probe | spark | Q typed in chat | not heard
+probe | spark | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | spark | touch buttons | drawn on touch: true, on a keyboard: false
+probe | spark | touch buttons ContextActionService made | 0
+sends | spark | a swing | 1 sends, 14 bytes
+time | spark | swing | 22.54 us
+time | spark | jar | 28.97 us
+time | spark | unbound | 23.90 us
+time | spark | frame | 7.36 us
+time | spark | swings heard | 320 of 320
+time | spark | setup, once | 200 us
+server | OmrezKeyBind | a fixed loop | 98.53 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 9.02 us
+time | OmrezKeyBind | jar | 11.25 us
+time | OmrezKeyBind | unbound | 7.94 us
+time | OmrezKeyBind | frame | 1.11 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 177 us
+server | OmrezKeyBind | a fixed loop | 32.45 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 3.80 us
+time | OmrezKeyBind | jar | 4.97 us
+time | OmrezKeyBind | unbound | 3.66 us
+time | OmrezKeyBind | frame | 0.54 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 77 us
+server | OmrezKeyBind | a fixed loop | 31.03 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 3.80 us
+time | OmrezKeyBind | jar | 4.97 us
+time | OmrezKeyBind | unbound | 3.62 us
+time | OmrezKeyBind | frame | 0.53 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 66 us
+server | OmrezKeyBind | a fixed loop | 79.04 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.18 us
+time | OmrezKeyBind | jar | 10.43 us
+time | OmrezKeyBind | unbound | 7.84 us
+time | OmrezKeyBind | frame | 1.10 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 140 us
+server | OmrezKeyBind | a fixed loop | 66.09 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.16 us
+time | OmrezKeyBind | jar | 10.59 us
+time | OmrezKeyBind | unbound | 7.94 us
+time | OmrezKeyBind | frame | 1.10 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 112 us
+server | OmrezKeyBind | a fixed loop | 87.76 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.91 us
+time | OmrezKeyBind | jar | 11.46 us
+time | OmrezKeyBind | unbound | 8.67 us
+time | OmrezKeyBind | frame | 1.28 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 172 us
+server | OmrezKeyBind | a fixed loop | 102.40 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.49 us
+time | OmrezKeyBind | jar | 11.24 us
+time | OmrezKeyBind | unbound | 8.39 us
+time | OmrezKeyBind | frame | 1.18 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 179 us
+server | OmrezKeyBind | a fixed loop | 81.18 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.46 us
+time | OmrezKeyBind | jar | 11.02 us
+time | OmrezKeyBind | unbound | 8.23 us
+time | OmrezKeyBind | frame | 1.14 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 192 us
+server | OmrezKeyBind | a fixed loop | 85.95 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.59 us
+time | OmrezKeyBind | jar | 11.20 us
+time | OmrezKeyBind | unbound | 8.32 us
+time | OmrezKeyBind | frame | 1.24 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 171 us
+server | OmrezKeyBind | a fixed loop | 64.82 us
+probe | OmrezKeyBind | swing, mouse | heard
+probe | OmrezKeyBind | swing, gamepad | heard
+probe | OmrezKeyBind | jar, keyboard | heard
+probe | OmrezKeyBind | jar, gamepad | heard
+probe | OmrezKeyBind | scores, keyboard then gamepad | opened, then shut
+probe | OmrezKeyBind | Q typed in chat | heard
+probe | OmrezKeyBind | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | OmrezKeyBind | touch buttons | drawn on touch: true, on a keyboard: false
+probe | OmrezKeyBind | touch buttons ContextActionService made | 0
+sends | OmrezKeyBind | a swing | 1 sends, 14 bytes
+time | OmrezKeyBind | swing | 8.29 us
+time | OmrezKeyBind | jar | 10.75 us
+time | OmrezKeyBind | unbound | 8.12 us
+time | OmrezKeyBind | frame | 1.17 us
+time | OmrezKeyBind | swings heard | 320 of 320
+time | OmrezKeyBind | setup, once | 158 us
+server | axis | a fixed loop | 83.80 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 11.41 us
+time | axis | jar | 12.21 us
+time | axis | unbound | 11.07 us
+time | axis | frame | 1.72 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 156 us
+server | axis | a fixed loop | 71.45 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 11.42 us
+time | axis | jar | 12.31 us
+time | axis | unbound | 10.97 us
+time | axis | frame | 1.74 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 141 us
+server | axis | a fixed loop | 32.64 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 5.35 us
+time | axis | jar | 5.78 us
+time | axis | unbound | 4.94 us
+time | axis | frame | 0.78 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 59 us
+server | axis | a fixed loop | 28.58 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 5.14 us
+time | axis | jar | 5.54 us
+time | axis | unbound | 4.81 us
+time | axis | frame | 0.75 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 59 us
+server | axis | a fixed loop | 91.87 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 11.33 us
+time | axis | jar | 12.27 us
+time | axis | unbound | 11.06 us
+time | axis | frame | 1.79 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 197 us
+server | axis | a fixed loop | 65.78 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 10.95 us
+time | axis | jar | 11.80 us
+time | axis | unbound | 10.53 us
+time | axis | frame | 1.64 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 99 us
+server | axis | a fixed loop | 72.79 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 10.69 us
+time | axis | jar | 11.48 us
+time | axis | unbound | 10.16 us
+time | axis | frame | 1.52 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 114 us
+server | axis | a fixed loop | 81.51 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 10.88 us
+time | axis | jar | 11.76 us
+time | axis | unbound | 10.47 us
+time | axis | frame | 1.64 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 121 us
+server | axis | a fixed loop | 73.76 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 10.90 us
+time | axis | jar | 11.78 us
+time | axis | unbound | 10.70 us
+time | axis | frame | 1.64 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 95 us
+server | axis | a fixed loop | 74.38 us
+probe | axis | swing, mouse | heard
+probe | axis | swing, gamepad | heard
+probe | axis | jar, keyboard | heard
+probe | axis | jar, gamepad | heard
+probe | axis | scores, keyboard then gamepad | opened, then shut
+probe | axis | Q typed in chat | not heard
+probe | axis | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | axis | touch buttons | drawn on touch: true, on a keyboard: false
+probe | axis | touch buttons ContextActionService made | 0
+sends | axis | a swing | 1 sends, 14 bytes
+time | axis | swing | 10.50 us
+time | axis | jar | 11.30 us
+time | axis | unbound | 10.05 us
+time | axis | frame | 1.50 us
+time | axis | swings heard | 320 of 320
+time | axis | setup, once | 135 us
+server | RbxUtil Input | a fixed loop | 74.16 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.36 us
+time | RbxUtil Input | jar | 8.47 us
+time | RbxUtil Input | unbound | 7.94 us
+time | RbxUtil Input | frame | 0.90 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 168 us
+server | RbxUtil Input | a fixed loop | 34.40 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 2.88 us
+time | RbxUtil Input | jar | 3.93 us
+time | RbxUtil Input | unbound | 3.59 us
+time | RbxUtil Input | frame | 0.42 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 107 us
+server | RbxUtil Input | a fixed loop | 33.81 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 2.91 us
+time | RbxUtil Input | jar | 3.93 us
+time | RbxUtil Input | unbound | 3.62 us
+time | RbxUtil Input | frame | 0.42 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 93 us
+server | RbxUtil Input | a fixed loop | 66.56 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 5.29 us
+time | RbxUtil Input | jar | 7.05 us
+time | RbxUtil Input | unbound | 6.50 us
+time | RbxUtil Input | frame | 0.76 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 160 us
+server | RbxUtil Input | a fixed loop | 80.90 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.58 us
+time | RbxUtil Input | jar | 8.82 us
+time | RbxUtil Input | unbound | 8.24 us
+time | RbxUtil Input | frame | 0.98 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 241 us
+server | RbxUtil Input | a fixed loop | 86.74 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 5.74 us
+time | RbxUtil Input | jar | 7.78 us
+time | RbxUtil Input | unbound | 7.32 us
+time | RbxUtil Input | frame | 0.75 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 227 us
+server | RbxUtil Input | a fixed loop | 75.23 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.40 us
+time | RbxUtil Input | jar | 8.37 us
+time | RbxUtil Input | unbound | 7.96 us
+time | RbxUtil Input | frame | 0.99 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 189 us
+server | RbxUtil Input | a fixed loop | 79.93 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.55 us
+time | RbxUtil Input | jar | 8.63 us
+time | RbxUtil Input | unbound | 8.04 us
+time | RbxUtil Input | frame | 0.94 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 323 us
+server | RbxUtil Input | a fixed loop | 72.73 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.21 us
+time | RbxUtil Input | jar | 8.21 us
+time | RbxUtil Input | unbound | 7.63 us
+time | RbxUtil Input | frame | 0.89 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 171 us
+server | RbxUtil Input | a fixed loop | 83.10 us
+probe | RbxUtil Input | swing, mouse | heard
+probe | RbxUtil Input | swing, gamepad | heard
+probe | RbxUtil Input | jar, keyboard | heard
+probe | RbxUtil Input | jar, gamepad | heard
+probe | RbxUtil Input | scores, keyboard then gamepad | opened, then shut
+probe | RbxUtil Input | Q typed in chat | not heard
+probe | RbxUtil Input | swing's hint, gamepad then mouse | ButtonR2, then MouseButton1
+probe | RbxUtil Input | touch buttons | drawn on touch: true, on a keyboard: false
+probe | RbxUtil Input | touch buttons ContextActionService made | 0
+sends | RbxUtil Input | a swing | 1 sends, 14 bytes
+time | RbxUtil Input | swing | 6.52 us
+time | RbxUtil Input | jar | 8.46 us
+time | RbxUtil Input | unbound | 8.17 us
+time | RbxUtil Input | frame | 0.98 us
+time | RbxUtil Input | swings heard | 320 of 320
+time | RbxUtil Input | setup, once | 242 us

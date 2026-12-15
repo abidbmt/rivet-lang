@@ -1,0 +1,66 @@
+struct Enemy {
+    at: number
+    speed: number
+}
+
+let enemies: [Enemy] = []
+var steps = 0
+
+fn spawn_enemies(n: int) {
+    for i in 1..n {
+        enemies.push(Enemy(at: 0, speed: 1 + i % 3))
+    }
+}
+
+fn step(dt: number) {
+    for e in enemies {
+        e.at += e.speed * dt
+    }
+
+    steps += 1
+}
+
+fn farthest() -> number {
+    var most = 0.0
+
+    for e in enemies {
+        most = math.max(most, e.at)
+    }
+
+    most
+}
+
+spawn_enemies(3)
+step(1)
+print(farthest())
+
+test("an enemy walks at its speed") {
+    spawn_enemies(2)
+    step(0.5)
+    expect(farthest() == 1.5)
+}
+
+bench("a step of 1,000 enemies") {
+    spawn_enemies(1000)
+
+    measure {
+        step(1 / 60)
+    }
+
+    expect(steps > 0)
+}
+
+bench("the farthest of 100 enemies") {
+    spawn_enemies(100)
+    step(1)
+
+    measure {
+        expect(farthest() == 3)
+    }
+}
+
+bench("ten enemies made, whole") {
+    enemies.clear()
+    spawn_enemies(10)
+    expect(enemies.len() == 10)
+}

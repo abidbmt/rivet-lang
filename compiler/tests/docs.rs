@@ -1,0 +1,615 @@
+//! Rivet's documentation, `docs/`, is true: every sample compiles, in rivet
+//! fmt's layout, and what a page says a sample prints, fails with or reports
+//! is what Rivet prints, fails with and reports today.
+//!
+//! How a page's code blocks are read (docs/README.md says the same for
+//! writers):
+//!
+//! - ```` ```rivet ```` adds to the page's program, which starts empty; every
+//!   block of a page is one program, as language.md's are. A block whose
+//!   first line is `-- name.rivet` is that file of the program; the rest is
+//!   `main.rivet`. The program compiles at -O0 and -O1 after each block,
+//!   and once whole gives no warning but a name nothing uses, since a page
+//!   shows a piece of a game.
+//! - ```` ```rivet,new ```` starts a new program with this block.
+//! - ```` ```rivet,fails ```` is a program of its own that must fail; the
+//!   ```` ```text ```` block after it is the errors, exactly.
+//! - ```` ```rivet,warns ```` is a program of its own that compiles with
+//!   warnings; the ```` ```text ```` block after it is the warnings, exactly.
+//! - ```` ```rivet,starter ```` is the game `rivet new` writes, exactly.
+//! - ```` ```rivet,kits ```` gives the program tests/cases/kits' packages,
+//!   `use signal` among them.
+//! - A ```` ```text ```` block right after a ```` ```rivet ```` block that
+//!   starts `$ rivet run <file>`, `$ rivet test <folder>` or `$ rivet check
+//!   <folder>` is checked: the program, as it is after that block, is
+//!   written there and the command run; the rest of the block is what it
+//!   prints.
+//! - ```` ```luau ```` blocks compile with Luau's own compiler.
+//! - A link to a file of the repository goes to one that is there.
+//!
+//! `RIVET_ACCEPT=1` writes each block of what Rivet says again as Rivet
+//! says it today; read the diff. `RIVET_DOCS=tour/03` checks only the pages
+//! whose path holds it.
+//!
+//! docs/style.md is the style thread's, and checks its own samples.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use rivet::lints::Lint;
+use rivet::optimize::Level;
+use rivet::source::SourceFile;
+use rivet::syntax::format::format;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn luau_home() -> PathBuf {
+    let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
+    std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        })
+        .join(version.trim())
+        .join("build")
+}
+
+fn luau_binary() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return p.into();
+    }
+    let p = luau_home().join("luau");
+    assert!(
+        p.exists(),
+        "no Luau at {}: run `eval \"$(sh tools/build-luau.sh)\"` first",
+        p.display()
+    );
+    p
+}
+
+fn luau_compile() -> PathBuf {
+    luau_binary().with_file_name("luau-compile")
+}
+
+/// Every page of the docs, in order of path.
+fn pages() -> Vec<PathBuf> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        entries.sort();
+        for e in entries {
+            if e.is_dir() {
+                walk(&e, out);
+            } else if e.extension().is_some_and(|x| x == "md") && !e.ends_with("style.md") {
+                out.push(e);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&repo().join("docs"), &mut out);
+    // RIVET_DOCS=tour/03 checks only the pages whose path holds it.
+    if let Some(only) = std::env::var_os("RIVET_DOCS") {
+        let only = only.to_string_lossy().into_owned();
+        out.retain(|p| p.to_string_lossy().contains(&only));
+        return out;
+    }
+    assert!(out.len() > 10, "the docs have their pages");
+    out
+}
+
+/// One fenced block of a page.
+struct Block {
+    /// The words after the fence: `rivet`, then any flags.
+    info: Vec<String>,
+    text: String,
+    /// The page's line the fence is on.
+    line: usize,
+}
+
+fn blocks(page: &str) -> Vec<Block> {
+    let mut out = Vec::new();
+    let mut open: Option<Block> = None;
+    for (i, line) in page.lines().enumerate() {
+        match open.take() {
+            None => {
+                if let Some(info) = line.strip_prefix("```") {
+                    open = Some(Block {
+                        info: info
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect(),
+                        text: String::new(),
+                        line: i + 1,
+                    });
+                }
+            }
+            Some(mut b) => {
+                if line == "```" {
+                    out.push(b);
+                } else {
+                    b.text.push_str(line);
+                    b.text.push('\n');
+                    open = Some(b);
+                }
+            }
+        }
+    }
+    assert!(open.is_none(), "a code block is never closed");
+    out
+}
+
+/// A program of a page: its files, `main.rivet` last.
+#[derive(Default, Clone)]
+struct Program {
+    files: Vec<(String, String)>,
+    /// It uses tests/cases/kits' packages, `signal` among them.
+    kits: bool,
+}
+
+impl Program {
+    fn add(&mut self, text: &str) {
+        let mut lines = text.lines();
+        let first = text.lines().next().unwrap_or("");
+        let name = first
+            .strip_prefix("-- ")
+            .filter(|n| n.ends_with(".rivet") && !n.contains(' '));
+        let (name, body) = match name {
+            Some(n) => {
+                lines.next();
+                (n.to_string(), lines.map(|l| format!("{l}\n")).collect())
+            }
+            None => ("main.rivet".to_string(), text.to_string()),
+        };
+        match self.files.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, t)) => {
+                if !t.is_empty() && !t.ends_with("\n\n") {
+                    t.push('\n');
+                }
+                t.push_str(&body);
+            }
+            None => self.files.push((name, body)),
+        }
+        // main.rivet last, as a game runs it.
+        self.files
+            .sort_by_key(|(n, _)| (n == "main.rivet", n.clone()));
+    }
+
+    fn source(&self) -> SourceFile {
+        let mut file = self.files();
+        if self.kits {
+            let kits = repo().join("tests/cases/kits");
+            let installed = rivet::packages::installed(&kits).unwrap();
+            file.packages = rivet::project::luau_packages(&installed).unwrap();
+        }
+        file
+    }
+
+    /// As a game's folder is read, so `use rivet.note` reads Rivet's
+    /// framework.
+    fn files(&self) -> SourceFile {
+        // A page may show a file before main.rivet, which is then empty.
+        let mut files = self.files.clone();
+        if !files.iter().any(|(n, _)| n == "main.rivet") {
+            files.push(("main.rivet".to_string(), String::new()));
+        }
+        // A Rivet package's files, and Luau packages, are read as
+        // language.md's are, in order.
+        if self.kits || files.iter().any(|(n, _)| n.starts_with("packages/")) {
+            return SourceFile::join(files);
+        }
+        match rivet::project::load_files(files) {
+            Ok(f) => f,
+            Err(rivet::project::LoadError::At { file, text, diag }) => {
+                panic!("{}", diag.render(&SourceFile::new(file, text)))
+            }
+            Err(rivet::project::LoadError::Io(e)) => panic!("{e}"),
+        }
+    }
+
+    fn write_to(&self, dir: &Path) {
+        let _ = std::fs::remove_dir_all(dir);
+        for (name, text) in &self.files {
+            let path = dir.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+    }
+}
+
+/// Where a page's sample is, for a failure.
+fn at(page: &Path, line: usize) -> String {
+    format!(
+        "{}:{line}",
+        page.strip_prefix(repo()).unwrap_or(page).display()
+    )
+}
+
+/// The page's program compiles at both levels.
+fn compiles(program: &Program, page: &Path, line: usize) -> Result<(), String> {
+    let file = program.source();
+    for level in [Level::O0, Level::O1] {
+        if let Err(d) = rivet::compile_sides(&file, level) {
+            return Err(format!(
+                "{}: the page's program doesn't compile at {}:\n{}",
+                at(page, line),
+                level.name(),
+                rivet::diag::render_all(&d, &file)
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A program, whole, gives no warning but a name nothing uses, since a
+/// page shows a piece of a game. Checked when it is whole: at the end of
+/// the page, or where a new one starts, since a `var` set in a later
+/// block warns before it.
+fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
+    if program.files.is_empty() {
+        return Ok(());
+    }
+    let file = program.source();
+    let Ok(sides) = rivet::compile_sides(&file, Level::O1) else {
+        return Ok(());
+    };
+    let warned: Vec<_> = sides
+        .warnings
+        .iter()
+        .filter(|d| {
+            !matches!(
+                d.lint,
+                Some(Lint::Unused | Lint::Uncalled | Lint::UnusedUse)
+            )
+        })
+        .cloned()
+        .collect();
+    if warned.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: the program that ends here warns:\n{}",
+        at(page, line),
+        rivet::diag::render_all(&warned, &file)
+    ))
+}
+
+/// What one of `rivet run`, `test` or `check` prints for the program,
+/// written where the command names it.
+fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, String> {
+    let words: Vec<&str> = said.split_whitespace().collect();
+    let (verb, rest) = match words.as_slice() {
+        ["$", "rivet", verb, rest @ ..] => (*verb, rest),
+        _ => return Err(format!("not a rivet command: {said}")),
+    };
+    let target = rest
+        .iter()
+        .find(|w| !w.starts_with('-'))
+        .ok_or_else(|| format!("no file or folder in `{said}`"))?;
+    let dir = match verb {
+        "run" => scratch.join(Path::new(target).parent().unwrap_or(Path::new(""))),
+        "test" | "check" => scratch.join(target),
+        _ => return Err(format!("only run, test and check are checked: {said}")),
+    };
+    if verb == "run" {
+        assert!(target.ends_with("main.rivet") && program.files.len() == 1);
+    }
+    program.write_to(&dir);
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(&words[2..])
+        .current_dir(scratch)
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n")
+        + &String::from_utf8_lossy(&out.stderr).replace("\r\n", "\n"))
+}
+
+#[test]
+fn every_sample_in_the_docs_is_true() {
+    let scratch = std::env::temp_dir().join(format!("rivet-docs-{}", std::process::id()));
+    let mut wrong = Vec::new();
+    let mut rivet_blocks = 0;
+    let accept = std::env::var_os("RIVET_ACCEPT").is_some();
+    for page in pages() {
+        let text = std::fs::read_to_string(&page).unwrap();
+        let all = blocks(&text);
+        // With RIVET_ACCEPT=1, a block of what Rivet says that is wrong is
+        // written again as Rivet says it: (the block's fence line, the text).
+        let mut fixes: Vec<(usize, String)> = Vec::new();
+        let mut program = Program::default();
+        let mut i = 0;
+        while i < all.len() {
+            let b = &all[i];
+            let next = all.get(i + 1);
+            let lang = b.info.first().map(String::as_str).unwrap_or("");
+            let flags: Vec<&str> = b.info.iter().skip(1).map(String::as_str).collect();
+            i += 1;
+            if lang == "luau" {
+                let file = scratch.join("sample.luau");
+                std::fs::create_dir_all(&scratch).unwrap();
+                std::fs::write(&file, &b.text).unwrap();
+                let run = Command::new(luau_compile())
+                    .arg("--null")
+                    .arg(&file)
+                    .output()
+                    .unwrap();
+                if !run.status.success() {
+                    wrong.push(format!(
+                        "{}: this Luau doesn't compile:\n{}{}",
+                        at(&page, b.line),
+                        String::from_utf8_lossy(&run.stdout),
+                        String::from_utf8_lossy(&run.stderr)
+                    ));
+                }
+                continue;
+            }
+            if lang != "rivet" {
+                continue;
+            }
+            rivet_blocks += 1;
+            if rivet::syntax::parse(&b.text).is_ok() {
+                match format(&b.text) {
+                    Ok(laid) if laid != b.text => wrong.push(format!(
+                        "{}: not in rivet fmt's layout; it would be:\n{laid}",
+                        at(&page, b.line)
+                    )),
+                    _ => {}
+                }
+            }
+            let alone = flags.iter().any(|f| matches!(*f, "fails" | "warns"));
+            if alone {
+                let file = SourceFile::new("main.rivet", b.text.clone());
+                let expected = match next {
+                    Some(n) if n.info.first().map(String::as_str) == Some("text") => {
+                        i += 1;
+                        n.text.clone()
+                    }
+                    _ => {
+                        wrong.push(format!(
+                            "{}: a `fails` or `warns` block is followed by a ```text block of what Rivet says",
+                            at(&page, b.line)
+                        ));
+                        continue;
+                    }
+                };
+                let said = if flags.contains(&"fails") {
+                    match rivet::compile(&file, Level::O1) {
+                        Ok(_) => "it compiles\n".to_string(),
+                        Err(d) => rivet::diag::render_all(&d, &file),
+                    }
+                } else {
+                    match rivet::compile_sides(&file, Level::O1) {
+                        Ok(s) => rivet::diag::render_all(&s.warnings, &file),
+                        Err(d) => rivet::diag::render_all(&d, &file),
+                    }
+                };
+                if said != expected && accept {
+                    fixes.push((all[i - 1].line, said));
+                } else if said != expected {
+                    wrong.push(format!(
+                        "{}: Rivet says\n{said}and the page says\n{expected}",
+                        at(&page, b.line)
+                    ));
+                }
+                continue;
+            }
+            if flags.iter().any(|f| matches!(*f, "new" | "starter"))
+                && let Err(e) = clean(&program, &page, b.line)
+            {
+                wrong.push(e);
+            }
+            if flags.contains(&"starter") {
+                if b.text != rivet::setup::STARTS[0].files[0].1 {
+                    wrong.push(format!(
+                        "{}: this is not the game `rivet new` writes (starters/pad/main.rivet)",
+                        at(&page, b.line)
+                    ));
+                }
+                program = Program::default();
+            }
+            if flags.contains(&"new") {
+                program = Program::default();
+            }
+            if flags.contains(&"kits") {
+                program.kits = true;
+            }
+            if let Some(f) = flags
+                .iter()
+                .find(|f| !matches!(**f, "new" | "starter" | "fails" | "warns" | "kits"))
+            {
+                wrong.push(format!("{}: no flag `{f}`", at(&page, b.line)));
+            }
+            program.add(&b.text);
+            if let Err(e) = compiles(&program, &page, b.line) {
+                wrong.push(e);
+                continue;
+            }
+            if let Some(n) = next
+                && n.info.first().map(String::as_str) == Some("text")
+                && ["$ rivet run ", "$ rivet test ", "$ rivet check "]
+                    .iter()
+                    .any(|c| n.text.starts_with(c))
+            {
+                i += 1;
+                let (said, expected) = n.text.split_once('\n').unwrap();
+                match command(&program, said, &scratch) {
+                    Ok(out) if out == expected => {}
+                    Ok(out) if accept => fixes.push((n.line, format!("{said}\n{out}"))),
+                    Ok(out) => wrong.push(format!(
+                        "{}: `{said}` prints\n{out}and the page says\n{expected}",
+                        at(&page, n.line)
+                    )),
+                    Err(e) => wrong.push(format!("{}: {e}", at(&page, n.line))),
+                }
+            }
+        }
+        if let Err(e) = clean(&program, &page, text.lines().count()) {
+            wrong.push(e);
+        }
+        links(&page, &text, &mut wrong);
+        if !fixes.is_empty() {
+            std::fs::write(&page, fixed(&text, &fixes)).unwrap();
+        }
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(
+        rivet_blocks > 100 || std::env::var_os("RIVET_DOCS").is_some(),
+        "the docs have their samples"
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// The page with each block that starts on a fix's line holding its text.
+fn fixed(page: &str, fixes: &[(usize, String)]) -> String {
+    let mut out = String::new();
+    let mut skipping = false;
+    for (i, line) in page.lines().enumerate() {
+        if skipping {
+            if line == "```" {
+                skipping = false;
+                out.push_str("```\n");
+            }
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+        if let Some((_, text)) = fixes.iter().find(|(at, _)| *at == i + 1) {
+            out.push_str(text);
+            skipping = true;
+        }
+    }
+    out
+}
+
+/// A link to a file of the repository goes to one that is there.
+fn links(page: &Path, text: &str, wrong: &mut Vec<String>) {
+    let mut code = false;
+    for (n, line) in text.lines().enumerate() {
+        if line.starts_with("```") {
+            code = !code;
+        }
+        if code {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(start) = rest.find("](") {
+            rest = &rest[start + 2..];
+            let Some(end) = rest.find(')') else { break };
+            let target = &rest[..end];
+            rest = &rest[end..];
+            if target.contains("://") || target.starts_with("mailto:") {
+                continue;
+            }
+            let (path, part) = target.split_once('#').unwrap_or((target, ""));
+            let there = if path.is_empty() {
+                page.to_path_buf()
+            } else {
+                page.parent().unwrap().join(path)
+            };
+            if !there.exists() {
+                wrong.push(format!("{}: no file {target}", at(page, n + 1)));
+            } else if !part.is_empty()
+                && path.ends_with(".md") | path.is_empty()
+                && !headings(&std::fs::read_to_string(&there).unwrap()).contains(&part.to_string())
+            {
+                wrong.push(format!(
+                    "{}: no heading for #{part} in {target}",
+                    at(page, n + 1)
+                ));
+            }
+        }
+    }
+}
+
+/// The ids GitHub gives a page's headings, which the site gives them too:
+/// lower case, the marks gone, a space a `-`, and `-1` on a second of one.
+fn headings(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut code = false;
+    for line in text.lines() {
+        if line.starts_with("```") {
+            code = !code;
+        }
+        let Some(words) = line.trim_start_matches('#').strip_prefix(' ') else {
+            continue;
+        };
+        if code || !line.starts_with("##") {
+            continue;
+        }
+        let mut plain = String::new();
+        let mut rest = words;
+        // A link's words stay, its address goes.
+        while let Some(open) = rest.find('[') {
+            match rest[open..].find("](").zip(rest[open..].find(')')) {
+                Some((mid, end)) if mid < end => {
+                    plain.push_str(&rest[..open]);
+                    plain.push_str(&rest[open + 1..open + mid]);
+                    rest = &rest[open + end + 1..];
+                }
+                _ => break,
+            }
+        }
+        plain.push_str(rest);
+        let id: String = plain
+            .replace("**", "")
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-'))
+            .collect::<String>()
+            .trim()
+            .replace(' ', "-");
+        let same = out
+            .iter()
+            .filter(|o| {
+                **o == id
+                    || o.starts_with(&format!("{id}-")) && o[id.len() + 1..].parse::<u32>().is_ok()
+            })
+            .count();
+        out.push(if same == 0 {
+            id
+        } else {
+            format!("{id}-{same}")
+        });
+    }
+    out
+}
+
+/// The commands' reference has a section for every command `rivet` takes,
+/// and none it doesn't.
+#[test]
+fn every_command_has_its_section() {
+    let usage = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .output()
+        .expect("rivet runs");
+    let usage = String::from_utf8_lossy(&usage.stdout).into_owned()
+        + &String::from_utf8_lossy(&usage.stderr);
+    let mut commands: Vec<String> = usage
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("rivet "))
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .collect();
+    commands.sort();
+    commands.dedup();
+    assert!(commands.len() > 15, "rivet lists its commands: {usage}");
+    let page = std::fs::read_to_string(repo().join("docs/reference/commands.md")).unwrap();
+    let mut documented: Vec<String> = page
+        .lines()
+        .filter_map(|l| l.strip_prefix("### `rivet "))
+        .filter_map(|l| l.split(['`', ' ']).next())
+        .map(str::to_string)
+        .collect();
+    documented.sort();
+    assert_eq!(
+        documented, commands,
+        "docs/reference/commands.md has a `### `rivet <command>` section for each command rivet's usage lists"
+    );
+}

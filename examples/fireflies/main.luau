@@ -8,7 +8,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 628 15 629 16 630 17 631 16 632 18 633 16 634 19 635 16 636 15 638 23 639 24 640 25 641 24 642 26 643 24 644 27 645 24 646 23 648 32 649 33 650 32 652 37 653 38 654 39 655 40 656 39 658 58 659 59 660 60 661 61 662 62 663 63 664 64 665 65 666 66 667 67 669 72 670 73 674 74 676 75 677 76 678 77 679 78 680 79 681 80 682 81 683 74 686 84 688 85 689 86 690 87 691 88 692 89 693 90 694 91 695 84 699 73 700 84 702 97 703 98 709 99 710 100 711 101 712 102 713 104 717 105 719 106 720 107 721 108 722 109 723 110 724 111 725 105 728 114 730 115 731 116 732 117 733 118 734 119 735 120 736 121 737 114 741 104 743 125 744 126 745 127 746 128 749 131 750 132 752 134 754 135 755 136 756 137 757 138 758 139 759 140 760 141 761 142 762 134 765 146 766 134 768 152 769 153 770 154 771 153 772 155 773 153 774 156 775 153 776 152 778 167 780 170 781 171 782 172 783 173 784 174 785 175 786 176 787 177 788 178 789 179 790 180 792 182 793 183 802 171 803 186 806 191 807 192 808 193 810 195 811 196 813 198 814 199 815 200 819 204 820 205 823 208 824 209 825 210 826 209 828 214 829 215 830 216 831 217 833 218 834 219 838 223 839 224 840 225 842 227 843 228 847 229 848 228 849 230 850 228 851 231 852 228 854 234 855 235 861 254 862 255 864 257 865 258 866 259 867 260 870 263 873 266 874 267 875 268 879 301 881 302 884 304 885 305 886 306 887 307 891 311 892 307 894 314 895 315 899 318 900 319 921 322 922 323 923 324 926 327 932 328 952 329 958 330 959 331 961 332 964 335 965 336 971 337 975 341 976 342 978 344 979 345 982 346 986 350 993 346 995 354 996 355 997 356 998 357 999 358 1003 361 1006 362 1012 363 1015 364 1025 369 1026 370 1027 371 1028 372 1032 376 1033 372 1035 379 1036 380 1037 381 1038 382 1042 386 1043 382 1045 630 1046 631 1047 632 1048 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "rivet/note.rivet", 239, "rivet/round.rivet", 253, "round.rivet", 270, "screen.rivet", 452, "main.rivet", 625}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 628 15 629 16 630 17 631 16 632 18 633 16 634 19 635 16 636 15 638 23 639 24 640 25 641 24 642 26 643 24 644 27 645 24 646 23 648 32 649 33 650 32 652 37 653 38 654 39 655 40 656 39 658 58 659 59 660 60 661 61 662 62 663 63 664 64 665 65 666 66 667 67 669 72 670 73 674 74 676 75 677 76 678 77 679 78 680 79 681 80 682 81 683 74 686 84 688 85 689 86 690 87 691 88 692 89 693 90 694 91 695 84 699 73 700 84 702 97 703 98 709 99 710 100 711 101 712 102 713 104 717 105 719 106 720 107 721 108 722 109 723 110 724 111 725 105 728 114 730 115 731 116 732 117 733 118 734 119 735 120 736 121 737 114 740 124 742 125 743 126 744 127 748 130 750 131 752 133 754 134 755 135 756 136 757 137 758 138 759 139 760 140 761 133 767 104 771 149 772 150 773 151 774 150 775 152 776 150 777 153 778 150 779 149 781 164 783 167 784 168 785 169 786 170 787 171 788 172 789 173 790 174 791 175 792 176 793 177 795 179 796 180 805 168 806 183 809 188 810 189 811 190 813 192 814 193 816 195 817 196 818 197 822 201 823 202 826 205 827 206 828 207 829 206 831 211 832 212 833 213 834 214 836 215 837 216 841 220 842 221 843 222 845 224 846 225 850 226 851 225 852 227 853 225 854 228 855 225 857 231 858 232 864 251 865 252 867 254 868 255 869 256 870 257 873 260 876 263 877 264 878 265 882 298 884 299 887 301 888 302 889 303 890 304 894 308 895 304 897 311 898 312 902 315 903 316 924 319 925 320 926 321 929 324 935 325 955 326 961 327 962 328 964 329 967 332 968 333 974 334 978 338 979 339 981 341 982 342 999 343 1003 347 1010 343 1012 351 1013 352 1014 353 1015 354 1016 355 1020 358 1023 359 1029 360 1032 361 1042 366 1043 367 1044 368 1045 369 1049 373 1050 369 1052 376 1053 377 1054 378 1055 379 1059 383 1060 379 1062 627 1063 628 1064 629 1065 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 144, "rivet/note.rivet", 236, "rivet/round.rivet", 250, "round.rivet", 267, "screen.rivet", 449, "main.rivet", 622}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -666,7 +666,7 @@ local PANEL: Color3 = Color3.fromRGB(14, 18, 30)
 local LIGHT: Color3 = Color3.fromRGB(236, 238, 246)
 local DIM: Color3 = Color3.fromRGB(150, 156, 176)
 
-@native local function tree(at: vector, high: number)
+local function tree(at: vector, high: number)
 	local model = Instance.new("Model")
 	model.Name = "Tree"
 
@@ -699,7 +699,7 @@ local DIM: Color3 = Color3.fromRGB(150, 156, 176)
 	return model
 end
 
-@native local function build_meadow()
+local function build_meadow()
 	local it = workspace:FindFirstChild("Baseplate")
 
 	if it ~= nil then
@@ -710,8 +710,8 @@ end
 	Lighting.Brightness = 0.6
 	Lighting.Ambient = Color3.fromRGB(40, 46, 70)
 	Lighting.OutdoorAmbient = Color3.fromRGB(54, 60, 90)
-	local meadow = Instance.new("Folder")
-	meadow.Name = "Meadow"
+	local folder = Instance.new("Folder")
+	folder.Name = "Meadow"
 
 	do
 		do
@@ -722,7 +722,7 @@ end
 			_3.Color = GRASS
 			_3.Material = Enum.Material.Grass
 			_3.Anchored = true
-			_3.Parent = meadow
+			_3.Parent = folder
 		end
 
 		do
@@ -734,35 +734,38 @@ end
 			_4.Material = Enum.Material.Slate
 			_4.Anchored = true
 			_4.Neutral = true
-			_4.Parent = meadow
+			_4.Parent = folder
 		end
-	end
-
-	meadow.Parent = workspace
-
-	for i = 0, 11 do
-		local turn: number = math.rad(i * 30)
-		local at: vector = Vector3.new(math.cos(turn) * 68, 0, math.sin(turn) * 68)
-		tree(at, 14 + i % 3 * 4).Parent = meadow
-	end
-
-	for i = 0, 4 do
-		local turn: number = math.rad(i * 72 + 20)
 
 		do
-			local _5 = Instance.new("Part")
-			_5.Name = "Stone"
-			_5.Shape = Enum.PartType.Ball
-			_5.Size = Vector3.new(5, 3, 5)
-			_5.Position = Vector3.new(math.cos(turn) * 30, 0.6, math.sin(turn) * 30)
-			_5.Color = STONE
-			_5.Material = Enum.Material.Slate
-			_5.Anchored = true
-			_5.Parent = meadow
+			for i = 0, 11 do
+				local turn: number = math.rad(i * 30)
+				local at: vector = Vector3.new(math.cos(turn) * 68, 0, math.sin(turn) * 68)
+				tree(at, 14 + i % 3 * 4).Parent = folder
+			end
+		end
+
+		do
+			for i = 0, 4 do
+				local turn: number = math.rad(i * 72 + 20)
+
+				do
+					local _5 = Instance.new("Part")
+					_5.Name = "Stone"
+					_5.Shape = Enum.PartType.Ball
+					_5.Size = Vector3.new(5, 3, 5)
+					_5.Position = Vector3.new(math.cos(turn) * 30, 0.6, math.sin(turn) * 30)
+					_5.Color = STONE
+					_5.Material = Enum.Material.Slate
+					_5.Anchored = true
+					_5.Parent = folder
+				end
+			end
 		end
 	end
 
-	return meadow
+	folder.Parent = workspace
+	return folder
 end
 
 local function color_of(glow: number)
@@ -976,17 +979,31 @@ end, true))
 	local top: {any}? = nil
 
 	for _, row: {any} in board do
-		local row_caught: number = row.caught
+		local _11 = row.caught
+		local _13
+		local it___: {any}? = top
 
-		if row_caught > 0 and (top == nil or row_caught > (top or error("`top` is nil")).caught) then
+		if it___ ~= nil then
+			_13 = it___.caught
+		else
+			_13 = nil
+		end
+
+		local _12 = _13
+
+		if _12 == nil then
+			_12 = 0
+		end
+
+		if _11 > _12 then
 			top = row
 		end
 	end
 
-	local it___: {any}? = top
+	local it____: {any}? = top
 
-	if it___ ~= nil then
-		return it___.name
+	if it____ ~= nil then
+		return it____.name
 	else
 		return nil
 	end
@@ -1003,21 +1020,21 @@ local function rounds()
 			round.stage = Stage_Catching
 			rivet_synced(1)
 
-			local function _11(left: number)
+			local function _14(left: number)
 				round.seconds = left
 				rivet_synced(1)
 			end
 
-			count_down(90, _11)
+			count_down(90, _14)
 			round.stage = {"Resting", best()}
 			rivet_synced(1)
 
-			local function _12(left: number)
+			local function _15(left: number)
 				round.seconds = left
 				rivet_synced(1)
 			end
 
-			count_down(8, _12)
+			count_down(8, _15)
 		end
 	end))
 end

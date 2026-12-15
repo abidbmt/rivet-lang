@@ -1,0 +1,71 @@
+struct Wall {
+    health: number = 40
+}
+
+enum Goal {
+    Walking
+    Hitting(wall: Wall, next_swing: number)
+    Stunned(ends: number)
+}
+
+enum Outcome[T] {
+    Done(T)
+    Failed(error: string)
+}
+
+struct Row {
+    name: string
+    points: int
+    goal: Goal = .Walking
+    tags: [string] = []
+}
+
+let rows = [Row(name: "Ana", points: 3), Row(name: "Bo \"the\" \{best}\n", points: 9, goal: .Hitting(Wall(), next_swing: 2.5))]
+print(rows)
+print(rows[1])
+print("rows: {rows}")
+let ages: [string: int] = ["Cy": 4, "Ana": 9, "Bo": 1]
+print(ages)
+let ids: [int: string] = [10: "ten", 2: "two", 33: "x"]
+print(ids)
+let none: [int: string] = [:]
+print(none)
+let seen: Set[string] = Set(["b", "a"])
+print(seen)
+print((1, "one", true))
+let maybe: int? = nil
+print(maybe)
+let some: int? = 5
+print(some)
+print(Outcome.Done(5))
+let lost: Outcome[string] = .Failed("busy")
+print(lost)
+print(Goal.Stunned(ends: 2))
+print([[1, 2], [3]])
+let nums = [1.5, 2, 0.1]
+print("{nums}")
+
+struct Box[T] {
+    held: T
+}
+
+print(Box(held: "gift"))
+print(Box(held: [1, 2]))
+let empty: [string] = []
+print(empty)
+print(Set([3, 1, 2]))
+let marks: Set[string] = Set([])
+print("marks: {marks}")
+let pairs: [(string, int)] = [("Ana", 3)]
+print(pairs)
+let fine: Result[int, string] = Ok(3)
+print(fine)
+let wrong: Result[int, string] = Err("no")
+print("{wrong}")
+let done: Result[(), string] = Ok()
+print(done)
+let nested: [string: [int]] = ["a": [1], "b": []]
+print(nested)
+warn(rows[1].goal)
+let pick: fn(int) -> bool = |n| n > 1
+print(pick)

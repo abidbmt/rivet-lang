@@ -10,7 +10,7 @@ nil-help.rivet:28:9: error: `root` may be nil (BasePart?), so it has no `Anchore
   28 |         root.Anchored = true
      |         ^^^^
     help: handle the nil where `root` is made: `let root = root_of(player) ?? continue`
-nil-help.rivet:34:7: error: a `{value}` in a string is a number, a string or a bool, and this is string?
+nil-help.rivet:34:7: error: a `{value}` in a string is never nil, and this is string?
   34 |     "{name} is here"
      |       ^^^^
     help: handle the nil where `name` is made: `let name = player.Character?.Name ?? return ""`

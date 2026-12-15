@@ -62,55 +62,56 @@ fn send(player: Player, to: Vector3) {
     character.PivotTo(CFrame(to))
 }
 
--- The arena: a floor of tiles high above the ground. A tile someone steps on
--- turns red and falls half a second later.
+-- The arena: a floor of tiles high above the ground.
 fn build_arena() -> Folder {
-    let arena = Folder(Name: "Arena", Parent: workspace)
-    let middle = (GRID + 1) / 2
+    let middle = (GRID + 1) // 2
 
-    for x in 1..GRID {
-        for z in 1..GRID {
-            let light = (x + z) % 2 == 0
-
-            let tile = Part(
-                Name: "Tile",
-                Size: Vector3(TILE - 0.3, 1, TILE - 0.3),
-                CFrame: CFrame(ARENA + Vector3((x - middle) * TILE, 0, (z - middle) * TILE)),
-                Color: if light { Color3.fromRGB(235, 235, 245) } else { Color3.fromRGB(150, 160, 200) },
-                Material: .SmoothPlastic,
-                Anchored: true,
-                Parent: arena,
-            )
-
-            var stepped = false
-
-            on tile.Touched |hit| {
-                if stepped {
-                    return
-                }
-
-                let character = hit.Parent as? Model ?? return
-
-                if Players.GetPlayerFromCharacter(character) != nil {
-                    stepped = true
-                    tile.Color = Color3.fromRGB(230, 70, 60)
-
-                    after(FALL_AFTER) until arena {
-                        tile.Anchored = false
-                        tile.CanCollide = false
-                    }
-                }
+    Folder(Name: "Arena", Parent: workspace) {
+        for x in 1..GRID {
+            for z in 1..GRID {
+                tile_at(x - middle, z - middle)
             }
         }
     }
+}
 
-    arena
+-- A tile turns red at the first step on it, and falls half a second later.
+fn tile_at(x: int, z: int) -> Part {
+    let tile = Part(
+        Name: "Tile",
+        Size: Vector3(TILE - 0.3, 1, TILE - 0.3),
+        CFrame: CFrame(ARENA + Vector3(x * TILE, 0, z * TILE)),
+        Color: if (x + z) % 2 == 0 { Color3.fromRGB(235, 235, 245) } else { Color3.fromRGB(150, 160, 200) },
+        Material: .SmoothPlastic,
+        Anchored: true,
+    )
+
+    let untouched = Lifetime(within: tile)
+
+    on tile.Touched until untouched |hit| {
+        let character = hit.Parent as? Model ?? return
+        Players.GetPlayerFromCharacter(character) ?? return
+        untouched.end()
+        tile.Color = Color3.fromRGB(230, 70, 60)
+
+        after(FALL_AFTER) until tile {
+            tile.Anchored = false
+            tile.CanCollide = false
+        }
+    }
+
+    tile
 }
 
 -- A match: everyone in the lobby goes to the arena; the last one standing
 -- wins. Alone, you win by lasting the whole match.
 fn play(players: [Player]) {
     let arena = build_arena()
+
+    defer {
+        arena.Destroy()
+    }
+
     let alive: [Player] = []
 
     for player in players {
@@ -122,7 +123,6 @@ fn play(players: [Player]) {
     }
 
     if alive.len() < MIN_PLAYERS {
-        arena.Destroy()
         return
     }
 
@@ -208,8 +208,6 @@ fn play(players: [Player]) {
         tell.all("Nobody is left standing")
     }
 
-    arena.Destroy()
-
     for player in alive {
         send(player, LOBBY)
     }
@@ -249,16 +247,14 @@ fn wait_in_lobby() {
 -- The server says when the sweeper hits; the client moves its own body,
 -- which it owns.
 client remote fn knocked(push: Vector3) {
-    let player = Players.LocalPlayer ?? return
-    let character = player.Character ?? return
-    let root = character.PrimaryPart ?? return
+    let root = Players.LocalPlayer!.Character?.HumanoidRootPart ?? return
     root.AssemblyLinearVelocity = push
 }
 
 -- Each player's screen: the lobby's clock, and what just happened.
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui) {
         TextLabel(

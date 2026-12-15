@@ -3,12 +3,11 @@
 
     python3 tools/run-workflow.py <game folder> [--rivet <folder>]
 
-A game made by `rivet new` has `.github/workflows/rivet.yml`. Rivet's own CI
-has no repository of a new game to run it in, so the windows check makes each
-starting point with `rivet new` and runs its workflow here, on the same
-GitHub runner: every `run` step in order, in the game's folder, with the shell
-GitHub gives it on Windows (pwsh, `$ErrorActionPreference = 'stop'`, the step
-failing on its last command's exit code), its `env` with `${{ secrets.X }}`
+A game made by `rivet new` has `.github/workflows/rivet.yml`, which runs on
+GitHub's Linux runner. `tools/check.sh` makes each starting point with
+`rivet new` and runs its workflow here, in the thread's own Linux container,
+as GitHub would: every `run` step in order, in the game's folder, with the
+shell GitHub gives it on Linux (`bash -eo pipefail`), its `env` with `${{ secrets.X }}`
 read from this process's environment, and `$GITHUB_PATH` honoured between
 steps. `actions/checkout` is skipped: the game is already in its folder.
 
@@ -108,11 +107,10 @@ def main():
     game = os.path.abspath(args[0])
     workflow = os.path.join(game, ".github", "workflows", "rivet.yml")
     with open(workflow, encoding="utf-8") as f:
-        steps = steps_of(f.read())
-    if os.name == "nt":
-        shell = ["pwsh", "-NoProfile", "-NonInteractive", "-Command"]
-    else:
-        shell = None
+        text = f.read()
+    steps = steps_of(text)
+    if "runs-on: ubuntu-latest" not in text:
+        fail("the workflow runs on a system other than ubuntu-latest, which this doesn't run")
     path_file = os.path.join(tempfile.mkdtemp(), "github_path")
     open(path_file, "w").close()
     env = dict(os.environ)
@@ -135,16 +133,8 @@ def main():
         step_env = dict(env)
         for k, v in step.get("env", {}).items():
             step_env[k] = expand(v)
-        script = step["run"]
-        if shell:
-            # As GitHub writes a pwsh step: stop on an error, and fail on the
-            # last command's exit code.
-            body = f"$ErrorActionPreference = 'stop'\n{script}\nif ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) {{ exit $LASTEXITCODE }}\n"
-            with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False, encoding="utf-8") as f:
-                f.write(body)
-            command = shell + [f". '{f.name}'"]
-        else:
-            command = ["bash", "-e", "-c", script]
+        # As GitHub runs a step on Linux: bash -eo pipefail, from the game's folder.
+        command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]]
         done = subprocess.run(command, cwd=game, env=step_env)
         if done.returncode != 0:
             fail(f"step {n}, {name}, failed with exit code {done.returncode}")

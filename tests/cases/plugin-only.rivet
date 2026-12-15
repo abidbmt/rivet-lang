@@ -1,0 +1,5 @@
+for picked in Selection.Get() {
+    print(picked.Name)
+}
+
+let toolbar = plugin.CreateToolbar("Tools")

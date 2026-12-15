@@ -1,17 +1,19 @@
 name: rivet
 
 # Written by `rivet new`: the game laid out, checked and tested on every push
-# and pull request. Rivet is private for now, so the repository needs a
-# secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang, where
-# Rivet's releases are: Settings, Secrets and variables, Actions.
+# to main and every pull request, on Linux, where GitHub's minutes cost least.
+# Rivet is private for now, so the repository needs a secret RIVET_TOKEN, a
+# GitHub token that can read abidbmt/rivet-lang, where Rivet's releases are:
+# Settings, Secrets and variables, Actions.
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
   rivet:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -19,11 +21,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RIVET_TOKEN }}
         run: |
-          if (-not $env:GH_TOKEN) { throw "Give the repository the secret RIVET_TOKEN: a GitHub token that can read abidbmt/rivet-lang" }
-          gh release download latest --repo abidbmt/rivet-lang --pattern rivet-windows.zip --dir $env:RUNNER_TEMP
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Expand-Archive "$env:RUNNER_TEMP\rivet-windows.zip" "$env:RUNNER_TEMP\rivet"
-          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\rivet"
+          [ -n "$GH_TOKEN" ] || { echo "Give the repository the secret RIVET_TOKEN: a GitHub token that can read abidbmt/rivet-lang"; exit 1; }
+          gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
+          echo "$HOME/.rivet/bin" >> "$GITHUB_PATH"
 
       - name: Laid out as rivet fmt lays it out
         run: rivet fmt --check .

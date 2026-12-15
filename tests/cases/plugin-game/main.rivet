@@ -1,0 +1,14 @@
+saved struct Coins {
+    count: int = 0
+}
+
+client {
+    print("hello")
+}
+
+server remote fn buy(player: Player) {
+    print(player.Name)
+}
+
+let toolbar = plugin.CreateToolbar("Tools")!
+print(toolbar.Name)

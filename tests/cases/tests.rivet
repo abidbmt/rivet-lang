@@ -89,7 +89,7 @@ test("a mistake stops the test with its line") {
 }
 
 test("strings and vectors show as Rivet writes them") {
-    let name = "Ana" + " " + "Bo"
+    let name = "Ana Bo"
     expect(name == "Ana Bo")
     expect(Vector3(1, 2, 3) * 2 == Vector3(2, 4, 6))
     expect(name != "Ana Bo")

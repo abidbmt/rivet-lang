@@ -70,7 +70,7 @@ fn setup_copies_rivet_and_says_how_to_reach_it() {
     );
     assert!(said.contains("export PATH="), "{said}");
     assert!(
-        said.contains("no rivet-vscode-win32-x64.vsix beside rivet"),
+        said.contains(&format!("no {} beside rivet", rivet::setup::extension())),
         "{said}"
     );
     // Run again from where it was put: nothing to copy.
@@ -123,7 +123,7 @@ fn setup_puts_the_studio_plugin_in() {
 /// Each starting point, made by `rivet new` as the owner makes it: every
 /// place builds, nothing is wrong or warned about, it is in `rivet fmt`'s
 /// layout, its tests pass at each level, and its workflow is the one
-/// `tools/run-workflow.py` runs on GitHub in the windows check.
+/// `tools/check.sh` runs through `tools/run-workflow.py`.
 #[test]
 fn every_starting_point_builds_and_passes_its_tests() {
     let top = scratch("starts");
@@ -168,19 +168,6 @@ fn every_starting_point_builds_and_passes_its_tests() {
             }
         }
     }
-    // The windows check runs every starting point's workflow on GitHub.
-    let windows = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows/windows.yml"),
-    )
-    .unwrap();
-    let names: Vec<&str> = rivet::setup::STARTS.iter().map(|s| s.name).collect();
-    assert_eq!(
-        windows
-            .matches(&format!("STARTS: {}\n", names.join(" ")))
-            .count(),
-        2,
-        "windows.yml runs the workflows of {names:?}"
-    );
     let (ok, said) = rivet(&["new", top.join("x").to_str().unwrap(), "tycoon"]);
     assert!(
         !ok && said.contains("`tycoon` is not a starting point"),
@@ -262,4 +249,35 @@ fn a_game_of_several_places() {
         "{said}"
     );
     std::fs::remove_dir_all(&top).unwrap();
+}
+
+/// With Neovim used on this computer, `rivet setup` puts Rivet's plugin in
+/// its packages, once.
+#[cfg(not(windows))]
+#[test]
+fn setup_puts_the_neovim_plugin_in() {
+    let home = scratch("neovim");
+    std::fs::create_dir_all(home.join(".config/nvim")).unwrap();
+    let run = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .arg("setup")
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env("PATH", "/usr/bin:/bin")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let dir = home.join(".local/share/nvim/site/pack/rivet/start/rivet");
+    let said = run();
+    assert!(
+        said.contains(&format!("put Rivet's Neovim plugin in {}", dir.display())),
+        "{said}"
+    );
+    for (name, text) in rivet::setup::NEOVIM {
+        assert_eq!(&std::fs::read_to_string(dir.join(name)).unwrap(), text);
+    }
+    assert!(run().contains("Rivet's Neovim plugin is already in"));
+    std::fs::remove_dir_all(&home).unwrap();
 }

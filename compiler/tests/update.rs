@@ -56,7 +56,7 @@ fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
 
 /// Serves GitHub's answers until the test ends; returns its address and the
 /// requests it heard, each as its line and its Authorization header.
-fn stand_in(commit: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+fn stand_in(tag: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let heard = Arc::new(Mutex::new(Vec::new()));
@@ -86,11 +86,11 @@ fn stand_in(commit: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
             let path = line.split(' ').nth(1).unwrap_or("").to_string();
             log.lock().unwrap().push(format!("{path} {auth}"));
             let (status, extra, body): (&str, String, Vec<u8>) = match path.as_str() {
-                "/repos/abidbmt/rivet-lang/releases/tags/latest" => (
+                "/repos/abidbmt/rivet-lang/releases/latest" => (
                     "200 OK",
                     String::new(),
                     format!(
-                        "{{\"target_commitish\":\"{commit}\",\"assets\":[{{\"id\":9,\"name\":\"{asset}\"}}]}}"
+                        "{{\"tag_name\":\"{tag}\",\"assets\":[{{\"id\":9,\"name\":\"{asset}\"}}]}}"
                     )
                     .into_bytes(),
                 ),
@@ -115,7 +115,7 @@ fn stand_in(commit: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
 
 #[test]
 fn update_downloads_the_release_and_runs_its_setup() {
-    let (base, heard) = stand_in("0123456789abcdef");
+    let (base, heard) = stand_in("v999.0.7");
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .arg("update")
         .env("RIVET_GITHUB", &base)
@@ -125,16 +125,13 @@ fn update_downloads_the_release_and_runs_its_setup() {
     let said =
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
-    assert!(
-        said.contains("downloaded the build of main at 0123456789ab"),
-        "{said}"
-    );
+    assert!(said.contains("downloaded rivet 999.0.7"), "{said}");
     assert!(said.contains("new rivet ran: setup"), "{said}");
     let heard = heard.lock().unwrap();
     assert_eq!(
         heard[..2],
         [
-            "/repos/abidbmt/rivet-lang/releases/tags/latest Bearer t0ken".to_string(),
+            "/repos/abidbmt/rivet-lang/releases/latest Bearer t0ken".to_string(),
             "/repos/abidbmt/rivet-lang/releases/assets/9 Bearer t0ken".to_string(),
         ],
         "{heard:?}"

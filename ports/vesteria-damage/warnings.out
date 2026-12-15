@@ -1,27 +1,19 @@
-vesteria.rivet:224:29: warning: `player` is never read
-  224 | pub fn monsterDamageRequest(player: Player, manifest: Hitbox, damageData: DamageData) -> bool {
-      |                             ^^^^^^
-     help: take it out of `monsterDamageRequest` and its calls, or call it `_player` if `monsterDamageRequest` must take it
-vesteria.rivet:290:30: warning: `player` is never read
-  290 | pub fn canPlayerDamageTarget(player: Player, hitbox: BasePart) -> bool {
-      |                              ^^^^^^
-     help: take it out of `canPlayerDamageTarget` and its calls, or call it `_player` if `canPlayerDamageTarget` must take it
-vesteria.rivet:322:60: warning: `speed` is never read
-  322 | pub fn getUnitVelocityToImpact_predictive(origin: Vector3, speed: number, shot: Shot) -> (Vector3, Vector3) {
-      |                                                            ^^^^^
-     help: take it out of `getUnitVelocityToImpact_predictive` and its calls, or call it `_speed` if `getUnitVelocityToImpact_predictive` must take it
-damage.rivet:7:21: warning: `Ability` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                     ^^^^^^^
-   help: take `Ability` out of the `use`
-damage.rivet:7:30: warning: `AbilityCast` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                              ^^^^^^^^^^^
-   help: take `AbilityCast` out of the `use`
-damage.rivet:7:87: warning: `Stats` is brought in, and this file never uses it
-  7 |     ARROW_POSITION, Ability, AbilityCast, Item, MonsterData, PlayerData, Shot, Stack, Stats, WEAPON_POSITION,
-    |                                                                                       ^^^^^
-   help: take `Stats` out of the `use`
+vesteria.rivet:61:5: warning: `playerData` keeps a value for each player, by hand
+  61 | let playerData: [Player: PlayerData] = [:]
+     |     ^^^^^^^^^^
+    help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
+damage.rivet:140:5: warning: `playerDamageAnimationState` keeps a value for each player, by hand
+  140 | let playerDamageAnimationState: [Player: AnimationState] = [:]
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
+damage.rivet:141:5: warning: `arrowsShotByPlayers` keeps a value for each player, by hand
+  141 | let arrowsShotByPlayers: [Player: [Arrow]] = [:]
+      |     ^^^^^^^^^^^^^^^^^^^
+     help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
+damage.rivet:142:5: warning: `magicBallsByPlayer` keeps a value for each player, by hand
+  142 | let magicBallsByPlayer: [Player: [Arrow]] = [:]
+      |     ^^^^^^^^^^^^^^^^^^
+     help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
 damage.rivet:159:5: warning: `DEFENSE_MODULATOR` is never read
   159 | let DEFENSE_MODULATOR = 100
       |     ^^^^^^^^^^^^^^^^^
@@ -74,3 +66,11 @@ damage.rivet:1143:84: warning: `animationSequence` is never read
   1143 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
        |                                                                                    ^^^^^^^^^^^^^^^^^
       help: take it out of `isPlayerDamageAnimationStateTransitionValid` and its calls, or call it `_animationSequence` if `isPlayerDamageAnimationStateTransitionValid` must take it
+damage.rivet:1261:5: warning: `playerBowAnimationStateData` keeps a value for each player, by hand
+  1261 | let playerBowAnimationStateData: [Player: AnimationState] = [:]
+       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
+damage.rivet:1469:33: warning: an Animation's id written where it plays
+  1469 |                 let animation = Animation(AnimationId: animationData["animationId"] as? string ?? "")
+       |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      help: name it once in an `asset struct`, `@id(...) name: Animation`, and play it by name

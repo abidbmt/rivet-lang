@@ -102,7 +102,10 @@ struct Plot {
     shown: [Plant: Part]
 }
 
-let plots: [Player: Plot] = [:]
+player struct Gardener {
+    plot: Plot? = nil
+}
+
 let free: [int] = [1, 2, 3, 4, 5, 6]
 
 fn ripeness(plant: Plant) -> number {
@@ -138,7 +141,7 @@ fn show_plant(plot: Plot, plant: Plant) {
 @limit(per_second: 8)
 server remote fn tap(player: Player, at: Vector3) {
     let garden = Garden.of(player) ?? return
-    let plot = plots[player] ?? return
+    let plot = Gardener.of(player)?.plot ?? return
     let offset = at - plot.center
 
     if math.abs(offset.X) > HALF - 1 or math.abs(offset.Z) > HALF - 1 or math.abs(offset.Y) > 6 {
@@ -219,7 +222,7 @@ server remote fn buy(player: Player) {
 @limit(per_second: 2)
 server remote fn paint(player: Player) {
     let garden = Garden.of(player) ?? return
-    let plot = plots[player] ?? return
+    let plot = Gardener.of(player)?.plot ?? return
     garden.color = Color3.fromHSV(math.random(), 0.45, 0.6)
     plot.ground.Color = garden.color
 }
@@ -231,7 +234,7 @@ spawn {
 
         for player in Players.GetPlayers() {
             let garden = Garden.of(player) ?? continue
-            let plot = plots[player] ?? continue
+            let plot = Gardener.of(player)?.plot ?? continue
 
             for plant in garden.plants {
                 draw(plot, plant)
@@ -242,6 +245,8 @@ spawn {
 
 -- A player's plot is made once their garden loads, and goes when they leave.
 on Garden.loaded |player, garden| {
+    let gardener = Gardener.of(player) ?? return
+
     if free.len() == 0 {
         tell(player, "Every plot is taken: your garden waits for you")
         return
@@ -262,7 +267,13 @@ on Garden.loaded |player, garden| {
     )
 
     let plot = Plot(slot: slot, center: center, ground: ground, shown: [:])
-    plots[player] = plot
+    gardener.plot = plot
+    let here = Lifetime(within: player)
+
+    on here.ended {
+        ground.Destroy()
+        free.push(slot)
+    }
 
     for plant in garden.plants {
         show_plant(plot, plant)
@@ -273,13 +284,6 @@ on Garden.loaded |player, garden| {
     }
 }
 
-on Players.PlayerRemoving |player| {
-    let plot = plots[player] ?? return
-    plot.ground.Destroy()
-    plots.remove(player)
-    free.push(plot.slot)
-}
-
 -- The line at the bottom of each player's screen.
 client fn line_of(garden: Garden) -> string {
     let carrots = garden.seeds[.Carrot] ?? 0
@@ -288,9 +292,29 @@ client fn line_of(garden: Garden) -> string {
     "{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}"
 }
 
+client input struct Gardening {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Plant")
+    tap: bool
+
+    @keys(.One, .DPadLeft, touch: "Carrot")
+    carrot: bool
+
+    @keys(.Two, .DPadUp, touch: "Pumpkin")
+    pumpkin: bool
+
+    @keys(.Three, .DPadRight, touch: "Sunflower")
+    sunflower: bool
+
+    @keys(.B, .ButtonY, touch: "Buy")
+    buy: bool
+
+    @keys(.C, .ButtonX, touch: "Paint")
+    paint: bool
+}
+
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Garden", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
@@ -310,25 +334,29 @@ client {
         )
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Gardening.tap.Pressed {
+        tap(mouse.Hit.Position)
+    }
 
-        if input.UserInputType == .MouseButton1 {
-            tap(mouse.Hit.Position)
-        } else if input.KeyCode == .One {
-            pick(.Carrot)
-        } else if input.KeyCode == .Two {
-            pick(.Pumpkin)
-        } else if input.KeyCode == .Three {
-            pick(.Sunflower)
-        } else if input.KeyCode == .B {
-            buy()
-        } else if input.KeyCode == .C {
-            paint()
-        }
+    on Gardening.carrot.Pressed {
+        pick(.Carrot)
+    }
+
+    on Gardening.pumpkin.Pressed {
+        pick(.Pumpkin)
+    }
+
+    on Gardening.sunflower.Pressed {
+        pick(.Sunflower)
+    }
+
+    on Gardening.buy.Pressed {
+        buy()
+    }
+
+    on Gardening.paint.Pressed {
+        paint()
     }
 }

@@ -28,6 +28,7 @@ pub mod names;
 pub mod optimize;
 pub mod packages;
 pub mod place;
+pub mod plugin;
 pub mod profile;
 pub mod project;
 pub mod proofs;
@@ -46,6 +47,7 @@ pub mod tests;
 pub mod typed;
 pub mod types;
 pub mod update;
+pub mod version;
 pub mod waits;
 
 use diag::Diagnostic;
@@ -76,9 +78,18 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
 /// Room for code nested deep: Rivet reads, checks and writes an expression
 /// by recursion, so a sum of 5,000 terms is 5,000 calls deep, past the 2 MB a
 /// thread has by default, and the 1 MB of a main thread on Windows.
+#[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 256 << 20;
 
+/// Runs `f` on a thread with `STACK` of room, and waits for it. WebAssembly,
+/// the playground's, has no threads: there `f` runs where it is.
+#[cfg(target_arch = "wasm32")]
+pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    f()
+}
+
 /// Runs `f` on a thread with `STACK` of room, and waits for it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
@@ -152,7 +163,10 @@ pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
 /// level gives the same warnings.
 fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<Diagnostic>> {
     let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
-    let (mut program, diags, names) = check::check_names(&tree, &file.parts, None);
+    let (mut program, mut diags, names) = check::check_names(&tree, &file.parts, None);
+    if file.api().is_some_and(|p| p.plugin) {
+        diags.extend(plugin::mistakes(&tree));
+    }
     if !diags.is_empty() {
         return Err(diags);
     }

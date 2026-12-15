@@ -1089,6 +1089,20 @@ class CapturesViewConfiguration BaseCoreGuiConfiguration
   prop Open: bool
 class CatalogPages Pages
 class ChangeHistoryService Instance service
+  event OnRecordingFinished(name: string, displayName: any, identifier: any, operation: Enum.FinishRecordingOperation, finalOptions: any) plugin
+  event OnRecordingStarted(name: string, displayName: any) plugin
+  event OnRedo(waypoint: string) plugin
+  event OnUndo(waypoint: string) plugin
+  fn FinishRecording(identifier: string, operation: Enum.FinishRecordingOperation, finalOptions: any) -> () plugin
+  fn GetCanRedo() -> any plugin
+  fn GetCanUndo() -> any plugin
+  fn IsRecordingInProgress(identifier: any) -> bool plugin
+  fn Redo() -> () plugin
+  fn ResetWaypoints() -> () plugin
+  fn SetEnabled(state: bool) -> () plugin
+  fn SetWaypoint(name: string) -> () plugin
+  fn TryBeginRecording(name: string, displayName: any) -> any plugin
+  fn Undo() -> () plugin
 class ChangeHistoryStreamingService Instance service
 class ChannelSelectorSoundEffect CustomSoundEffect
   prop Channel: int
@@ -1427,7 +1441,11 @@ class DataModel ServiceProvider
   event ServerLowMemoryWarning()
   event ServerRestartScheduled(restartTime: DateTime, source: Enum.CloseReason, attributes: any)
   fn BindToClose(function: any) -> ()
+  fn GetJobsInfo() -> any plugin
+  fn GetObjects(url: any) -> [Instance] plugin
   fn IsLoaded() -> bool
+  fn SetPlaceId(placeId: int) -> () plugin
+  fn SetUniverseId(universeId: int) -> () plugin
   prop CreatorId: int readonly
   prop CreatorType: Enum.CreatorType readonly
   prop GameId: int readonly
@@ -1500,6 +1518,14 @@ class DataStoreVersionPages Pages
 class Debris Instance service
   fn AddItem(item: Instance, lifetime: number = default) -> ()
 class DebugSettings Instance service
+  prop DataModel: int readonly plugin
+  prop InstanceCount: int readonly plugin
+  prop IsScriptStackTracingEnabled: bool plugin
+  prop JobCount: int readonly plugin
+  prop PlayerCount: int readonly plugin
+  prop ReportSoundWarnings: bool plugin
+  prop RobloxVersion: string readonly plugin
+  prop TickCountPreciseOverride: Enum.TickCountSampleMethod plugin
 class DebuggablePluginWatcher Instance service
 class DebuggerBreakpoint Instance
   prop Condition: string
@@ -1964,6 +1990,9 @@ class FeatureSearchParams Object
   prop SelectionSeed: int
   prop SelectionTemperature: number
 class File Instance
+  fn GetBinaryContents() -> string plugin
+  fn GetTemporaryId() -> any plugin
+  prop Size: int readonly plugin
 class FileManagerService Instance service
 class FileMesh DataModelMesh creatable
   prop MeshContent: Content
@@ -2282,6 +2311,9 @@ class HapticService Instance service
 class HarmonyService Instance service
 class Hat Accoutrement creatable deprecated
 class HeapProfilerService Instance service
+  event OnNewData(player: Player, jsonString: any, id: int, compressedLength: int, uncompressedLength: int) plugin
+  fn ClientRequestDataAsync(player: Player) -> string yields plugin
+  fn ServerRequestDataAsync() -> string yields plugin
 class HeatmapQueryService Instance service
 class HeatmapService Instance service
 class HeightmapImporterService Instance service
@@ -2740,6 +2772,7 @@ class Instance Object
   fn GetAttributeChangedSignal(attribute: string) -> event()
   fn GetAttributes() -> any
   fn GetChildren() -> [Instance]
+  fn GetDebugId(scopeLength: int = default) -> string plugin
   fn GetDescendants() -> [Instance]
   fn GetFullName() -> string
   fn GetStyled(name: string, selector: any) -> any
@@ -2758,11 +2791,16 @@ class Instance Object
   prop Capabilities: SecurityCapabilities
   prop Name: string
   prop Parent: Instance?
+  prop RobloxLocked: bool plugin
   prop Sandboxed: bool
 class InstanceAdornment GuiBase3d
   prop Adornee: Instance?
 class InstanceExtensionsService Instance service
 class InstanceFileSyncService Instance service
+  event StatusChanged(instance: Instance, status: Enum.InstanceFileSyncStatus) plugin
+  fn GetAllInstances() -> [Instance] plugin
+  fn GetStatus(instance: Instance) -> Enum.InstanceFileSyncStatus plugin
+  fn GetSyncedInstance(filePath: string) -> Instance? plugin
 class InstanceRegistryService Instance service
   fn GetIdentity(scopeRoot: Instance, instance: Instance) -> any
 class IntConstrainedValue ValueBase creatable deprecated
@@ -2810,6 +2848,7 @@ class KeyframeSequence AnimationClip creatable
   fn AddKeyframe(keyframe: Instance) -> ()
   fn GetKeyframes() -> [Keyframe]
   fn RemoveKeyframe(keyframe: Instance) -> ()
+  prop AuthoredHipHeight: number plugin
 class KeyframeSequenceProvider Instance service
   fn GetAnimationsAsync(userId: User) -> Instance? yields
   fn GetKeyframeSequenceAsync(assetId: any) -> Instance? yields
@@ -3038,13 +3077,23 @@ class MaterialService Instance service
   fn SetBaseMaterialOverride(material: Enum.Material, name: string) -> ()
 class MaterialVariant Instance creatable
   prop AlphaMode: Enum.AlphaMode
-  prop BaseMaterial: Enum.Material readonly
+  prop BaseMaterial: Enum.Material plugin-set
+  prop ColorMap: any plugin
+  prop ColorMapContent: Content plugin
   prop CustomPhysicalProperties: PhysicalProperties
+  prop EmissiveMaskContent: Content plugin
   prop EmissiveStrength: number
   prop EmissiveTint: Color3
   prop MaterialPattern: Enum.MaterialPattern
+  prop MetalnessMap: any plugin
+  prop MetalnessMapContent: Content plugin
+  prop NormalMap: any plugin
+  prop NormalMapContent: Content plugin
+  prop RoughnessMap: any plugin
+  prop RoughnessMapContent: Content plugin
   prop StudsPerTile: number
 class MemStorageConnection Instance
+  fn Disconnect() -> () plugin
 class MemStorageService Instance service
 class MemoryStoreDistributedCounter Instance
   fn GetAsync() -> int yields
@@ -3189,14 +3238,23 @@ class NetworkClient NetworkPeer service
 class NetworkMarker Instance
   event Received()
 class NetworkPeer Instance
+  fn SetOutgoingKBPSLimit(limit: int) -> () plugin
 class NetworkReplicator Instance
   fn GetPlayer() -> Instance?
 class NetworkServer NetworkPeer service
   fn EncryptStringForPlayerId(toEncrypt: string, playerId: int) -> string
 class NetworkSettings Instance service
+  prop EmulatedTotalMemoryInMB: int plugin
+  prop FreeMemoryMBytes: number readonly plugin
   prop HttpProxyEnabled: bool readonly
   prop HttpProxyURL: string readonly
+  prop InboundNetworkJitterMs: number plugin
+  prop InboundNetworkLossPercent: number plugin
+  prop InboundNetworkMinDelayMs: number plugin
   prop IncomingReplicationLag: number
+  prop OutboundNetworkJitterMs: number plugin
+  prop OutboundNetworkLossPercent: number plugin
+  prop OutboundNetworkMinDelayMs: number plugin
   prop PrintJoinSizeBreakdown: bool
   prop PrintPhysicsErrors: bool
   prop PrintStreamInstanceQuota: bool
@@ -3451,6 +3509,34 @@ class PhysicsService Instance service
   fn RenameCollisionGroup(from: string, to: string) -> ()
   fn UnregisterCollisionGroup(name: string) -> ()
 class PhysicsSettings Instance service
+  prop AllowSleep: bool plugin
+  prop AreAnchorsShown: bool plugin
+  prop AreAssembliesShown: bool plugin
+  prop AreAwakePartsHighlighted: bool plugin
+  prop AreBodyTypesShown: bool plugin
+  prop AreContactIslandsShown: bool plugin
+  prop AreContactPointsShown: bool plugin
+  prop AreJointCoordinatesShown: bool plugin
+  prop AreMechanismsShown: bool plugin
+  prop AreModelCoordsShown: bool plugin
+  prop AreNonAnchorsShown: bool plugin
+  prop AreOwnersShown: bool plugin
+  prop ArePartCoordsShown: bool plugin
+  prop AreRegionsShown: bool plugin
+  prop AreTerrainReplicationRegionsShown: bool plugin
+  prop AreUnalignedPartsShown: bool plugin
+  prop AreWorldCoordsShown: bool plugin
+  prop DisableCSGv2: bool plugin
+  prop DisableCSGv3ForPlugins: bool plugin
+  prop DrawShapecast: bool plugin
+  prop ForceCSGv2: bool plugin
+  prop IsInterpolationThrottleShown: bool plugin
+  prop IsReceiveAgeShown: bool plugin
+  prop IsTreeShown: bool plugin
+  prop PhysicsEnvironmentalThrottle: Enum.EnviromentalPhysicsThrottle plugin
+  prop ShowDecompositionGeometry: bool plugin
+  prop ThrottleAdjustTime: number plugin
+  prop UseCSGv2: bool plugin
 class PickedFile Object
 class PinShortcutService Instance service
 class PitchShiftSoundEffect SoundEffect creatable
@@ -3681,6 +3767,8 @@ class Player Instance creatable
   fn PromptAgeCheck() -> ()
   fn RemoveReplicationFocus(part: BasePart) -> ()
   fn RequestStreamAroundAsync(position: Vector3, timeOut: number = default) -> () yields
+  fn SetAccountAge(accountAge: int) -> () plugin
+  fn SetSuperSafeChat(value: bool) -> () plugin
   prop AccountAge: int readonly
   prop AgeChecked: Enum.AgeCheckStatus readonly
   prop AutoJumpEnabled: bool
@@ -3744,6 +3832,7 @@ class Players Instance service
   event PlayerRemoving(player: Player, reason: Enum.PlayerExitReason)
   event UserSubscriptionStatusChanged(user: Player, subscriptionId: string)
   fn BanAsync(config: any) -> () yields
+  fn Chat(message: string) -> () plugin
   fn CreateHumanoidModelFromDescriptionAsync(description: HumanoidDescription, rigType: Enum.HumanoidRigType, assetTypeVerification: Enum.AssetTypeVerification = default) -> Model? yields
   fn CreateHumanoidModelFromUserIdAsync(userId: User) -> Model? yields
   fn GetBanHistoryAsync(userId: User) -> BanHistoryPages? yields
@@ -3758,6 +3847,8 @@ class Players Instance service
   fn GetProfileConfigurationFromUserIdAsync(userId: User) -> any yields
   fn GetUserIdFromNameAsync(userName: string) -> int yields
   fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> any yields
+  fn SetChatStyle(style: Enum.ChatStyle = default) -> () plugin
+  fn TeamChat(message: string) -> () plugin
   fn UnbanAsync(config: any) -> () yields
   prop BanningEnabled: bool
   prop BubbleChat: bool readonly
@@ -3769,16 +3860,53 @@ class Players Instance service
   prop RespawnTime: number
   prop UseStrafingAnimations: bool
 class Plugin Instance
+  event Deactivation() plugin
+  event Unloading() plugin
+  fn Activate(exclusiveMouse: bool) -> () plugin
+  fn CreateDockWidgetPluginGuiAsync(pluginGuiId: string, dockWidgetPluginGuiInfo: DockWidgetPluginGuiInfo) -> DockWidgetPluginGui? yields plugin
+  fn CreatePluginAction(actionId: string, text: string, statusTip: string, iconName: string = default, allowBinding: bool = default) -> PluginAction? plugin
+  fn CreatePluginMenu(id: string, title: string = default, icon: string = default) -> PluginMenu? plugin
+  fn CreateToolbar(name: string) -> PluginToolbar? plugin
+  fn Deactivate() -> () plugin
+  fn GetJoinMode() -> Enum.JointCreationMode plugin
+  fn GetMouse() -> PluginMouse? plugin
+  fn GetSelectedRibbonTool() -> Enum.RibbonTool plugin
+  fn GetSetting(key: string) -> any plugin
+  fn ImportFbxAnimationAsync(rigModel: Instance, isR15: bool = default) -> Instance? yields plugin
+  fn ImportFbxRigAsync(isR15: bool = default) -> Instance? yields plugin
+  fn Intersect(objects: [Instance]) -> Instance? plugin
+  fn IsActivated() -> bool plugin
+  fn IsActivatedWithExclusiveMouse() -> bool plugin
+  fn Negate(objects: [Instance]) -> [Instance] plugin
+  fn OpenWikiPage(url: string) -> () plugin
+  fn PromptForExistingAssetId(assetType: string) -> int yields plugin
+  fn PromptForExistingAssetIdAsync(assetType: string) -> int yields plugin
+  fn PromptSaveSelectionAsync(suggestedFileName: string = default) -> bool yields plugin
+  fn SaveSelectedToRoblox() -> () plugin
+  fn SelectRibbonTool(tool: Enum.RibbonTool, position: UDim2) -> () plugin
+  fn Separate(objects: [Instance]) -> [Instance] plugin
+  fn SetSetting(key: string, value: any) -> () plugin
+  fn StartDrag(dragData: any) -> () plugin
+  fn Union(objects: [Instance]) -> Instance? plugin
   prop CollisionEnabled: bool readonly
   prop GridSize: number readonly
 class PluginAction Instance creatable
+  event Triggered() plugin
   prop ActionId: string readonly
   prop AllowBinding: bool readonly
   prop StatusTip: string readonly
   prop Text: string readonly
 class PluginCapabilities Instance creatable
 class PluginConnection Object
+  fn BindToMessage(callbackFunction: any) -> RBXScriptConnection plugin
+  fn SendMessage(message: any) -> () plugin
+  prop Connected: bool readonly plugin
+  prop TargetId: string readonly plugin
+  prop Type: Enum.PluginConnectionTargetType readonly plugin
 class PluginConnectionService Instance service
+  event Connected(conn: PluginConnection) plugin
+  fn CanHaveConnectionType(type: Enum.PluginConnectionTargetType) -> bool plugin
+  fn GetPluginConnectionsOfType(type: Enum.PluginConnectionTargetType) -> [PluginConnection] plugin
 class PluginDebugService Instance service
 class PluginDragEvent Instance
   prop Data: string readonly
@@ -3786,22 +3914,44 @@ class PluginDragEvent Instance
   prop Position: Vector2 readonly
   prop Sender: string readonly
 class PluginGui LayerCollector
+  event PluginDragDropped(dragData: any) plugin
+  event PluginDragEntered(dragData: any) plugin
+  event PluginDragLeft(dragData: any) plugin
+  event PluginDragMoved(dragData: any) plugin
+  event WindowFocusReleased() plugin
+  event WindowFocused() plugin
   fn BindToClose(function: any = default) -> ()
+  fn GetRelativeMousePosition() -> Vector2 plugin
   prop Title: string
 class PluginGuiService Instance service
 class PluginManagementService Instance service
 class PluginManager Instance
+  fn ExportPlace(filePath: string = default) -> () plugin
+  fn ExportSelection(filePath: string = default) -> () plugin
 class PluginManagerInterface Instance
+  fn ExportPlace(filePath: string = default) -> () plugin
+  fn ExportSelection(filePath: string = default) -> () plugin
 class PluginMenu Instance
+  fn AddAction(action: Instance) -> () plugin
+  fn AddMenu(menu: Instance) -> () plugin
+  fn AddNewAction(actionId: string, text: string, icon: string = default) -> Instance? plugin
+  fn AddSeparator() -> () plugin
+  fn Clear() -> () plugin
+  fn ShowAsync() -> Instance? yields plugin
   prop Icon: string
   prop Title: string
 class PluginMouse Mouse
+  event DragEnter(instances: any) plugin
 class PluginPolicyService Instance service
 class PluginToolbar Instance
+  fn CreateButton(buttonId: string, tooltip: string, iconname: string, text: string = default) -> PluginToolbarButton? plugin
 class PluginToolbarButton Instance
+  event Click() plugin
+  fn SetActive(active: bool) -> () plugin
   prop ClickableWhenViewportHidden: bool
   prop Enabled: bool
   prop Icon: any
+  prop IconContent: Content plugin
 class PointLight Light creatable
   prop Range: number
 class PointsService Instance service deprecated
@@ -3981,6 +4131,22 @@ class RemoteFunction Instance creatable
   fn InvokeClient(player: Player, ...: any) -> any yields
   fn InvokeServer(...: any) -> any yields
 class RenderSettings Instance service
+  fn GetMaxQualityLevel() -> int plugin
+  prop AutoFRMLevel: int plugin
+  prop EagerBulkExecution: bool plugin
+  prop EditQualityLevel: Enum.QualityLevel plugin
+  prop Enable VR Mode: bool plugin
+  prop EnableFRM: bool plugin
+  prop ExportMergeByMaterial: bool plugin
+  prop FrameRateManager: Enum.FramerateManagerMode plugin
+  prop GraphicsMode: Enum.GraphicsMode plugin
+  prop MeshCacheSize: int plugin
+  prop MeshPartDetailLevel: Enum.MeshPartDetailLevel plugin
+  prop QualityLevel: Enum.QualityLevel plugin
+  prop ReloadAssets: bool plugin
+  prop RenderCSGTrianglesDebug: bool plugin
+  prop ShowBoundingBoxes: bool plugin
+  prop ViewMode: Enum.ViewMode plugin
 class RenderingTest Instance creatable
   event TestFramesCountdownAboutToStart()
   fn RenderdocTriggerCapture() -> ()
@@ -4115,10 +4281,13 @@ class RunService Instance service
   fn IsRunning() -> bool
   fn IsServer() -> bool
   fn IsStudio() -> bool
+  fn Pause() -> () plugin
+  fn Run() -> () plugin
   fn SetPredictionMode(context: Instance, mode: Enum.PredictionMode) -> ()
+  fn Stop() -> () plugin
   fn UnbindFromRenderStep(name: string) -> ()
   prop FrameNumber: int readonly
-  prop RunState: Enum.RunState readonly
+  prop RunState: Enum.RunState plugin-set
 class RunningAverageItemDouble StatsItem
 class RunningAverageItemInt StatsItem
 class RunningAverageTimeIntervalItem StatsItem
@@ -4164,6 +4333,7 @@ class ScriptContext Instance service
   event Error(message: string, stackTrace: string, script: Instance)
   fn EnableCoverage(instance: Instance) -> ()
   fn GetCoverageStats() -> any
+  fn SetTimeout(seconds: number) -> () plugin
 class ScriptDebugger Instance
   event BreakpointAdded(breakpoint: Instance)
   event BreakpointRemoved(breakpoint: Instance)
@@ -4188,10 +4358,65 @@ class ScriptDebugger Instance
   prop IsPaused: bool readonly
   prop Script: Instance? readonly
 class ScriptDebuggerService Instance service
+  callback OnStopped(stopped: any) -> any plugin
+  event Resumed(threadIds: any) plugin
+  fn AddBreakpoint(scriptInstance: LuaSourceContainer, breakpoint: any) -> any plugin
+  fn ClearBreakpoints() -> () plugin
+  fn Evaluate(expression: string, frameId: any = default) -> any plugin
+  fn GetRootVariables(frameId: int) -> any plugin
+  fn GetStackTrace(threadId: int, startFrame: any = default) -> any plugin
+  fn GetThreads() -> any plugin
+  fn GetVariables(variablesReference: int) -> any plugin
+  fn Pause() -> () plugin
+  fn RemoveBreakpoint(scriptInstance: LuaSourceContainer, line: int) -> bool plugin
+  fn SetExceptionBreakMode(breakMode: Enum.DebugBreakModeType) -> () plugin
 class ScriptDiagnosticsService Instance service
 class ScriptDocument Instance
+  event SelectionChanged(positionLine: int, positionCharacter: int, anchorLine: int, anchorCharacter: int) plugin
+  event ViewportChanged(startLine: int, endLine: int) plugin
+  fn AddReadOnlyReasonsAsync(reasons: [string]) -> () yields plugin
+  fn CloseAsync() -> any yields plugin
+  fn EditTextAsync(newText: string, startLine: int, startCharacter: int, endLine: int, endCharacter: int) -> any yields plugin
+  fn ForceSetSelectionAsync(cursorLine: int, cursorCharacter: int, anchorLine: any = default, anchorCharacter: any = default) -> any yields plugin
+  fn GetLine(lineIndex: any = default) -> string plugin
+  fn GetLineCount() -> int plugin
+  fn GetReadOnlyReasons() -> [string] plugin
+  fn GetScript() -> LuaSourceContainer? plugin
+  fn GetSelectedText() -> string plugin
+  fn GetSelection() -> any plugin
+  fn GetSelectionEnd() -> any plugin
+  fn GetSelectionStart() -> any plugin
+  fn GetText(startLine: any = default, startCharacter: any = default, endLine: any = default, endCharacter: any = default) -> string plugin
+  fn GetViewport() -> any plugin
+  fn HasSelectedText() -> bool plugin
+  fn IsCommandBar() -> bool plugin
+  fn IsReadOnly() -> bool plugin
+  fn MultiEditTextAsync(edits: any) -> any yields plugin
+  fn RemoveReadOnlyReasonsAsync(reasons: [string]) -> () yields plugin
+  fn RequestSetSelectionAsync(cursorLine: int, cursorCharacter: int, anchorLine: any = default, anchorCharacter: any = default) -> any yields plugin
+  fn ReviewableTextEditsAsync(changes: any) -> any yields plugin
 class ScriptEditorService Instance service
+  event TextDocumentDidChange(document: ScriptDocument, changesArray: any) plugin
+  event TextDocumentDidClose(oldDocument: ScriptDocument) plugin
+  event TextDocumentDidOpen(newDocument: ScriptDocument) plugin
+  fn DeregisterAutocompleteCallback(name: string) -> () plugin
+  fn DeregisterScriptAnalysisCallback(name: string) -> () plugin
+  fn FindScriptDocument(script: LuaSourceContainer) -> ScriptDocument? plugin
+  fn GetEditorSource(script: LuaSourceContainer) -> string plugin
+  fn GetScriptDocuments() -> [ScriptDocument] plugin
+  fn OpenScriptDocumentAsync(script: LuaSourceContainer, options: any = default) -> any yields plugin
+  fn RegisterAutocompleteCallback(name: string, priority: int, callbackFunction: any) -> () plugin
+  fn RegisterScriptAnalysisCallback(name: string, priority: int, callbackFunction: any) -> () plugin
+  fn UpdateSourceAsync(script: LuaSourceContainer, callback: any) -> () yields plugin
 class ScriptProfilerService Instance service
+  event OnNewData(player: Player, jsonString: string) plugin
+  fn ClientRequestData(player: Player) -> () plugin
+  fn ClientStart(player: Player, frequency: any) -> () plugin
+  fn ClientStop(player: Player) -> () plugin
+  fn DeserializeJSON(jsonString: any) -> any plugin
+  fn ServerRequestData() -> () plugin
+  fn ServerStart(frequency: any) -> () plugin
+  fn ServerStop() -> () plugin
 class ScriptRegistrationService Instance service
 class ScriptRuntime Instance
 class ScriptScannerService Instance service
@@ -4226,6 +4451,10 @@ class Seat Part creatable
   prop Occupant: Humanoid? readonly
 class Selection Instance service
   event SelectionChanged()
+  fn Add(instancesToAdd: [Instance]) -> () plugin
+  fn Get() -> [Instance] plugin
+  fn Remove(instancesToRemove: [Instance]) -> () plugin
+  fn Set(selection: [Instance]) -> () plugin
   prop SelectionThickness: number readonly
 class SelectionBox InstanceAdornment creatable
   prop LineThickness: number
@@ -4402,12 +4631,14 @@ class SoundService Instance service
   fn GetInputDevice() -> any
   fn GetListener() -> any
   fn GetMixerTime() -> number
+  fn OpenAttenuationCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
+  fn OpenDirectionalCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
   fn PlayLocalSound(sound: Instance) -> ()
   fn SetInputDevice(nameOrInstance: any, guidOrPin: string) -> ()
   fn SetListener(listenerType: Enum.ListenerType, ...: any) -> ()
   prop AcousticSimulationEnabled: bool
   prop AmbientReverb: Enum.ReverbType
-  prop CharacterSoundsUseNewApi: Enum.RolloutState readonly
+  prop CharacterSoundsUseNewApi: Enum.RolloutState plugin-set
   prop DefaultListenerLocation: Enum.ListenerLocation
   prop DiffractionEnabled: bool
   prop DistanceFactor: number
@@ -4472,6 +4703,7 @@ class StarterGui BasePlayerGui service
   fn SetCore(parameterName: string, value: any) -> ()
   fn SetCoreGuiEnabled(coreGuiType: Enum.CoreGuiType, enabled: bool) -> ()
   prop InteractionMode: Enum.UIInteractionMode
+  prop ProcessUserInput: bool plugin
   prop ScreenOrientation: Enum.ScreenOrientation
   prop ShowDevelopmentGui: bool
 class StarterPack Instance service
@@ -4544,13 +4776,132 @@ class Stats Instance service
   prop UI3DDrawcallCount: int readonly
   prop UI3DTriangleCount: int readonly
 class StatsItem Instance
+  fn GetValue() -> number plugin
+  fn GetValueString() -> string plugin
+  prop DisplayName: string readonly plugin
 class Status Model deprecated
 class StopWatchReporter Instance service
 class StringValue ValueBase creatable
   event Changed(value: string)
   prop Value: string
 class Studio Instance service
+  event ThemeChanged() plugin
+  fn GetAvailableThemes() -> any plugin
+  prop "TODO" Color: Color3 plugin
+  prop "function" Color: Color3 plugin
+  prop "local" Color: Color3 plugin
+  prop "nil" Color: Color3 plugin
+  prop "self" Color: Color3 plugin
+  prop ActionOnStopSync: Enum.ActionOnStopSync plugin
+  prop Active Color: Color3 plugin
+  prop Active Hover Over Color: Color3 plugin
+  prop Always Save Script Changes: bool plugin
+  prop Animate Hover Over: bool plugin
+  prop Animation Skeleton Scale: number plugin
+  prop Animation Skeleton Transparency: number plugin
+  prop Auto Clean Empty Line: bool plugin
+  prop Auto Closing Brackets: bool plugin
+  prop Auto Closing Quotes: bool plugin
+  prop Auto Delete Closing Brackets and Quotes: bool plugin
+  prop Auto Indent Rule: Enum.AutoIndentRule plugin
+  prop Auto-Recovery Enabled: bool plugin
+  prop Auto-Recovery Interval (Minutes): int plugin
+  prop Background Color: Color3 plugin
+  prop Basic Objects Display Mode: Enum.ListDisplayMode plugin
+  prop Bool Color: Color3 plugin
+  prop Bracket Color: Color3 plugin
+  prop Built-in Function Color: Color3 plugin
+  prop Camera Mouse Wheel Speed: number plugin
+  prop Camera Shift Speed: number plugin
+  prop Camera Speed: number plugin
+  prop Camera Zoom to Mouse Position: bool plugin
+  prop Clear Output On Start: bool plugin
+  prop CommandBarLocalState: bool plugin
+  prop Comment Color: Color3 plugin
+  prop Current Line Highlight Color: Color3 plugin
+  prop Debugger Current Line Color: Color3 plugin
+  prop Debugger Error Line Color: Color3 plugin
+  prop DeprecatedObjectsShown: bool plugin
+  prop Enable Autocomplete: bool plugin
+  prop Enable CoreScript Debugger: bool plugin
+  prop Enable Http Sandboxing: bool plugin
+  prop Enable Internal Beta Features: bool plugin
+  prop Enable Internal Features: bool plugin
+  prop Enable Temporary Tabs: bool plugin
+  prop Enable Temporary Tabs In Explorer: bool plugin
+  prop Error Color: Color3 plugin
+  prop Find Selection Background Color: Color3 plugin
+  prop Font: any plugin
+  prop Format On Paste: bool plugin
+  prop Format On Type: bool plugin
+  prop Function Name Color: Color3 plugin
+  prop Highlight Current Line: bool plugin
+  prop Highlight Occurances: bool plugin
+  prop HintColor: Color3 plugin
+  prop Hover Animate Speed: Enum.HoverAnimateSpeed plugin
+  prop Hover Over Color: Color3 plugin
+  prop Indent Using Spaces: bool plugin
+  prop InformationColor: Color3 plugin
+  prop Keyword Color: Color3 plugin
+  prop Line Thickness: number plugin
   prop LocalAssetsFolder: any readonly
+  prop LuaDebuggerEnabled: bool plugin
+  prop LuaDebuggerEnabledAtStartup: bool readonly plugin
+  prop Luau Keyword Color: Color3 plugin
+  prop Matching Word Background Color: Color3 plugin
+  prop Maximum Output Lines: int plugin
+  prop Menu Item Background Color: Color3 plugin
+  prop Method Color: Color3 plugin
+  prop Number Color: Color3 plugin
+  prop Only Play Audio from Window in Focus: bool plugin
+  prop Operator Color: Color3 plugin
+  prop Output Font: any plugin
+  prop Output Layout Mode: Enum.OutputLayoutMode plugin
+  prop PermissionLevelShown: Enum.PermissionLevelShown plugin
+  prop PluginsDir: any plugin
+  prop PreferredTextSize: Enum.PreferredTextSize plugin
+  prop Primary Text Color: Color3 plugin
+  prop Property Color: Color3 plugin
+  prop Respect Studio shortcuts when game has focus: bool plugin
+  prop Ruler Color: Color3 plugin
+  prop Rulers: string plugin
+  prop RuntimeUndoBehavior: Enum.RuntimeUndoBehavior plugin
+  prop Script Editor Color Preset: Enum.StudioScriptEditorColorPresets plugin
+  prop Script Editor Scrollbar Background Color: Color3 plugin
+  prop Script Editor Scrollbar Handle Color: Color3 plugin
+  prop ScriptTimeoutLength: int plugin
+  prop Scroll Past Last Line: bool plugin
+  prop Secondary Text Color: Color3 plugin
+  prop Select Color: Color3 plugin
+  prop Select/Hover Color: Color3 plugin
+  prop Selected Menu Item Background Color: Color3 plugin
+  prop Selected Text Color: Color3 plugin
+  prop Selection Background Color: Color3 plugin
+  prop Selection Color: Color3 plugin
+  prop Set Pivot of Imported Parts: bool plugin
+  prop Show Animation Skeleton: bool plugin
+  prop Show Animation Skeleton Attachments: bool plugin
+  prop Show Animation Skeleton Axes: bool plugin
+  prop Show Animation Skeleton Rotations: bool plugin
+  prop Show Animation Skeleton Text: bool plugin
+  prop Show Core GUI in Explorer while Playing: bool plugin
+  prop Show Diagnostics Bar: bool plugin
+  prop Show FileSyncService: bool plugin
+  prop Show Hidden Objects in Explorer: bool plugin
+  prop Show Hover Over: bool plugin
+  prop Show Navigation Mesh: bool plugin
+  prop Show Plugin GUI Service in Explorer: bool plugin
+  prop Show Whitespace: bool plugin
+  prop Show plus button on hover in Explorer: bool plugin
+  prop Skip Closing Brackets and Quotes: bool plugin
+  prop String Color: Color3 plugin
+  prop Tab Width: int plugin
+  prop Text Color: Color3 plugin
+  prop Text Wrapping: bool plugin
+  prop Theme: StudioTheme? plugin
+  prop TypeColor: Color3 plugin
+  prop Warning Color: Color3 plugin
+  prop Whitespace Color: Color3 plugin
 class StudioActionOverride Object
 class StudioAssetService Instance service
 class StudioAttachment Instance creatable
@@ -4562,17 +4913,54 @@ class StudioAttachment Instance creatable
 class StudioCallout Instance creatable
 class StudioCameraService Instance service
 class StudioCaptureService Instance service
+  fn CanCaptureScreenshot() -> bool plugin
+  fn CaptureScreenshot(screenshotOptions: any) -> StudioScreenshotCapture? plugin
+  fn RequestScreenshotPermissionAsync() -> bool yields plugin
 class StudioData Instance service
 class StudioDeviceEmulatorService Instance service
 class StudioDeviceSimulatorService Instance service
+  event ConfigurationChanged() plugin
+  fn CreateDeviceAsync(config: any) -> string yields plugin
+  fn GetDeviceAsync() -> string yields plugin
+  fn GetDeviceInfoAsync(deviceId: string) -> any yields plugin
+  fn GetDeviceListAsync() -> any yields plugin
+  fn GetOrientationAsync() -> Enum.ScreenOrientation yields plugin
+  fn GetPixelDensityAsync() -> number yields plugin
+  fn GetResolutionAsync() -> Vector2 yields plugin
+  fn GetScalingModeAsync() -> Enum.DeviceSimulatorScalingMode yields plugin
   fn GetSimulatorStateAsync(simulatorName: string) -> any yields
+  fn RemoveDeviceAsync(deviceId: string) -> () yields plugin
+  fn SetDeviceAsync(deviceId: string) -> () yields plugin
+  fn SetOrientationAsync(orientation: Enum.ScreenOrientation) -> () yields plugin
+  fn SetPixelDensityAsync(density: number) -> () yields plugin
+  fn SetResolutionAsync(width: int, height: int) -> () yields plugin
+  fn SetScalingModeAsync(mode: Enum.DeviceSimulatorScalingMode) -> () yields plugin
   fn SetSimulatorControlAsync(simulatorName: string, controlId: string, value: any) -> () yields
+  fn StopSimulationAsync() -> () yields plugin
+  fn UpdateDeviceAsync(deviceId: string, config: any) -> () yields plugin
 class StudioObjectBase Instance
 class StudioPublishService Instance service
 class StudioScreenshotCapture Instance
+  fn GetBuffer() -> any plugin
+  fn GetErrors() -> any plugin
+  fn ScaleAsync(strategy: Enum.ResamplerMode, newSize: Vector2) -> StudioScreenshotCapture? yields plugin
+  prop BufferFormat: Enum.StudioCaptureScreenshotFormat readonly plugin
+  prop BufferStatus: Enum.StudioCaptureBufferStatus readonly plugin
+  prop OriginalSize: Vector2 readonly plugin
+  prop Position: Vector2 readonly plugin
+  prop Resolution: Vector2 readonly plugin
+  prop UICaptureMode: Enum.UICaptureMode readonly plugin
 class StudioScriptDebugEventListener Instance service
 class StudioSdkService Instance service
 class StudioService Instance service
+  event AccessRevoked(path: string) plugin
+  fn GetClassIcon(className: string) -> any plugin
+  fn GetUserId() -> int plugin
+  fn GizmoRaycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> any plugin
+  fn PromptAccessDirectoryAsync(reason: string, mountDir: string, options: any = default) -> any yields plugin
+  fn PromptAccessFilesAsync(reason: string, mountDir: string, options: any = default) -> any yields plugin
+  fn PromptImportFileAsync(fileTypeFilter: any = default) -> Instance? yields plugin
+  fn PromptImportFilesAsync(fileTypeFilter: any = default) -> [Instance] yields plugin
   prop ActiveScript: Instance? readonly
   prop DraggerSolveConstraints: bool readonly
   prop GridSize: number readonly
@@ -4584,9 +4972,14 @@ class StudioTestService Instance service
   fn AddPlayers(numPlayers: int) -> ()
   fn CanLeaveTest() -> bool
   fn EndTest(value: any) -> ()
+  fn ExecuteMultiplayerTestAsync(numPlayers: int, args: any) -> any yields plugin
+  fn ExecutePlayModeAsync(args: any) -> any yields plugin
+  fn ExecuteRunModeAsync(args: any) -> any yields plugin
   fn GetTestArgs() -> any
   fn LeaveTest() -> ()
+  prop EditModeActive: bool plugin
 class StudioTheme Instance
+  fn GetColor(styleguideitem: Enum.StudioStyleGuideColor, modifier: Enum.StudioStyleGuideModifier = default) -> Color3 plugin
 class StudioUserService Instance service
 class StudioWidget StudioObjectBase
 class StudioWidgetsService Instance service
@@ -4629,14 +5022,18 @@ class SunRaysEffect PostEffect creatable
 class SurfaceAppearance Instance creatable
   prop AlphaMode: Enum.AlphaMode
   prop Color: Color3
-  prop ColorMapContent: Content readonly
-  prop EmissiveMaskContent: Content readonly
+  prop ColorMap: any plugin
+  prop ColorMapContent: Content plugin-set
+  prop EmissiveMaskContent: Content plugin-set
   prop EmissiveStrength: number
   prop EmissiveTint: Color3
-  prop MetalnessMapContent: Content readonly
-  prop NormalMapContent: Content readonly
+  prop MetalnessMap: any plugin
+  prop MetalnessMapContent: Content plugin-set
+  prop NormalMap: any plugin
+  prop NormalMapContent: Content plugin-set
   prop ResampleMode: Enum.ResamplerMode
-  prop RoughnessMapContent: Content readonly
+  prop RoughnessMap: any plugin
+  prop RoughnessMapContent: Content plugin-set
   prop SurfaceSlot: int
 class SurfaceGui SurfaceGuiBase creatable
   prop AlwaysOnTop: bool
@@ -4751,10 +5148,19 @@ class Terrain BasePart
   prop WaterWaveSize: number
   prop WaterWaveSpeed: number
 class TerrainDetail Instance creatable
+  prop ColorMap: any plugin
+  prop ColorMapContent: Content plugin
+  prop EmissiveMaskContent: Content plugin
   prop EmissiveStrength: number
   prop EmissiveTint: Color3
   prop Face: Enum.TerrainFace
   prop MaterialPattern: Enum.MaterialPattern
+  prop MetalnessMap: any plugin
+  prop MetalnessMapContent: Content plugin
+  prop NormalMap: any plugin
+  prop NormalMapContent: Content plugin
+  prop RoughnessMap: any plugin
+  prop RoughnessMapContent: Content plugin
   prop StudsPerTile: number
 class TerrainIterateOperation Object
   event Ready(block: any)
@@ -4841,6 +5247,7 @@ class TestService Instance service
   fn Require(condition: bool, description: string, source: Instance = default, line: int = default) -> ()
   fn ResetTestControl(providerName: string, controlName: string) -> ()
   fn ResetTestRegistry() -> ()
+  fn RunAsync() -> () yields plugin
   fn RunTestsAsync(filter: any = default) -> TestRunResult? yields
   fn ScopeTime() -> any
   fn SetTestControl(providerName: string, controlName: string, value: any) -> ()
@@ -5127,7 +5534,7 @@ class TremoloSoundEffect SoundEffect creatable
   prop Frequency: number
 class TriangleMeshPart BasePart
   prop CollisionFidelity: Enum.CollisionFidelity
-  prop CollisionPrecision: number readonly
+  prop CollisionPrecision: number plugin-set
   prop FluidFidelity: Enum.FluidFidelity
   prop MeshSize: Vector3 readonly
 class TrussPart BasePart creatable
@@ -5552,6 +5959,16 @@ class ViewportFrame GuiObject creatable
   prop LightColor: Color3
   prop LightDirection: Vector3
 class VirtualFileSystem Instance service
+  fn CreateDirectoryAsync(path: string, options: any = default) -> () yields plugin
+  fn ExistsAsync(path: string) -> bool yields plugin
+  fn GetInfoAsync(path: string) -> any yields plugin
+  fn GetMountsAsync() -> any yields plugin
+  fn ListAsync(path: string) -> any yields plugin
+  fn ListInfoAsync(path: string) -> any yields plugin
+  fn ReadAsync(path: string) -> any yields plugin
+  fn RemoveAsync(path: string, options: any = default) -> () yields plugin
+  fn UnmountAsync(pluginPath: string) -> () yields plugin
+  fn WriteAsync(path: string, contents: any, options: any = default) -> () yields plugin
 class VirtualInput Object
   fn SendKey(isPressed: bool, keyCode: Enum.KeyCode, isRepeatedKey: bool = default) -> ()
   fn SendMouseButton(position: Vector2, button: Enum.UserInputType, isDown: bool, repeatCount: int = default) -> ()
@@ -5619,6 +6036,7 @@ class WireframeHandleAdornment HandleAdornment creatable
   prop Thickness: number
 class Workspace WorldRoot service
   event PersistentLoaded(player: Player)
+  fn ApplyRecommendedStreamingSettings() -> bool plugin
   fn GetNumAwakeParts() -> int
   fn GetPhysicsThrottling() -> int
   fn GetRealPhysicsFPS() -> number
@@ -5626,6 +6044,7 @@ class Workspace WorldRoot service
   fn JoinToOutsiders(objects: [Instance], jointType: Enum.JointCreationMode) -> ()
   fn PGSIsEnabled() -> bool
   fn UnjoinFromOutsiders(objects: [Instance]) -> ()
+  fn ZoomToExtents() -> () plugin
   prop AirDensity: number
   prop AirTurbulenceIntensity: number
   prop AllowThirdPartySales: bool
@@ -5665,12 +6084,14 @@ class WorldRoot Model
   fn GetPartBoundsInRadius(position: Vector3, radius: number, overlapParams: OverlapParams = default) -> [BasePart]
   fn GetPartsInPart(part: BasePart, overlapParams: OverlapParams = default) -> [BasePart]
   fn GetRegisteredCollisionGroups() -> any
+  fn IKMoveTo(part: BasePart, target: CFrame, translateStiffness: number = default, rotateStiffness: number = default, collisionsMode: Enum.IKCollisionsMode = default) -> () plugin
   fn IsCollisionGroupRegistered(name: string) -> bool
   fn Raycast(origin: Vector3, direction: Vector3, raycastParams: RaycastParams = default) -> any
   fn RegisterCollisionGroup(name: string) -> ()
   fn RenameCollisionGroup(from: string, to: string) -> ()
   fn Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> any
   fn Spherecast(position: Vector3, radius: number, direction: Vector3, params: RaycastParams = default) -> any
+  fn StepPhysics(dt: number, parts: [Instance] = default) -> () plugin
   fn UnregisterCollisionGroup(name: string) -> ()
 class WrapContentProvider CacheableContentProvider service
 class WrapDeformer BaseWrap creatable
@@ -10690,7 +11111,7 @@ global fn unpack(list: any, i: int = default, j: int = default) -> any
 global fn xpcall(f: any, err: any, args: any) -> (bool, any)
 global Enum: any
 global game: DataModel
-global plugin: Plugin
+global plugin: Plugin plugin
 global shared: any
 global script: LuaSourceContainer
 global workspace: Workspace

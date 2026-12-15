@@ -64,6 +64,9 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
     assert!(out.contains("local print_: number = 2"), "{out}");
 }
 
+/// The file language.md's Studio plugin is shown as.
+const PLUGIN: &str = "tidy/main.rivet";
+
 /// The built forms in language.md compile, so the sheet never shows a built
 /// form the compiler does not read.
 #[test]
@@ -92,6 +95,13 @@ fn language_md_code_compiles() {
             let named = line
                 .strip_prefix("-- ")
                 .filter(|n| n.ends_with(".rivet") && !n.contains(' '));
+            // A block that starts `-- tidy/main.rivet` is a Studio plugin,
+            // compiled on its own as one.
+            if named == Some(PLUGIN) && own.is_none() {
+                files.push((PLUGIN.to_string(), String::new()));
+                own = Some(files.len() - 1);
+                continue;
+            }
             if let (Some(name), None) = (named, own)
                 && !files.iter().any(|(n, _)| n == name)
             {
@@ -108,6 +118,19 @@ fn language_md_code_compiles() {
         }
     }
     assert!(!code.is_empty());
+    let at = files
+        .iter()
+        .position(|(n, _)| n == PLUGIN)
+        .expect("language.md shows a plugin");
+    let plugin = files.remove(at).1;
+    let mut file = SourceFile::new("main.rivet", plugin);
+    file.packages = Some(std::sync::Arc::new(rivet::roblox::Packages {
+        plugin: true,
+        ..Default::default()
+    }));
+    if let Err(d) = rivet::compile(&file, Level::O1) {
+        panic!("{}", rivet::diag::render_all(&d, &file));
+    }
     files.push(("language.md".to_string(), code));
     // `use rivet.note` reads Rivet's framework, as a game's loader adds it.
     for (i, (name, text)) in rivet::framework::FILES.iter().enumerate() {
@@ -336,7 +359,7 @@ fn a_profile_names_rivet_handlers_and_functions() {
             .0
     };
     let (beat, step, build) = (
-        at("the `on` at main.rivet:389"),
+        at("the `on` at main.rivet:379"),
         at("step"),
         at("the remote `build`"),
     );
@@ -368,8 +391,8 @@ fn a_profile_names_rivet_handlers_and_functions() {
     assert_eq!(
         report,
         "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
-         83.3%  16.7%  the `on` at main.rivet:389\n \
-         66.7%  66.7%  step, main.rivet:191\n  \
+         83.3%  16.7%  the `on` at main.rivet:379\n \
+         66.7%  66.7%  step, main.rivet:190\n  \
          8.3%   8.3%  the remote `build`\n         \
          8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
     );
@@ -382,11 +405,11 @@ fn a_profile_names_rivet_handlers_and_functions() {
     }];
     let report = rivet::profile::report(&rivet::profile::read(&dump).unwrap(), &modules);
     assert!(
-        report.contains(" 80.0%  80.0%  step, main.rivet:191\n"),
+        report.contains(" 80.0%  80.0%  step, main.rivet:190\n"),
         "{report}"
     );
     assert!(
-        report.contains("100.0%  20.0%  the `on` at main.rivet:389\n"),
+        report.contains("100.0%  20.0%  the `on` at main.rivet:379\n"),
         "{report}"
     );
 }

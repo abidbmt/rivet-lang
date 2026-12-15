@@ -168,8 +168,23 @@ fn chest_box(harbor: Folder) {
         Parent: harbor,
     ) {
         BillboardGui(Size: UDim2(0, 220, 0, 50), StudsOffset: Vector3(0, 3, 0), MaxDistance: 120) {
-            TextLabel(Text: "Harbor chest: {chest} coins", Size: UDim2(1, 0, 0.6, 0), BackgroundTransparency: 1, TextColor3: GOLD, TextScaled: true, Font: .BuilderSansBold)
-            TextLabel(Text: "shared every {SPLIT_EVERY} s among anglers", Position: UDim2(0, 0, 0.6, 0), Size: UDim2(1, 0, 0.4, 0), BackgroundTransparency: 1, TextColor3: LIGHT, TextScaled: true)
+            TextLabel(
+                Text: "Harbor chest: {chest} coins",
+                Size: UDim2(1, 0, 0.6, 0),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: "shared every {SPLIT_EVERY} s among anglers",
+                Position: UDim2(0, 0, 0.6, 0),
+                Size: UDim2(1, 0, 0.4, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+            )
         }
     }
 }

@@ -29,9 +29,14 @@ client fn pick_ready() -> bool {
     pick < MAX_PICK and Miner.mine.coins >= pick_price(pick)
 }
 
+client input struct Pick {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+}
+
 client {
-    let player = Players.LocalPlayer!
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Quarry", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
@@ -157,17 +162,21 @@ client {
             MaxDistance: 120,
             Parent: cart,
         ) {
-            TextLabel(Text: "Sell ore: {cart.rate}%", TextColor3: GOLD, Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, TextStrokeTransparency: 0.3, TextScaled: true, Font: .BuilderSansBold)
+            TextLabel(
+                Text: "Sell ore: {cart.rate}%",
+                TextColor3: GOLD,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing or input.UserInputType != .MouseButton1 {
-            return
-        }
-
+    on Pick.swing.Pressed {
         let target = mouse.Target ?? return
 
         if let rock = target as? Rock {

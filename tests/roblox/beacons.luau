@@ -42,6 +42,9 @@ end
 local heard = {}
 local gui = RealInstance.new("Folder")
 gui.Name = "PlayerGui"
+-- Where the client's input actions go, as they would in ReplicatedStorage.
+local storage = RealInstance.new("Folder")
+storage.Name = "ReplicatedStorage"
 local character_added = {}
 local function client_part(expose_client)
 	local remote = function(name)
@@ -69,7 +72,7 @@ local function client_part(expose_client)
 			if name == "Players" then
 				return { LocalPlayer = me }
 			elseif name == "ReplicatedStorage" then
-				return { WaitForChild = function() return folder end }
+				return { root = storage, WaitForChild = function() return folder end }
 			elseif name == "RunService" then
 				return { RenderStepped = { Connect = function() end } }
 			end
@@ -259,6 +262,9 @@ if PART == "three" then
 	check("hundreds of shots fly, dozens at once", seen_flew >= 400 and most >= 40)
 	check("the server keeps its frame rate", frames / seconds >= 55)
 	check("and no handler is slow", #slow == 0)
+	for _, text in slow do
+		print(text)
+	end
 	for _, f in all do
 		A.leave(f.p)
 	end
@@ -483,7 +489,7 @@ task.wait()
 check("the bar and the sign follow the attribute", find("^Red 640   2 relays   2 kills$") ~= nil and workspace.RedBeacon.BillboardGui.TextLabel.Text == "640 / 1000")
 heard.Fighter({ coins = 45, wins = 3, guns = { Blaster = 2, Scatter = 1 }, powers = { Dash = true }, weapon = "Scatter", ability = "Dash" })
 check("coins and wins follow the fighter", find("^45 coins    3 wins$") ~= nil)
-check("what you hold, and the keys for the rest", find("^Scatter 1: click$") ~= nil and find("^1 Blaster   2 Scatter   $") ~= nil and find("^Q: Dash$") ~= nil)
+check("what you hold, and the keys for the rest", find("^Scatter 1: click$") ~= nil and find("^1 Blaster   2 Scatter$") ~= nil and find("^Q: Dash$") ~= nil)
 check("the shop shows prices and levels", find("^Shop: 45 coins$") ~= nil and find("^Level 3: 60$") ~= nil and find("^200$") ~= nil and find("^250 coins for Robux$") ~= nil)
 heard.fired(0.3)
 heard.ability_used(0.3)

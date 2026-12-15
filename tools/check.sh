@@ -1,0 +1,84 @@
+#!/bin/sh
+# Every check a pull request needs, run here in the thread's own container on
+# the branch merged with main. A thread merges once this passes; nothing waits
+# on GitHub Actions.
+#
+#   sh tools/check.sh            catch up to main, then every check
+#   sh tools/check.sh --editors  and VS Code's and Neovim's own tests too,
+#                                which run by themselves when the branch
+#                                changes editors/ or compiler/src/editor/
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+root=$(pwd)
+editors=no
+[ "${1:-}" = "--editors" ] && editors=yes
+
+say() { printf '\n== %s\n' "$*"; }
+
+say "Main merged in"
+python3 tools/catch-up.py --no-test
+
+say "Luau and bison"
+eval "$(sh tools/build-luau.sh)"
+export RIVET_LUAU
+if ! command -v bison > /dev/null; then
+  if [ "$(id -u)" = 0 ]; then apt-get install -y -q bison > /dev/null || { apt-get update -q > /dev/null && apt-get install -y -q bison > /dev/null; }
+  else sudo apt-get install -y -q bison > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q bison > /dev/null; }
+  fi
+fi
+bison --version | head -1
+
+say "Format and lint"
+cd "$root/compiler"
+cargo fmt --check
+cargo clippy -q --all-targets -- -D warnings
+
+say "cargo test"
+cargo test -q
+
+say "Every example's tests, off Roblox"
+cd "$root"
+for p in examples/*/; do
+  if grep -qs '^test(' "$p"*.rivet; then
+    cargo run -q --manifest-path compiler/Cargo.toml -- test "$p"
+  fi
+done
+
+say "Every example builds into a place and a model"
+for p in examples/*/; do
+  cargo run -q --manifest-path compiler/Cargo.toml -- place "$p" > /dev/null
+done
+cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive > /dev/null
+
+say "Each starting point's workflow, as GitHub runs it, with this rivet"
+cargo build -q --manifest-path compiler/Cargo.toml
+bin=$(mktemp -d)
+cp compiler/target/debug/rivet "$bin/"
+for s in starters/*/; do
+  start=$(basename "$s")
+  game="$(mktemp -d)/$start"
+  "$bin/rivet" new "$game" "$start" > /dev/null
+  python3 tools/run-workflow.py "$game" --rivet "$bin" > "$game.log" 2>&1 || { cat "$game.log"; exit 1; }
+  tail -1 "$game.log"
+done
+
+if git diff --name-only origin/main...HEAD | grep -qE '^(editors/|compiler/src/editor/)'; then
+  editors=yes
+fi
+if [ "$editors" = yes ]; then
+  say "The editors"
+  cargo build -q --manifest-path compiler/Cargo.toml
+  (cd editors/vscode && npm ci --silent && xvfb-run -a npm test)
+  nvim=${NVIM:-$(command -v nvim || true)}
+  if [ -z "$nvim" ]; then
+    dir="$HOME/.cache/rivet-nvim/v0.11.6"
+    if [ ! -x "$dir/nvim-linux-x86_64/bin/nvim" ]; then
+      mkdir -p "$dir"
+      curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.11.6/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"
+    fi
+    nvim="$dir/nvim-linux-x86_64/bin/nvim"
+  fi
+  NVIM="$nvim" sh editors/nvim/test/run.sh
+fi
+
+say "Every check passes on $(git log -1 --format='%h') (main $(git log -1 --format='%h' origin/main) merged in)"

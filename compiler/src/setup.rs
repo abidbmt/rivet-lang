@@ -5,8 +5,43 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The VS Code extension's package, as the release ships it beside rivet.exe.
-pub const EXTENSION: &str = "rivet-vscode-win32-x64.vsix";
+/// The VS Code extension's package for this system, as the release ships it
+/// beside rivet: `rivet-vscode-win32-x64.vsix`, by VS Code's names for
+/// systems and processors.
+pub fn extension() -> String {
+    let os = match std::env::consts::OS {
+        "windows" => "win32",
+        "macos" => "darwin",
+        other => other,
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    format!("rivet-vscode-{os}-{arch}.vsix")
+}
+
+/// Rivet's Neovim plugin, file by file, as `rivet setup` puts it in
+/// Neovim's packages (`editors/nvim`).
+pub const NEOVIM: &[(&str, &str)] = &[
+    (
+        "plugin/rivet.lua",
+        include_str!("../../editors/nvim/plugin/rivet.lua"),
+    ),
+    (
+        "ftdetect/rivet.lua",
+        include_str!("../../editors/nvim/ftdetect/rivet.lua"),
+    ),
+    (
+        "ftplugin/rivet.lua",
+        include_str!("../../editors/nvim/ftplugin/rivet.lua"),
+    ),
+    (
+        "syntax/rivet.vim",
+        include_str!("../../editors/nvim/syntax/rivet.vim"),
+    ),
+];
 
 /// A game `rivet new` starts from: the repository's `starters/<name>/`.
 pub struct Start {
@@ -109,14 +144,34 @@ pub fn new_game(dir: &Path, start: Option<&str>) -> Result<String, String> {
             ));
         }
     }
-    if crate::project::is_game(dir) {
-        return Err(format!("{} already holds a game", dir.display()));
+    if crate::project::is_game(dir) || dir.join(crate::packages::MANIFEST).exists() {
+        return Err(format!(
+            "{} already holds a game, or its rivet.toml: `rivet new` writes over nothing",
+            dir.display()
+        ));
     }
     for (path, text) in &files {
         let at = dir.join(path);
         std::fs::create_dir_all(at.parent().unwrap())
             .map_err(|e| format!("{}: {e}", at.display()))?;
+        // The game needs at least the Rivet that made it.
+        let text = match crate::version::RELEASE {
+            Some(v) if path == crate::packages::MANIFEST => {
+                format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n\n{text}")
+            }
+            _ => text.to_string(),
+        };
         std::fs::write(&at, text).map_err(|e| format!("{}: {e}", at.display()))?;
+    }
+    if let Some(v) = crate::version::RELEASE
+        && !start.files.iter().any(|(p, _)| *p == crate::packages::MANIFEST)
+    {
+        let toml = dir.join(crate::packages::MANIFEST);
+        std::fs::write(
+            &toml,
+            format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n"),
+        )
+        .map_err(|e| format!("{}: {e}", toml.display()))?;
     }
     let places = crate::project::targets(dir)?;
     let made: Vec<String> = places
@@ -209,12 +264,13 @@ pub fn setup() -> Result<String, String> {
 
     out.push_str(&on_path(&to)?);
 
-    let vsix = from.join(EXTENSION);
+    let extension = extension();
+    let vsix = from.join(&extension);
     if vsix.is_file() {
         out.push_str(&install_extension(&vsix));
     } else {
         out.push_str(&format!(
-            "no {EXTENSION} beside rivet, so the VS Code extension was left as it is\n"
+            "no {extension} beside rivet, so the VS Code extension was left as it is\n"
         ));
     }
     out.push_str(&match crate::sync::install_plugin()? {
@@ -231,6 +287,7 @@ pub fn setup() -> Result<String, String> {
                 .to_string()
         }
     });
+    out.push_str(&install_neovim()?);
     out.push_str("\nOpen a new terminal, then: rivet new my-game\n");
     Ok(out)
 }
@@ -276,6 +333,56 @@ fn on_path(dir: &Path) -> Result<String, String> {
             "could not add {shown} to your PATH ({}); add it in Settings, \"Edit environment variables for your account\"\n",
             String::from_utf8_lossy(&run.stderr).trim()
         ),
+    })
+}
+
+/// Neovim's own folders: its config and its data, where packages go
+/// (`stdpath('config')` and `stdpath('data')`).
+fn neovim_dirs() -> Option<(PathBuf, PathBuf)> {
+    if cfg!(windows) {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+        return Some((local.join("nvim"), local.join("nvim-data")));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let xdg = |var: &str, default: &str| {
+        std::env::var_os(var)
+            .filter(|v| !v.is_empty())
+            .map_or_else(|| home.join(default), PathBuf::from)
+    };
+    Some((
+        xdg("XDG_CONFIG_HOME", ".config").join("nvim"),
+        xdg("XDG_DATA_HOME", ".local/share").join("nvim"),
+    ))
+}
+
+/// Puts Rivet's plugin in Neovim's packages, where Neovim loads it at
+/// start, when Neovim has been used on this computer.
+fn install_neovim() -> Result<String, String> {
+    let Some((config, data)) = neovim_dirs() else {
+        return Ok(String::new());
+    };
+    if !config.is_dir() && !data.is_dir() {
+        return Ok(String::new());
+    }
+    let dir = data.join("site/pack/rivet/start/rivet");
+    let mut changed = false;
+    for (name, text) in NEOVIM {
+        let file = dir.join(name);
+        if std::fs::read_to_string(&file).is_ok_and(|t| t == *text) {
+            continue;
+        }
+        std::fs::create_dir_all(file.parent().unwrap())
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+        changed = true;
+    }
+    Ok(if changed {
+        format!(
+            "put Rivet's Neovim plugin in {}: it starts `rivet lsp` for .rivet files in Neovim 0.11 or newer\n",
+            dir.display()
+        )
+    } else {
+        format!("Rivet's Neovim plugin is already in {}\n", dir.display())
     })
 }
 

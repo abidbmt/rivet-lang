@@ -1,0 +1,11 @@
+-- Slips with moments.
+let started = Moment.now()
+let a = started + started
+let b = started * 2
+let c = started < 5
+let d = started == 5
+let e = os.clock() - started
+print("{started}")
+let f = Moment.later()
+let g = Moment.now(5)
+let h = Moment(5)

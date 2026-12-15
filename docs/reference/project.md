@@ -1,0 +1,50 @@
+# A game's files
+
+A game is a folder. Everything Rivet needs is in it, and everything Rivet writes goes into its `build/`.
+
+```text
+my-game/
+  main.rivet          the game starts here, and runs last
+  rules.rivet         any other .rivet files, in folders too: shared/look.rivet
+  rivet.toml          the packages the game uses, and settings for its place
+  rivet.lock          written by rivet: the exact packages it builds with
+  packages/           written by rivet: the packages' files
+  build/              written by rivet: Luau, line maps, scripts and places
+```
+
+## .rivet files
+
+Every `.rivet` file in the folder is part of the game, and each is a module with names of its own ([files](../tour/13-files.md)). A file runs after the files it `use`s, depth first, alphabetically where nothing says, and `main.rivet` last. The `build` folder is never read.
+
+## rivet.toml
+
+```toml
+# The packages this game uses, by the name its code gives each: `use astar`.
+[packages]
+astar = "daemon6109/astar-pathfinding@1.1.8"
+numbers = "pesde:dancodesrbx/math@0.1.1"
+shapes = "../shapes"
+
+[place]
+authority = "server"
+```
+
+`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+
+## rivet.lock and packages/
+
+`rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+
+## build
+
+| Path | What it holds |
+|---|---|
+| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line |
+| `build/place.rbxl` | from `rivet place`: a whole place to open in Studio, or your template with Rivet's scripts in it |
+| `build/place.rbx` | the same as a Roblox Archive, with `--archive` or an archive template |
+| `build/rivet.rbxm` | the `Rivet` folder alone, as a model |
+| `build/published/` | from `rivet publish`: each published version's line maps, for `rivet errors` |
+
+In a place, the server's scripts are in `ServerScriptService.Rivet` and the client's in `StarterPlayer.StarterPlayerScripts.Rivet`. Rivet owns those two folders and nothing else. A build rewrites only the files whose text changed, and removes anything else in `build/` but `published/`.
+
+The Luau begins with `--!nocheck`, `--!nolint` and `--!optimize 2`: Rivet has checked it, and Studio's own checks on Luau nobody wrote only mislead. Edit the Rivet, never the Luau.

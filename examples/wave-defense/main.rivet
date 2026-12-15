@@ -1,4 +1,5 @@
 use rivet.note.{tell, note}
+use rivet.round.{count_down}
 
 let CELL = 4            -- buildings stand on a grid of 4 studs
 
@@ -69,11 +70,12 @@ struct Enemy {
     goal: Goal = .Walking
 }
 
-enum Round {
-    Lobby(starts: number)
+-- What the sign on the base says.
+enum Stage {
+    Lobby(seconds: int)
     Fighting(wave: int)
-    Resting(wave: int, ends: number)
-    Over(again: number)
+    Resting(wave: int, seconds: int)
+    Over(held: bool)
 }
 
 -- Coins, saved between visits, and shown on the leaderboard.
@@ -88,7 +90,7 @@ let enemies: [Enemy] = []
 let buildings: [Building] = []
 let grid: [int: Building] = [:]
 var base_health = BASE_HEALTH
-var round = Round.Lobby(starts: os.clock() + LOBBY)
+var stage = Stage.Lobby(seconds: LOBBY)
 
 -- The world: the path, and the base at its end.
 for i in 1..PATH.len() - 1 {
@@ -106,35 +108,32 @@ for i in 1..PATH.len() - 1 {
     )
 }
 
-let base = Part(
+fn sign_text() -> string {
+    match stage {
+        Lobby(seconds) => "Wave 1 in {seconds}"
+        Fighting(wave) => "Wave {wave} of {WAVES.len()}, base {base_health}"
+        Resting(wave, seconds) => "Wave {wave + 1} in {seconds}"
+        Over(held) => if held { "The base held!" } else { "The base fell" }
+    }
+}
+
+Part(
     Name: "Base",
     Size: Vector3(10, 6, 10),
     CFrame: CFrame(PATH[PATH.len()] + Vector3(0, 2, 0)),
     Color: Color3.fromRGB(240, 220, 120),
     Anchored: true,
     Parent: workspace,
-)
-
-let sign = BillboardGui(
-    Size: UDim2(0, 360, 0, 60),
-    StudsOffset: Vector3(0, 7, 0),
-    AlwaysOnTop: true,
-    Adornee: base,
-    Parent: base,
-)
-
-let status = TextLabel(
-    Size: UDim2(1, 0, 1, 0),
-    BackgroundTransparency: 1,
-    TextScaled: true,
-    TextColor3: Color3.fromRGB(255, 255, 255),
-    TextStrokeTransparency: 0,
-    Parent: sign,
-)
-
-fn show(text: string) {
-    if status.Text != text {
-        status.Text = text
+) {
+    BillboardGui(Size: UDim2(0, 360, 0, 60), StudsOffset: Vector3(0, 7, 0), AlwaysOnTop: true) {
+        TextLabel(
+            Text: sign_text(),
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+        )
     }
 }
 
@@ -295,7 +294,7 @@ fn draw() {
     }
 }
 
--- The round: a wait in the lobby, then the waves, one after another.
+-- A wave's enemies line up behind the start of the path.
 fn spawn_wave(wave: int) {
     let back = (PATH[1] - PATH[2]).Unit
 
@@ -318,18 +317,18 @@ fn spawn_wave(wave: int) {
     }
 }
 
-fn end_round(now: number, waves_held: int) {
+fn end_round(held: int) {
     for player in Players.GetPlayers() {
         let progress = Progress.of(player) ?? continue
 
-        if waves_held > progress.best_wave {
-            progress.best_wave = waves_held
+        if held > progress.best_wave {
+            progress.best_wave = held
         }
     }
 
-    let won = waves_held == WAVES.len()
-    tell.all(if won { "The base held!" } else { "The base fell after {waves_held} waves" })
-    show(if won { "The base held!" } else { "The base fell" })
+    let won = held == WAVES.len()
+    stage = .Over(won)
+    tell.all(if won { "The base held!" } else { "The base fell after {held} waves" })
 
     for enemy in enemies {
         enemy.health = 0
@@ -338,51 +337,42 @@ fn end_round(now: number, waves_held: int) {
     for building in buildings {
         building.health = 0
     }
-
-    round = .Over(again: now + 10)
 }
 
-fn step_round(now: number) {
-    match round {
-        Lobby(starts) => {
-            show("Wave 1 in {math.ceil(starts - now)}")
+-- The waves, one after another, until the base falls. Gives how many it held.
+fn play_waves() -> int {
+    for wave in 1..WAVES.len() {
+        stage = .Fighting(wave)
+        spawn_wave(wave)
 
-            if now >= starts {
-                round = .Fighting(wave: 1)
-                spawn_wave(1)
-            }
+        while enemies.len() > 0 and base_health > 0 {
+            await task.wait(0.25)
         }
-        Fighting(wave) => {
-            if base_health <= 0 {
-                end_round(now, wave - 1)
-            } else if enemies.len() == 0 {
-                for player in Players.GetPlayers() {
-                    pay(player, WAVE_COINS)
-                }
 
-                if wave == WAVES.len() {
-                    end_round(now, wave)
-                } else {
-                    round = .Resting(wave: wave, ends: now + REST)
-                }
-            } else {
-                show("Wave {wave} of {WAVES.len()}, base {base_health}")
-            }
+        if base_health <= 0 {
+            return wave - 1
         }
-        Resting(wave, ends) => {
-            show("Wave {wave + 1} in {math.ceil(ends - now)}")
 
-            if now >= ends {
-                round = .Fighting(wave: wave + 1)
-                spawn_wave(wave + 1)
-            }
+        for player in Players.GetPlayers() {
+            pay(player, WAVE_COINS)
         }
-        Over(again) => {
-            if now >= again {
-                base_health = BASE_HEALTH
-                round = .Lobby(starts: now + LOBBY)
-            }
+
+        if wave < WAVES.len() {
+            await count_down(REST, |seconds| { stage = .Resting(wave, seconds) })
         }
+    }
+
+    WAVES.len()
+}
+
+-- The round: a wait in the lobby, then the waves.
+spawn {
+    loop {
+        base_health = BASE_HEALTH
+        await count_down(LOBBY, |seconds| { stage = .Lobby(seconds) })
+        let held = await play_waves()
+        end_round(held)
+        await task.wait(10)
     }
 }
 
@@ -392,13 +382,20 @@ on RunService.Heartbeat |dt| {
     fire(now)
     clear()
     draw()
-    step_round(now)
 }
 
 -- Each player's screen: a line of text, and clicks that ask the server to build.
+client input struct Placing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+    turret: bool
+
+    @keys(.R, .ButtonL2, touch: "Wall")
+    wall: bool
+}
+
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Wave", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
@@ -410,17 +407,13 @@ client {
         )
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
-    on UserInputService.InputBegan |input, typing| {
-        if typing {
-            return
-        }
+    on Placing.turret.Pressed {
+        build(.Turret, mouse.Hit.Position)
+    }
 
-        if input.UserInputType == .MouseButton1 {
-            build(.Turret, mouse.Hit.Position)
-        } else if input.KeyCode == .R {
-            build(.Wall, mouse.Hit.Position)
-        }
+    on Placing.wall.Pressed {
+        build(.Wall, mouse.Hit.Position)
     }
 }

@@ -1,0 +1,166 @@
+# 8. Lists, maps, sets and tuples
+
+Luau has one table for everything. Rivet has a type for each job, and each says what it holds.
+
+| | Type | Made with |
+|---|---|---|
+| list | `[int]` | `[2, 3, 5]` |
+| map | `[string: int]` | `["Ana": 9]`, `[:]` |
+| set | `Set[string]` | `Set(["red", "blue"])` |
+| tuple | `(int, string)` | `(1, "one")` |
+
+## Lists
+
+```rivet
+let primes = [2, 3, 5, 7]
+print(primes[1])
+print(primes.len())
+```
+
+A list counts from 1, as Luau and Roblox do. Reading past either end stops with an error naming the line, so `primes[i]` is always a value, never `nil`, and a list never holds `nil` or has holes.
+
+An empty list needs its type, since there is nothing in it to tell:
+
+```rivet,fails
+let spots = []
+```
+
+```text
+main.rivet:1:13: error: an empty list needs its type: `let spots: [string] = []`
+  1 | let spots = []
+    |             ^^
+```
+
+```rivet
+let names: [string] = []
+names.push("Ana")
+names.push("Bo")
+names.push("Cy")
+print(names.join(", "))
+```
+
+A list named with `let` can still change its items: the name always holds the same list.
+
+The methods:
+
+| | |
+|---|---|
+| `push(x)` | adds `x` at the end |
+| `pop()` | takes the last item out and gives it, or `nil` when there is none |
+| `remove(i)` | takes the item at `i` out and gives it; the rest move down |
+| `retain(f)` | keeps the items `f` says yes to |
+| `len()` | counts the items |
+| `join(sep)` | joins a list of strings |
+| `copy()` | a new list of the same items |
+| `sort(f)` | puts it in order: `a` before `b` where `f(a, b)` says yes |
+| `clear()` | empties it |
+| `find(f)` | the first item `f` says yes to, or `nil` |
+| `contains(x)` | whether an item is `==` to `x` |
+| `filter(f)` | a new list of the items `f` says yes to |
+| `map(f)` | a new list of what `f` gives for each item |
+
+```rivet
+let first = names.remove(1)
+names.retain(|n| n != "Cy")
+print("{first}, then {names.join(", ")}")
+
+let scores = [40, 75, 10]
+scores.sort(|a, b| a > b)
+print("best {scores[1]}")
+
+var sum = 0
+
+for p in primes {
+    sum += p
+}
+
+print(sum)
+```
+
+`find`, `filter` and `map` take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
+
+```rivet
+let big = primes.find(|p| p > 4) ?? 0
+let odd = primes.filter(|p| p % 2 == 1)
+let labels = primes.map(|p| "#{p}")
+print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
+```
+
+## Maps
+
+A map holds a value for each key. Reading one gives an optional, since the key may not be there ([chapter 7](07-nil.md)).
+
+```rivet
+let prices: [string: int] = ["wall": 5, "turret": 20]
+prices["mine"] = 12
+print(prices["turret"] ?? 0)
+prices.remove("wall")
+
+for (item, price) in prices {
+    print("{item} costs {price}")
+}
+```
+
+`for` goes over a map's entries in no set order, over the map as it was when the loop began, so the loop can set and remove keys. `len()` counts the keys, `copy()` and `clear()` work as for lists. A key written twice in one map is a compile error, since one value would be lost.
+
+## Sets
+
+A set holds each value once:
+
+```rivet
+let visited: Set[string] = Set(["spawn"])
+visited.add("cave")
+visited.add("cave")
+print(visited.has("cave"))
+print(visited.len())
+```
+
+`add`, `remove`, `has`, `len`, `copy`, `clear`, and `for x in set`. In the Luau, a set is the table you would write, `{[value] = true}`.
+
+## Tuples
+
+A tuple holds a few values of their own types. A function gives back several values as a tuple, and `let (a, b) = ...` takes one apart:
+
+```rivet
+fn low_high(items: [int]) -> (int, int) {
+    var low = items[1]
+    var high = items[1]
+
+    for n in items {
+        low = math.min(low, n)
+        high = math.max(high, n)
+    }
+
+    (low, high)
+}
+
+let (low, high) = low_high([4, 9, 2])
+print("{low} to {high}")
+
+for (who, points) in [("Ana", 3), ("Bo", 5)] {
+    print("{who}: {points}")
+}
+```
+
+A tuple is Luau's several return values, so nothing is made for it. When a tuple grows past three or four values, or its parts need names, make it a struct.
+
+```text
+$ rivet run tour/main.rivet
+2
+4
+Ana, Bo, Cy
+Ana, then Bo
+best 75
+17
+5, [3, 5, 7], ["#2", "#3", "#5", "#7"], has 5: true
+20
+turret costs 20
+mine costs 12
+true
+2
+2 to 9
+Ana: 3
+Bo: 5
+```
+
+Next: [results and errors](09-results.md).

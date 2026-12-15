@@ -21,7 +21,7 @@ saved-errors.rivet:19:5: error: a data store can't keep `holder`: it holds Part
 saved-errors.rivet:20:5: error: a data store can't keep `size`, which is UDim2
   20 |     size: UDim2 = UDim2(0, 0, 0, 0)
      |     ^^^^
-    help: a saved field holds ints, numbers, strings, bools, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
+    help: a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, maps and structs of these
 saved-errors.rivet:22:5: error: `gold` is already a name in this struct, so a load can't tell which it means
   22 |     @was(gold)
      |     ^^^^^^^^^^

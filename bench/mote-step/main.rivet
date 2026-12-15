@@ -71,16 +71,7 @@ fn step(dt: number) {
 }
 
 fn middle(times: [number]) -> number {
-    for i in 2..times.len() {
-        var j = i
-
-        while j > 1 and times[j - 1] > times[j] {
-            let t = times[j]
-            times[j] = times[j - 1]
-            times[j - 1] = t
-            j -= 1
-        }
-    }
+    times.sort(|a, b| a < b)
 
     times[(times.len() + 1) // 2]
 }
@@ -88,7 +79,7 @@ fn middle(times: [number]) -> number {
 let middles: [number] = []
 var worst = 0.0
 
-for run in 1..RUNS {
+for _ in 1..RUNS {
     for mote in Mote {
         Mote.remove(mote)
     }
@@ -104,7 +95,7 @@ for run in 1..RUNS {
     await task.wait()
     let times: [number] = []
 
-    for s in 1..STEPS {
+    for _ in 1..STEPS {
         let started = os.clock()
         step(1 / 60)
         times.push(os.clock() - started)
