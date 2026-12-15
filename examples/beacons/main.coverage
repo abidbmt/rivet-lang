@@ -1,4 +1,4 @@
-coverage: 100 of 162 lines ran
+coverage: 98 of 159 lines ran
   rules.rivet:42          [.Blaster, .Scatter, .Lance, .Mortar]
   rules.rivet:46          [.Dash, .Shield, .Mend, .Turret]
   rules.rivet:57-59       match side {
@@ -16,5 +16,4 @@ coverage: 100 of 162 lines ran
   rivet/round.rivet:2-10  var left = seconds
   shots.rivet:71          if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
   shots.rivet:75          if shot.turret { "Turret" } else { weapon_name(shot.weapon) }
-  shots.rivet:238         shots.len()
   round.rivet:147-159     var best = ""

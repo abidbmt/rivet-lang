@@ -1474,7 +1474,7 @@ local function bank(player)
 	end
 end
 
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:46", function(player, keeper: {any})
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:46", function(_, keeper: {any})
 	keeper.jar = 0
 	rivet_dirty(Keeper, keeper)
 end, true))

@@ -372,6 +372,42 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             list[j].1 = f;
         }
     }
+    // What a client's own code changes: what the server changes reaches it
+    // only as a mirrored struct, a synced name or a tag's attributes, each
+    // set whole, so a row on a client that reads a struct the server also
+    // changes in place is still kept.
+    let mut client_roots: Vec<&Block> = Vec::new();
+    for s in &p.body.stmts {
+        if let TStmt::Client { body, .. } = s {
+            client_roots.push(body);
+        }
+    }
+    for (i, f) in p.fns.iter().enumerate() {
+        if f.side == Side::Client
+            || (f.side == Side::Both && p.client_fns.get(i).copied().unwrap_or(false))
+        {
+            client_roots.push(&f.body);
+        }
+    }
+    let mut on_client: HashSet<TExprId> = HashSet::new();
+    let mut client_written: BTreeSet<ShowKey> = BTreeSet::new();
+    for b in &client_roots {
+        p.each_expr_in_block(b, &mut |e| {
+            on_client.insert(e);
+        });
+        client_written.extend(writes_block(p, mk, b).keys);
+    }
+    for (_, keys) in &held {
+        client_written.extend(keys.iter().cloned());
+    }
+    client_written.extend(p.synced.iter().map(|&(l, _)| ShowKey::Local(l)));
+    client_written.extend(
+        written
+            .iter()
+            .filter(|k| matches!(k, ShowKey::Tagged(_) | ShowKey::Attr(..)))
+            .cloned(),
+    );
+
     // A `for x in list` whose rows read nothing that changes, besides `x`
     // and what follows by itself, keeps each row while its item stays.
     let mut keyed: HashSet<TExprId> = HashSet::new();
@@ -409,7 +445,12 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         let mut t = Touch::default();
         Made_ { p, mk, item: *v }.block(row, &mut t);
         let t = resolve(&outside_keys(t, &top), &fn_reads);
-        if !t.other && !t.keys.iter().any(|k| changes(&written, k)) {
+        let changed = if on_client.contains(e) {
+            &client_written
+        } else {
+            &written
+        };
+        if !t.other && !t.keys.iter().any(|k| changes(changed, k)) {
             keyed.insert(*e);
         }
     }

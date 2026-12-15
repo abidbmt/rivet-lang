@@ -43,6 +43,6 @@ pub fn bank(player: Player) {
     }
 }
 
-on Keeper.loaded |player, keeper| {
+on Keeper.loaded |_, keeper| {
     keeper.jar = 0
 }

@@ -80,7 +80,7 @@ byte for byte, so its speed is unchanged.
 
 ## Checked on real Roblox
 
-2026-12-14, through `tests/roblox/run.py beacons`, in three parts, all passed:
+2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Rivet's framework (plan step 13):
 
 - **A whole match** (80 checks). Two test players load. The shop refuses the Scatter at 0 coins,
   sells it, the Mortar and two levels, a Turret and a Shield. A weapon not owned can't be held, and

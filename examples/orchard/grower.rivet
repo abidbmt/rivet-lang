@@ -1,5 +1,4 @@
 use rules.{Fruit}
-use rivet.note.{tell}
 
 -- What a player keeps between visits.
 pub saved struct Grower {

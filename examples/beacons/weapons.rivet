@@ -1,6 +1,5 @@
 use rules.{Side, Weapon, Ability, DASH, MEND, MEND_REACH, SHIELD_SECONDS, TURRET_HEALTH, TURRET_REACH, TURRET_SECONDS, TURRET_WAIT, gun, lob, pellet, cooldown, other}
 use look.{side_color, ability_color}
-use rivet.note.{tell}
 use fighter.{Fighter}
 use arena.{Turret, Soldier}
 use combat.{body_of}
