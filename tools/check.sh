@@ -38,6 +38,14 @@ say "The playground builds against the compiler"
 cd "$root/compiler"
 
 say "cargo test"
+# The grammar test reads every program and every program one token away,
+# half of cargo test's time. Unless the grammar or the parser changed, it
+# reads only the programs this branch changed; CI reads them all.
+changed=$(git diff --name-only origin/main...HEAD)
+if ! printf '%s\n' "$changed" | grep -qE '^compiler/(grammar/|src/syntax/|tests/syntax\.rs)'; then
+  RIVET_GRAMMAR_ONLY=$(printf '%s\n' "$changed" | grep -E '\.rivet$|^language\.md$' || true)
+  export RIVET_GRAMMAR_ONLY
+fi
 cargo test -q
 
 say "Every example's tests, off Roblox"
