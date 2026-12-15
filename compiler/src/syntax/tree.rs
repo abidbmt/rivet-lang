@@ -131,6 +131,8 @@ pub enum Piece {
 pub struct Arg {
     pub name: Option<Name>,
     pub value: ExprId,
+    /// `prices...`: a list's values given as values.
+    pub spread: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -172,6 +174,8 @@ pub struct Param {
     pub is_self: bool,
     pub ty: Option<TypeId>,
     pub default: Option<ExprId>,
+    /// `prices: int...`: any number of values, a list of them inside.
+    pub many: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

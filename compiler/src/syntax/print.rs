@@ -491,6 +491,9 @@ impl Printer<'_> {
         if let Some(t) = p.ty {
             self.out.push_str(": ");
             self.ty(t);
+            if p.many {
+                self.out.push_str("...");
+            }
         }
         if let Some(d) = p.default {
             self.out.push_str(" = ");
@@ -566,6 +569,9 @@ impl Printer<'_> {
                 let _ = write!(self.out, "{}: ", n.text);
             }
             self.expr(a.value, L_ANY);
+            if a.spread {
+                self.out.push_str("...");
+            }
         }
     }
 

@@ -84,6 +84,9 @@ pub enum Tok {
     Arrow,
     FatArrow,
     DotDot,
+    /// `...`: any number of values, `prices: int...`, or a list's
+    /// values given as them, `total(prices...)`.
+    DotDotDot,
     // Assignment.
     Eq,
     PlusEq,
@@ -214,6 +217,7 @@ impl Tok {
             Tok::Arrow => "ARROW",
             Tok::FatArrow => "FATARROW",
             Tok::DotDot => "DOTDOT",
+            Tok::DotDotDot => "DOTDOTDOT",
             Tok::Eq => "EQ",
             Tok::PlusEq => "PLUSEQ",
             Tok::MinusEq => "MINUSEQ",
@@ -278,6 +282,7 @@ impl Tok {
             Tok::Arrow => "->",
             Tok::FatArrow => "=>",
             Tok::DotDot => "..",
+            Tok::DotDotDot => "...",
             Tok::Eq => "=",
             Tok::PlusEq => "+=",
             Tok::MinusEq => "-=",
@@ -503,9 +508,11 @@ impl Lexer<'_> {
             b'"' => return self.string_open(),
             b'0'..=b'9' => return self.number(),
             b'a'..=b'z' | b'A'..=b'Z' | b'_' => return self.word(),
-            _ if two(b'?', b'.') => (Tok::QDot, 2),
+            // `int?...` is `int?` and `...`, not `?.`.
+            _ if two(b'?', b'.') && self.peek(2) != b'.' => (Tok::QDot, 2),
             _ if two(b'?', b'?') => (Tok::QQ, 2),
             b'?' => (Tok::Question, 1),
+            _ if two(b'.', b'.') && self.peek(2) == b'.' => (Tok::DotDotDot, 3),
             _ if two(b'.', b'.') => (Tok::DotDot, 2),
             b'.' => (Tok::Dot, 1),
             b',' => (Tok::Comma, 1),

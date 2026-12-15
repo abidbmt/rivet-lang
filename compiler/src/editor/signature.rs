@@ -213,17 +213,23 @@ fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
                 } else {
                     ""
                 };
-                l.param(
-                    &local.name,
-                    &format!("{}: {}{default}", local.name, ty(local.ty)),
-                );
+                let shown = match p.types.get(local.ty) {
+                    // `prices: int...`: any number of values, a list inside.
+                    crate::types::Ty::List(e) if f.many && i + 1 == f.params.len() => {
+                        format!("{}...", ty(*e))
+                    }
+                    _ => ty(local.ty),
+                };
+                l.param(&local.name, &format!("{}: {shown}{default}", local.name));
             }
             let tail = if f.ret == crate::types::UNIT {
                 String::new()
             } else {
                 format!(" -> {}", ty(f.ret))
             };
-            Some(l.done(&tail))
+            let mut sig = l.done(&tail);
+            sig.rest = f.many;
+            Some(sig)
         }
         Sym::Struct(s) => {
             let d = &p.structs[s as usize];
