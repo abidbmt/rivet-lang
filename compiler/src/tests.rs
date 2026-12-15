@@ -599,7 +599,11 @@ fn run_each(
         };
         let mut detail = why;
         if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !printed.is_empty() {
-            detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
+            detail.push_str(if passed {
+                "it printed:\n"
+            } else {
+                "\nit printed:\n"
+            });
             detail.push_str(printed.trim_end());
         }
         outcomes.push(Outcome {
@@ -1241,7 +1245,11 @@ fn run_task(
     // What the game and the test printed, without the errors already named.
     let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
     if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !before.is_empty() {
-        detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
+        detail.push_str(if passed {
+            "it printed:\n"
+        } else {
+            "\nit printed:\n"
+        });
         detail.push_str(&before.join("\n"));
     }
     Ok((

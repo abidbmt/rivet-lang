@@ -327,9 +327,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                 }
             }
             match paths[..] {
-                [path]
-                    if !(run.coverage && run.roblox) && (run.roblox || !run.next) =>
-                {
+                [path] if !(run.coverage && run.roblox) && (run.roblox || !run.next) => {
                     rivet::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
                     return test(Path::new(path), level, run);
                 }

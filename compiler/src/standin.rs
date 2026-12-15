@@ -396,7 +396,11 @@ fn outcome(name: &str, text: &str) -> Outcome {
     if (!passed || crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed))
         && !printed.is_empty()
     {
-        detail.push_str(if passed { "it printed:\n" } else { "\nit printed:\n" });
+        detail.push_str(if passed {
+            "it printed:\n"
+        } else {
+            "\nit printed:\n"
+        });
         detail.push_str(&printed.join("\n"));
     }
     Outcome {
