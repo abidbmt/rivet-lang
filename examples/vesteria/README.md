@@ -35,12 +35,15 @@ stronger, and now and then a giant.
 | [shop.rivet](shop.rivet) | Mushtown's shelf, buying and selling by the shopkeeper |
 | [party.rivet](party.rivet) | Parties of up to six: invitations, joining, leaving, kicking |
 | [trade.rivet](trade.rivet) | Trading items and gold, both saves changed together |
-| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the party, the trade, the fallen screen |
+| [gather.rivet](gather.rivet) | Trees and rocks: chopping and mining by the hero's woodcutting and mining, regrowth |
+| [craft.rivet](craft.rivet) | Crafting the original's eight recipes |
+| [fishing.rivet](fishing.rivet) | Ponds, ripples, casting, bites and reeling in |
+| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, crafting, the party, the trade, the fallen screen |
 | [world.rivet](world.rivet) | Mushtown and its stall, the forest, the spawn regions, and the day |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/vesteria            # 29 tests, off Roblox
+cargo run -- test ../examples/vesteria            # 35 tests, off Roblox
 cargo run -- test ../examples/vesteria --roblox   # and on real servers
 cargo run -- place ../examples/vesteria           # build/place.rbxl: open it in Studio and press Play
 ```
@@ -62,6 +65,15 @@ the next to have joined leads. Each member who hits a monster gets a tenth more 
 (a fifth in a party of six). A trade shows both offers, items from the bag and gold; when both
 say they are ready, it waits six seconds and goes through, and any change in between makes both say
 so again. Gold loses three tenths on the way, as in the original.
+
+## Slice 4: gathering, crafting and fishing
+
+Swing at an oak west of the road for Oak Wood, at a rock east of it for Stone, and at the copper
+rocks deep in the forest for Copper Ore: each blow wears it down by the hero's woodcutting or mining,
+which axes and pickaxes raise, and everyone who hit it shares what it drops. V opens crafting: the
+original's eight recipes, from an Oak Axe (10 Oak Wood) to a Copper Sword (30 Copper Ore). With the
+Old Fishing Rod, click the pond by Mushtown to cast; when the bobber dips by a ripple, click again
+within 2.2 seconds for a Fresh Fish.
 
 ## Pains it removes
 
@@ -104,6 +116,8 @@ Bugs of the original, fixed here:
   nothing reads it. Each hero has both skills at rank 1, as in the original, which has no way yet
   to raise them, so Regeneration heals 6 and Ground Slam reaches 18 studs.
 - The shop checks the hero stands by the shopkeeper; the original's has a `todo` for it.
+- A tree or rock that grows back forgets who hit it before; the original's keeps them as owners of
+  every later harvest.
 
 Choices, since the original's assets and settings were never released:
 
@@ -113,6 +127,12 @@ Choices, since the original's assets and settings were never released:
 - Ground Slam's blow is the hero's own damage, as the original's is: its listed 25 is never read.
 - Mushtown's shelf: the original keeps each shop's stock in its place files, never released.
 - Gold that arrives in a trade is rounded down to whole coins; the original keeps the fraction.
+- Each tree's and rock's toughness, harvests and regrowth, and the pond's ripples: the original
+  reads them from place files never released.
+- Fishing levels are left out: the original's never rise, since `grantProfessionExp` checks the
+  experience against the next level without ever adding any, and fishing never calls it. The
+  pond's catch is Fresh Fish alone, as the live place's pool holds; its test place's second fish
+  names an item that was never made.
 - Swing time, reach and arc are set here (`fight.rivet`), since they came from animations; the
   damage of each hit is the original's.
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
@@ -122,5 +142,5 @@ Choices, since the original's assets and settings were never released:
   `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
 Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
-release holds only a test quest and a test talk), guilds, crafting, professions, scrolls and name
-tags, pets, the other places and teleports, and a party's walk through a door to another place.
+release holds only a test quest and a test talk), guilds, scrolls and name tags, pets, the other
+places and teleports, and a party's walk through a door to another place.

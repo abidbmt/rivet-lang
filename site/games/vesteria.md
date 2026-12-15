@@ -1,6 +1,6 @@
 # Large game: Vesteria
 
-Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. In the third they form parties and trade with each other. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
+Vesteria, the RPG, ported from its released code (Apache-2.0), slice by slice. In the first slice a hero fights Shrooms and Chickens south of Mushtown, levels up, raises their stats, picks up loot, wears it and keeps it. In the second they run on their stamina, cast Regeneration and Ground Slam, and trade at Mushtown's shop. In the third they form parties and trade with each other. In the fourth they chop, mine, craft and fish. Every rule is the original's: levels, stats, a blow's damage, the monsters' minds, rewards and loot.
 
 ## beside: A monster's mind
 rivet: foes.rivet "pub enum Mood"
