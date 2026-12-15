@@ -8,7 +8,7 @@ local GuiService = game:GetService("GuiService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1010 23 1011 24 1012 25 1013 24 1014 26 1015 24 1016 27 1017 24 1018 23 1020 37 1021 38 1022 39 1023 40 1024 39 1026 62 1027 63 1028 64 1029 65 1030 66 1031 67 1033 149 1034 150 1035 151 1036 150 1037 152 1038 150 1039 153 1040 150 1041 149 1043 237 1044 238 1046 240 1047 241 1049 242 1050 243 1052 245 1053 246 1054 247 1060 240 1061 298 1072 299 1083 460 1085 462 1086 463 1088 465 1089 466 1090 467 1094 471 1095 467 1097 474 1098 475 1114 474 1116 479 1117 480 1118 479 1120 484 1121 485 1124 486 1125 485 1126 487 1127 485 1128 488 1129 485 1130 484 1132 492 1133 493 1137 494 1138 493 1140 495 1141 493 1142 492 1144 500 1145 501 1150 502 1152 503 1153 504 1154 505 1155 502 1158 508 1160 509 1161 510 1162 511 1163 512 1164 513 1165 514 1166 515 1167 516 1168 508 1172 501 1173 508 1175 521 1177 522 1178 523 1184 525 1185 526 1189 529 1194 530 1205 532 1206 533 1207 534 1208 535 1209 536 1210 537 1212 538 1213 539 1219 541 1222 542 1227 543 1228 544 1229 545 1230 546 1231 547 1232 548 1233 541 1236 551 1239 552 1259 553 1260 554 1261 555 1263 556 1268 557 1269 551 1273 532 1274 561 1276 562 1281 563 1282 564 1283 565 1284 566 1286 567 1287 568 1293 569 1294 570 1295 571 1298 561 1299 574 1301 575 1306 576 1307 577 1308 578 1309 579 1310 580 1312 581 1313 582 1319 583 1327 584 1333 586 1335 587 1336 588 1337 589 1338 590 1339 591 1340 586 1343 594 1345 595 1348 596 1353 597 1354 598 1356 599 1361 600 1362 601 1363 595 1376 574 1377 606 1379 607 1385 608 1390 609 1391 610 1392 611 1393 612 1394 613 1395 614 1396 615 1398 616 1399 617 1406 606 1409 529 1415 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 144, "rivet/note.rivet", 236, "rivet/round.rivet", 250, "round.rivet", 267, "screen.rivet", 447, "main.rivet", 620}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1009 8 1010 23 1011 24 1012 23 1013 25 1014 23 1015 26 1016 23 1017 8 1019 37 1020 38 1021 39 1022 40 1023 39 1025 62 1026 63 1027 64 1028 65 1029 66 1030 67 1032 149 1033 150 1034 151 1035 150 1036 152 1037 150 1038 153 1039 150 1040 149 1042 237 1043 238 1045 240 1046 241 1048 242 1049 243 1051 245 1052 246 1053 247 1059 240 1060 298 1071 299 1082 442 1084 444 1085 445 1086 446 1097 445 1099 449 1100 450 1116 449 1118 454 1119 455 1120 454 1122 459 1123 460 1126 461 1127 460 1128 462 1129 460 1130 463 1131 460 1132 459 1134 467 1135 468 1139 469 1140 468 1142 470 1143 468 1144 467 1146 475 1147 476 1152 477 1154 478 1155 479 1156 480 1157 477 1160 483 1162 484 1163 485 1164 486 1165 487 1166 488 1167 489 1168 490 1169 491 1170 483 1174 476 1175 483 1177 496 1179 497 1180 498 1186 500 1187 501 1191 504 1196 505 1207 507 1208 508 1209 509 1210 510 1211 511 1212 512 1214 513 1215 514 1221 516 1224 517 1229 518 1230 519 1231 520 1232 521 1233 522 1234 523 1235 516 1238 526 1241 527 1261 528 1262 529 1263 530 1265 531 1270 532 1271 526 1275 507 1276 536 1278 537 1283 538 1284 539 1285 540 1286 541 1288 542 1289 543 1295 544 1296 545 1297 546 1300 536 1301 549 1303 550 1308 551 1309 552 1310 553 1311 554 1312 555 1314 556 1315 557 1321 558 1329 559 1335 561 1337 562 1338 563 1339 564 1340 565 1341 566 1342 561 1345 569 1347 570 1350 571 1355 572 1356 573 1358 574 1363 575 1364 576 1365 570 1378 549 1379 581 1381 582 1387 583 1392 584 1393 585 1394 586 1395 587 1396 588 1397 589 1398 590 1400 591 1401 592 1408 581 1411 504 1417 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 144, "rivet/note.rivet", 236, "rivet/round.rivet", 250, "round.rivet", 267, "screen.rivet", 429, "main.rivet", 595}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -541,13 +541,12 @@ local rivet_shows = {
 	rivet_set(), -- Row.jar
 	rivet_set(), -- Round.seconds
 	rivet_set(), -- Round.stage
-	rivet_set(), -- the items of every [Row]
 	rivet_set(), -- GuiService.ViewportDisplaySize
 	rivet_set(), -- UserInputService.PreferredInput
 }
 
-game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(function() rivet_show(rivet_shows[10]) end)
-game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[11]) end)
+game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(function() rivet_show(rivet_shows[9]) end)
+game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[10]) end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -1007,10 +1006,10 @@ local input_Menu, input_Menu_actions = rivet_input("Menu", {
 	{ "scores", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonX } }, "Scores" },
 })
 
-local function glow_name(glow: number)
-	if glow == 0 then
+local function Glow_name(self: number)
+	if self == 0 then
 		return "amber"
-	elseif glow == 1 then
+	elseif self == 1 then
 		return "green"
 	else
 		return "blue"
@@ -1082,35 +1081,38 @@ end, true))
 
 local showing: boolean = false
 
-@native local function mine()
+local function mine()
 	local me: string = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name
+	local _1 = board
+	local _2 = nil
 
-	for _, row: {any} in board do
+	for _, row: {any} in _1 do
 		if row.name == me then
-			return row
+			_2 = row
+			break
 		end
 	end
 
-	return nil
+	return _2
 end
 
 local function jar()
-	local _2
-	local it_____: {any}? = mine()
+	local _4
+	local it_______: {any}? = mine()
 
-	if it_____ ~= nil then
-		_2 = it_____.jar
+	if it_______ ~= nil then
+		_4 = it_______.jar
 	else
-		_2 = nil
+		_4 = nil
 	end
 
-	local _1 = _2
+	local _3 = _4
 
-	if _1 == nil then
-		_1 = 0
+	if _3 == nil then
+		_3 = 0
 	end
 
-	return _1
+	return _3
 end
 
 local function by_touch()
@@ -1118,11 +1120,11 @@ local function by_touch()
 end
 
 local function scale()
-	local _3 = GuiService.ViewportDisplaySize
+	local _5 = GuiService.ViewportDisplaySize
 
-	if _3 == Enum.DisplaySize.Small then
+	if _5 == Enum.DisplaySize.Small then
 		return 0.8
-	elseif _3 == Enum.DisplaySize.Large then
+	elseif _5 == Enum.DisplaySize.Large then
 		return 1.6
 	else
 		return 1
@@ -1130,13 +1132,13 @@ local function scale()
 end
 
 local function headline()
-	local _4 = round.stage
-	local _5 = _4[1]
+	local _6 = round.stage
+	local _7 = _6[1]
 
-	if _5 == "Catching" then
+	if _7 == "Catching" then
 		return `{clock(round.seconds)} left`
 	else
-		local winner = _4[2]
+		local winner = _6[2]
 		return `{winner or "Nobody"} caught the most!`
 	end
 end
@@ -1148,24 +1150,24 @@ local function hint(action, text: string)
 
 	do
 		do
-			local _6 = Instance.new("InputActionLabel")
-			_6.InputAction = action
-			_6.Size = UDim2.new(0, 30, 0, 30)
-			_6.TextColor3 = LIGHT
-			_6.Parent = frame
+			local _8 = Instance.new("InputActionLabel")
+			_8.InputAction = action
+			_8.Size = UDim2.new(0, 30, 0, 30)
+			_8.TextColor3 = LIGHT
+			_8.Parent = frame
 		end
 
 		do
-			local _7 = Instance.new("TextLabel")
-			_7.Text = text
-			_7.Position = UDim2.new(0, 38, 0, 0)
-			_7.Size = UDim2.new(1, -38, 1, 0)
-			_7.BackgroundTransparency = 1
-			_7.TextColor3 = LIGHT
-			_7.TextStrokeTransparency = 0.5
-			_7.TextScaled = true
-			_7.TextXAlignment = Enum.TextXAlignment.Left
-			_7.Parent = frame
+			local _9 = Instance.new("TextLabel")
+			_9.Text = text
+			_9.Position = UDim2.new(0, 38, 0, 0)
+			_9.Size = UDim2.new(1, -38, 1, 0)
+			_9.BackgroundTransparency = 1
+			_9.TextColor3 = LIGHT
+			_9.TextStrokeTransparency = 0.5
+			_9.TextScaled = true
+			_9.TextXAlignment = Enum.TextXAlignment.Left
+			_9.Parent = frame
 		end
 	end
 
@@ -1173,15 +1175,15 @@ local function hint(action, text: string)
 end
 
 do
-	local function _8()
+	local function _10()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:76")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:69")
 
 		if gui == nil then
 			return
 		end
 
-		input_Menu_actions.scores.Pressed:Connect(rivet_thread("`on` at screen.rivet:78", function()
+		input_Menu_actions.scores.Pressed:Connect(rivet_thread("`on` at screen.rivet:71", function()
 			showing = not showing
 			rivet_show(rivet_shows[4])
 		end, true))
@@ -1192,14 +1194,14 @@ do
 
 		do
 			do
-				local _9 = Instance.new("UIScale")
+				local _11 = Instance.new("UIScale")
 
-				local function _10()
-					_9.Scale = scale()
+				local function _12()
+					_11.Scale = scale()
 				end
 
-				rivet_follow(_9, _10, rivet_shows[10])
-				_9.Parent = screengui
+				rivet_follow(_11, _12, rivet_shows[9])
+				_11.Parent = screengui
 			end
 
 			local frame_ = Instance.new("Frame")
@@ -1211,73 +1213,73 @@ do
 
 			do
 				do
-					local _11 = Instance.new("UICorner")
-					_11.CornerRadius = UDim.new(0, 10)
-					_11.Parent = frame_
-				end
-
-				do
-					local _12 = Instance.new("TextLabel")
-
-					local function _13()
-						_12.Text = headline()
-					end
-
-					rivet_follow(_12, _13, rivet_shows[2], rivet_shows[7], rivet_shows[8])
-					_12.Position = UDim2.new(0, 12, 0, 6)
-					_12.Size = UDim2.new(1, -24, 0, 36)
-					_12.BackgroundTransparency = 1
-					_12.TextColor3 = LIGHT
-					_12.TextScaled = true
-					_12.Font = Enum.Font.BuilderSansBold
-					_12.Parent = frame_
+					local _13 = Instance.new("UICorner")
+					_13.CornerRadius = UDim.new(0, 10)
+					_13.Parent = frame_
 				end
 
 				do
 					local _14 = Instance.new("TextLabel")
 
 					local function _15()
-						local _17
-						local it______: {any}? = mine()
-
-						if it______ ~= nil then
-							_17 = it______.caught
-						else
-							_17 = nil
-						end
-
-						local _16 = _17
-
-						if _16 == nil then
-							_16 = 0
-						end
-
-						_14.Text = `{_16} caught, {glow_name(jar())} jar`
+						_14.Text = headline()
 					end
 
-					rivet_follow(_14, _15, rivet_shows[3], rivet_shows[5], rivet_shows[6], rivet_shows[9])
-					_14.Position = UDim2.new(0, 12, 0, 44)
-					_14.Size = UDim2.new(1, -24, 0, 24)
+					rivet_follow(_14, _15, rivet_shows[2], rivet_shows[7], rivet_shows[8])
+					_14.Position = UDim2.new(0, 12, 0, 6)
+					_14.Size = UDim2.new(1, -24, 0, 36)
 					_14.BackgroundTransparency = 1
+					_14.TextColor3 = LIGHT
+					_14.TextScaled = true
+					_14.Font = Enum.Font.BuilderSansBold
+					_14.Parent = frame_
+				end
 
-					local function _18()
-						_14.TextColor3 = color_of(jar())
+				do
+					local _16 = Instance.new("TextLabel")
+
+					local function _17()
+						local _19
+						local it________: {any}? = mine()
+
+						if it________ ~= nil then
+							_19 = it________.caught
+						else
+							_19 = nil
+						end
+
+						local _18 = _19
+
+						if _18 == nil then
+							_18 = 0
+						end
+
+						_16.Text = `{_18} caught, {Glow_name(jar())} jar`
 					end
 
-					rivet_follow(_14, _18, rivet_shows[3], rivet_shows[6], rivet_shows[9])
-					_14.TextScaled = true
-					_14.Parent = frame_
+					rivet_follow(_16, _17, rivet_shows[3], rivet_shows[5], rivet_shows[6])
+					_16.Position = UDim2.new(0, 12, 0, 44)
+					_16.Size = UDim2.new(1, -24, 0, 24)
+					_16.BackgroundTransparency = 1
+
+					local function _20()
+						_16.TextColor3 = color_of(jar())
+					end
+
+					rivet_follow(_16, _20, rivet_shows[3], rivet_shows[6])
+					_16.TextScaled = true
+					_16.Parent = frame_
 				end
 			end
 
 			frame_.Parent = screengui
 			local frame__ = Instance.new("Frame")
 
-			local function _19()
+			local function _21()
 				frame__.Visible = not by_touch()
 			end
 
-			rivet_follow(frame__, _19, rivet_shows[11])
+			rivet_follow(frame__, _21, rivet_shows[10])
 			frame__.AnchorPoint = Vector2.new(0, 1)
 			frame__.Position = UDim2.new(0, 16, 1, -16)
 			frame__.Size = UDim2.new(0, 220, 0, 102)
@@ -1285,9 +1287,9 @@ do
 
 			do
 				do
-					local _20 = Instance.new("UIListLayout")
-					_20.Padding = UDim.new(0, 6)
-					_20.Parent = frame__
+					local _22 = Instance.new("UIListLayout")
+					_22.Padding = UDim.new(0, 6)
+					_22.Parent = frame__
 				end
 
 				hint(input_Net_actions.swing, "Swing the net").Parent = frame__
@@ -1298,11 +1300,11 @@ do
 			frame__.Parent = screengui
 			local frame___ = Instance.new("Frame")
 
-			local function _21()
+			local function _23()
 				frame___.Visible = showing
 			end
 
-			rivet_follow(frame___, _21, rivet_shows[4])
+			rivet_follow(frame___, _23, rivet_shows[4])
 			frame___.AnchorPoint = Vector2.new(0.5, 0.5)
 			frame___.Position = UDim2.new(0.5, 0, 0.5, 0)
 			frame___.Size = UDim2.new(0, 280, 0, 260)
@@ -1311,82 +1313,82 @@ do
 
 			do
 				do
-					local _22 = Instance.new("UICorner")
-					_22.CornerRadius = UDim.new(0, 10)
-					_22.Parent = frame___
-				end
-
-				do
-					local _23 = Instance.new("UIPadding")
-					_23.PaddingTop = UDim.new(0, 10)
-					_23.PaddingLeft = UDim.new(0, 14)
-					_23.PaddingRight = UDim.new(0, 14)
-					_23.Parent = frame___
-				end
-
-				do
-					local _24 = Instance.new("UIListLayout")
-					_24.Padding = UDim.new(0, 4)
+					local _24 = Instance.new("UICorner")
+					_24.CornerRadius = UDim.new(0, 10)
 					_24.Parent = frame___
 				end
 
 				do
-					local _25 = Instance.new("TextLabel")
-					_25.Text = "Caught this round"
-					_25.Size = UDim2.new(1, 0, 0, 28)
-					_25.BackgroundTransparency = 1
-					_25.TextColor3 = DIM
-					_25.TextScaled = true
+					local _25 = Instance.new("UIPadding")
+					_25.PaddingTop = UDim.new(0, 10)
+					_25.PaddingLeft = UDim.new(0, 14)
+					_25.PaddingRight = UDim.new(0, 14)
 					_25.Parent = frame___
 				end
 
-				@native local function _26()
-					local function _27(row: {any}, _28)
+				do
+					local _26 = Instance.new("UIListLayout")
+					_26.Padding = UDim.new(0, 4)
+					_26.Parent = frame___
+				end
+
+				do
+					local _27 = Instance.new("TextLabel")
+					_27.Text = "Caught this round"
+					_27.Size = UDim2.new(1, 0, 0, 28)
+					_27.BackgroundTransparency = 1
+					_27.TextColor3 = DIM
+					_27.TextScaled = true
+					_27.Parent = frame___
+				end
+
+				@native local function _28()
+					local function _29(row: {any}, _30)
 						do
-							local _29 = Instance.new("TextLabel")
+							local _31 = Instance.new("TextLabel")
 
-							local function _30()
-								_29.Text = `{row.name}: {row.caught}`
+							local function _32()
+								_31.Text = `{row.name}: {row.caught}`
 							end
 
-							rivet_follow(_29, _30, rivet_shows[5])
-							_29.Size = UDim2.new(1, 0, 0, 24)
-							_29.BackgroundTransparency = 1
+							rivet_follow(_31, _32, rivet_shows[5])
+							_31.Size = UDim2.new(1, 0, 0, 24)
+							_31.BackgroundTransparency = 1
 
-							local function _31()
-								_29.TextColor3 = color_of(row.jar)
+							local function _33()
+								_31.TextColor3 = color_of(row.jar)
 							end
 
-							rivet_follow(_29, _31, rivet_shows[6])
-							_29.TextScaled = true
-							_29.TextXAlignment = Enum.TextXAlignment.Left
-							_29.Parent = frame___
-							rivet_made(_28, _29)
+							rivet_follow(_31, _33, rivet_shows[6])
+							_31.TextScaled = true
+							_31.TextXAlignment = Enum.TextXAlignment.Left
+							_31.Parent = frame___
+							rivet_made(_30, _31)
 						end
 					end
 
 					for _, row: {any} in board do
-						rivet_row(row, _27)
+						rivet_row(row, _29)
 					end
 				end
 
-				rivet_rows(frame___, _26, true, "flat", rivet_shows[3])
+				rivet_rows(frame___, _28, true, "flat", rivet_shows[3])
 			end
 
 			frame___.Parent = screengui
 			local textlabel = Instance.new("TextLabel")
 
-			local function _32()
+			local function _34()
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _32, rivet_shows[1])
+			rivet_follow(textlabel, _34, rivet_shows[1])
 
-			local function _33()
+			local function _35()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _33, rivet_shows[1])
+			rivet_follow(textlabel, _35, rivet_shows[1])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 96)
 			textlabel.Size = UDim2.new(0, 320, 0, 30)
@@ -1397,9 +1399,9 @@ do
 
 			do
 				do
-					local _34 = Instance.new("UICorner")
-					_34.CornerRadius = UDim.new(0, 8)
-					_34.Parent = textlabel
+					local _36 = Instance.new("UICorner")
+					_36.CornerRadius = UDim.new(0, 8)
+					_36.Parent = textlabel
 				end
 			end
 
@@ -1409,7 +1411,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_8()
+	_10()
 end
 
 return nil

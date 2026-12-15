@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 916 268 920 0 997 17 998 18 1001 19 1002 18 1003 20 1004 18 1005 21 1006 18 1007 22 1008 18 1009 17 1011 26 1012 27 1016 28 1017 27 1019 29 1020 27 1021 30 1022 27 1023 26 1025 34 1026 35 1030 36 1031 35 1033 37 1034 35 1035 38 1036 35 1037 34 1039 43 1040 44 1044 45 1045 44 1047 46 1048 44 1049 47 1050 44 1051 43 1053 52 1054 53 1055 54 1058 57 1059 54 1061 61 1062 62 1063 61 1065 86 1066 87 1067 88 1068 89 1069 90 1070 91 1071 92 1072 93 1073 94 1074 103 1076 106 1077 107 1078 108 1079 109 1080 110 1081 111 1082 112 1083 113 1084 114 1086 116 1087 117 1089 118 1090 119 1091 120 1092 121 1093 122 1094 123 1095 117 1099 107 1100 127 1101 107 1103 131 1104 132 1105 133 1107 134 1110 137 1111 138 1112 139 1115 143 1116 144 1117 145 1119 147 1120 148 1121 149 1123 151 1124 152 1125 153 1129 157 1130 153 1132 161 1133 162 1139 163 1140 165 1144 166 1146 167 1147 168 1148 169 1149 170 1150 171 1151 172 1152 166 1155 175 1157 176 1158 177 1159 178 1160 179 1161 180 1162 181 1163 182 1164 175 1167 185 1169 186 1170 187 1171 188 1172 189 1173 190 1174 191 1175 192 1176 185 1180 165 1182 196 1183 197 1184 198 1185 199 1186 200 1187 201 1190 204 1191 201 1193 235 1196 237 1197 238 1198 239 1199 240 1203 244 1204 240 1206 247 1207 248 1209 249 1212 252 1213 253 1234 265 1237 272 1238 273 1244 274 1245 275 1247 277 1250 278 1253 281 1254 282 1256 283 1258 284 1260 286 1261 287 1274 289 1275 290 1279 294 1280 295 1283 338 1284 339 1290 340 1296 341 1297 342 1298 344 1301 345 1302 346 1304 347 1305 348 1308 351 1314 352 1317 354 1318 355 1321 358 1322 359 1324 360 1327 387 1328 388 1329 389 1332 392 1334 394 1335 395 1336 396 1341 402 1342 403 1343 404 1347 427 1348 428 1350 430 1351 431 1354 434 1355 435 1361 436 1362 437 1364 438 1368 442 1369 443 1375 444 1377 445 1380 454 1381 455 1387 456 1388 457 1389 458 1390 459 1392 460 1395 462 1396 463 1401 465 1402 466 1405 469 1406 470 1408 472 1409 473 1413 477 1416 479 1417 480 1418 481 1422 486 1423 487 1424 488 1428 493 1429 494 1430 495 1432 497 1433 498 1440 506 1441 507 1444 685 1445 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 254, "bees.rivet", 323, "meadow.rivet", 381, "rivet/note.rivet", 406, "purse.rivet", 420, "quests.rivet", 446, "screen.rivet", 542, "main.rivet", 682}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 916 262 920 0 997 10 998 16 1002 17 1003 16 1005 18 1006 16 1007 19 1008 16 1009 10 1012 24 1016 25 1017 24 1019 26 1020 24 1021 27 1022 24 1023 10 1026 33 1030 34 1031 33 1033 35 1034 33 1035 36 1036 33 1037 10 1039 42 1040 43 1043 44 1044 43 1045 45 1046 43 1047 46 1048 43 1049 47 1050 43 1051 42 1053 52 1054 53 1055 54 1058 57 1059 54 1061 61 1062 62 1063 61 1065 86 1066 87 1067 88 1068 89 1069 90 1070 91 1071 92 1072 93 1073 94 1074 103 1076 106 1077 107 1078 108 1079 109 1080 110 1081 111 1082 112 1083 113 1084 114 1086 116 1087 117 1089 118 1090 119 1091 120 1092 121 1093 122 1094 123 1095 117 1099 107 1100 127 1101 107 1103 131 1104 132 1105 133 1107 134 1110 137 1111 138 1112 139 1115 143 1116 144 1117 145 1119 147 1120 148 1121 149 1123 151 1124 152 1125 153 1129 157 1130 153 1132 161 1133 162 1139 163 1140 165 1144 166 1146 167 1147 168 1148 169 1149 170 1150 171 1151 172 1152 166 1155 175 1157 176 1158 177 1159 178 1160 179 1161 180 1162 181 1163 182 1164 175 1167 185 1169 186 1170 187 1171 188 1172 189 1173 190 1174 191 1175 192 1176 185 1180 165 1182 196 1183 197 1184 198 1185 199 1186 200 1187 201 1190 204 1191 201 1193 235 1196 237 1197 238 1208 237 1210 241 1211 242 1213 243 1216 246 1217 247 1238 259 1241 266 1242 267 1248 268 1249 269 1251 271 1254 272 1257 275 1258 276 1260 277 1262 278 1264 280 1265 281 1278 283 1279 284 1283 288 1284 289 1287 332 1288 333 1294 334 1300 335 1301 336 1302 338 1305 339 1306 340 1308 341 1309 342 1312 345 1318 346 1321 348 1322 349 1325 352 1326 353 1328 354 1331 381 1332 382 1333 383 1336 386 1338 388 1339 389 1340 390 1345 396 1346 397 1347 398 1351 421 1352 422 1354 424 1355 425 1358 428 1359 429 1365 430 1366 431 1368 432 1372 436 1373 437 1379 438 1381 439 1384 448 1385 449 1391 450 1392 451 1393 452 1394 453 1396 454 1399 456 1400 457 1405 459 1406 460 1409 463 1410 464 1412 466 1413 467 1417 471 1420 473 1421 474 1422 475 1426 480 1427 481 1428 482 1432 487 1433 488 1434 489 1436 491 1437 492 1444 500 1445 501 1448 672 1449 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -994,59 +994,59 @@ local brought = rivet_event()
 local honey_made = rivet_event()
 local quest_done = rivet_event()
 
-local function quest_at(n: number)
-	local _1 = n % 4
+local function Quest_reward(self: {any})
+	local _1 = self[1]
 
-	if _1 == 0 then
-		return {"Gather", 6}
-	elseif _1 == 1 then
-		return {"Bring", 12}
-	elseif _1 == 2 then
-		return Quest_Jar
-	else
-		return {"Gather", 18}
-	end
-end
-
-local function reward(quest: {any})
-	local _2 = quest[1]
-
-	if _2 == "Gather" then
-		local count = quest[2]
+	if _1 == "Gather" then
+		local count = self[2]
 		return count * 2
-	elseif _2 == "Bring" then
-		local count = quest[2]
+	elseif _1 == "Bring" then
+		local count = self[2]
 		return count * 3
 	else
 		return 25
 	end
 end
 
-local function describe(quest: {any})
-	local _3 = quest[1]
+local function Quest_describe(self: {any})
+	local _2 = self[1]
 
-	if _3 == "Gather" then
-		local count = quest[2]
+	if _2 == "Gather" then
+		local count = self[2]
 		return `Gather {count} nectar`
-	elseif _3 == "Bring" then
-		local count = quest[2]
+	elseif _2 == "Bring" then
+		local count = self[2]
 		return `Bring {count} nectar to the hive`
 	else
 		return "Help make a jar of honey"
 	end
 end
 
-local function goal(quest: {any})
-	local _4 = quest[1]
+local function Quest_goal(self: {any})
+	local _3 = self[1]
 
-	if _4 == "Gather" then
-		local count = quest[2]
+	if _3 == "Gather" then
+		local count = self[2]
 		return count
-	elseif _4 == "Bring" then
-		local count = quest[2]
+	elseif _3 == "Bring" then
+		local count = self[2]
 		return count
 	else
 		return 1
+	end
+end
+
+local function quest_at(n: number)
+	local _4 = n % 4
+
+	if _4 == 0 then
+		return {"Gather", 6}
+	elseif _4 == 1 then
+		return {"Bring", 12}
+	elseif _4 == 2 then
+		return Quest_Jar
+	else
+		return {"Gather", 18}
 	end
 end
 
@@ -1193,38 +1193,42 @@ end
 local board: {any} = {}
 rivet_syncs[1] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
 
-@native local function row_of(player)
-	for _, row: {any} in board do
+local function row_of(player)
+	local _10 = board
+	local _11 = nil
+
+	for _, row: {any} in _10 do
 		if row.name == player.Name then
-			return row
+			_11 = row
+			break
 		end
 	end
 
-	return nil
+	return _11
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at board.rivet:25", function(player)
+Players.PlayerAdded:Connect(rivet_thread("`on` at board.rivet:19", function(player)
 	table.insert(board, {name = player.Name, coins = 0, pouch = 0, quest = "", done = 0, goal = 0})
 	rivet_synced(1)
 	rivet_fire(joined, player)
 end, true))
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at board.rivet:30", @native function(player)
+Players.PlayerRemoving:Connect(rivet_thread("`on` at board.rivet:24", @native function(player)
 	do
-		local _10 = board
-		local _11 = 0
+		local _12 = board
+		local _13 = 0
 
-		for _12 = 1, #_10 do
-			local row = _10[_12]
+		for _14 = 1, #_12 do
+			local row = _12[_14]
 
 			if row.name ~= player.Name then
-				_11 += 1
-				_10[_11] = row
+				_13 += 1
+				_12[_13] = row
 			end
 		end
 
-		for _12 = #_10, _11 + 1, -1 do
-			_10[_12] = nil
+		for _14 = #_12, _13 + 1, -1 do
+			_12[_14] = nil
 		end
 	end
 
@@ -1372,9 +1376,9 @@ quest_done:Connect("`on` at purse.rivet:22", function(player, quest: {any})
 		return
 	end
 
-	row.coins += reward(quest)
+	row.coins += Quest_reward(quest)
 	rivet_synced(1)
-	remote_tell:FireClient(player, `{describe(quest)}: +{reward(quest)} coins`)
+	remote_tell:FireClient(player, `{Quest_describe(quest)}: +{Quest_reward(quest)} coins`)
 end)
 
 local function ask(player, n: number)
@@ -1386,10 +1390,10 @@ local function ask(player, n: number)
 
 	local quest: {any} = quest_at(n)
 	local life = rivet_life(player)
-	row.quest = describe(quest)
+	row.quest = Quest_describe(quest)
 	row.done = 0
 	rivet_synced(1)
-	row.goal = goal(quest)
+	row.goal = Quest_goal(quest)
 	rivet_synced(1)
 
 	local function count(by: number)
@@ -1410,15 +1414,15 @@ local function ask(player, n: number)
 		end, true)), player)
 	end
 
-	local _13 = quest[1]
+	local _15 = quest[1]
 
-	if _13 == "Gather" then
+	if _15 == "Gather" then
 		rivet_tie(gathered:Connect("`on` at quests.rivet:33", function(who, _, nectar: number)
 			if who == player then
 				count(nectar)
 			end
 		end), life)
-	elseif _13 == "Bring" then
+	elseif _15 == "Bring" then
 		rivet_tie(brought:Connect("`on` at quests.rivet:40", function(who, nectar: number)
 			if who == player then
 				count(nectar)
