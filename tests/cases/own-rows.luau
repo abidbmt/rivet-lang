@@ -57,35 +57,47 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -94,26 +106,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -125,17 +139,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -230,30 +249,64 @@ local function rivet_copy(v: any, depth: number): any
 	return out
 end
 
-local rivet_row: (any, () -> ()) -> () = nil :: any
+local rivet_row: (any, (any, any) -> ()) -> () = nil :: any
 
-local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
+local function rivet_made(row: any, instance: Instance)
+	if row.made == nil then
+		row.made = instance
+	elseif row.more == nil then
+		row.more = { instance }
+	else
+		table.insert(row.more, instance)
+	end
+end
+
+local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: RivetSet)
 	local sets = { ... }
+	local flat = copy == "flat"
 	local rows = {}
 
-	local function clear(r)
-		for _, stop in r.inner do
-			stop()
+	-- What a row made goes, with what follows inside it. When its owner was
+	-- destroyed, what is still in the owner went with it.
+	local function drop(child: Instance, gone: boolean?)
+		if gone then
+			local at = child.Parent
+
+			if at == nil or at == owner then
+				return
+			end
 		end
 
-		for _, child in r.made do
-			child:Destroy()
+		child:Destroy()
+	end
+
+	local function clear(r, gone: boolean?)
+		for i = 1, #r do
+			r[i]()
+		end
+
+		if r.made ~= nil then
+			drop(r.made, gone)
+		end
+
+		if r.more ~= nil then
+			for _, child in r.more do
+				drop(child, gone)
+			end
 		end
 	end
 
-	local function run()
-		local old, new, taken, known = rows, {}, {}, {}
+	local function run(item: any?, field: string?)
+		local old, new, taken = rows, {}, {}
+		local known = if listed then nil else {}
 
-		for _, child in owner:GetChildren() do
-			known[child] = true
+		if known ~= nil then
+			for _, child in owner:GetChildren() do
+				known[child] = true
+			end
 		end
 
-		local function row(item: any, make: () -> ())
+		local function row(item: any, make: (any, any) -> ())
 			local at = #new + 1
 			local r = old[at]
 
@@ -271,30 +324,29 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 				end
 			end
 
-			r = { item = rivet_copy(item, 0), made = {}, inner = {} }
+			r = { item = if flat then table.clone(item) else rivet_copy(item, 0) }
 			local outer = rivet_scope
-			rivet_scope = r.inner
-			local ok, err = pcall(make)
+			rivet_scope = r
+			make(item, r)
 			rivet_scope = outer
 
-			if not ok then
-				error(err, 0)
-			end
-
-			for _, child in owner:GetChildren() do
-				if not known[child] then
-					known[child] = true
-					table.insert(r.made, child)
+			if known ~= nil then
+				for _, child in owner:GetChildren() do
+					if not known[child] then
+						known[child] = true
+						rivet_made(r, child)
+					end
 				end
 			end
 
 			table.insert(new, r)
 		end
 
-		local outer = rivet_row
+		-- A stop in a row leaves the list as it was before this run.
+		local outer, scope = rivet_row, rivet_scope
 		rivet_row = row
 		local ok, err = pcall(body)
-		rivet_row = outer
+		rivet_row, rivet_scope = outer, scope
 		rows = new
 
 		for i, r in old do
@@ -308,11 +360,11 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		end
 	end
 
-	local function stop()
+	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
 
 		for _, r in rows do
-			clear(r)
+			clear(r, gone)
 		end
 
 		table.clear(rows)
@@ -325,7 +377,11 @@ local function rivet_rows(owner: Instance, body: () -> (), ...: RivetSet)
 		table.insert(rivet_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, owner)
+	rivet_until({
+		Disconnect = function()
+			stop(true)
+		end,
+	}, owner)
 end
 
 local function row(i: number)
@@ -359,23 +415,27 @@ local function window(name: string)
 
 	do
 		@native local function _3()
+			local function _4(i: number, _5)
+				local _6 = row(i)
+				_6.Parent = list
+				rivet_made(_5, _6)
+			end
+
 			for i = first, last do
-				rivet_row(i, function()
-					row(i).Parent = list
-				end)
+				rivet_row(i, _4)
 			end
 		end
 
-		rivet_rows(list, _3, first_shows, last_shows)
+		rivet_rows(list, _3, true, "deep", first_shows, last_shows)
 	end
 
-	local function _4(top: number)
+	local function _7(top: number)
 		first = top
 		last = top + 2
-		rivet_show(first_shows, last_shows)
+		rivet_show_sets(nil, nil, first_shows, last_shows)
 	end
 
-	return list, _4
+	return list, _7
 end
 
 @native local function rows(list)

@@ -2779,6 +2779,124 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     pain 41: what device a player holds (`UserInputService.PreferredInput`) and how big their screen is (`GuiService.ViewportDisplaySize`) change while they play, and a screen must change with them. A property follows what it reads (Screens); now that covers a service's properties, which Roblox says it changes through `GetPropertyChangedSignal`, and an input action's state, through `StateChanged`. A property that holds an Instance, such as `Players.LocalPlayer`, is left out: it never changes for a script, and following it put a signal into every screen that names it.
   undo:    easy: follow.rs `read_key`, `changes`; luau.rs Prop and Input watches
 
+2026-12-15  A following property's function sets the property itself, and a set with one function calls it at once
+  before:  TextLabel(Text: "Coins: {coins}", Parent: holder)
+           -- Luau: local function _8()
+           --           return `Coins: {coins}`
+           --       end
+           --
+           --       rivet_follow(_7, "Text", _8, rivet_shows[2])
+           --
+           --       -- a change: rivet_show walks the set; its function sets (instance :: any)[property] = value()
+  after:   -- the same Rivet
+           -- Luau: local function _10()
+           --           _9.Text = `Coins: {coins}`
+           --       end
+           --
+           --       rivet_follow(_9, _10, rivet_shows[2])
+           --
+           --       -- a change: rivet_show(set) calls set.one, the set's only function, which sets Text
+  why:     step 12, the screens' label job (bench/targets/screens): by hand a change is `coins_text.Text = ...`; Rivet's was a call of `rivet_show`, a walk of the set, a closure, the value's function and a property set by name through `any`. Now the function Rivet writes sets the property by its own name (`setter`), as by hand; a set keeps its function apart when it holds one (`one`), and `rivet_show` is two lines that call it or walk the rest (`rivet_show_each`), small enough that Luau writes it in place at -O2. A change that tells several sets calls `rivet_show_sets`, which runs a function in two of them once. A set is compacted once half of it has left, not after 16. Off Roblox a label change is 1.062 times by hand interpreted and 1.112 native (was 1.180 and 1.309); on Roblox 1.007, faster in 4 of 9 tasks (was 1.057). It can be no less: by hand sets the same Text, and Rivet must also call what follows `coins`. Rivet code doesn't change.
+  undo:    easy: luau.rs `setter`, `show`; runtime.rs `FOLLOW`
+
+2026-12-15  A kept row is made by one function, names what it puts in its owner, and sets a changed field through its own setters
+  before:  for item in items {
+               Frame() {
+                   TextLabel(Text: item.name)
+                   TextLabel(Text: "{item.price} coins")
+               }
+           }
+           -- Luau: for _, item in items do
+           --           rivet_row(item, function()
+           --               ...
+           --               rivet_field(_5, "Text", _6, item, "price")
+           --               ...
+           --               frame_.Parent = frame
+           --           end)
+           --       end
+           --
+           --       -- each row: a new closure, a pcall, three tables, a deep copy, the shop's children read after it
+           --       -- set_price: rivet_show_item(items[i], "price", rivet_shows[1])
+  after:   -- the same Rivet
+           -- Luau: local function _3(item: {any}, _4)
+           --           ...
+           --           local function _8(item: {any})
+           --               _7.Text = `{item.price} coins`
+           --           end
+           --
+           --           _8(item)
+           --           rivet_field(_4, _8, "price")
+           --           ...
+           --           frame_.Parent = frame
+           --           rivet_made(_4, frame_)
+           --       end
+           --
+           --       for _, item: {any} in items do
+           --           rivet_row(item, _3)
+           --       end
+           --
+           --       rivet_rows(frame, _2, true, "flat", { id = true, name = true, price = true }, rivet_shows[1])
+           --
+           --       -- set_price: rivet_show(rivet_shows[1], items[i], "price")
+  why:     step 12, the screens' shop and price jobs (bench/targets/screens). A row is now made by one function written before the `for` (`row_maker`), given the item and the row's own table, which holds the stops of what follows inside the row, what it put in the owner and its setters by field; no closure, `pcall` or table is made per row but that one. The owner's children were read after every row to learn what it made, which grows with the square of the list; now, when the row's own lines are all that can put anything in the owner, each such line names its Instance (`rivet_made`). That holds when the owner is named in the row only as a `Parent` its lines set as they run, every other `Parent` the row or a function it calls sets is an Instance made there or nil, and it calls no function value (`rows_listed`); every row in the games and cases does. Any other row has the owner's children read as before. An item whose fields hold no tables is copied with one `table.clone` (`"flat"`), else table by table. A property that reads an item's field only is the row's own setter, recorded by field; a change to one item's field (`rivet_show` with the item and the field) calls that row's setters and copies the field. A row that leaves with `break` or `continue` is no keyed row now: its block is made again whole (that `continue` was written inside the row's function, which Luau refuses). Off Roblox a shop is 1.087 times by hand interpreted, 1.064 native (was 1.254, 1.240), a price 1.366 and 1.533 (was 1.737, 1.923); on Roblox a shop 1.03 to 1.13 (was 1.165), a price 1.12 (was 1.184). Neither can be ahead: by hand makes the same Instances and sets the same Text, and keeps nothing else. The rows print what they did before on add, remove, reorder, duplicates, a deep field and a range scrolled (checked against main off Roblox), and `tests/roblox/run.py` screens, workshop, gavel, keep, garden, lanterns and beacons pass on real Roblox. Rivet code doesn't change.
+  undo:    medium: luau.rs `row_maker`, `rows_listed`, `own_parents`, `parents_made_here`, `flat_row_item`, the `Parent` assignment's `rivet_made`; runtime.rs `ROWS`; follow.rs's `jump_out` check for keyed rows
+
+2026-12-15  The screens' three jobs are a job of bench/targets, timed by one harness for every form
+  before:  research/bench/screens.luau timed by hand and Rivet beside the libraries; bench/targets/README.md's screens row quoted PR 33
+  after:   bench/targets/screens/main.rivet       -- research/bench/screens.rivet
+           bench/targets/screens/target.luau      -- by hand, keeping the game's items and coins as Rivet's version does
+           bench/targets/screens/harness.luau     -- --!form shop, coins_label, set_coins, set_price
+           bench/targets/screens/stand-in.luau    -- --!use research/bench/stand-in.luau
+           python3 bench/targets/run.py screens --roblox 9
+  why:     so the screens are timed as the other targets are: nine runs off Roblox in turns, and on Roblox Rivet and the target seven times each in one task, reported run by run. A job's `harness.luau` times every form alike, each form a module that hands it the functions its `--!form` line names; a stand-in that is the one line `--!use path` is that file. The shop is timed last, since the research stand-in never frees a destroyed Instance and the heap it leaves slowed what came after.
+  undo:    easy: delete bench/targets/screens; run.py `with_harness`, `stand_in_text`
+
+2026-12-15  Rivet counts Luau's limits on the Luau it writes, and writes around them
+  before:  fn big(n: int) -> int {
+               let v0 = n + 0
+               ...
+               let v249 = n + 249
+
+               v0 + v1 + ... + v249
+           }
+           -- Studio: "Out of local registers when trying to allocate v200: exceeded limit 200"
+  after:   local function big(n: number)
+               local rivet_big = {}
+               local v0: number = n + 0
+               ...
+               rivet_big.v249 = n + 249
+               local _1 = v0 + v1 + ... + v31
+               _1 = _1 + v32 + ... + v63
+               ...
+               return _1 + ... + rivet_big.v249
+           end
+  why:     pain 9. Research (research/limits-and-native.md) found five shapes Roblox refuses and only Alloy, of six tools, catching them before the game runs. Rivet never names a register, so it can do better than catch them: compiler/src/luau/limits.rs reads the Luau it wrote and counts as Luau 0.750's compiler counts at `--!optimize 2` (a local stops counting after its last use, a local holding a constant never counts), held to luau-compile at each limit by tests/limits.rs. Where a function passes 190 locals, 245 registers or 190 upvalues, the `let`s read least move into one table of that function's, `rivet_<function>`, and it writes again; a `let` made new each time round a loop that a closure keeps stays, since a table would share it. A sum, product or joined string of more than 32 terms, and a string with more than 32 values, is built in a local 32 at a time, in the order written. A `match` of more than 200 arms goes on in another chain after the first, which runs when none of the first's arms fit, since Luau reads each `elseif` a level deeper and stops at 1,000. Code that stays under the limits is written as before: no case's Luau changed. All five shapes compile and print the same on Roblox 0.751 as off it (tests/cases/limits-*.rivet).
+  undo:    medium: luau.rs Spill::grow, long_chain, interp_in_pieces, match_stmt runs; luau/limits.rs
+
+2026-12-15  What can't be written around is a compile error at its Rivet line
+  before:  fn sum(
+               a0: int,
+               ...
+               a259: int,
+           ) -> int {
+               a0 + a259
+           }
+           -- Studio: "Out of local registers when trying to allocate a200: exceeded limit 200", at the Luau line
+  after:   limits-call.rivet:1:1: error: more than 200 values are alive here at once, and a Luau function keeps 200
+             1 | fn sum(
+               | ^^^^^^^
+              help: Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function
+  why:     pain 9: the error comes from `rivet build`, not from Studio when the place runs. Parameters, loop names and a match's names can't move into a table without changing what the code means, and a call with more than 255 values has nowhere else to put them. The Luau is counted against Luau's own limits after writing around them, and each place still past one names its Rivet line through the line map. The editor shows only what the checker finds, so these show on build.
+  undo:    easy: luau.rs past_limits, lib.rs past_limits
+
+2026-12-15  The compiler runs with 256 MB of stack
+  before:  $ rivet build big        -- a sum of 5,000 terms
+           thread 'main' has overflowed its stack
+  after:   $ rivet build big
+           built big/build
+  why:     Rivet reads, checks and writes an expression by recursion, so a sum of 5,000 terms is 5,000 calls deep: past the 8 MB of a main thread on Linux, and Windows gives 1 MB. `rivet::deep` runs the command, and each compile and test plan the library makes, on a thread with 256 MB; the memory is only reserved, not used, until code nests that deep.
+  undo:    easy: lib.rs deep
+
 2026-12-15  Game 20 is Timber: fell trees, carry the logs to the mill, and walk heavily under them
   before:  -- pain 48, the top open pain after 41 (plan.md's ranking): no game played an animation,
            -- and the one sound in all nineteen was made by hand, its id a string

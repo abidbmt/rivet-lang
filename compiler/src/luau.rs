@@ -19,9 +19,10 @@ use crate::source::SourceFile;
 use crate::storage::Storage;
 use crate::tests::Reach;
 use crate::typed::*;
-use crate::types::{NEVER, Ty};
+use crate::types::{NEVER, Ty, TypeId};
 
 mod entities;
+pub mod limits;
 mod wire;
 
 pub use crate::typed::Side;
@@ -43,6 +44,15 @@ pub struct Luau {
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
+    /// Where the Luau still passes one of Luau's limits after writing around
+    /// them, at the Rivet line: each is a compile error.
+    pub past: Vec<crate::diag::Diagnostic>,
+    /// For writing around Luau's limits: the lines of each block written as
+    /// a function's or a scope's, in the order reached, and each `let`
+    /// declared as a Luau local, with the lines its statement took and its
+    /// Luau name.
+    regions: Vec<(u32, u32)>,
+    lets: Vec<(u32, u32, LocalId, String)>,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -194,21 +204,124 @@ fn write_module(
     side: Side,
     tests: Option<&Reach>,
 ) -> Luau {
-    let first = write_with(
-        program,
-        storage,
-        file,
-        header,
-        side,
-        &Spill::default(),
-        tests,
-    );
-    let count = top_locals(&first.text);
-    if count <= TOP_LOCALS {
-        return first;
+    let mut spill = Spill::default();
+    let mut out = write_with(program, storage, file, header, side, &spill, tests);
+    let count = top_locals(&out.text);
+    if count > TOP_LOCALS {
+        spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
+        out = write_with(program, storage, file, header, side, &spill, tests);
     }
-    let spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
-    write_with(program, storage, file, header, side, &spill, tests)
+    // Luau's own count, on what was written: a function past `ROOM` moves
+    // the locals it reads least into a table of its own, until none is or
+    // nothing more can move.
+    let mut reads = vec![0usize; program.locals.len()];
+    for e in &program.exprs {
+        if let TExprKind::Local(l) = e.kind {
+            reads[l as usize] += 1;
+        }
+    }
+    for _ in 0..ROUNDS {
+        let report = limits::check(&out.text, ROOM);
+        if report.past.is_empty() || !spill.grow(program, storage, &out, &report, &reads) {
+            break;
+        }
+        out = write_with(program, storage, file, header, side, &spill, tests);
+    }
+    out.past = past_limits(&out, file);
+    out
+}
+
+/// How many times a module is written again, each time with more locals in
+/// tables, before what is left past Luau's limits is an error.
+const ROUNDS: usize = 8;
+
+/// The limits the writer keeps the Luau under, a little below Luau's own:
+/// what the count can't see, such as a call Luau inlines, has room.
+const ROOM: limits::Limits = limits::Limits {
+    locals: 190,
+    registers: 245,
+    upvalues: 190,
+};
+
+/// Luau takes a register for each term of a sum or a joined string, and two
+/// more than its values for a string with values in it: past this many, the
+/// writer builds it in pieces of this many, in the order written.
+const PIECE: usize = 32;
+
+/// Luau's parser reads each `elseif` a level deeper than the one before, and
+/// stops at 1,000: past this many arms, a `match` goes on in another chain
+/// after the first, which runs when none of the first's arms fit.
+const ARMS: usize = 200;
+
+/// The operators a chain of terms takes in turn, read from the left: `a + b
+/// - c`, `a * b / c`, and joined strings.
+fn chain_family(op: BinOp) -> Option<u8> {
+    match op {
+        BinOp::Add | BinOp::Sub => Some(0),
+        BinOp::Mul | BinOp::Div | BinOp::FloorDiv | BinOp::Mod => Some(1),
+        BinOp::Join => Some(2),
+        _ => None,
+    }
+}
+
+/// Each place the module still passes Luau's own limits, as an error at its
+/// Rivet line.
+fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
+    let report = limits::check(&out.text, limits::LUAU);
+    // Where a line passes two limits, the one it names is the one the code
+    // there can fix: a function's parameters take registers too.
+    let mut passes: Vec<&limits::Past> = report.past.iter().collect();
+    passes.sort_by_key(|p| p.limit == limits::Limit::Registers);
+    let mut errors: Vec<crate::diag::Diagnostic> = Vec::new();
+    for past in passes {
+        let line = out.map.rivet_line(past.line).unwrap_or(1);
+        let span = line_span(file, line);
+        let (message, help) = match past.limit {
+            limits::Limit::Locals => (
+                "more than 200 values are alive here at once, and a Luau function keeps 200"
+                    .to_string(),
+                "Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function",
+            ),
+            limits::Limit::Registers => (
+                format!(
+                    "this needs {} registers at once, and a Luau function has 255",
+                    past.count
+                ),
+                "a call with that many values, or values nested that deep: split it into parts",
+            ),
+            limits::Limit::Upvalues => (
+                format!(
+                    "this function reads {} names of the functions around it, and Luau allows 200",
+                    past.count
+                ),
+                "pass some of them in a struct",
+            ),
+            limits::Limit::Depth => (
+                "this is nested deeper than the 1,000 levels Luau reads".to_string(),
+                "split it into functions",
+            ),
+        };
+        if errors.iter().any(|d| d.span.start == span.start) {
+            continue;
+        }
+        errors.push(crate::diag::Diagnostic::new(span, message).help(help));
+    }
+    errors
+}
+
+/// The span of Rivet line `line`, from its first character to its end.
+fn line_span(file: &SourceFile, line: u32) -> crate::source::Span {
+    let mut start = 0;
+    for _ in 1..line {
+        match file.text[start..].find('\n') {
+            Some(i) => start += i + 1,
+            None => break,
+        }
+    }
+    let rest = &file.text[start..];
+    let end = start + rest.find('\n').unwrap_or(rest.len());
+    let first = start + (rest.len() - rest.trim_start_matches([' ', '\t']).len()).min(end - start);
+    crate::source::Span::new(first, end.max(first + 1))
 }
 
 /// The number of locals a module declares at its top level.
@@ -226,11 +339,24 @@ fn top_locals(text: &str) -> usize {
         .sum()
 }
 
-/// The top-level names kept in `rivet_top` rather than in locals.
+/// Where a local moved into a table lives: the block whose table it is, by
+/// its place in `Luau::regions`, and the function of `limits::Report`.
+type Home = (usize, usize);
+
+/// A chain's first term, then each step's operation, operator and term.
+type Chain = (TExprId, Vec<(TExprId, BinOp, TExprId)>);
+
+/// The top-level names kept in `rivet_top` rather than in locals, and the
+/// locals of blocks moved into tables of their own.
 #[derive(Default)]
 struct Spill {
     locals: HashSet<LocalId>,
     fns: HashSet<FnId>,
+    /// Locals moved into the table of a block written as a function's or a
+    /// scope's, by the order the writer reaches it (`Luau::regions`).
+    inner: HashMap<LocalId, usize>,
+    /// Each such block's table, by the name of its function.
+    tables: HashMap<usize, String>,
 }
 
 impl Spill {
@@ -278,6 +404,111 @@ impl Spill {
             };
         }
         spill
+    }
+    /// More locals into tables, where `report` finds the Luau past `ROOM`:
+    /// of each function past it, the `let`s holding a register there that are
+    /// read least, as many as it is past by, and ten more. Gives whether any
+    /// moved. A local made new each time round a loop, which a closure keeps,
+    /// stays: a table would share it between the closures.
+    fn grow(
+        &mut self,
+        p: &Program,
+        storage: &Storage,
+        out: &Luau,
+        report: &limits::Report,
+        reads: &[usize],
+    ) -> bool {
+        let top: HashSet<LocalId> = p
+            .body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Let { local, .. } => Some(*local),
+                _ => None,
+            })
+            .collect();
+        let mut moved = false;
+        for past in &report.past {
+            let limit = match past.limit {
+                limits::Limit::Locals => ROOM.locals,
+                limits::Limit::Registers => ROOM.registers,
+                limits::Limit::Upvalues => ROOM.upvalues,
+                limits::Limit::Depth => continue,
+            };
+            let need = past.count.saturating_sub(limit) as usize;
+            // (reads, later first, the local, its block and function)
+            let mut can: Vec<(usize, u32, LocalId, Option<Home>)> = Vec::new();
+            for &i in &past.holding {
+                let local = &report.locals[i];
+                if local.fixed || (local.captured && local.in_loop) {
+                    continue;
+                }
+                let Some(&(_, _, l, _)) = out.lets.iter().find(|(first, last, _, name)| {
+                    *first <= local.line && local.line <= *last && *name == local.name
+                }) else {
+                    continue;
+                };
+                if self.locals.contains(&l)
+                    || self.inner.contains_key(&l)
+                    || storage.columns.contains_key(&l)
+                    || !matches!(p.locals[l as usize].made, Made::No | Made::Read)
+                    || p.shows
+                        .iter()
+                        .any(|k| matches!(k, ShowKey::Local(m) if *m == l))
+                {
+                    continue;
+                }
+                let region = if local.function == 0 {
+                    if !top.contains(&l) {
+                        continue;
+                    }
+                    None
+                } else {
+                    let f = &report.functions[local.function];
+                    // The outermost block written inside the function that
+                    // holds the line: its table is in reach of all of it.
+                    let found = out
+                        .regions
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, (first, last))| {
+                            f.line < *first
+                                && *last <= f.end
+                                && *first <= local.line
+                                && local.line <= *last
+                        })
+                        .min_by_key(|(_, (first, _))| *first);
+                    match found {
+                        Some((k, _)) => Some((k, local.function)),
+                        None => continue,
+                    }
+                };
+                can.push((reads[l as usize], u32::MAX - local.line, l, region));
+            }
+            if can.is_empty() || can.len() < need {
+                // Moving them all would not be enough: the limit is passed by
+                // something else, an error.
+                continue;
+            }
+            can.sort();
+            for (_, _, l, region) in can.into_iter().take(need + 10) {
+                match region {
+                    None => {
+                        self.locals.insert(l);
+                    }
+                    Some((k, f)) => {
+                        let name = report.functions[f].name.clone();
+                        self.tables.entry(k).or_insert_with(|| match name {
+                            Some(n) if is_luau_name(&n) => format!("rivet_{n}"),
+                            _ => "rivet_locals".to_string(),
+                        });
+                        self.inner.insert(l, k);
+                    }
+                }
+                moved = true;
+            }
+        }
+        moved
     }
 }
 
@@ -385,6 +616,7 @@ fn write_with(
         "rivet_untie",
         "rivet_shows",
         "rivet_show",
+        "rivet_show_sets",
         "rivet_follow",
         "rivet_remake",
         "rivet_scope",
@@ -401,6 +633,8 @@ fn write_with(
         "rivet_same",
         "rivet_rows",
         "rivet_row",
+        "rivet_made",
+        "rivet_field",
         "rivet_copy",
         "rivet_sending",
         "rivet_changed",
@@ -473,6 +707,32 @@ fn write_with(
             fn_names[f as usize] = format!("rivet_top.{}", fn_names[f as usize]);
         }
     }
+    // Each block's table takes a name no other takes, and each of its
+    // locals a field of its own: two locals of one name may both be there.
+    let mut tables = HashMap::new();
+    if !spill.inner.is_empty() {
+        let mut taken: HashSet<String> = for_locals.clone();
+        taken.extend(names.iter().cloned());
+        taken.extend(program.locals.iter().map(|l| l.name.clone()));
+        let mut regions: Vec<(&usize, &String)> = spill.tables.iter().collect();
+        regions.sort();
+        for (&k, base) in regions {
+            let n = free_name(base, &taken, &HashSet::new());
+            taken.insert(n.clone());
+            reserved.insert(n.clone());
+            for_locals.insert(n.clone());
+            tables.insert(k, n);
+        }
+        let mut inner: Vec<(&LocalId, &usize)> = spill.inner.iter().collect();
+        inner.sort();
+        let mut fields: HashMap<usize, HashSet<String>> = HashMap::new();
+        for (&l, k) in inner {
+            let used = fields.entry(*k).or_default();
+            let field = free_name(&names[l as usize], used, &HashSet::new());
+            used.insert(field.clone());
+            names[l as usize] = format!("{}.{field}", tables[k]);
+        }
+    }
     // A loop over a list kept one list per field names each column it uses
     // `<list>_<field>`, a name no Rivet name or other column takes.
     let mut taken: HashSet<String> = for_locals.clone();
@@ -522,9 +782,18 @@ fn write_with(
         cols,
         followed: HashSet::new(),
         waiting: crate::waits::waiting_fns(program),
-        row_each: false,
+        row_each: None,
+        row: None,
         patch_rows: false,
-        spilled: spill.locals.clone(),
+        spilled: spill
+            .locals
+            .iter()
+            .chain(spill.inner.keys())
+            .copied()
+            .collect(),
+        regions: Vec::new(),
+        lets: Vec::new(),
+        tables,
         testing,
         play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
@@ -1148,6 +1417,9 @@ fn write_with(
             functions: w.functions,
             beside: Vec::new(),
             packages: None,
+            past: Vec::new(),
+            regions: w.regions,
+            lets: w.lets,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -1239,6 +1511,9 @@ fn write_with(
         functions: w.functions,
         beside: Vec::new(),
         packages: None,
+        past: Vec::new(),
+        regions: w.regions,
+        lets: w.lets,
     }
 }
 
@@ -1630,6 +1905,154 @@ fn plain_luau(text: &str) -> bool {
 /// Calls `f` on every statement of a block that runs as part of it, in the
 /// blocks inside it too, but not in a function value, handler, timer, `spawn`
 /// block or declared function.
+/// Whether Luau text is one name, which reads the same each time.
+fn is_name(text: &str) -> bool {
+    text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && text.starts_with(|c: char| !c.is_ascii_digit())
+}
+
+/// Whether `e` gives an Instance.
+fn instance(p: &Program, e: TExprId) -> bool {
+    matches!(
+        p.types.get(p.expr(e).ty),
+        Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)
+    )
+}
+
+/// How many times a block's own lines, as they run, name `owner` only to put
+/// an Instance in it by its `Parent`, or as the owner of a block among its
+/// children: not in a function value, a handler or a block made again later.
+fn own_parents(p: &Program, b: &Block, owner: LocalId) -> usize {
+    fn is_owner(p: &Program, e: TExprId, owner: LocalId) -> bool {
+        p.expr(e).kind == TExprKind::Local(owner)
+    }
+    fn expr(p: &Program, e: TExprId, owner: LocalId) -> usize {
+        let mut n = 0;
+        match &p.expr(e).kind {
+            TExprKind::NewInstance(_, props) => {
+                for (name, v) in props {
+                    if name == "Parent" && is_owner(p, *v, owner) {
+                        n += 1;
+                    } else {
+                        n += expr(p, *v, owner);
+                    }
+                }
+                return n;
+            }
+            TExprKind::Closure { .. } => return 0,
+            TExprKind::Remake {
+                owner: o,
+                shows,
+                body,
+                ..
+            } => {
+                n += if is_owner(p, *o, owner) {
+                    1
+                } else {
+                    expr(p, *o, owner)
+                };
+                if let (true, TExprKind::Closure { body, .. }) =
+                    (shows.is_empty(), &p.expr(*body).kind)
+                {
+                    n += block(p, body, owner);
+                }
+                return n;
+            }
+            _ => {}
+        }
+        for c in p.children(e) {
+            n += expr(p, c, owner);
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for arm in arms {
+                for pat in &arm.pats {
+                    if let Pattern::Value(v) = pat {
+                        n += expr(p, *v, owner);
+                    }
+                }
+                if let Some(g) = arm.guard {
+                    n += expr(p, g, owner);
+                }
+            }
+        }
+        for b in p.inner_blocks(e) {
+            n += block(p, b, owner);
+        }
+        n
+    }
+    fn block(p: &Program, b: &Block, owner: LocalId) -> usize {
+        let mut n = 0;
+        for s in &b.stmts {
+            match s {
+                TStmt::Assign {
+                    place: Place::Field(o, f),
+                    value,
+                    ..
+                } if f == "Parent" && is_owner(p, *value, owner) && instance(p, *o) => {
+                    n += 1 + expr(p, *o, owner);
+                    continue;
+                }
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. } => {
+                    n += block(p, body, owner);
+                }
+                _ => {}
+            }
+            for e in crate::effects::stmt_roots(s) {
+                n += expr(p, e, owner);
+            }
+        }
+        if let Some(t) = b.tail {
+            n += expr(p, t, owner);
+        }
+        n
+    }
+    block(p, b, owner)
+}
+
+/// Whether every `Parent` a block sets is `owner`, an Instance the block
+/// makes and names (`let x = Frame()`, never set again), or nil; and it calls
+/// no function value. The functions it names go in `fns`.
+fn parents_made_here(p: &Program, b: &Block, owner: Option<LocalId>, fns: &mut Vec<FnId>) -> bool {
+    let blocks = crate::effects::blocks_within(p, b);
+    let mut made: HashSet<LocalId> = HashSet::new();
+    for b in &blocks {
+        for s in &b.stmts {
+            if let TStmt::Let { local, value, .. } = s
+                && matches!(p.expr(*value).kind, TExprKind::NewInstance(..))
+                && !p.locals[*local as usize].mutable
+            {
+                made.insert(*local);
+            }
+        }
+    }
+    let fits = |v: TExprId| match p.expr(v).kind {
+        TExprKind::Nil => true,
+        TExprKind::Local(l) => Some(l) == owner || made.contains(&l),
+        _ => false,
+    };
+    let mut ok = blocks.iter().all(|b| {
+        b.stmts.iter().all(|s| match s {
+            TStmt::Assign {
+                place: Place::Field(_, f),
+                value,
+                ..
+            } if f == "Parent" => fits(*value),
+            _ => true,
+        })
+    });
+    p.each_expr_in_block(b, &mut |e| match &p.expr(e).kind {
+        TExprKind::NewInstance(_, props) => {
+            ok &= props.iter().all(|(n, v)| n != "Parent" || fits(*v));
+        }
+        TExprKind::Fn(f) => fns.push(*f),
+        TExprKind::Call(c, _) => ok &= matches!(p.expr(*c).kind, TExprKind::Fn(_)),
+        _ => {}
+    });
+    ok
+}
+
 fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
     fn exprs(p: &Program, e: TExprId, f: &mut dyn FnMut(&TStmt)) {
         for c in p.children(e) {
@@ -2375,13 +2798,25 @@ struct Writer<'a> {
     followed: HashSet<u32>,
     /// Which functions can wait, so a thread that can't is timed.
     waiting: Vec<bool>,
-    /// The next `for` written is a keyed remake's: each row in `rivet_row`.
-    row_each: bool,
+    /// The next `for` written is a keyed remake's: each row made by one
+    /// function, `rivet_row(item, make)`; with the owner when its rows name
+    /// what they put in it themselves (`rivet_made`).
+    row_each: Option<Option<LocalId>>,
+    /// While a row's function is written: its table's name, and the owner
+    /// whose `Parent` sets it names, when it names them.
+    row: Option<(String, Option<LocalId>)>,
     /// Some kept rows on this side set a field's properties again by
-    /// themselves (`rivet_show_item`).
+    /// themselves (`rivet_field`), told the item and field that changed.
     patch_rows: bool,
-    /// Top-level locals kept in `rivet_top`, which are set, not declared.
+    /// Locals kept in a table, `rivet_top` or a function's own, which are
+    /// set, not declared.
     spilled: HashSet<LocalId>,
+    /// What `Luau::regions` and `Luau::lets` hold, as they are written.
+    regions: Vec<(u32, u32)>,
+    lets: Vec<(u32, u32, LocalId, String)>,
+    /// The table declared at the start of each such block that has one, by
+    /// its place in `regions`.
+    tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
@@ -3347,6 +3782,19 @@ impl Writer<'_> {
                 *line = to as u32;
             }
         }
+        let to = |line: &mut u32| {
+            if let Some(&n) = moved.get((*line as usize).wrapping_sub(1)) {
+                *line = n as u32;
+            }
+        };
+        for (first, last) in &mut self.regions {
+            to(first);
+            to(last);
+        }
+        for (first, last, _, _) in &mut self.lets {
+            to(first);
+            to(last);
+        }
         self.text = text;
         moved
     }
@@ -4268,6 +4716,16 @@ impl Writer<'_> {
             {
                 true
             }
+            TExprKind::Binary(..) if self.long_chain(e).is_some() => true,
+            TExprKind::Interp(pieces)
+                if pieces
+                    .iter()
+                    .filter(|p| matches!(p, Piece::Value(_)))
+                    .count()
+                    > PIECE =>
+            {
+                true
+            }
             TExprKind::Coalesce(..) if self.or_form(e) => false,
             TExprKind::Coalesce(a, b) => {
                 !self.stable(*a)
@@ -4542,7 +5000,16 @@ impl Writer<'_> {
         // The things in groups being written are out of its reach.
         let outer = std::mem::take(&mut self.ent);
         self.frames.push(Frame::Function);
+        let k = self.regions.len();
+        let first = self.map.lines.len() as u32 + 1;
+        self.regions.push((first, first));
+        if let Some(t) = self.tables.get(&k) {
+            // Luau keeps 200 locals at most: the ones read least live here.
+            let t = t.clone();
+            self.line(&format!("local {t} = {{}}"));
+        }
         self.block(b, tail);
+        self.regions[k].1 = self.map.lines.len() as u32;
         self.frames.pop();
         self.ent = outer;
     }
@@ -4637,6 +5104,7 @@ impl Writer<'_> {
                     self.line(&format!("{target} {op}= {}", v.text));
                     return;
                 }
+                let mut made = None;
                 let (target, v) = match place {
                     Place::Local(l) => (self.names[*l as usize].clone(), self.value(*value)),
                     Place::Field(o, f) if let Some(slots) = self.flat(*o, f) => {
@@ -4652,9 +5120,21 @@ impl Writer<'_> {
                         } else {
                             v
                         };
-                        let ov = vs.pop().unwrap().at(P_ATOM);
+                        let mut ov = vs.pop().unwrap().at(P_ATOM);
                         if self.false_column(*o, f) {
                             v = self.or_false(*value, v);
+                        }
+                        // A row names what it puts in its owner.
+                        if f == "Parent"
+                            && instance(self.p, *o)
+                            && let Some(row) = self.made_in_owner(*value)
+                        {
+                            if !is_name(&ov) {
+                                let t = self.temp();
+                                self.line(&format!("local {t} = {ov}"));
+                                ov = t;
+                            }
+                            made = Some(format!("rivet_made({row}, {ov})"));
                         }
                         (self.field_at(*o, &ov, f), v)
                     }
@@ -4693,6 +5173,9 @@ impl Writer<'_> {
                     }
                 };
                 self.line(&format!("{target} = {}", v.text));
+                if let Some(made) = made {
+                    self.line(&made);
+                }
             }
             TStmt::While { cond, body, .. } => {
                 self.enter_loop(body);
@@ -4718,23 +5201,25 @@ impl Writer<'_> {
                 body,
                 ..
             } => {
-                let row = std::mem::take(&mut self.row_each);
+                let row = self.row_each.take();
                 let vs = self.values(&[*from, *to]);
                 let name = var.map_or("_".to_string(), |l| self.names[l as usize].clone());
-                let promoted = if row { Vec::new() } else { self.promote(body) };
+                // A row kept while its number stays in the range.
+                if let Some(owner) = row {
+                    let typed = var.map_or("_".to_string(), |l| self.typed_name(l));
+                    let make = self.row_maker(&typed, owner, body);
+                    self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
+                    self.indent += 1;
+                    self.line(&format!("rivet_row({name}, {make})"));
+                    self.indent -= 1;
+                    self.line("end");
+                    return;
+                }
+                let promoted = self.promote(body);
                 self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                 self.indent += 1;
                 self.enter_loop(body);
-                if row {
-                    // A row kept while its number stays in the range.
-                    self.line(&format!("rivet_row({name}, function()"));
-                    self.indent += 1;
-                    self.fn_block(body, &Tail::Discard);
-                    self.indent -= 1;
-                    self.line("end)");
-                } else {
-                    self.loop_block(body, &Tail::Discard);
-                }
+                self.loop_block(body, &Tail::Discard);
                 self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
@@ -4773,7 +5258,7 @@ impl Writer<'_> {
                 body,
                 ..
             } => {
-                let row = std::mem::take(&mut self.row_each);
+                let row = self.row_each.take();
                 let l = self.value(*list);
                 let name = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
@@ -4795,20 +5280,21 @@ impl Writer<'_> {
                 } else {
                     l.text
                 };
-                let promoted = if row { Vec::new() } else { self.promote(body) };
+                // A row kept while its item stays the same.
+                if let Some(owner) = row {
+                    let make = self.row_maker(&typed, owner, body);
+                    self.line(&format!("for {k}, {typed} in {over} do"));
+                    self.indent += 1;
+                    self.line(&format!("rivet_row({name}, {make})"));
+                    self.indent -= 1;
+                    self.line("end");
+                    return;
+                }
+                let promoted = self.promote(body);
                 self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
                 self.enter_loop(body);
-                if row {
-                    // A row kept while its item stays the same.
-                    self.line(&format!("rivet_row({name}, function()"));
-                    self.indent += 1;
-                    self.fn_block(body, &Tail::Discard);
-                    self.indent -= 1;
-                    self.line("end)");
-                } else {
-                    self.loop_block(body, &Tail::Discard);
-                }
+                self.loop_block(body, &Tail::Discard);
                 self.leave_loop();
                 self.indent -= 1;
                 self.line("end");
@@ -5554,7 +6040,13 @@ impl Writer<'_> {
 
     fn let_(&mut self, local: LocalId, value: TExprId) {
         let typed = self.typed_name(local);
+        let first = self.map.lines.len() as u32 + 1;
         self.let_as(local, value, typed);
+        if !self.spilled.contains(&local) {
+            let last = self.map.lines.len() as u32;
+            let name = self.names[local as usize].clone();
+            self.lets.push((first, last, local, name));
+        }
         if self.side == Side::Server
             && !self.testing
             && let Some(i) = self.p.synced.iter().position(|(l, _)| *l == local)
@@ -5743,9 +6235,12 @@ impl Writer<'_> {
                 continue;
             }
             self.at = self.rivet_line(*v);
+            let target = format!("{name}{}", field_access(prop));
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
-                let f = self.value(*f);
-                let mut args = vec![name.to_string(), format!("\"{prop}\""), f.text];
+                let (shows, f) = (shows.clone(), *f);
+                let set = self.temp();
+                self.setter(&set, f, &target);
+                let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
                 continue;
@@ -5755,24 +6250,171 @@ impl Writer<'_> {
                     unreachable!("a row's field property is a function value")
                 };
                 let item = self.names[params[0] as usize].clone();
-                let fields = fields.clone();
-                let f = self.value(*f);
-                let mut args = vec![name.to_string(), format!("\"{prop}\""), f.text, item];
-                args.extend(fields.iter().map(|f| format!("\"{f}\"")));
-                self.line(&format!("rivet_field({})", args.join(", ")));
+                let (fields, f) = (fields.clone(), *f);
+                let set = self.temp();
+                self.setter(&set, f, &target);
+                self.line(&format!("{set}({item})"));
+                let row = match &self.row {
+                    Some((r, _)) => r.clone(),
+                    None => unreachable!("a row's field property is made in its row"),
+                };
+                for field in fields {
+                    self.line(&format!("rivet_field({row}, {set}, \"{field}\")"));
+                }
                 continue;
             }
             let val = self.value(*v);
             let val = self.to_roblox(*v, val);
-            self.line(&format!("{name}{} = {}", field_access(prop), val.text));
+            self.line(&format!("{target} = {}", val.text));
         }
         if let Some(v) = parent {
             self.at = self.rivet_line(v);
             let val = self.value(v);
             let val = self.to_roblox(v, val);
             self.line(&format!("{name}.Parent = {}", val.text));
+            if let Some(made) = self.made_in_owner(v) {
+                self.line(&format!("rivet_made({made}, {name})"));
+            }
         }
         self.at = saved;
+    }
+
+    /// A row's table, when `parent` is the owner of the row being written
+    /// and the row names what it makes there.
+    fn made_in_owner(&self, parent: TExprId) -> Option<String> {
+        match (&self.row, &self.p.expr(parent).kind) {
+            (Some((r, Some(owner))), TExprKind::Local(l)) if l == owner => Some(r.clone()),
+            _ => None,
+        }
+    }
+
+    /// What follows the sets of a change runs: one set's by `rivet_show`,
+    /// several by `rivet_show_sets`, which runs each function once. With an
+    /// item and a field, one item's field changed, so kept rows that read it
+    /// only in their properties set those again.
+    fn show(&mut self, sets: &[String], item: Option<(&str, &str)>) {
+        let line = match (sets, item) {
+            ([], _) => return,
+            ([one], None) => format!("rivet_show({one})"),
+            ([one], Some((item, field))) => format!("rivet_show({one}, {item}, \"{field}\")"),
+            (_, None) => format!("rivet_show_sets(nil, nil, {})", sets.join(", ")),
+            (_, Some((item, field))) => {
+                format!("rivet_show_sets({item}, \"{field}\", {})", sets.join(", "))
+            }
+        };
+        self.line(&line);
+    }
+
+    /// `local function name(...) target = <value> end`, for a property that
+    /// follows what it reads: the function value `f` gives the value, and the
+    /// function written sets it, so a change runs one function, not two.
+    fn setter(&mut self, name: &str, f: TExprId, target: &str) {
+        let x = self.p.expr(f);
+        let TExprKind::Closure { params, body } = &x.kind else {
+            unreachable!("a following property's value is a function value")
+        };
+        let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
+        let native = if has_loop(self.p, body) {
+            "@native "
+        } else {
+            ""
+        };
+        self.line(&format!("{native}local function {name}({})", ps.join(", ")));
+        self.indent += 1;
+        let given = body.tail.map(|t| self.p.expr(t).ty);
+        // In a test on Roblox a test player is a table, and Roblox gets the
+        // Instance that stands in for it.
+        let player = self.play
+            && given.is_some_and(|t| {
+                let t = self.p.types.strip_optional(t);
+                matches!(self.p.types.get(t), Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player")
+            });
+        if player {
+            let t = self.temp();
+            self.line(&format!("local {t}"));
+            self.fn_block(body, &Tail::Assign(t.clone()));
+            self.line(&format!("{target} = rivet_play.real({t})"));
+        } else {
+            self.fn_block(body, &Tail::Assign(target.to_string()));
+        }
+        self.indent -= 1;
+        self.line("end");
+    }
+
+    /// A kept row's function, written before its `for`: given the item and
+    /// the row's table, it makes the row. Its name.
+    fn row_maker(&mut self, item: &str, owner: Option<LocalId>, body: &Block) -> String {
+        let make = self.temp();
+        let r = self.temp();
+        self.line(&format!("local function {make}({item}, {r})"));
+        self.indent += 1;
+        let outer = self.row.replace((r, owner));
+        self.fn_block(body, &Tail::Discard);
+        self.row = outer;
+        self.indent -= 1;
+        self.line("end");
+        make
+    }
+
+    /// Whether a kept row names each Instance it puts in its owner itself
+    /// (`rivet_made`), so the owner's children are never read: in the row
+    /// the owner is only a `Parent` its own lines set as they run, and every
+    /// other `Parent` the row or a function it calls sets is an Instance
+    /// made there, or nil; it calls no function value. An Instance Roblox
+    /// moves into the owner by itself, as `EquipTool` does, is not the row's.
+    fn rows_listed(&self, owner: LocalId, row: &Block) -> bool {
+        let p = self.p;
+        let mut uses = 0;
+        p.each_expr_in_block(row, &mut |e| {
+            uses += usize::from(p.expr(e).kind == TExprKind::Local(owner));
+        });
+        let mut fns: Vec<FnId> = Vec::new();
+        if uses != own_parents(p, row, owner) || !parents_made_here(p, row, Some(owner), &mut fns) {
+            return false;
+        }
+        let mut seen: HashSet<FnId> = HashSet::new();
+        while let Some(f) = fns.pop() {
+            if seen.insert(f) && !parents_made_here(p, &p.fns[f as usize].body, None, &mut fns) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether a kept row's item holds no tables, so one `table.clone`
+    /// copies it (`"flat"`); else each table in it is copied (`"deep"`).
+    fn flat_row_item(&self, item: TypeId) -> bool {
+        let Ty::Struct(s, args) = self.p.types.get(item) else {
+            return false;
+        };
+        args.is_empty()
+            && self.p.structs[*s as usize]
+                .fields
+                .iter()
+                .all(|(_, t, _)| self.holds_no_table(*t))
+    }
+
+    /// Whether a value of this type is never a table in Luau.
+    fn holds_no_table(&self, t: TypeId) -> bool {
+        match self.p.types.get(t) {
+            Ty::Bool
+            | Ty::Int
+            | Ty::Number
+            | Ty::String
+            | Ty::Nil
+            | Ty::Unit
+            | Ty::Buffer
+            | Ty::Fn(..)
+            | Ty::Class(_)
+            | Ty::Tag(_)
+            | Ty::Kids(_)
+            | Ty::Entity(_)
+            | Ty::Data(..)
+            | Ty::Enum(_) => true,
+            Ty::Optional(t) => self.holds_no_table(*t),
+            Ty::OwnEnum(e, args) => args.is_empty() && !self.p.enums[*e as usize].has_data(),
+            _ => false,
+        }
     }
 
     /// Whether a field of a list's items is kept in several slots.
@@ -5843,9 +6485,7 @@ impl Writer<'_> {
                     .filter(|i| self.followed.contains(i))
                     .map(|&i| self.show_set(i))
                     .collect();
-                if !here.is_empty() {
-                    self.line(&format!("rivet_show({})", here.join(", ")));
-                }
+                self.show(&here, None);
             }
             // The item was just set through, so it is there.
             TExprKind::ShowItem(shows, list, index, field) => {
@@ -5854,22 +6494,18 @@ impl Writer<'_> {
                     .filter(|i| self.followed.contains(i))
                     .map(|&i| self.show_set(i))
                     .collect();
-                if here.is_empty() {
-                } else if self.patch_rows
+                if !here.is_empty()
+                    && self.patch_rows
                     && self.columnar(*list).is_none()
                     && !self.flat_item_field(*list, field)
                 {
                     let (field, list, index) = (field.clone(), *list, *index);
                     let l = self.value(list);
                     let i = self.value(index);
-                    self.line(&format!(
-                        "rivet_show_item({}[{}], \"{field}\", {})",
-                        l.at(P_ATOM),
-                        i.text,
-                        here.join(", ")
-                    ));
+                    let item = format!("{}[{}]", l.at(P_ATOM), i.text);
+                    self.show(&here, Some((&item, &field)));
                 } else {
-                    self.line(&format!("rivet_show({})", here.join(", ")));
+                    self.show(&here, None);
                 }
             }
             TExprKind::Dirty(s, record) => {
@@ -5930,9 +6566,34 @@ impl Writer<'_> {
                 } else {
                     let sets: Vec<String> = shows.iter().map(|&i| self.show_set(i)).collect();
                     let o = self.value(owner);
-                    self.row_each = rows;
+                    // Each row's own lines name what it puts in the owner,
+                    // or the owner's children are read after it is made.
+                    let (listed, flat) = match b.stmts.as_slice() {
+                        [
+                            TStmt::Each {
+                                var: Some(v),
+                                body: row,
+                                ..
+                            },
+                        ]
+                        | [
+                            TStmt::Range {
+                                var: Some(v),
+                                body: row,
+                                ..
+                            },
+                        ] if rows => {
+                            let listed = match self.p.expr(owner).kind {
+                                TExprKind::Local(l) => self.rows_listed(l, row).then_some(l),
+                                _ => None,
+                            };
+                            (listed, self.flat_row_item(self.p.locals[*v as usize].ty))
+                        }
+                        _ => (None, false),
+                    };
+                    self.row_each = rows.then_some(listed);
                     let f = self.value(body);
-                    self.row_each = false;
+                    self.row_each = None;
                     if rows {
                         // The fields a row sets again by itself; a field kept
                         // in several slots is not one key of the item.
@@ -5956,9 +6617,11 @@ impl Writer<'_> {
                             format!("{{ {} }}, ", named.join(", "))
                         };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {fields}{})",
+                            "rivet_rows({}, {}, {}, \"{}\", {fields}{})",
                             o.text,
                             f.text,
+                            listed.is_some(),
+                            if flat { "flat" } else { "deep" },
                             sets.join(", ")
                         ));
                     } else {
@@ -6704,6 +7367,15 @@ impl Writer<'_> {
         let mut levels: Vec<bool> = Vec::new();
         let mut chain = false;
         let n = arms.len();
+        // Past `ARMS` arms, the chain goes on in another after it, which runs
+        // when none of the arms before fit: Luau reads no deeper.
+        let rest = (n > ARMS).then(|| {
+            let t = self.temp();
+            self.line(&format!("local {t} = false"));
+            t
+        });
+        let mut run = 0;
+        let mut in_rest = false;
         for (i, arm) in arms.iter().enumerate() {
             // A Result's `Ok` is the value itself, and its `Err` holds the
             // error second.
@@ -6726,6 +7398,32 @@ impl Writer<'_> {
                 self.indent -= 1;
                 break;
             }
+            if let Some(r) = &rest
+                && chain
+                && run >= ARMS
+            {
+                self.line("else");
+                self.indent += 1;
+                self.line(&format!("{r} = true"));
+                self.indent -= 1;
+                while let Some(nested) = levels.pop() {
+                    self.line("end");
+                    if nested {
+                        self.indent -= 1;
+                    }
+                }
+                if in_rest {
+                    self.indent -= 1;
+                    self.line("end");
+                }
+                self.line(&format!("if {r} then"));
+                self.indent += 1;
+                self.line(&format!("{r} = false"));
+                in_rest = true;
+                chain = false;
+                run = 0;
+            }
+            run += 1;
             let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en, result));
             let simple = arm.guard.is_none_or(|g| !self.needs_stmts(g));
             if simple {
@@ -6778,6 +7476,10 @@ impl Writer<'_> {
             if nested {
                 self.indent -= 1;
             }
+        }
+        if in_rest {
+            self.indent -= 1;
+            self.line("end");
         }
     }
 
@@ -7195,6 +7897,143 @@ impl Writer<'_> {
         }
     }
 
+    /// `a op b`, from the values of `a` and `b`; `e` is the operation.
+    fn binary_val(&mut self, e: TExprId, op: BinOp, b: TExprId, va: Val, mut vb: Val) -> Val {
+        let (sym, prec) = op_info(op);
+        if checked_division(self.p, e) {
+            // An int is whole: `//` or `%` by 0 stops, naming the line.
+            // A divisor read twice for free is tested in place.
+            vb = if self.stable(b) {
+                let b = vb.at(P_CMP + 1);
+                Val::atom(format!(
+                    "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
+                ))
+            } else {
+                Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
+            };
+        }
+        // Left-associative, but for `..` and `^`, which Luau reads from
+        // the right: then the left side needs the parentheses.
+        let (la, lb) = match op {
+            BinOp::Pow => (prec + 1, prec),
+            // Joining strings gives the same text either way round.
+            BinOp::Join => (prec, prec),
+            _ => (prec, prec + 1),
+        };
+        Val {
+            text: format!("{} {sym} {}", va.at(la), vb.at(lb)),
+            prec,
+        }
+    }
+
+    /// A chain of more than `PIECE` terms (`chain_family`): its first term,
+    /// then each step's operation, operator and term, in order.
+    fn long_chain(&self, e: TExprId) -> Option<Chain> {
+        let TExprKind::Binary(op, _, _) = self.p.expr(e).kind else {
+            return None;
+        };
+        let family = chain_family(op)?;
+        let mut steps = Vec::new();
+        let mut at = e;
+        while let TExprKind::Binary(op, a, b) = self.p.expr(at).kind
+            && chain_family(op) == Some(family)
+        {
+            steps.push((at, op, b));
+            at = a;
+        }
+        if steps.len() < PIECE {
+            return None;
+        }
+        steps.reverse();
+        Some((at, steps))
+    }
+
+    /// A long chain built in a local, `PIECE` terms at a time, so Luau never
+    /// holds more than that many at once:
+    ///
+    /// ```text
+    /// local _1 = v0 + v1 + ... + v31
+    /// _1 = _1 + v32 + ... + v63
+    /// ```
+    fn chain_in_pieces(&mut self, first: TExprId, steps: Vec<(TExprId, BinOp, TExprId)>) -> Val {
+        let mut terms = vec![first];
+        terms.extend(steps.iter().map(|&(_, _, t)| t));
+        let acc = self.temp();
+        let mut at = 0;
+        loop {
+            let end = (at + PIECE).min(terms.len());
+            let mut vs = self.values(&terms[at..end]).into_iter();
+            let mut v = if at == 0 {
+                vs.next().unwrap()
+            } else {
+                Val::atom(acc.clone())
+            };
+            let from = if at == 0 { 1 } else { at };
+            for (k, vb) in (from..end).zip(vs) {
+                let (node, op, b) = steps[k - 1];
+                v = self.binary_val(node, op, b, v, vb);
+            }
+            if end == terms.len() {
+                return v;
+            }
+            let local_ = if at == 0 { "local " } else { "" };
+            self.line(&format!("{local_}{acc} = {}", v.text));
+            at = end;
+        }
+    }
+
+    /// A string with more than `PIECE` values in it, joined in a local from
+    /// strings of `PIECE` values each.
+    fn interp_in_pieces(&mut self, pieces: &[Piece]) -> Val {
+        let mut groups: Vec<Vec<&Piece>> = vec![Vec::new()];
+        let mut count = 0;
+        for p in pieces {
+            if matches!(p, Piece::Value(_)) {
+                if count == PIECE {
+                    groups.push(Vec::new());
+                    count = 0;
+                }
+                count += 1;
+            }
+            groups.last_mut().unwrap().push(p);
+        }
+        let acc = self.temp();
+        let n = groups.len();
+        for (i, group) in groups.into_iter().enumerate() {
+            let es: Vec<TExprId> = group
+                .iter()
+                .filter_map(|p| match p {
+                    Piece::Value(v) => Some(*v),
+                    Piece::Text(_) => None,
+                })
+                .collect();
+            let mut vs = self.values(&es).into_iter();
+            let mut text = String::from("`");
+            for p in group {
+                match p {
+                    Piece::Text(t) => interp_text(&mut text, t),
+                    Piece::Value(_) => {
+                        text.push('{');
+                        text.push_str(&vs.next().unwrap().text);
+                        text.push('}');
+                    }
+                }
+            }
+            text.push('`');
+            if i == 0 {
+                self.line(&format!("local {acc} = {text}"));
+            } else if i + 1 < n {
+                self.line(&format!("{acc} ..= {text}"));
+            } else {
+                return Val {
+                    text: format!("{acc} .. {text}"),
+                    prec: P_CONCAT,
+                };
+            }
+        }
+        Val::atom(acc)
+    }
+
     fn value_raw(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
         if matches!(
@@ -7372,35 +8211,14 @@ impl Writer<'_> {
                     }
                 }
             }
+            TExprKind::Binary(..) if let Some((first, steps)) = self.long_chain(e) => {
+                self.chain_in_pieces(first, steps)
+            }
             TExprKind::Binary(op, a, b) => {
-                let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
                 let mut vs = vs.into_iter();
-                let (va, mut vb) = (vs.next().unwrap(), vs.next().unwrap());
-                if checked_division(self.p, e) {
-                    // An int is whole: `//` or `%` by 0 stops, naming the line.
-                    // A divisor read twice for free is tested in place.
-                    vb = if self.stable(*b) {
-                        let b = vb.at(P_CMP + 1);
-                        Val::atom(format!(
-                            "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
-                        ))
-                    } else {
-                        Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
-                    };
-                }
-                // Left-associative, but for `..` and `^`, which Luau reads from
-                // the right: then the left side needs the parentheses.
-                let (la, lb) = match op {
-                    BinOp::Pow => (prec + 1, prec),
-                    // Joining strings gives the same text either way round.
-                    BinOp::Join => (prec, prec),
-                    _ => (prec, prec + 1),
-                };
-                Val {
-                    text: format!("{} {sym} {}", va.at(la), vb.at(lb)),
-                    prec,
-                }
+                let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
+                self.binary_val(e, *op, *b, va, vb)
             }
             TExprKind::Not(a) => {
                 let v = self.value(*a);
@@ -7687,6 +8505,12 @@ impl Writer<'_> {
                     text: format!("#{}", v.at(P_ATOM)),
                     prec: P_UNARY,
                 }
+            }
+            TExprKind::Interp(pieces)
+                if pieces.iter().filter(|p| matches!(p, Piece::Value(_))).count() > PIECE =>
+            {
+                let pieces = pieces.clone();
+                self.interp_in_pieces(&pieces)
             }
             TExprKind::Interp(pieces) => {
                 let es: Vec<TExprId> = pieces

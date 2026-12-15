@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 714 281 721 161 722 162 723 161 725 273 726 275 727 276 728 277 729 286 730 287 732 289 733 290 735 291 736 292 738 294 739 295 740 296 746 289 748 582 750 583 751 584 757 586 762 587 765 588 770 589 771 590 772 591 774 592 779 593 780 594 781 595 782 596 783 587 786 599 789 600 794 601 795 602 796 603 797 604 798 605 799 606 800 607 801 599 804 610 806 611 807 612 808 613 809 614 810 615 811 616 812 617 813 618 814 610 817 621 819 622 825 623 830 624 831 625 832 626 833 627 834 628 835 629 837 630 838 631 845 621 848 586 854 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 733 281 740 161 741 162 742 161 744 273 745 275 746 276 747 277 748 286 749 287 751 289 752 290 754 291 755 292 757 294 758 295 759 296 765 289 767 582 769 583 770 584 776 586 781 587 784 588 789 589 790 590 791 591 793 592 802 593 803 594 804 595 805 596 806 587 809 599 812 600 817 601 818 602 819 603 820 604 821 605 822 606 823 607 824 599 827 610 829 611 830 612 831 613 832 614 833 615 834 616 835 617 836 618 837 610 840 621 842 622 848 623 853 624 854 625 855 626 856 627 857 628 858 629 860 630 861 631 868 621 871 586 877 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -181,35 +181,47 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -218,26 +230,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -249,17 +263,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -705,7 +724,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			end
 		end
 
-		rivet_show(table.unpack(shows))
+		rivet_show_sets(nil, nil, table.unpack(shows))
 	end)
 
 	return mine
@@ -763,19 +782,23 @@ do
 				local _2 = Instance.new("TextLabel")
 
 				local function _3()
-					return `Jar {Keeper.record.jar} / {5}`
+					_2.Text = `Jar {Keeper.record.jar} / {5}`
 				end
 
-				rivet_follow(_2, "Text", _3, rivet_shows[4])
+				rivet_follow(_2, _3, rivet_shows[4])
 				_2.Position = UDim2.new(0, 16, 0, 16)
 				_2.Size = UDim2.new(0, 300, 0, 34)
 				_2.BackgroundTransparency = 1
 
 				local function _4()
-					return if Keeper.record.jar > 0 then FIREFLY else LIGHT
+					if Keeper.record.jar > 0 then
+						_2.TextColor3 = FIREFLY
+					else
+						_2.TextColor3 = LIGHT
+					end
 				end
 
-				rivet_follow(_2, "TextColor3", _4, rivet_shows[4])
+				rivet_follow(_2, _4, rivet_shows[4])
 				_2.TextStrokeTransparency = 0.4
 				_2.TextScaled = true
 				_2.TextXAlignment = Enum.TextXAlignment.Left
@@ -787,10 +810,10 @@ do
 				local _5 = Instance.new("TextLabel")
 
 				local function _6()
-					return `{Keeper.record.banked} set free    {title(Keeper.record.banked)}`
+					_5.Text = `{Keeper.record.banked} set free    {title(Keeper.record.banked)}`
 				end
 
-				rivet_follow(_5, "Text", _6, rivet_shows[3])
+				rivet_follow(_5, _6, rivet_shows[3])
 				_5.Position = UDim2.new(0, 16, 0, 52)
 				_5.Size = UDim2.new(0, 360, 0, 26)
 				_5.BackgroundTransparency = 1
@@ -817,16 +840,16 @@ do
 			local textlabel = Instance.new("TextLabel")
 
 			local function _8()
-				return note
+				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, "Text", _8, rivet_shows[1])
+			rivet_follow(textlabel, _8, rivet_shows[1])
 
 			local function _9()
-				return note ~= ""
+				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, "Visible", _9, rivet_shows[1])
+			rivet_follow(textlabel, _9, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -260, 1, -100)
 			textlabel.Size = UDim2.new(0, 520, 0, 36)
 			textlabel.BackgroundColor3 = PANEL

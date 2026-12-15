@@ -1,0 +1,54 @@
+pub enum Curio {
+    Teacup
+    Pocketwatch
+    Snowglobe
+    Compass
+}
+
+pub enum Stage {
+    Waiting
+    Open
+    Sold
+    Unsold
+}
+
+pub struct Lot {
+    number: int = 0
+    curio: Curio = .Teacup
+    stage: Stage = .Waiting
+    bid: int = 0
+    leader: string? = nil
+    seconds: int = 0
+}
+
+pub struct Row {
+    name: string
+    worth: int
+    count: int
+}
+
+pub synced var lot = Lot()
+pub synced var board: [Row] = []
+
+pub fn seat(name: string) {
+    board.push(Row(name: name, worth: 0, count: 0))
+}
+
+pub fn open(curio: Curio) {
+    lot = Lot(number: lot.number + 1, curio: curio, stage: .Open, seconds: 30)
+}
+
+pub fn tick() {
+    lot.seconds -= 1
+}
+
+pub fn bid(name: string, price: int) {
+    lot.bid = price
+    lot.leader = name
+}
+
+pub fn hammer(row: int, worth: int) {
+    lot.stage = .Sold
+    board[row].worth += worth
+    board[row].count += 1
+}

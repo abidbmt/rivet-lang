@@ -19,7 +19,9 @@ commit research/pains/out/code.json names, through research/bench/bundle.py (req
 of the job's own, such as code a library wrote for it. `--!alias name=repo/path` gives the mounted
 code a `require("@name/...")` alias that its build tool, not a .luaurc, holds. A form marked `--!roblox-only` needs Roblox's own types as its library loads, and runs
 only there. A job's `remote-stand-in.luau` goes before every form, off Roblox and on it, since a
-Luau execution task has no players to send to.
+Luau execution task has no players to send to. A job's `harness.luau`, when there, times every
+form alike: each form is a module handing it functions (Rivet's, the names its `--!form` line
+lists), and it goes after the form. A stand-in that is the one line `--!use path` is that file.
 
 Each run prints a line for each thing timed, `<time> <unit>, <form>: <what the world holds after>`,
 and may print `<n> bytes a <remote>, <m> as sent`. Every form must print the same thing after its
@@ -76,7 +78,7 @@ def build(job, form, roblox):
         head += "--!native\n"
     stands = ""
     if not roblox:
-        stands += open(stand_in, encoding="utf-8").read() + "\n"
+        stands += stand_in_text(stand_in) + "\n"
     remotes = os.path.join(folder, "remote-stand-in.luau")
     if os.path.exists(remotes):
         stands += open(remotes, encoding="utf-8").read() + "\n"
@@ -116,6 +118,9 @@ def build(job, form, roblox):
             open(plain, "w", encoding="utf-8").write(text)
             text = bundle_without_stand_in(plain, specs, aliases)
         body = text
+    harness = os.path.join(folder, "harness.luau")
+    if os.path.exists(harness):
+        body = with_harness(body, form, open(harness, encoding="utf-8").read())
     # A module with any `@native` function runs only those as native code, and one with none runs
     # all of it so under --codegen: the stand-ins, which stand for Roblox's own C++, run as native
     # code for every form alike.
@@ -125,6 +130,25 @@ def build(job, form, roblox):
     path = os.path.join(OUT, name)
     open(path, "w", encoding="utf-8").write(head + stands + body)
     return path
+
+
+def stand_in_text(path):
+    """A stand-in's text; one that is a single line `--!use path` is that file, from the repository's
+    root, so a job can run on the Instances research/bench timed its libraries on."""
+    text = open(path, encoding="utf-8").read()
+    use = re.fullmatch(r"--!use (\S+)\s*", text)
+    return open(os.path.join(ROOT, use.group(1)), encoding="utf-8").read() if use else text
+
+
+def with_harness(body, form, harness):
+    """A form as a module whose functions the job's harness times: the form's Luau runs inside a
+    function, and the harness after it gets what it gives back as `rivet_form`. Rivet's program
+    gives back nothing (`return nil`), so it gives the names the harness's `--!form` line lists."""
+    names = [n.strip() for n in re.search(r"(?m)^--!form (.+)$", harness).group(1).split(",")]
+    if form == "rivet":
+        end = body.rindex("return nil")
+        body = body[:end] + "return { " + ", ".join(f"{n} = {n}" for n in names) + " }" + body[end + len("return nil"):]
+    return f"local rivet_form = (function()\n{body}\nend)()\nlocal rivet_form_name = \"{form}\"\n{harness}"
 
 
 def native(text):
@@ -150,7 +174,7 @@ def bundle_without_stand_in(bench, mounts, aliases):
 
 def forms_of(job, only):
     folder = os.path.join(HERE, job)
-    names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".luau") and f not in ("prelude.luau", "stand-in.luau", "remote-stand-in.luau"))
+    names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".luau") and f not in ("prelude.luau", "stand-in.luau", "remote-stand-in.luau", "harness.luau"))
     names = (["rivet"] if os.path.exists(os.path.join(folder, "main.rivet")) else []) + names
     return [n for n in names if not only or n in only]
 

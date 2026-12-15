@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 612 29 614 30 620 31 626 33 627 34 630 37 634 38 641 39 642 38 643 40 644 38 645 41 646 38 653 44 659 46 677 37 683 0", {"input.rivet", 0}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 631 29 633 30 639 31 645 33 646 34 649 37 653 38 660 39 661 38 662 40 663 38 664 41 665 38 672 44 678 46 696 37 702 0", {"input.rivet", 0}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -183,35 +183,47 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -220,26 +232,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -251,17 +265,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -638,15 +657,15 @@ do
 					local _4 = GuiService.ViewportDisplaySize
 
 					if _4 == Enum.DisplaySize.Small then
-						return 0.8
+						_2.Scale = 0.8
 					elseif _4 == Enum.DisplaySize.Large then
-						return 1.5
+						_2.Scale = 1.5
 					else
-						return 1
+						_2.Scale = 1
 					end
 				end
 
-				rivet_follow(_2, "Scale", _3, rivet_shows[1])
+				rivet_follow(_2, _3, rivet_shows[1])
 				_2.Parent = screengui
 			end
 
@@ -660,16 +679,16 @@ do
 				local _6 = Instance.new("TextLabel")
 
 				local function _7()
-					return `jar {input_Net_actions.jar:GetState()}`
+					_6.Text = `jar {input_Net_actions.jar:GetState()}`
 				end
 
-				rivet_follow(_6, "Text", _7, rivet_shows[3])
+				rivet_follow(_6, _7, rivet_shows[3])
 
 				local function _8()
-					return UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+					_6.Visible = UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
 				end
 
-				rivet_follow(_6, "Visible", _8, rivet_shows[2])
+				rivet_follow(_6, _8, rivet_shows[2])
 				_6.Parent = screengui
 			end
 		end
