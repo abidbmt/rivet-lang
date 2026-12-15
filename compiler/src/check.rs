@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
 use crate::source::{Part, Span};
@@ -1172,7 +1172,7 @@ impl<'a> Checker<'a> {
                         );
                         let mut d = Diagnostic::new(n.span, format!("{file} has no `{}`", n.text));
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                             self.use_near.insert((self.cur, near));
                         }
                         self.diags.push(d);
@@ -1711,7 +1711,8 @@ impl<'a> Checker<'a> {
                 span,
                 format!("`{name}` is a package of this game, not used here"),
             )
-            .help(format!("write `use {name}` at the top of this file"));
+            .help(format!("write `use {name}` at the top of this file"))
+            .fix(Fix::Use(name.to_string()));
         } else if self.below.iter().any(|n| n == name) {
             d = d.help(format!(
                 "`{name}` is made further down: a function inside a block is called after it"
@@ -1758,7 +1759,7 @@ impl<'a> Checker<'a> {
                     "`{near}` is a type: a value of it is named first, as a function's value `{name}: {near}` or with `let {name} = ...`"
                 ));
             } else {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
         }
         self.diags.push(d);
@@ -2219,7 +2220,7 @@ impl<'a> Checker<'a> {
                 );
                 let mut d = Diagnostic::new(span, format!("no type `{name}`"));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 ERROR
@@ -2249,7 +2250,7 @@ impl<'a> Checker<'a> {
                 let mut d =
                     Diagnostic::new(span, format!("the package `{pkg}` has no type `{name}`"));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 ERROR
@@ -3307,7 +3308,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no asset `{}`", def.name, name.text),
         );
         d = match near {
-            Some(near) => d.help(format!("did you mean `{near}`?")),
+            Some(near) => d.did_you_mean(&near),
             None if names.is_empty() => d,
             None => d.help(format!("its assets are {}", names.join(", "))),
         };
@@ -3784,7 +3785,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no action `{}`", def.name, name.text),
         );
         d = match near {
-            Some(near) => d.help(format!("did you mean `{near}`?")),
+            Some(near) => d.did_you_mean(&near),
             None => d.help(format!("its actions are {}", names.join(", "))),
         };
         self.diags.push(d);
@@ -6087,7 +6088,7 @@ impl<'a> Checker<'a> {
                                     format!("`{}` has no field `{}`", def.name, field.text),
                                 );
                                 if let Some(near) = near {
-                                    d = d.help(format!("did you mean `{near}`?"));
+                                    d = d.did_you_mean(&near);
                                 }
                                 self.diags.push(d);
                                 return;
@@ -7973,7 +7974,7 @@ impl<'a> Checker<'a> {
                 format!("`{}` has no case `{}`", def.name, name.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             if let Some(args) = args {
@@ -8142,7 +8143,7 @@ impl<'a> Checker<'a> {
                 format!("`Enum.{}` has no `{}`", en.name, item.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             return self.err_expr(span);
@@ -8163,7 +8164,7 @@ impl<'a> Checker<'a> {
             format!("{} has no `{}`", api.classes[class].name, field.text),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         }
         self.diags.push(d);
     }
@@ -8201,7 +8202,7 @@ impl<'a> Checker<'a> {
                             format!("`{n}` has no field `{}`", name.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                             meant.push(near);
                         }
                         self.diags.push(d);
@@ -8287,7 +8288,13 @@ impl<'a> Checker<'a> {
         );
         if let Some(near) = Self::nearest(&field.text, ["add", "remove", "has", "len"].into_iter())
         {
-            d = d.help(format!("did you mean `{n}.{near}`?"));
+            d = d
+                .help(format!("did you mean `{n}.{near}`?"))
+                .fix(Fix::Replace {
+                    title: format!("Change to `{near}`"),
+                    span: field.span,
+                    text: near.to_string(),
+                });
         }
         self.diags.push(d);
     }
@@ -8343,7 +8350,7 @@ impl<'a> Checker<'a> {
                             format!("`{n}` has no field `{}`", name.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         continue;
@@ -8401,7 +8408,7 @@ impl<'a> Checker<'a> {
             ),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         } else if def.children.is_some() && !def.fields.is_empty() {
             let kids: Vec<String> = def
                 .fields
@@ -8577,7 +8584,7 @@ impl<'a> Checker<'a> {
                         format!("`{}` has no `{}`", lib.name, field.text),
                     );
                     if let Some(near) = near {
-                        d = d.help(format!("did you mean `{near}`?"));
+                        d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
                 }
@@ -8611,7 +8618,7 @@ impl<'a> Checker<'a> {
                     let mut d =
                         Diagnostic::new(field.span, format!("Roblox has no enum `{}`", field.text));
                     if let Some(near) = near {
-                        d = d.help(format!("did you mean `{near}`?"));
+                        d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
                 }
@@ -8740,7 +8747,7 @@ impl<'a> Checker<'a> {
                     let mut diag =
                         Diagnostic::new(field.span, format!("{} has no `{}`", dt.name, field.text));
                     if let Some(near) = near {
-                        diag = diag.help(format!("did you mean `{near}`?"));
+                        diag = diag.did_you_mean(&near);
                     }
                     self.diags.push(diag);
                     self.err_expr(span)
@@ -8764,7 +8771,7 @@ impl<'a> Checker<'a> {
                             format!("`{}` has no field `{}`", def.name, field.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         self.err_expr(span)
@@ -9605,7 +9612,7 @@ impl<'a> Checker<'a> {
                                 format!("`{}` has no function `{}`", dt.name, method.text),
                             );
                             if let Some(near) = near {
-                                d = d.help(format!("did you mean `{near}`?"));
+                                d = d.did_you_mean(&near);
                             }
                             self.diags.push(d);
                             return self.err_expr(span);
@@ -9866,7 +9873,7 @@ impl<'a> Checker<'a> {
                             format!("`{fname}` has no value named `{}`", n.text),
                         );
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         ok = false;
@@ -10076,7 +10083,7 @@ impl<'a> Checker<'a> {
             format!("`{}` has no method `{}`", def.name, name.text),
         );
         if let Some(near) = near {
-            d = d.help(format!("did you mean `{near}`?"));
+            d = d.did_you_mean(&near);
         }
         self.diags.push(d);
         for a in args {
@@ -10172,7 +10179,7 @@ impl<'a> Checker<'a> {
                 format!("`{sname}` has no function `{}`", name.text),
             );
             if let Some(near) = near {
-                d = d.help(format!("did you mean `{near}`?"));
+                d = d.did_you_mean(&near);
             }
             self.diags.push(d);
             for a in args {
@@ -11216,7 +11223,7 @@ impl<'a> Checker<'a> {
                     let mut diag =
                         Diagnostic::new(n.span, format!("`{path}` takes no field `{}`", n.text));
                     if let Some(near) = near {
-                        diag = diag.help(format!("did you mean `{near}`?"));
+                        diag = diag.did_you_mean(&near);
                         meant.insert(near);
                     }
                     self.diags.push(diag);
@@ -11424,7 +11431,7 @@ impl<'a> Checker<'a> {
                         let mut d =
                             Diagnostic::new(name.span, format!("a list has no method `{other}`"));
                         if let Some(near) = near {
-                            d = d.help(format!("did you mean `{near}`?"));
+                            d = d.did_you_mean(&near);
                         }
                         self.diags.push(d);
                         self.err_expr(span)
@@ -11638,7 +11645,7 @@ impl<'a> Checker<'a> {
                     format!("`{}` has no field `{}`", def.name, name.text),
                 );
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                     meant.push(near);
                 }
                 self.diags.push(d);
@@ -11957,7 +11964,7 @@ impl<'a> Checker<'a> {
             other => {
                 let mut d = Diagnostic::new(name.span, format!("a set has no method `{other}`"));
                 if let Some(near) = Self::nearest(other, METHODS.into_iter()) {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 for a in args {
@@ -12195,9 +12202,19 @@ impl<'a> Checker<'a> {
                             .collect::<Vec<_>>()
                             .join(", ");
                         let first = &missing[0];
+                        let arms = def
+                            .cases
+                            .iter()
+                            .filter(|c| missing.contains(&c.name))
+                            .map(|c| match c.fields.len() {
+                                0 => c.name.clone(),
+                                n => format!("{}({})", c.name, vec!["_"; n].join(", ")),
+                            })
+                            .collect();
                         self.diags.push(
                             Diagnostic::new(span, format!("this `match` misses {list}"))
-                                .help(format!("add `{first} => ...`, or `_ => ...` for the rest")),
+                                .help(format!("add `{first} => ...`, or `_ => ...` for the rest"))
+                                .fix(Fix::Arms(arms)),
                         );
                     }
                 }
@@ -12223,7 +12240,20 @@ impl<'a> Checker<'a> {
                             None => format!("add `{first}(_) => ...`"),
                         };
                         self.diags.push(
-                            Diagnostic::new(span, format!("this `match` misses {list}")).help(help),
+                            Diagnostic::new(span, format!("this `match` misses {list}"))
+                                .help(help)
+                                .fix(Fix::Arms(
+                                    missing
+                                        .iter()
+                                        .map(|m| {
+                                            if m.contains('(') {
+                                                m.clone()
+                                            } else {
+                                                format!("{m}(_)")
+                                            }
+                                        })
+                                        .collect(),
+                                )),
                         );
                     }
                 }
@@ -12745,7 +12775,7 @@ impl<'a> Checker<'a> {
                 let near = Self::nearest(name, def.cases.iter().map(|c| c.name.as_str()));
                 let mut d = Diagnostic::new(span, format!("`{}` has no case `{name}`", def.name));
                 if let Some(near) = near {
-                    d = d.help(format!("did you mean `{near}`?"));
+                    d = d.did_you_mean(&near);
                 }
                 self.diags.push(d);
                 None

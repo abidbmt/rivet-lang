@@ -12,6 +12,48 @@ pub struct Diagnostic {
     /// For a warning, the lint that gave it (`crate::lints`); `None` for an
     /// error, which stops the build.
     pub lint: Option<Lint>,
+    /// The edits that make the fix `help` names, when it names one edit:
+    /// the editor offers each as a quick fix.
+    fixes: Vec<Fix>,
+}
+
+/// One fix a diagnostic offers, as edits to the file. Those that need the
+/// file's text to place (a line's indent, where its `use`s end) are worked
+/// out by the editor, which has it (`editor::fixes`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fix {
+    /// Write `text` in place of `span`.
+    Replace {
+        title: String,
+        span: Span,
+        text: String,
+    },
+    /// Add an arm for each of these patterns at the end of the `match` the
+    /// diagnostic marks, each giving `error("...")` until written.
+    Arms(Vec<String>),
+    /// Take out the statement whose first line holds `span`, when the
+    /// statement is that one line.
+    RemoveLine { title: String, span: Span },
+    /// Keep the value of the `let` or `var` whose name is at `span`, as a
+    /// line of its own, without the name.
+    Unname(Span),
+    /// Add `use <name>` above the file's first line of code.
+    Use(String),
+}
+
+impl Fix {
+    /// What the editor's menu says.
+    pub fn title(&self) -> String {
+        match self {
+            Fix::Replace { title, .. } | Fix::RemoveLine { title, .. } => title.clone(),
+            Fix::Arms(pats) => match pats.as_slice() {
+                [one] => format!("Add `{one} => ...`"),
+                _ => format!("Add the {} missing arms", pats.len()),
+            },
+            Fix::Unname(_) => "Keep the value without the name".to_string(),
+            Fix::Use(name) => format!("Add `use {name}`"),
+        }
+    }
 }
 
 impl Diagnostic {
@@ -21,6 +63,7 @@ impl Diagnostic {
             message: message.into(),
             help: None,
             lint: None,
+            fixes: Vec::new(),
         }
     }
 
@@ -39,6 +82,30 @@ impl Diagnostic {
     pub fn help(mut self, help: impl Into<String>) -> Diagnostic {
         self.help = Some(help.into());
         self
+    }
+
+    /// A fix the editor offers.
+    pub fn fix(mut self, fix: Fix) -> Diagnostic {
+        self.fixes.push(fix);
+        self
+    }
+
+    /// The fixes the editor offers, the first the one `help` names.
+    pub fn fixes(&self) -> &[Fix] {
+        &self.fixes
+    }
+
+    /// `help: did you mean `near`?`, with the fix that writes `near` in
+    /// place of the name the diagnostic marks.
+    pub fn did_you_mean(self, near: impl std::fmt::Display) -> Diagnostic {
+        let near = near.to_string();
+        let span = self.span;
+        self.help(format!("did you mean `{near}`?"))
+            .fix(Fix::Replace {
+                title: format!("Change to `{near}`"),
+                span,
+                text: near,
+            })
     }
 
     /// The error as the `rivet` command prints it:

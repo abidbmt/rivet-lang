@@ -10,6 +10,27 @@ pub const STARTER: &str = include_str!("starter/main.rivet");
 /// The VS Code extension's package, as the release ships it beside rivet.exe.
 pub const EXTENSION: &str = "rivet-vscode-win32-x64.vsix";
 
+/// Rivet's Neovim plugin, file by file, as `rivet setup` puts it in
+/// Neovim's packages (`editors/nvim`).
+pub const NEOVIM: &[(&str, &str)] = &[
+    (
+        "plugin/rivet.lua",
+        include_str!("../../editors/nvim/plugin/rivet.lua"),
+    ),
+    (
+        "ftdetect/rivet.lua",
+        include_str!("../../editors/nvim/ftdetect/rivet.lua"),
+    ),
+    (
+        "ftplugin/rivet.lua",
+        include_str!("../../editors/nvim/ftplugin/rivet.lua"),
+    ),
+    (
+        "syntax/rivet.vim",
+        include_str!("../../editors/nvim/syntax/rivet.vim"),
+    ),
+];
+
 /// `rivet new <dir>`: a folder holding `main.rivet`, ready for `rivet dev`.
 pub fn new_game(dir: &Path) -> Result<String, String> {
     let main = dir.join("main.rivet");
@@ -105,6 +126,7 @@ pub fn setup() -> Result<String, String> {
                 .to_string()
         }
     });
+    out.push_str(&install_neovim()?);
     out.push_str("\nOpen a new terminal, then: rivet new my-game\n");
     Ok(out)
 }
@@ -150,6 +172,56 @@ fn on_path(dir: &Path) -> Result<String, String> {
             "could not add {shown} to your PATH ({}); add it in Settings, \"Edit environment variables for your account\"\n",
             String::from_utf8_lossy(&run.stderr).trim()
         ),
+    })
+}
+
+/// Neovim's own folders: its config and its data, where packages go
+/// (`stdpath('config')` and `stdpath('data')`).
+fn neovim_dirs() -> Option<(PathBuf, PathBuf)> {
+    if cfg!(windows) {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+        return Some((local.join("nvim"), local.join("nvim-data")));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let xdg = |var: &str, default: &str| {
+        std::env::var_os(var)
+            .filter(|v| !v.is_empty())
+            .map_or_else(|| home.join(default), PathBuf::from)
+    };
+    Some((
+        xdg("XDG_CONFIG_HOME", ".config").join("nvim"),
+        xdg("XDG_DATA_HOME", ".local/share").join("nvim"),
+    ))
+}
+
+/// Puts Rivet's plugin in Neovim's packages, where Neovim loads it at
+/// start, when Neovim has been used on this computer.
+fn install_neovim() -> Result<String, String> {
+    let Some((config, data)) = neovim_dirs() else {
+        return Ok(String::new());
+    };
+    if !config.is_dir() && !data.is_dir() {
+        return Ok(String::new());
+    }
+    let dir = data.join("site/pack/rivet/start/rivet");
+    let mut changed = false;
+    for (name, text) in NEOVIM {
+        let file = dir.join(name);
+        if std::fs::read_to_string(&file).is_ok_and(|t| t == *text) {
+            continue;
+        }
+        std::fs::create_dir_all(file.parent().unwrap())
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+        changed = true;
+    }
+    Ok(if changed {
+        format!(
+            "put Rivet's Neovim plugin in {}: it starts `rivet lsp` for .rivet files in Neovim 0.11 or newer\n",
+            dir.display()
+        )
+    } else {
+        format!("Rivet's Neovim plugin is already in {}\n", dir.display())
     })
 }
 
