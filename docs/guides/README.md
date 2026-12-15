@@ -1,0 +1,18 @@
+# Guides
+
+Each guide takes one job a Roblox game does, and shows the Rivet for it, start to finish. They assume [the tour](../tour/README.md), or at least its first twelve chapters.
+
+| Guide | The job | Luau's way, which it replaces |
+|---|---|---|
+| [Remotes](remotes.md) | the client asks, the server checks and answers | RemoteEvents named by strings, every value checked by hand |
+| [State every client sees](synced.md) | a round, a scoreboard, a lot on sale, on every screen | a remote per change, or ReplicaService, Replion |
+| [Saving](saving.md) | coins and progress kept between visits; Robux purchases | ProfileStore, DataStore retries, `ProcessReceipt` |
+| [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
+| [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
+| [Animations and sounds](assets.md) | named once by id, played by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
+| [Tags and attributes](tags.md) | things placed in Studio, with fields of their own | CollectionService, attributes by string |
+| [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
+| [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
+| [Testing](testing.md) | tests off Roblox, with players, and on real servers | TestEZ, Jest-Lua, playing in Studio |
+| [Packages and Luau](packages.md) | code by others, and Luau already in the place | Wally, pesde, Rojo |
+| [Shipping](shipping.md) | your own place, publishing, live errors, profiling | Studio by hand, the Error Report in Luau lines |

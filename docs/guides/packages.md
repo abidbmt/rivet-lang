@@ -1,0 +1,97 @@
+# Packages and Luau
+
+Code by others comes in three ways: a Luau package from Wally's or pesde's registry, a Rivet package from a folder or a git address, and Luau that is already in your place. `rivet` takes each without Rojo, Wally or pesde installed.
+
+## Adding a package
+
+```text
+$ rivet add my-game sleitnick/signal
+fetching sleitnick/signal@2.0.3
+added signal = "sleitnick/signal@2.0.3" to rivet.toml
+sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.new()
+  types: signal.Signal[T], signal.Connection
+```
+
+| You write | It adds |
+|---|---|
+| `rivet add my-game sleitnick/signal` | a Wally package, its newest version |
+| `rivet add my-game sleitnick/signal@2.0` | the newest `2.0.x` |
+| `rivet add my-game pesde:dancodesrbx/math as numbers` | a pesde package, named `numbers` in the code |
+| `rivet add my-game ../shapes` | a Rivet package from a folder |
+| `rivet add my-game https://github.com/you/shapes#v1.2` | a Rivet package from git, at a tag |
+| `rivet remove my-game numbers` | takes it out |
+
+Three files keep them:
+
+- `rivet.toml` names each package by the name the code gives it.
+- `rivet.lock` holds the exact version and a hash of its files, so the same lock always builds the same game.
+- `packages/` holds the files, so a build needs no network.
+
+A package named without a version takes its newest, and any later one in that line. Two packages that need two versions of a third, such as `0.1` and `1.2`, each get their own.
+
+## Using a Luau package
+
+A Luau package is used whole: `use signal`, then `signal.name`, in each file that uses it. Its functions, fields, methods and types come from its own Luau type annotations, so a wrong call is a compile error:
+
+```rivet,kits
+use signal
+
+var heard: [int] = []
+let hits: signal.Signal[int] = signal.new()
+let connection = hits.Connect(|n| heard.push(n))
+hits.Fire(2)
+connection.Disconnect()
+```
+
+A method is called with `.`, never `:`. A generic Luau function or type is a generic Rivet one: `function Signal.new<T...>(): Signal<T...>` is `fn new[T]() -> signal.Signal[T]`. A function whose one value is a table of fields takes them named. A value with no annotation is `any`, and what Rivet can't read yet, such as a function that gives back several values, is left out; `rivet add` lists what it left out, and why.
+
+A package's other files go in as Rojo makes them: `.json` and `.toml` as a module giving the table, `.txt` as a StringValue, `.rbxm` and `.rbxmx` as the model's one instance.
+
+## A Rivet package
+
+A Rivet package is a folder with `lib.rivet`. It is used as the game's own files are: `use shapes.{area}` reads its `lib.rivet`, and `use shapes.geo.{times}` its `geo.rivet`. Inside it, `use` names its own files.
+
+```rivet,new
+-- packages/shapes/geo.rivet
+pub fn times(a: int, b: int) -> int {
+    a * b
+}
+```
+
+```rivet
+-- packages/shapes/lib.rivet
+use geo.{times}
+
+pub fn area(w: int, h: int) -> int {
+    times(w, h)
+}
+```
+
+```rivet
+use shapes.{area}
+
+print(area(3, 4))
+```
+
+A Rivet package may name packages of its own in its own `rivet.toml`. They install beside the game's; one the game names the same way, at the same version, is shared.
+
+## Luau already in the place
+
+A game that grows out of a Luau one, or that uses a module someone keeps in the place, names it by its path from `@game/`, with what the game uses of it written out:
+
+```rivet,new
+use "@game/ServerScriptService/Modules/ShopManager" as shop {
+    fn init()
+    fn applyUpgrades(player: Player, character: Model)
+    let VERSION: string
+}
+
+shop.init()
+print(shop.VERSION)
+```
+
+Calls are checked against what you wrote. When the game starts, it stops at once if the module is missing or lacks one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
+
+## Where it is in the reference
+
+[language.md, Packages](../../language.md#packages), and the [commands](../reference/commands.md#rivet-add).

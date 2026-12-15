@@ -8,8 +8,9 @@
 //! - ```` ```rivet ```` adds to the page's program, which starts empty; every
 //!   block of a page is one program, as language.md's are. A block whose
 //!   first line is `-- name.rivet` is that file of the program; the rest is
-//!   `main.rivet`. The program compiles at -O0 and -O1, with no warning but
-//!   a name nothing uses, since a page shows a piece of a game.
+//!   `main.rivet`. The program compiles at -O0 and -O1 after each block,
+//!   and once whole gives no warning but a name nothing uses, since a page
+//!   shows a piece of a game.
 //! - ```` ```rivet,new ```` starts a new program with this block.
 //! - ```` ```rivet,fails ```` is a program of its own that must fail; the
 //!   ```` ```text ```` block after it is the errors, exactly.
@@ -194,7 +195,16 @@ impl Program {
             let (n, t) = &self.files[0];
             return SourceFile::new(n.clone(), t.clone());
         }
-        match rivet::project::load_files(self.files.clone()) {
+        // A page may show a file before main.rivet, which is then empty.
+        let mut files = self.files.clone();
+        if !files.iter().any(|(n, _)| n == "main.rivet") {
+            files.push(("main.rivet".to_string(), String::new()));
+        }
+        // A Rivet package's files are read as language.md's are, in order.
+        if files.iter().any(|(n, _)| n.starts_with("packages/")) {
+            return SourceFile::join(files);
+        }
+        match rivet::project::load_files(files) {
             Ok(f) => f,
             Err(rivet::project::LoadError::At { file, text, diag }) => {
                 panic!("{}", diag.render(&SourceFile::new(file, text)))
@@ -221,40 +231,48 @@ fn at(page: &Path, line: usize) -> String {
     )
 }
 
-/// The page's program compiles at both levels, with no warning but an
-/// unused name.
+/// The page's program compiles at both levels.
 fn compiles(program: &Program, page: &Path, line: usize) -> Result<(), String> {
     let file = program.source();
     for level in [Level::O0, Level::O1] {
-        match rivet::compile_sides(&file, level) {
-            Ok(sides) => {
-                let warned: Vec<_> = sides
-                    .warnings
-                    .iter()
-                    .filter(|d| {
-                        !matches!(d.lint, Some(Lint::Unused | Lint::Uncalled | Lint::UnusedUse))
-                    })
-                    .cloned()
-                    .collect();
-                if !warned.is_empty() {
-                    return Err(format!(
-                        "{}: the page's program warns:\n{}",
-                        at(page, line),
-                        rivet::diag::render_all(&warned, &file)
-                    ));
-                }
-            }
-            Err(d) => {
-                return Err(format!(
-                    "{}: the page's program doesn't compile at {}:\n{}",
-                    at(page, line),
-                    level.name(),
-                    rivet::diag::render_all(&d, &file)
-                ));
-            }
+        if let Err(d) = rivet::compile_sides(&file, level) {
+            return Err(format!(
+                "{}: the page's program doesn't compile at {}:\n{}",
+                at(page, line),
+                level.name(),
+                rivet::diag::render_all(&d, &file)
+            ));
         }
     }
     Ok(())
+}
+
+/// A program, whole, gives no warning but a name nothing uses, since a
+/// page shows a piece of a game. Checked when it is whole: at the end of
+/// the page, or where a new one starts, since a `var` set in a later
+/// block warns before it.
+fn clean(program: &Program, page: &Path, line: usize) -> Result<(), String> {
+    if program.files.is_empty() {
+        return Ok(());
+    }
+    let file = program.source();
+    let Ok(sides) = rivet::compile_sides(&file, Level::O1) else {
+        return Ok(());
+    };
+    let warned: Vec<_> = sides
+        .warnings
+        .iter()
+        .filter(|d| !matches!(d.lint, Some(Lint::Unused | Lint::Uncalled | Lint::UnusedUse)))
+        .cloned()
+        .collect();
+    if warned.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: the program that ends here warns:\n{}",
+        at(page, line),
+        rivet::diag::render_all(&warned, &file)
+    ))
 }
 
 /// What one of `rivet run`, `test` or `check` prints for the program,
@@ -377,6 +395,11 @@ fn every_sample_in_the_docs_is_true() {
                 }
                 continue;
             }
+            if flags.iter().any(|f| matches!(*f, "new" | "starter"))
+                && let Err(e) = clean(&program, &page, b.line)
+            {
+                wrong.push(e);
+            }
             if flags.contains(&"starter") {
                 if b.text != rivet::setup::STARTER {
                     wrong.push(format!(
@@ -421,6 +444,9 @@ fn every_sample_in_the_docs_is_true() {
                     Err(e) => wrong.push(format!("{}: {e}", at(&page, n.line))),
                 }
             }
+        }
+        if let Err(e) = clean(&program, &page, text.lines().count()) {
+            wrong.push(e);
         }
         links(&page, &text, &mut wrong);
         if !fixes.is_empty() {
