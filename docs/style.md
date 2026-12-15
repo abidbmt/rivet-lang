@@ -1156,9 +1156,20 @@ client {
 }
 ```
 
-A control that aims, such as a click that throws at the point under the mouse, is a `client input struct` action that calls a remote with the point:
+A control that aims, such as a click that throws at the point under the mouse, is an `Aim`. Its press says where: the mouse on a computer, the middle of the screen on a gamepad, the tap on touch. A mouse's `Hit` is where a mouse last was, which on a gamepad is nowhere the player looks.
 
 ```rivet
+input struct Throwing {
+    @keys(.MouseLeftButton, .ButtonR2)
+    throw: Aim
+}
+
+on Throwing.throw.Pressed |player, aim| {
+    print("{player.Name} throws at {aim.at.X}, {aim.at.Z}")
+}
+```
+
+```rivet,avoid
 client input struct Throwing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Throw")
     throw: bool
@@ -1174,6 +1185,26 @@ client {
 
     on Throwing.throw.Pressed {
         throw_at(mouse.Hit.Position)
+    }
+}
+```
+
+A press the client decides on first, such as which tool is out, or one that needs a remote's `@limit`, is an `Aim` in a `client input struct` whose handler sends `aim.at` to a remote:
+
+```rivet
+client input struct Building {
+    @keys(.MouseLeftButton, .ButtonR2)
+    tower: Aim
+}
+
+@limit(per_second: 4)
+server remote fn build_tower(player: Player, at: Vector3) {
+    print("{player.Name} builds at {at.X}, {at.Z}")
+}
+
+client {
+    on Building.tower.Pressed |aim| {
+        build_tower(aim.at)
     }
 }
 ```

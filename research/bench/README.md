@@ -54,6 +54,7 @@ ROBLOX=1 python3 research/bench/limits-around.py > research/bench/limits-around.
 python3 research/bench/native.py > research/bench/native.out   # native code: one game's work with no mark, --!native, @native on the step and Rivet's marks
 ROBLOX=1 sh research/bench/synced.sh > research/bench/synced.out   # state every client sees: six libraries and Rivet's `synced var` on game 17's lot and board, weighed and timed on Roblox
 ROBLOX=1 sh research/bench/input.sh > research/bench/input.out   # input on every device: 13 libraries, three by hand and Rivet's `input struct` on game 19's controls, with probes, sends, two mistakes and Roblox's own input actions
+python3 research/bench/aim-probe.py > research/bench/aim-probe.out   # an `Aim`'s client code on a server: a tap's press through a Scriptable binding, the middle of the screen, the sky
 ROBLOX=1 sh research/bench/moves.sh > research/bench/moves.out   # animations, sounds and tweens: 12 libraries, by hand and Rivet's `asset struct`s on game 20's swing, swish, walk and doors, a task each on Roblox
 ROBLOX=1 sh research/bench/events.sh > research/bench/events.out   # signals: 27 libraries, two by hand and Rivet's `event fn` on game 21's `gathered`, all in one task, 10 tasks, with probes
 python3 research/bench/events-checks.py /tmp/events-checks compiler/target/release/rivet > research/bench/events-checks.out   # two slips in each signal version, through luau-lsp, roblox-ts and Rivet

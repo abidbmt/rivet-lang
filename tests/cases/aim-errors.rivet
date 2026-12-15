@@ -1,0 +1,48 @@
+input struct Fishing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
+    cast: Aim
+}
+
+input struct Looking {
+    @keys(.Thumbstick1, .F)
+    look: Aim
+
+    @keys(.G, .ButtonY)
+    glance: Aim = nil
+}
+
+client input struct Placing {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
+    turret: Aim
+
+    @keys(.R, .ButtonL2)
+    wall: Aim
+
+    @keys(.T, .ButtonL1)
+    gate: Aim
+}
+
+input struct Swinging {
+    @keys(.E, .ButtonX, touch: "Swing")
+    swing: bool
+}
+
+on Fishing.cast.Pressed |player, aim| {
+    print("{player.Name} casts at {aim.at.X}")
+}
+
+on Fishing.cast.Released |player, aim| {
+    print("{player.Name} lets go")
+}
+
+on Swinging.swing.Pressed |player| {
+    print("{player.Name} swings")
+}
+
+test("presses that don't say where") {
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton)
+    press(ana, .E, at: Vector3(0, 0, 0))
+    press(ana, .ButtonR2, at: "the sea")
+    release(ana, .MouseLeftButton, at: Vector3(0, 0, 0))
+}

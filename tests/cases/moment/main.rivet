@@ -88,7 +88,7 @@ test("a moment goes in a save, a remote and a synced name") {
     let ana = await join("Ana")
     start(90)
     wind(ana, Moment.now())
-    expect(wound.last(ana)! - Moment.now() == 12)
+    expect(wound.last(ana)! > Moment.now() + 11.9)
     Keeper.of(ana)!.gift = Moment.now() + 60
     await leave(ana)
     let back = await join("Ana")

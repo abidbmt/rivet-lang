@@ -1,0 +1,11 @@
+let gift: Moment? = nil
+
+let now = Moment.now()
+print(now < (gift ?? now))
+
+let later = Moment.now()
+print(later >= now)
+print(later - now < 0.001)
+
+let _toss = Moment.now() < (gift ?? Moment.now())
+let _same = Moment.now() == Moment.now()
