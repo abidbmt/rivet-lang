@@ -1922,13 +1922,15 @@ impl<'a> Checker<'a> {
                     Some(t) => format!("({t})"),
                     None => "x".to_string(),
                 };
-                let help = self.angle_help(wanted, inner, &what, from).unwrap_or_else(|| {
-                    format!(
-                        "{} is a kind of its own: if this is one, say so, `{what} as {}`",
-                        self.name_of(wanted),
-                        self.name_of(wanted)
-                    )
-                });
+                let help = self
+                    .angle_help(wanted, inner, &what, from)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                            self.name_of(wanted),
+                            self.name_of(wanted)
+                        )
+                    });
                 d = d.help(help);
             } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
@@ -3132,7 +3134,10 @@ impl<'a> Checker<'a> {
                     if self.named_type_exists(&name.text) {
                         let msg = format!("`{}` is already a type", name.text);
                         let mut d = Diagnostic::new(name.span, msg);
-                        if crate::types::BUILT_IN_KINDS.iter().any(|k| k.0 == name.text) {
+                        if crate::types::BUILT_IN_KINDS
+                            .iter()
+                            .any(|k| k.0 == name.text)
+                        {
                             d = d.help(format!(
                                 "Rivet has `{}` built in, as Roblox's API takes and gives it: take this line out to use it",
                                 name.text
