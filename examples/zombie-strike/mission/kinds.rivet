@@ -6,7 +6,7 @@ let SPECIAL_RATE_INSANE = 0.11
 
 -- Each special zombie of this campaign the difficulty lets in: none on the first, one more on
 -- each after.
-fn special_kinds() -> [ZombieKind] {
+pub fn specials() -> [ZombieKind] {
     let kinds: [ZombieKind] = []
 
     for (index, kind) in DUNGEON.info().special_zombies.enumerate() {
@@ -19,7 +19,7 @@ fn special_kinds() -> [ZombieKind] {
 }
 
 -- Each kind of zombie as often as its campaign weights it.
-fn weighted_kinds() -> [ZombieKind] {
+pub fn kinds() -> [ZombieKind] {
     let kinds: [ZombieKind] = []
 
     for (kind, weight) in DUNGEON.info().zombie_types {
@@ -32,27 +32,27 @@ fn weighted_kinds() -> [ZombieKind] {
     kinds
 }
 
-pub let SPECIALS = special_kinds()
-pub let KINDS = weighted_kinds()
 var used_new_special = false
 
 -- A zombie for an enemy room: now and then one of the special ones, the newest the first time.
 pub fn random_kind() -> ZombieKind {
     let rate = if DUNGEON.difficulty == 5 { SPECIAL_RATE_INSANE } else { SPECIAL_RATE }
+    let specials = specials()
+    let kinds = kinds()
 
-    if math.random() <= rate and SPECIALS.len() > 0 {
+    if math.random() <= rate and specials.len() > 0 {
         if not used_new_special {
             used_new_special = true
 
-            if DUNGEON.difficulty - 1 == SPECIALS.len() {
-                return SPECIALS[SPECIALS.len()]
+            if DUNGEON.difficulty - 1 == specials.len() {
+                return specials[specials.len()]
             }
         }
 
-        return SPECIALS[math.random(SPECIALS.len())]
+        return specials[math.random(specials.len())]
     }
 
-    KINDS[math.random(KINDS.len())]
+    kinds[math.random(kinds.len())]
 }
 
 -- A zombie's level: its difficulty's least, or up to two more.

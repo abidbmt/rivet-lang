@@ -2,7 +2,7 @@ use campaigns.{ZombieKind, Stat}
 use dungeon.{Mode}
 use here.{DUNGEON, START_PAD}
 use rivet.hits.{ray}
-use specials.{ready, fallen}
+use specials.{ready, fallen, focused}
 
 -- A zombie's body, as the campaign's folder of zombies holds it.
 pub type ZombieBody = Model {
@@ -39,6 +39,7 @@ pub struct Walker {
     gives_xp: bool = true      -- a boss's goons give none
     enraged: bool = false      -- a Shielder whose shield broke
     whole: bool = true         -- a Splitter that came back from a baby splits no more
+    lassoed_at: number = -math.huge
     alive: Lifetime
 }
 
@@ -257,7 +258,17 @@ pub fn hunt(walker: Walker, forced: Player?) {
     let focus = picked!
 
     let humanoid = walker.body.Humanoid
+    let before = match walker.mind {
+        Hunt(was) => was
+        _ => nil
+    }
+
     walker.mind = .Hunt(focus)
+
+    if before != focus {
+        focused(walker, focus)
+    }
+
     humanoid.WalkSpeed = speed_of(walker)
 
     if let life = focus.life {

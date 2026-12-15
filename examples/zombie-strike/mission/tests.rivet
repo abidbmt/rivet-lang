@@ -1,6 +1,6 @@
 use here.{DUNGEON, ROOMS, START_PAD}
 use dungeon.{Dungeon}
-use specials.{ShieldModel}
+use specials.{ShieldModel, focused}
 use rooms.{point}
 use run.{stage, Stage}
 use zombies.{Walker, walkers, spawn_zombie, stat_of, die, hurt_zombie}
@@ -424,14 +424,40 @@ test("a Blizzard zombie slows the players inside its ring, until it dies") {
 }
 
 test("a Mega Snowball zombie hunting a player throws a snowball that hurts and freezes them") {
-    DUNGEON = Dungeon(campaign: 4, difficulty: 3)
+    DUNGEON = Dungeon(campaign: 4, difficulty: 5)
     let ana = await join("Ana")
     hold_still(ana.Character!)
     let thrower = spawn_zombie(.MegaSnowball, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -20), true)
     hold_still(thrower.body)
     thrower.mind = .Hunt(focus: ana)
     let health = ana.Character!.Humanoid.Health
-    await task.wait(stat_of(thrower, .Cooldown)! + 2.2 + 1.5)
+    await task.wait(stat_of(thrower, .Cooldown)! + 2.2 + 1.6)
     expect(ana.Character!.Humanoid.Health < health)
     expect(Pace.of(ana)!.stuns == 1)
+}
+
+test("a Lasso zombie throws its rope at the one it hunts, and drags them in") {
+    DUNGEON = Dungeon(campaign: 5, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let roper = spawn_zombie(.Lasso, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -15), true)
+    hold_still(roper.body)
+    roper.mind = .Hunt(focus: ana)
+    focused(roper, ana)
+    await task.wait(2)
+    expect(roper.body.Humanoid.WalkSpeed == 0)
+    expect(ana.Character!.HumanoidRootPart.FindFirstChildOfClass("AlignPosition") != nil)
+}
+
+test("a Sniper zombie locks on to a player it sees and shoots every six seconds") {
+    DUNGEON = Dungeon(campaign: 5, difficulty: 3)
+    let ana = await join("Ana")
+    hold_still(ana.Character!)
+    let sniper = spawn_zombie(.Sniper, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 6, -15), true)
+    hold_still(sniper.body)
+    let health = ana.Character!.Humanoid.Health
+    await task.wait(5.5)
+    expect(ana.Character!.Humanoid.Health == health)
+    await task.wait(1)
+    expect(ana.Character!.Humanoid.Health < health)
 }

@@ -207,12 +207,23 @@ def chest(name, rgb, at):
     return model(name, lid, [])
 
 
+def perches(rgb):
+    """The West's rooftops a Sniper zombie stands on: two at the room's front corners, each
+    with its spot on top."""
+    found = []
+    for side in (-1, 1):
+        perch = part("SniperPerch", (side * (WIDTH / 2 - 5), 6, -LENGTH / 2 + 8), (8, 12, 8), tuple(max(0, c - 30) for c in rgb))
+        perch.add(attachment("SniperSpot", (0, 9, 0), tagged=["SniperSpot"]))
+        found.append(perch)
+    return found
+
+
 def rooms_of(index):
     rgb = FLOORS[index - 1]
     folder = Item("Folder", str(index))
     folder.add(start_section(rgb))
     for n in range(1, 4):
-        folder.add(room(f"Enemy{n}", "enemy", rgb))
+        folder.add(room(f"Enemy{n}", "enemy", rgb, extra=perches(rgb) if index == 5 else ()))
     folder.add(room("Treasure", "treasure", rgb, spawns=0, extra=[
         chest("ChestEpic", (162, 155, 254), (-8, 2, 0)),
         chest("ChestLegendary", (253, 150, 68), (8, 2, 0)),

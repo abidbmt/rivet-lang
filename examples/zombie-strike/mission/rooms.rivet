@@ -41,13 +41,13 @@ pub fn point(room: Model, name: string) -> Attachment? {
     room.FindFirstChild(name, true) as? Attachment
 }
 
--- Each spot a zombie may stand up at.
-pub fn zombie_spawns(room: Model) -> [Attachment] {
+-- Each spot in a room with this tag: where a zombie may stand up, or a Sniper stand.
+pub fn tagged_spots(room: Model, tag: string) -> [Attachment] {
     let spots: [Attachment] = []
 
     for thing in room.GetDescendants() {
         if let spot = thing as? Attachment {
-            if spot.HasTag("ZombieSpawn") {
+            if spot.HasTag(tag) {
                 spots.push(spot)
             }
         }
@@ -123,7 +123,7 @@ pub fn build(dungeon: Dungeon, maps: Folder, treasure: Rarity?, zombie_rate: num
 
     fn add(from: Model, kind: RoomKind) {
         last = place(from, folder, last)
-        let spawn_count = zombie_spawns(last).len()
+        let spawn_count = tagged_spots(last, "ZombieSpawn").len()
 
         rooms.push(Room(
             model: last,

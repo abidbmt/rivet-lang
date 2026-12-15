@@ -31,6 +31,15 @@ let SNOWBALL_TIME = 2.2
 let SNOWBALL_SPEED = 45
 let SNOWBALL_REACH = 80
 let SNOWBALL_STUN = [1, 1, 1.5, 1.5, 2]
+let LASSO_WAIT = 1.5
+let LASSO_STILL = 5.8
+let LASSO_REACH = 3
+let LASSO_TIME = 2
+let LASSO_LET_GO = 5
+let LASSO_SPEEDS = [45, 50, 55, 55, 60]
+let LASSO_STUN = [0.25, 0.3, 0.33, 0.4, 0.45]
+let SNIPER_RANGE = 300
+let SNIPER_AIM = 6
 
 -- STAND-IN: the original's sizes and timings here are in its assets, which aren't open: the
 -- blizzard's ring, the snowball, and when in the throw it leaves the hand.
@@ -52,6 +61,7 @@ pub fn ready(walker: Walker) {
         Meteor => call_meteors(walker)
         Blizzard => blow(walker)
         MegaSnowball => throw_snowballs(walker)
+        Sniper => take_aim(walker)
         SplitterBaby => {
             after(stat_of(walker, .RespawnTime) ?? 8) until walker.alive {
                 let whole = spawn_zombie(.Splitter, walker.level, walker.body.HumanoidRootPart.Position, true)
@@ -62,6 +72,25 @@ pub fn ready(walker: Walker) {
             }
         }
         _ => {}
+    }
+}
+
+-- A zombie goes after someone new: a Lasso zombie, once its rope is ready, throws it at them
+-- if it still hunts them a moment later.
+pub fn focused(walker: Walker, focus: Player) {
+    if walker.kind != .Lasso or os.clock() - walker.lassoed_at <= (stat_of(walker, .Cooldown) ?? 3) {
+        return
+    }
+
+    after(LASSO_WAIT) until walker.alive {
+        match walker.mind {
+            Hunt(now) => {
+                if now == focus {
+                    throw_lasso(walker, focus)
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -494,5 +523,122 @@ fn roll(walker: Walker, from: Vector3, way: Vector3) {
         if gone >= SNOWBALL_REACH {
             ball.Destroy()
         }
+    }
+}
+
+-- The rope flies at the player for two seconds. Whoever it catches is dragged to the zombie,
+-- then stunned; the zombie stands still meanwhile.
+fn throw_lasso(walker: Walker, focus: Player) {
+    walker.lassoed_at = os.clock()
+    walker.body.Humanoid.WalkSpeed = 0
+
+    after(LASSO_STILL) {
+        if walker.mind != .Dead {
+            restore_speed(walker)
+        }
+    }
+
+    let from = walker.body.HumanoidRootPart.Position
+    let target = focus.Character?.HumanoidRootPart.Position ?? return
+    let way = (target - from).Unit
+    let speed = LASSO_SPEEDS[DUNGEON.difficulty]
+    let hand = Attachment(Name: "Lasso", Parent: walker.body.HumanoidRootPart)
+
+    let noose = Part(
+        Name: "Lasso",
+        Shape: .Cylinder,
+        Size: Vector3(0.3, 3, 3),
+        Position: from,
+        Color: Color3.fromRGB(170, 120, 70),
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    ) until walker.alive
+
+    let end = Attachment(Parent: noose)
+    Beam(Attachment0: hand, Attachment1: end, Color: ColorSequence.new(Color3.fromRGB(170, 120, 70)), Width0: 0.2, Width1: 0.2, Parent: noose)
+    var flown: number = 0
+
+    on RunService.Heartbeat until noose |dt| {
+        flown += dt
+        noose.Position = from + way * speed * flown
+
+        for player in Players.playing {
+            let root = player.Character?.HumanoidRootPart ?? continue
+
+            if (root.Position - noose.Position).Magnitude <= LASSO_REACH {
+                noose.Destroy()
+                drag(walker, player, hand)
+                return
+            }
+        }
+
+        if flown >= LASSO_TIME {
+            noose.Destroy()
+        }
+    }
+}
+
+fn drag(walker: Walker, player: Player, hand: Attachment) {
+    let root = player.Character?.HumanoidRootPart ?? return
+    let theirs = root.FindFirstChild("Center") as? Attachment ?? Attachment(Name: "Center", Parent: root)
+    let pull = AlignPosition(Attachment0: theirs, Attachment1: hand, RigidityEnabled: true, ApplyAtCenterOfMass: true, Parent: root) until walker.alive
+
+    on RunService.Heartbeat until pull {
+        if (hand.WorldPosition - root.Position).Magnitude <= LASSO_LET_GO {
+            pull.Destroy()
+            stun(player, LASSO_STUN[DUNGEON.difficulty])
+        }
+    }
+}
+
+-- A Sniper zombie stands on its rooftop. Once it sees a player within 300 studs it locks on,
+-- and shoots them every six seconds until they die.
+fn take_aim(walker: Walker) {
+    walker.body.HumanoidRootPart.Anchored = true
+    let locked: [Player: number] = [:]
+
+    on RunService.Heartbeat until walker.alive |dt| {
+        for player in Players.playing {
+            let body = player.Character ?? continue
+
+            if body.Humanoid.Health <= 0 {
+                locked.remove(player)
+                continue
+            }
+
+            if let held = locked[player] {
+                let aimed = held + dt
+
+                if aimed >= SNIPER_AIM {
+                    locked[player] = aimed - SNIPER_AIM
+                    hurt_player(player, stat_of(walker, .Damage) ?? 0)
+                    sniper_fired.all(walker.body.HumanoidRootPart.Position, body.HumanoidRootPart.Position)
+                } else {
+                    locked[player] = aimed
+                }
+            } else if sees(walker.body.HumanoidRootPart.Position, player, SNIPER_RANGE) {
+                locked[player] = 0
+            }
+        }
+    }
+}
+
+-- On every client: a Sniper zombie's shot, a red line for a moment.
+client remote fn sniper_fired(from: Vector3, to: Vector3) {
+    let line = Part(
+        Size: Vector3(0.15, 0.15, (to - from).Magnitude),
+        CFrame: CFrame.lookAt((from + to) / 2, to),
+        Color: Color3.new(1, 0, 0),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    after(0.1) {
+        line.Destroy()
     }
 }

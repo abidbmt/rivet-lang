@@ -1,7 +1,7 @@
 use here.{DUNGEON}
 use rooms.{Room}
 use zombies.{spawn_zombie, hunt}
-use kinds.{zombie_level, SPECIALS, KINDS}
+use kinds.{zombie_level, specials, kinds}
 use lives.{respawn_at}
 
 -- A wave room's parts: a wall that shuts it once everyone is in, and the space inside it.
@@ -59,9 +59,10 @@ pub fn start_wave(room: Room) {
             return
         }
 
-        let pool = if math.random() <= SPECIAL_RATE and SPECIALS.len() > 0 { SPECIALS } else { KINDS }
+        let special = math.random() <= SPECIAL_RATE and specials().len() > 0
+        let pool = if special { specials() } else { kinds() }
         let spot = spots[math.random(spots.len())]
-        let walker = spawn_zombie(pool[math.random(pool.len())], zombie_level(), spot.WorldPosition, pool == SPECIALS)
+        let walker = spawn_zombie(pool[math.random(pool.len())], zombie_level(), spot.WorldPosition, special)
         alive += 1
         to_spawn -= 1
         walker.body.HumanoidRootPart.Anchored = true
