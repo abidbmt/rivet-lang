@@ -403,4 +403,35 @@ moving.CFrame = CFrame.new(20, 500, 0)
 say("AssemblyLinearVelocity after a move by code", moving.AssemblyLinearVelocity)
 moving:Destroy()
 
+-- Random:Shuffle: the list keeps its items, in place, and the rest of the table
+-- stays; the same seed gives the same order; it draws once a place.
+local deck = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, name = "deck" }
+local dice = Random.new(7)
+say("Shuffle gives back", select("#", dice:Shuffle(deck)))
+local sorted = table.clone(deck)
+sorted.name = nil
+table.sort(sorted)
+say("Shuffle keeps the items", table.concat(sorted, ","))
+say("Shuffle keeps the rest of the table", deck.name)
+local again = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
+Random.new(7):Shuffle(again)
+local same = true
+for i = 1, 10 do
+	same = same and again[i] == deck[i]
+end
+say("Shuffle from the same seed gives the same order", same)
+local drawn = Random.new(5)
+drawn:Shuffle({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 })
+local counted = Random.new(5)
+for i = 10, 2, -1 do
+	counted:NextInteger(1, i)
+end
+say("Shuffle of 10 draws as 9 NextIntegers", drawn:NextNumber() == counted:NextNumber())
+local empty = {}
+Random.new(1):Shuffle(empty)
+say("Shuffle of an empty list", #empty)
+say("Shuffle of a list with a hole", try(function()
+	Random.new(1):Shuffle({ 1, nil, 3 })
+end))
+
 print(table.concat(out, "\n"))

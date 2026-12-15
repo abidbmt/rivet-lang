@@ -1,7 +1,8 @@
-use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, pick, next_bid, marrow_bids, collection_worth}
+use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, weight, next_bid, marrow_bids, collection_worth}
 use look.{rarity_color, curio_look}
 use collector.{Collector, pay}
 use rivet.note.{tell}
+use rivet.random.{pick}
 use rivet.round.{wait_for_players}
 
 pub enum Stage {
@@ -239,7 +240,7 @@ pub fn run_auction(hall: Folder, gavel: Part) {
                 await wait_for_players(1)
             }
 
-            let curio = pick(math.random(1, 100))
+            let curio = pick(Curio.all(), weight, math.random()) ?? .Teacup
             open_lot(curio)
             let shown = show_curio(curio, hall)
 
