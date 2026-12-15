@@ -1,0 +1,90 @@
+-- A disguise and a combo last one life; kills last the whole stay.
+player struct Guise {
+    @life
+    disguised: bool = false
+
+    @life
+    @leaderboard
+    combo: int = 0
+
+    @leaderboard
+    kills: int = 0
+}
+
+server remote fn disguise(player: Player) {
+    let guise = Guise.of(player) ?? return
+    guise.disguised = true
+    guise.combo += 3
+    guise.kills += 1
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Guise", Parent: gui) {
+        TextLabel(Text: if Guise.mine.disguised { "In disguise" } else { "Yourself" })
+    }
+}
+
+test("a death sets the life's fields back and keeps the rest") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    disguise(ana)
+    let guise = Guise.of(ana)!
+    expect(guise.disguised)
+    expect(guise.combo == 3)
+
+    ana.Character!.Humanoid.Health = 0
+    await task.wait(0.1)
+    expect(not guise.disguised)
+    expect(guise.combo == 0)
+    expect(guise.kills == 1)
+}
+
+test("the leaderboard follows a life's field back") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    let board = ana.FindFirstChild("leaderstats")!
+    let combo = (board.FindFirstChild("Combo") as? IntValue)!
+    let kills = (board.FindFirstChild("Kills") as? IntValue)!
+    disguise(ana)
+    expect(combo.Value == 3)
+
+    ana.Character!.Humanoid.Health = 0
+    await task.wait(0.1)
+    expect(combo.Value == 0)
+    expect(kills.Value == 1)
+}
+
+test("a character removed ends its life once") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    let bo = await join("Bo", at: Vector3(5, 10, 0))
+    disguise(ana)
+    disguise(bo)
+    let guise = Guise.of(ana)!
+    let body = ana.Character!
+
+    body.Humanoid.Health = 0
+    await task.wait(0.1)
+    disguise(ana)
+    body.Destroy()
+    await task.wait(0.1)
+    expect(guise.disguised)
+    expect(guise.combo == 3)
+    expect(Guise.of(bo)!.disguised)
+}
+
+test("a player with no character keeps their fields") {
+    let ana = await join("Ana")
+    disguise(ana)
+    await task.wait(0.1)
+    expect(Guise.of(ana)!.disguised)
+}
+
+test("a reset sets every field back, the life's too") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    disguise(ana)
+    Guise.reset()
+    let guise = Guise.of(ana)!
+    expect(not guise.disguised)
+    expect(guise.kills == 0)
+}

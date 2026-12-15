@@ -1,0 +1,18 @@
+saved struct Garden {
+    @life
+    coins: int = 0
+}
+
+struct Spot {
+    @life
+    near: bool = false
+}
+
+player struct Guise {
+    @life
+    @life
+    disguised: bool = false
+
+    @life(round)
+    combo: int = 0
+}

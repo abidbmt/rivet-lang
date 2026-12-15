@@ -135,6 +135,13 @@ pub fn check_names(
         })
         .collect();
     body.stmts.splice(0..0, shows);
+    let lives = c.life_handlers();
+    let at = body
+        .stmts
+        .iter()
+        .take_while(|s| matches!(s, TStmt::Fn { .. }))
+        .count();
+    body.stmts.splice(at..at, lives);
     c.p.body = body;
     c.hidden_params();
     c.heard();
@@ -2819,6 +2826,7 @@ impl<'a> Checker<'a> {
                         tag,
                         children: None,
                         was: Vec::new(),
+                        life: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3093,6 +3101,9 @@ impl<'a> Checker<'a> {
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
+                        if self.life_attr(sid, attrs) {
+                            self.p.structs[sid as usize].life.push(name.text.clone());
+                        }
                         let old = self.was(attrs);
                         if let Some((_, at)) = &old {
                             renamed.push((sid, *at));
@@ -3270,6 +3281,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: Some(class),
             was: Vec::new(),
+            life: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -3314,6 +3326,7 @@ impl<'a> Checker<'a> {
             tag: None,
             children: None,
             was: vec![None, None],
+            life: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -4932,13 +4945,13 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
-            if a.name.text == "leaderboard" {
+            if a.name.text == "leaderboard" || a.name.text == "life" {
                 continue;
             }
             if a.name.text != "was" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
-                        .help("a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`"),
+                        .help("a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a player struct's field can last one life, `@life`"),
                 );
                 continue;
             }
@@ -5165,6 +5178,95 @@ impl<'a> Checker<'a> {
             }
             self.leaderboard_attr(sid, &m.attrs, ret, f.ret, &f.name);
         }
+    }
+
+    /// For each player struct with `@life` fields, the handler that sets
+    /// them back as each life ends, as if the game had written
+    /// `on Guise.life |player, guise| { ... }` at its top.
+    fn life_handlers(&mut self) -> Vec<TStmt> {
+        let mut out = Vec::new();
+        for sid in 0..self.p.structs.len() as StructId {
+            let def = &self.p.structs[sid as usize];
+            if !def.per_player || def.life.is_empty() {
+                continue;
+            }
+            let Some(fresh) = def.fresh else { continue };
+            let span = self.p.expr(fresh).span;
+            let record = def.name.to_lowercase();
+            let player = self
+                .p
+                .types
+                .add(Ty::Class(api().class("Player").unwrap() as u32));
+            let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+            let signal = self.p.types.add(Ty::Signal(vec![player, me], false));
+            let mut params = Vec::new();
+            for (name, ty) in [("player".to_string(), player), (record, me)] {
+                params.push(self.p.locals.len() as LocalId);
+                self.p.locals.push(Local {
+                    name,
+                    ty,
+                    mutable: false,
+                    span,
+                    side: Side::Both,
+                    made: Made::No,
+                });
+            }
+            let signal = self.p.add(TExprKind::PlayerLife(sid), signal, span);
+            let x = self.p.add(TExprKind::Local(params[1]), me, span);
+            let reset = self.p.add(TExprKind::PlayerLifeReset(sid, x), UNIT, span);
+            out.push(TStmt::On {
+                signal,
+                until: None,
+                params,
+                body: Block {
+                    stmts: vec![TStmt::Expr { expr: reset, span }],
+                    tail: None,
+                },
+                span,
+            });
+        }
+        out
+    }
+
+    /// `@life` before a field of a player struct: the field goes back to its
+    /// default when each of the player's lives ends. Whether it is one.
+    fn life_attr(&mut self, sid: StructId, attrs: &[tree::Attr]) -> bool {
+        let mut seen = false;
+        for a in attrs.iter().filter(|a| a.name.text == "life") {
+            if seen {
+                self.error(a.span, "a field takes one `@life`".to_string());
+                continue;
+            }
+            let def = &self.p.structs[sid as usize];
+            if def.saved {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "a saved field is kept between visits, so `@life` can't set it back each life".to_string(),
+                    )
+                    .help("what lasts one life goes in a `player struct`, and its field is `@life`"),
+                );
+                return false;
+            }
+            if !def.per_player {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        "`@life` sets a player's field back when each of their lives ends: it goes in a `player struct`".to_string(),
+                    )
+                    .help(format!("`player struct {} {{ ... }}`", def.name)),
+                );
+                return false;
+            }
+            if a.args.is_some() {
+                self.diags.push(
+                    Diagnostic::new(a.span, "`@life` takes nothing".to_string())
+                        .help("`@life disguised: bool = false`"),
+                );
+            }
+            seen = true;
+        }
+        seen
     }
 
     /// `@leaderboard` before a field or a method of a saved or player
@@ -6588,6 +6690,7 @@ impl<'a> Checker<'a> {
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
             | TExprKind::PlayerReset(_)
+            | TExprKind::PlayerLifeReset(..)
             | TExprKind::Play(
                 Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash,
                 _,
@@ -9189,9 +9292,10 @@ impl<'a> Checker<'a> {
                 self.p.expr(*o).kind,
                 TExprKind::Service(_) | TExprKind::Global(_)
             ),
-            TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::TagSignal(..) => {
-                true
-            }
+            TExprKind::SavedLoaded(_)
+            | TExprKind::PlayerAdded(_)
+            | TExprKind::PlayerLife(_)
+            | TExprKind::TagSignal(..) => true,
             TExprKind::Fn(f) => self.p.fns[*f as usize].event,
             TExprKind::Static(path, _) => path == "rivet_game_entered",
             _ => false,

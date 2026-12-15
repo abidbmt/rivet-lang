@@ -2967,11 +2967,134 @@ end"#;
 /// here already first. A player's go once every handler of their leave has
 /// run. A reset sets each player's keys again from a fresh one, in place, so
 /// a name held for one stays good.
-pub const PER_PLAYER: &str = r#"local rivet_joined = {}
+///
+/// A kind with `@life` fields has their keys, and `life`, which runs its
+/// handlers with a player and theirs when one of the player's lives ends:
+/// when the Humanoid's health reaches 0 or it dies, when the character is
+/// removed or destroyed, whichever comes first, once each character. They
+/// run once every handler of that end has, so those still read the life's
+/// values. A test's build doesn't hear `Died`, which neither the stand-in
+/// nor a Luau execution task fires: a test player dies at 0 health.
+pub fn per_player(lives: bool, play: bool) -> String {
+    let mut out = String::new();
+    let (mut life, mut died) = (true, true);
+    for line in PER_PLAYER.lines() {
+        match line.trim() {
+            "--rivet:life" => life = lives,
+            "--rivet:died" => died = !play,
+            "--rivet:end life" => life = true,
+            "--rivet:end died" => died = true,
+            _ if life && died => {
+                out.push_str(line);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    out.pop();
+    out
+}
+
+const PER_PLAYER: &str = r#"local rivet_joined = {}
 local rivet_per_players = {}
-local function rivet_per_player(fresh: () -> any, keys: { string })
+--rivet:life
+local rivet_life_kinds = {}
+local function rivet_life_end(p: Player)
+	task.defer(function()
+		for _, kind in rivet_life_kinds do
+			local x = kind.of[p]
+			if x ~= nil then
+				for _, f in kind.life_heard do
+					f(p, x)
+				end
+			end
+		end
+	end)
+end
+local function rivet_life_watch(p: Player)
+	local ends = {}
+	local function each(body: Model)
+		if ends[body] ~= nil then
+			return
+		end
+		local links = {}
+		local ended = false
+		local function done()
+			if ended then
+				return
+			end
+			ended = true
+			ends[body] = nil
+			for _, c in links do
+				c:Disconnect()
+			end
+			rivet_life_end(p)
+		end
+		ends[body] = done
+		local function heard(h: Instance)
+			if not h:IsA("Humanoid") then
+				return false
+			end
+			local humanoid = h :: Humanoid
+			table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+				if humanoid.Health <= 0 then
+					done()
+				end
+			end))
+			--rivet:died
+			table.insert(links, humanoid.Died:Connect(done))
+			--rivet:end died
+			if humanoid.Health <= 0 then
+				done()
+			end
+			return true
+		end
+		local h = body:FindFirstChildOfClass("Humanoid")
+		if h == nil or not heard(h) then
+			local waiting
+			waiting = body.ChildAdded:Connect(function(x)
+				if heard(x) then
+					waiting:Disconnect()
+				end
+			end)
+			table.insert(links, waiting)
+		end
+		table.insert(links, body.Destroying:Connect(done))
+	end
+	p.CharacterAdded:Connect(each)
+	p.CharacterRemoving:Connect(function(body)
+		local f = ends[body]
+		if f ~= nil then
+			f()
+		end
+	end)
+	if p.Character ~= nil then
+		each(p.Character)
+	end
+end
+local function rivet_life_reset(kind: any, x: any)
+	local fresh = kind.fresh()
+	for _, k in kind.life_keys do
+		x[k] = fresh[k]
+	end
+end
+--rivet:end life
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
+	--rivet:life
+	if life ~= nil then
+		local heard = {}
+		kind.life_keys = life
+		kind.life_heard = heard
+		kind.life = {
+			Connect = function(_, f)
+				table.insert(heard, f)
+			end,
+		}
+		table.insert(rivet_life_kinds, kind)
+	end
+	--rivet:end life
 	kind.added = {
 		Connect = function(_, f)
 			table.insert(handlers, f)
@@ -3000,6 +3123,11 @@ local function rivet_join(p: Player)
 		return
 	end
 	table.insert(rivet_joined, p)
+	--rivet:life
+	if #rivet_life_kinds > 0 then
+		rivet_life_watch(p)
+	end
+	--rivet:end life
 	for _, kind in rivet_per_players do
 		local x = kind.fresh()
 		kind.of[p] = x

@@ -352,6 +352,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*.mine` can't hold *",
             "* is each player's own, made as they join*",
             "* needs a default: each player's starts*",
+            "* so `@life` can't set it back*",
+            "`@life` sets a player's field back*",
         ],
     ),
     (
