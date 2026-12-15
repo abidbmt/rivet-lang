@@ -1,0 +1,546 @@
+//! Rivet's sync with Studio. While `rivet dev` runs it serves each build on
+//! 127.0.0.1, and Rivet's own Studio plugin (`sync/plugin.luau`) finds it
+//! there, by itself, and keeps the open place in step with it. Chosen over
+//! Studio's Script Sync, Studio's MCP server and Open Cloud's Instances API
+//! (decisions.md, 2026-12-15; research/sync.md).
+//!
+//! The plugin asks on HTTP, which a plugin may do whatever the place's "Allow
+//! HTTP Requests" says, once Studio has asked the owner, a single time, to let
+//! it reach 127.0.0.1 (platform/roblox.md):
+//!
+//! ```text
+//! GET  /rivet                     {"rivet":1,"protocol":1,"game":…,"dir":…,"version":…}
+//! GET  /sync?after=V&good=G&place=P
+//!                                 waits up to 15 s for a build after V, then
+//!                                 that build, or 204 when none came
+//! POST /synced                    what the plugin did with build G, which
+//!                                 `rivet dev` prints
+//! ```
+//!
+//! A build is JSON: its `version` (every build, good or not), `good` (the last
+//! build that compiled), `owns` (where each instance Rivet owns sits in a
+//! place), `whole` (the instances put in whole, by path, with a hash of each),
+//! `authority`, `error` when the newest build failed, and `model` when the
+//! plugin hasn't got build `good` yet: a model file in base64 whose roots are
+//! Folders named `1`, `2`, … after the `owns` they fill. Roblox reads the model
+//! itself (`SerializationService:DeserializeInstancesAsync`), so every class
+//! and property Rivet's place files hold comes across as the place file would
+//! hold it.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+
+use crate::archive;
+use crate::json::{Json, obj};
+use crate::place::{Dom, Instance, Value};
+use crate::project::{self, Layout};
+
+/// The plugin, as Studio runs it.
+pub const PLUGIN_SOURCE: &str = include_str!("sync/plugin.luau");
+
+/// What the plugin and `rivet dev` speak; the plugin's `PROTOCOL` is the same.
+pub const PROTOCOL: u32 = 1;
+
+/// The ports `rivet dev` tries, first free first; the plugin asks each.
+/// Rojo's 34872 and the window other sync tools scan, 34872 to 34881, are
+/// left alone.
+pub const PORTS: std::ops::RangeInclusive<u16> = 34890..=34894;
+
+/// The plugin's file in Studio's plugins folder.
+pub const PLUGIN_FILE: &str = "Rivet.rbxm";
+
+/// How long a plugin's ask for the next build is held: as long as Roblox's
+/// own Studio MCP plugin held its asks (studio-rust-mcp-server,
+/// `LONG_POLL_DURATION`).
+const WAIT: Duration = Duration::from_secs(15);
+
+/// Where each instance Rivet owns sits in a place: the server's folder and
+/// the client's.
+pub const OWNS: [&[&str]; 2] = [
+    &["ServerScriptService", "Rivet"],
+    &["StarterPlayer", "StarterPlayerScripts", "Rivet"],
+];
+
+/// A build as the plugin gets it: its model, and the instances in it that
+/// go in whole.
+pub struct Model {
+    pub bytes: Vec<u8>,
+    pub whole: Vec<(String, String)>,
+}
+
+/// The build's instances for a place: each instance of `OWNS` the game has,
+/// in a Folder named for its place in `OWNS`, counted from 1.
+pub fn model(layout: &Layout) -> Result<Model, String> {
+    let mut dom = Dom::default();
+    let first = dom.add(Instance::new("Folder", "1"), None);
+    let server = project::folder(
+        &mut dom,
+        &layout.scripts,
+        layout.packages.as_ref(),
+        Some(first),
+    );
+    project::mark(&mut dom, server, &layout.name);
+    if !layout.client_scripts.is_empty() {
+        let second = dom.add(Instance::new("Folder", "2"), None);
+        project::folder(
+            &mut dom,
+            &layout.client_scripts,
+            layout.client_packages.as_ref(),
+            Some(second),
+        );
+    }
+    let mut whole = Vec::new();
+    for (i, path) in OWNS.iter().enumerate() {
+        let Some(wrapper) = dom.child(None, &(i + 1).to_string()) else {
+            continue;
+        };
+        if let Some(folder) = dom.child(Some(wrapper), path[path.len() - 1]) {
+            wholes(&dom, folder, &path.join("/"), &mut whole)?;
+        }
+    }
+    Ok(Model {
+        bytes: dom.write()?,
+        whole,
+    })
+}
+
+/// The classes Rivet writes itself, which the plugin changes in place; any
+/// other, such as a package's model, is put in whole.
+fn in_place(class: &str) -> bool {
+    matches!(
+        class,
+        "Folder" | "Script" | "LocalScript" | "ModuleScript" | "StringValue"
+    )
+}
+
+/// Each instance put in whole under `at`, by its path of names, with a hash
+/// of it and everything in it, so the plugin puts it in again only when it
+/// changed.
+fn wholes(dom: &Dom, at: usize, key: &str, out: &mut Vec<(String, String)>) -> Result<(), String> {
+    for &c in &dom.instances[at].children {
+        let inst = &dom.instances[c];
+        let path = format!("{key}/{}", inst.name());
+        if in_place(&inst.class) {
+            wholes(dom, c, &path, out)?;
+        } else {
+            let mut alone = Dom::default();
+            alone.graft(dom, c, None);
+            let hash = archive::blake3(&alone.write()?);
+            out.push((path, archive::hex(&hash[..16])));
+        }
+    }
+    Ok(())
+}
+
+/// Base64, as `EncodingService:Base64Decode` reads it.
+pub fn base64(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(DIGITS[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// A good build's model as the plugin gets it: in base64, with what it puts
+/// in whole.
+struct Sent {
+    base64: String,
+    whole: Vec<(String, String)>,
+}
+
+/// What `rivet dev` last built, as the plugin is told it.
+#[derive(Default)]
+struct State {
+    /// Counts every build, good or not; 0 before the first.
+    version: usize,
+    /// The version of the last build that compiled; 0 before one.
+    good: usize,
+    model: Option<Arc<Sent>>,
+    error: Option<String>,
+    authority: bool,
+    /// The places that have asked, by name, so each is said once.
+    places: Vec<String>,
+}
+
+struct Shared {
+    state: Mutex<State>,
+    changed: Condvar,
+    game: String,
+    dir: String,
+    /// Says a line from the plugin in `rivet dev`'s output.
+    say: Box<dyn Fn(String) + Send + Sync>,
+}
+
+/// The server `rivet dev` runs for the plugin.
+pub struct Server {
+    shared: Arc<Shared>,
+    pub port: u16,
+}
+
+impl Server {
+    /// Listens on the first free port of `PORTS`, on 127.0.0.1 only, so
+    /// nothing but this computer reaches it.
+    pub fn start(
+        game: &str,
+        dir: &Path,
+        say: impl Fn(String) + Send + Sync + 'static,
+    ) -> Result<Server, String> {
+        let shared = Arc::new(Shared {
+            state: Mutex::new(State::default()),
+            changed: Condvar::new(),
+            game: game.to_string(),
+            dir: shown(dir),
+            say: Box::new(say),
+        });
+        for port in PORTS {
+            let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) else {
+                continue;
+            };
+            let s = shared.clone();
+            std::thread::spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    let s = s.clone();
+                    std::thread::spawn(move || serve(stream, &s));
+                }
+            });
+            return Ok(Server { shared, port });
+        }
+        Err(format!(
+            "ports {} to {} are all taken, so Studio can't sync: stop another `rivet dev`",
+            PORTS.start(),
+            PORTS.end()
+        ))
+    }
+
+    /// A build that compiled: the plugin gets it at once.
+    pub fn built(&self, layout: &Layout, authority: bool) -> Result<(), String> {
+        let model = model(layout)?;
+        let mut state = self.shared.state.lock().unwrap();
+        state.version += 1;
+        state.good = state.version;
+        state.model = Some(Arc::new(Sent {
+            base64: base64(&model.bytes),
+            whole: model.whole,
+        }));
+        state.error = None;
+        state.authority = authority;
+        self.shared.changed.notify_all();
+        Ok(())
+    }
+
+    /// A build that didn't: the plugin shows its errors, and the place
+    /// keeps the last good build.
+    pub fn failed(&self, error: &str) {
+        let mut state = self.shared.state.lock().unwrap();
+        state.version += 1;
+        state.error = Some(error.to_string());
+        self.shared.changed.notify_all();
+    }
+}
+
+/// A path as a person types it: Windows' canonical paths start with `\\?\`.
+fn shown(path: &Path) -> String {
+    let full = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    full.display()
+        .to_string()
+        .trim_start_matches(r"\\?\")
+        .to_string()
+}
+
+/// One HTTP request, as much of it as the plugin sends.
+struct Request {
+    method: String,
+    path: String,
+    query: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+impl Request {
+    fn query(&self, key: &str) -> Option<&str> {
+        self.query
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Reads a request: its line, its headers, and a body of `Content-Length`.
+/// Anything larger than a plugin sends is refused.
+fn read_request(stream: &mut TcpStream) -> Option<Request> {
+    const MOST: usize = 1 << 20;
+    let mut data = Vec::new();
+    let mut buf = [0u8; 4096];
+    let head_end = loop {
+        if let Some(at) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at;
+        }
+        let n = stream.read(&mut buf).ok()?;
+        if n == 0 || data.len() > MOST {
+            return None;
+        }
+        data.extend_from_slice(&buf[..n]);
+    };
+    let head = String::from_utf8_lossy(&data[..head_end]).to_string();
+    let mut lines = head.split("\r\n");
+    let mut first = lines.next()?.split(' ');
+    let method = first.next()?.to_string();
+    let target = first.next()?.to_string();
+    let mut length = 0usize;
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().ok()?;
+        }
+    }
+    if length > MOST {
+        return None;
+    }
+    let mut body = data[head_end + 4..].to_vec();
+    while body.len() < length {
+        let n = stream.read(&mut buf).ok()?;
+        if n == 0 {
+            return None;
+        }
+        body.extend_from_slice(&buf[..n]);
+    }
+    body.truncate(length);
+    let (path, query) = match target.split_once('?') {
+        Some((p, q)) => (p.to_string(), q),
+        None => (target.clone(), ""),
+    };
+    let query = query
+        .split('&')
+        .filter(|kv| !kv.is_empty())
+        .map(|kv| {
+            let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
+            (unescape(k), unescape(v))
+        })
+        .collect();
+    Some(Request {
+        method,
+        path,
+        query,
+        body,
+    })
+}
+
+/// A query's `%XX` and `+`, as `HttpService:UrlEncode` writes them.
+fn unescape(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    let hex = |c: u8| (c as char).to_digit(16);
+    while i < b.len() {
+        let pair = (i + 2 < b.len())
+            .then(|| hex(b[i + 1]).zip(hex(b[i + 2])))
+            .flatten();
+        match (b[i], pair) {
+            (b'+', _) => out.push(b' '),
+            (b'%', Some((h, l))) => {
+                out.push((h * 16 + l) as u8);
+                i += 2;
+            }
+            (c, _) => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn serve(mut stream: TcpStream, shared: &Shared) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let Some(request) = read_request(&mut stream) else {
+        return;
+    };
+    let (status, body) = answer(shared, &request);
+    let reason = match status {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        _ => "Not Found",
+    };
+    let head = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body.as_bytes());
+    let _ = stream.flush();
+}
+
+/// The answer to one request: its status and body.
+fn answer(shared: &Shared, request: &Request) -> (u16, String) {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/rivet") => {
+            let version = shared.state.lock().unwrap().version;
+            let info = obj![
+                ("rivet", 1u32),
+                ("protocol", PROTOCOL),
+                ("game", shared.game.as_str()),
+                ("dir", shared.dir.as_str()),
+                ("version", version),
+            ];
+            (200, info.write())
+        }
+        ("GET", "/sync") => {
+            let number = |key| {
+                request
+                    .query(key)
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0)
+            };
+            let (after, good) = (number("after"), number("good"));
+            let place = request.query("place").unwrap_or("a place").to_string();
+            let mut state = shared.state.lock().unwrap();
+            if !state.places.contains(&place) {
+                state.places.push(place.clone());
+                (shared.say)(format!("Studio connected: {place}"));
+            }
+            let deadline = std::time::Instant::now() + WAIT;
+            while state.version <= after {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                if left.is_zero() {
+                    return (204, String::new());
+                }
+                state = shared.changed.wait_timeout(state, left).unwrap().0;
+            }
+            (200, build_json(shared, &state, good))
+        }
+        ("POST", "/synced") => {
+            let Ok(said) = crate::json::parse(&String::from_utf8_lossy(&request.body)) else {
+                return (400, "{}".into());
+            };
+            let place = said.get_str("place").unwrap_or("a place");
+            let version = said.at("version").num().unwrap_or(0.0);
+            let what = said.get_str("said").unwrap_or("synced");
+            let ms = said.at("ms").num().unwrap_or(0.0);
+            (shared.say)(format!(
+                "Studio has build {version} in {place}: {what} ({ms} ms)"
+            ));
+            for name in said.at("edited").arr() {
+                if let Some(name) = name.str() {
+                    (shared.say)(format!(
+                        "  {name} was changed in Studio; the build put Rivet's back. Change the .rivet file instead"
+                    ));
+                }
+            }
+            (200, "{}".into())
+        }
+        _ => (404, "{}".into()),
+    }
+}
+
+/// A build as JSON, with its model when the plugin's good build isn't it.
+fn build_json(shared: &Shared, state: &State, have: usize) -> String {
+    let owns: Vec<Json> = OWNS
+        .iter()
+        .map(|p| Json::Arr(p.iter().map(|n| Json::from(*n)).collect()))
+        .collect();
+    let mut out = obj![
+        ("rivet", 1u32),
+        ("protocol", PROTOCOL),
+        ("game", shared.game.as_str()),
+        ("version", state.version),
+        ("good", state.good),
+        (
+            "authority",
+            if state.authority {
+                "server"
+            } else {
+                "automatic"
+            }
+        ),
+    ];
+    if let Some(model) = &state.model {
+        out.set("owns", Json::Arr(owns));
+        out.set(
+            "whole",
+            Json::Obj(
+                model
+                    .whole
+                    .iter()
+                    .map(|(k, h)| (k.clone(), Json::from(h.as_str())))
+                    .collect(),
+            ),
+        );
+        if have != state.good {
+            out.set("model", Json::from(model.base64.as_str()));
+        }
+    }
+    if let Some(error) = &state.error {
+        out.set("error", Json::from(error.as_str()));
+    }
+    out.write()
+}
+
+/// Studio's plugins folder for this user, where Studio loads plugins from
+/// files when it starts: `%LOCALAPPDATA%\Roblox\Plugins` on Windows,
+/// `~/Documents/Roblox/Plugins` on macOS, where `rojo plugin install`,
+/// rojohub and Tripwire put theirs; `$RIVET_PLUGINS_DIR` in its place. None where Studio
+/// was never installed, or where it doesn't run.
+pub fn plugins_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("RIVET_PLUGINS_DIR").filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
+    let roblox = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Roblox")
+    } else if cfg!(target_os = "macos") {
+        PathBuf::from(std::env::var_os("HOME")?)
+            .join("Documents")
+            .join("Roblox")
+    } else {
+        return None;
+    };
+    roblox.is_dir().then(|| roblox.join("Plugins"))
+}
+
+/// The plugin as a model file: one Script, which Studio runs as a plugin.
+pub fn plugin_model() -> Result<Vec<u8>, String> {
+    let mut dom = Dom::default();
+    let mut script = Instance::new("Script", "Rivet");
+    script.set("Source", Value::String(PLUGIN_SOURCE.as_bytes().to_vec()));
+    dom.add(script, None);
+    dom.write()
+}
+
+/// What putting the plugin in did.
+pub enum Installed {
+    /// Written, new or newer; Studio loads it when it next starts.
+    Written(PathBuf),
+    /// Already there as this Rivet has it.
+    Same(PathBuf),
+    /// No Studio for this user here.
+    NoStudio,
+}
+
+/// Puts the plugin in Studio's plugins folder, unless it is there already.
+pub fn install_plugin() -> Result<Installed, String> {
+    let Some(dir) = plugins_dir() else {
+        return Ok(Installed::NoStudio);
+    };
+    let file = dir.join(PLUGIN_FILE);
+    let bytes = plugin_model()?;
+    if std::fs::read(&file).is_ok_and(|b| b == bytes) {
+        return Ok(Installed::Same(file));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::write(&file, &bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(Installed::Written(file))
+}
