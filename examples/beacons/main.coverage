@@ -1,4 +1,4 @@
-coverage: 92 of 149 lines ran
+coverage: 93 of 150 lines ran
   rules.rivet:31-35       match self {
   rules.rivet:42-44       Scatter => 60
   rules.rivet:49          [.Blaster, .Scatter, .Lance, .Mortar]
@@ -14,6 +14,7 @@ coverage: 92 of 149 lines ran
   shots.rivet:72          if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
   shots.rivet:76          if shot.turret { "Turret" } else { "{shot.weapon}" }
   round.rivet:147-159     var best = ""
-  rivet/time.rivet:4-12   if places > 0 {
-  rivet/time.rivet:22-23  let scale = 10 ^ places
-  rivet/time.rivet:28     clock(Moment.now() - start, places: places)
+  rivet/time.rivet:3      if whole < 3600 {
+  rivet/time.rivet:13-19  if places > 0 {
+  rivet/time.rivet:25-26  let scale = 10 ^ places
+  rivet/time.rivet:31     clock(Moment.now() - start, places: places)

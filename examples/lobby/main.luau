@@ -40,7 +40,7 @@ end
 local rivet_thread, rivet_unwind
 
 do
-	local map, files, shift = "1 0 1762 106 1769 0 1771 15 1772 16 1774 18 1775 19 1776 20 1777 21 1780 24 1783 27 1784 28 1785 29 1789 34 1790 35 1791 36 1792 37 1795 38 1798 41 1801 43 1802 41 1804 52 1805 53 1806 54 1809 53 1811 58 1812 59 1813 58 1815 68 1816 69 1818 78 1820 79 1821 80 1822 81 1823 82 1824 83 1825 84 1826 85 1827 78 1829 88 1831 89 1832 90 1833 91 1834 92 1835 88 1837 103 1840 106 1850 107 1863 113 1864 114 1870 115 1874 118 1875 119 1881 120 1884 124 1885 125 1891 126 1892 125 1894 129 1895 130 1901 131 1904 135 1905 138 1909 139 1911 140 1913 141 1920 138 1924 148 1925 149 1926 150 1927 151 1928 152 1929 153 1930 154 1931 155 1932 158 1934 160 1935 161 1936 162 1938 164 1939 165 1940 166 1944 170 1945 166 1947 175 1948 176 1950 178 1951 179 1954 182 1956 184 1957 185 1958 186 1959 187 1960 188 1964 192 1967 193 1971 196 1973 198 1974 199 1992 204 1993 205 1994 206 1995 207 1996 208 1997 209 1998 210 1999 211 2000 212 2001 215 2002 216 2004 218 2005 219 2006 220 2007 221 2010 224 2011 225 2017 226 2018 227 2019 228 2022 231 2023 232 2024 233 2026 235 2027 236 2029 237 2031 238 2048 240 2051 241 2055 245 2056 246 2057 247 2058 248 2060 250 2065 252 2068 253 2069 254 2071 256 2073 258 2074 259 2077 262 2079 252 2081 265 2082 266 2088 271 2089 272 2095 274 2096 275 2099 278 2100 279 2101 280 2102 279 2104 284 2105 285 2106 286 2108 287 2109 288 2110 289 2113 291 2114 292 2117 295 2118 296 2123 343 2124 344 2125 345 2126 346 2130 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 43
+	local map, files, shift = "1 0 1863 109 1870 0 1872 15 1873 16 1875 18 1876 19 1877 20 1878 21 1881 24 1884 27 1885 28 1886 29 1890 33 1891 34 1892 33 1894 43 1895 44 1896 45 1897 46 1900 47 1903 50 1906 47 1908 55 1909 56 1910 57 1913 56 1915 61 1916 62 1917 61 1919 71 1920 72 1922 81 1924 82 1925 83 1926 84 1927 85 1928 86 1929 87 1930 88 1931 81 1933 91 1935 92 1936 93 1937 94 1938 95 1939 91 1941 106 1944 109 1954 110 1967 116 1968 117 1974 118 1978 121 1979 122 1985 123 1988 127 1989 128 1995 129 1996 128 1998 132 1999 133 2005 134 2008 138 2009 141 2013 142 2015 143 2017 144 2024 141 2028 151 2029 152 2030 153 2031 154 2032 155 2033 156 2034 157 2035 158 2036 161 2038 163 2039 164 2040 165 2042 167 2043 168 2044 169 2048 173 2049 169 2051 178 2052 179 2054 181 2055 182 2058 185 2060 187 2061 188 2062 189 2063 190 2064 191 2068 195 2071 196 2075 199 2077 201 2078 202 2096 207 2097 208 2098 209 2099 210 2100 211 2101 212 2102 213 2103 214 2104 215 2105 218 2106 219 2108 221 2109 222 2110 223 2111 224 2114 227 2115 228 2121 229 2122 230 2123 231 2126 234 2127 235 2128 236 2130 238 2131 239 2133 240 2135 241 2152 243 2155 244 2159 248 2160 249 2161 250 2162 251 2164 253 2169 255 2172 256 2173 257 2175 259 2177 261 2178 262 2181 265 2183 255 2185 268 2186 269 2192 274 2193 275 2199 277 2200 278 2203 281 2204 282 2205 283 2206 282 2208 287 2209 288 2210 289 2212 290 2213 291 2214 292 2217 294 2218 295 2221 298 2222 299 2227 346 2228 347 2229 348 2230 349 2234 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 63}, debug.info(1, "l") - 43
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -277,6 +277,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -289,7 +290,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -299,45 +302,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -351,19 +448,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
@@ -1786,19 +1887,22 @@ end
 	end
 end
 
+@native local function whole_clock(whole: number)
+	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+end
+
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
 		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
 		local ticks: number = _1
-		return string.format(`%s.%0{places}d`, clock(ticks // scale, 0), ticks % scale)
+		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
 	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local whole: number = _2
-	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
+	return whole_clock(_2)
 end
 
 @native local function clock_to(ends: number, places: number)
