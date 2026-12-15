@@ -304,6 +304,13 @@ def attempt(n, tools, here=False, dry=False):
             git("merge", "--abort", check=False)
             git("reset", "-q", "--hard")
             git("clean", "-fdq")
+            if tries:
+                again = api("GET", f"repos/{REPO}/pulls/{n}")
+                if again["state"] != "open":
+                    say(f"#{n} is {'merged' if again.get('merged_at') else 'closed'}; out of the queue")
+                    if not dry:
+                        unlabel(n)
+                    return SENT_BACK
             git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
             if rev(f"origin/{branch}") != head:
                 say(f"#{n}: its branch moved; its new head's checks come first")
@@ -396,7 +403,7 @@ def run(only=None, here=False, dry=False):
     if not git("config", "user.email", check=False).stdout.strip():
         git("config", "user.name", "github-actions[bot]")
         git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    start, landed = time.time(), []
+    start, landed, errors = time.time(), [], {}
     while True:
         todo = [only] if only else queued()
         if not todo:
@@ -405,7 +412,17 @@ def run(only=None, here=False, dry=False):
         say("The queue: " + ", ".join(f"#{n}" for n in todo))
         moved = False
         for n in todo:
-            result = attempt(n, tools, here=here, dry=dry)
+            try:
+                result = attempt(n, tools, here=here, dry=dry)
+            except (ApiError, RuntimeError) as e:
+                # Something not the pull request's doing: once, it waits for the next run;
+                # twice, it goes back to its thread with the error.
+                errors[n] = errors.get(n, 0) + 1
+                say(f"#{n}: the lander stumbled: {e}")
+                if errors[n] < 2 or dry:
+                    result = WAIT
+                else:
+                    result = send_back(n, f"the lander stumbled twice on it:\n\n```\n{e}\n```", dry=dry)
             if result == LANDED:
                 landed.append(n)
             if result != WAIT:

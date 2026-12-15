@@ -8,7 +8,7 @@
            # runs sh tools/check.sh, and merges, or comments why not
   why:     threads chased main. 50 merges a day, nearly each one changing a game's .luau or
            site/pages.json, so a pull request conflicted again before its check.sh ended, and
-           one merged on a check of an older main turned main red from 14:35 to 14:48 today
+           one merged on a check of an older main turned main red from 14:35 to 14:48 UTC today
            (PR 213 changed what the compiler writes, 215 and 205 merged on top). What the big
            labs do, from their own posts: Anthropic moved its monorepo off git to its own Scion
            for size (a 100 GB history, 25 million CI checkouts a day; "Redesigning source
@@ -20,7 +20,8 @@
            compiler writes is settled by writing it again from the merged code. At 50 merges a
            day one queue keeps up (check.sh took 268 s here on four cores), and it keeps main
            green for the 20 threads that each merge it in, which testing after merging would
-           not. GitHub's own merge queue needs an organization; this repository is a user's.
+           not. GitHub's own merge queue needs an organization, and takes only pull requests
+           that merge cleanly, so it would settle none of these.
            The queue runs on GitHub's runners, free while the repository is public; a thread
            lands from its own container with --here when it can't.
   undo:    easy: delete .github/workflows/land.yml and tools/land.py, and put CLAUDE.md's pull
