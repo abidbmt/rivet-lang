@@ -69,10 +69,14 @@ simple: expr
       | postfix UNTIL postfix
       | ON postfix passed
       | ON postfix UNTIL postfix passed
-      | WHILE cond block
-      | FOR pattern IN expr block
-      | LOOP block
+      | loop
+      | NAME COLON loop
       ;
+
+loop: WHILE cond block
+    | FOR pattern IN expr block
+    | LOOP block
+    ;
 
 /* A block passed to a call, with its parameters if any. */
 passed: block | PIPE cparams_opt PIPE block ;
@@ -212,7 +216,7 @@ cparams_opt: %empty | cparams | cparams COMMA ;
 cparams: cparam | cparams COMMA cparam ;
 cparam: NAME | NAME COLON type ;
 
-jump: RETURN | RETURN expr | BREAK | CONTINUE ;
+jump: RETURN | RETURN expr | BREAK | BREAK NAME | CONTINUE | CONTINUE NAME ;
 
 coalesce: or_e | or_e QQ coalesce | or_e QQ jump ;
 or_e: and_e | or_e OR and_e ;

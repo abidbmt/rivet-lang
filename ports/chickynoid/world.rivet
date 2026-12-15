@@ -39,7 +39,7 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
     let d = end_pos - start_pos
     let len = d.Magnitude
 
-    for i in 1..boxes.len() {
+    boxes: for i in 1..boxes.len() {
         let b = boxes[i]
         data.checks += 1
 
@@ -60,7 +60,6 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
         var exit = math.huge
         var face = 0
         var normal = Vector3(0, 0, 0)
-        var miss = false
 
         for axis in 1..3 {
             let s = axis_of(start_pos, axis)
@@ -70,8 +69,7 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
 
             if v == 0 {
                 if s <= lo or s >= hi {
-                    miss = true
-                    break
+                    continue boxes
                 }
 
                 continue
@@ -101,7 +99,7 @@ pub fn sweep(start_pos: Vector3, end_pos: Vector3) -> Hit {
             }
         }
 
-        if not miss and enter < exit and enter >= 0 and enter < 1 {
+        if enter < exit and enter >= 0 and enter < 1 {
             let back = if len > 0 { EPSILON / len } else { 0 }
             let fraction = math.max(0, enter - back)
 

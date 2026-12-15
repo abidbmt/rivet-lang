@@ -357,6 +357,38 @@ for c in hauls {
 }
 ```
 
+To leave two loops at once, name the outer one, `rows: for ...`, and write `break rows` or `continue rows` in the inner, never a flag the outer loop tests after it.
+
+```rivet
+let crates = [[3, 1], [0, 2]]
+
+crates: for row in crates {
+    for apples in row {
+        if apples == 0 {
+            print("a crate is empty")
+            break crates
+        }
+    }
+}
+```
+
+```rivet,avoid
+var empty = false
+
+for row in crates {
+    for apples in row {
+        if apples == 0 {
+            empty = true
+            break
+        }
+    }
+
+    if empty {
+        break
+    }
+}
+```
+
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
 Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point.
