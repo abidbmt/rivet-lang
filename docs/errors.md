@@ -35,6 +35,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`input`](#input-input-structs-and-their-keys) | input structs and their keys |
 | [`asset`](#asset-asset-structs-animations-and-sounds) | asset structs: animations and sounds |
 | [`screen`](#screen-a-screen-that-follows-values) | a screen that follows values |
+| [`rich`](#rich-rich-texts-tags-and-a-rich-where-a-string-goes) | rich text's tags, and a `Rich` where a string goes |
 | [`test`](#test-tests-and-benches) | tests and benches |
 | [`plugin`](#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin) | a Studio plugin's names used in a game, or a game's in a plugin |
 | [`files`](#files-files-use-pub-and-packages) | files, `use`, `pub` and packages |
@@ -1074,6 +1075,24 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+## `rich`: rich text's tags, and a `Rich` where a string goes
+
+```rivet,fails
+fn won(name: string) -> Rich {
+    "<b>{name}</b> won <font color='gold'>the crown</font>"
+}
+
+print(won("Ana"))
+```
+
+```text
+main.rivet:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
+  2 |     "<b>{name}</b> won <font color='gold'>the crown</font>"
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+A `Rich` is read as Rivet compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
+
 ## `test`: tests and benches
 
 ```rivet,fails
@@ -1195,6 +1214,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
+| `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
 
 ```rivet,warns
 fn struck(target: Model, power: int) {

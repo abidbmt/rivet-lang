@@ -38,6 +38,9 @@ pub enum Ty {
     /// every client (Roblox's server time), in seconds since 1970. In Luau a
     /// number; `Moment.now()` reads `workspace:GetServerTimeNow()`.
     Moment,
+    /// `Rich`: text with Roblox's rich text tags, checked as Rivet compiles.
+    /// In Luau a string; a label given one shows its tags (`RichText`).
+    Rich,
     Optional(TypeId),
     List(TypeId),
     Map(TypeId, TypeId),
@@ -106,6 +109,7 @@ pub const ANY: TypeId = 8;
 pub const BUFFER: TypeId = 9;
 pub const LIFETIME: TypeId = 10;
 pub const MOMENT: TypeId = 11;
+pub const RICH: TypeId = 12;
 
 impl Default for Types {
     fn default() -> Types {
@@ -130,6 +134,7 @@ impl Default for Types {
             Ty::Buffer,
             Ty::Lifetime,
             Ty::Moment,
+            Ty::Rich,
         ] {
             t.add(ty);
         }
@@ -274,6 +279,7 @@ impl Types {
             Ty::Buffer => "buffer".into(),
             Ty::Lifetime => "Lifetime".into(),
             Ty::Moment => "Moment".into(),
+            Ty::Rich => "Rich".into(),
             Ty::Optional(t) => match self.get(*t) {
                 Ty::Fn(..) => format!("({})?", self.name(*t)),
                 _ => format!("{}?", self.name(*t)),

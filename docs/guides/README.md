@@ -9,6 +9,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [State every client sees](synced.md) | a round, a scoreboard, a lot on sale, on every screen | a remote per change, or ReplicaService, Replion |
 | [Saving](saving.md) | coins and progress kept between visits; Robux purchases | ProfileStore, DataStore retries, `ProcessReceipt` |
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
+| [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
 | [Animations and sounds](assets.md) | named once by id, played by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
 | [Tags and attributes](tags.md) | things placed in Studio, with fields of their own | CollectionService, attributes by string |

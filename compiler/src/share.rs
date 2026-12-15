@@ -504,7 +504,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         },
         TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
             p.types.get(p.expr(e).ty),
-            Ty::Int | Ty::Number | Ty::Moment | Ty::Bool | Ty::String
+            Ty::Int | Ty::Number | Ty::Moment | Ty::Bool | Ty::String | Ty::Rich
         ),
         _ => false,
     }
