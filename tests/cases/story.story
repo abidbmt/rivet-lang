@@ -17,6 +17,6 @@ the whole screen, between lots
       TextLabel  text "Lot 0"  size {1, 0}, {0, 34}
       TextLabel  text "No bids yet"  at {0, 0}, {0, 40}  size {1, 0}, {0, 50}
     TextButton  "Bid"  text "Bid 10"  size {0, 120}, {0, 40}  hidden
-    ImageLabel  image rbxassetid://1234  size {0, 64}, {0, 64}
+    ImageLabel  image rbxassetid://86471768414552  size {0, 64}, {0, 64}
 FAIL  a lot whose leader left
-  it stopped: story.rivet:77: `missing` is nil
+  it stopped: story.rivet:82: `missing` is nil
