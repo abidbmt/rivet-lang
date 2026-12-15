@@ -496,7 +496,7 @@ for n in Countdown(left: 3) {
 
 ### Lists
 
-`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
+`[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items, and `list[a..b]` a new list of the items at `a` to `b`, as `for i in a..b` counts them: a range that counts nothing gives an empty list, and past either end it stops as `list[i]` does. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
 
 `find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
 
@@ -527,6 +527,8 @@ let has_bo = names.contains("Bo")
 let odd = kept.filter(|p| p % 2 == 1)
 let shouts = names.map(|name| "{name}!")
 let newest = kept.pop() ?? 0
+let middle = kept[2..3]
+let all_but_last = names[1..names.len() - 1]
 ```
 
 ### Enums and match

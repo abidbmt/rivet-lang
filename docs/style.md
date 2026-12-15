@@ -389,6 +389,28 @@ for row in crates {
 }
 ```
 
+Take part of a list with `list[a..b]`, the items at `a` to `b` in a new list, never a loop that pushes each one into an empty list.
+
+```rivet
+var feed = ["Ana fell", "Bo fell", "Cy fell", "Di fell"]
+
+if feed.len() > 3 {
+    feed = feed[feed.len() - 2..feed.len()]
+}
+```
+
+```rivet,avoid
+if feed.len() > 3 {
+    let last: [string] = []
+
+    for i in (feed.len() - 2)..feed.len() {
+        last.push(feed[i])
+    }
+
+    feed = last
+}
+```
+
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
 Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.

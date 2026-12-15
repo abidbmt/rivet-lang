@@ -102,6 +102,7 @@ list
     list.remove(i) -> value
     list.join(sep) -> string
     list.copy() -> list, a new list of the same items
+    list[a..b] -> list, a new list of the items at a to b; stops past either end
 ```
 
 ### `map`

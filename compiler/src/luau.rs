@@ -668,6 +668,7 @@ fn write_with(
         "rivet_scope",
         "rivet_set",
         "rivet_set_of",
+        "rivet_sub_list",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -1010,6 +1011,7 @@ fn write_with(
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
         (Builtin::Quote, crate::runtime::QUOTE),
+        (Builtin::SubList, crate::runtime::SUB_LIST),
     ] {
         if used
             .iter()
