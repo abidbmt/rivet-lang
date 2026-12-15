@@ -12,3 +12,6 @@ let counts = [1, 2]
 print(counts.join(", "))
 counts.remove("first")
 print(counts.remove)
+counts.sort(|a| a > 1)
+counts.sort(|a, b| a - b)
+counts.sort()

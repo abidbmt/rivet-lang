@@ -1,0 +1,8 @@
+player struct Ready {
+    bolts: int = 0
+}
+
+client {
+    let me = Players.LocalPlayer!
+    print(Ready.of(me) == nil)
+}

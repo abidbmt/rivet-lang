@@ -1,0 +1,12 @@
+# Rivet's own framework
+
+What every game wrote again, written once in Rivet (plan step 13). A game reads a file here as it reads its own: `use rivet.note.{tell}` reads `note.rivet`, and only the files a game uses go into its Luau. The compiler holds them (`compiler/src/framework.rs`), so a game needs nothing installed.
+
+| File | What it gives |
+|---|---|
+| [note.rivet](note.rivet) | `tell(player, text)`, a line on a player's screen for 4 seconds, `tell.all(text)` for everyone, and `note`, the client's line now |
+| [round.rivet](round.rivet) | `count_down(seconds, shown)`, a second at a time to 0, and `wait_for_players(count)` |
+
+What the compiler can check or make faster went into the language instead: `player struct`, `@leaderboard`, `list.sort` and `synced var` (language.md). Why each piece sits where it does is in decisions.md, 2026-12-15.
+
+A file here is plain Rivet, laid out by `rivet fmt` and checked by `cargo test` like a game's. Changing one changes every game that uses it: run `cargo test` and the games' Roblox checks that use it.

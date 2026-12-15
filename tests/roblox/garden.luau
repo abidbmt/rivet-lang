@@ -50,7 +50,7 @@ local function same(a, b)
 	return math.abs(a.R - b.R) < 0.004 and math.abs(a.G - b.G) < 0.004 and math.abs(a.B - b.B) < 0.004
 end
 local function said()
-	return A.last("say", p) or ""
+	return A.last("tell", p) or ""
 end
 
 A.fire("tap", p, center + Vector3.new(4, 0.5, 4))

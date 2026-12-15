@@ -1,0 +1,4 @@
+use slow.{ready}
+
+await task.wait(1)
+print(ready)

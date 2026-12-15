@@ -261,7 +261,7 @@ impl Analysis {
     pub fn node(&self, p: &Program, e: TExprId) -> Effects {
         let mut d = Effects::default();
         node(p, e, &mut d);
-        if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+        if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
             && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
         {
             d.add(&direct_block(p, body));
@@ -364,7 +364,7 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
 fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
-        TExprKind::SavedLoaded(_) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) => true,
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;
@@ -477,7 +477,7 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
     }
-    if let TExprKind::Retain(_, keep) = &p.expr(e).kind
+    if let TExprKind::Retain(_, keep) | TExprKind::Sort(_, keep) = &p.expr(e).kind
         && let TExprKind::Closure { body, .. } = &p.expr(*keep).kind
     {
         d.add(&direct_block(p, body));
@@ -582,8 +582,11 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         TExprKind::Push(l, _) | TExprKind::Clear(l) | TExprKind::ListRemove(l, _) => {
             d.resized.insert(p.expr(*l).ty);
         }
-        TExprKind::Retain(l, keep) => {
+        TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
             d.resized.insert(p.expr(*l).ty);
+            if matches!(p.expr(e).kind, TExprKind::Sort(..)) {
+                d.items.insert(p.expr(*l).ty);
+            }
             match &p.expr(*keep).kind {
                 TExprKind::Closure { .. } => {}
                 TExprKind::Fn(g) => {
@@ -597,6 +600,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         TExprKind::EntityRemove(s, _) => {
             d.removed.insert(*s);
+        }
+        // Every player's struct, each field set again.
+        TExprKind::PlayerReset(s) => {
+            for (f, _, _) in &p.structs[*s as usize].fields {
+                d.fields.insert((*s, f.clone()));
+            }
         }
         TExprKind::Entities(s) => {
             d.looped.insert(*s);

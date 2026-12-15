@@ -146,6 +146,7 @@ pub enum Meaning {
 /// The words before a declaration that are names to the parser.
 const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
+    "player",
 ];
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
@@ -461,6 +462,18 @@ impl Analysis {
                         format!("{n}.animate(rig) until owner: the rig's moves, until owner ends"),
                     )),
                     "animates" => Some((Kind::Method, format!("{n}.animates(rig) -> bool"))),
+                    _ => None,
+                }
+            }
+            Recv::Struct(s) if p.structs[s as usize].per_player => {
+                let n = &p.structs[s as usize].name;
+                match name {
+                    "of" => Some((Kind::Method, format!("{n}.of(player) -> {n}?"))),
+                    "added" => Some((Kind::Event, format!("{n}.added"))),
+                    "reset" => Some((
+                        Kind::Method,
+                        format!("{n}.reset(): each player's {n} as they joined"),
+                    )),
                     _ => None,
                 }
             }
@@ -1026,9 +1039,11 @@ impl Analysis {
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
                 Ty::List(_) => {
-                    names = ["len", "push", "clear", "retain", "remove", "join", "copy"]
-                        .map(String::from)
-                        .to_vec()
+                    names = [
+                        "len", "push", "clear", "retain", "sort", "remove", "join", "copy",
+                    ]
+                    .map(String::from)
+                    .to_vec()
                 }
                 Ty::Map(..) => {
                     names = ["len", "remove", "clear", "copy"]
@@ -1104,6 +1119,8 @@ impl Analysis {
                         .to_vec()
                 } else if d.saved {
                     ["of", "loaded", "mine"].map(String::from).to_vec()
+                } else if d.per_player {
+                    ["of", "added", "reset"].map(String::from).to_vec()
                 } else {
                     self.struct_fns(s, false, &mut out);
                     Vec::new()
@@ -1240,6 +1257,7 @@ fn list_method(name: &str) -> Option<&'static str> {
         "push" => "list.push(value)",
         "clear" => "list.clear()",
         "retain" => "list.retain(|value| keep)",
+        "sort" => "list.sort(|a, b| a before b), keeping the order of values neither is before",
         "remove" => "list.remove(i) -> value",
         "join" => "list.join(sep) -> string",
         "copy" => "list.copy() -> list, a new list of the same items",

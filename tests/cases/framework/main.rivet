@@ -1,0 +1,33 @@
+use rivet.note.{tell, note}
+use rivet.round.{count_down, wait_for_players}
+
+synced var seconds = 0
+
+server remote fn ask(player: Player) {
+    tell(player, "Hello {player.Name}")
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        TextLabel(Text: note, Visible: note != "")
+        TextLabel(Text: "{seconds}")
+    }
+}
+
+spawn {
+    await wait_for_players(1)
+    await count_down(3, |left| { seconds = left })
+}
+
+test("a round counts down once a player is here") {
+    let ana = await join("Ana")
+    ask(ana)
+    expect(tell.last(ana) == "Hello Ana")
+    await task.wait(1.5)
+    expect(seconds == 3)
+    await task.wait(3)
+    expect(seconds == 0)
+}

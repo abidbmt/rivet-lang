@@ -1,28 +1,14 @@
 use rules.{Side, KILL_COINS, SHIELD_REACH, other, beacon_damage}
-use fighter.{Fighter, tell}
-use arena.{Beacon, Relay, sides, relays_up}
+use rivet.note.{tell}
+use fighter.{Fighter}
+use arena.{Beacon, Relay, Soldier, relays_up}
 
--- A player's part in this match.
-pub struct Tally {
-    kills: int = 0
-    deaths: int = 0
-    hurt: int = 0      -- damage to enemies
-    broke: int = 0     -- damage to beacons, relays and turrets
-}
+pub synced var red_kills = 0
+pub synced var blue_kills = 0
 
-pub let tallies: [Player: Tally] = [:]
-pub var red_kills = 0
-pub var blue_kills = 0
-pub var board_changed = false
-
-pub fn tally_of(player: Player) -> Tally {
-    if let t = tallies[player] {
-        return t
-    }
-
-    let t = Tally()
-    tallies[player] = t
-    t
+-- The part in this match of a player who may have left.
+fn soldier(player: Player?) -> Soldier? {
+    Soldier.of(player ?? return nil)
 }
 
 -- A line of the kill feed: who took down whom, and with what.
@@ -65,20 +51,14 @@ pub fn body_of(player: Player) -> Character? {
     if body.Humanoid.Health > 0 { body } else { nil }
 }
 
--- When each player's shield goes down.
-pub let shields: [Player: number] = [:]
-
-on Players.PlayerRemoving |player| {
-    tallies.remove(player)
-    shields.remove(player)
-}
-
 -- Whether an enemy's shield stands between a shot of `side` and where it is.
 pub fn shielded(at: Vector3, side: Side) -> bool {
     let now = os.clock()
 
     for player in Players.GetPlayers() {
-        if sides[player] != other(side) or (shields[player] ?? 0) < now {
+        let soldier = Soldier.of(player) ?? continue
+
+        if soldier.side != other(side) or soldier.shield < now {
             continue
         }
 
@@ -95,19 +75,19 @@ pub fn shielded(at: Vector3, side: Side) -> bool {
 -- An enemy takes a hit: a takedown gives the side a point and its taker coins.
 pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) {
     let humanoid = body_of(player)?.Humanoid ?? return
+    let fallen = Soldier.of(player) ?? return
     let fell_now = humanoid.Health - damage <= 0
     humanoid.TakeDamage(damage)
-    board_changed = true
 
-    if let taker = by {
-        tally_of(taker).hurt += damage
+    if let s = soldier(by) {
+        s.hurt += damage
     }
 
     if not fell_now {
         return
     }
 
-    tally_of(player).deaths += 1
+    fallen.deaths += 1
 
     if let lost = Fighter.of(player) {
         lost.deaths += 1
@@ -119,7 +99,11 @@ pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) 
     }
 
     let taker = by ?? return
-    tally_of(taker).kills += 1
+
+    if let s = Soldier.of(taker) {
+        s.kills += 1
+    }
+
     fell.all(Fell(by: taker.DisplayName, who: player.DisplayName, with: with, side: side))
     let fighter = Fighter.of(taker) ?? return
     fighter.kills += 1
@@ -135,11 +119,9 @@ pub fn hit_beacon(beacon: Beacon, damage: int, by: Player?) {
     let taken = math.min(beacon.hp, beacon_damage(damage, relays_up(beacon.side)))
     beacon.hp -= taken
 
-    if let taker = by {
-        tally_of(taker).broke += taken
+    if let s = soldier(by) {
+        s.broke += taken
     }
-
-    board_changed = true
 }
 
 pub fn hit_relay(relay: Relay, damage: int, by: Player?) {
@@ -150,23 +132,18 @@ pub fn hit_relay(relay: Relay, damage: int, by: Player?) {
     let taken = math.min(relay.hp, damage)
     relay.hp -= taken
 
-    if let taker = by {
-        tally_of(taker).broke += taken
+    if let s = soldier(by) {
+        s.broke += taken
     }
 
     if relay.hp <= 0 {
         relay.Transparency = 0.85
         relay.CanCollide = false
     }
-
-    board_changed = true
 }
 
--- A new match: nobody has done anything yet.
+-- A new match: no side has taken anyone down yet.
 pub fn fresh_tallies() {
-    tallies.clear()
-    shields.clear()
     red_kills = 0
     blue_kills = 0
-    board_changed = true
 }

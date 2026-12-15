@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 733 281 740 161 741 162 742 161 744 273 745 275 746 276 747 277 748 286 749 287 751 289 752 290 754 291 755 292 757 294 758 295 759 296 765 289 767 582 769 583 770 584 776 586 781 587 784 588 789 589 790 590 791 591 793 592 802 593 803 594 804 595 805 596 806 587 809 599 812 600 817 601 818 602 819 603 820 604 821 605 822 606 823 607 824 599 827 610 829 611 830 612 831 613 832 614 833 615 834 616 835 617 836 618 837 610 840 621 842 622 848 623 853 624 854 625 855 626 856 627 857 628 858 629 860 630 861 631 868 621 871 586 877 0", {"rules.rivet", 0, "look.rivet", 268, "keeper.rivet", 277, "garden.rivet", 341, "gardener.rivet", 471, "screen.rivet", 577, "main.rivet", 634}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 733 296 740 161 741 162 742 161 744 273 745 275 746 276 747 277 748 278 749 279 751 281 752 282 754 283 755 284 757 286 758 287 759 288 765 281 767 582 769 583 770 584 776 586 781 587 784 588 789 589 790 590 791 591 793 592 802 593 803 594 804 595 805 596 806 587 809 599 812 600 817 601 818 602 819 603 820 604 821 605 822 606 823 607 824 599 827 610 829 611 830 612 831 613 832 614 833 615 834 616 835 617 836 618 837 610 840 621 842 622 848 623 853 624 854 625 855 626 856 627 857 628 858 629 860 630 861 631 868 621 871 586 877 0", {"rules.rivet", 0, "look.rivet", 268, "rivet/note.rivet", 277, "keeper.rivet", 291, "garden.rivet", 339, "gardener.rivet", 469, "screen.rivet", 576, "main.rivet", 634}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -754,7 +754,7 @@ local notes: number = 0
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at keeper.rivet:17", function()
+	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
 		if notes == this_note then
 			note = ""
 			rivet_show(rivet_shows[1])
@@ -767,7 +767,7 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 do
 	local function _1()
 		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:7")
+		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:8")
 
 		if gui == nil then
 			return

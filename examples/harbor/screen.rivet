@@ -1,6 +1,7 @@
 use rules.{fishes, Fish, MAX_ROD, fish_name, bucket_size, rod_price, title, best, count}
 use look.{PANEL, LIGHT, GOLD, GREY, fish_color, short}
-use angler.{Angler, buy_rod, note}
+use angler.{Angler, buy_rod}
+use rivet.note.{note}
 use market.{sell}
 use fishing.{cast}
 

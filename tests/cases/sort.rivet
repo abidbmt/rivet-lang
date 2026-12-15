@@ -1,0 +1,63 @@
+struct Row {
+    name: string
+    kills: int
+}
+
+let rows = [
+    Row(name: "Ana", kills: 3),
+    Row(name: "Bo", kills: 5),
+    Row(name: "Cy", kills: 3),
+    Row(name: "Di", kills: 9),
+    Row(name: "Ed", kills: 5),
+]
+
+rows.sort(|a, b| a.kills > b.kills)
+
+for row in rows {
+    print("{row.name} {row.kills}")
+}
+
+-- Equal values keep their order, in a list long enough to be merged.
+var many: [int] = []
+
+for i in 1..100 {
+    many.push((i * 37) % 101)
+}
+
+many.sort(|a, b| a % 10 < b % 10)
+var steady = true
+
+for i in 2..many.len() {
+    let a = many[i - 1]
+    let b = many[i]
+
+    if a % 10 > b % 10 {
+        steady = false
+    }
+}
+
+print("by last digit: {steady}, last {many[100]}")
+var first: [string] = []
+
+for i in 1..12 {
+    first.push("{many[i]}")
+}
+
+print(first.join(" "))
+
+fn by_name(a: Row, b: Row) -> bool {
+    a.name < b.name
+}
+
+rows.sort(by_name)
+var names: [string] = []
+
+for row in rows {
+    names.push(row.name)
+}
+
+print(names.join(" "))
+
+let none: [int] = []
+none.sort(|a, b| a < b)
+print("{none.len()}")

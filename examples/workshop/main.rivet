@@ -1,3 +1,5 @@
+use rivet.note.{tell, note}
+
 enum Helper {
     Apprentice
     Waterwheel
@@ -66,7 +68,10 @@ fn hammer_price(hammer: int) -> int {
 
 saved struct Workshop {
     gears: int = 0
+
+    @leaderboard
     made: int = 0
+
     hammer: int = 1
     helpers: [Helper: int] = [:]
     seen: int = 0
@@ -105,25 +110,7 @@ let GREY = Color3.fromRGB(90, 90, 96)
 let LIGHT = Color3.fromRGB(245, 236, 220)
 
 client var tab = Tab.Shop
-client var board: [Entry] = []
-client var note = ""
-client var notes = 0
-
-client remote fn show_board(entries: [Entry]) {
-    board = entries
-}
-
-client remote fn tell(text: string) {
-    note = text
-    notes += 1
-    let this_note = notes
-
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
-    }
-}
+synced var board: [Entry] = []
 
 -- Every gear made in this server since it started.
 var total = 0
@@ -180,17 +167,7 @@ fn ranking() -> [Entry] {
         all.push(Entry(name: player.DisplayName, made: workshop.made))
     }
 
-    for i in 2..all.len() {
-        var j = i
-
-        while j > 1 and all[j - 1].made < all[j].made {
-            let held = all[j]
-            all[j] = all[j - 1]
-            all[j - 1] = held
-            j -= 1
-        }
-    }
-
+    all.sort(|a, b| a.made > b.made)
     let top: [Entry] = []
 
     for entry in all {
@@ -266,7 +243,7 @@ spawn {
         ticks += 1
 
         if ticks % 3 == 0 {
-            show_board.all(ranking())
+            board = ranking()
         }
     }
 }
@@ -290,10 +267,6 @@ on Workshop.loaded |player, workshop| {
     }
 
     workshop.seen = os.time()
-
-    Folder(Name: "leaderstats", Parent: player) {
-        IntValue(Name: "Made", Value: workshop.made)
-    }
 }
 
 client fn have(helper: Helper) -> int {

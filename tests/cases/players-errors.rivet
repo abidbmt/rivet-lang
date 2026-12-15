@@ -1,0 +1,40 @@
+player struct Ready {
+    bolts: int = 0
+    count: int
+
+    @leaderboard(1)
+    last: number = 0
+
+    @leaderboard
+    seen: [string] = []
+
+    @leaderboard
+    fn twice(self, by: int) -> int {
+        self.bolts * by
+    }
+}
+
+struct Plain {
+    @leaderboard
+    coins: int = 0
+}
+
+player struct Kept[T] {
+    held: [T] = []
+}
+
+let made = Ready(bolts: 1)
+
+client remote fn show(ready: Ready) {
+    print(ready.bolts)
+}
+
+fn shout() {
+    print(Ready.count)
+}
+
+fn watch() {
+    on Ready.added |player, ready| {
+        print("{player.Name} {ready.bolts}")
+    }
+}

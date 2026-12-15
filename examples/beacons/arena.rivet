@@ -24,11 +24,18 @@ pub tag struct Turret: BasePart {
     hp: int = 80
 }
 
--- Which side each player is on in this match.
-pub let sides: [Player: Side] = [:]
-
-on Players.PlayerRemoving |player| {
-    sides.remove(player)
+-- A player's part in a match, from their pick in the lobby to its end.
+pub player struct Soldier {
+    pick: Side? = nil       -- in the lobby: the side they'd like, and whether they're ready
+    ready: bool = false
+    side: Side? = nil       -- in the match: their side and what they did
+    kills: int = 0
+    deaths: int = 0
+    hurt: int = 0           -- damage to enemies
+    broke: int = 0          -- damage to beacons, relays and turrets
+    shield: number = 0      -- when their shield goes down, and when they may fire and use their ability
+    fire: number = 0
+    ability: number = 0
 }
 
 pub let red_team = Team(
@@ -64,7 +71,7 @@ pub fn count(side: Side) -> int {
     var n = 0
 
     for player in Players.GetPlayers() {
-        if sides[player] == side {
+        if Soldier.of(player)?.side == side {
             n += 1
         }
     }
@@ -278,8 +285,9 @@ pub fn send_to(player: Player, at: Vector3) {
 
 -- The end: everyone back to the lobby, on no side.
 pub fn back_to_lobby() {
+    Soldier.reset()
+
     for player in Players.GetPlayers() {
-        sides.remove(player)
         player.Team = nil
         send_to(player, LOBBY + Vector3(math.random(-12, 12), 4, math.random(-12, 12)))
     }

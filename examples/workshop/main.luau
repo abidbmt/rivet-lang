@@ -3,15 +3,10 @@
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
-
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1408 67 1418 13 1419 14 1420 13 1422 17 1423 18 1424 19 1425 18 1426 20 1427 18 1428 21 1429 18 1430 22 1431 18 1432 17 1434 27 1435 28 1436 29 1437 28 1438 30 1439 28 1440 31 1441 28 1442 32 1443 28 1444 27 1446 36 1447 37 1448 38 1449 37 1450 39 1451 37 1452 40 1453 37 1454 41 1455 37 1456 36 1458 46 1459 47 1461 49 1462 50 1465 53 1466 50 1468 57 1469 58 1471 60 1472 61 1475 64 1476 61 1478 75 1479 76 1480 78 1483 79 1486 82 1487 79 1489 85 1490 86 1491 85 1493 100 1494 101 1495 102 1496 103 1497 104 1498 105 1499 129 1501 131 1502 132 1508 133 1510 134 1513 135 1517 138 1518 140 1521 139 1533 143 1555 145 1561 146 1562 147 1563 149 1566 150 1567 151 1570 154 1572 155 1574 156 1577 144 1580 159 1581 161 1587 162 1588 164 1591 165 1592 166 1595 169 1597 170 1599 171 1602 160 1614 175 1615 176 1617 178 1618 179 1624 180 1627 183 1628 184 1630 186 1631 187 1632 188 1636 189 1639 190 1643 194 1645 196 1646 197 1647 198 1651 202 1652 198 1654 206 1656 207 1657 208 1658 209 1659 210 1660 211 1661 212 1662 213 1663 206 1665 216 1667 217 1668 218 1669 219 1670 220 1671 216 1673 223 1674 224 1675 225 1676 226 1677 227 1678 228 1679 229 1681 231 1682 232 1686 234 1687 235 1690 238 1696 239 1699 240 1704 241 1705 242 1706 243 1707 244 1708 245 1709 239 1713 238 1716 223 1718 251 1719 252 1721 254 1722 255 1724 257 1725 258 1731 259 1732 260 1734 261 1737 262 1739 263 1743 266 1745 268 1746 269 1751 275 1752 276 1755 277 1757 279 1758 280 1761 283 1763 285 1764 286 1766 287 1769 288 1773 292 1775 294 1779 295 1792 294 1795 0", {"main.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1516 83 1526 29 1527 30 1528 29 1530 33 1531 34 1532 35 1533 34 1534 36 1535 34 1536 37 1537 34 1538 38 1539 34 1540 33 1542 43 1543 44 1544 45 1545 44 1546 46 1547 44 1548 47 1549 44 1550 48 1551 44 1552 43 1554 52 1555 53 1556 54 1557 53 1558 55 1559 53 1560 56 1561 53 1562 57 1563 53 1564 52 1566 62 1567 63 1569 65 1570 66 1573 69 1574 66 1576 73 1577 74 1579 76 1580 77 1583 80 1584 77 1586 83 1596 86 1609 94 1610 95 1611 97 1614 98 1617 101 1618 98 1620 104 1621 105 1622 104 1624 119 1625 120 1626 121 1627 122 1628 123 1629 124 1630 127 1632 130 1634 132 1635 133 1641 134 1643 135 1646 136 1650 139 1651 141 1654 140 1666 144 1688 146 1694 147 1695 148 1696 150 1699 151 1700 152 1703 155 1705 156 1707 157 1710 145 1713 160 1714 162 1720 163 1721 165 1724 166 1725 167 1728 170 1730 171 1732 172 1735 161 1747 176 1748 177 1750 179 1751 180 1757 181 1761 184 1767 185 1769 187 1770 188 1771 189 1776 193 1777 189 1779 197 1781 198 1782 199 1783 200 1784 201 1785 202 1786 203 1787 204 1788 197 1790 207 1792 208 1793 209 1794 210 1795 211 1796 207 1798 214 1799 215 1800 216 1801 217 1802 218 1803 219 1804 220 1806 222 1807 223 1811 225 1812 226 1815 229 1821 230 1824 231 1829 232 1830 233 1831 234 1832 235 1833 236 1834 230 1838 229 1841 214 1843 242 1844 243 1846 245 1847 246 1849 248 1850 249 1856 250 1857 251 1859 252 1862 253 1864 254 1868 257 1870 259 1871 260 1877 266 1878 267 1881 268 1883 270 1884 271 1887 274 1889 276 1890 277 1892 278 1895 279 1899 283 1903 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -239,6 +234,58 @@ do
 	end
 end
 
+local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+
+			list[j + 1] = x
+		end
+	end
+
+	if n <= 16 then
+		return
+	end
+
+	local from, to = list, table.create(n)
+	local width = 16
+
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+
+		from, to = to, from
+		width *= 2
+	end
+
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end
+
 local rivet_owned = setmetatable({}, { __mode = "k" })
 
 local function rivet_until<T>(item: T, owner: Instance): T
@@ -292,6 +339,67 @@ local function rivet_same(a: any, b: any): boolean
 	end
 
 	return true
+end
+
+local rivet_syncs = {}
+local rivet_sync_due = {}
+local rivet_sync_going = false
+
+local function rivet_sync_copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+
+	local out = {}
+
+	for k, x in v do
+		out[k] = rivet_sync_copy(x)
+	end
+
+	return out
+end
+
+local function rivet_sync_send()
+	rivet_sync_going = false
+
+	for s in rivet_sync_due do
+		local v = s.get()
+
+		if not rivet_same(v, s.sent) then
+			s.sent = rivet_sync_copy(v)
+			s.all(v)
+		end
+	end
+
+	table.clear(rivet_sync_due)
+end
+
+local function rivet_synced(i: number)
+	local s = rivet_syncs[i]
+
+	if s == nil then
+		return
+	end
+
+	rivet_sync_due[s] = true
+
+	if not rivet_sync_going then
+		rivet_sync_going = true
+		task.defer(rivet_sync_send)
+	end
+end
+
+local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
+	local first = rivet_sync_copy(s.sent)
+
+	game:GetService("Players").PlayerAdded:Connect(function(player)
+		if not rivet_same(s.sent, first) then
+			one(player, s.sent)
+		end
+	end)
+
+	return s
 end
 
 local rivet_scope: { any }? = nil
@@ -483,9 +591,6 @@ local rivet_shows = {
 
 local rivet_remotes = Instance.new("Folder")
 rivet_remotes.Name = "RivetRemotes"
-local remote_show_board = Instance.new("RemoteEvent")
-remote_show_board.Name = "show_board"
-remote_show_board.Parent = rivet_remotes
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
 remote_tell.Parent = rivet_remotes
@@ -498,6 +603,9 @@ remote_hire.Parent = rivet_remotes
 local remote_sharpen = Instance.new("RemoteEvent")
 remote_sharpen.Name = "sharpen"
 remote_sharpen.Parent = rivet_remotes
+local remote_synced_board = Instance.new("RemoteEvent")
+remote_synced_board.Name = "synced_board"
+remote_synced_board.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -661,26 +769,6 @@ do
 
 	rivet_readuint, rivet_readint = readuint, readint
 
-	@native function rivet_pack.show_board(a1)
-		local at = 0
-		local l1 = a1
-		local n4 = #l1
-		at = uint(out, at, n4)
-
-		for i2 = 1, n4 do
-			local v3 = l1[i2]
-			at = str(at, v3.name)
-
-			if at + 16 > room then
-				grow(at + 16)
-			end
-
-			at = int(at, v3.made)
-		end
-
-		return taken(at)
-	end
-
 	function rivet_unpack.hire(b, x)
 		if type(b) ~= "buffer" then
 			return false
@@ -698,6 +786,26 @@ do
 		end
 
 		return true, a1
+	end
+
+	@native function rivet_pack.synced_board(a1)
+		local at = 0
+		local l1 = a1
+		local n4 = #l1
+		at = uint(out, at, n4)
+
+		for i2 = 1, n4 do
+			local v3 = l1[i2]
+			at = str(at, v3.name)
+
+			if at + 16 > room then
+				grow(at + 16)
+			end
+
+			at = int(at, v3.made)
+		end
+
+		return taken(at)
 	end
 end
 
@@ -1475,6 +1583,29 @@ end
 	return p
 end
 
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:69", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _1 = Instance.new("Folder")
+		_1.Name = "leaderstats"
+		_1.Parent = rivet_player
+		rivet_board = _1
+	end
+
+	do
+		local _2 = Instance.new("IntValue")
+		_2.Name = "Made"
+
+		local function _3()
+			_2.Value = rivet_it.made
+		end
+
+		rivet_follow(_2, _3, rivet_shows[8])
+		_2.Parent = rivet_board
+	end
+end, true))
+
 @native local function rate(workshop: {any})
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
@@ -1496,6 +1627,8 @@ local PANEL: Color3 = Color3.fromRGB(34, 30, 28)
 local GREEN: Color3 = Color3.fromRGB(70, 160, 90)
 local GREY: Color3 = Color3.fromRGB(90, 90, 96)
 local LIGHT: Color3 = Color3.fromRGB(245, 236, 220)
+local board: {any} = {}
+rivet_syncs[1] = rivet_sync(function() return board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
 local total: number = 0
 
 local function strike_for(player)
@@ -1622,29 +1755,21 @@ rivet_said[3] = {"sharpen", false}
 		end
 
 		table.insert(all, {name = player.DisplayName, made = workshop.made})
+		rivet_synced(1)
 	end
 
-	for i = 2, #all do
-		local j: number = i
-
-		while j > 1 and (all[j - 1] or rivet_past_end(all, j - 1)).made < (all[j] or rivet_past_end(all, j)).made do
-			local held: {any} = all[j] or rivet_past_end(all, j)
-			local _1 = j
-			local _2 = all[j - 1] or rivet_past_end(all, j - 1)
-			if all[_1] == nil then rivet_past_end(all, _1) end
-			all[_1] = _2
-			local _3 = j - 1
-			if all[_3] == nil then rivet_past_end(all, _3) end
-			all[_3] = held
-			j -= 1
-		end
+	local function _4(a: {any}, b: {any})
+		return a.made > b.made
 	end
 
+	rivet_sort(all, _4)
+	rivet_synced(1)
 	local top: {any} = {}
 
 	for _, entry: {any} in all do
 		if #top < 5 then
 			table.insert(top, entry)
+			rivet_synced(1)
 		end
 	end
 
@@ -1652,22 +1777,22 @@ rivet_said[3] = {"sharpen", false}
 end
 
 do
-	local _4 = Instance.new("Part")
-	_4.Name = "Floor"
-	_4.Size = Vector3.new(120, 2, 120)
-	_4.CFrame = CFrame.new(Vector3.new(0, -1, 0))
-	_4.Color = Color3.fromRGB(120, 96, 72)
-	_4.Material = Enum.Material.WoodPlanks
-	_4.Anchored = true
-	_4.Parent = workspace
+	local _5 = Instance.new("Part")
+	_5.Name = "Floor"
+	_5.Size = Vector3.new(120, 2, 120)
+	_5.CFrame = CFrame.new(Vector3.new(0, -1, 0))
+	_5.Color = Color3.fromRGB(120, 96, 72)
+	_5.Material = Enum.Material.WoodPlanks
+	_5.Anchored = true
+	_5.Parent = workspace
 end
 
 do
-	local _5 = Instance.new("SpawnLocation")
-	_5.Size = Vector3.new(8, 1, 8)
-	_5.CFrame = CFrame.new(Vector3.new(0, 0.5, 20))
-	_5.Anchored = true
-	_5.Parent = workspace
+	local _6 = Instance.new("SpawnLocation")
+	_6.Size = Vector3.new(8, 1, 8)
+	_6.CFrame = CFrame.new(Vector3.new(0, 0.5, 20))
+	_6.Anchored = true
+	_6.Parent = workspace
 end
 
 local part = Instance.new("Part")
@@ -1683,7 +1808,7 @@ do
 	click.MaxActivationDistance = 24
 	click.Parent = part
 
-	click.MouseClick:Connect(rivet_thread("`on` at main.rivet:234", function(player)
+	click.MouseClick:Connect(rivet_thread("`on` at main.rivet:211", function(player)
 		strike_for(player)
 	end, true))
 
@@ -1694,19 +1819,19 @@ do
 
 	do
 		do
-			local _6 = Instance.new("TextLabel")
+			local _7 = Instance.new("TextLabel")
 
-			local function _7()
-				_6.Text = `{short(total)} gears made here`
+			local function _8()
+				_7.Text = `{short(total)} gears made here`
 			end
 
-			rivet_follow(_6, _7, rivet_shows[4])
-			_6.Size = UDim2.new(1, 0, 1, 0)
-			_6.BackgroundTransparency = 1
-			_6.TextColor3 = BRASS
-			_6.TextScaled = true
-			_6.Font = Enum.Font.BuilderSansBold
-			_6.Parent = billboardgui
+			rivet_follow(_7, _8, rivet_shows[4])
+			_7.Size = UDim2.new(1, 0, 1, 0)
+			_7.BackgroundTransparency = 1
+			_7.TextColor3 = BRASS
+			_7.TextScaled = true
+			_7.Font = Enum.Font.BuilderSansBold
+			_7.Parent = billboardgui
 		end
 	end
 
@@ -1715,7 +1840,7 @@ end
 
 part.Parent = workspace
 
-task.spawn(rivet_thread("`spawn` at main.rivet:251", @native function()
+task.spawn(rivet_thread("`spawn` at main.rivet:228", @native function()
 	local ticks: number = 0
 
 	while true do
@@ -1743,12 +1868,13 @@ task.spawn(rivet_thread("`spawn` at main.rivet:251", @native function()
 		ticks += 1
 
 		if ticks % 3 == 0 then
-			remote_show_board:FireAllClients(rivet_pack.show_board(ranking()))
+			board = ranking()
+			rivet_synced(1)
 		end
 	end
 end))
 
-Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:275", function(player, workshop: {any})
+Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:252", function(player, workshop: {any})
 	local workshop_seen: number = workshop.seen
 
 	if workshop_seen > 0 then
@@ -1772,24 +1898,6 @@ Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:275", function(player, 
 
 	workshop.seen = os.time()
 	rivet_dirty(Workshop, workshop)
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
-
-	do
-		do
-			local _8 = Instance.new("IntValue")
-			_8.Name = "Made"
-
-			local function _9()
-				_8.Value = workshop.made
-			end
-
-			rivet_follow(_8, _9, rivet_shows[8])
-			_8.Parent = folder
-		end
-	end
-
-	folder.Parent = player
 end, true))
 
 rivet_saved_start({Workshop})
