@@ -745,6 +745,15 @@ impl Analysis {
                         Some((Kind::Parameter, 0))
                     } else if prev == Some(&Tok::At) {
                         Some((Kind::Decorator, 0))
+                    } else if matches!(prev, Some(Tok::Break | Tok::Continue))
+                        || (next == Some(&Tok::Colon)
+                            && matches!(
+                                tokens.get(i + 2).map(|t| &t.tok),
+                                Some(Tok::For | Tok::While | Tok::Loop)
+                            ))
+                    {
+                        // A loop's name, `outer: for ...` and `break outer`.
+                        Some((Kind::Variable, 0))
                     } else if MODIFIERS.contains(&name.as_str())
                         && matches!(
                             next,

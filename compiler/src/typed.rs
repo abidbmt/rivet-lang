@@ -801,7 +801,10 @@ pub enum TExprKind {
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
-    Break,
+    /// `break`; with a local, it is set true first: a `break outer` or
+    /// `continue outer` leaving a loop inside `outer`, which the lines
+    /// after each loop it leaves read (check.rs, `a_loop`).
+    Break(Option<LocalId>),
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil. From
     /// `any`, the class is `type:int`, `type:number`, `type:string`,
@@ -1198,7 +1201,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Error => Vec::new(),
             TExprKind::Binary(_, a, b)
@@ -1294,7 +1297,7 @@ impl Program {
             | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)

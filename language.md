@@ -289,7 +289,7 @@ let stars = spread(8, label: "star")
 
 ### Control flow
 
-`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time.
+`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
 
 ```rivet
 if coins > 10 {
@@ -331,6 +331,18 @@ for i in 1..10 {
 
 for _ in 1..3 {
     print("again")
+}
+
+rows: for row in [[1, 2], [3, 0]] {
+    for cell in row {
+        if cell == 0 {
+            break rows
+        }
+
+        if cell > 2 {
+            continue rows
+        }
+    }
 }
 ```
 
