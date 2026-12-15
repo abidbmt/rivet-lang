@@ -1,0 +1,218 @@
+--!nocheck
+--!nolint
+--!optimize 2
+-- Written by Rivet from value-structs.rivet at -O1. Edit the Rivet file, not this one.
+local function rivet_map_len(map: { [any]: any }): number
+	local n = 0
+
+	for _ in map do
+		n += 1
+	end
+
+	return n
+end
+
+local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+
+local function rivet_quote(text: string): string
+	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
+	end)
+
+	return `"{escaped}"`
+end
+
+local rivet_ids = setmetatable({}, {__mode = "k"})
+local rivet_last_id = 0
+
+local function rivet_id(x: any): number
+	local id = rivet_ids[x]
+
+	if id == nil then
+		rivet_last_id += 1
+		id = rivet_last_id
+		rivet_ids[x] = id
+	end
+
+	return id
+end
+
+local rivet_pool_Cell = setmetatable({}, {__mode = "v"})
+
+local function rivet_make_Cell(v1: any, v2: any): any
+	local key = string.pack("<dd", v1 + 0, v2 + 0)
+	local made = rivet_pool_Cell[key]
+
+	if made == nil then
+		made = {x = v1, y = v2}
+		rivet_pool_Cell[key] = made
+	end
+
+	return made
+end
+
+local rivet_pool_Spot = setmetatable({}, {__mode = "v"})
+
+local function rivet_make_Spot(v1: any, v2: any, v3: any, v4: any, v5: any, v6: any): any
+	local key = string.pack("<dds4Bs4Bd", rivet_id(v1), v2, v3, if v4 == nil then 0 else 1, if v4 == nil then "" else v4, if v5 then 1 else 0, v6 + 0)
+	local made = rivet_pool_Spot[key]
+
+	if made == nil then
+		made = {cell = v1, side = v2, name = v3, note = v4, open = v5, height = v6}
+		rivet_pool_Spot[key] = made
+	end
+
+	return made
+end
+
+local rivet_pool_Label = setmetatable({}, {__mode = "v"})
+
+local function rivet_make_Label(v1: any): any
+	local key = string.pack("<s4", v1)
+	local made = rivet_pool_Label[key]
+
+	if made == nil then
+		made = {text = v1}
+		rivet_pool_Label[key] = made
+	end
+
+	return made
+end
+
+local rivet_pool_Pair = setmetatable({}, {__mode = "v"})
+
+local function rivet_make_Pair(v1: any, v2: any): any
+	local key = string.pack("<s4s4", v1, v2)
+	local made = rivet_pool_Pair[key]
+
+	if made == nil then
+		made = {left = v1, right = v2}
+		rivet_pool_Pair[key] = made
+	end
+
+	return made
+end
+
+local rivet_show_Cell, rivet_show_Side, rivet_show_string
+
+local function rivet_show_Spot(value: {any})
+	return `Spot(cell: {rivet_show_Cell(value.cell)}, side: {rivet_show_Side(value.side)}, name: {rivet_quote(value.name)}, note: {rivet_show_string(value.note)}, open: {value.open}, height: {value.height})`
+end
+
+function rivet_show_Cell(value: {any})
+	return `Cell(x: {value.x}, y: {value.y})`
+end
+
+function rivet_show_Side(value: number)
+	if value == 0 then
+		return "Red"
+	else
+		return "Blue"
+	end
+end
+
+function rivet_show_string(value: string?)
+	return if value ~= nil then rivet_quote(value) else "nil"
+end
+
+@native local function rivet_show_list_string(value: {any})
+	local parts: {any} = {}
+
+	for _, item: string in value do
+		table.insert(parts, rivet_quote(item))
+	end
+
+	return "[" .. table.concat(parts, ", ") .. "]"
+end
+
+local function Cell_right(self: {any})
+	return rivet_make_Cell(self.x + 1, self.y)
+end
+
+local a: {any} = rivet_make_Cell(1, 2)
+local b: {any} = rivet_make_Cell(1, 2)
+print(a == b)
+print(a ~= rivet_make_Cell(2, 1))
+print(Cell_right(a) == rivet_make_Cell(2, 2))
+print(rivet_make_Cell(0, -0) == rivet_make_Cell(0, 0))
+local owners: {any} = {}
+owners[a] = "Ana"
+owners[rivet_make_Cell(3, 3)] = "Bo"
+owners[rivet_make_Cell(1, 2)] = "Cy"
+print(owners[b] or "nobody")
+print(owners[rivet_make_Cell(9, 9)] or "nobody")
+print(rivet_map_len(owners))
+local seen: {any} = {[a] = true, [b] = true, [rivet_make_Cell(0, 0)] = true}
+print(rivet_map_len(seen))
+print(seen[rivet_make_Cell(0, 0)] ~= nil)
+local path: {any} = {a, rivet_make_Cell(5, 5)}
+print(table.find(path, rivet_make_Cell(5, 5)) ~= nil)
+local _2
+local _3 = nil
+
+for _, c: {any} in path do
+	if c == rivet_make_Cell(5, 5) then
+		_3 = c
+		break
+	end
+end
+
+local it: {any}? = _3
+
+if it ~= nil then
+	_2 = it.x
+else
+	_2 = nil
+end
+
+local _1 = _2
+
+if _1 == nil then
+	_1 = 0
+end
+
+print(_1)
+local s1: {any} = rivet_make_Spot(a, 0, "spot", nil, true, 0)
+local _4 = rivet_make_Cell(1, 2)
+local s2: {any} = rivet_make_Spot(_4, 0, "spot", nil, true, 0)
+print(s1 == s2)
+print(s1 == rivet_make_Spot(a, 1, "spot", nil, true, 0))
+print(s1 == rivet_make_Spot(a, 0, "spot", "x", true, 0))
+print(s1 == rivet_make_Spot(a, 0, "spot", nil, false, 0))
+print(s1 == rivet_make_Spot(a, 0, "spot", nil, true, 0.5))
+print(rivet_make_Spot(a, 0, "spot", "", true, 0) == rivet_make_Spot(a, 0, "spot", nil, true, 0))
+print(rivet_show_Spot(s1))
+
+local function same(one, other)
+	return one == other
+end
+
+print(same(rivet_make_Cell(4, 4), rivet_make_Cell(4, 4)))
+
+local function Label_name(self: {any})
+	return "<" .. self.text .. ">"
+end
+
+local function names(items: {any}, T_name)
+	local _5 = table.create(#items)
+
+	for _6, item in items do
+		_5[_6] = T_name(item)
+	end
+
+	return _5
+end
+
+print(rivet_show_list_string(names({rivet_make_Label("a"), rivet_make_Label("b")}, Label_name)))
+print(rivet_make_Pair("ab", "c") == rivet_make_Pair("a", "bc"))
+print(rivet_make_Pair("ab", "c") == rivet_make_Pair("ab", "c"))
+local at: {any} = rivet_make_Cell(0, 0)
+local steps: number = 0
+
+while at ~= rivet_make_Cell(3, 0) do
+	at = Cell_right(at)
+	steps += 1
+end
+
+print(steps)
+return nil
