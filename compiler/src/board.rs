@@ -52,7 +52,15 @@ pub fn column(tree: &Tree, attr: &Attr, field: &str) -> Option<String> {
             }
             Some(out)
         }
-        Some([Arg { name: None, value }]) => match &tree.expr(*value).kind {
+        Some(
+            [
+                Arg {
+                    name: None,
+                    value,
+                    spread: false,
+                },
+            ],
+        ) => match &tree.expr(*value).kind {
             ExprKind::String(s) => Some(s.clone()),
             _ => None,
         },
@@ -153,6 +161,7 @@ fn call(t: &mut Tree, callee: &str, args: Vec<(&str, ExprId)>, span: Span) -> Ex
         .map(|(n, value)| Arg {
             name: Some(name(n, span)),
             value,
+            spread: false,
         })
         .collect();
     t.add(ExprKind::Call(f, args), span)
@@ -173,6 +182,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
             vec![Arg {
                 name: None,
                 value: stats,
+                spread: false,
             }],
         ),
         span,
@@ -223,6 +233,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
         is_self: false,
         ty: None,
         default: None,
+        many: false,
     };
     t.add_stmt(
         StmtKind::On {

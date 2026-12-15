@@ -824,6 +824,7 @@ impl Analysis {
                 | Tok::Arrow
                 | Tok::FatArrow
                 | Tok::DotDot
+                | Tok::DotDotDot
                 | Tok::Bang
                 | Tok::Question => put(Kind::Operator, 0),
                 _ => {}
@@ -936,12 +937,20 @@ impl Analysis {
                                 .join(", ")
                         )
                     };
+                    let last = f.params.len().saturating_sub(1);
                     let params: Vec<String> = f
                         .params
                         .iter()
-                        .map(|&l| {
+                        .enumerate()
+                        .map(|(i, &l)| {
                             let l = &p.locals[l as usize];
-                            format!("{}: {}", l.name, ty(l.ty))
+                            match p.types.get(l.ty) {
+                                // `prices: int...`, a list inside.
+                                crate::types::Ty::List(e) if f.many && i == last => {
+                                    format!("{}: {}...", l.name, ty(*e))
+                                }
+                                _ => format!("{}: {}", l.name, ty(l.ty)),
+                            }
                         })
                         .collect();
                     let ret = if f.ret == crate::types::UNIT {

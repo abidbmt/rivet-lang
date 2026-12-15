@@ -285,6 +285,29 @@ fn top[T](runs: [T], score: fn(T) -> int) -> int {
 print(top(laps, |lap| lap.score()) + top(dives, |dive| dive.score()))
 ```
 
+When a call names a few values of one kind, take them as `T...`, so the call writes them with no list around them. Give a list you already have with `...` after it. Take `[T]` when callers always have a list.
+
+```rivet
+fn announce(round: int, winners: string...) {
+    print("Round {round}: {winners.join(", ")}")
+}
+
+announce(3, "Ana", "Bo")
+announce(4)
+
+let finalists = ["Cy", "Di"]
+announce(5, finalists...)
+```
+
+```rivet,avoid
+fn announce(round: int, winners: [string]) {
+    print("Round {round}: {winners.join(", ")}")
+}
+
+announce(3, ["Ana", "Bo"])
+announce(4, [])
+```
+
 ## Lists, maps and sets
 
 A list for things in order, a map to look up by key, a `Set` for "is it in there". A list keeps what its function says yes to with `retain`, is put in order with `sort`, and is made into one string with `join`.

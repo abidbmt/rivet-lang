@@ -287,6 +287,30 @@ let wide = spread(8, radius: 20)
 let stars = spread(8, label: "star")
 ```
 
+The last parameter can take any number of values, `prices: int...`. Inside, it is a list of them, `[int]`, new at each call. A call gives them in order after the others, or a list's values with `...` after it, `total_cost(basket...)`, which gives a copy. A function that takes them is called, not held as a value, and a remote, an event or a trait's method takes none yet.
+
+```rivet
+fn total_cost(prices: int...) -> int {
+    var sum = 0
+
+    for price in prices {
+        sum += price
+    }
+
+    sum
+}
+
+fn say_to(who: string, words: string...) -> string {
+    "{who}: {words.join(" ")}"
+}
+
+let free = total_cost()
+let three_items = total_cost(1, 2, 3)
+let basket = [4, 5]
+let basket_cost = total_cost(basket...)
+let hello = say_to("Ana", "hello", "there")
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
@@ -2264,6 +2288,12 @@ fn first[T](items: [T]) -> T? {
 }
 
 let one = first[int]([1, 2])
+
+server remote fn buy(player: Player, items: string...) {
+    print(items)
+}
+
+event fn scored(points: int...)
 ```
 
 ### Control flow

@@ -1,0 +1,106 @@
+fn total(prices: int...) -> int {
+    var sum = 0
+
+    for p in prices {
+        sum += p
+    }
+
+    sum
+}
+
+fn say(who: string, parts: string...) -> string {
+    "{who}: {parts.join(" ")}"
+}
+
+fn mean(xs: number...) -> number {
+    if xs.len() == 0 {
+        return 0
+    }
+
+    var sum = 0.0
+
+    for x in xs {
+        sum += x
+    }
+
+    sum / xs.len()
+}
+
+fn shout(level: int = 1, words: string...) -> string {
+    "{words.join(" ")} x{level}"
+}
+
+fn last_of[T](first: T, rest: T...) -> T {
+    rest.pop() ?? first
+}
+
+fn drain(xs: int...) -> int {
+    let n = xs.len()
+    xs.clear()
+    n
+}
+
+struct Bag {
+    items: [string] = []
+
+    fn add(self, more: string...) {
+        for m in more {
+            self.items.push(m)
+        }
+    }
+}
+
+enum Coin {
+    Copper
+    Gold
+
+    fn worth(self, counts: int...) -> int {
+        let each = match self {
+            Copper => 1
+            Gold => 10
+        }
+
+        each * total(counts...)
+    }
+}
+
+value struct Tile {
+    x: int
+    y: int
+}
+
+fn tiles(at: Tile...) -> int {
+    at.len()
+}
+
+print(total())
+print(total(4))
+print(total(1, 2, 3))
+
+let prices = [5, 6, 7]
+print(total(prices...))
+print(say("Ana", "hello", "there"))
+print(say("Bo"))
+print(mean(1, 2.5))
+print(mean())
+print(shout())
+print(shout(2, "go", "now"))
+print(last_of(1))
+print(last_of("a", "b", "c"))
+
+let kept = [1, 2, 3]
+print(drain(kept...))
+print(kept.len())
+
+let bag = Bag()
+bag.add("rope", "lamp")
+bag.add()
+bag.add(["map"]...)
+print(bag.items)
+print(Coin.Gold.worth(1, 2))
+print(Coin.Copper.worth(prices...))
+print(tiles(Tile(x: 1, y: 2), Tile(x: 1, y: 2)))
+
+let add_all = |xs: [int]| total(xs...)
+print(add_all([2, 2]))
+print(total(prices.filter(|p| p > 5)...))

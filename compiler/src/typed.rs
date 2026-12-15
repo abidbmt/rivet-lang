@@ -478,6 +478,9 @@ pub struct Function {
     /// `Ty::Param`. Luau has one function for every type put in their place.
     pub generics: Vec<TypeId>,
     pub params: Vec<LocalId>,
+    /// `fn total(prices: int...)`: its last parameter takes any number of
+    /// values, a list of them inside, `[int]`.
+    pub many: bool,
     /// Each parameter's default, `radius: number = 10`, worked out where it
     /// is called; empty when none has one.
     pub defaults: Vec<Option<TExprId>>,

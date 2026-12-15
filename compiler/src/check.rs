@@ -75,6 +75,7 @@ pub fn check_names(
         pkg_uses: vec![HashSet::new(); modules],
         game_names: HashMap::new(),
         in_defaults: false,
+        spread_taken: HashSet::new(),
         from_tuple: HashMap::new(),
         const_reads: Vec::new(),
         below: Vec::new(),
@@ -424,6 +425,8 @@ struct Checker<'a> {
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
+    /// Each `list...` a call took as the values of a `T...` parameter.
+    spread_taken: HashSet<ExprId>,
     /// Each name a `let (a, b) = ...` made, with that pattern.
     from_tuple: HashMap<LocalId, tree::PatId>,
     /// Each `let` a default read, by the read's place and the `let`'s name's,
@@ -711,10 +714,14 @@ fn sym_of(b: Binding) -> Sym {
 }
 
 /// A value of a call, in its parameter's place: written, or the default.
-#[derive(Debug, Clone, Copy)]
+/// The place of `prices: int...` holds the values given for it, or a list
+/// given as them, `prices...`.
+#[derive(Debug, Clone)]
 enum Slot {
     Given(ExprId),
     Default(TExprId),
+    Many(Vec<ExprId>),
+    Spread(ExprId),
 }
 
 impl<'a> Checker<'a> {
@@ -4213,7 +4220,15 @@ impl<'a> Checker<'a> {
                 continue;
             }
             let name = match a.args.as_deref() {
-                Some([tree::Arg { name: None, value }]) => match &self.tree.expr(*value).kind {
+                Some(
+                    [
+                        tree::Arg {
+                            name: None,
+                            value,
+                            spread: false,
+                        },
+                    ],
+                ) => match &self.tree.expr(*value).kind {
                     tree::ExprKind::Name(n) => Some(n.clone()),
                     _ => None,
                 },
@@ -4367,6 +4382,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             };
+            let ty = self.many_param(f, i, ty, None);
             defaults.push(self.param_default(p, ty));
             let id = self.p.locals.len() as LocalId;
             self.p.locals.push(Local {
@@ -4386,6 +4402,7 @@ impl<'a> Checker<'a> {
             name: format!("{sname}.{}", f.name.text),
             generics: sparams,
             params,
+            many: f.params.last().is_some_and(|p| p.many),
             defaults,
             ret,
             body: Block::default(),
@@ -4448,7 +4465,11 @@ impl<'a> Checker<'a> {
             }
             match a.args.as_deref() {
                 None => {}
-                Some([tree::Arg { name: None, value }])
+                Some([tree::Arg {
+                    name: None,
+                    value,
+                    spread: false,
+                }])
                     if matches!(self.tree.expr(*value).kind, tree::ExprKind::String(_)) => {}
                 Some(_) => self.diags.push(
                     Diagnostic::new(
@@ -4533,7 +4554,40 @@ impl<'a> Checker<'a> {
             self.planned(p.name.span, "a default value for an event's parameter");
             return false;
         }
+        if let Some(p) = f.params.iter().find(|p| p.many) {
+            self.planned(p.name.span, "an event that takes any number of values");
+            return false;
+        }
         true
+    }
+
+    /// The type of parameter `i` of `f` inside it: `prices: int...` is a
+    /// list, `[int]`, of any number of values given. Only the last takes
+    /// them, and not where `refuse` names what can't.
+    fn many_param(
+        &mut self,
+        f: &tree::FnDecl,
+        i: usize,
+        ty: TypeId,
+        refuse: Option<&str>,
+    ) -> TypeId {
+        let p = &f.params[i];
+        if !p.many {
+            return ty;
+        }
+        let at = p.name.span;
+        if i + 1 < f.params.len() {
+            let msg = format!(
+                "`{}` takes any number of values, so it goes last",
+                p.name.text
+            );
+            self.error(at, msg);
+        } else if let Some(what) = refuse {
+            self.planned(at, &format!("{what} that takes any number of values"));
+        } else if !self.list_item_ok(ty, at) {
+            return ERROR;
+        }
+        self.p.types.add(Ty::List(ty))
     }
 
     fn fn_signature_as(
@@ -4553,7 +4607,12 @@ impl<'a> Checker<'a> {
         }
         let mut params = Vec::new();
         let mut defaults = Vec::new();
-        for p in &f.params {
+        let refuse = match remote {
+            _ if product => Some("a product"),
+            Remote::No => None,
+            _ => Some("a remote"),
+        };
+        for (i, p) in f.params.iter().enumerate() {
             if p.is_self {
                 self.planned(p.name.span, "`self`");
                 return None;
@@ -4571,6 +4630,7 @@ impl<'a> Checker<'a> {
                     ERROR
                 }
             };
+            let ty = self.many_param(f, i, ty, refuse);
             let id = self.p.locals.len() as LocalId;
             self.p.locals.push(Local {
                 name: p.name.text.clone(),
@@ -4600,6 +4660,7 @@ impl<'a> Checker<'a> {
             name: f.name.text.clone(),
             generics,
             params,
+            many: f.params.last().is_some_and(|p| p.many),
             defaults,
             ret,
             body: Block::default(),
@@ -6368,6 +6429,7 @@ impl<'a> Checker<'a> {
             name: remote,
             generics: Vec::new(),
             params: vec![param],
+            many: false,
             defaults: Vec::new(),
             ret: UNIT,
             body: Block {
@@ -7189,7 +7251,13 @@ impl<'a> Checker<'a> {
             self.error(u.word.span, msg);
         }
         let name = match args {
-            [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
+            [
+                Arg {
+                    name: None,
+                    value,
+                    spread: false,
+                },
+            ] => match &self.tree.expr(*value).kind {
                 ExprKind::String(t) => Some(t.clone()),
                 _ => None,
             },
@@ -7239,6 +7307,7 @@ impl<'a> Checker<'a> {
             name: word.to_string(),
             generics: Vec::new(),
             params: Vec::new(),
+            many: false,
             defaults: Vec::new(),
             ret: UNIT,
             body: Block::default(),
@@ -7306,7 +7375,13 @@ impl<'a> Checker<'a> {
             );
         }
         let name = match args {
-            [Arg { name: None, value }] => match &self.tree.expr(*value).kind {
+            [
+                Arg {
+                    name: None,
+                    value,
+                    spread: false,
+                },
+            ] => match &self.tree.expr(*value).kind {
                 ExprKind::String(t) => Some(t.clone()),
                 _ => None,
             },
@@ -7345,6 +7420,7 @@ impl<'a> Checker<'a> {
             name: "story".to_string(),
             generics: Vec::new(),
             params: Vec::new(),
+            many: false,
             defaults: Vec::new(),
             ret: gui,
             body: Block::default(),
@@ -8586,6 +8662,18 @@ impl<'a> Checker<'a> {
                         format!("`{name}` is generic, so it is called, not held"),
                     )
                     .help(format!("`|x| {name}(x)` holds a call of it")),
+                );
+                return self.err_expr(span);
+            }
+            Some(Binding::Fn(f)) if self.p.fns[f as usize].many => {
+                self.diags.push(
+                    Diagnostic::new(
+                        span,
+                        format!("`{name}` takes any number of values, so it is called, not held"),
+                    )
+                    .help(format!(
+                        "`|xs| {name}(xs...)` holds a call of it, given a list"
+                    )),
                 );
                 return self.err_expr(span);
             }
@@ -10148,6 +10236,51 @@ impl<'a> Checker<'a> {
     // ---- Calls ----
 
     fn call(&mut self, callee: ExprId, args: &[Arg], hint: Option<TypeId>, span: Span) -> TExprId {
+        let e = self.call_of(callee, args, hint, span);
+        for a in args.iter().filter(|a| a.spread) {
+            if !self.spread_taken.remove(&a.value) {
+                let at = self.tree.expr(a.value).span;
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "`...` gives a list's values to a function that takes any number of them",
+                    )
+                    .help("as `fn total(prices: int...)`, called `total(list...)`"),
+                );
+            }
+        }
+        e
+    }
+
+    /// `list...` as the values of a `T...` parameter: a copy, so the
+    /// function's list is its own, as when values are given one by one.
+    fn spread_list(&mut self, v: TExprId) -> TExprId {
+        if matches!(self.p.expr(v).kind, TExprKind::NewList(_)) {
+            return v;
+        }
+        let (ty, span) = (self.p.expr(v).ty, self.p.expr(v).span);
+        self.p.add(
+            TExprKind::Static("table.clone".to_string(), vec![v]),
+            ty,
+            span,
+        )
+    }
+
+    /// What a list type holds: `int` for `[int]`.
+    fn list_elem(&self, ty: TypeId) -> TypeId {
+        match self.p.types.get(ty) {
+            Ty::List(e) => *e,
+            _ => ERROR,
+        }
+    }
+
+    fn call_of(
+        &mut self,
+        callee: ExprId,
+        args: &[Arg],
+        hint: Option<TypeId>,
+        span: Span,
+    ) -> TExprId {
         let api = api();
         self.saw(callee);
         let c = self.tree.expr(callee);
@@ -10745,11 +10878,58 @@ impl<'a> Checker<'a> {
         let defaults: Vec<Option<TExprId>> = (skip..func.params.len())
             .map(|i| func.defaults.get(i).copied().flatten())
             .collect();
+        // `prices: int...`, last: every value from its place on is one of it.
+        let many = func.many.then(|| names.len() - 1);
         let mut slots: Vec<Option<Slot>> = vec![None; names.len()];
         let mut next = 0;
         let mut named = false;
         let mut ok = true;
-        for a in args {
+        for (k, a) in args.iter().enumerate() {
+            if let Some(m) = many
+                && a.name.is_none()
+                && !named
+                && next >= m
+            {
+                let items = match slots[m].take() {
+                    Some(Slot::Many(items)) => items,
+                    _ => Vec::new(),
+                };
+                if a.spread {
+                    if !items.is_empty() || k + 1 < args.len() {
+                        let at = self.tree.expr(a.value).span;
+                        let msg = format!(
+                            "`...` gives a list's values as all of `{}`, so it is the only value given for it",
+                            names[m]
+                        );
+                        self.diags.push(
+                            Diagnostic::new(at, msg)
+                                .help("make one list of them first, and give that: `all...`"),
+                        );
+                        ok = false;
+                    }
+                    self.spread_taken.insert(a.value);
+                    slots[m] = Some(Slot::Spread(a.value));
+                } else {
+                    let mut items = items;
+                    items.push(a.value);
+                    slots[m] = Some(Slot::Many(items));
+                }
+                next = m + 1;
+                continue;
+            }
+            if let (Some(m), Some(n)) = (many, &a.name)
+                && n.text == names[m]
+            {
+                let msg = format!(
+                    "`{}` takes any number of values, given in order, without its name",
+                    n.text
+                );
+                self.diags.push(Diagnostic::new(n.span, msg).help(format!(
+                    "`{fname}(1, 2, 3)`, or a list's values: `{fname}(list...)`"
+                )));
+                ok = false;
+                continue;
+            }
             match &a.name {
                 None if named => {
                     let at = self.tree.expr(a.value).span;
@@ -10801,7 +10981,7 @@ impl<'a> Checker<'a> {
             }
         }
         let given = args.iter().filter(|a| a.name.is_none()).count();
-        if given > names.len() && !named {
+        if given > names.len() && !named && many.is_none() {
             let n = names.len();
             let msg = format!(
                 "`{fname}` takes {n} value{}, and is given {given}",
@@ -10812,7 +10992,9 @@ impl<'a> Checker<'a> {
         }
         let mut missing = Vec::new();
         for (i, s) in slots.iter_mut().enumerate() {
-            if s.is_none() {
+            if s.is_none() && many == Some(i) {
+                *s = Some(Slot::Many(Vec::new()));
+            } else if s.is_none() {
                 match defaults[i] {
                     Some(d) => *s = Some(Slot::Default(d)),
                     None => missing.push(format!("`{}`", names[i])),
@@ -10874,9 +11056,19 @@ impl<'a> Checker<'a> {
         }
         let mut values: Vec<TExprId> = recv.into_iter().collect();
         for (slot, &want) in slots.iter().zip(&params[skip..]) {
-            values.push(match *slot {
-                Slot::Given(e) => self.expr_to(e, want),
-                Slot::Default(d) => d,
+            values.push(match slot {
+                Slot::Given(e) => self.expr_to(*e, want),
+                Slot::Default(d) => *d,
+                Slot::Many(items) => {
+                    let elem = self.list_elem(want);
+                    let vs = items.iter().map(|&e| self.expr_to(e, elem)).collect();
+                    let at = items.first().map_or(span, |&e| self.tree.expr(e).span);
+                    self.p.add(TExprKind::NewList(vs), want, at)
+                }
+                Slot::Spread(e) => {
+                    let v = self.expr_to(*e, want);
+                    self.spread_list(v)
+                }
             });
         }
         let fty = self.p.types.add(Ty::Fn(params, ret));
@@ -11162,7 +11354,8 @@ impl<'a> Checker<'a> {
         // and empty lists and maps, which say nothing of theirs.
         let rank = |this: &Self, s: &Slot| match s {
             Slot::Default(_) => 3,
-            Slot::Given(e) => match &this.tree.expr(*e).kind {
+            Slot::Many(_) => 0,
+            Slot::Given(e) | Slot::Spread(e) => match &this.tree.expr(*e).kind {
                 ExprKind::Closure { .. } => 2,
                 ExprKind::List(items) if items.is_empty() => 2,
                 ExprKind::Map(entries) if entries.is_empty() => 2,
@@ -11178,11 +11371,41 @@ impl<'a> Checker<'a> {
         };
         let mut order: Vec<usize> = (0..slots.len()).collect();
         order.sort_by_key(|&i| rank(self, &slots[i]));
+        // The values given one by one for `T...`, made a list once `T` is known.
+        let mut many: Option<(usize, Vec<TExprId>)> = None;
         for i in order {
-            let a = match slots[i] {
-                Slot::Given(e) => e,
+            let a = match &slots[i] {
+                Slot::Given(e) | Slot::Spread(e) => *e,
                 Slot::Default(d) => {
-                    values[i] = Some(d);
+                    values[i] = Some(*d);
+                    continue;
+                }
+                Slot::Many(items) => {
+                    let elem = self.list_elem(params[i]);
+                    let mut vs = Vec::new();
+                    for &a in items {
+                        let known = self.p.types.subst(elem, &found);
+                        let hint = if self.p.types.has_param(known) && !closure(self, a) {
+                            None
+                        } else {
+                            Some(known)
+                        };
+                        let v = self.expr(a, hint);
+                        let have = self.p.expr(v).ty;
+                        if let Err((t, before, now)) = self.p.types.learn(elem, have, &mut found) {
+                            let s = self.p.expr(v).span;
+                            let msg = format!(
+                                "`{}` is {} from an earlier value, and this is {}",
+                                self.name_of(t),
+                                self.name_of(before),
+                                self.name_of(now)
+                            );
+                            self.error(s, msg);
+                            told[i] = true;
+                        }
+                        vs.push(v);
+                    }
+                    many = Some((i, vs));
                     continue;
                 }
             };
@@ -11224,6 +11447,17 @@ impl<'a> Checker<'a> {
                 Some(u) => ok &= self.param_fits(t, u, span),
             }
         }
+        if let Some((i, vs)) = many {
+            let ty = self.p.types.subst(params[i], &found);
+            let elem = self.list_elem(ty);
+            if ok && !told[i] {
+                for &v in &vs {
+                    self.expect(v, elem);
+                }
+            }
+            told[i] = true;
+            values[i] = Some(self.p.add(TExprKind::NewList(vs), ty, span));
+        }
         let mut out = Vec::new();
         for (i, v) in values.into_iter().enumerate() {
             let v = v.unwrap();
@@ -11233,6 +11467,11 @@ impl<'a> Checker<'a> {
                     self.expect(v, want);
                 }
             }
+            let v = if matches!(slots[i], Slot::Spread(_)) {
+                self.spread_list(v)
+            } else {
+                v
+            };
             out.push(v);
         }
         let mut param_tys: Vec<TypeId> = params
