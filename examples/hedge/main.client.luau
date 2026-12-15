@@ -766,8 +766,8 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 do
 	local function _1()
-		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:8")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:8")
 
 		if gui == nil then
 			return

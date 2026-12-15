@@ -27,6 +27,7 @@ pub fn plant(at: Vector3, size: int, forest: Instance) -> Tree {
         Color: BARK,
         Material: .Wood,
         Anchored: true,
+        Parent: forest,
     ) {
         Part(
             Name: "Crown",
@@ -40,7 +41,6 @@ pub fn plant(at: Vector3, size: int, forest: Instance) -> Tree {
         )
     }
 
-    trunk.Parent = forest
     Tree.add(trunk, size: size)
 }
 

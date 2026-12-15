@@ -3277,3 +3277,54 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            if row.caught > (top?.caught ?? 0) {
   why:     the owner, 2026-12-15: the games weren't written in the forms Rivet has. A guide alone lets the next game slip back, and a game gives no warnings, so a warning keeps every game in the form. Twelve, each where the older way is certain from the code and the form fits every case of it: `x = x + v` (a name or field; a list's place can't take `+=` yet), text joined with `+`, `math.floor(a / b)` of two ints, a bool (not `bool?`) compared with `true` or `false`, an `if` chain comparing one value with a written one in three or more branches, `x!` after testing `x != nil` in the same `if`, a file's `[Player: T]` map (one inside a function, for one match, is left alone), a `leaderstats` Folder the code makes, a `SoundId` or `AnimationId` written by hand, `on UserInputService.InputBegan`/`InputEnded` and a Mouse's `Button1Down`/`Up`, `WaitForChild`, and `task.spawn`/`delay`/`defer`. Left out, since the form can't say every case yet: `FindFirstChild` (a name the game doesn't own, such as the template's Baseplate), `x.Parent = ...` after making `x` (a child block's names aren't seen after it, so code that keeps its parts sets Parent last by hand), and `[T: bool]` (a saved struct can't hold a `Set`). Fixed in the games: controls in arena, beacons, cinder, garden, harbor, keep, orchard, quarry, wave-defense and workshop are `client input struct`s, each with a gamepad button and a touch button; garden's plots and harbor's lines are player structs, garden's plot goes with a `Lifetime(within: player)`; cove's beep is an `asset struct`; apiary's shares since the last jar are a player struct; four bests are `x > (top?.y ?? 0)`. Cases that test the form itself (`+` on strings, a leaderstats folder, `WaitForChild`, an Animation by id) keep their `.warn`; ports list what is left in warnings.out until they are rewritten.
   undo:    easy: compiler/src/lints/older.rs
+
+2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
+  before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
+               Lobby(starts: number)
+               Fighting(wave: int)
+               Resting(wave: int, ends: number)
+               Over(again: number)
+           }
+
+           fn step_round(now: number) {
+               match round {
+                   Lobby(starts) => {
+                       show("Wave 1 in {math.ceil(starts - now)}")
+
+                       if now >= starts {
+                           round = .Fighting(wave: 1)
+                           spawn_wave(1)
+                       }
+                   }
+                   ...
+               }
+           }
+
+           var taken = false                                   -- coin-field: a flag tested on every touch
+
+           on coin.Touched |hit| {
+               if taken { return }
+               ...
+               taken = true
+           }
+  after:   spawn {
+               loop {
+                   base_health = BASE_HEALTH
+                   await count_down(LOBBY, |seconds| { stage = .Lobby(seconds) })
+                   let held = await play_waves()
+                   end_round(held)
+                   await task.wait(10)
+               }
+           }
+
+           TextLabel(Text: sign_text(), ...)                   -- the sign follows `stage` and `base_health`
+
+           let untaken = Lifetime(within: coin)
+
+           on coin.Touched until untaken |hit| {
+               ...
+               untaken.end()
+               coin.Destroy()
+           }
+  why:     the owner, 2026-12-15: the games aren't ideal Rivet. The second pass, over what the warnings can't see: wave-defense's round reads in the order it is played, as keep's does; lobby's arena is one tree, its tiles fall once through a `Lifetime`, and `defer` takes it away however the match ends; coin-field's coin pays once the same way; arena names `by:` and `size:` at the call and lets `by` default; fireflies' meadow, timber's trees and apiary's flowers go in as one tree; fifteen games' clients read `Players.LocalPlayer!`, named `me`; five Instances written on one line take a line a property. docs/style.md gains the two forms. Left as they are, for forms being built (step 20): 19 loops that find one item, and 74 functions that match one enum, which become `find` and enum methods.
+  undo:    easy: each game's own diff

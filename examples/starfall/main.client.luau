@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 746 155 754 65 755 66 756 65 758 79 759 80 760 79 762 137 763 138 765 140 766 141 768 142 769 143 771 145 772 146 773 147 779 140 781 166 782 167 802 168 803 169 804 170 805 171 808 166 809 214 810 217 811 218 812 365 814 367 815 368 819 367 821 620 823 621 824 622 830 624 835 625 838 626 843 627 844 628 845 629 846 630 847 631 848 632 849 633 850 634 851 625 854 637 857 638 862 639 863 640 864 641 865 642 866 643 867 644 868 645 869 637 872 648 874 649 875 650 876 651 877 652 878 653 879 654 880 655 881 656 882 648 885 659 888 660 894 661 899 662 900 663 901 664 902 665 903 666 904 667 905 668 906 659 909 671 911 672 913 673 918 674 919 675 920 676 921 677 922 678 923 679 924 680 925 681 926 671 930 624 936 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 746 155 754 65 755 66 756 65 758 79 759 80 760 79 762 137 763 138 765 140 766 141 768 142 769 143 771 145 772 146 773 147 779 140 781 166 782 167 795 168 796 169 797 170 798 171 801 166 802 214 803 217 804 218 805 365 807 367 808 368 812 367 814 620 816 621 817 622 823 624 828 625 831 626 836 627 837 628 838 629 839 630 840 631 841 632 842 633 843 634 844 625 847 637 850 638 855 639 856 640 857 641 858 642 859 643 860 644 861 645 862 637 865 648 867 649 868 650 869 651 870 652 871 653 872 654 873 655 874 656 875 648 878 659 881 660 887 661 892 662 893 663 894 664 895 665 896 666 897 667 898 668 899 659 902 671 904 672 906 673 911 674 912 675 913 676 914 677 915 678 916 679 917 680 918 681 919 671 923 624 929 0", {"rules.rivet", 0, "rivet/note.rivet", 136, "gatherer.rivet", 150, "look.rivet", 207, "meadow.rivet", 241, "sky.rivet", 334, "screen.rivet", 613, "main.rivet", 684}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -780,17 +780,10 @@ remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
 local function shaken(from: vector)
 	local root
-	local it_
-	local it = Players.LocalPlayer
+	local it = rivet_as_kids((Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Character, rivet_kids_Character, false)
 
 	if it ~= nil then
-		it_ = rivet_as_kids(it.Character, rivet_kids_Character, false)
-	else
-		it_ = nil
-	end
-
-	if it_ ~= nil then
-		root = rivet_child_sure(it_, "HumanoidRootPart")
+		root = rivet_child_sure(it, "HumanoidRootPart")
 	else
 		root = nil
 	end
@@ -820,8 +813,8 @@ remote_shower_now.OnClientEvent:Connect(rivet_thread("remote `shower_now`", show
 
 do
 	local function _1()
-		local player = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(player, "PlayerGui", "PlayerGui", "screen.rivet:9")
+		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:9")
 
 		if gui == nil then
 			return
