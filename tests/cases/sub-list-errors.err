@@ -2,9 +2,10 @@ sub-list-errors.rivet:2:1: error[read-only]: `list[a..b]` is a new list, so it c
   2 | primes[1..2] = [1, 2]
     | ^^^^^^^^^^^^
    help: set each place: `for i in a..b { list[i] = ... }`
-sub-list-errors.rivet:4:12: error[flow]: a range, `a..b`, goes after `for x in`, or in `list[a..b]`
+sub-list-errors.rivet:4:12: error[planned]: a range as a value is planned, not built yet
   4 | print(ages[1..2])
     |            ^^^^
+   help: a range, `a..b`, goes after `for x in`, or in `list[a..b]`
 sub-list-errors.rivet:5:18: error[numbers]: expected int, and this is number
   5 | let low = primes[1.5..2]
     |                  ^^^

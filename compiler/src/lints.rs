@@ -77,6 +77,9 @@ pub enum Lint {
     WholeDivision,
     /// `task.spawn` and `task.delay`, which `spawn` and `after` say.
     TaskCall,
+    /// `table.insert(list, x)` and the rest of Luau's `table` functions a
+    /// list or map has as methods: `list.push(x)`.
+    TableCall,
     /// `WaitForChild`, which `await x as? T` says.
     WaitForChild,
     /// A file's map keyed by `Player`, which a `player struct` says.
@@ -121,6 +124,7 @@ impl Lint {
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
             Lint::TaskCall => "task_call",
+            Lint::TableCall => "table_call",
             Lint::WaitForChild => "wait_for_child",
             Lint::PlayerMap => "player_map",
             Lint::Leaderstats => "leaderstats",

@@ -1,0 +1,14 @@
+3
+["sword", "shield", "rope"]
+2
+0
+map, sword, shield, rope, lamp
+map lamp
+["sword", "shield", "rope"]
+["rope", "shield", "sword"]
+["shield", "sword", "rope"]
+["empty", "empty", "empty"]
+["shield", "sword", ""]
+["left", "right"]
+16
+2
