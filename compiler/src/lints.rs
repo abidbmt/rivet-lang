@@ -1462,8 +1462,32 @@ impl<'a> Linter<'a> {
             )),
             _ => None,
         };
-        // What the arms above take, each with the line of the arm.
-        let mut taken_cases: HashMap<u32, u32> = HashMap::new();
+        // The name of a case of the value.
+        let case_name = |c: u32| -> String {
+            match &sty {
+                Ty::OwnEnum(e, _) => p.enums[*e as usize].cases[c as usize].name.clone(),
+                Ty::Result(..) => ["Ok", "Err"][c as usize].to_string(),
+                _ => String::new(),
+            }
+        };
+        let case_values = |c: u32| -> usize {
+            match &sty {
+                Ty::OwnEnum(e, _) => p.enums[*e as usize].cases[c as usize].fields.len(),
+                _ => 1,
+            }
+        };
+        // A case named among a case's values: `Err(TooPoor)`, `Hitting(_, Bow)`.
+        let inner_name = |c: u32, w: &Within, k: u32| -> String {
+            let named = &p.enums[w.of as usize].cases[k as usize].name;
+            let values: Vec<&str> = (0..case_values(c))
+                .map(|i| if i == w.slot { named.as_str() } else { "_" })
+                .collect();
+            format!("{}({})", case_name(c), values.join(", "))
+        };
+        // What the arms above take, each with the line of the arm; a case
+        // all of whose cases in one value the arms above name has none.
+        let mut taken_cases: HashMap<u32, Option<u32>> = HashMap::new();
+        let mut taken_inner: HashMap<(u32, usize, u32), u32> = HashMap::new();
         let mut taken_values: Vec<(TExprKind, u32)> = Vec::new();
         let mut any: Option<u32> = None;
         let mut found: Vec<(Span, String, &'static str)> = Vec::new();
@@ -1497,17 +1521,50 @@ impl<'a> Linter<'a> {
                         }
                     }
                     Pattern::Case(c, _) => {
+                        let case = case_name(*c);
                         if let Some(&at) = taken_cases.get(c) {
-                            let case = match &sty {
-                                Ty::OwnEnum(e, _) => {
-                                    p.enums[*e as usize].cases[*c as usize].name.clone()
-                                }
-                                _ => String::new(),
-                            };
-                            said = Some(format!(
-                                "this arm never runs: `{case}` is taken by the arm on line {at}"
-                            ));
+                            said = Some(match at {
+                                Some(at) => format!(
+                                    "this arm never runs: `{case}` is taken by the arm on line {at}"
+                                ),
+                                None => format!(
+                                    "this arm never runs: the arms above take every `{case}`"
+                                ),
+                            });
                             dead_parts += 1;
+                        } else if let Some(w) = &arm.within {
+                            let lines: Vec<(String, u32)> = w
+                                .cases
+                                .iter()
+                                .filter_map(|k| {
+                                    let at = taken_inner.get(&(*c, w.slot, *k))?;
+                                    Some((inner_name(*c, w, *k), *at))
+                                })
+                                .collect();
+                            if lines.len() == w.cases.len() {
+                                let (named, at) = &lines[0];
+                                said = Some(if lines.iter().all(|(_, l)| l == at) {
+                                    let all = lines
+                                        .iter()
+                                        .map(|(n, _)| format!("`{n}`"))
+                                        .collect::<Vec<_>>()
+                                        .join(" and ");
+                                    let verb = if lines.len() == 1 { "is" } else { "are" };
+                                    format!(
+                                        "this arm never runs: {all} {verb} taken by the arm on line {at}"
+                                    )
+                                } else {
+                                    let rest: Vec<String> = lines[1..]
+                                        .iter()
+                                        .map(|(n, l)| format!(", `{n}` by the arm on line {l}"))
+                                        .collect();
+                                    format!(
+                                        "this arm never runs: `{named}` is taken by the arm on line {at}{}",
+                                        rest.concat()
+                                    )
+                                });
+                                dead_parts += 1;
+                            }
                         }
                     }
                     Pattern::Value(v) => {
@@ -1537,9 +1594,24 @@ impl<'a> Linter<'a> {
                     match pat {
                         Pattern::Any => any = any.or(Some(line)),
                         Pattern::Case(c, _) => {
-                            taken_cases.entry(*c).or_insert(line);
+                            taken_cases.entry(*c).or_insert(Some(line));
                         }
                         Pattern::Value(v) => taken_values.push((p.expr(*v).kind.clone(), line)),
+                    }
+                }
+            } else if let Some(w) = &arm.within
+                && !w.guarded
+            {
+                for pat in &arm.pats {
+                    if let Pattern::Case(c, _) = pat {
+                        for k in &w.cases {
+                            taken_inner.entry((*c, w.slot, *k)).or_insert(line);
+                        }
+                        let all = (0..p.enums[w.of as usize].cases.len() as u32)
+                            .all(|k| taken_inner.contains_key(&(*c, w.slot, k)));
+                        if all {
+                            taken_cases.entry(*c).or_insert(None);
+                        }
                     }
                 }
             }

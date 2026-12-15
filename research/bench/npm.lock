@@ -20,6 +20,7 @@
 @rbxts/bin 1.4.0
 @rbxts/binder 6.0.0-ts.3
 @rbxts/cascade 0.0.2
+@rbxts/clack 3.1.1
 @rbxts/class-validator 1.0.1
 @rbxts/component 1.2.0
 @rbxts/conf 0.0.1
@@ -46,10 +47,13 @@
 @rbxts/flamework-binary-serializer 0.7.0
 @rbxts/flamework-instance-parser 0.1.1
 @rbxts/fp-source 0.1.0
+@rbxts/gamejoy 1.1.4
 @rbxts/graph-data-structure 4.5.0
 @rbxts/heap 1.0.0
 @rbxts/hotfusion 0.3.0-hotfusion.1
+@rbxts/id 1.0.0
 @rbxts/immut 0.4.4-ts.0
+@rbxts/input-actions 0.7.0
 @rbxts/input-capturer 0.1.3
 @rbxts/instance-cache 0.1.0-ts.0
 @rbxts/instance-utility 1.0.3
@@ -79,6 +83,7 @@
 @rbxts/maid 1.1.0
 @rbxts/make 1.0.6
 @rbxts/make-jsx 0.3.1
+@rbxts/mechanism 1.1.2
 @rbxts/message-templates 0.3.2
 @rbxts/minheap 0.1.1
 @rbxts/modded-charm 1.0.2
