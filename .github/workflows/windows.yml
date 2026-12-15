@@ -42,6 +42,8 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_DEBUG: "false"
           CARGO_PROFILE_RELEASE_STRIP: "true"
+          # What `rivet --version` says, and how `rivet update` knows it is the newest.
+          RIVET_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: cargo build --release
 
       - name: Luau for Windows, at the release in tools/luau-version
@@ -108,6 +110,16 @@ jobs:
           & (Join-Path $bin 'rivet.exe') setup
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: rivet update, from the release "latest" as it is now
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $rivet = Join-Path $env:LOCALAPPDATA 'Rivet\bin\rivet.exe'
+          & $rivet --version
+          & $rivet update
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Keep both with the run
         uses: actions/upload-artifact@v4
         with:
@@ -122,7 +134,7 @@ jobs:
           SHA: ${{ github.sha }}
           RUN: ${{ github.run_number }}
         run: |
-          notes="Built from main at ${SHA:0:12}. Unzip rivet-windows.zip and run \`rivet.exe setup\` in it: rivet and luau go on your PATH and the VS Code extension 0.1.$RUN is installed. Then \`rivet new my-game\`, which says what to run next."
+          notes="Built from main at ${SHA:0:12}. Unzip rivet-windows.zip and run \`rivet.exe setup\` in it: rivet and luau go on your PATH and the VS Code extension 0.1.$RUN is installed. After that, \`rivet update\` gets each newer build. Then \`rivet new my-game\`, which says what to run next."
           gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
           gh release create latest out/rivet-windows.zip out/rivet.exe out/luau.exe out/rivet-vscode-win32-x64.vsix \
             --repo "$REPO" --target "$SHA" --title "Latest Windows build" --notes "$notes" --prerelease

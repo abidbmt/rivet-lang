@@ -11,6 +11,9 @@ usage:
   rivet setup                       put rivet, and the luau beside it, on your PATH, and
                                     install the VS Code extension beside it and Rivet's
                                     Studio plugin
+  rivet update                      install the newest build from GitHub: rivet, luau, the
+                                    VS Code extension and the Studio plugin, as `rivet setup` does
+  rivet --version                   the commit this rivet was built from
   rivet new <folder> [<start>]      make a game to start from, with a GitHub workflow that
                                     checks and tests it: pad (the smallest), obby, round, or
                                     lobby, a lobby and a match, two places sharing code
@@ -158,6 +161,11 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             _ => Err(USAGE.to_string()),
         },
         ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
+        ["update"] => rivet::update::update().map(|r| print!("{r}")),
+        ["--version"] | ["version"] => {
+            print!("{}", rivet::update::version());
+            Ok(())
+        }
         ["new", dir] => rivet::setup::new_game(Path::new(dir), None).map(|r| print!("{r}")),
         ["new", dir, start] => {
             rivet::setup::new_game(Path::new(dir), Some(start)).map(|r| print!("{r}"))

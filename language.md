@@ -665,6 +665,34 @@ on hits.Event |who, at| {
 hits.Fire(Players.GetPlayers()[1], Vector3(1, 2, 3))
 ```
 
+A game's own event is `event fn`, with its values and no body, at the top of a file. Calling it runs every `on` block that hears it, oldest first, before the call returns; `await` waits for its next call and gives its values. A stop in one block ends that block alone, and the call goes on to the next. A block that can wait runs on its own thread, so the call never waits. A block that starts during a call hears the next one. An event never ends, so `on` inside a function says `until` what it lasts.
+
+```rivet
+pub event fn scored(player: Player, points: int)
+
+var points_in_all = 0
+
+on scored |player, points| {
+    print("{player.Name} +{points}")
+}
+
+on scored |_, points| {
+    points_in_all += points
+}
+
+on Players.PlayerAdded |player| {
+    scored(player, 3)
+    let (who, points) = await scored
+    print("{who.Name} scored {points} next")
+}
+
+fn watch(player: Player) {
+    on scored until player |who, points| {
+        print("{who.Name} scored {points} while {player.Name} watched")
+    }
+}
+```
+
 ### Waiting and lifetimes
 
 A call that can wait is written with `await`: while it waits, other code runs, and the world may have changed when it returns. That is every Roblox method that yields (`WaitForChild`, the `...Async` ones), `task.wait`, and any function whose own lines wait. `await` before a call that never waits is an error too, and a function value `|x| ...` cannot wait.

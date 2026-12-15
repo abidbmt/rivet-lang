@@ -1,0 +1,17 @@
+use world.{Flower}
+use rules.{Quest}
+
+-- A bee's row is on the board, and it can start.
+pub event fn joined(player: Player)
+
+-- A bee took nectar from a flower.
+pub event fn gathered(player: Player, flower: Flower, nectar: int)
+
+-- A bee emptied its pouch into the hive.
+pub event fn brought(player: Player, nectar: int)
+
+-- The hive filled: jars of honey, and what each bee brought to them.
+pub event fn honey_made(jars: int, shares: [Player: int])
+
+-- A bee did what its quest asked.
+pub event fn quest_done(player: Player, quest: Quest)
