@@ -214,6 +214,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
                 ty: None,
                 value: board,
                 children: None,
+                until: None,
                 mutable: false,
             },
         },

@@ -68,7 +68,7 @@ synced var stage = Stage.Waiting
 
 ## Step 3: coins
 
-A coin pays once. Two touches can arrive in the same moment, so it notes that it was taken before it pays. Each coin ends with the round it belongs to: `round` is a `Lifetime`, which the round ends, and `on round.ended` clears the coin away if nobody took it.
+A coin pays once. Two touches can arrive in the same moment, so it notes that it was taken before it pays. Each coin ends with the round it belongs to: `round` is a `Lifetime`, which the round ends, and the coin is made `until round`, so it is cleared away if nobody took it.
 
 ```rivet
 fn random_spot() -> Vector3 {
@@ -87,11 +87,7 @@ fn drop_coin(round: Lifetime) {
         Anchored: true,
         CanCollide: false,
         Parent: workspace,
-    )
-
-    on round.ended {
-        coin.Destroy()
-    }
+    ) until round
 
     on coin.entered |player| {
         let purse = Purse.of(player) ?? return

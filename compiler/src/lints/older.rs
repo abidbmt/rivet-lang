@@ -3,7 +3,7 @@
 //! it shorter, checks more, or works on every device. Each names the form,
 //! as docs/style.md does, and goes when the code is written in it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::{Lint, Linter};
 use crate::diag::Fix;
@@ -564,6 +564,82 @@ impl<'a> Linter<'a> {
                     );
                 }
                 break;
+            }
+        }
+    }
+
+    /// `let glow = Highlight(...)`, then `on round.ended { glow.Destroy() }`
+    /// in the same block: an Instance destroyed by hand when a `Lifetime`
+    /// ends, which `let glow = Highlight(...) until round` says.
+    pub(super) fn destroyed_by_hand(&mut self, stmts: &[tree::StmtId]) {
+        let mut made: HashMap<&str, String> = HashMap::new();
+        for &s in stmts {
+            match &self.tree.stmt(s).kind {
+                StmtKind::Decl {
+                    decl:
+                        DeclKind::Let {
+                            pat,
+                            value,
+                            until: None,
+                            mutable: false,
+                            ..
+                        },
+                    ..
+                } => {
+                    if let tree::PatKind::Name(name) = &self.tree.pat(*pat).kind
+                        && let Some(class) = self.class_made(*value)
+                    {
+                        made.insert(name.as_str(), class);
+                    }
+                }
+                StmtKind::On {
+                    signal,
+                    until: None,
+                    params: None,
+                    block,
+                } => {
+                    let ExprKind::Field(owner, f) = &self.tree.expr(*signal).kind else {
+                        continue;
+                    };
+                    let at = self.tree.expr(*owner).span;
+                    let life = self
+                        .p
+                        .exprs
+                        .iter()
+                        .any(|x| x.span == at && x.ty == crate::types::LIFETIME);
+                    if f.text != "ended" || !life {
+                        continue;
+                    }
+                    let owner = self.text(at).to_string();
+                    for &t in &block.stmts {
+                        let StmtKind::Expr(e) = &self.tree.stmt(t).kind else {
+                            continue;
+                        };
+                        let ExprKind::Call(callee, args) = &self.tree.expr(*e).kind else {
+                            continue;
+                        };
+                        let ExprKind::Field(o, m) = &self.tree.expr(*callee).kind else {
+                            continue;
+                        };
+                        let ExprKind::Name(x) = &self.tree.expr(*o).kind else {
+                            continue;
+                        };
+                        let Some(class) = made.get(x.as_str()) else {
+                            continue;
+                        };
+                        if m.text != "Destroy" || !args.is_empty() {
+                            continue;
+                        }
+                        let span = self.tree.stmt(t).span;
+                        self.warn(
+                            Lint::DestroyedByHand,
+                            span,
+                            format!("`{x}` is destroyed by hand when `{owner}` ends"),
+                            &format!("write `until {owner}` after the Instance made, `let {x} = {class}(...) until {owner}`, and take this line out"),
+                        );
+                    }
+                }
+                _ => {}
             }
         }
     }

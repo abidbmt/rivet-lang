@@ -450,11 +450,11 @@ def enqueue(n):
     if pr["state"] != "open":
         sys.exit(f"#{n} is {pr['state']}.")
     api("POST", f"repos/{REPO}/issues/{n}/labels", {"labels": [LABEL]})
-    line = queued()
-    place = line.index(n) + 1 if n in line else len(line)
-    say(f"#{n} is in the queue, {place} of {len(line)}. The lander waits for its checks, merges main in,\n"
-        "writes the compiler's files again, runs tools/check.sh, and merges it, or comments on it why not.\n"
-        f"https://github.com/{REPO}/pull/{n}")
+    api("POST", f"repos/{REPO}/actions/workflows/land.yml/dispatches", {"ref": "main"})
+    say(f"#{n} is in the queue. The lander waits for its checks, merges main in, writes the\n"
+        "compiler's files again, runs tools/check.sh, and merges it, or comments on it why not.\n"
+        f"https://github.com/{REPO}/pull/{n}\n"
+        f"https://github.com/{REPO}/actions/workflows/land.yml")
     return 0
 
 

@@ -135,11 +135,7 @@ on Spring.added |spring| {
 on Pool.added |pool| {
     on pool.entered |player, stay| {
         let body = player.Character ?? return
-        let sparkles = Sparkles(SparkleColor: WATER, Parent: body.HumanoidRootPart)
-
-        on stay.ended {
-            sparkles.Destroy()
-        }
+        Sparkles(SparkleColor: WATER, Parent: body.HumanoidRootPart) until stay
 
         on RunService.Heartbeat until stay |dt| {
             let humanoid = body.Humanoid

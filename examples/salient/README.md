@@ -90,6 +90,5 @@ By number from plan.md's list: 11 and 16 (every remote's values checked, limits)
 packed), 15 (one function flies a round on the server and the client), 17 and 18 (lifetimes of a
 squad, a rally, a life), 26 (tag structs for points and bases), 41 (an `input struct` for every
 device), 45 (a life's state reset), 47 (hits judged as data), 60 (a point's
-state machine), 61 (a shared clock for shots and waves), and the two new ones the study found:
-what each player is sent is picked by hand, and a hit is judged where the shooter saw it only by
-hand.
+state machine), 61 (a shared clock for shots and waves), 68 (a hit judged where the shooter saw
+it) and 71 (what each player is sent).

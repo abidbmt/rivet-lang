@@ -361,7 +361,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is an asset struct*",
             "* isn't one of a character's moves*",
             "a `*` can't play an animation",
-            "`until` after a call goes with an asset struct*",
             "* doesn't say which sound it is",
             "`priority:` *",
             "* has no asset `*`",
@@ -380,6 +379,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*.mine` can't hold *",
             "* is each player's own, made as they join*",
             "* needs a default: each player's starts*",
+            "a saved field is kept between visits, so `*` can't go back each life",
+            "a field that lasts `until life` is a player's*",
+            "a player's field lasts `until life`*",
         ],
     ),
     (
@@ -413,7 +415,6 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "lifetime",
         &[
             "`Lifetime` takes *",
-            "an Instance's children go with it: they take no `until`",
             "`until` *",
             "a `defer` *",
             "`defer` *",
