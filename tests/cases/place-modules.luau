@@ -20,7 +20,7 @@ local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopMa
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 165 8 166 9 167 10 169 12 170 13 171 14 175 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 23
+	local map, files, shift = "1 0 176 8 177 9 178 10 180 12 181 13 182 14 186 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 23
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -106,6 +106,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -124,7 +127,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

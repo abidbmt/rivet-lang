@@ -51,6 +51,7 @@
            `for ore in Ore` says `Ore.cases`. A list of some cases, `fn buyable() -> [Weapon]`, stays as written.
            Kept apart: `for spinner in Spinner` and `for spark in Spark` walk what is in the game now, which
            changes; an enum's cases are fixed, a list games pass to `pick`, `count` and `.len()`.
+           It replaces the `all()` that 2026-12-15-0519 put inside each enum: twelve lists in eleven games are gone.
            Proof: quarry with a seventh ore added to the enum alone grows it, sells it and counts it in a bag.
            Not built: `cases` in the typed modules Luau code requires (`Rivet.rules.Ore.all` went with the
            function); no Luau code in the place uses one.

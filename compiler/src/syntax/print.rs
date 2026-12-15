@@ -365,6 +365,34 @@ impl Printer<'_> {
                     CaseMember::Method(m) => p.method(m),
                 });
             }
+            DeclKind::Text {
+                name,
+                language,
+                lines,
+                ..
+            } => {
+                let _ = write!(self.out, "{} in {} ", name.text, language.text);
+                self.members(lines.len(), |p, i| {
+                    let line = &lines[i];
+                    p.out.push_str(&line.name.text);
+                    if let Some(values) = &line.values {
+                        p.out.push('(');
+                        for (j, (n, ty)) in values.iter().enumerate() {
+                            if j > 0 {
+                                p.out.push_str(", ");
+                            }
+                            p.out.push_str(&n.text);
+                            if let Some(t) = ty {
+                                p.out.push_str(": ");
+                                p.ty(*t);
+                            }
+                        }
+                        p.out.push(')');
+                    }
+                    p.out.push_str(" => ");
+                    p.stmt(line.body);
+                });
+            }
             DeclKind::Trait {
                 name,
                 generics,
@@ -394,10 +422,11 @@ impl Printer<'_> {
                 generics,
                 ty,
                 children,
+                distinct,
             } => {
                 let _ = write!(self.out, "type {}", name.text);
                 self.generics(generics);
-                self.out.push_str(" = ");
+                self.out.push_str(if *distinct { ": " } else { " = " });
                 self.ty(*ty);
                 if let Some(cs) = children {
                     self.children(cs);

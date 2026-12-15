@@ -1,9 +1,9 @@
 use rules.{Bird, odds, income, basket_holds, basket_price, warmth_price}
-use look.{PANEL, LIGHT, DIM, GOLD, bird_colour}
+use look.{PANEL, LIGHT, DIM, GOLD, SHELL}
 use flock.{Flock, feed, board}
-use meadow.{Hands}
+use meadow.{Hands, Board}
+use say.{Say}
 use rivet.note.{note}
-use rivet.text.{grouped, short, count, ordinal}
 
 -- A phone shows Rivet's touch buttons, so it needs no hints.
 client fn by_touch() -> bool {
@@ -35,25 +35,24 @@ client fn panel(at: UDim2, anchor: Vector2, size: UDim2) -> Frame {
     }
 }
 
-client fn coins_text() -> Rich {
+client fn coins_line() -> Say {
     let flock = Flock.mine
-    "<b>{short(flock.coins)}</b> coins <font color={DIM}>+{grouped(income(flock.birds))} a second</font>"
+    Say.Coins(coins: flock.coins, income: income(flock.birds))
 }
 
-client fn basket_text() -> string {
+client fn basket_line() -> Say {
     let flock = Flock.mine
-    "Basket: {count(flock.eggs, "egg")} of {basket_holds(flock.basket)}"
+    Say.Basket(eggs: flock.eggs, holds: basket_holds(flock.basket))
 }
 
-client fn bird_text(bird: Bird) -> Rich {
+client fn bird_line(bird: Bird) -> Say {
     let flock = Flock.mine
-    let held = flock.birds[bird] ?? 0
-    "<font color={bird_colour(bird)}><b>{bird.counted(held)}</b></font> <font color={DIM}>1 in {grouped(odds(bird, flock.warmth))}</font>"
+    Say.Odds(bird: bird, held: flock.birds[bird] ?? 0, odds: odds(bird, flock.warmth))
 }
 
-client fn prices_text() -> Rich {
+client fn prices_line() -> Say {
     let flock = Flock.mine
-    "Basket <b>{short(basket_price(flock.basket))}</b>, warmth <b>{short(warmth_price(flock.warmth))}</b>"
+    Say.Prices(basket: basket_price(flock.basket), warmth: warmth_price(flock.warmth))
 }
 
 client {
@@ -62,7 +61,7 @@ client {
 
     ScreenGui(Name: "Hatchery", ResetOnSpawn: false, Parent: gui) {
         TextLabel(
-            Text: coins_text(),
+            Text: coins_line(),
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 10),
             Size: UDim2(0, 360, 0, 40),
@@ -75,7 +74,7 @@ client {
         }
 
         TextLabel(
-            Text: basket_text(),
+            Text: basket_line(),
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 56),
             Size: UDim2(0, 260, 0, 26),
@@ -100,19 +99,19 @@ client {
         }
 
         panel(UDim2(0, 16, 1, -16), Vector2(0, 1), UDim2(0, 300, 0, 196)) {
-            label("Your flock", DIM, 22)
+            label(Say.YourFlock, DIM, 22)
 
             for bird in Bird.cases {
-                label(bird_text(bird), LIGHT, 22)
+                label(bird_line(bird), LIGHT, 22)
             }
 
-            label(prices_text(), GOLD, 22)
+            label(prices_line(), GOLD, 22)
 
             Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 22), BackgroundTransparency: 1) {
                 InputActionLabel(InputAction: Hands.work, Size: UDim2(0, 22, 0, 22), TextColor3: LIGHT)
 
                 TextLabel(
-                    Text: "Hatch, or buy, where you stand",
+                    Text: Say.HowTo,
                     Position: UDim2(0, 28, 0, 0),
                     Size: UDim2(1, -28, 1, 0),
                     BackgroundTransparency: 1,
@@ -124,7 +123,7 @@ client {
         }
 
         panel(UDim2(1, -16, 0, 10), Vector2(1, 0), UDim2(0, 300, 0, 160)) {
-            label("Rare hatches", DIM, 22)
+            label(Say.RareHatches, DIM, 22)
 
             for line in feed {
                 label(line, LIGHT, 22)
@@ -132,11 +131,25 @@ client {
         }
 
         panel(UDim2(1, -16, 0, 180), Vector2(1, 0), UDim2(0, 300, 0, 150)) {
-            label("Richest flocks", DIM, 22)
+            label(Say.Richest, DIM, 22)
 
             for (place, row) in board.enumerate() {
-                label("{ordinal(place)} <b>{row.name}</b> {short(row.coins)}", GOLD, 22)
+                label(Say.Place(place: place, name: row.name, coins: row.coins), GOLD, 22)
             }
+        }
+    }
+
+    -- Each board's sign, in this player's language.
+    on Board.added |board| {
+        SurfaceGui(Adornee: board, Face: .Back, ResetOnSpawn: false, Parent: gui) {
+            TextLabel(
+                Text: board.says,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: SHELL,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
         }
     }
 }

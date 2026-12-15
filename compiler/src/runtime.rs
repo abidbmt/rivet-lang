@@ -163,20 +163,28 @@ end"#;
 
 /// A string as Rivet writes it: in quotes, with `\n`, `\t`, `\"`, `\\` and
 /// `\{` written as escapes, and any other control character by its number.
-pub const QUOTE: &str = r#"local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
-local function rivet_quote(text: string): string
-	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
-		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
-	end)
-	return `"{escaped}"`
+/// Its table lives in a block, so it takes none of the 200 locals the
+/// module's top level keeps.
+pub const QUOTE: &str = r#"local rivet_quote
+do
+	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+	function rivet_quote(text: string): string
+		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+			return escapes[c] or string.format("\\%03d", string.byte(c))
+		end)
+		return `"{escaped}"`
+	end
 end"#;
 
 /// A value put into a `Rich`, shown as itself: rich text's five escapes, so
 /// a player's name can't open a tag (Roblox's "Rich text markup", "Escape
-/// forms").
-pub const RICH: &str = r#"local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+/// forms"). Its table lives in a block, as `rivet_quote`'s does.
+pub const RICH: &str = r#"local rivet_rich
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end"#;
 
 /// A `Color3` as a rich text attribute takes it: `#` and two hex digits a
@@ -349,6 +357,55 @@ pub const CHILD_SURE: &str = r#"local function rivet_child_sure(x: Instance, nam
 	return c
 end"#;
 
+/// `print` and `warn` of a string with values, on Roblox: `rivet_logs` is
+/// LogService, so a line is structured, its template and values apart.
+/// Roblox writes the same text, the Error Report counts a warning once by
+/// its template, and the server logs `rivet logs` reads keep the values.
+/// Where there is no LogService that takes templates, Luau's command line,
+/// it fills the template in itself as Roblox does: `{{` and `}}` are a
+/// brace, `{key}` its value, and a key without one stays as written.
+pub const LOGS: &str = r#"local rivet_logs = nil
+pcall(function()
+	local service = game:GetService("LogService")
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+		while true do
+			local brace = string.find(template, "[{}]", at)
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
+end"#;
+
 /// Every thread Rivet starts, a handler, a timer, a `spawn` block or a
 /// remote, runs through `rivet_thread`: a stop in it is reported with the
 /// Rivet lines it passed through and where the thread was started, then
@@ -356,7 +413,9 @@ end"#;
 /// its own line map for this: `RIVET_MAP` becomes pairs of a Luau line and
 /// the Rivet line from there on (0: Rivet's own Luau), and `RIVET_FILES` each
 /// file with the lines before it. `RIVET_LINE` is the map's own line, so a
-/// module that is run inside another script still finds its lines.
+/// module that is run inside another script still finds its lines. On
+/// Roblox each run's memory goes under the thread's name, which the
+/// Developer Console's Luau heap shows, as the MicroProfiler shows its time.
 pub const THREADS: &str = r#"local rivet_thread
 do
 	local map, files, shift = "RIVET_MAP", RIVET_FILES, debug.info(1, "l") - RIVET_LINE
@@ -423,6 +482,8 @@ RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and me
 		end
 	end)
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -438,7 +499,13 @@ RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and me
 				end
 				t = os.clock()
 			end
+			if setcategory then
+				setcategory(started)
+			end
 			local ok, message = xpcall(f, trace, ...)
+			if setcategory then
+				resetcategory()
+			end
 			if timed then
 				local took = os.clock() - t
 				if finish then
@@ -3972,12 +4039,12 @@ local rivet_stand_game = setmetatable({
 	end,
 })
 local rivet_play = { kinds = {} }
-local function rivet_person(name, id)
+local function rivet_person(name, id, locale)
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
 	local p = {
 		Name = name, DisplayName = name, UserId = id, Parent = nil, Character = nil, Team = nil,
-		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root,
+		Neutral = true, AccountAge = 0, ClassName = "Player", rivet_root = root, LocaleId = locale or "en-us",
 		Destroying = rivet_signal(), CharacterAdded = rivet_signal(), CharacterRemoving = rivet_signal(),
 		Chatted = rivet_signal(), DescendantAdded = root.DescendantAdded, ChildAdded = root.ChildAdded,
 		Presence = Enum.PlayerPresence.Loading, rivet_presence = rivet_signal(),
@@ -4022,13 +4089,13 @@ function rivet_play.real(v)
 	end
 	return v
 end
-function rivet_play.join(name, at, loading)
+function rivet_play.join(name, at, loading, locale)
 	local id = rivet_ids[name]
 	if id == nil then
 		id = 4000000000 + math.random(1, 999999999)
 		rivet_ids[name] = id
 	end
-	local p = rivet_person(name, id)
+	local p = rivet_person(name, id, locale)
 	table.insert(rivet_used, p)
 	if at ~= nil then
 		local body = rivet_real_instance.new("Model")

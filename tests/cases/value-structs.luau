@@ -12,14 +12,18 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
+local rivet_quote
 
-local function rivet_quote(text: string): string
-	local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
-		return rivet_escapes[c] or string.format("\\%03d", string.byte(c))
-	end)
+do
+	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	return `"{escaped}"`
+	function rivet_quote(text: string): string
+		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
+			return escapes[c] or string.format("\\%03d", string.byte(c))
+		end)
+
+		return `"{escaped}"`
+	end
 end
 
 local rivet_value_none = {}

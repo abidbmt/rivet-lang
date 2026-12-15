@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 979 2 987 11 988 12 991 15 992 16 995 0", {"main.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1040 2 1048 11 1049 12 1052 15 1053 16 1056 0", {"main.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -145,6 +156,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_tags = game:GetService("CollectionService")
@@ -985,11 +1046,11 @@ end, {
 Yard.store = "Garden"
 
 Yard.loaded:Connect(rivet_thread("`on` at main.rivet:11", function(player, yard: {any})
-	print(`{player.Name} has {yard.coins} coins`)
+	rivet_logs:Output("{player.Name} has {yard.coins} coins", { ["player.Name"] = player.Name, ["yard.coins"] = yard.coins })
 end, true))
 
 rivet_tag_signal("Spinner", "BasePart", true):Connect(rivet_thread("`on` at main.rivet:15", function(wheel)
-	print(`{wheel.Name} turns at {rivet_Wheel_speed(wheel)}`)
+	rivet_logs:Output("{wheel.Name} turns at {wheel.speed}", { ["wheel.Name"] = wheel.Name, ["wheel.speed"] = rivet_Wheel_speed(wheel) })
 end, true))
 
 rivet_saved_start({Yard})

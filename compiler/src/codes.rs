@@ -59,6 +59,14 @@ pub const CODES: &[(&str, &str)] = &[
     ("asset", "asset structs: animations and sounds"),
     ("screen", "a screen that follows values"),
     ("rich", "rich text's tags, and a `Rich` where a string goes"),
+    (
+        "text",
+        "a game's lines in each language, `text Say in Spanish`",
+    ),
+    (
+        "kinds",
+        "a type of its own, `type Coins: int`, mixed with another kind",
+    ),
     ("test", "tests and benches"),
     (
         "plugin",
@@ -75,6 +83,40 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "text",
+        &[
+            "*a game's lines*",
+            "the lines `*`*",
+            "the line `*`*",
+            "the * line `*`*",
+            "the * lines `*`*",
+            "Rivet has no language *",
+            "a line's name *",
+            "the value `*` of a declared line*",
+            "the value `*` is named twice in `*`",
+            "the type of `*` is written where the lines are declared*",
+            "* counts with *, so `count` *",
+            "*'s plurals aren't the word with `s` added*",
+            "CLDR gives * no short ordinal*",
+            "in a * line, `match plural(n)`*",
+            "no whole count is `*` in *",
+            "a count in * can be *",
+            "`pub` goes where the lines *",
+            "`*` doesn't go before a `text` block*",
+            "a line is shown in *",
+        ],
+    ),
+    (
+        "kinds",
+        &[
+            "`*` on * and *: one would pass for the other",
+            "`*` on two *: an amount is scaled by a plain number*",
+            "`*` on * and *: a plain number can't be * by *",
+            "a type of its own is made of *",
+            "`as` makes *",
+        ],
+    ),
     (
         "rich",
         &["*rich text*", "a `Rich` *", "`*` is given twice in `<*>`"],

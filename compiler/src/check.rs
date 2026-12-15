@@ -24,6 +24,7 @@ use crate::types::{
     UNIT,
 };
 
+mod lines;
 mod owners;
 mod rich;
 mod show;
@@ -53,6 +54,9 @@ pub fn check_names(
     // `@leaderboard` adds a handler after its struct (`board.rs`).
     let shown = crate::board::add(tree);
     let tree = shown.as_ref().unwrap_or(tree);
+    // `text` blocks gain their enum and methods (`text.rs`).
+    let (texted, text_diags) = crate::text::add(tree, parts);
+    let tree = texted.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
         p: Program::default(),
@@ -80,6 +84,8 @@ pub fn check_names(
         game_names: HashMap::new(),
         in_defaults: false,
         spread_taken: HashSet::new(),
+        line_reader: None,
+        shown_lines: HashSet::new(),
         from_tuple: HashMap::new(),
         const_reads: Vec::new(),
         below: Vec::new(),
@@ -122,6 +128,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
     };
+    c.diags.extend(text_diags);
     c.declared_names();
     c.declare_top();
     let mut body = c.block_stmts(&tree.top, Want::Nothing, Span::default());
@@ -176,6 +183,19 @@ pub fn check_names(
     }
     c.diags.sort_by_key(|d| d.span.start);
     (c.p, c.diags, c.names)
+}
+
+/// The known name nearest a wrong one, if one is near enough to be meant.
+pub fn nearest_name<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Option<String> {
+    let limit = (wrong.chars().count() / 3).max(1);
+    known
+        .map(|k| {
+            let near = edit_distance(&wrong.to_lowercase(), &k.to_lowercase());
+            (near, edit_distance(wrong, k), k)
+        })
+        .filter(|&(d, _, _)| d <= limit)
+        .min()
+        .map(|(_, _, k)| k.to_string())
 }
 
 /// A case named among a case's values, `TooPoor` in `Err(TooPoor)`: the
@@ -242,6 +262,8 @@ struct AliasDef {
     ty: TypeId,
     /// 0 not worked out yet, 1 being worked out, 2 worked out.
     state: u8,
+    /// `type Coins: int`: a type of its own, not another name.
+    distinct: bool,
 }
 
 /// Whether the words before a declaration are built.
@@ -263,6 +285,8 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
                 | ["value"]
         ),
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
+        // `text.rs` says what is wrong with the words before a `text` block.
+        DeclKind::Text { .. } => true,
         _ => false,
     }
 }
@@ -406,7 +430,7 @@ const LUAU_HABITS: &[(&str, &str, &str)] = &[
 /// The fewest bytes a value of this type packs into (luau/wire.rs): what a
 /// remote sends at least, whatever its values hold.
 fn fewest_bytes(p: &Program, ty: TypeId) -> u32 {
-    match p.types.get(ty) {
+    match p.types.get(p.types.base(ty)) {
         Ty::Int
         | Ty::Bool
         | Ty::String
@@ -559,6 +583,12 @@ struct Checker<'a> {
     in_defaults: bool,
     /// Each `list...` a call took as the values of a `T...` parameter.
     spread_taken: HashSet<ExprId>,
+    /// Whose language a game's line given as a `Rich` is shown in, in a
+    /// client remote's values; `None` elsewhere, where it is the client's own.
+    line_reader: Option<lines::Reader>,
+    /// Each `language_here` a line shown as a `Rich` calls, for its own
+    /// message where it runs on the server.
+    shown_lines: HashSet<TExprId>,
     /// Each name a `let (a, b) = ...` made, with that pattern.
     from_tuple: HashMap<LocalId, tree::PatId>,
     /// Each `let` a default read, by the read's place and the `let`'s name's,
@@ -816,6 +846,7 @@ fn decl_name(d: &DeclKind) -> &'static str {
         DeclKind::Trait { .. } => "`trait`",
         DeclKind::Impl { .. } => "`impl`",
         DeclKind::TypeAlias { .. } => "`type`",
+        DeclKind::Text { .. } => "`text`",
         DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
     }
 }
@@ -1671,7 +1702,7 @@ impl<'a> Checker<'a> {
         let Some(ret) = ctx.ret else {
             return Leave::IfLet;
         };
-        match self.p.types.get(ret) {
+        match self.p.types.get(self.p.types.base(ret)) {
             Ty::Unit => Leave::Or("return"),
             Ty::Optional(_) => Leave::Or("return nil"),
             Ty::Bool => Leave::Or("return false"),
@@ -1788,6 +1819,29 @@ impl<'a> Checker<'a> {
         Some((subject, format!("handle the nil first: `{fix}`")))
     }
 
+    /// A number or string written out, of type `ty`, where `hint` is
+    /// wanted: the distinct type wanted, `Coins`, when it is made of `ty`'s
+    /// kind; `ty` otherwise.
+    fn written_as(&self, ty: TypeId, hint: Option<TypeId>) -> TypeId {
+        let Some(want) = hint.map(|h| self.p.types.strip_optional(h)) else {
+            return ty;
+        };
+        match self.p.types.get(want) {
+            Ty::Distinct(_) if self.p.types.fits(ty, self.p.types.base(want)) => want,
+            _ => ty,
+        }
+    }
+
+    /// Whether `e` is a number written out, `5` or `-2.5`, which takes the
+    /// kind of number beside it: `coins + 5`.
+    fn written_number(&self, e: TExprId) -> bool {
+        match &self.p.expr(e).kind {
+            TExprKind::Number(_) => true,
+            TExprKind::Neg(x) => matches!(self.p.expr(*x).kind, TExprKind::Number(_)),
+            _ => false,
+        }
+    }
+
     fn err_expr(&mut self, span: Span) -> TExprId {
         self.p.add(TExprKind::Error, ERROR, span)
     }
@@ -1812,7 +1866,28 @@ impl<'a> Checker<'a> {
                 ),
             );
             let inner = self.p.types.strip_optional(ty);
-            if self.p.types.fits(inner, want) {
+            let wanted = self.p.types.strip_optional(want);
+            if matches!(self.p.types.get(wanted), Ty::Distinct(_))
+                && self
+                    .p
+                    .types
+                    .fits(self.p.types.base(inner), self.p.types.base(wanted))
+                && inner != ERROR
+            {
+                let text = from
+                    .map(|f| self.text_of(f))
+                    .filter(|t| t.chars().count() <= 30);
+                let what = match text {
+                    Some(t) if from.is_some_and(|f| self.postfix(f)) => t,
+                    Some(t) => format!("({t})"),
+                    None => "x".to_string(),
+                };
+                d = d.help(format!(
+                    "{} is a kind of its own: if this is one, say so, `{what} as {}`",
+                    self.name_of(wanted),
+                    self.name_of(wanted)
+                ));
+            } else if self.p.types.fits(inner, want) {
                 match self.nil_note(e, from, None, false) {
                     Some((_, help)) => d = d.help(help),
                     None => return,
@@ -1841,6 +1916,13 @@ impl<'a> Checker<'a> {
         // text.
         if self.wants_rich(Some(want)) && self.p.expr(e).ty == STRING {
             return self.escaped(e);
+        }
+        // A game's line where a `Rich` is wanted is shown in its reader's
+        // language.
+        if self.wants_rich(Some(want))
+            && let Some(shown) = self.shown_line(e)
+        {
+            return shown;
         }
         self.expect_from(e, want, Some(id));
         e
@@ -1880,6 +1962,9 @@ impl<'a> Checker<'a> {
                     "a CFrame's place is its `Position`: `{text}.Position`"
                 ))
             }
+            (Ty::OwnEnum(e, _), Ty::String) if self.p.texts.contains(e) => Some(format!(
+                "a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `{text}.text(language)`"
+            )),
             (Ty::String, _) => {
                 let ExprKind::String(s) = &self.tree.expr(from).kind else {
                     return None;
@@ -2009,15 +2094,7 @@ impl<'a> Checker<'a> {
     /// Case counts only between names equally close: `helpr` is `helper`
     /// before `Helper`.
     fn nearest<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Option<String> {
-        let limit = (wrong.chars().count() / 3).max(1);
-        known
-            .map(|k| {
-                let near = edit_distance(&wrong.to_lowercase(), &k.to_lowercase());
-                (near, edit_distance(wrong, k), k)
-            })
-            .filter(|&(d, _, _)| d <= limit)
-            .min()
-            .map(|(_, _, k)| k.to_string())
+        nearest_name(wrong, known)
     }
 
     fn unknown_name(&mut self, name: &str, span: Span) -> TExprId {
@@ -2400,15 +2477,41 @@ impl<'a> Checker<'a> {
         self.enter(module);
         let named = self.named_params(&params);
         let outer = std::mem::replace(&mut self.type_params, named);
-        let t = self.ty(written);
+        let mut t = self.ty(written);
         self.type_params = outer;
         self.enter(back);
+        if self.aliases[aid as usize].distinct && t != ERROR {
+            t = self.distinct_type(aid, t, written);
+        }
         let a = &mut self.aliases[aid as usize];
         if a.state == 1 {
             a.ty = t;
             a.state = 2;
         }
         a.ty
+    }
+
+    /// `type Coins: int`: a type of its own, made of `base`.
+    fn distinct_type(&mut self, aid: u32, base: TypeId, written: tree::TypeId) -> TypeId {
+        let name = self.aliases[aid as usize].name.clone();
+        if !matches!(base, INT | NUMBER | STRING) {
+            let msg = format!(
+                "a type of its own is made of an int, a number or a string, and this is {}",
+                self.name_of(base)
+            );
+            self.diags.push(
+                Diagnostic::new(self.tree.ty(written).span, msg).help(format!(
+                    "`type {name}: int`; another name for {} is `type {name} = {}`",
+                    self.name_of(base),
+                    self.name_of(base)
+                )),
+            );
+            return ERROR;
+        }
+        let d = self.p.types.distinct_names.len() as u32;
+        self.p.types.distinct_names.push(name);
+        self.p.types.distinct_bases.push(base);
+        self.p.types.add(Ty::Distinct(d))
     }
 
     /// A use of a type alias, with the types given in `[]`.
@@ -2564,6 +2667,18 @@ impl<'a> Checker<'a> {
             ["Lifetime"] => LIFETIME,
             ["Moment"] => MOMENT,
             ["Rich"] => RICH,
+            [crate::text::LANGUAGE_TYPE] => {
+                match self.p.enums.iter().position(|e| e.name == "Language") {
+                    Some(eid) => self.p.types.add(Ty::OwnEnum(eid as EnumId, Vec::new())),
+                    None => {
+                        self.error(
+                            span,
+                            "a game's lines need Rivet's framework: `use rivet.text`",
+                        );
+                        ERROR
+                    }
+                }
+            }
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -2688,6 +2803,7 @@ impl<'a> Checker<'a> {
         let mut supered = Vec::new();
         let mut enum_methods = Vec::new();
         let mut enum_supers = Vec::new();
+        let mut text_methods = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -2699,6 +2815,15 @@ impl<'a> Checker<'a> {
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
             let mods = split_pub(mods).0;
+            if let DeclKind::Text {
+                name,
+                made: Some(made),
+                ..
+            } = decl
+            {
+                text_methods.push((name.text.clone(), &**made, m));
+                continue;
+            }
             match decl {
                 DeclKind::Struct {
                     name,
@@ -2818,6 +2943,7 @@ impl<'a> Checker<'a> {
                     generics,
                     ty,
                     children: Some(kids),
+                    ..
                 } if mods.is_empty() && generics.is_empty() => {
                     let base = match &tree.ty(*ty).kind {
                         TypeKind::Path(path, args) if path.len() == 1 && args.is_empty() => {
@@ -2853,6 +2979,7 @@ impl<'a> Checker<'a> {
                     generics,
                     ty,
                     children: None,
+                    distinct,
                 } if mods.is_empty() => {
                     if self.top.contains_key(&name.text) {
                         self.error(name.span, format!("`{}` is already declared", name.text));
@@ -2873,6 +3000,7 @@ impl<'a> Checker<'a> {
                         module: m,
                         ty: ERROR,
                         state: 0,
+                        distinct: *distinct,
                     });
                     self.top.insert(name.text.clone(), Binding::Alias(aid));
                     self.names.defs.push((name.span, Sym::Alias(aid)));
@@ -3090,6 +3218,19 @@ impl<'a> Checker<'a> {
             self.enter(m);
             self.method_signature(Owner::Enum(eid), f);
         }
+        // Each language's lines, a method of the lines' enum, wherever its
+        // block is.
+        for (name, f, m) in text_methods {
+            let Some(eid) = self.p.enums.iter().position(|e| e.name == name) else {
+                continue;
+            };
+            let eid = eid as EnumId;
+            if !self.p.texts.contains(&eid) {
+                self.p.texts.push(eid);
+            }
+            self.enter(m);
+            self.method_signature(Owner::Enum(eid), f);
+        }
         for (sid, supers, at, m) in supered {
             self.enter(m);
             self.conform(Owner::Struct(sid), supers, at);
@@ -3173,7 +3314,7 @@ impl<'a> Checker<'a> {
     /// changes, and that its pool can tell apart from every other
     /// (`runtime::VALUE_POOL`).
     fn fixed_value(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
             Ty::Enum(_) | Ty::Class(_) => true,
             Ty::Data(d, _) => api().datatypes[*d as usize].name == "Vector3",
@@ -3553,7 +3694,7 @@ impl<'a> Checker<'a> {
 
     /// Whether an attribute can hold a value of this type.
     fn attributable(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Bool | Ty::Error => true,
             Ty::Data(d, _) => matches!(
                 api().datatypes[*d as usize].name.as_str(),
@@ -3570,7 +3711,7 @@ impl<'a> Checker<'a> {
     /// on what to do. A struct is kept field by field.
     fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
         let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
                 None
             }
@@ -3649,7 +3790,7 @@ impl<'a> Checker<'a> {
     /// Whether a data store keeps `ty` as a map's key: by its digits, as
     /// the string itself, or by its case's name.
     fn saved_key(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::String | Ty::Error => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             _ => false,
@@ -5179,7 +5320,7 @@ impl<'a> Checker<'a> {
                 ),
             }
             if !matches!(
-                self.p.types.get(ty),
+                self.p.types.get(self.p.types.base(ty)),
                 Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error
             ) {
                 self.diags.push(
@@ -5814,7 +5955,7 @@ impl<'a> Checker<'a> {
     /// Whether the server can send a value of this type to a client, which
     /// takes it as the server's: Roblox copies lists and string-keyed tables.
     fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(*t, seen),
             Ty::Map(k, v) => {
                 let key = match self.p.types.get(*k) {
@@ -5893,7 +6034,7 @@ impl<'a> Checker<'a> {
     /// checks all of it by its type before the remote runs; `None` if it can.
     fn unsendable_from_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
         let other = || "a client sends values the server can check by their type".to_string();
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Entity(_) => Some(
                 "an entity's handle means nothing on the other side: send what it holds".into(),
             ),
@@ -5951,7 +6092,7 @@ impl<'a> Checker<'a> {
 
     /// Whether a value of this type can cross a remote and be checked there.
     fn sendable(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
                 true
             }
@@ -6136,6 +6277,7 @@ impl<'a> Checker<'a> {
                         | DeclKind::Var { .. }
                         | DeclKind::TypeAlias { .. }
                         | DeclKind::Trait { .. }
+                        | DeclKind::Text { .. }
                 ) {
                     self.planned(at, &format!("`pub` before {}", decl_name(decl)));
                     return;
@@ -6735,6 +6877,45 @@ impl<'a> Checker<'a> {
                             out.stmts.push(TStmt::Fn { f, span });
                         }
                     }
+                }
+            }
+            DeclKind::Text {
+                name,
+                language,
+                made: Some(made),
+                ..
+            } => {
+                let Some(eid) = self.p.enums.iter().position(|e| e.name == name.text) else {
+                    return;
+                };
+                // Another language's block names the lines its first block
+                // declares.
+                if !self.names.defs.iter().any(|(s, _)| *s == name.span) {
+                    self.names.uses.push((name.span, Sym::Enum(eid as EnumId)));
+                }
+                if let Some(lines::Reader::In(l, case)) = self.language_case(&language.text) {
+                    self.names.uses.push((language.span, Sym::Case(l, case)));
+                }
+                let found = self.p.enums[eid]
+                    .methods
+                    .iter()
+                    .find(|(_, f)| self.p.fns[*f as usize].span == made.f.name.span)
+                    .map(|&(_, f)| f);
+                if let (Some(fid), Some(body)) = (found, &made.f.body) {
+                    // A line shown in another is in the same language.
+                    let was = self.line_reader;
+                    self.line_reader = self.language_case(&language.text).or(was);
+                    self.fn_body(fid, body);
+                    self.line_reader = was;
+                    out.stmts.push(TStmt::Fn { f: fid, span });
+                }
+            }
+            DeclKind::Text { name, .. } => {
+                if !self.at_top() {
+                    self.error(
+                        name.span,
+                        "a `text` block of a game's lines goes at the top level of a file",
+                    );
                 }
             }
             DeclKind::Fn(f) if is_event(mods) => match self.top.get(&f.name.text) {
@@ -7855,6 +8036,7 @@ impl<'a> Checker<'a> {
         };
         if let Some(o) = rich_label {
             let v = self.expr(value, Some(ty));
+            let v = self.shown_line(v).unwrap_or(v);
             if self.p.expr(v).ty != RICH {
                 self.expect_from(v, ty, Some(value));
                 out.stmts.push(TStmt::Assign {
@@ -7888,6 +8070,17 @@ impl<'a> Checker<'a> {
             out.stmts.push(TStmt::Assign {
                 place: Place::Field(o, "RichText".to_string()),
                 value: on,
+                span,
+            });
+            let off = self.p.add(TExprKind::Bool(false), BOOL, span);
+            let o2 = self.p.add(
+                self.p.expr(o).kind.clone(),
+                self.p.expr(o).ty,
+                self.p.expr(o).span,
+            );
+            out.stmts.push(TStmt::Assign {
+                place: Place::Field(o2, "AutoLocalize".to_string()),
+                value: off,
                 span,
             });
             out.stmts.push(TStmt::Assign {
@@ -9652,12 +9845,18 @@ impl<'a> Checker<'a> {
         match &e.kind {
             ExprKind::Number(n, whole) => {
                 let ty = if *whole { INT } else { NUMBER };
+                // A number written out is whatever kind of number is wanted:
+                // `let price: Coins = 25`.
+                let ty = self.written_as(ty, hint);
                 self.p.add(TExprKind::Number(*n), ty, span)
             }
             ExprKind::String(s) if self.wants_rich(hint) => {
                 self.rich_text(&[tree::Piece::Text(s.clone())], span)
             }
-            ExprKind::String(s) => self.p.add(TExprKind::String(s.clone()), STRING, span),
+            ExprKind::String(s) => {
+                let ty = self.written_as(STRING, hint);
+                self.p.add(TExprKind::String(s.clone()), ty, span)
+            }
             ExprKind::Bool(b) => self.p.add(TExprKind::Bool(*b), BOOL, span),
             ExprKind::Nil => {
                 let ty = match hint {
@@ -9769,6 +9968,9 @@ impl<'a> Checker<'a> {
                 match self.p.types.get(ty) {
                     Ty::Int | Ty::Number | Ty::Error => self.p.add(TExprKind::Neg(a), ty, span),
                     Ty::Data(..) => self.p.add(TExprKind::Neg(a), ty, span),
+                    Ty::Distinct(_) if self.p.types.base(ty) != STRING => {
+                        self.p.add(TExprKind::Neg(a), ty, span)
+                    }
                     _ => {
                         let msg = format!("`-` needs a number, and this is {}", self.name_of(ty));
                         let s = self.p.expr(a).span;
@@ -9910,6 +10112,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            ExprKind::As(value, ty) => self.as_kind(*value, *ty, span),
             ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
             ExprKind::Is(value, ty) => {
                 // `x is T` is `(x as? T) != nil`, which Luau tests in place.
@@ -11548,6 +11751,10 @@ impl<'a> Checker<'a> {
                 let aty = self.p.expr(a).ty;
                 let b = self.expr(b, Some(aty));
                 let bty = self.p.expr(b).ty;
+                if self.mixed_kinds(a, b) == Some(true) {
+                    self.mixed_error(op.symbol(), a, b, span);
+                    return self.err_expr(span);
+                }
                 let t = &self.p.types;
                 if !(t.fits(aty, bty) || t.fits(bty, aty)) {
                     let msg = format!(
@@ -11607,7 +11814,15 @@ impl<'a> Checker<'a> {
                 let a = self.expr(a, None);
                 let b = self.expr(b, None);
                 let (aty, bty) = (self.p.expr(a).ty, self.p.expr(b).ty);
+                if let Some(mixed) = self.mixed_kinds(a, b) {
+                    if !mixed {
+                        return self.compare(cmp_op(op), a, b, span);
+                    }
+                    self.mixed_error(op.symbol(), a, b, span);
+                    return self.err_expr(span);
+                }
                 let num = |t: &Ty| matches!(t, Ty::Int | Ty::Number | Ty::Error);
+                let (aty, bty) = (self.p.types.base(aty), self.p.types.base(bty));
                 let moment = |t: TypeId| t == MOMENT || t == ERROR;
                 let ok = (num(self.p.types.get(aty)) && num(self.p.types.get(bty)))
                     || (aty == STRING && bty == STRING)
@@ -11652,6 +11867,263 @@ impl<'a> Checker<'a> {
                 self.arith(op, a, b, span)
             }
         }
+    }
+
+    /// Arithmetic where a distinct type is met, `coins + 5`: amounts of
+    /// one kind add and take away, and compare; one is scaled by a plain
+    /// number, `coins * 2`; two of a kind divide into a plain number,
+    /// `coins / price`. `None` when neither operand is one.
+    fn distinct_arith(
+        &mut self,
+        op: tree::BinOp,
+        a: TExprId,
+        b: TExprId,
+        span: Span,
+    ) -> Option<TExprId> {
+        use tree::BinOp as B;
+        let (aty, bty) = (self.p.expr(a).ty, self.p.expr(b).ty);
+        let t = &self.p.types;
+        let (da, db) = (
+            matches!(t.get(aty), Ty::Distinct(_)),
+            matches!(t.get(bty), Ty::Distinct(_)),
+        );
+        if !da && !db {
+            return None;
+        }
+        let (own, base) = if da {
+            (aty, t.base(aty))
+        } else {
+            (bty, t.base(bty))
+        };
+        let top = match op {
+            B::Add => BinOp::Add,
+            B::Sub => BinOp::Sub,
+            B::Mul => BinOp::Mul,
+            B::Div => BinOp::Div,
+            B::FloorDiv => BinOp::FloorDiv,
+            B::Mod => BinOp::Mod,
+            _ => BinOp::Pow,
+        };
+        // The type two plain operands of these types would give.
+        let plain = |x: TypeId, y: TypeId| -> Option<TypeId> {
+            match op {
+                B::Div | B::Pow => Some(NUMBER),
+                _ if x == INT && y == INT => Some(INT),
+                _ => Some(NUMBER),
+            }
+        };
+        // A number written out is plain where it scales, and of the kind
+        // beside it where it adds: `coins * 2`, `coins + 5`.
+        let (wa, wb) = (self.written_number(a), self.written_number(b));
+        let ka = (da && !wa).then_some(aty);
+        let kb = (db && !wb).then_some(bty);
+        let plain_of = |x: TypeId, w: bool| if w { self.p.types.base(x) } else { x };
+        let (pa, pb) = (plain_of(aty, wa), plain_of(bty, wb));
+        let numeric = |x: TypeId| matches!(x, INT | NUMBER);
+        let kept = |r: TypeId| if r == base { own } else { r };
+        let ty = if base == STRING {
+            let same = matches!((ka, kb), (Some(x), Some(y)) if x == y)
+                || (ka.is_some() && matches!(self.p.expr(b).kind, TExprKind::String(_)))
+                || (kb.is_some() && matches!(self.p.expr(a).kind, TExprKind::String(_)));
+            if op == B::Add && same {
+                return Some(
+                    self.p
+                        .add(TExprKind::Binary(BinOp::Join, a, b), STRING, span),
+                );
+            }
+            None
+        } else {
+            match (op, ka, kb) {
+                // Both written out, where one kind is wanted: `2 * 3`.
+                (_, None, None) if wa && wb => plain(base, base).map(kept),
+                // One written out where a kind is wanted, beside a plain
+                // number: plain arithmetic, `(1 - share)`.
+                (_, None, None) => {
+                    let (pa, pb) = (self.p.types.base(aty), self.p.types.base(bty));
+                    if !(numeric(pa) && numeric(pb)) {
+                        return None;
+                    }
+                    let r = plain(pa, pb).unwrap_or(NUMBER);
+                    let r = if op == B::Div || op == B::Pow || !(pa == INT && pb == INT) {
+                        NUMBER
+                    } else {
+                        r
+                    };
+                    return Some(self.p.add(TExprKind::Binary(top, a, b), r, span));
+                }
+                (B::Add | B::Sub, Some(x), Some(y)) if x == y => Some(own),
+                (B::Add | B::Sub, Some(_), None) if wb => Some(own),
+                (B::Add | B::Sub, None, Some(_)) if wa => Some(own),
+                (B::Mod, Some(x), Some(y)) if x == y => Some(own),
+                // Scaled by a plain number: `coins * 2`, `2 * coins`,
+                // `coins // 3`, `coins % 4`.
+                (B::Mul, Some(_), None) if numeric(pb) => plain(base, pb).map(kept),
+                (B::Mul, None, Some(_)) if numeric(pa) => plain(pa, base).map(kept),
+                (B::Div | B::FloorDiv | B::Mod, Some(_), None) if numeric(pb) => {
+                    plain(base, pb).map(kept)
+                }
+                // Two of a kind divide into how many times one goes in the
+                // other: a plain number.
+                (B::Div | B::FloorDiv, Some(x), Some(y)) if x == y => plain(base, base),
+                (B::Pow, Some(_), None) => plain(base, pb),
+                _ => None,
+            }
+        };
+        let Some(ty) = ty else {
+            let what = if da && db && aty == bty && op == B::Mul && !wa && !wb {
+                format!(
+                    "`*` on two {}: an amount is scaled by a plain number, `x * 2`",
+                    self.name_of(aty)
+                )
+            } else if base == STRING {
+                format!(
+                    "`{}` does not work on {} and {}",
+                    op.symbol(),
+                    self.name_of(aty),
+                    self.name_of(bty)
+                )
+            } else if da && db && aty == bty {
+                format!(
+                    "`{}` does not work on two {}",
+                    op.symbol(),
+                    self.name_of(aty)
+                )
+            } else if !da || wa {
+                format!(
+                    "`{}` on {} and {}: a plain number can't be {} by {}",
+                    op.symbol(),
+                    self.name_of(aty),
+                    self.name_of(bty),
+                    if op == B::Mod {
+                        "taken modulo"
+                    } else {
+                        "divided"
+                    },
+                    self.name_of(bty)
+                )
+            } else {
+                self.mixed_error(op.symbol(), a, b, span);
+                return Some(self.err_expr(span));
+            };
+            let help = format!(
+                "{} adds and takes away its own kind, is scaled by a plain number, and two of it divide into a plain number",
+                self.name_of(own)
+            );
+            self.diags.push(Diagnostic::new(span, what).help(help));
+            return Some(self.err_expr(span));
+        };
+        Some(self.p.add(TExprKind::Binary(top, a, b), ty, span))
+    }
+
+    /// `x as Coins`: an int made a distinct type made of ints, or one
+    /// such type made another, as a game's own rule says; `coins as int`
+    /// back. The same value, seen as another kind.
+    fn as_kind(&mut self, value: ExprId, ty: tree::TypeId, span: Span) -> TExprId {
+        let target = self.ty(ty);
+        let v = self.expr(value, Some(target));
+        let have = self.p.expr(v).ty;
+        if target == ERROR || have == ERROR {
+            return self.err_expr(span);
+        }
+        let t = &self.p.types;
+        let (dt, dh) = (
+            matches!(t.get(target), Ty::Distinct(_)),
+            matches!(t.get(have), Ty::Distinct(_)),
+        );
+        if !dt && !dh {
+            self.planned(span, "`as` between types that aren't a type of their own");
+            return self.err_expr(span);
+        }
+        let ok = if dt {
+            t.fits(t.base(have), t.base(target))
+        } else {
+            t.fits(have, target)
+        };
+        if !ok {
+            let msg = format!(
+                "`as` makes {} from {}, and this is {}",
+                self.name_of(target),
+                self.name_of(t.base(if dt { target } else { have })),
+                self.name_of(have)
+            );
+            let mut d = Diagnostic::new(span, msg);
+            if t.base(target) == INT && t.fits(t.base(have), NUMBER) {
+                d = d.help(format!(
+                    "round it first: `math.round(x) as {}`",
+                    self.name_of(target)
+                ));
+            }
+            self.diags.push(d);
+            return self.err_expr(span);
+        }
+        self.p.exprs[v as usize].ty = target;
+        self.p.exprs[v as usize].span = span;
+        v
+    }
+
+    /// Whether two operands meet a distinct type, `Coins`: `None` when
+    /// neither is one, `Some(false)` when both are the same one or the other
+    /// is written out, `Some(true)` when one would pass for the other, as an
+    /// int or `Gems` beside `Coins`.
+    fn mixed_kinds(&self, a: TExprId, b: TExprId) -> Option<bool> {
+        let t = &self.p.types;
+        let (aty, bty) = (
+            t.strip_optional(self.p.expr(a).ty),
+            t.strip_optional(self.p.expr(b).ty),
+        );
+        let (da, db) = (
+            matches!(t.get(aty), Ty::Distinct(_)),
+            matches!(t.get(bty), Ty::Distinct(_)),
+        );
+        if !da && !db {
+            return None;
+        }
+        if aty == bty || aty == ERROR || bty == ERROR {
+            return Some(false);
+        }
+        let written = |x: TExprId, other: TypeId| {
+            (self.written_number(x) || matches!(self.p.expr(x).kind, TExprKind::String(_)))
+                && t.fits(self.p.expr(x).ty, t.base(other))
+        };
+        let one_written = (da && !db && written(b, aty)) || (db && !da && written(a, bty));
+        Some(!one_written)
+    }
+
+    /// One kind of number or string where another is: `coins + gems`,
+    /// `coins > price` with `price` an int.
+    fn mixed_error(&mut self, op: &str, a: TExprId, b: TExprId, span: Span) {
+        let t = &self.p.types;
+        let (aty, bty) = (
+            t.strip_optional(self.p.expr(a).ty),
+            t.strip_optional(self.p.expr(b).ty),
+        );
+        let msg = format!(
+            "`{op}` on {} and {}: one would pass for the other",
+            self.name_of(aty),
+            self.name_of(bty)
+        );
+        let (own, plain) = if matches!(t.get(aty), Ty::Distinct(_)) {
+            (aty, bty)
+        } else {
+            (bty, aty)
+        };
+        let help = if matches!(t.get(plain), Ty::Distinct(_)) {
+            format!(
+                "{} and {} are two kinds; say how one becomes the other: `(x * RATE) as {}`",
+                self.name_of(own),
+                self.name_of(plain),
+                self.name_of(own)
+            )
+        } else {
+            format!(
+                "if this {} is {}, say so where it is made, `x as {}`, or give it the type `{}`",
+                self.name_of(plain),
+                self.name_of(own),
+                self.name_of(own),
+                self.name_of(own)
+            )
+        };
+        self.diags.push(Diagnostic::new(span, msg).help(help));
     }
 
     /// A comparison of two checked values. A map's or set's `len()` compared
@@ -11966,6 +12438,9 @@ impl<'a> Checker<'a> {
         }
         if let Some(f) = self.op_method(aty, op.symbol(), 2) {
             return self.op_call(f, vec![a, b], span);
+        }
+        if let Some(e) = self.distinct_arith(op, a, b, span) {
+            return e;
         }
         let top = match op {
             B::Add => BinOp::Add,
@@ -12423,7 +12898,9 @@ impl<'a> Checker<'a> {
                         .iter()
                         .map(|&l| self.p.locals[l as usize].ty)
                         .collect();
+                    let was = self.line_reader.replace(lines::Reader::All);
                     let values = self.args_to(&params, args, span);
+                    self.line_reader = was;
                     return self.p.add(TExprKind::FireAll(f, values), UNIT, span);
                 }
                 _ => {}
@@ -12564,6 +13041,11 @@ impl<'a> Checker<'a> {
                             self.sig_args_in(&path, &forms, args, &HashMap::new(), hint, span);
                         if ret == NUMBER && self.whole_math(&path, &targs) {
                             ret = INT;
+                        }
+                        if ret == NUMBER
+                            && let Some(kind) = self.kept_kind(&path, &targs)
+                        {
+                            ret = kind;
                         }
                         if path == "string.match" || path == "string.find" {
                             ret = self.pattern_result(&path, pattern.as_deref(), args.len());
@@ -13299,6 +13781,23 @@ impl<'a> Checker<'a> {
     /// Whether a `math` function gives a whole number here: `math.round`
     /// always, and `max`, `min`, `abs`, `clamp` and `sign` when every value
     /// given is an int.
+    /// `math.max(coins, 5)`: the kind of number its values are, `Coins`,
+    /// when each is of that kind or written out, for the functions that
+    /// give back one of their values or its size.
+    fn kept_kind(&self, path: &str, args: &[TExprId]) -> Option<TypeId> {
+        if !matches!(path, "math.max" | "math.min" | "math.abs" | "math.clamp") {
+            return None;
+        }
+        let t = &self.p.types;
+        let kind = args
+            .iter()
+            .map(|&a| self.p.expr(a).ty)
+            .find(|&ty| matches!(t.get(ty), Ty::Distinct(_)))?;
+        args.iter()
+            .all(|&a| self.p.expr(a).ty == kind || self.written_number(a))
+            .then_some(kind)
+    }
+
     fn whole_math(&self, path: &str, args: &[TExprId]) -> bool {
         match path {
             "math.round" => true,
@@ -13643,6 +14142,7 @@ impl<'a> Checker<'a> {
             .types
             .add(Ty::Class(api().class("Player").unwrap() as u32));
         let name = self.p.fns[f as usize].name.clone();
+        let func_remote = func.remote;
         let plain = args.iter().all(|a| a.name.is_none());
         // The slips a remote's sides make: the server forgets whom a client
         // remote goes to, a client names itself to a server remote.
@@ -13686,6 +14186,16 @@ impl<'a> Checker<'a> {
         let fty = self.p.types.add(Ty::Fn(params.clone(), ret));
         let cspan = self.tree.expr(callee).span;
         let fe = self.p.add(TExprKind::Fn(f), fty, cspan);
+        // A client remote's lines are shown in the language of the player it
+        // goes to.
+        if func_remote == Remote::Client && plain && args.len() == params.len() {
+            let to = self.expr_to(args[0].value, params[0]);
+            let was = self.line_reader.replace(self.reader(to));
+            let mut values = vec![to];
+            values.extend(self.args_to(&params[1..], &args[1..], span));
+            self.line_reader = was;
+            return self.p.add(TExprKind::Call(fe, values), ret, span);
+        }
         let values = self.args_to(&params, args, span);
         self.p.add(TExprKind::Call(fe, values), ret, span)
     }
@@ -13718,19 +14228,22 @@ impl<'a> Checker<'a> {
             .add(Ty::Class(api().class("Player").unwrap() as u32));
         let mut values = Vec::new();
         let mut bad = false;
-        // `join`'s name, then where the body stands and how long they load,
-        // each `nil` when not given.
+        // `join`'s name, then where the body stands, how long they load and
+        // the locale their Roblox account is set to, each `nil` when not
+        // given.
         let mut at = None;
         let mut loading = None;
+        let mut locale = None;
         for (i, a) in args.iter().enumerate() {
             let name = a.name.as_ref().map(|n| n.text.as_str());
             let want = match (join, i, name) {
                 (true, 0, None) => Some(STRING),
-                (true, 1 | 2, Some("at")) if at.is_none() => {
+                (true, 1..=3, Some("at")) if at.is_none() => {
                     let d = api().datatype_index["Vector3"];
                     Some(self.p.types.add(Ty::Data(d as u32, Vec::new())))
                 }
-                (true, 1 | 2, Some("loading")) if loading.is_none() => Some(NUMBER),
+                (true, 1..=3, Some("loading")) if loading.is_none() => Some(NUMBER),
+                (true, 1..=3, Some("locale")) if locale.is_none() => Some(STRING),
                 (false, 0, None) => Some(player),
                 _ => None,
             };
@@ -13740,6 +14253,7 @@ impl<'a> Checker<'a> {
                     match name {
                         Some("at") => at = Some(v),
                         Some("loading") => loading = Some(v),
+                        Some("locale") => locale = Some(v),
                         _ => values.push(v),
                     }
                 }
@@ -13749,17 +14263,21 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        if join && !values.is_empty() && (at.is_some() || loading.is_some()) {
+        if join && !values.is_empty() && (at.is_some() || loading.is_some() || locale.is_some()) {
             let nil = |c: &mut Self| c.p.add(TExprKind::Nil, NIL, span);
             let at = at.unwrap_or_else(|| nil(self));
             values.push(at);
-            if let Some(loading) = loading {
+            if loading.is_some() || locale.is_some() {
+                let loading = loading.unwrap_or_else(|| nil(self));
                 values.push(loading);
+            }
+            if let Some(locale) = locale {
+                values.push(locale);
             }
         }
         if bad || values.is_empty() {
             let msg = if join {
-                "`join` takes the player's name, where their body stands if they have one, and how many seconds they are still loading, as behind a pre-roll ad: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`, `join(\"Ana\", loading: 8)`"
+                "`join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join(\"Ana\")`, `join(\"Ana\", at: Vector3(0, 3, 0))`, `join(\"Ana\", loading: 8)`, `join(\"Ana\", locale: \"es-es\")`"
             } else {
                 "`leave` takes the player who leaves: `leave(ana)`"
             };
@@ -14134,6 +14652,26 @@ impl<'a> Checker<'a> {
         }
         let mut arg = self.expr(args[0].value, None);
         let ty = self.p.expr(arg).ty;
+        if matches!(b, Builtin::Print | Builtin::Warn)
+            && let ExprKind::Interp(pieces) = &self.tree.expr(args[0].value).kind
+            && let TExprKind::Interp(typed) = &self.p.expr(arg).kind
+        {
+            // Each value's text, the key of a structured line on Roblox.
+            let keys: Vec<String> = pieces
+                .iter()
+                .filter_map(|p| match p {
+                    tree::Piece::Expr(e) => Some(self.text_of(*e)),
+                    tree::Piece::Text(_) => None,
+                })
+                .collect();
+            let values = typed
+                .iter()
+                .filter(|p| matches!(p, Piece::Value(_)))
+                .count();
+            if !keys.is_empty() && keys.len() == values {
+                self.p.logged.insert(arg, keys);
+            }
+        }
         if matches!(b, Builtin::Print | Builtin::Warn) && !self.plain_shown(ty) {
             if !self.showable(ty) {
                 let at = self.p.expr(arg).span;
@@ -14220,7 +14758,7 @@ impl<'a> Checker<'a> {
     /// Whether a failed `expect` can show a value of this type as Rivet
     /// writes it, and Luau compares it as Rivet does.
     fn shown(&self, ty: TypeId) -> bool {
-        match self.p.types.get(ty) {
+        match self.p.types.get(self.p.types.base(ty)) {
             Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Nil => true,
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
@@ -15034,6 +15572,7 @@ impl<'a> Checker<'a> {
                         self.expr_to(a.value, RICH)
                     } else if shows_rich && name.text == "Text" {
                         let v = self.expr(a.value, Some(ty));
+                        let v = self.shown_line(v).unwrap_or(v);
                         if self.p.expr(v).ty == RICH {
                             rich_given = true;
                             if rich_on == Some(Some(false)) {
@@ -15072,6 +15611,12 @@ impl<'a> Checker<'a> {
                 .unwrap_or(props.len());
             let on = self.p.add(TExprKind::Bool(true), BOOL, span);
             props.insert(at, ("RichText".to_string(), on));
+            // Roblox's translation would take its tags out: Rivet's lines
+            // are translated already.
+            if !props.iter().any(|(n, _)| n == "AutoLocalize") {
+                let off = self.p.add(TExprKind::Bool(false), BOOL, span);
+                props.insert(at, ("AutoLocalize".to_string(), off));
+            }
         }
         let ty = self.p.types.add(Ty::Class(class as u32));
         self.p
@@ -15533,7 +16078,7 @@ impl<'a> Checker<'a> {
     ) -> TExprId {
         let s = self.expr(scrutinee, None);
         let sty = self.p.expr(s).ty;
-        let kind = self.p.types.get(sty).clone();
+        let kind = self.p.types.get(self.p.types.base(sty)).clone();
         let ok = matches!(
             kind,
             Ty::OwnEnum(..)
@@ -16870,7 +17415,7 @@ impl<'a> Checker<'a> {
     fn shareable(&self, v: TExprId) -> bool {
         let ty = self.p.expr(v).ty;
         let plain = matches!(
-            self.p.types.get(ty),
+            self.p.types.get(self.p.types.base(ty)),
             Ty::Int
                 | Ty::Number
                 | Ty::String
@@ -17172,6 +17717,14 @@ impl<'a> Checker<'a> {
                                         }
                                         work.push((side, &func.body));
                                     }
+                                } else if func.side != side && self.shown_lines.contains(&e) {
+                                    errors.push(
+                                        Diagnostic::new(
+                                            x.span,
+                                            "a line is shown in its reader's language, and this runs on the server",
+                                        )
+                                        .help("send it to a player, `tell(player, line)`, or keep it in a synced var a client shows; or write `line.text(language_of(player))`"),
+                                    );
                                 } else if func.side != side {
                                     errors.push(Diagnostic::new(
                                         x.span,
@@ -17538,4 +18091,13 @@ fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (Str
         ));
     }
     Ok(path.clone())
+}
+
+fn cmp_op(op: tree::BinOp) -> BinOp {
+    match op {
+        tree::BinOp::Lt => BinOp::Lt,
+        tree::BinOp::Le => BinOp::Le,
+        tree::BinOp::Gt => BinOp::Gt,
+        _ => BinOp::Ge,
+    }
 }

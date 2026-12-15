@@ -1,0 +1,221 @@
+Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
+== interpreted, -O2
+probe | all | @rbxts/player-hooks' main module loads | no:  Packages is not a valid member of Player
+lives | nothing | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | by hand: Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 240 replaced, 120 left | Heartbeat handlers left: 2
+lives, a removed character destroyed a frame on | by hand: Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 240 replaced, 120 left | Heartbeat handlers left: 2
+lives | by hand: Destroying | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | by hand: Destroying | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | by hand: Died and CharacterRemoving | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | by hand: Died and CharacterRemoving | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Janitor: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Janitor: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Trove: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Trove: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | better-maid: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | better-maid: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | trash: linkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | trash: linkToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Seam's Bucket: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Seam's Bucket: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | zycore: CharacterWatcher | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | zycore: CharacterWatcher | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | RbxObservers: observeCharacter | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | RbxObservers: observeCharacter | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | roblox-observers: observeCharacters | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | roblox-observers: observeCharacters | worked in 3 of 3 lives | runs after a life ended: 182 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Nevermore: observeLastAliveHumanoidBrio | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Nevermore: observeLastAliveHumanoidBrio | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Nevermore: HumanoidTracker | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Nevermore: HumanoidTracker | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing | 16.290 us
+a life, spawned, set up and ended | by hand: Died | 25.863 us
+a life, spawned, set up and ended | by hand: Destroying | 28.205 us
+a life, spawned, set up and ended | by hand: Died and CharacterRemoving | 22.299 us
+a life, spawned, set up and ended | Janitor: LinkToInstance | 25.964 us
+a life, spawned, set up and ended | Trove: AttachToInstance | 31.677 us
+a life, spawned, set up and ended | better-maid: LinkToInstance | 34.991 us
+a life, spawned, set up and ended | trash: linkToInstance | 38.449 us
+a life, spawned, set up and ended | Seam's Bucket: AttachToInstance | 34.286 us
+a life, spawned, set up and ended | zycore: CharacterWatcher | 40.837 us
+a life, spawned, set up and ended | RbxObservers: observeCharacter | 31.779 us
+a life, spawned, set up and ended | roblox-observers: observeCharacters | 20.127 us
+a life, spawned, set up and ended | Nevermore: observeLastAliveHumanoidBrio | 139.489 us
+a life, spawned, set up and ended | Nevermore: HumanoidTracker | 56.137 us
+a life, spawned, set up and ended | players-tracker: OnSpawned and OnDied | 50.949 us
+a life, spawned, set up and ended | player-hooks: CharacterAdded | 13.476 us
+a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 37.062 us
+left | nothing | Heartbeat handlers after 200 lives: 0
+left | by hand: Died | Heartbeat handlers after 200 lives: 200
+left | by hand: Destroying | Heartbeat handlers after 200 lives: 1
+left | by hand: Died and CharacterRemoving | Heartbeat handlers after 200 lives: 1
+left | Janitor: LinkToInstance | Heartbeat handlers after 200 lives: 1
+left | Trove: AttachToInstance | Heartbeat handlers after 200 lives: 1
+left | better-maid: LinkToInstance | Heartbeat handlers after 200 lives: 1
+left | trash: linkToInstance | Heartbeat handlers after 200 lives: 1
+left | Seam's Bucket: AttachToInstance | Heartbeat handlers after 200 lives: 1
+left | zycore: CharacterWatcher | Heartbeat handlers after 200 lives: 1
+left | RbxObservers: observeCharacter | Heartbeat handlers after 200 lives: 1
+left | roblox-observers: observeCharacters | Heartbeat handlers after 200 lives: 1
+left | Nevermore: observeLastAliveHumanoidBrio | Heartbeat handlers after 200 lives: 1
+left | Nevermore: HumanoidTracker | Heartbeat handlers after 200 lives: 1
+left | players-tracker: OnSpawned and OnDied | Heartbeat handlers after 200 lives: 1
+left | player-hooks: CharacterAdded | Heartbeat handlers after 200 lives: 0
+left | Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
+== native, --codegen -O2
+a life, spawned, set up and ended | nothing | 16.024 us
+a life, spawned, set up and ended | by hand: Died | 28.148 us
+a life, spawned, set up and ended | by hand: Destroying | 27.862 us
+a life, spawned, set up and ended | by hand: Died and CharacterRemoving | 22.909 us
+a life, spawned, set up and ended | Janitor: LinkToInstance | 33.807 us
+a life, spawned, set up and ended | Trove: AttachToInstance | 36.582 us
+a life, spawned, set up and ended | better-maid: LinkToInstance | 27.742 us
+a life, spawned, set up and ended | trash: linkToInstance | 46.338 us
+a life, spawned, set up and ended | Seam's Bucket: AttachToInstance | 33.854 us
+a life, spawned, set up and ended | zycore: CharacterWatcher | 52.452 us
+a life, spawned, set up and ended | RbxObservers: observeCharacter | 28.484 us
+a life, spawned, set up and ended | roblox-observers: observeCharacters | 29.311 us
+a life, spawned, set up and ended | Nevermore: observeLastAliveHumanoidBrio | 150.586 us
+a life, spawned, set up and ended | Nevermore: HumanoidTracker | 58.439 us
+a life, spawned, set up and ended | players-tracker: OnSpawned and OnDied | 48.829 us
+a life, spawned, set up and ended | player-hooks: CharacterAdded | 17.375 us
+a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 38.563 us
+== on Roblox, a Luau execution task per version, each beside "nothing" on the same server
+probe | all | a Humanoid's Health set to 0 in a Luau execution task | Died fired in 60 frames: false
+probe | all | @rbxts/player-hooks' main module loads | no: Packages is not a valid member of ModuleScript "Packages.node_modules.@rbxts.player-hooks.src.Player"
+lives | by hand: Died | worked in 3 of 3 lives | runs after a life ended: 601 replaced, 120 left | Heartbeat handlers left: 3
+lives, a removed character destroyed a frame on | by hand: Died | worked in 3 of 3 lives | runs after a life ended: 601 replaced, 120 left | Heartbeat handlers left: 3
+a life, spawned, set up and ended | by hand: Died | 154.621 us
+left | by hand: Died | Heartbeat handlers after 200 lives: 200
+lives | nothing, beside by hand: Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside by hand: Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside by hand: Died | 122.230 us
+left | nothing, beside by hand: Died | Heartbeat handlers after 200 lives: 0
+lives | by hand: Destroying | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | by hand: Destroying | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | by hand: Destroying | 142.248 us
+left | by hand: Destroying | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside by hand: Destroying | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside by hand: Destroying | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside by hand: Destroying | 115.623 us
+left | nothing, beside by hand: Destroying | Heartbeat handlers after 200 lives: 0
+lives | by hand: Died and CharacterRemoving | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | by hand: Died and CharacterRemoving | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | by hand: Died and CharacterRemoving | 134.235 us
+left | by hand: Died and CharacterRemoving | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside by hand: Died and CharacterRemoving | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside by hand: Died and CharacterRemoving | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside by hand: Died and CharacterRemoving | 102.151 us
+left | nothing, beside by hand: Died and CharacterRemoving | Heartbeat handlers after 200 lives: 0
+lives | Janitor: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Janitor: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Janitor: LinkToInstance | 145.980 us
+left | Janitor: LinkToInstance | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Janitor: LinkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Janitor: LinkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Janitor: LinkToInstance | 108.804 us
+left | nothing, beside Janitor: LinkToInstance | Heartbeat handlers after 200 lives: 0
+lives | Trove: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Trove: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Trove: AttachToInstance | 152.146 us
+left | Trove: AttachToInstance | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Trove: AttachToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Trove: AttachToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Trove: AttachToInstance | 111.161 us
+left | nothing, beside Trove: AttachToInstance | Heartbeat handlers after 200 lives: 0
+lives | better-maid: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | better-maid: LinkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | better-maid: LinkToInstance | 148.452 us
+left | better-maid: LinkToInstance | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside better-maid: LinkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside better-maid: LinkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside better-maid: LinkToInstance | 108.457 us
+left | nothing, beside better-maid: LinkToInstance | Heartbeat handlers after 200 lives: 0
+lives | trash: linkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | trash: linkToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | trash: linkToInstance | 148.002 us
+left | trash: linkToInstance | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside trash: linkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside trash: linkToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside trash: linkToInstance | 105.554 us
+left | nothing, beside trash: linkToInstance | Heartbeat handlers after 200 lives: 0
+lives | Seam's Bucket: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Seam's Bucket: AttachToInstance | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Seam's Bucket: AttachToInstance | 168.604 us
+left | Seam's Bucket: AttachToInstance | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Seam's Bucket: AttachToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Seam's Bucket: AttachToInstance | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Seam's Bucket: AttachToInstance | 124.908 us
+left | nothing, beside Seam's Bucket: AttachToInstance | Heartbeat handlers after 200 lives: 0
+lives | zycore: CharacterWatcher | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | zycore: CharacterWatcher | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | zycore: CharacterWatcher | 158.816 us
+left | zycore: CharacterWatcher | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside zycore: CharacterWatcher | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside zycore: CharacterWatcher | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside zycore: CharacterWatcher | 103.339 us
+left | nothing, beside zycore: CharacterWatcher | Heartbeat handlers after 200 lives: 0
+lives | RbxObservers: observeCharacter | worked in 3 of 3 lives | runs after a life ended: 601 replaced, 0 left | Heartbeat handlers left: 2
+lives, a removed character destroyed a frame on | RbxObservers: observeCharacter | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | RbxObservers: observeCharacter | 165.674 us
+left | RbxObservers: observeCharacter | Heartbeat handlers after 200 lives: 200
+lives | nothing, beside RbxObservers: observeCharacter | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside RbxObservers: observeCharacter | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside RbxObservers: observeCharacter | 120.737 us
+left | nothing, beside RbxObservers: observeCharacter | Heartbeat handlers after 200 lives: 0
+lives | roblox-observers: observeCharacters | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | roblox-observers: observeCharacters | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | roblox-observers: observeCharacters | 152.575 us
+left | roblox-observers: observeCharacters | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside roblox-observers: observeCharacters | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside roblox-observers: observeCharacters | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside roblox-observers: observeCharacters | 122.146 us
+left | nothing, beside roblox-observers: observeCharacters | Heartbeat handlers after 200 lives: 0
+lives | Nevermore: observeLastAliveHumanoidBrio | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Nevermore: observeLastAliveHumanoidBrio | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Nevermore: observeLastAliveHumanoidBrio | 240.441 us
+left | Nevermore: observeLastAliveHumanoidBrio | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Nevermore: observeLastAliveHumanoidBrio | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Nevermore: observeLastAliveHumanoidBrio | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Nevermore: observeLastAliveHumanoidBrio | 107.136 us
+left | nothing, beside Nevermore: observeLastAliveHumanoidBrio | Heartbeat handlers after 200 lives: 0
+lives | Nevermore: HumanoidTracker | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Nevermore: HumanoidTracker | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Nevermore: HumanoidTracker | 168.464 us
+left | Nevermore: HumanoidTracker | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Nevermore: HumanoidTracker | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Nevermore: HumanoidTracker | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Nevermore: HumanoidTracker | 111.605 us
+left | nothing, beside Nevermore: HumanoidTracker | Heartbeat handlers after 200 lives: 0
+lives | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | players-tracker: OnSpawned and OnDied | 201.943 us
+left | players-tracker: OnSpawned and OnDied | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside players-tracker: OnSpawned and OnDied | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside players-tracker: OnSpawned and OnDied | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside players-tracker: OnSpawned and OnDied | 112.490 us
+left | nothing, beside players-tracker: OnSpawned and OnDied | Heartbeat handlers after 200 lives: 0
+lives | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | player-hooks: CharacterAdded | 121.664 us
+left | player-hooks: CharacterAdded | Heartbeat handlers after 200 lives: 0
+lives | nothing, beside player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside player-hooks: CharacterAdded | 121.698 us
+left | nothing, beside player-hooks: CharacterAdded | Heartbeat handlers after 200 lives: 0
+lives | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 165.064 us
+left | Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Rivet: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Rivet: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Rivet: Lifetime(within: body) ended on Died | 119.826 us
+left | nothing, beside Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 0
+exit 0

@@ -111,6 +111,9 @@ pub enum Lint {
     ServerTime,
     /// A `leaderstats` folder made by hand, which `@leaderboard` says.
     Leaderstats,
+    /// `type PlayerId = int`: another name for an int, which any int passes
+    /// for. A type of its own, `type PlayerId: int`, keeps them apart.
+    BareAlias,
     /// A `SoundId` or `AnimationId` written where it plays, which an
     /// `asset struct` says.
     AssetId,
@@ -173,6 +176,7 @@ impl Lint {
             Lint::LoadingPlayers => "loading_players",
             Lint::PlayerFromParent => "player_from_parent",
             Lint::ServerTime => "server_time",
+            Lint::BareAlias => "bare_alias",
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
             Lint::TreeByHand => "tree_by_hand",
@@ -609,6 +613,38 @@ impl<'a> Linter<'a> {
             DeclKind::Trait { methods, .. } | DeclKind::Impl { methods, .. } => {
                 for m in methods {
                     self.fn_decl(&m.f);
+                }
+            }
+            DeclKind::Text { made, .. } => {
+                if let Some(m) = made {
+                    self.fn_decl(&m.f);
+                }
+            }
+            DeclKind::TypeAlias {
+                name,
+                generics,
+                ty,
+                children: None,
+                distinct: false,
+            } if generics.is_empty() => {
+                if let tree::TypeKind::Path(path, args) = &self.tree.ty(*ty).kind
+                    && path.len() == 1
+                    && args.is_empty()
+                    && matches!(path[0].text.as_str(), "int" | "number" | "string")
+                {
+                    let base = &path[0].text;
+                    self.warn(
+                        Lint::BareAlias,
+                        name.span,
+                        format!(
+                            "`{}` is another name for {base}, so any {base} passes for it",
+                            name.text
+                        ),
+                        &format!(
+                            "a type of its own keeps them apart: `type {}: {base}`",
+                            name.text
+                        ),
+                    );
                 }
             }
             DeclKind::TypeAlias { .. } | DeclKind::Use { .. } | DeclKind::UseLuau { .. } => {}

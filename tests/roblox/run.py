@@ -14,6 +14,7 @@
     python3 tests/roblox/run.py hedge     # game 13 played by a test player, chased by the gardener
     python3 tests/roblox/run.py regatta   # game 15: a boat drawn on the screen, sent, checked and built
     python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py logs      # print and warn with values are structured lines; each handler names its memory
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
     python3 tests/roblox/run.py wire      # every kind of value packed and read back, and cheats dropped
@@ -67,6 +68,7 @@ CHECKS = {
     "hedge": ("examples/hedge/main.rivet", "Keeper", ["one"]),
     "regatta": ("examples/regatta/main.rivet", "Captain", ["one"]),
     "threads": ("tests/cases/threads.rivet", "", ["one"]),
+    "logs": ("tests/cases/logs.rivet", "", ["one"]),
     "limit": ("tests/cases/limit.rivet", "", ["one"]),
     "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
     "wire": ("tests/cases/wire.rivet", "", ["one"]),

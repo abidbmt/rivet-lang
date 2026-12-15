@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 154 1 155 2 156 3 158 5 159 6 164 7 165 8 169 10 170 11 179 16 180 17 183 20 184 21 185 22 186 23 189 0", {"loop-vars.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 215 1 216 2 217 3 219 5 220 6 225 7 226 8 230 10 231 11 240 16 241 17 244 20 245 21 246 22 247 23 250 0", {"loop-vars.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -147,6 +158,56 @@ do
 	end
 end
 
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
+end
+
 local function rivet_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
@@ -181,9 +242,9 @@ task.spawn(rivet_thread("`spawn` at loop-vars.rivet:16", function()
 end, true))
 
 task.spawn(rivet_thread("`spawn` at loop-vars.rivet:20", function()
-	print(`after a stop part way: total {total}, count {count}, biggest {biggest}`)
+	rivet_logs:Output("after a stop part way: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
 	add_up({10.25})
-	print(`then: total {total}, count {count}, biggest {biggest}`)
+	rivet_logs:Output("then: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
 end, true))
 
 return nil
