@@ -1,0 +1,21 @@
+enum Ore {
+    Stone
+    Gold
+
+    fn cases() -> [Ore] {
+        [.Gold]
+    }
+}
+
+enum Goal {
+    Idle
+    Walk(to: number)
+}
+
+for ore in Ore {
+    print(ore)
+}
+
+print(Ore.cases())
+print(Goal.cases)
+let goals: [Goal] = Goal.cases

@@ -33,7 +33,7 @@ fn bury_somewhere() {
         x += 50
     }
 
-    bury(Vector3(x, 0, z), pick(Find.all(), |find| find.weight(), math.random()) ?? .BottleCap)
+    bury(Vector3(x, 0, z), pick(Find.cases, |find| find.weight(), math.random()) ?? .BottleCap)
 }
 
 pub fn bury_all() {

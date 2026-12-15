@@ -25,10 +25,6 @@ enum Ore: Priced {
             _ => .Ruby
         }
     }
-
-    fn all() -> [Ore] {
-        [.Stone, .Gold, .Ruby]
-    }
 }
 
 enum Goal {
@@ -70,8 +66,8 @@ fn total[T: Priced](items: [T]) -> int {
 let ore = Ore.Gold
 print(ore.price())
 print(ore.rarer().label())
-print(Ore.all().map(|o| o.price()))
-print(total(Ore.all()))
+print(Ore.cases.map(|o| o.price()))
+print(total(Ore.cases))
 let miner = Miner(goal: .Walk(to: 3, speed: 2), ore: .Stone)
 print(miner.goal.says())
 print(miner.goal.busy())

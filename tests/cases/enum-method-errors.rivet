@@ -21,13 +21,13 @@ enum Ore: Named {
         2
     }
 
-    fn all() -> [Ore] {
-        [.Stone, .Gold]
+    fn rare() -> [Ore] {
+        [.Gold]
     }
 }
 
 let ore = Ore.Gold
 print(ore.wroth())
-print(ore.all())
+print(ore.rare())
 print(Ore.worth())
 print(ore.shine())

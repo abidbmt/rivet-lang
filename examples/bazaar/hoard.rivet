@@ -42,7 +42,7 @@ pub fn make_necklace(hoard: Hoard) -> bool {
         return false
     }
 
-    for gem in Gem.all() {
+    for gem in Gem.cases {
         add(hoard, gem, -NECKLACE)
     }
 
