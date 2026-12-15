@@ -160,12 +160,9 @@ on Vein.added |vein| {
             return
         }
 
-        spawn until stay {
-            loop {
-                await task.wait(DIG_EVERY)
-                add(hoard, vein.gem, 1)
-                sparkle(player, vein.gem)
-            }
+        every(DIG_EVERY) until stay {
+            add(hoard, vein.gem, 1)
+            sparkle(player, vein.gem)
         }
     }
 }

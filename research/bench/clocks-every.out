@@ -1,0 +1,173 @@
+== on Roblox, every version in one Luau execution task, 10 tasks; each time the median of the tasks on one server speed
+probe | all | Heartbeat ran handlers connected a, b, c in the order | c b a
+probe | all | RunService:IsRunning(); workspace.DistributedGameTime | false; 0
+probe | all | a BindableEvent's handler runs | later (Deferred)
+probe | all | a frame's two handlers with no timers between | 0.98 us
+probe | all | a frame's two handlers with no timers between | 1.01 us
+probe | all | a frame's two handlers with no timers between | 1.09 us
+probe | all | a frame's two handlers with no timers between | 1.34 us
+probe | all | a frame's two handlers with no timers between | 1.41 us
+probe | all | a frame's two handlers with no timers between | 1.57 us
+probe | all | a frame's two handlers with no timers between | 1.73 us
+probe | all | a frame's two handlers with no timers between | 1.74 us
+probe | all | a frame's two handlers with no timers between | 1.75 us
+probe | all | a frame's two handlers with no timers between | 1.78 us
+probe | os.clock() | its value | 0.439
+probe | os.clock() | the clock minus the server's | -1797322569 s
+probe | os.clock() | its smallest step, over 20,000 reads in a row | 0.06 us
+time | os.clock() | a read | 0.03 us
+probe | os.clock() | after a task.wait(0.5), it moved, and os.clock() moved | 0.87 s, 0.87 s
+probe | os.clock() | its value | 0.407
+probe | os.clock() | the clock minus the server's | -1797322622 s
+probe | os.clock() | after a task.wait(0.5), it moved, and os.clock() moved | 0.85 s, 0.85 s
+probe | os.clock() | its value | 0.411
+probe | os.clock() | the clock minus the server's | -1797322646 s
+probe | os.clock() | its smallest step, over 20,000 reads in a row | 0.05 us
+probe | os.clock() | its value | 0.437
+probe | os.clock() | the clock minus the server's | -1797322669 s
+probe | os.clock() | after a task.wait(0.5), it moved, and os.clock() moved | 0.88 s, 0.88 s
+probe | os.clock() | its value | 0.412
+probe | os.clock() | the clock minus the server's | -1797322693 s
+probe | os.clock() | its value | 0.423
+probe | os.clock() | the clock minus the server's | -1797322747 s
+probe | os.clock() | its value | 0.436
+probe | os.clock() | the clock minus the server's | -1797322802 s
+probe | os.clock() | its value | 0.442
+probe | os.clock() | the clock minus the server's | -1797322871 s
+probe | os.clock() | its value | 0.417
+probe | os.clock() | the clock minus the server's | -1797322895 s
+probe | os.clock() | its value | 0.401
+probe | os.clock() | the clock minus the server's | -1797322934 s
+server | os.clock() | runs on the faster servers | 10 of 10
+probe | time() | its value | 0.000
+probe | time() | the clock minus the server's | -1797322569 s
+probe | time() | its smallest step, over 20,000 reads in a row | never moved
+time | time() | a read | 0.04 us
+probe | time() | after a task.wait(0.5), it moved, and os.clock() moved | 0.00 s, 0.85 s
+probe | time() | the clock minus the server's | -1797322623 s
+probe | time() | after a task.wait(0.5), it moved, and os.clock() moved | 0.00 s, 0.83 s
+probe | time() | the clock minus the server's | -1797322646 s
+probe | time() | the clock minus the server's | -1797322670 s
+probe | time() | after a task.wait(0.5), it moved, and os.clock() moved | 0.00 s, 0.86 s
+probe | time() | the clock minus the server's | -1797322694 s
+probe | time() | the clock minus the server's | -1797322748 s
+probe | time() | after a task.wait(0.5), it moved, and os.clock() moved | 0.00 s, 0.84 s
+probe | time() | the clock minus the server's | -1797322802 s
+probe | time() | the clock minus the server's | -1797322872 s
+probe | time() | the clock minus the server's | -1797322896 s
+probe | time() | the clock minus the server's | -1797322935 s
+server | time() | runs on the faster servers | 10 of 10
+probe | tick() | the clock minus the server's | -0.238 s
+probe | tick() | its smallest step, over 20,000 reads in a row | 0.24 us
+time | tick() | a read | 0.04 us
+probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 0.83 s, 0.83 s
+probe | tick() | the clock minus the server's | -0.405 s
+probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 0.81 s, 0.81 s
+probe | tick() | the clock minus the server's | -0.940 s
+probe | tick() | the clock minus the server's | -0.731 s
+probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 0.84 s, 0.84 s
+probe | tick() | the clock minus the server's | -0.245 s
+probe | tick() | the clock minus the server's | -0.325 s
+probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 0.82 s, 0.82 s
+probe | tick() | the clock minus the server's | -0.996 s
+probe | tick() | the clock minus the server's | -0.693 s
+probe | tick() | the clock minus the server's | -0.678 s
+probe | tick() | the clock minus the server's | -0.505 s
+server | tick() | runs on the faster servers | 10 of 10
+probe | os.time() | the clock minus the server's | -0.182 s
+probe | os.time() | its smallest step, over 20,000 reads in a row | never moved
+time | os.time() | a read | 0.01 us
+probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.82 s
+probe | os.time() | the clock minus the server's | -0.562 s
+probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.80 s
+probe | os.time() | the clock minus the server's | -0.214 s
+probe | os.time() | the clock minus the server's | -0.960 s
+probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.83 s
+probe | os.time() | the clock minus the server's | -0.894 s
+probe | os.time() | the clock minus the server's | -0.904 s
+probe | os.time() | the clock minus the server's | -0.128 s
+probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 0.00 s, 0.81 s
+probe | os.time() | the clock minus the server's | -0.870 s
+probe | os.time() | the clock minus the server's | -0.873 s
+probe | os.time() | the clock minus the server's | -0.857 s
+server | os.time() | runs on the faster servers | 10 of 10
+probe | DateTime.now() | the clock minus the server's | -0.001 s
+probe | DateTime.now() | its smallest step, over 20,000 reads in a row | 999.93 us
+time | DateTime.now() | a read | 0.23 us
+probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 0.69 s, 0.69 s
+probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 0.68 s, 0.68 s
+probe | DateTime.now() | the clock minus the server's | -0.000 s
+probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 0.68 s, 0.69 s
+probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 0.70 s, 0.70 s
+server | DateTime.now() | runs on the faster servers | 10 of 10
+probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
+probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
+time | workspace:GetServerTimeNow() | a read | 0.17 us
+probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 0.60 s, 0.60 s
+probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 0.59 s, 0.59 s
+probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 0.61 s, 0.61 s
+server | workspace:GetServerTimeNow() | runs on the faster servers | 10 of 10
+probe | Rivet | the clock minus the server's | 0.000 s
+probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Rivet | a read | 0.17 us
+probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 0.51 s, 0.51 s
+probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Rivet | the clock as text | 0.38 us
+probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+time | Rivet | a press of a cooldown | 0.18 us
+probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 5
+probe | Rivet | every 0.1 s, a callback that stops each time: the output | 10 line(s) name it; the first, MessageWarning: TaskScript:1196: clock stop in Rivet /   at main.rivet:19 /   in the `every` at main.rivet:18
+probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Rivet | a repeat cancelled twice | nothing
+probe | Rivet | once, cancelled twice | nothing
+probe | Rivet | once, cancelled after it ran | nothing
+probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Rivet | once: late, the least | 90.98 us
+time | Rivet | once: late, the middle | 8450.09 us
+time | Rivet | once: late, the most | 16640.19 us
+probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
+time | Rivet | repeat: the 1st, late | 16486.13 us
+time | Rivet | repeat: the 40th, late (the drift) | 16116.04 us
+probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
+time | Rivet | count down: a second shown late, the least | 5.23 us
+time | Rivet | count down: a second shown late, the most | 16460.04 us
+probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
+time | Rivet | a frame, 2,000 once-timers waiting | -0.05 us
+time | Rivet | a frame, 2,000 repeats waiting | -0.01 us
+time | Rivet | once: start and cancel | 3.32 us
+time | Rivet | a repeat: start and cancel | 3.90 us
+probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 0.50 s, 0.50 s
+probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 0.52 s, 0.52 s
+server | Rivet | runs on the faster servers | 10 of 10
+probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | by hand: task | the clock as text | 0.33 us
+probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+time | by hand: task | a press of a cooldown | 0.05 us
+probe | by hand: task | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | by hand: task | every 0.1 s, a callback that stops each time: the output | 1 line(s) name it; the first, MessageError: TaskScript:1196: clock stop in by hand: task /     Stack Begin /     Script 'TaskScript', Line 1196 /     Script 'TaskScript', Line 267 ...
+probe | by hand: task | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 4
+probe | by hand: task | every 0.1 s, cancelled in its first callback: the cancel | stops: cannot cancel thread
+probe | by hand: task | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | by hand: task | a repeat cancelled twice | nothing
+probe | by hand: task | once, cancelled twice | nothing
+probe | by hand: task | once, cancelled after it ran | nothing
+probe | by hand: task | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | by hand: task | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | by hand: task | once: late, the least | 60.01 us
+time | by hand: task | once: late, the middle | 8559.24 us
+time | by hand: task | once: late, the most | 16630.72 us
+probe | by hand: task | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
+time | by hand: task | repeat: the 1st, late | 16510.68 us
+time | by hand: task | repeat: the 40th, late (the drift) | 16143.19 us
+probe | by hand: task | a count down from 5: shown | 5 4 3 2 1 0
+time | by hand: task | count down: a second shown late, the least | 4.21 us
+time | by hand: task | count down: a second shown late, the most | 16476.98 us
+probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
+time | by hand: task | a frame, 2,000 once-timers waiting | 0.03 us
+time | by hand: task | a frame, 2,000 repeats waiting | -0.06 us
+time | by hand: task | once: start and cancel | 1.69 us
+time | by hand: task | a repeat: start and cancel | 2.30 us
+server | by hand: task | runs on the faster servers | 10 of 10

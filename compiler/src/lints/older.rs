@@ -457,6 +457,7 @@ impl<'a> Linter<'a> {
     pub(super) fn older_in_stmt(&mut self, s: &TStmt) {
         match s {
             TStmt::On { signal, .. } => self.input_by_hand(*signal),
+            TStmt::Spawn { until, body, span } => self.repeat_by_hand(*span, *until, body),
             TStmt::Range {
                 var: Some(i),
                 from,
@@ -595,6 +596,66 @@ impl<'a> Linter<'a> {
             }
             _ => {}
         }
+    }
+
+    /// `spawn { loop { await task.wait(n) ... } }`: a repeat that waits its
+    /// seconds after each turn, so it loses up to a frame each turn, and ends
+    /// for good at a turn's stop, which `every(n) { ... }` says. Only one
+    /// whose seconds can't change and whose turns never leave the loop, which
+    /// `every` reads once and has no way to say.
+    fn repeat_by_hand(&mut self, span: Span, until: Option<TExprId>, body: &Block) {
+        let p = self.p;
+        let [
+            TStmt::While {
+                cond, body: turn, ..
+            },
+        ] = body.stmts.as_slice()
+        else {
+            return;
+        };
+        if body.tail.is_some() || !matches!(p.expr(*cond).kind, TExprKind::Bool(true)) {
+            return;
+        }
+        let Some(TStmt::Expr { expr, .. }) = turn.stmts.first() else {
+            return;
+        };
+        let call = match p.expr(*expr).kind {
+            TExprKind::Await(call) => call,
+            _ => *expr,
+        };
+        let TExprKind::Static(path, args) = &p.expr(call).kind else {
+            return;
+        };
+        let [seconds] = args.as_slice() else {
+            return;
+        };
+        let steady = match p.expr(*seconds).kind {
+            TExprKind::Number(_) => true,
+            TExprKind::Local(l) => !p.locals[l as usize].mutable,
+            _ => false,
+        };
+        if path != "task.wait" || !steady || leaves_loop(p, &turn.stmts[1..], turn.tail) {
+            return;
+        }
+        let n = self.text(p.expr(*seconds).span).to_string();
+        // Where it runs once, at the top level, `every` needs no `until`;
+        // inside a function it says what it lasts until, as a `spawn` there
+        // may not.
+        let once = p.body.stmts.iter().any(|s| match s {
+            TStmt::Client { body, .. } => body.stmts.iter().any(|c| c.span() == span),
+            _ => s.span() == span,
+        });
+        let until = match until {
+            Some(u) => format!(" until {}", self.text(p.expr(u).span)),
+            None if once => String::new(),
+            None => " until arena".to_string(),
+        };
+        self.warn(
+            Lint::RepeatByHand,
+            span,
+            "this repeat waits after each turn, so it falls behind by up to a frame a turn, and its first stop ends it".into(),
+            &format!("write `every({n}){until} {{ ... }}`: it keeps its schedule, and a stop ends that turn alone"),
+        );
     }
 
     /// `for i in 1..list.len()` that reads the list only at `list[i]`:
@@ -824,6 +885,64 @@ impl<'a> Linter<'a> {
             "name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button",
         );
     }
+}
+
+/// Whether a turn of a loop leaves it or goes on to its next turn early: a
+/// `break`, `continue` or `return` outside any loop inside it. A `break outer`
+/// from one inside is a `break` after that loop, so it counts too.
+fn leaves_loop(p: &Program, stmts: &[TStmt], tail: Option<TExprId>) -> bool {
+    let mut found = false;
+    let check = |e: TExprId, found: &mut bool| {
+        let mut seen = Vec::new();
+        p.each_expr(e, &mut |x| seen.push(x));
+        *found |= seen.iter().any(|&x| {
+            matches!(
+                p.expr(x).kind,
+                TExprKind::Break(_) | TExprKind::Continue | TExprKind::Return(_)
+            )
+        });
+    };
+    for s in stmts {
+        match s {
+            // Inside another loop, `break` and `continue` are that loop's.
+            TStmt::While { cond, body, .. } => {
+                check(*cond, &mut found);
+                found |= returns(p, body);
+            }
+            TStmt::Range { from, to, body, .. } => {
+                check(*from, &mut found);
+                check(*to, &mut found);
+                found |= returns(p, body);
+            }
+            TStmt::Each { list, body, .. } => {
+                check(*list, &mut found);
+                found |= returns(p, body);
+            }
+            _ => {
+                let mut exprs = Vec::new();
+                p.each_expr_in_stmt(s, &mut |e| exprs.push(e));
+                found |= exprs.iter().any(|&x| {
+                    matches!(
+                        p.expr(x).kind,
+                        TExprKind::Break(_) | TExprKind::Continue | TExprKind::Return(_)
+                    )
+                });
+            }
+        }
+    }
+    if let Some(t) = tail {
+        check(t, &mut found);
+    }
+    found
+}
+
+/// Whether a block holds a `return`, at any depth.
+fn returns(p: &Program, b: &Block) -> bool {
+    let mut found = false;
+    p.each_expr_in_block(b, &mut |e| {
+        found |= matches!(p.expr(e).kind, TExprKind::Return(_));
+    });
+    found
 }
 
 /// Whether two reads name the same list: the same name, through the same
