@@ -1,0 +1,53 @@
+events: Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                         0.147 µs a fire   (9 runs: 0.147, 0.147, 0.164, 0.147, 0.146, 0.147, 0.147, 0.161, 0.152)
+                         over the target, run by run: middle 1.267, faster in 0 of 9
+javelin                       1.215 µs a fire   (9 runs: 1.192, 1.259, 1.197, 1.202, 1.215, 1.218, 1.231, 1.205, 1.26)
+                         over the target, run by run: middle 10.322, faster in 0 of 9
+luausignal                    0.250 µs a fire   (9 runs: 0.247, 0.249, 0.25, 0.253, 0.256, 0.248, 0.249, 0.266, 0.25)
+                         over the target, run by run: middle 2.147, faster in 0 of 9
+object-event                  0.783 µs a fire   (9 runs: 0.772, 0.77, 0.781, 0.783, 0.798, 0.793, 0.804, 0.819, 0.779)
+                         over the target, run by run: middle 6.720, faster in 0 of 9
+sleitnick-signal              0.336 µs a fire   (9 runs: 0.335, 0.335, 0.336, 0.334, 0.334, 0.358, 0.338, 0.343, 0.369)
+                         over the target, run by run: middle 2.888, faster in 0 of 9
+target                        0.117 µs a fire   (9 runs: 0.116, 0.116, 0.12, 0.117, 0.115, 0.118, 0.118, 0.12, 0.115)
+rivet                         0.879 µs a churn   (9 runs: 0.88, 0.884, 0.879, 0.873, 0.874, 0.878, 0.876, 1.139, 0.945)
+                         over the target, run by run: middle 2.904, faster in 0 of 9
+javelin                       0.669 µs a churn   (9 runs: 0.668, 0.724, 0.652, 0.669, 0.724, 0.766, 0.649, 0.661, 0.739)
+                         over the target, run by run: middle 2.193, faster in 0 of 9
+luausignal                    0.431 µs a churn   (9 runs: 0.436, 0.431, 0.43, 0.452, 0.43, 0.441, 0.421, 0.433, 0.422)
+                         over the target, run by run: middle 1.405, faster in 0 of 9
+object-event                  1.336 µs a churn   (9 runs: 1.335, 1.329, 1.345, 1.33, 1.348, 1.335, 1.336, 1.359, 1.343)
+                         over the target, run by run: middle 4.435, faster in 0 of 9
+sleitnick-signal              0.618 µs a churn   (9 runs: 0.618, 0.626, 0.613, 0.615, 0.601, 0.638, 0.618, 0.738, 0.693)
+                         over the target, run by run: middle 2.016, faster in 0 of 9
+target                        0.305 µs a churn   (9 runs: 0.311, 0.32, 0.306, 0.305, 0.301, 0.301, 0.3, 0.306, 0.301)
+!! the forms differ in what they hold after:
+   rivet, luausignal, object-event, sleitnick-signal, target: heard 495000
+   javelin: heard 0
+== off Roblox, native, --codegen -O2
+rivet                         0.148 µs a fire   (9 runs: 0.147, 0.147, 0.146, 0.146, 0.148, 0.233, 0.148, 0.153, 0.179)
+                         over the target, run by run: middle 1.837, faster in 0 of 9
+javelin                       1.143 µs a fire   (9 runs: 1.182, 1.136, 1.132, 1.138, 1.143, 1.132, 1.171, 1.223, 1.154)
+                         over the target, run by run: middle 14.150, faster in 0 of 9
+luausignal                    0.240 µs a fire   (9 runs: 0.342, 0.238, 0.238, 0.237, 0.246, 0.259, 0.242, 0.236, 0.24)
+                         over the target, run by run: middle 2.975, faster in 0 of 9
+object-event                  0.719 µs a fire   (9 runs: 0.735, 0.704, 0.71, 0.719, 0.703, 0.756, 0.745, 0.754, 0.704)
+                         over the target, run by run: middle 8.875, faster in 0 of 9
+sleitnick-signal              0.252 µs a fire   (9 runs: 0.253, 0.248, 0.263, 0.252, 0.287, 0.247, 0.253, 0.248, 0.25)
+                         over the target, run by run: middle 3.111, faster in 0 of 9
+target                        0.081 µs a fire   (9 runs: 0.08, 0.08, 0.08, 0.081, 0.082, 0.086, 0.081, 0.083, 0.088)
+rivet                         0.887 µs a churn   (9 runs: 0.903, 0.878, 0.88, 0.887, 0.922, 0.879, 0.883, 0.927, 1.118)
+                         over the target, run by run: middle 3.647, faster in 0 of 9
+javelin                       0.642 µs a churn   (9 runs: 0.685, 0.631, 0.642, 0.593, 0.659, 0.601, 0.56, 0.723, 0.69)
+                         over the target, run by run: middle 2.528, faster in 0 of 9
+luausignal                    0.417 µs a churn   (9 runs: 0.417, 0.419, 0.4, 0.407, 0.558, 0.462, 0.431, 0.403, 0.399)
+                         over the target, run by run: middle 1.688, faster in 0 of 9
+object-event                  1.211 µs a churn   (9 runs: 1.205, 1.196, 1.211, 1.236, 1.191, 1.347, 1.45, 1.191, 1.218)
+                         over the target, run by run: middle 4.924, faster in 0 of 9
+sleitnick-signal              0.454 µs a churn   (9 runs: 0.461, 0.454, 0.453, 0.466, 0.483, 0.447, 0.451, 0.448, 0.475)
+                         over the target, run by run: middle 1.855, faster in 0 of 9
+target                        0.247 µs a churn   (9 runs: 0.247, 0.242, 0.254, 0.251, 0.239, 0.241, 0.249, 0.247, 0.273)
+!! the forms differ in what they hold after:
+   rivet, luausignal, object-event, sleitnick-signal, target: heard 495000
+   javelin: heard 0
