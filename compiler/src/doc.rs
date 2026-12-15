@@ -307,6 +307,18 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
     };
     match rest {
         Some(m) => {
+            // Every form of a library's function: `math.random()` and `(m, n)`.
+            if let Recv::Library(l) = recv {
+                let forms: String = api.libraries[l]
+                    .functions
+                    .iter()
+                    .filter(|(n, _)| n == m)
+                    .map(|(_, s)| format!("{head}.{m}{}\n", crate::editor::analysis::sig_text(s)))
+                    .collect();
+                if !forms.is_empty() {
+                    return Some(forms);
+                }
+            }
             if let Some((_, d)) = a.member_roblox(recv, m) {
                 return Some(format!("{d}\n"));
             }
