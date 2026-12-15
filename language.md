@@ -1552,6 +1552,18 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`; the game's other files are shared, and every place reads them as if they were in its own folder, so a saved struct, a remote or a screen written once is the same in each. Each place builds into a place of its own, in its folder's `build/`, carrying the game's name and the place's, `hill/lobby`. `rivet build`, `place`, `check`, `test` and `dev` given the game's folder do every place; `rivet publish` takes a place's folder. Packages are the game's; a place's own `rivet.toml` holds only its `[place]` settings.
+
+```text
+hill/
+  rivet.toml          places = ["lobby", "match"]
+  places.rivet        shared: pub fn send(players: [Player], to: Place)
+  record.rivet        shared: pub saved struct Record
+  lobby/main.rivet    use places.{send}
+  match/main.rivet    use places.{send}
+                      use record.{Record}
+```
+
 ### The Rivet a game needs
 
 A game names the Rivet it needs, or newer, at the top of its `rivet.toml`. `rivet new` writes the Rivet that made it. An older Rivet stops before reading any code, with the command to run:

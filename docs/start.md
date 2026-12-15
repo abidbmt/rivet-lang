@@ -35,8 +35,13 @@ Not on Windows? Build it from the repository: `cargo build --release` in `compil
 
 ```text
 $ rivet new my-game
-made my-game/main.rivet
+made my-game, from the starting point `pad`: the smallest game: a pad that changes colour as you step on it
 next: rivet dev my-game, which makes my-game/build/place.rbxl: open it in Studio
+.github/workflows/rivet.yml checks and tests the game on GitHub: while Rivet is private, give the repository a secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang
+other starting points, as `rivet new <folder> <start>`:
+  obby   an obstacle course whose checkpoints are kept between visits
+  round  rounds: wait for players, count down, take the most coins, wins kept
+  lobby  a lobby and a match, two places of one game sharing code
 ```
 
 A game is a folder with a `main.rivet` in it. Here is the one `rivet new` writes:

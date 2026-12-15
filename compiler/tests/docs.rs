@@ -407,9 +407,9 @@ fn every_sample_in_the_docs_is_true() {
                 wrong.push(e);
             }
             if flags.contains(&"starter") {
-                if b.text != rivet::setup::STARTER {
+                if b.text != rivet::setup::STARTS[0].files[0].1 {
                     wrong.push(format!(
-                        "{}: this is not the game `rivet new` writes (compiler/src/starter/main.rivet)",
+                        "{}: this is not the game `rivet new` writes (starters/pad/main.rivet)",
                         at(&page, b.line)
                     ));
                 }

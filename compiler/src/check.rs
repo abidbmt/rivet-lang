@@ -780,7 +780,7 @@ impl<'a> Checker<'a> {
         let main = self
             .parts
             .iter()
-            .position(|p| p.name == "main.rivet")
+            .position(|p| p.module == "main")
             .unwrap_or(self.parts.len() - 1);
         let waits = crate::waits::waiting_fns(&self.p);
         let mut errors = Vec::new();
