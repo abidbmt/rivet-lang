@@ -73,8 +73,8 @@ fn lines() -> [Line] {
 
     all.sort(|a, b| a.kills > b.kills)
 
-    for i in 1..all.len() {
-        all[i].rank = i
+    for (i, line) in all.enumerate() {
+        line.rank = i
     }
 
     all
@@ -112,8 +112,8 @@ fn play_round() {
         round.stage = .Fighting
         let kinds = wave_kinds(w)
 
-        for i in 1..kinds.len() {
-            spawn_monster(kinds[i], (i - 1) % 4 + 1)
+        for (i, kind) in kinds.enumerate() {
+            spawn_monster(kind, (i - 1) % 4 + 1)
             await task.wait(if w < 5 { 0.6 } else { 0.35 })
 
             if heart <= 0 {

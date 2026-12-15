@@ -55,12 +55,11 @@ local grid: {any} = {{1, 2, 3}, {4, 0, 6}, {7, 8, 9}}
 @native local function first_zero(rows: {any})
 	local found = nil
 
-	for y = 1, #rows do
+	for y: number, row: {any} in rows do
 		local rows_done: boolean = false
-		local rows_item: {any} = rows[y]
 
-		for x = 1, #rows_item do
-			if rows_item[x] == 0 then
+		for x: number, cell: number in row do
+			if cell == 0 then
 				found = {x, y}
 				rows_done = true
 				break

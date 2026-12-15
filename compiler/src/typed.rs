@@ -629,7 +629,8 @@ pub enum TStmt {
     /// `for x in list`.
     Each {
         /// Over a map, `for (key, value) in m`: the key's name, and `var`
-        /// is the value's.
+        /// is the value's. Over a list, `for (i, x) in list.enumerate()`:
+        /// each item's place (`Program::walks_list`). Over a set, the value.
         key: Option<LocalId>,
         var: Option<LocalId>,
         list: TExprId,
@@ -1138,6 +1139,12 @@ impl Program {
 
     pub fn input(&self, sid: StructId) -> &InputDef {
         self.inputs.iter().find(|d| d.sid == sid).unwrap()
+    }
+
+    /// Whether a `for` goes over a list, so its `Each::key` is each item's
+    /// place, not a map's key or a set's value.
+    pub fn walks_list(&self, list: TExprId) -> bool {
+        matches!(self.types.get(self.expr(list).ty), Ty::List(_))
     }
 
     /// Whether a field of an entity struct kept in groups sorts its things
