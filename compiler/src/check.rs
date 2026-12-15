@@ -1217,7 +1217,14 @@ impl<'a> Checker<'a> {
         }
         if items.is_empty() {
             self.diags.push(
-                Diagnostic::new(span, format!("say what the game uses of `{}`", name.text)).help(
+                Diagnostic::new(
+                    span,
+                    format!(
+                        "a Luau module read with its own types is planned: say what the game uses of `{}`",
+                        name.text
+                    ),
+                )
+                .help(
                     format!(
                         "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
                         name.text
@@ -3233,6 +3240,12 @@ impl<'a> Checker<'a> {
             if !saved {
                 // A player struct holds anything: it is never saved or sent.
             } else if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
+                if let Ty::Struct(s, _) = *self.p.types.get(what)
+                    && self.p.structs[s as usize].value
+                {
+                    self.planned(at, "a saved value struct");
+                    continue;
+                }
                 let msg = if what == *ty {
                     format!(
                         "a data store can't keep `{name}`, which is {}",
@@ -4440,6 +4453,9 @@ impl<'a> Checker<'a> {
             match name {
                 Some(n) if found.is_none() => found = Some((n, a.span)),
                 Some(_) => self.error(a.span, "a field takes one `@was`".to_string()),
+                None if a.args.as_ref().is_some_and(|args| args.len() == 2) => {
+                    self.planned(a.span, "a saved field's old value read through a function")
+                }
                 None => self.diags.push(
                     Diagnostic::new(a.span, "`@was` takes the field's old name".to_string())
                         .help("`@was(coins)`"),
@@ -8954,6 +8970,13 @@ impl<'a> Checker<'a> {
             ExprKind::Call(callee, args) => self.call(*callee, args, hint, span),
             ExprKind::Field(obj, field) => self.field(*obj, field, hint, span),
             ExprKind::Index(obj, keys) => {
+                if let ExprKind::Name(n) = &self.tree.expr(*obj).kind
+                    && let Some(Binding::Fn(f)) = self.lookup(n)
+                    && !self.p.fns[f as usize].generics.is_empty()
+                {
+                    self.planned(span, "writing a generic function's types at its call");
+                    return self.err_expr(span);
+                }
                 let o = self.expr(*obj, None);
                 let oty = self.p.expr(o).ty;
                 match self.p.types.get(oty).clone() {
@@ -10490,9 +10513,9 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
             B::Range => {
-                self.error(
-                    span,
-                    "a range, `a..b`, goes after `for x in`, or in `list[a..b]`",
+                self.diags.push(
+                    Diagnostic::new(span, "a range as a value is planned, not built yet")
+                        .help("a range, `a..b`, goes after `for x in`, or in `list[a..b]`"),
                 );
                 self.err_expr(span)
             }
@@ -13823,6 +13846,13 @@ impl<'a> Checker<'a> {
                 | Ty::Result(..)
                 | Ty::Error
         );
+        if let Ty::Struct(..) = kind {
+            self.planned(
+                self.p.expr(s).span,
+                "testing a struct's fields with `match`",
+            );
+            return self.err_expr(span);
+        }
         if !ok {
             let msg = format!(
                 "`match` goes over an enum, a Result, a number, a string or a bool, and this is {}",
