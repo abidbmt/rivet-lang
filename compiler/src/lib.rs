@@ -12,6 +12,7 @@ pub mod assets;
 pub mod board;
 pub mod check;
 pub mod cloud;
+pub mod convert;
 pub mod data;
 pub mod debug;
 pub mod dev;

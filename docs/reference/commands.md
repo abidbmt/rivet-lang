@@ -112,6 +112,12 @@ Adds a package to the game. `scope/name` is a Wally package, `pesde:scope/name` 
 
 Takes a package out of the game.
 
+## Moving to Rivet
+
+### `rivet convert <luau game> <folder> [--keep <path>]...`
+
+Turns a Luau game laid out for Rojo (`default.project.json` and its files) into a new Rivet game in `<folder>`: a `.rivet` file for each script and module. A file Rivet can't write yet stays Luau in the game's `place/` folder, and the Rivet uses it by its path, `use "@game/..."`; the command says why for each. `--keep ServerScriptService/Shop` keeps that one as Luau too. Tests, stories and packages are left out, and named. Rivet's warnings on what it wrote come last, `by hand`: each names a form of Rivet's to rewrite a part in.
+
 ## Live
 
 ### `rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]`
