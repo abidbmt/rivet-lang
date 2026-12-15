@@ -565,6 +565,9 @@ fn write_with(
         }
     }
     for def in &program.structs {
+        if def.asset {
+            reserved.insert(format!("asset_{}", def.name));
+        }
         if def.entity.is_some() {
             reserved.insert(def.name.clone());
             reserved.insert(format!("rivet_add_{}", def.name));
@@ -656,6 +659,15 @@ fn write_with(
         "rivet_sync_going",
         "rivet_sync_send",
         "rivet_sync_copy",
+        "rivet_asset",
+        "rivet_template",
+        "rivet_animator",
+        "rivet_held",
+        "rivet_animate",
+        "rivet_animates",
+        "rivet_moving",
+        "rivet_moves_apply",
+        "RIVET_MOVES",
     ] {
         reserved.insert(n.to_string());
     }
@@ -1057,7 +1069,11 @@ fn write_with(
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
     }
-    let until = uses_until(program, &body) || !followed.is_empty();
+    let until = uses_until(program, &body)
+        || !followed.is_empty()
+        || used.iter().any(|&e| {
+            matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)
+        });
     if until {
         w.lines(&crate::runtime::until(defer && threads));
     }
@@ -1316,6 +1332,9 @@ fn write_with(
     }
     if !program.inputs.is_empty() && !testing {
         w.inputs();
+    }
+    if !program.assets.is_empty() {
+        w.assets(&used);
     }
     let saved: Vec<StructId> = (0..program.structs.len() as StructId)
         .filter(|&s| program.structs[s as usize].saved)
@@ -3006,6 +3025,64 @@ impl Writer<'_> {
                 self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
                 self.lines(crate::runtime::ASK);
             }
+        }
+    }
+
+    /// Each `asset struct`'s animations and sounds, by name, with what to
+    /// set on each track or sound (`runtime::ASSETS`), and `animate`'s
+    /// runtime where a side gives a character moves.
+    fn assets(&mut self, used: &[TExprId]) {
+        let mut wanted = HashSet::new();
+        for &e in used {
+            match self.p.expr(e).kind {
+                TExprKind::AssetTemplate(sid, _)
+                | TExprKind::AssetOf(sid, ..)
+                | TExprKind::Animate(sid, ..)
+                | TExprKind::Animates(sid, _) => {
+                    wanted.insert(sid);
+                }
+                _ => {}
+            }
+        }
+        if wanted.is_empty() {
+            return;
+        }
+        self.lines(crate::runtime::ASSETS);
+        if used.iter().any(|&e| {
+            matches!(
+                self.p.expr(e).kind,
+                TExprKind::Animate(..) | TExprKind::Animates(..)
+            )
+        }) {
+            self.lines(crate::runtime::MOVES);
+        }
+        let defs = self.p.assets.clone();
+        for d in defs.iter().filter(|d| wanted.contains(&d.sid)) {
+            let name = self.p.structs[d.sid as usize].name.clone();
+            self.line(&format!("local asset_{name} = {{"));
+            self.indent += 1;
+            for item in &d.items {
+                let props: Vec<String> = item
+                    .props
+                    .iter()
+                    .map(|(k, v)| format!("{k} = {v}"))
+                    .collect();
+                let mut id = String::new();
+                string(&mut id, &item.id);
+                let props = if props.is_empty() {
+                    "{}".to_string()
+                } else {
+                    format!("{{ {} }}", props.join(", "))
+                };
+                self.line(&format!(
+                    "{} = {{ name = \"{}\", class = \"{}\", id = {id}, props = {props} }},",
+                    item.name,
+                    item.name,
+                    if item.sound { "Sound" } else { "Animation" },
+                ));
+            }
+            self.indent -= 1;
+            self.line("}");
         }
     }
 
@@ -6644,6 +6721,8 @@ impl Writer<'_> {
             | TExprKind::EntityAdd(..)
             | TExprKind::EntityRemove(..)
             | TExprKind::ListRemove(..)
+            | TExprKind::AssetOf(..)
+            | TExprKind::Animate(..)
             | TExprKind::Play(..) => match &x.kind {
                 TExprKind::EntityAdd(s, values) if self.p.grouped.contains(s) => {
                     let values = values.clone();
@@ -8601,6 +8680,40 @@ impl Writer<'_> {
                     "input_{}_actions.{}:GetState()",
                     def.name, def.fields[*i as usize].0
                 ))
+            }
+            TExprKind::AssetTemplate(sid, i) => {
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!(
+                    "rivet_template(asset_{}.{})",
+                    def.name, def.fields[*i as usize].0
+                ))
+            }
+            TExprKind::AssetOf(sid, i, x) => {
+                let v = self.value(*x);
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!(
+                    "rivet_asset(asset_{}.{}, {})",
+                    def.name, def.fields[*i as usize].0, v.text
+                ))
+            }
+            TExprKind::Animate(sid, x, until) => {
+                let (sid, x, until) = (*sid, *x, *until);
+                let v = self.value(x);
+                let name = self.p.structs[sid as usize].name.clone();
+                let call = format!("rivet_animate(asset_{name}, {})", v.text);
+                match until {
+                    Some(u) => {
+                        let tie = self.tie(u);
+                        let o = self.value(u);
+                        Val::atom(format!("{tie}({call}, {})", o.text))
+                    }
+                    None => Val::atom(call),
+                }
+            }
+            TExprKind::Animates(sid, x) => {
+                let v = self.value(*x);
+                let def = &self.p.structs[*sid as usize];
+                Val::atom(format!("rivet_animates(asset_{}, {})", def.name, v.text))
             }
             TExprKind::InputOf(sid, i, player) => {
                 let v = self.value(*player);

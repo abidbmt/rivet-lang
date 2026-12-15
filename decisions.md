@@ -2896,3 +2896,65 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            built big/build
   why:     Rivet reads, checks and writes an expression by recursion, so a sum of 5,000 terms is 5,000 calls deep: past the 8 MB of a main thread on Linux, and Windows gives 1 MB. `rivet::deep` runs the command, and each compile and test plan the library makes, on a thread with 256 MB; the memory is only reserved, not used, until code nests that deep.
   undo:    easy: lib.rs deep
+
+2026-12-15  Game 20 is Timber: fell trees, carry the logs to the mill, and walk heavily under them
+  before:  -- pain 48, the top open pain after 41 (plan.md's ranking): no game played an animation,
+           -- and the one sound in all nineteen was made by hand, its id a string
+           Sound(Name: "Beep", SoundId: "rbxasset://sounds/electronicpingshort.wav", Volume: 0.35)   -- examples/cove
+  after:   examples/timber: about 800 lines in seven files; a chop, a hold and a heavy walk, run and idle,
+           seven sounds from Roblox's library, all named once in assets.rivet and played by name
+  why:     Track 1 picks the highest-ranked open pain. A woodcutter swings (an animation and two sounds from two places, the body and the tree), carries (a looped animation that must stop, and Roblox's own walk, run and idle swapped for heavy ones, then given back), and sells (a sound at the mill, a ding on the client), so every way a game loads, layers and stops animations and sounds happens in two minutes of play. Pain 42's open part, changing a character's walk without forking Roblox's Animate script, comes with it. Tests play it off Roblox; played on real Roblox with a real R15 character as Roblox makes one (tests/roblox/run.py timber). The sounds are ProSoundEffects' and Roblox's, which Roblox licenses for every game; each was checked loading on a real server first.
+  undo:    easy: examples/timber
+
+2026-12-15  `asset struct`: a game's animations and sounds, each named once by its id, loaded where it plays
+  before:  local animation = Instance.new("Animation")
+           animation.AnimationId = "rbxassetid://522635514"
+           local animator = body.Humanoid:FindFirstChildOfClass("Animator")
+           local track = animator:LoadAnimation(animation)   -- again on every swing, unless cached by hand
+           track.Priority = Enum.AnimationPriority.Action
+           track:Play()
+           local thunk = Instance.new("Sound")
+           thunk.SoundId = "rbxassetid://9120811299"
+           thunk.Volume = 0.9
+           thunk.RollOffMaxDistance = 90
+           thunk.Parent = tree                               -- and destroyed with it, or left behind
+           thunk:Play()
+  after:   pub asset struct Axe {
+               @id(522635514, priority: .Action)
+               chop: Animation
+           }
+
+           pub asset struct Wood {
+               @id(9120811299, volume: 0.9, range: 90)
+               thunk: Sound
+           }
+
+           Axe.of(body).chop.Play()
+           Wood.of(tree).thunk.Play()
+           -- Luau: rivet_asset(asset_Axe.chop, body):Play(); rivet_asset(asset_Wood.thunk, tree):Play()
+  why:     pains 48 and 49. Read first, beside each other: wrello/Animations, athar-adv/SimpleAnimate, EgoMoose/character-animate, Quenty's Nevermore (AnimationUtils, AnimationSlotPlayer, SoundUtils, LoopedSoundPlayer), cmumme/rbxts-gameutil, Whiteoak-Studios/Echo, crunchyroll/reel and NotBlackrus/PlayerAnimator, with SoundtrackController counted (no license). The ones games use keep the same three things: ids declared once by name (wrello's `Animations` per rig type, rbxts-gameutil), a track loaded once per rig and found again (Nevermore's getOrCreateAnimationTrack, wrello's cache), and an Animator found or made (Nevermore's getOrCreateAnimator, rbxts-gameutil's GetAnimator). The bugs games report are the same few: an animator missing on a fresh character, a track loaded again on every play, sounds left playing in a body that died, sounds that never replay. So an asset struct is the declaration, `X.of(x).f` the load, cached per Instance and let go when it is destroyed, and a sound lives inside what it plays from, so it goes with it. Ids are numbers, so `"rbxassetid://..."` written by hand is an error that shows the number; a typo in a name is an error at compile time, not a silent nil. Options are Roblox's own properties, checked against Roblox's ranges (Volume 0–10, PlaybackSpeed 0.01–20): an animation takes no `speed:`, since `Play()` sets the track's speed back to 1 (checked on Roblox). Two ways weren't needed: Echo's declarative sounds are client-only and React-shaped, and Rivet's screens already follow their values. Left out: images and meshes (pain 49's rest), preloading (ContentProvider), and checking at compile time that an id exists, which needs Roblox's asset API.
+  undo:    medium: check.rs `asset_item`, `asset_of`, `asset_call`; luau.rs `assets`; runtime.rs ASSETS; typed.rs AssetDef
+
+2026-12-15  `Heavy.animate(body) until log`: a character's walk, run and idle, given and taken back
+  before:  -- by hand, as Roblox's docs show: edit the Animate script's values, and remember the old ones
+           local animate = body:FindFirstChild("Animate")
+           local old = animate.walk.WalkAnim.AnimationId
+           animate.walk.WalkAnim.AnimationId = "rbxassetid://616168032"
+           log.Destroying:Connect(function()
+               animate.walk.WalkAnim.AnimationId = old           -- unless something else changed it since
+           end)
+  after:   pub asset struct Heavy {
+               @id(616168032)
+               walk: Animation
+
+               @id(616163682)
+               run: Animation
+
+               @id(616158929)
+               idle: Animation
+           }
+
+           Heavy.animate(body) until log
+           -- Luau: rivet_until(rivet_animate(asset_Heavy, body), log)
+  why:     pains 48 and 42. A heavier walk is the most common change to Roblox's character scripts, and every library that does it either forks Animate (SimpleAnimate, character-animate) or edits its values and forces a state change so Animate notices (wrello's `ApplyCustomRBXAnimationIds`, with `ChangeState(Landed)`). Roblox's own Animate already listens for its values' children coming and going (`config.ChildAdded`, `ChildRemoved`), and switches when the Animation it would play is another instance (`anim ~= currentAnimInstance`), at the next move (Roblox's R15 Animate as NotBlackrus/PlayerAnimator copies it, read 2026-12-15); a changed `AnimationId` on the same instance waits for a state change, which is why wrello's needs `ChangeState`, so Rivet swaps the Animation children and nothing else: no fork, no state hack, Roblox's fixes still arrive. The character's own are kept the first time and put back; several sets stack, newest first, so a tired walk given while carrying and taken off later leaves the heavy one. `until` after a call is new: `until log` was already how a handler ends with an Instance or a Lifetime, so the same words say when a set comes off. Server only, since Animate is in the character and every client sees it.
+  undo:    medium: tree.rs StmtKind::Lasts; parser `simple`; check.rs `Lasts`; runtime.rs MOVES

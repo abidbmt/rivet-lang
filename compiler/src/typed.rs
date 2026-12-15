@@ -195,7 +195,49 @@ pub struct StructDef {
     /// client as one of Roblox's `InputAction`s; their keys are in
     /// `Program::inputs`.
     pub input: Option<Side>,
+    /// Whether it is an `asset struct`: its fields are Roblox's assets,
+    /// `Animation`s and `Sound`s, whose ids and settings are in
+    /// `Program::assets`.
+    pub asset: bool,
 }
+
+/// An `asset struct`'s fields, each an animation or a sound with its id and
+/// what `@id` sets: made once on each side as a template Instance, and
+/// loaded once on each rig or Instance that `Axe.of(x)` names.
+#[derive(Debug, Clone)]
+pub struct AssetDef {
+    pub sid: StructId,
+    pub items: Vec<AssetItem>,
+}
+
+#[derive(Debug, Clone)]
+pub struct AssetItem {
+    pub name: String,
+    /// `true` for a `Sound`, `false` for an `Animation`.
+    pub sound: bool,
+    /// The content id: `rbxassetid://522635514`, or a file Roblox ships,
+    /// `rbxasset://sounds/swordslash.wav`.
+    pub id: String,
+    /// What `@id` sets on each track or sound, as Roblox's properties and
+    /// their values in Luau: `Priority`, `Looped`, `Volume`,
+    /// `PlaybackSpeed`, `RollOffMaxDistance`.
+    pub props: Vec<(String, String)>,
+}
+
+/// A character's moves an `asset struct` can give with `animate`: each
+/// field's name, then the value under Roblox's `Animate` script that holds
+/// it, and the name of the `Animation` in that value.
+pub const MOVES: [(&str, &str, &str); 9] = [
+    ("idle", "idle", "Animation1"),
+    ("walk", "walk", "WalkAnim"),
+    ("run", "run", "RunAnim"),
+    ("jump", "jump", "JumpAnim"),
+    ("fall", "fall", "FallAnim"),
+    ("climb", "climb", "ClimbAnim"),
+    ("swim", "swim", "Swim"),
+    ("swim_idle", "swimidle", "SwimIdle"),
+    ("sit", "sit", "SitAnim"),
+];
 
 /// An `input struct`'s actions, each with its keys: made on the client as
 /// an `InputContext` of `InputAction`s, each holding an `InputBinding` per
@@ -723,6 +765,18 @@ pub enum TExprKind {
     /// server, with the player first; on a client, Roblox's own event, with
     /// the state typed.
     InputSignal(StructId, u32, u8),
+    /// `Axe.chop`: an asset struct's field, its template `Animation` or
+    /// `Sound`.
+    AssetTemplate(StructId, u32),
+    /// `Axe.of(body).chop`: the field loaded on that Instance, once: an
+    /// `AnimationTrack` on its `Animator`, or a `Sound` inside it.
+    AssetOf(StructId, u32, TExprId),
+    /// `Heavy.animate(body) until log`: the struct's moves become the ones
+    /// Roblox's `Animate` script plays for the character, until the owner
+    /// ends.
+    Animate(StructId, TExprId, Option<TExprId>),
+    /// `Heavy.animates(body)`: whether the struct's moves are on it.
+    Animates(StructId, TExprId),
     /// After a change on the server to a saved struct a client reads with
     /// `.mine`, or to what it holds: send it to its player. The struct, or
     /// with none, every one of its kind. Made by `crate::follow`.
@@ -845,6 +899,8 @@ pub struct Program {
     pub synced: Vec<(LocalId, FnId)>,
     /// Each `input struct`'s actions and their keys.
     pub inputs: Vec<InputDef>,
+    /// Each `asset struct`'s animations and sounds.
+    pub assets: Vec<AssetDef>,
     /// What each `press`, `hold`, `release` or `tilt` in a test moves: for
     /// each action its key is bound to, the struct, the action and the part
     /// of its state (`Keys::parts`). `Play::Input` holds the index.
@@ -853,6 +909,10 @@ pub struct Program {
 
 impl Program {
     /// The keys of an input struct's actions.
+    pub fn asset(&self, sid: StructId) -> &AssetDef {
+        self.assets.iter().find(|d| d.sid == sid).unwrap()
+    }
+
     pub fn input(&self, sid: StructId) -> &InputDef {
         self.inputs.iter().find(|d| d.sid == sid).unwrap()
     }
@@ -961,6 +1021,7 @@ impl Program {
             | TExprKind::InputAction(..)
             | TExprKind::InputState(..)
             | TExprKind::InputSignal(..)
+            | TExprKind::AssetTemplate(..)
             | TExprKind::Synced(_)
             | TExprKind::TagSignal(..)
             | TExprKind::Tagged(_)
@@ -988,7 +1049,10 @@ impl Program {
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a)
-            | TExprKind::InputOf(_, _, a) => vec![*a],
+            | TExprKind::InputOf(_, _, a)
+            | TExprKind::AssetOf(_, _, a)
+            | TExprKind::Animates(_, a) => vec![*a],
+            TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
             | TExprKind::NewCase(_, _, items)
@@ -1079,6 +1143,8 @@ impl Program {
             | TExprKind::ListRemove(..)
             | TExprKind::FireAll(..)
             | TExprKind::SavedOf(..)
+            | TExprKind::AssetOf(..)
+            | TExprKind::Animate(..)
             | TExprKind::Match { .. }
             | TExprKind::Follow(..)
             | TExprKind::RowField(..)

@@ -181,6 +181,10 @@ impl Printer<'_> {
                 self.until(until);
                 self.passed(params, block);
             }
+            StmtKind::Lasts(call, u) => {
+                self.expr(*call, L_POSTFIX);
+                self.until(&Some(u.clone()));
+            }
             StmtKind::On {
                 signal,
                 until,

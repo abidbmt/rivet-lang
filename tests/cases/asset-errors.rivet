@@ -1,0 +1,32 @@
+asset struct Axe {
+    @id(522635514, priority: .Loud)
+    chop: Animation
+
+    @id("rbxassetid://9114725984", volume: 0.6)
+    thunk: Sound
+
+    @id(507768375, volume: 1)
+    hold: Animation
+
+    tree: Part
+
+    swish: Sound
+}
+
+asset struct Moves {
+    @id(616168032)
+    walk: Animation
+
+    @id(522635514)
+    chop: Animation
+}
+
+let tree = Part(Name: "Tree", Parent: workspace)
+Axe.of(tree).chop.Play()
+Axe.of(tree).thunk.Play()
+Axe.of(tree).chopp.Play()
+Axe.thunk.Play()
+Axe.of(tree)
+let axe = Axe
+Moves.animate(workspace.FindFirstChild("Ana"))
+print("x") until tree
