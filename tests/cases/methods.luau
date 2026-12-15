@@ -48,7 +48,7 @@ print(kept)
 print(`{coins[1].taken} {coins[2].taken} {coins[3].taken}`)
 
 local function _1(n: string)
-	print(`{n} opened`)
+	print(n .. " opened")
 end
 
 local door: {any} = {name = "front", opened = _1}

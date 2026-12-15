@@ -38,10 +38,10 @@ end
 	local text: string = names[1]
 
 	for i = 2, names_len - 1 do
-		text = `{text}, {names[i]}`
+		text = text .. ", " .. names[i]
 	end
 
-	return `{text} and {names[names_len]}`
+	return text .. " and " .. names[names_len]
 end
 
 @native local function pairs(xs: {any})
@@ -98,7 +98,7 @@ local each: number, left: number = share(100, 3)
 print(`{each} {left}`)
 local none: number, all: number = share(7, 0)
 print(`{none} {all}`)
-print(`{names_of({})}; {names_of({"Ana"})}; {names_of({"Ana", "Bo", "Cy"})}`)
+print(names_of({}) .. "; " .. names_of({"Ana"}) .. "; " .. names_of({"Ana", "Bo", "Cy"}))
 print(pairs({1, 2, 3, 4}))
 print(`{last_or({4, 5}, 0)} {last_or({}, 9)}`)
 print(`{per_head(12, {})} {per_head(12, {1, 2, 3})}`)

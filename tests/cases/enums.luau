@@ -19,10 +19,10 @@ local function describe(goal: {any})
 		return "walking"
 	elseif _1 == "Hitting" and goal[3] > 10 then
 		local target = goal[2]
-		return `waiting to hit {target}`
+		return "waiting to hit " .. target
 	elseif _1 == "Hitting" then
 		local target = goal[2]
-		return `hitting {target}`
+		return "hitting " .. target
 	else
 		local ends = goal[2]
 		return `stunned until {ends}`
@@ -57,7 +57,7 @@ local function size(score: number)
 	end
 end
 
-print(`{size(0)} {size(2)} {size(30)}`)
+print(size(0) .. " " .. size(2) .. " " .. size(30))
 local count: number = 0
 
 for _, goal: {any} in {Goal_Walking, {"Stunned", 1}, Goal_Walking} do

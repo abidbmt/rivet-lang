@@ -621,10 +621,10 @@ pad.Parent = workspace
 local log: {any} = {}
 
 rivet_entered(pad):Connect(rivet_thread("`on` at main.rivet:13", function(player, stay)
-	table.insert(log, `{player.Name} in`)
+	table.insert(log, player.Name .. " in")
 
 	stay:Connect(rivet_thread("`on` at main.rivet:16", function()
-		table.insert(log, `{player.Name} out`)
+		table.insert(log, player.Name .. " out")
 	end, true))
 end, true))
 

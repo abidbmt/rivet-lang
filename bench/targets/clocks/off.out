@@ -1,9 +1,9 @@
 clocks: Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
 == off Roblox, interpreted, -O2
-rivet                        13.804 us a frame   (9 runs: 10.802, 13.804, 15.955, 13.099, 14.253, 14.199, 14.011, 13.771, 10.839)
-                         over the target, run by run: middle 1.116, faster in 3 of 9
-target                       12.527 us a frame   (9 runs: 12.715, 9.752, 10.176, 11.635, 14.299, 12.527, 12.557, 15.313, 10.032)
+rivet                        15.946 us a frame   (9 runs: 14.657, 15.946, 16.214, 14.997, 15.317, 14.895, 16.594, 16.244, 17.209)
+                         over the target, run by run: middle 1.042, faster in 3 of 9
+target                       15.308 us a frame   (9 runs: 15.157, 15.308, 13.793, 15.629, 13.885, 16.285, 15.559, 15.688, 15.014)
 == off Roblox, native, --codegen -O2
-rivet                        14.194 us a frame   (9 runs: 14.055, 14.423, 19.654, 11.794, 14.394, 16.257, 14.194, 13.489, 10.887)
-                         over the target, run by run: middle 1.249, faster in 2 of 9
-target                       11.522 us a frame   (9 runs: 13.582, 13.566, 11.562, 12.533, 11.522, 8.51, 8.461, 10.213, 11.413)
+rivet                        13.720 us a frame   (9 runs: 16.375, 12.92, 12.614, 13.72, 14.04, 14.44, 13.798, 12.926, 12.782)
+                         over the target, run by run: middle 1.030, faster in 3 of 9
+target                       13.089 us a frame   (9 runs: 13.14, 15.791, 12.066, 13.089, 13.003, 17.91, 14.838, 12.774, 12.41)

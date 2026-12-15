@@ -6,6 +6,6 @@ local function spread(count: number)
 	return count
 end
 
-local w: {any} = {max_id = 256, speed = 32, label = `{"jecs"}!`}
+local w: {any} = {max_id = 256, speed = 32, label = "jecs" .. "!"}
 print(`{w.max_id} {w.speed} {w.label} {spread(256)}`)
 return nil

@@ -1718,7 +1718,7 @@ local function a_log(at: vector, size: number)
 	return rivet_tag(part, "Log", "size", size)
 end
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _17 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -1733,7 +1733,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _19 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
 	if _19 * 0 ~= 0 then rivet_whole("math.ceil") end

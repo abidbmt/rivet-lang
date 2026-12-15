@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 649 1 650 2 652 4 653 5 655 6 656 7 658 9 659 10 660 11 666 4 668 34 669 35 670 36 671 37 674 38 677 41 680 43 681 41 683 52 684 53 685 54 688 53 690 103 701 301 702 302 706 303 707 302 708 304 709 302 711 305 712 302 714 306 715 302 716 301 718 312 719 313 732 314 735 312 737 318 739 319 740 320 746 322 751 323 753 324 754 325 755 326 756 327 757 328 770 323 773 331 775 332 776 333 777 334 778 335 779 336 780 337 782 338 787 331 791 322 797 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 728 1 729 2 731 4 732 5 734 6 735 7 737 9 738 10 739 11 745 4 747 34 748 35 749 36 750 37 753 38 756 41 759 43 760 41 762 52 763 53 764 54 767 53 769 103 780 301 781 302 785 303 786 302 787 304 788 302 790 305 791 302 793 306 794 302 795 301 797 312 798 313 811 314 814 312 816 328 830 318 832 319 833 320 839 322 844 323 846 324 847 325 848 326 849 327 850 328 864 323 867 331 869 332 870 333 871 334 872 335 873 336 874 337 876 338 881 331 885 322 891 0", {"rivet/note.rivet", 0, "rivet/round.rivet", 14, "rivet/time.rivet", 31, "main.rivet", 60}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -362,6 +362,85 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end
 
+local rivet_ticking = false
+local rivet_tick_gone: { () -> () } = {}
+
+local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+	local insts = list[1]
+	local n = #insts + 1
+	local handle: { number? } = { n }
+	insts[n] = instance
+	list[2][n] = last
+	list[3][n] = handle
+
+	for k = 1, select("#", ...) do
+		list[k + 3][n] = (select(k, ...))
+	end
+
+	local function stop()
+		if rivet_ticking then
+			table.insert(rivet_tick_gone, stop)
+			return
+		end
+
+		local at = handle[1]
+
+		if at ~= nil then
+			handle[1] = nil
+			local m = #insts
+
+			for _, column in list do
+				column[at] = column[m]
+				column[m] = nil
+			end
+
+			if at ~= m then
+				list[3][at][1] = at
+			end
+		end
+	end
+
+	if rivet_scope ~= nil then
+		table.insert(rivet_scope, stop)
+	end
+
+	rivet_until({ Disconnect = stop }, instance)
+	return handle
+end
+
+local rivet_tick_runs: { () -> () } = {}
+
+local function rivet_tick_end()
+	rivet_ticking = false
+
+	if #rivet_tick_gone > 0 then
+		local gone = rivet_tick_gone
+		rivet_tick_gone = {}
+
+		for _, stop in gone do
+			stop()
+		end
+	end
+end
+
+-- A frame that stopped on an error ends its rows first.
+@native local function rivet_tick_all(set: RivetSet)
+	rivet_tick_end()
+	rivet_ticking = true
+
+	for i = 1, #rivet_tick_runs do
+		rivet_tick_runs[i]()
+	end
+
+	rivet_tick_end()
+
+	if #set.list > 0 then
+		rivet_show(set)
+	end
+end
+
+local rivet_ticks = { { {}, {}, {} } }
+
 local rivet_shows = {
 	rivet_set(), -- note
 	rivet_set(), -- stage
@@ -369,7 +448,7 @@ local rivet_shows = {
 	rivet_set(), -- the clock
 }
 
-game:GetService("RunService").PreRender:Connect(function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[4]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[4]) rivet_clock = nil if not ok then error(message, 0) end end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -665,7 +744,7 @@ end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
-local function clock(seconds: number, places: number)
+@native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
@@ -680,7 +759,7 @@ local function clock(seconds: number, places: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-local function clock_to(ends: number, places: number)
+@native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _3 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
 	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
@@ -698,7 +777,7 @@ remote_synced_stage.OnClientEvent:Connect(rivet_thread("remote `synced_stage`", 
 	synced_stage(rivet_unpack.synced_stage(...))
 end, true))
 
-local function status()
+@native local function status()
 	local _4 = stage
 	local _5 = _4[1]
 
@@ -708,7 +787,7 @@ local function status()
 		return "Waiting for players"
 	elseif _5 == "Break" then
 		local ends = _4[2]
-		return `Next match in {clock_to(ends, 0)}`
+		return "Next match in " .. clock_to(ends, 0)
 	else
 		local standing_, ends = _4[2], _4[3]
 		return `{standing_} standing, {clock_to(ends, 0)} left`
@@ -734,8 +813,22 @@ end
 
 remote_knocked.OnClientEvent:Connect(rivet_thread("remote `knocked`", knocked, true))
 
+table.insert(rivet_tick_runs, @native function()
+	local _6 = rivet_ticks[1]
+	local _7, _8 = _6[1], _6[2]
+
+	for _9 = #_7, 1, -1 do
+		local _10 = status()
+
+		if _10 ~= _8[_9] then
+			_8[_9] = _10
+			_7[_9].Text = _10
+		end
+	end
+end)
+
 do
-	local function _6()
+	local function _11()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:260")
 
@@ -749,49 +842,50 @@ do
 
 		do
 			do
-				local _7 = Instance.new("TextLabel")
-				_7.Size = UDim2.new(0, 420, 0, 36)
-				_7.Position = UDim2.new(0.5, -210, 0, 12)
-				_7.BackgroundTransparency = 0.4
-				_7.TextScaled = true
-				local _8
+				local _12 = Instance.new("TextLabel")
+				_12.Size = UDim2.new(0, 420, 0, 36)
+				_12.Position = UDim2.new(0.5, -210, 0, 12)
+				_12.BackgroundTransparency = 0.4
+				_12.TextScaled = true
+				local _13 = rivet_tick(rivet_ticks[1], _12, nil)
 
-				local function _9()
-					local _10
-					_10 = status()
+				local function _14()
+					local _15
+					_15 = status()
+					local _16 = _13[1]
 
-					if _10 ~= _8 then
-						_8 = _10
-						_7.Text = _10
+					if _16 ~= nil and _15 ~= rivet_ticks[1][2][_16] then
+						rivet_ticks[1][2][_16] = _15
+						_12.Text = _15
 					end
 				end
 
-				rivet_follow(_7, _9, rivet_shows[2], rivet_shows[4])
-				_7.Parent = screengui
+				rivet_follow(_12, _14, rivet_shows[2])
+				_12.Parent = screengui
 			end
 
 			do
-				local _11 = Instance.new("TextLabel")
-				_11.Size = UDim2.new(0, 600, 0, 60)
-				_11.Position = UDim2.new(0.5, -300, 0.3, 0)
-				_11.BackgroundTransparency = 1
-				_11.TextScaled = true
-				_11.TextColor3 = Color3.fromRGB(255, 255, 255)
-				_11.TextStrokeTransparency = 0
+				local _17 = Instance.new("TextLabel")
+				_17.Size = UDim2.new(0, 600, 0, 60)
+				_17.Position = UDim2.new(0.5, -300, 0.3, 0)
+				_17.BackgroundTransparency = 1
+				_17.TextScaled = true
+				_17.TextColor3 = Color3.fromRGB(255, 255, 255)
+				_17.TextStrokeTransparency = 0
 
-				local function _12()
-					_11.Text = note
+				local function _18()
+					_17.Text = note
 				end
 
-				rivet_follow(_11, _12, rivet_shows[1])
-				_11.Parent = screengui
+				rivet_follow(_17, _18, rivet_shows[1])
+				_17.Parent = screengui
 			end
 		end
 
 		screengui.Parent = gui
 	end
 
-	_6()
+	_11()
 end
 
 return nil

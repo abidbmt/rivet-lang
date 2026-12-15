@@ -666,7 +666,7 @@ do
 				return
 			end
 
-			print(`{rock.Name} runs on to {vein.Name}`)
+			print(rock.Name .. " runs on to " .. vein.Name)
 		end))
 	end
 
