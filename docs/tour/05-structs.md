@@ -1,0 +1,144 @@
+# 5. Structs
+
+A struct is a type of your own: named fields, each with its type.
+
+```rivet
+struct Coin {
+    name: string
+    value: int
+    size: number = 2
+}
+
+let gold = Coin(name: "Gold", value: 5)
+print(gold.value)
+```
+
+A struct is made with its fields named, in any order. A field with a default can be left out. Leaving out one that has none, naming one it doesn't have, or reading a field with a typo is a compile error:
+
+```rivet,fails
+struct Coin {
+    value: int
+    size: number = 2
+}
+
+let coin = Coin(value: 5)
+print(coin.valeu)
+```
+
+```text
+main.rivet:7:12: error: `Coin` has no field `valeu`
+  7 | print(coin.valeu)
+    |            ^^^^^
+   help: did you mean `value`?
+```
+
+In Luau, `coin.valeu` is `nil`, and the game goes on with it until something breaks somewhere else.
+
+## Fields change, and a struct is shared
+
+A struct's fields can change, even through a `let`: the name always holds the same struct, and the struct changes. Every name for a struct sees the change, as with a Luau table.
+
+```rivet
+let same = gold
+same.value += 1
+print(gold.value)
+```
+
+`copy()` makes a new struct with the same field values:
+
+```rivet
+let spare = gold.copy()
+spare.value = 1
+print("{gold.value} and {spare.value}")
+```
+
+## Methods
+
+A struct's functions go inside it. One whose first value is `self` is a method, called on a struct with `.`. One without is called on the struct's name.
+
+```rivet
+struct Token {
+    value: int
+    spent: bool = false
+
+    fn worth(self, bonus: int) -> int {
+        if self.spent { 0 } else { self.value + bonus }
+    }
+
+    fn spend(self) {
+        self.spent = true
+    }
+
+    fn gold() -> Token {
+        Token(value: 10)
+    }
+}
+
+let token = Token.gold()
+print(token.worth(2))
+token.spend()
+print(token.worth(2))
+```
+
+There is no `:` beside `.` as in Luau, so there is no call that forgets `self`.
+
+## Generic structs
+
+A struct can take type parameters, as a function does:
+
+```rivet
+struct Stack[T] {
+    items: [T] = []
+
+    fn push(self, item: T) {
+        self.items.push(item)
+    }
+
+    fn size(self) -> int {
+        self.items.len()
+    }
+}
+
+let names: Stack[string] = Stack()
+names.push("Ana")
+names.push("Bo")
+print(names.size())
+```
+
+## Walking a struct with for
+
+A struct with a method `fn next(self) -> T?` can be walked by `for`: it calls `next` until it gives `nil`.
+
+```rivet
+struct Countdown {
+    left: int
+
+    fn next(self) -> int? {
+        if self.left == 0 {
+            return nil
+        }
+
+        self.left -= 1
+        self.left + 1
+    }
+}
+
+for n in Countdown(left: 3) {
+    print(n)
+}
+```
+
+```text
+$ rivet run tour/main.rivet
+5
+6
+6 and 1
+12
+0
+2
+3
+2
+1
+```
+
+Next: [enums and match](06-enums.md).

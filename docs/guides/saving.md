@@ -1,0 +1,174 @@
+# Saving
+
+A player's coins, level and items, kept between visits. In Luau, that is a data store with retries, budgets, a session lock so two servers don't both write a save, autosaves, a save when the player leaves and when the server shuts down, and migrations when the shape changes. Most games use ProfileStore for it, about 2,200 lines. In Rivet it is a `saved struct`.
+
+```rivet
+struct Plant {
+    seed: string
+    spot: Vector3
+}
+
+saved struct Garden {
+    coins: int = 40
+    best_wave: int = 0
+    plants: [Plant] = []
+    seeds: [string: int] = ["carrot": 3]
+}
+```
+
+Each field has a default, which a new player starts with.
+
+## When it loads and saves
+
+A `saved struct` loads when the player joins, and is saved:
+
+- when they leave
+- every minute
+- at once when Roblox says the server will restart, usually minutes ahead
+- when the server shuts down
+
+While one server holds a player's save, no other loads it. A second server waits for the first to let go, and takes it over after 30 seconds. A failed call is tried again, backing off.
+
+## Using it
+
+`Garden.of(player)` gives the player's save once it has loaded, so it is a `Garden?`:
+
+```rivet
+fn pay(player: Player, amount: int) {
+    let garden = Garden.of(player) ?? return
+    garden.coins += amount
+}
+```
+
+Change it as any struct; the next save writes it. `on Garden.loaded` runs once a player's save has loaded, with the save:
+
+```rivet
+on Garden.loaded |player, garden| {
+    print("{player.Name} has {garden.coins} coins")
+}
+```
+
+On a client, `Garden.mine` is the client's own player's save, as the server last sent it. It is never `nil` there, read-only, and a screen that reads it follows it:
+
+```rivet
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Purse", Parent: gui) {
+        TextLabel(Text: "{Garden.mine.coins} coins")
+    }
+}
+```
+
+A field marked `@leaderboard` is shown on Roblox's leaderboard as well: [Players](players.md#the-leaderboard).
+
+## What a field can hold
+
+Ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 0
+    shed: Part? = nil
+}
+```
+
+```text
+main.rivet:3:5: error: a data store can't keep `shed`: it holds Part
+  3 |     shed: Part? = nil
+    |     ^^^^
+   help: an Instance can't be saved: save what makes it, such as its position
+```
+
+## Changing a save's shape
+
+Games change, and old saves must still load.
+
+- **A new field** loads as its default for a save that doesn't have it.
+- **A value that no longer fits** its field, after the type changed, loads as the default.
+- **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
+- **A renamed field** loads from its old name with `@was(old)`:
+
+```rivet,new
+saved struct Garden {
+    @was(gold)
+    coins: int = 40
+}
+```
+
+The editor's rename adds `@was` for you when you rename a saved field.
+
+## Robux purchases
+
+`@product(id)` before a `server remote fn` makes it a developer product, with the id the Creator Dashboard gives it. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase:
+
+```rivet
+@product(3485522871)
+server remote fn seed_pack(player: Player, garden: Garden) {
+    garden.coins += 250
+}
+
+client {
+    seed_pack()
+}
+```
+
+The purchase is recorded in the save, and the save is written before Roblox hears that it was given. So a purchase that Roblox asks about again, on this server or another after a crash, is never given twice: the hardest part of `ProcessReceipt`, done. Its lines can't wait.
+
+## Data stores by hand
+
+For data that isn't one player's, such as a global board, Roblox's data stores are there, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`. The value is `any`, so a `let` names its type, or `as?` asks:
+
+```rivet,new
+let store = DataStoreService.GetDataStore("Board")!
+
+fn add_win(key: string) -> int {
+    let (wins, _) = await store.UpdateAsync(key, |old, info| {
+        let had: int = old ?? 0
+        (had + 1, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
+    })
+
+    wins ?? 0
+}
+
+fn wins_of(key: string) -> int {
+    let (saved, _) = await store.GetAsync(key)
+    saved as? int ?? 0
+}
+```
+
+A data store call can fail; wrap it in `catch` to handle the failure where it happens ([chapter 9](../tour/09-results.md)).
+
+## Testing saves
+
+In a test, `await join("Ana")` loads Ana's save, `await leave(ana)` waits until it is written, and joining again as `"Ana"` loads it back. A test's saves are removed after it:
+
+```rivet,new
+saved struct Garden {
+    coins: int = 40
+}
+
+fn pay(player: Player, amount: int) {
+    let garden = Garden.of(player) ?? return
+    garden.coins += amount
+}
+
+test("coins stay after leaving") {
+    let ana = await join("Ana")
+    pay(ana, 10)
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Garden.of(back)!.coins == 50)
+}
+```
+
+```text
+$ rivet test my-game
+ok    coins stay after leaving
+1 test: 1 passed, 0 failed
+```
+
+## Where it is in the reference
+
+[language.md, Saved data](../../language.md#saved-data).
