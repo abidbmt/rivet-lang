@@ -1114,6 +1114,7 @@ impl<'a> Linter<'a> {
             Ty::Bool
             | Ty::Int
             | Ty::Number
+            | Ty::Moment
             | Ty::String
             | Ty::Class(_)
             | Ty::Tag(_)
