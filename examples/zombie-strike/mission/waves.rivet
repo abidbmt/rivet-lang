@@ -1,0 +1,95 @@
+use here.{DUNGEON}
+use rooms.{Room}
+use zombies.{spawn_zombie, hunt}
+use kinds.{zombie_level, SPECIALS, KINDS}
+use lives.{respawn_at}
+
+-- A wave room's parts: a wall that shuts it once everyone is in, and the space inside it.
+type WaveRoom = Model {
+    ArenaBlocker: BasePart
+    Inside: BasePart
+}
+
+let SPECIAL_RATE = 0.1
+let SHUT_AFTER = 3
+let IDLE_DEFENSE = 0.5
+let IDLE_TIME = 1.75
+let SPAWN_EVERY = 1.5
+let ACTIVE = [6, 7, 7, 8, 8]
+let TO_KILL = [18, 22, 26, 30, 32]
+
+-- How many zombies a wave room's players must kill.
+pub fn wave_zombies() -> int {
+    TO_KILL[DUNGEON.difficulty]
+}
+
+-- A wave room: three seconds after its gate opens it shuts behind everyone, anyone still outside
+-- is brought in, and zombies keep coming, a few at a time, until enough are dead.
+pub fn start_wave(room: Room) {
+    let wave = room.model as? WaveRoom ?? error("{room.model.Name} is not a wave room")
+    let blocker = wave.ArenaBlocker
+    blocker.Parent = nil
+    await task.wait(SHUT_AFTER)
+    blocker.Parent = wave
+    let floor = wave.PrimaryPart ?? error("{wave.Name} has no PrimaryPart")
+    let spots: [Attachment] = []
+
+    for child in floor.GetChildren() {
+        if let spot = child as? Attachment {
+            if spot.Name == "ZombieSpawn" {
+                spots.push(spot)
+            }
+        }
+    }
+
+    for player in Players.playing {
+        let body = player.Character ?? continue
+
+        if not wave.Inside.players.contains(player) {
+            body.PivotTo(CFrame(respawn_at))
+        }
+    }
+
+    var to_spawn = wave_zombies()
+    var alive = 0
+    let done = Lifetime(within: wave)
+
+    every(SPAWN_EVERY) until done {
+        if to_spawn == 0 or alive >= ACTIVE[DUNGEON.difficulty] {
+            return
+        }
+
+        let pool = if math.random() <= SPECIAL_RATE and SPECIALS.len() > 0 { SPECIALS } else { KINDS }
+        let spot = spots[math.random(spots.len())]
+        let walker = spawn_zombie(pool[math.random(pool.len())], zombie_level(), spot.WorldPosition, pool == SPECIALS)
+        alive += 1
+        to_spawn -= 1
+        walker.body.HumanoidRootPart.Anchored = true
+        walker.defenses.push(IDLE_DEFENSE)
+
+        after(IDLE_TIME) until walker.alive {
+            walker.defenses.clear()
+            walker.body.HumanoidRootPart.Anchored = false
+            hunt(walker, nil)
+        }
+
+        on walker.alive.ended {
+            alive -= 1
+
+            if to_spawn == 0 and alive == 0 {
+                done.end()
+                wave_over(room.model)
+            }
+        }
+    }
+
+    loop {
+        let cleared = await wave_over
+
+        if cleared == room.model {
+            return
+        }
+    }
+}
+
+event fn wave_over(room: Model)

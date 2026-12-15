@@ -1,0 +1,590 @@
+use items.{Rarity}
+
+-- The kinds of zombie, by the name each has in the original's Zombies folder.
+pub enum ZombieKind {
+    AoE
+    Blizzard
+    Bomber
+    Boss
+    Common
+    DarkMagic
+    Enchanter
+    Fast
+    Flamecaster
+    Gravity
+    Gunslinger
+    Lasso
+    MegaSnowball
+    Meteor
+    Projectile
+    Shielder
+    Shotgun
+    Sniper
+    Splitter
+    SplitterBaby
+    Strong
+    Taser
+    Turret
+    Ultra
+}
+
+-- A number a zombie's kind gives it, by difficulty.
+pub enum Stat {
+    ActivationTime
+    BabiesSpawned
+    BaseSpinDamage
+    BaseSpinSpeed
+    Buff
+    Cooldown
+    Damage
+    DamageReceivedScale
+    Delay
+    EnragedSpeed
+    FlameBreathDamage
+    FloorLaserDamage
+    Health
+    IcicleDamage
+    IcicleTimer
+    MagicMissilesDamage
+    MassiveLaserDamage
+    MassiveLaserWindup
+    MaxHealthDamage
+    MeteorCooldown
+    MeteorDamage
+    MissileRingDamage
+    QuadLaserChargeTime
+    QuadLaserDamage
+    QuadLaserRateOfFire
+    QuadLaserTime
+    Range
+    ReactionTime
+    RespawnTime
+    ShootFrenzyDamage
+    SlamAttackDamage
+    SlamRings
+    SnowballDamage
+    Speed
+    SpinAttackDamage
+    StunDuration
+    SummonCount
+    SummonHeal
+    SummonMaxHeal
+    TriLaserCount
+    TriLaserDamage
+}
+
+pub enum Difficulty {
+    Easy
+    Medium
+    Hard
+    VeryHard
+    Extreme
+
+    fn name(self) -> string {
+        match self {
+            Easy => "Easy"
+            Medium => "Medium"
+            Hard => "Hard"
+            VeryHard => "Very Hard"
+            Extreme => "Extreme"
+        }
+    }
+
+    fn color(self) -> Color3 {
+        match self {
+            Easy => Color3.fromRGB(76, 209, 55)
+            Medium => Color3.fromRGB(251, 197, 49)
+            Hard => Color3.fromRGB(232, 65, 24)
+            VeryHard => Color3.fromRGB(30, 55, 153)
+            Extreme => Color3.fromRGB(109, 35, 35)
+        }
+    }
+
+    -- The gold a mission of this difficulty gives.
+    fn gold(self) -> int {
+        match self {
+            Easy => 250
+            Medium => 320
+            Hard => 340
+            VeryHard => 370
+            Extreme => 420
+        }
+    }
+}
+
+-- What a campaign drops: armor, helmets and each kind of gun.
+pub enum LootKind {
+    Armor
+    Helmet
+    Pistol
+    Rifle
+    SMG
+    Shotgun
+    Sniper
+    Crystal
+}
+
+asset struct CampaignArt {
+    @id(4473244330)
+    retro_city: Image
+
+    @id(4473244539)
+    factory: Image
+
+    @id(4473242430)
+    firelands: Image
+
+    @id(4494569889)
+    frostlands: Image
+
+    @id(4556892743)
+    wild_wild_west: Image
+
+    @id(4708947976)
+    magic_tower: Image
+}
+
+pub struct DifficultyInfo {
+    min_level: int
+    times_played: int? = nil
+    style: Difficulty
+    rooms: int
+    xp: int
+    zombie_spawn_rate: number
+    boss_health: int? = nil
+}
+
+pub struct Campaign {
+    name: string
+    image: string
+    zombie_types: [ZombieKind: int]
+    special_zombies: [ZombieKind]
+    loading_color: Color3
+    locked_arena: bool = false
+    scales: bool = false
+    treasure_delay: number = 4      -- seconds before a treasure room's gate opens
+    crystal_drops: int = 0
+    difficulties: [DifficultyInfo]
+    loot: [LootKind: [Rarity: [int]]]
+    stats: [ZombieKind: [Stat: [number]]]
+    aggro_range: number
+
+    -- A zombie's number at a difficulty, counted from 1.
+    fn stat(self, kind: ZombieKind, stat: Stat, difficulty: int) -> number? {
+        let stats = self.stats[kind] ?? return nil
+        let values = stats[stat] ?? return nil
+        values[difficulty]
+    }
+}
+
+pub let CAMPAIGNS = [
+    Campaign(
+        name: "The Retro City",
+        image: CampaignArt.retro_city,
+        zombie_types: [.Bomber: 1, .Common: 3, .Fast: 1, .Strong: 1],
+        special_zombies: [.Shielder, .Splitter],
+        loading_color: Color3.fromRGB(253, 166, 255),
+        difficulties: [
+            DifficultyInfo(min_level: 1, style: .Easy, rooms: 4, xp: 600, zombie_spawn_rate: 0.5, boss_health: 2000),
+            DifficultyInfo(min_level: 6, style: .Medium, rooms: 6, xp: 1000, zombie_spawn_rate: 0.65, boss_health: 4000),
+            DifficultyInfo(min_level: 32, style: .Hard, rooms: 7, xp: 15000, zombie_spawn_rate: 0.75, boss_health: 34000),
+            DifficultyInfo(min_level: 56, style: .VeryHard, rooms: 8, xp: 500000, zombie_spawn_rate: 0.75, boss_health: 148000),
+            DifficultyInfo(min_level: 78, style: .Extreme, rooms: 9, xp: 25500000, zombie_spawn_rate: 0.75, boss_health: 220000),
+        ],
+        loot: [
+            .Armor: [.Common: [1, 2, 3, 4, 5, 6, 7], .Uncommon: [8, 9, 10, 11, 12, 13], .Rare: [14], .Epic: [15], .Legendary: [16]],
+            .Helmet: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Pistol: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Rifle: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .SMG: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Shotgun: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Sniper: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+        ],
+        stats: [
+            .Bomber: [
+                .Damage: [50, 110, 240, 700, 1200],
+                .Delay: [1, 1, 1, 1, 1],
+                .Health: [20, 51, 285, 486, 1100],
+                .Speed: [16, 16.5, 17, 17.1, 17.5],
+            ],
+            .Common: [
+                .Damage: [25, 60, 145, 350, 620],
+                .Health: [50, 130, 550, 980, 2282],
+                .Speed: [13, 13.5, 14, 14.1, 14.5],
+            ],
+            .Fast: [
+                .Damage: [25, 60, 145, 350, 620],
+                .Health: [35, 91, 385, 686, 1600],
+                .Speed: [14, 14.5, 15, 15.1, 15.5],
+            ],
+            .Shielder: [
+                .Damage: [0, 90, 217.5, 525, 930],
+                .EnragedSpeed: [0, 19, 20, 20, 21],
+                .Health: [0, 325, 1320, 2205, 5500],
+                .Speed: [0, 12.5, 13, 13.1, 13.5],
+            ],
+            .Splitter: [
+                .BabiesSpawned: [0, 0, 2, 2, 3],
+                .Damage: [0, 0, 500, 800, 1300],
+                .Health: [0, 0, 2500, 4000, 9000],
+                .Speed: [11, 11, 11, 11, 11],
+            ],
+            .SplitterBaby: [
+                .Damage: [0, 0, 100, 250, 400],
+                .Health: [0, 0, 300, 400, 1000],
+                .RespawnTime: [0, 0, 8, 7, 6],
+                .Speed: [0, 0, 17, 18, 20],
+            ],
+            .Strong: [
+                .Damage: [37.5, 90, 217.5, 525, 930],
+                .Health: [75, 195, 825, 1470, 3423],
+                .Speed: [12, 12.5, 13, 13.1, 13.5],
+            ],
+        ],
+        aggro_range: 180,
+    ),
+    Campaign(
+        name: "The Factory",
+        image: CampaignArt.factory,
+        zombie_types: [.AoE: 1, .Common: 3, .Fast: 1],
+        special_zombies: [.Gravity, .Taser],
+        loading_color: Color3.fromRGB(206, 206, 206),
+        difficulties: [
+            DifficultyInfo(min_level: 15, style: .Easy, rooms: 4, xp: 3000, zombie_spawn_rate: 0.65),
+            DifficultyInfo(min_level: 40, style: .Medium, rooms: 6, xp: 65000, zombie_spawn_rate: 0.7),
+            DifficultyInfo(min_level: 64, style: .Hard, rooms: 7, xp: 1500000, zombie_spawn_rate: 0.75),
+            DifficultyInfo(min_level: 86, style: .VeryHard, rooms: 7, xp: 82000000, zombie_spawn_rate: 0.8),
+            DifficultyInfo(min_level: 106, style: .Extreme, rooms: 7, xp: 1875000000, zombie_spawn_rate: 0.85),
+        ],
+        loot: [
+            .Armor: [.Common: [17], .Uncommon: [18], .Rare: [19], .Epic: [20], .Legendary: [21]],
+            .Helmet: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+            .Pistol: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Rifle: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .SMG: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Shotgun: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Sniper: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+        ],
+        stats: [
+            .AoE: [
+                .Damage: [100, 240, 700, 800, 950],
+                .Health: [520, 1200, 1500, 2600, 3300],
+                .Range: [25, 25, 25, 25, 25],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+            .Boss: [
+                .BaseSpinDamage: [300, 400, 800, 1500, 2500],
+                .BaseSpinSpeed: [1, 1.05, 1.1, 1.13, 1.2],
+                .FloorLaserDamage: [250, 300, 700, 1300, 2000],
+                .Health: [13000, 23000, 50000, 190000, 250000],
+                .QuadLaserChargeTime: [3, 2.8, 2.6, 2.5, 2.2],
+                .QuadLaserDamage: [300, 400, 800, 1500, 2500],
+                .QuadLaserRateOfFire: [6, 5, 5, 4, 3.5],
+                .QuadLaserTime: [1, 1.1, 1.2, 1.3, 1.4],
+            ],
+            .Common: [
+                .Damage: [29, 70, 160, 370, 680],
+                .Health: [250, 720, 1200, 2500, 2750],
+                .Speed: [13, 13.5, 14, 14.1, 14.5],
+            ],
+            .Fast: [
+                .Damage: [20, 50, 130, 300, 550],
+                .Health: [150, 500, 800, 2000, 2100],
+                .Speed: [16, 16, 16, 16, 16],
+            ],
+            .Gravity: [
+                .Damage: [29, 70, 160, 370, 680],
+                .Health: [1300, 2000, 2500, 3200, 4500],
+                .Speed: [4, 4, 4, 4, 4],
+            ],
+            .Taser: [
+                .Damage: [100, 240, 700, 800, 950],
+                .Health: [1800, 2500, 3400, 4800, 6000],
+                .Speed: [10, 10, 10, 10, 10],
+                .StunDuration: [0.5, 0.6, 0.7, 0.7, 0.7],
+            ],
+        ],
+        aggro_range: 60,
+    ),
+    Campaign(
+        name: "The Firelands",
+        image: CampaignArt.firelands,
+        zombie_types: [.AoE: 1, .Common: 3, .Fast: 1],
+        special_zombies: [.Flamecaster, .Meteor],
+        loading_color: Color3.fromRGB(255, 121, 32),
+        difficulties: [
+            DifficultyInfo(min_level: 20, style: .Easy, rooms: 4, xp: 3500, zombie_spawn_rate: 0.65),
+            DifficultyInfo(min_level: 44, style: .Medium, rooms: 6, xp: 120000, zombie_spawn_rate: 0.75),
+            DifficultyInfo(min_level: 68, style: .Hard, rooms: 7, xp: 2500000, zombie_spawn_rate: 0.85),
+            DifficultyInfo(min_level: 90, style: .VeryHard, rooms: 7, xp: 150000000, zombie_spawn_rate: 0.85),
+            DifficultyInfo(min_level: 110, style: .Extreme, rooms: 7, xp: 3000000000, zombie_spawn_rate: 0.85),
+        ],
+        loot: [
+            .Armor: [.Common: [22], .Uncommon: [23], .Rare: [24], .Epic: [25], .Legendary: [26]],
+            .Helmet: [.Common: [11], .Uncommon: [12], .Rare: [13], .Epic: [14], .Legendary: [15]],
+            .Pistol: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Rifle: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .SMG: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Shotgun: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Sniper: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+        ],
+        stats: [
+            .AoE: [
+                .Damage: [110, 260, 750, 900, 1100],
+                .Health: [620, 1400, 1800, 3000, 3400],
+                .Range: [25, 25, 25, 25, 25],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+            .Boss: [
+                .Health: [15000, 25000, 50000, 190000, 260000],
+                .MassiveLaserDamage: [600, 800, 1600, 3000, 5000],
+                .MassiveLaserWindup: [4, 3.6, 3.2, 2.8, 2.8],
+                .SummonCount: [3, 4, 5, 6, 6],
+                .TriLaserCount: [4, 5, 5, 6, 7],
+                .TriLaserDamage: [300, 400, 800, 1500, 2500],
+            ],
+            .Common: [
+                .Damage: [40, 100, 200, 460, 700],
+                .Health: [300, 800, 1350, 2700, 3000],
+                .Speed: [13, 13.5, 14, 14.1, 14.5],
+            ],
+            .Fast: [
+                .Damage: [30, 70, 140, 380, 620],
+                .Health: [200, 600, 1100, 2300, 2400],
+                .Speed: [17, 17, 17, 17, 17],
+            ],
+            .Flamecaster: [
+                .Damage: [20, 50, 100, 200, 350],
+                .Health: [900, 2100, 2500, 3500, 4200],
+                .Range: [40, 50, 60, 70, 80],
+                .Speed: [0, 0, 0, 0, 0],
+            ],
+            .Meteor: [
+                .Damage: [110, 260, 750, 900, 1100],
+                .Health: [1400, 2600, 3200, 4000, 5000],
+                .MeteorCooldown: [4, 3, 3, 3, 2],
+                .MeteorDamage: [110, 260, 750, 900, 1100],
+                .Speed: [14, 14, 14, 14, 14],
+            ],
+        ],
+        aggro_range: 60,
+    ),
+    Campaign(
+        name: "The Frostlands",
+        image: CampaignArt.frostlands,
+        zombie_types: [.AoE: 1, .Common: 3, .Fast: 1, .Projectile: 1, .Strong: 1],
+        special_zombies: [.Blizzard, .MegaSnowball],
+        loading_color: Color3.fromRGB(255, 255, 255),
+        difficulties: [
+            DifficultyInfo(min_level: 24, style: .Easy, rooms: 4, xp: 6500, zombie_spawn_rate: 0.6),
+            DifficultyInfo(min_level: 48, style: .Medium, rooms: 5, xp: 170000, zombie_spawn_rate: 0.7),
+            DifficultyInfo(min_level: 72, style: .Hard, rooms: 6, xp: 2500000, zombie_spawn_rate: 0.8),
+            DifficultyInfo(min_level: 94, style: .VeryHard, rooms: 6, xp: 290000000, zombie_spawn_rate: 0.8),
+            DifficultyInfo(min_level: 114, style: .Extreme, rooms: 6, xp: 7000000000, zombie_spawn_rate: 0.8),
+        ],
+        loot: [
+            .Armor: [.Common: [27], .Uncommon: [28], .Rare: [29], .Epic: [30], .Legendary: [31]],
+            .Helmet: [.Common: [16], .Uncommon: [17], .Rare: [18], .Epic: [19], .Legendary: [20]],
+            .Pistol: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+            .Rifle: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+            .SMG: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+            .Shotgun: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+            .Sniper: [.Common: [6], .Uncommon: [7], .Rare: [8], .Epic: [9], .Legendary: [10]],
+        ],
+        stats: [
+            .AoE: [
+                .Damage: [130, 300, 800, 990, 1300],
+                .Health: [1600, 1800, 2250, 3300, 3850],
+                .Range: [25, 25, 25, 25, 25],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+            .Blizzard: [
+                .Damage: [130, 300, 800, 990, 1300],
+                .Health: [4200, 4800, 5800, 7000, 8900],
+                .Speed: [15, 15, 15, 15, 15],
+            ],
+            .Boss: [
+                .Health: [15000, 25000, 50000, 195000, 265000],
+                .IcicleDamage: [130, 300, 800, 990, 1300],
+                .IcicleTimer: [6, 7, 8, 9, 10],
+                .SlamAttackDamage: [250, 500, 1200, 1500, 2200],
+                .SlamRings: [4, 5, 6, 7, 9],
+                .SpinAttackDamage: [130, 300, 800, 990, 1300],
+                .SummonCount: [7, 8, 9, 10, 11],
+                .SummonHeal: [0.5, 1, 1, 1, 1],
+                .SummonMaxHeal: [4, 7, 8, 8, 8],
+            ],
+            .Common: [
+                .Damage: [60, 120, 240, 500, 750],
+                .Health: [350, 900, 1500, 3000, 3300],
+                .Speed: [13, 13.5, 14, 14.1, 14.5],
+            ],
+            .Fast: [
+                .Damage: [60, 120, 240, 500, 750],
+                .Health: [220, 700, 1200, 2500, 2900],
+                .Speed: [17.5, 17.5, 17.5, 17.5, 17.5],
+            ],
+            .MegaSnowball: [
+                .Cooldown: [4, 3, 3, 3, 2],
+                .Damage: [130, 300, 800, 990, 1300],
+                .Health: [4200, 4800, 5800, 7000, 8900],
+                .SnowballDamage: [250, 500, 1200, 1500, 1800],
+                .Speed: [15, 15, 15, 15, 15],
+            ],
+            .Projectile: [
+                .Damage: [60, 120, 240, 500, 750],
+                .Health: [350, 900, 1500, 3000, 3300],
+                .Speed: [13, 13.5, 14, 14.1, 14.5],
+            ],
+            .Strong: [
+                .Damage: [130, 300, 800, 990, 1300],
+                .Health: [1600, 1800, 2250, 3300, 3850],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+        ],
+        aggro_range: 60,
+    ),
+    Campaign(
+        name: "The Wild Wild West",
+        image: CampaignArt.wild_wild_west,
+        zombie_types: [.Common: 3, .Gunslinger: 1, .Shotgun: 1],
+        special_zombies: [.Lasso, .Sniper],
+        loading_color: Color3.fromRGB(255, 194, 96),
+        locked_arena: true,
+        difficulties: [
+            DifficultyInfo(min_level: 28, style: .Easy, rooms: 4, xp: 8000, zombie_spawn_rate: 0.6),
+            DifficultyInfo(min_level: 52, style: .Medium, rooms: 6, xp: 350000, zombie_spawn_rate: 0.7),
+            DifficultyInfo(min_level: 74, style: .Hard, rooms: 7, xp: 11000000, zombie_spawn_rate: 0.8),
+            DifficultyInfo(min_level: 98, style: .VeryHard, rooms: 7, xp: 500000000, zombie_spawn_rate: 0.8),
+            DifficultyInfo(min_level: 118, style: .Extreme, rooms: 7, xp: 9000000000, zombie_spawn_rate: 0.8),
+        ],
+        loot: [
+            .Armor: [.Common: [32], .Uncommon: [33], .Rare: [34], .Epic: [35], .Legendary: [36]],
+            .Helmet: [.Common: [21], .Uncommon: [22], .Rare: [23], .Epic: [24], .Legendary: [25]],
+            .Pistol: [.Common: [11], .Uncommon: [12], .Rare: [13], .Epic: [14], .Legendary: [15]],
+            .Rifle: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .SMG: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Shotgun: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Sniper: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+        ],
+        stats: [
+            .Boss: [
+                .Health: [15000, 25000, 50000, 195000, 265000],
+                .ShootFrenzyDamage: [65, 150, 250, 300, 450],
+                .SummonCount: [3, 4, 4, 4, 4],
+            ],
+            .Common: [
+                .Damage: [80, 180, 300, 550, 800],
+                .Health: [400, 1000, 1700, 3200, 3600],
+                .Speed: [14, 14, 14, 15, 15],
+            ],
+            .Gunslinger: [
+                .ActivationTime: [1.1, 1.1, 1.1, 1.1, 1.1],
+                .Cooldown: [4, 4, 3, 3, 2],
+                .Damage: [160, 360, 600, 1100, 1600],
+                .Health: [400, 1000, 1700, 3200, 3600],
+                .Range: [40, 40, 50, 50, 70],
+                .Speed: [14, 14, 14, 15, 15],
+            ],
+            .Lasso: [
+                .Cooldown: [4, 3, 3, 3, 2],
+                .Damage: [200, 500, 800, 1400, 2200],
+                .Health: [5000, 6000, 7000, 8000, 10000],
+                .Speed: [10, 11, 11, 11, 12],
+            ],
+            .Shotgun: [
+                .ActivationTime: [1.1, 1.1, 1.1, 1.1, 1.1],
+                .Cooldown: [4, 4, 3, 3, 2],
+                .Damage: [80, 180, 300, 550, 800],
+                .Health: [600, 1200, 2300, 3500, 4200],
+                .Range: [30, 30, 30, 40, 50],
+                .Speed: [15, 15, 15, 15, 16],
+            ],
+            .Sniper: [
+                .Damage: [75, 150, 250, 450, 600],
+                .Health: [300, 900, 1500, 2500, 3000],
+                .Speed: [0, 0, 0, 0, 0],
+            ],
+        ],
+        aggro_range: 90,
+    ),
+    Campaign(
+        name: "The Magic Tower",
+        image: CampaignArt.magic_tower,
+        zombie_types: [.Common: 3, .Fast: 1, .Projectile: 1, .Strong: 1],
+        special_zombies: [.DarkMagic, .Enchanter],
+        loading_color: Color3.fromRGB(155, 89, 182),
+        locked_arena: true,
+        treasure_delay: 2.5,
+        crystal_drops: 2,
+        difficulties: [
+            DifficultyInfo(min_level: 10, style: .Easy, rooms: 4, xp: 1500, zombie_spawn_rate: 0.3),
+            DifficultyInfo(min_level: 36, style: .Medium, rooms: 6, xp: 25000, zombie_spawn_rate: 0.35),
+            DifficultyInfo(min_level: 60, style: .Hard, rooms: 7, xp: 1300000, zombie_spawn_rate: 0.4),
+            DifficultyInfo(min_level: 82, style: .VeryHard, rooms: 7, xp: 55000000, zombie_spawn_rate: 0.4),
+            DifficultyInfo(min_level: 102, style: .Extreme, rooms: 7, xp: 1400000000, zombie_spawn_rate: 0.45),
+        ],
+        loot: [
+            .Armor: [.Common: [47, 48, 49, 50, 51], .Uncommon: [46], .Rare: [45], .Epic: [44], .Legendary: [42, 43]],
+            .Crystal: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Helmet: [.Common: [36], .Uncommon: [35], .Rare: [34], .Epic: [33], .Legendary: [31, 32]],
+            .Pistol: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Rifle: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .SMG: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Shotgun: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+            .Sniper: [.Common: [1], .Uncommon: [2], .Rare: [3], .Epic: [4], .Legendary: [5]],
+        ],
+        stats: [
+            .Boss: [
+                .FlameBreathDamage: [120, 220, 500, 600, 850],
+                .Health: [11111, 20000, 42000, 169000, 245000],
+                .MagicMissilesDamage: [120, 220, 500, 600, 850],
+                .MissileRingDamage: [120, 220, 500, 600, 850],
+            ],
+            .Common: [
+                .Damage: [80, 190, 560, 635, 800],
+                .Health: [210, 660, 1100, 2382, 2600],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [14, 14.2, 14.4, 14.5, 14.75],
+            ],
+            .DarkMagic: [
+                .Damage: [80, 190, 560, 635, 800],
+                .Health: [600, 1200, 1700, 3000, 3700],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [10, 11, 11, 11, 11],
+            ],
+            .Enchanter: [
+                .Buff: [0.2, 0.22, 0.24, 0.26, 0.3],
+                .Damage: [100, 240, 700, 800, 950],
+                .Health: [440, 900, 1300, 2500, 3200],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [11, 12, 12, 12, 12],
+            ],
+            .Fast: [
+                .Damage: [40, 95, 280, 315, 400],
+                .Health: [110, 440, 660, 1542, 1700],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [16, 16.2, 16.4, 16.5, 16.75],
+            ],
+            .Projectile: [
+                .Damage: [40, 95, 280, 315, 400],
+                .Health: [100, 440, 660, 1542, 1700],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [8, 9, 9, 9, 9],
+            ],
+            .Strong: [
+                .Damage: [100, 240, 700, 800, 950],
+                .Health: [440, 900, 1300, 2500, 3200],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+            .Ultra: [
+                .Damage: [100, 240, 700, 800, 950],
+                .Health: [880, 1800, 2600, 4500, 6000],
+                .ReactionTime: [1, 1, 1, 1, 1],
+                .Speed: [13, 13.2, 13.4, 13.5, 13.75],
+            ],
+        ],
+        aggro_range: 60,
+    ),
+]

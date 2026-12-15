@@ -419,6 +419,20 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// Whether a value of this shape puts a byte or more in the buffer: an
+    /// Instance goes in the table beside it, and so may a whole struct.
+    fn in_buffer(&self, s: &Shape) -> bool {
+        match s {
+            Shape::Beside(_) => false,
+            Shape::Struct(st) => self
+                .w
+                .field_shapes(*st)
+                .iter()
+                .any(|(_, t)| self.in_buffer(t)),
+            _ => true,
+        }
+    }
+
     fn case_width(&self, e: EnumId) -> u32 {
         if self.w.p.enums[e as usize].cases.len() <= 256 {
             1
@@ -1106,13 +1120,14 @@ impl Gen<'_, '_> {
                     self.line(&format!("{n}, {at} = {readuint}({b}, {at}, {len})"));
                 }
                 if self.guarded && !(self.lone && each.is_some()) {
+                    // Items beside the buffer take none of it: the table
+                    // beside holds them, and each is checked as it is read.
                     let room = match each {
-                        Some(e) => format!("{n} * {e}"),
-                        None => n.clone(),
+                        Some(e) => format!(" or {n} * {e} > {len} - {at}"),
+                        None if self.in_buffer(t) => format!(" or {n} > {len} - {at}"),
+                        None => String::new(),
                     };
-                    self.fail(&format!(
-                        "{n} == nil or {n} > {cap} or {room} > {len} - {at}"
-                    ));
+                    self.fail(&format!("{n} == nil or {n} > {cap}{room}"));
                     self.checked = was || each.is_some();
                 }
                 self.line(&format!("local {v} = table.create({n})"));
