@@ -6016,7 +6016,7 @@ impl Writer<'_> {
             | Ty::Tag(_)
             | Ty::Kids(_)
             | Ty::Entity(_)
-            | Ty::Data(_)
+            | Ty::Data(..)
             | Ty::Enum(_) => true,
             Ty::Optional(t) => self.holds_no_table(*t),
             Ty::OwnEnum(e, args) => args.is_empty() && !self.p.enums[*e as usize].has_data(),

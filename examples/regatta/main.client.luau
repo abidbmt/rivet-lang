@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 956 2 964 8 965 9 967 11 968 12 970 13 971 14 973 16 974 17 975 18 981 11 982 29 983 30 984 31 985 32 986 38 988 41 989 42 990 41 992 80 993 81 994 82 995 81 996 83 997 81 998 84 999 81 1000 80 1002 88 1003 89 1004 90 1005 89 1006 91 1007 89 1008 92 1009 89 1010 88 1012 96 1013 97 1014 98 1015 97 1016 99 1017 97 1018 100 1019 97 1020 96 1022 105 1023 106 1024 107 1025 106 1026 108 1027 106 1028 109 1029 106 1030 105 1032 113 1033 114 1037 115 1038 114 1040 116 1041 114 1042 117 1043 114 1044 118 1045 114 1046 113 1048 122 1049 123 1053 124 1054 123 1056 125 1057 123 1058 126 1059 123 1060 127 1061 123 1062 122 1064 131 1065 132 1067 134 1068 135 1071 138 1072 135 1074 172 1075 173 1076 175 1079 176 1083 177 1086 178 1091 183 1092 178 1094 196 1095 197 1096 198 1097 197 1098 199 1099 197 1100 200 1101 197 1102 201 1103 197 1104 196 1106 206 1107 207 1109 209 1110 210 1113 213 1114 210 1116 464 1118 466 1119 467 1123 466 1127 699 1128 700 1129 701 1131 703 1132 704 1137 705 1138 704 1140 706 1141 704 1143 707 1144 704 1145 703 1147 711 1148 712 1153 713 1154 712 1156 714 1157 712 1159 715 1160 712 1161 711 1163 719 1164 720 1166 722 1167 723 1170 726 1171 727 1174 730 1175 727 1177 733 1178 734 1179 735 1182 736 1183 735 1185 739 1186 740 1187 741 1189 742 1192 745 1196 748 1197 749 1198 750 1199 751 1200 752 1201 753 1202 754 1203 755 1204 756 1206 757 1207 758 1214 749 1215 758 1217 762 1218 763 1220 765 1221 766 1224 768 1225 769 1230 773 1231 769 1233 776 1234 777 1236 779 1237 780 1240 783 1241 780 1243 786 1244 787 1245 788 1248 791 1249 788 1251 794 1253 795 1254 796 1260 798 1265 799 1268 800 1273 801 1274 802 1275 803 1276 804 1277 805 1278 806 1279 807 1280 808 1281 799 1284 811 1287 812 1292 813 1293 814 1294 815 1295 816 1296 817 1297 818 1298 819 1299 811 1302 822 1303 823 1304 824 1305 825 1306 826 1308 827 1309 828 1315 830 1317 831 1318 832 1319 833 1320 834 1321 835 1322 836 1323 837 1324 838 1325 830 1328 841 1331 842 1336 843 1337 844 1338 845 1339 846 1340 847 1341 848 1342 841 1345 851 1348 852 1353 853 1354 854 1355 855 1356 856 1357 857 1358 858 1359 851 1362 861 1363 862 1364 863 1365 864 1366 865 1367 866 1368 867 1369 868 1370 869 1371 870 1372 871 1377 873 1378 874 1381 875 1384 878 1387 880 1388 881 1392 884 1395 886 1396 887 1400 890 1401 891 1402 892 1403 893 1404 894 1405 895 1406 896 1407 897 1408 898 1410 899 1411 900 1418 890 1419 903 1420 904 1421 905 1422 906 1423 907 1424 908 1425 909 1426 910 1428 911 1429 912 1436 903 1438 915 1439 916 1443 822 1444 920 1446 921 1452 922 1457 923 1458 924 1459 925 1460 926 1461 927 1462 928 1464 929 1465 930 1472 920 1475 798 1481 0", {"captain.rivet", 0, "look.rivet", 28, "rules.rivet", 49, "water.rivet", 254, "race.rivet", 452, "screen.rivet", 693, "main.rivet", 933}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 975 2 983 8 984 9 986 11 987 12 989 13 990 14 992 16 993 17 994 18 1000 11 1001 29 1002 30 1003 31 1004 32 1005 38 1007 41 1008 42 1009 41 1011 80 1012 81 1013 82 1014 81 1015 83 1016 81 1017 84 1018 81 1019 80 1021 88 1022 89 1023 90 1024 89 1025 91 1026 89 1027 92 1028 89 1029 88 1031 96 1032 97 1033 98 1034 97 1035 99 1036 97 1037 100 1038 97 1039 96 1041 105 1042 106 1043 107 1044 106 1045 108 1046 106 1047 109 1048 106 1049 105 1051 113 1052 114 1056 115 1057 114 1059 116 1060 114 1061 117 1062 114 1063 118 1064 114 1065 113 1067 122 1068 123 1072 124 1073 123 1075 125 1076 123 1077 126 1078 123 1079 127 1080 123 1081 122 1083 131 1084 132 1086 134 1087 135 1090 138 1091 135 1093 172 1094 173 1095 175 1098 176 1102 177 1105 178 1110 183 1111 178 1113 196 1114 197 1115 198 1116 197 1117 199 1118 197 1119 200 1120 197 1121 201 1122 197 1123 196 1125 206 1126 207 1128 209 1129 210 1132 213 1133 210 1135 464 1137 466 1138 467 1142 466 1146 699 1147 700 1148 701 1150 703 1151 704 1156 705 1157 704 1159 706 1160 704 1162 707 1163 704 1164 703 1166 711 1167 712 1172 713 1173 712 1175 714 1176 712 1178 715 1179 712 1180 711 1182 719 1183 720 1185 722 1186 723 1189 726 1190 727 1193 730 1194 727 1196 733 1197 734 1198 735 1201 736 1202 735 1204 739 1205 740 1206 741 1208 742 1211 745 1215 748 1216 749 1217 750 1218 751 1219 752 1220 753 1221 754 1222 755 1223 756 1225 757 1226 758 1233 749 1234 758 1236 762 1237 763 1239 765 1240 766 1243 768 1244 769 1249 773 1250 769 1252 776 1253 777 1255 779 1256 780 1259 783 1260 780 1262 786 1263 787 1264 788 1267 791 1268 788 1270 794 1272 795 1273 796 1279 798 1284 799 1287 800 1292 801 1293 802 1294 803 1295 804 1296 805 1297 806 1298 807 1299 808 1300 799 1303 811 1306 812 1311 813 1312 814 1313 815 1314 816 1315 817 1316 818 1317 819 1318 811 1321 822 1322 823 1323 824 1324 825 1325 826 1327 827 1328 828 1334 830 1336 831 1337 832 1338 833 1339 834 1340 835 1341 836 1342 837 1343 838 1344 830 1347 841 1350 842 1355 843 1356 844 1357 845 1358 846 1359 847 1360 848 1361 841 1364 851 1367 852 1372 853 1373 854 1374 855 1375 856 1376 857 1377 858 1378 851 1381 861 1382 862 1383 863 1384 864 1385 865 1386 866 1387 867 1388 868 1389 869 1390 870 1391 871 1396 873 1397 874 1400 875 1403 878 1406 880 1407 881 1411 884 1414 886 1415 887 1419 890 1420 891 1421 892 1422 893 1423 894 1424 895 1425 896 1426 897 1427 898 1429 899 1430 900 1437 890 1438 903 1439 904 1440 905 1441 906 1442 907 1443 908 1444 909 1445 910 1447 911 1448 912 1455 903 1457 915 1458 916 1462 822 1463 920 1465 921 1471 922 1476 923 1477 924 1478 925 1479 926 1480 927 1481 928 1483 929 1484 930 1491 920 1494 798 1500 0", {"captain.rivet", 0, "look.rivet", 28, "rules.rivet", 49, "water.rivet", 254, "race.rivet", 452, "screen.rivet", 693, "main.rivet", 933}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -198,35 +198,47 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -235,26 +247,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -266,17 +280,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -947,7 +966,7 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 			end
 		end
 
-		rivet_show(table.unpack(shows))
+		rivet_show_sets(nil, nil, table.unpack(shows))
 	end)
 
 	return mine
@@ -1266,10 +1285,10 @@ do
 				local _11 = Instance.new("TextLabel")
 
 				local function _12()
-					return `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
+					_11.Text = `{Captain.record.coins} coins    {Captain.record.wins} wins in {Captain.record.races} races`
 				end
 
-				rivet_follow(_11, "Text", _12, rivet_shows[5], rivet_shows[6], rivet_shows[7])
+				rivet_follow(_11, _12, rivet_shows[5], rivet_shows[6], rivet_shows[7])
 				_11.Position = UDim2.new(0, 16, 0, 16)
 				_11.Size = UDim2.new(0, 420, 0, 30)
 				_11.BackgroundTransparency = 1
@@ -1285,10 +1304,10 @@ do
 				local _13 = Instance.new("TextLabel")
 
 				local function _14()
-					return stage_text()
+					_13.Text = stage_text()
 				end
 
-				rivet_follow(_13, "Text", _14, rivet_shows[2])
+				rivet_follow(_13, _14, rivet_shows[2])
 				_13.Position = UDim2.new(0, 16, 0, 48)
 				_13.Size = UDim2.new(0, 520, 0, 24)
 				_13.BackgroundTransparency = 1
@@ -1329,10 +1348,10 @@ do
 					local _17 = Instance.new("TextLabel")
 
 					local function _18()
-						return design_text()
+						_17.Text = design_text()
 					end
 
-					rivet_follow(_17, "Text", _18, rivet_shows[3], rivet_shows[4])
+					rivet_follow(_17, _18, rivet_shows[3], rivet_shows[4])
 					_17.Position = UDim2.new(0, 12, 0, 38)
 					_17.Size = UDim2.new(1, -24, 0, 22)
 					_17.BackgroundTransparency = 1
@@ -1346,10 +1365,10 @@ do
 					local _19 = Instance.new("TextLabel")
 
 					local function _20()
-						return sums_text()
+						_19.Text = sums_text()
 					end
 
-					rivet_follow(_19, "Text", _20, rivet_shows[2], rivet_shows[3], rivet_shows[4])
+					rivet_follow(_19, _20, rivet_shows[2], rivet_shows[3], rivet_shows[4])
 					_19.Position = UDim2.new(0, 12, 0, 62)
 					_19.Size = UDim2.new(1, -24, 0, 18)
 					_19.BackgroundTransparency = 1
@@ -1444,16 +1463,16 @@ do
 			local textlabel = Instance.new("TextLabel")
 
 			local function _27()
-				return note
+				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, "Text", _27, rivet_shows[1])
+			rivet_follow(textlabel, _27, rivet_shows[1])
 
 			local function _28()
-				return note ~= ""
+				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, "Visible", _28, rivet_shows[1])
+			rivet_follow(textlabel, _28, rivet_shows[1])
 			textlabel.Position = UDim2.new(0.5, -260, 1, -120)
 			textlabel.Size = UDim2.new(0, 520, 0, 36)
 			textlabel.BackgroundColor3 = PANEL

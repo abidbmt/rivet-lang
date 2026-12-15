@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1389 67 1399 13 1400 14 1401 13 1403 17 1404 18 1405 19 1406 18 1407 20 1408 18 1409 21 1410 18 1411 22 1412 18 1413 17 1415 27 1416 28 1417 29 1418 28 1419 30 1420 28 1421 31 1422 28 1423 32 1424 28 1425 27 1427 36 1428 37 1429 38 1430 37 1431 39 1432 37 1433 40 1434 37 1435 41 1436 37 1437 36 1439 46 1440 47 1442 49 1443 50 1446 53 1447 50 1449 57 1450 58 1452 60 1453 61 1456 64 1457 61 1459 75 1460 76 1461 78 1464 79 1467 82 1468 79 1470 85 1471 86 1472 85 1474 100 1475 101 1476 102 1477 103 1478 104 1479 105 1480 129 1482 131 1483 132 1489 133 1491 134 1494 135 1498 138 1499 140 1502 139 1514 143 1536 145 1542 146 1543 147 1544 149 1547 150 1548 151 1551 154 1553 155 1555 156 1558 144 1561 159 1562 161 1568 162 1569 164 1572 165 1573 166 1576 169 1578 170 1580 171 1583 160 1595 175 1596 176 1598 178 1599 179 1605 180 1608 183 1609 184 1611 186 1612 187 1613 188 1617 189 1620 190 1624 194 1626 196 1627 197 1628 198 1632 202 1633 198 1635 206 1637 207 1638 208 1639 209 1640 210 1641 211 1642 212 1643 213 1644 206 1646 216 1648 217 1649 218 1650 219 1651 220 1652 216 1654 223 1655 224 1656 225 1657 226 1658 227 1659 228 1660 229 1662 231 1663 232 1667 234 1668 235 1671 238 1677 239 1680 240 1685 241 1686 242 1687 243 1688 244 1689 245 1690 239 1694 238 1697 223 1699 251 1700 252 1702 254 1703 255 1705 257 1706 258 1712 259 1713 260 1715 261 1718 262 1720 263 1724 266 1726 268 1727 269 1732 275 1733 276 1736 277 1738 279 1739 280 1742 283 1744 285 1745 286 1747 287 1750 288 1754 292 1756 294 1760 295 1773 294 1776 0", {"main.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1408 67 1418 13 1419 14 1420 13 1422 17 1423 18 1424 19 1425 18 1426 20 1427 18 1428 21 1429 18 1430 22 1431 18 1432 17 1434 27 1435 28 1436 29 1437 28 1438 30 1439 28 1440 31 1441 28 1442 32 1443 28 1444 27 1446 36 1447 37 1448 38 1449 37 1450 39 1451 37 1452 40 1453 37 1454 41 1455 37 1456 36 1458 46 1459 47 1461 49 1462 50 1465 53 1466 50 1468 57 1469 58 1471 60 1472 61 1475 64 1476 61 1478 75 1479 76 1480 78 1483 79 1486 82 1487 79 1489 85 1490 86 1491 85 1493 100 1494 101 1495 102 1496 103 1497 104 1498 105 1499 129 1501 131 1502 132 1508 133 1510 134 1513 135 1517 138 1518 140 1521 139 1533 143 1555 145 1561 146 1562 147 1563 149 1566 150 1567 151 1570 154 1572 155 1574 156 1577 144 1580 159 1581 161 1587 162 1588 164 1591 165 1592 166 1595 169 1597 170 1599 171 1602 160 1614 175 1615 176 1617 178 1618 179 1624 180 1627 183 1628 184 1630 186 1631 187 1632 188 1636 189 1639 190 1643 194 1645 196 1646 197 1647 198 1651 202 1652 198 1654 206 1656 207 1657 208 1658 209 1659 210 1660 211 1661 212 1662 213 1663 206 1665 216 1667 217 1668 218 1669 219 1670 220 1671 216 1673 223 1674 224 1675 225 1676 226 1677 227 1678 228 1679 229 1681 231 1682 232 1686 234 1687 235 1690 238 1696 239 1699 240 1704 241 1705 242 1706 243 1707 244 1708 245 1709 239 1713 238 1716 223 1718 251 1719 252 1721 254 1722 255 1724 257 1725 258 1731 259 1732 260 1734 261 1737 262 1739 263 1743 266 1745 268 1746 269 1751 275 1752 276 1755 277 1757 279 1758 280 1761 283 1763 285 1764 286 1766 287 1769 288 1773 292 1775 294 1779 295 1792 294 1795 0", {"main.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -294,35 +294,47 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_scope: { () -> () }? = nil
-type RivetSet = { list: { () -> () }, live: { [() -> ()]: boolean }, dead: number }
+local rivet_scope: { any }? = nil
+
+type RivetSet = {
+	list: { (any?, string?) -> () },
+	live: { [(any?, string?) -> ()]: boolean },
+	dead: number,
+	one: ((any?, string?) -> ())?,
+}
 
 local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0 }
+	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show(...: RivetSet)
-	local n = select("#", ...)
+local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+	local list, live = set.list, set.live
 
-	if n == 1 then
-		local set = ...
-		local list, live = set.list, set.live
+	for j = 1, #list do
+		local show = list[j]
 
-		for j = 1, #list do
-			local show = list[j]
-
-			if live[show] then
-				show()
-			end
+		if live[show] then
+			show(item, field)
 		end
-
-		return
 	end
+end
 
-	-- What follows several of the changes runs once.
+-- Small enough that Luau writes it in place at -O2.
+local function rivet_show(set: RivetSet, item: any?, field: string?)
+	local one = set.one
+
+	if one ~= nil then
+		one(item, field)
+	else
+		rivet_show_each(set, item, field)
+	end
+end
+
+-- What follows several of the changes runs once.
+local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 	local ran = {}
 
-	for i = 1, n do
+	for i = 1, select("#", ...) do
 		local set = select(i, ...)
 		local list, live = set.list, set.live
 
@@ -331,26 +343,28 @@ local function rivet_show(...: RivetSet)
 
 			if live[show] and not ran[show] then
 				ran[show] = true
-				show()
+				show(item, field)
 			end
 		end
 	end
 end
 
-local function rivet_join(sets: { RivetSet }, show: () -> ())
+-- A set with one function runs it alone, with no walk.
+local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
+		set.one = if #set.list - set.dead == 1 then show else nil
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: () -> ())
+local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
 			set.dead += 1
 
-			if set.dead > 16 and set.dead * 2 > #set.list then
+			if set.dead * 2 > #set.list then
 				local list = {}
 
 				for _, f in set.list do
@@ -362,17 +376,22 @@ local function rivet_leave(sets: { RivetSet }, show: () -> ())
 				set.list = list
 				set.dead = 0
 			end
+
+			set.one = nil
+
+			if #set.list - set.dead == 1 then
+				for _, f in set.list do
+					if set.live[f] then
+						set.one = f
+					end
+				end
+			end
 		end
 	end
 end
 
-local function rivet_follow(instance: Instance, property: string, value: () -> any, ...: RivetSet)
-	(instance :: any)[property] = value()
-
-	local function show()
-		(instance :: any)[property] = value()
-	end
-
+local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+	show()
 	local sets = { ... }
 	rivet_join(sets, show)
 
@@ -1678,10 +1697,10 @@ do
 			local _6 = Instance.new("TextLabel")
 
 			local function _7()
-				return `{short(total)} gears made here`
+				_6.Text = `{short(total)} gears made here`
 			end
 
-			rivet_follow(_6, "Text", _7, rivet_shows[4])
+			rivet_follow(_6, _7, rivet_shows[4])
 			_6.Size = UDim2.new(1, 0, 1, 0)
 			_6.BackgroundTransparency = 1
 			_6.TextColor3 = BRASS
@@ -1762,10 +1781,10 @@ Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:275", function(player, 
 			_8.Name = "Made"
 
 			local function _9()
-				return workshop.made
+				_8.Value = workshop.made
 			end
 
-			rivet_follow(_8, "Value", _9, rivet_shows[8])
+			rivet_follow(_8, _9, rivet_shows[8])
 			_8.Parent = folder
 		end
 	end
