@@ -69,6 +69,10 @@ Times the program's `bench` blocks off Roblox, each in a Luau of its own, twice:
 
 Compiles one file and runs it on Luau's own runtime, off Roblox, printing what it prints, with errors named by Rivet line. For code that doesn't need Roblox, such as the tour's first chapters.
 
+### `rivet repl`
+
+Type Rivet and see what it gives, line by line: a value with its type, a `let` or `var` with its name. What was typed is kept, so later lines use earlier ones, and a block that isn't closed asks for more. It runs on Rivet's stand-in server, so Instances and `task` work as in a test. `:list`, `:drop`, `:clear`, `:save <file>`, `:quit`, `:help`.
+
 ### `rivet luau <file.rivet> [-O0|-O1]`
 
 Prints the Luau Rivet writes for a file: the server's, then each player's client's.
