@@ -7,7 +7,7 @@ local Lighting = game:GetService("Lighting")
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1836 677 1844 0 1930 311 1934 0 2006 15 2009 17 2010 18 2021 17 2023 22 2024 23 2026 25 2027 26 2033 28 2049 29 2053 33 2054 29 2056 36 2057 37 2078 71 2079 72 2081 81 2082 82 2083 83 2086 86 2089 87 2090 86 2091 88 2092 86 2093 89 2094 86 2095 90 2096 86 2097 83 2099 95 2100 96 2101 97 2102 96 2104 102 2105 103 2106 104 2107 103 2109 109 2110 110 2111 111 2114 114 2115 116 2116 114 2118 124 2119 125 2120 124 2122 129 2123 130 2124 129 2126 172 2127 173 2129 175 2130 176 2131 177 2132 178 2135 181 2138 184 2139 185 2140 186 2144 200 2147 202 2148 203 2152 204 2153 203 2154 205 2155 203 2156 202 2158 210 2159 211 2165 212 2168 215 2169 216 2173 219 2174 220 2175 221 2178 223 2179 224 2180 225 2181 226 2185 229 2186 230 2190 234 2191 235 2192 236 2195 238 2196 239 2201 243 2202 244 2203 245 2204 246 2205 247 2206 248 2207 249 2208 250 2213 322 2214 323 2220 324 2226 325 2232 327 2233 328 2236 331 2238 333 2239 334 2242 337 2244 338 2246 339 2248 340 2249 341 2252 345 2253 346 2259 347 2265 349 2266 350 2269 353 2271 354 2272 355 2273 356 2274 357 2276 359 2277 360 2281 406 2282 407 2283 408 2284 409 2285 410 2286 411 2287 412 2288 413 2289 414 2290 415 2291 416 2292 417 2293 425 2295 432 2297 436 2298 437 2304 438 2305 439 2307 441 2311 442 2313 443 2314 444 2315 445 2316 446 2317 447 2318 448 2319 442 2322 451 2324 452 2325 453 2326 454 2327 455 2328 456 2329 457 2330 458 2331 451 2334 461 2336 462 2337 463 2338 464 2339 465 2340 466 2341 467 2342 468 2343 461 2346 471 2350 472 2352 473 2353 474 2354 475 2355 476 2356 477 2357 478 2358 479 2359 472 2362 482 2363 483 2364 484 2365 485 2366 486 2367 487 2368 488 2369 489 2370 482 2372 492 2374 493 2375 494 2376 495 2377 496 2378 497 2379 498 2380 492 2383 501 2384 502 2385 503 2386 504 2387 505 2388 506 2389 507 2390 501 2391 510 2392 511 2395 471 2398 441 2399 515 2403 517 2404 518 2405 519 2407 520 2408 521 2409 522 2410 523 2411 524 2412 525 2413 526 2414 519 2418 531 2419 519 2421 535 2422 536 2429 537 2432 541 2433 542 2434 543 2435 544 2438 545 2441 548 2444 550 2445 548 2447 559 2448 560 2449 561 2452 560 2454 565 2455 566 2456 565 2458 677 2459 686 2462 687 2463 686 2464 689 2465 686 2466 677 2478 678 2490 684 2503 694 2504 695 2510 696 2514 698 2515 699 2518 700 2520 702 2524 707 2525 709 2531 711 2534 712 2535 713 2539 717 2542 718 2544 719 2547 708 2558 921 2559 922 2560 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1860 677 1868 0 1954 311 1958 0 2030 15 2033 17 2034 18 2045 17 2047 22 2048 23 2050 25 2051 26 2057 28 2073 29 2077 33 2078 29 2080 36 2081 37 2102 71 2103 72 2105 81 2106 82 2107 83 2110 86 2113 87 2114 86 2115 88 2116 86 2117 89 2118 86 2119 90 2120 86 2121 83 2123 95 2124 96 2125 97 2126 96 2128 102 2129 103 2130 104 2131 103 2133 109 2134 110 2135 111 2138 114 2139 116 2140 114 2142 124 2143 125 2144 124 2146 129 2147 130 2148 129 2150 172 2151 173 2153 175 2154 176 2155 177 2156 178 2159 181 2162 184 2163 185 2164 186 2168 200 2171 202 2172 203 2176 204 2177 203 2178 205 2179 203 2180 202 2182 210 2183 211 2189 212 2192 215 2193 216 2197 219 2198 220 2199 221 2202 223 2203 224 2204 225 2205 226 2209 229 2210 230 2214 234 2215 235 2216 236 2219 238 2220 239 2225 243 2226 244 2227 245 2228 246 2229 247 2230 248 2231 249 2232 250 2237 322 2238 323 2244 324 2250 325 2256 327 2257 328 2260 331 2262 333 2263 334 2266 337 2268 338 2270 339 2272 340 2273 341 2276 345 2277 346 2283 347 2289 349 2290 350 2293 353 2295 354 2296 355 2297 356 2298 357 2300 359 2301 360 2305 406 2306 407 2307 408 2308 409 2309 410 2310 411 2311 412 2312 413 2313 414 2314 415 2315 416 2316 417 2317 425 2319 432 2321 436 2322 437 2328 438 2329 439 2331 441 2335 442 2337 443 2338 444 2339 445 2340 446 2341 447 2342 448 2343 442 2346 451 2348 452 2349 453 2350 454 2351 455 2352 456 2353 457 2354 458 2355 451 2358 461 2360 462 2361 463 2362 464 2363 465 2364 466 2365 467 2366 468 2367 461 2370 471 2374 472 2376 473 2377 474 2378 475 2379 476 2380 477 2381 478 2382 479 2383 472 2386 482 2387 483 2388 484 2389 485 2390 486 2391 487 2392 488 2393 489 2394 482 2396 492 2398 493 2399 494 2400 495 2401 496 2402 497 2403 498 2404 492 2407 501 2408 502 2409 503 2410 504 2411 505 2412 506 2413 507 2414 501 2415 510 2416 511 2419 471 2422 441 2423 515 2427 517 2428 518 2429 519 2431 520 2432 521 2433 522 2434 523 2435 524 2436 525 2437 526 2438 519 2442 531 2443 519 2445 535 2446 536 2453 537 2456 541 2457 542 2458 543 2459 544 2462 545 2465 548 2468 550 2469 548 2471 559 2472 560 2473 561 2476 560 2478 565 2479 566 2480 565 2482 677 2483 686 2486 687 2487 686 2488 689 2489 686 2490 677 2502 678 2514 684 2527 694 2528 695 2534 696 2538 698 2539 699 2542 700 2544 702 2548 707 2549 709 2555 711 2558 712 2559 713 2563 717 2566 718 2568 719 2571 708 2582 921 2583 922 2584 0", {"assets.rivet", 0, "board.rivet", 5, "rules.rivet", 50, "rivet/round.rivet", 171, "round.rivet", 188, "climbers.rivet", 293, "look.rivet", 405, "tower.rivet", 417, "rivet/time.rivet", 538, "clockwork.rivet", 567, "rivet/note.rivet", 655, "keeper.rivet", 669, "screen.rivet", 752, "main.rivet", 917}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -668,9 +668,12 @@ remote_synced_round.Parent = rivet_remotes
 local remote_synced_wound_at = Instance.new("RemoteEvent")
 remote_synced_wound_at.Name = "synced_wound_at"
 remote_synced_wound_at.Parent = rivet_remotes
-local remote_input_Tower = Instance.new("RemoteEvent")
-remote_input_Tower.Name = "input Tower"
-remote_input_Tower.Parent = rivet_remotes
+local remote_input_Tower_ring = Instance.new("RemoteEvent")
+remote_input_Tower_ring.Name = "input Tower.ring"
+remote_input_Tower_ring.Parent = rivet_remotes
+local remote_input_Tower_wind = Instance.new("RemoteEvent")
+remote_input_Tower_wind.Name = "input Tower.wind"
+remote_input_Tower_wind.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function rivet_limit(per_second: number): (Player) -> boolean
@@ -913,10 +916,8 @@ do
 	end
 end
 
-local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
-	local heard = { states = {}, remote = remote, kinds = kinds }
-
-	local signals = {}
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
 	local function event()
 		local list = {}
@@ -945,18 +946,15 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		return e
 	end
 
-	for i, n in names do
-		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
-		heard[n] = signals[i]
-	end
-
 	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 
 	local function fresh()
 		local t = {}
 
-		for i, n in names do
-			t[n] = rest[kinds[i]]
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
 		end
 
 		return t
@@ -969,7 +967,7 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 
 	local calls = {}
 
-	remote.OnServerEvent:Connect(function(player, i, v)
+	local function allowed(player): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -980,54 +978,77 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		end
 
 		c[2] += 1
+		return c[2] <= 60
+	end
 
-		if c[2] > 60 then
-			return
+	for _, a in actions do
+		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+
+		if remote == nil then
+			continue
 		end
 
-		local kind = type(i) == "number" and kinds[i]
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
 
-		if not kind then
-			return
-		elseif kind == "Bool" then
-			if type(v) ~= "boolean" then
+		heard[n] = s
+
+		if hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
 				return
 			end
-		elseif kind == "Direction1D" then
-			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v then
 				return
 			end
-		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
-			return
-		end
 
-		local state = heard.states[player]
+			state[n] = v
 
-		if state == nil then
-			state = fresh()
-			heard.states[player] = state
-		end
-
-		local n = names[i]
-
-		if state[n] == v then
-			return
-		end
-
-		state[n] = v
-
-		local s = signals[i]
-
-		if kind == "Bool" then
-			if v then
-				s.Pressed.fire(player)
-			else
-				s.Released.fire(player)
+			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+				else
+					s.Released.fire(player)
+				end
 			end
-		end
 
-		s.StateChanged.fire(player, v)
-	end)
+			s.StateChanged.fire(player, v)
+		end)
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
@@ -1037,7 +1058,10 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 	return heard
 end
 
-local input_Tower = rivet_heard(remote_input_Tower, {"ring", "wind"}, {"Bool", "Bool"})
+local input_Tower = rivet_heard({
+	{ "ring", "Bool", "presses", remote_input_Tower_ring },
+	{ "wind", "Bool", "presses", remote_input_Tower_wind },
+})
 
 local function rivet_template(item: any): Instance
 	local t = item.template

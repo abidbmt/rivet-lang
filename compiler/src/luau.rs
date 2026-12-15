@@ -3140,19 +3140,11 @@ impl Writer<'_> {
                 self.line("rivet_reply.Name = \"rivet reply\"");
                 self.line("rivet_reply.Parent = rivet_remotes");
             }
-            for d in &self.p.inputs {
-                let def = &self.p.structs[d.sid as usize];
-                if def.input == Some(Side::Server) {
-                    self.line(&format!(
-                        "local remote_input_{} = Instance.new(\"RemoteEvent\")",
-                        def.name
-                    ));
-                    self.line(&format!(
-                        "remote_input_{}.Name = \"input {}\"",
-                        def.name, def.name
-                    ));
-                    self.line(&format!("remote_input_{}.Parent = rivet_remotes", def.name));
-                }
+            // One for each action of an input struct the server hears.
+            for (n, name) in self.input_remotes() {
+                self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
+                self.line(&format!("{n}.Name = \"{name}\""));
+                self.line(&format!("{n}.Parent = rivet_remotes"));
             }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
             if asks {
@@ -3201,14 +3193,10 @@ impl Writer<'_> {
                     ));
                 }
             }
-            for d in &self.p.inputs {
-                let def = &self.p.structs[d.sid as usize];
-                if def.input == Some(Side::Server) {
-                    self.line(&format!(
-                        "local remote_input_{} = rivet_remotes:WaitForChild(\"input {}\")",
-                        def.name, def.name
-                    ));
-                }
+            for (n, name) in self.input_remotes() {
+                self.line(&format!(
+                    "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
+                ));
             }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
@@ -3218,6 +3206,27 @@ impl Writer<'_> {
                 self.lines(crate::runtime::ASK);
             }
         }
+    }
+
+    /// The RemoteEvent of each action of an `input struct` that the server
+    /// hears: its local and its name, `input Net.swing`.
+    fn input_remotes(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        for d in &self.p.inputs {
+            let def = &self.p.structs[d.sid as usize];
+            if def.input != Some(Side::Server) {
+                continue;
+            }
+            for a in &d.actions {
+                if a.hears != Hears::Nothing {
+                    out.push((
+                        format!("remote_input_{}_{}", def.name, a.name),
+                        format!("input {}.{}", def.name, a.name),
+                    ));
+                }
+            }
+        }
+        out
     }
 
     /// Each `asset struct`'s animations and sounds, by name, with what to
@@ -3282,9 +3291,10 @@ impl Writer<'_> {
     }
 
     /// Each input struct: on the server, what each player's client sends of
-    /// the ones it hears (`runtime::HEARD`); on a client, each one's
-    /// `InputContext`, with its actions, bindings and touch buttons, which
-    /// send to the server what it hears (`runtime::INPUT`).
+    /// the ones it hears (`runtime::HEARD`), each action with what the
+    /// server hears of it and its RemoteEvent; on a client, each one's
+    /// `InputContext`, with its actions, bindings and touch buttons, each
+    /// action sending what the server hears (`runtime::INPUT`).
     fn inputs(&mut self) {
         let defs = self.p.inputs.clone();
         if self.side == Side::Server {
@@ -3298,21 +3308,22 @@ impl Writer<'_> {
             self.lines(crate::runtime::INPUT_HEARD);
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
-                let names: Vec<String> = d
-                    .actions
-                    .iter()
-                    .map(|a| format!("\"{}\"", a.name))
-                    .collect();
-                let kinds: Vec<String> = d
-                    .actions
-                    .iter()
-                    .map(|a| format!("\"{}\"", a.kind.name()))
-                    .collect();
-                self.line(&format!(
-                    "local input_{name} = rivet_heard(remote_input_{name}, {{{}}}, {{{}}})",
-                    names.join(", "),
-                    kinds.join(", ")
-                ));
+                self.line(&format!("local input_{name} = rivet_heard({{"));
+                self.indent += 1;
+                for a in &d.actions {
+                    let remote = match a.hears {
+                        Hears::Nothing => "nil".to_string(),
+                        _ => format!("remote_input_{name}_{}", a.name),
+                    };
+                    self.line(&format!(
+                        "{{ \"{}\", \"{}\", {}, {remote} }},",
+                        a.name,
+                        a.kind.name(),
+                        a.hears.luau()
+                    ));
+                }
+                self.indent -= 1;
+                self.line("})");
             }
             return;
         }
@@ -3320,11 +3331,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let remote = if def.input == Some(Side::Server) {
-                format!("remote_input_{name}")
-            } else {
-                "nil".to_string()
-            };
+            let server = def.input == Some(Side::Server);
             self.line(&format!(
                 "local input_{name}, input_{name}_actions = rivet_input(\"{name}\", {{"
             ));
@@ -3347,15 +3354,20 @@ impl Writer<'_> {
                     Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
                     None => "nil".into(),
                 };
+                let sends = if server && a.hears != Hears::Nothing {
+                    format!(", {}, remote_input_{name}_{}", a.hears.luau(), a.name)
+                } else {
+                    String::new()
+                };
                 self.line(&format!(
-                    "{{ \"{}\", \"{}\", {{ {} }}, {touch} }},",
+                    "{{ \"{}\", \"{}\", {{ {} }}, {touch}{sends} }},",
                     a.name,
                     a.kind.name(),
                     keys.join(", ")
                 ));
             }
             self.indent -= 1;
-            self.line(&format!("}}, {remote})"));
+            self.line("})");
         }
         for (sid, a, set) in std::mem::take(&mut self.input_watches) {
             let def = &self.p.structs[sid as usize];

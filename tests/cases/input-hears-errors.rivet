@@ -1,0 +1,26 @@
+input struct Moves {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys(.H, .ButtonY, touch: "Wave")
+    wave: bool
+}
+
+var swings = 0
+
+on Moves.swing.Pressed |_| {
+    swings += 1
+}
+
+test("a test that reads what no client sends") {
+    let ana = await join("Ana")
+    hold(ana, .MouseLeftButton)
+    expect(Moves.of(ana).swing)
+
+    on Moves.swing.Released |_| {
+        print("let go")
+    }
+
+    press(ana, .H)
+    press(ana, "Wave")
+}
