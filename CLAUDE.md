@@ -23,6 +23,7 @@ A new rule has to earn its place here.
 |---|---|
 | [plan.md](plan.md) | The plan, the sheet and the pains. Only the owner changes the sheet. |
 | [language.md](language.md) | Every form of Rivet. |
+| [docs/style.md](docs/style.md) | Writing Rivet well: for each job a game does, the form to write and the Luau habit it replaces. |
 | [decisions.md](decisions.md) | Every choice, one entry each, newest last. |
 | [syntax-map/](syntax-map/README.md) | The three syntax families over the same game code, and why B, braces, was picked. |
 | [compiler/](compiler/README.md) | The compiler and the `rivet` command. Its README lays out the stages. |
@@ -70,6 +71,7 @@ cargo run -- errors ../tests/roblox/oops   # its live errors, in Rivet lines
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
 - **Stand-ins**, when a community tool does a job Rivet doesn't yet, say STAND-IN and never shape Rivet: nobody writes their files by hand. None is left: Rivet writes its own place files since step 8.
+- **Rivet is written as [docs/style.md](docs/style.md) says,** in games, ports, tests and docs: when Rivet has a form for a job, that form, not the Luau way written in Rivet. A new form adds its line there.
 - **Game files hold game code.** Notes go in decisions.md or a folder's README, not at the top of a game.
 - **Only licensed code is ported or copied.** Code without a license is only counted.
 - **Write plainly:** the answer first, short sentences, code instead of description.
