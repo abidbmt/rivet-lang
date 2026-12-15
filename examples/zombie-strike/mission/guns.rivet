@@ -38,11 +38,11 @@ let NEAR_ENOUGH = 15
 -- The gun a player holds, put in their right hand as they spawn.
 on Players.spawned |player, character, life| {
     let profile = Profile.of(player) ?? return
+    let arms = Arms.of(player) ?? return
     let gun = profile.held()
     let stats = gun.stats()
     let items = ReplicatedStorage.FindFirstChild("Items")
     let model = items?.FindFirstChild("{gun.kind}{gun.model}")?.Clone() as? GunModel ?? return
-    let hand = character.FindFirstChild("RightHand") ?? character.FindFirstChild("Right Arm") ?? return
     model.Name = "Gun"
 
     for thing in model.GetDescendants() {
@@ -57,17 +57,19 @@ on Players.spawned |player, character, life| {
         }
     }
 
-    Motor6D(
-        Name: "GripMotor",
-        Part0: hand as? BasePart,
-        Part1: model.Handle,
-        C0: CFrame.Angles(-math.pi / 2, 0, 0),
-        C1: model.Handle.Grip.CFrame,
-        Parent: model.Handle,
-    )
+    -- The gun is held in the right hand, or the right arm of a blocky body.
+    if let hand = (character.FindFirstChild("RightHand") ?? character.FindFirstChild("Right Arm")) as? BasePart {
+        Motor6D(
+            Name: "GripMotor",
+            Part0: hand,
+            Part1: model.Handle,
+            C0: CFrame.Angles(-math.pi / 2, 0, 0),
+            C1: model.Handle.Grip.CFrame,
+            Parent: model.Handle,
+        )
+    }
 
     model.Parent = character
-    let arms = Arms.of(player) ?? return
     arms.hand = Held(gun: gun, stats: stats, model: model)
     arms.ammo = stats.magazine
     arms.magazine = stats.magazine
@@ -409,7 +411,6 @@ client fn hold_fire() {
         }
     }
 }
-
 
 -- A beam along each pellet's way, fading in a fifth of a second.
 client fn tracers(from: Vector3, ends: [Vector3]) {

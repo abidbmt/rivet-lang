@@ -134,7 +134,12 @@ pub fn wander(walker: Walker) {
     }
 
     let humanoid = walker.body.Humanoid
-    walker.mind = .Wander
+
+    -- A zombie is made wandering; one that gave up a hunt starts again.
+    if walker.mind != .Wander {
+        walker.mind = .Wander
+    }
+
     humanoid.WalkSpeed = WANDER_SPEED
     var x = math.random()
     var y = math.random()
@@ -368,8 +373,12 @@ pub fn spawn_zombie(kind: ZombieKind, level: int, at: Vector3, special: bool) ->
     let walker = Walker(kind: kind, body: body, level: level, alive: Lifetime(within: body))
     walkers.push(walker)
 
-    on humanoid.Died until walker.alive {
-        die(walker)
+    -- Its health reaching nothing is its death at once, on the server's
+    -- frame, not when Roblox's physics next moves it into the Dead state.
+    on humanoid.HealthChanged until walker.alive |health| {
+        if health <= 0 {
+            die(walker)
+        }
     }
 
     jump_now_and_then(walker)

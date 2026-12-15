@@ -122,7 +122,6 @@ on hurt_player |player, damage| {
     body.Humanoid.TakeDamage(taken)
 }
 
-
 -- A dead player asks to come back: they do, at the last gate's respawn point, for a tenth of
 -- their gold from the mission, up to five times.
 @limit(per_second: 1)

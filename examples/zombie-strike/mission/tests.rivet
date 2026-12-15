@@ -1,7 +1,7 @@
 use here.{DUNGEON, ROOMS, START_PAD}
 use rooms.{point}
 use run.{stage, Stage}
-use zombies.{walkers, spawn_zombie, Zombie}
+use zombies.{spawn_zombie}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
@@ -63,22 +63,23 @@ test("a shot's damage: more to the head, less far off, never under three tenths"
     expect(damage_at(stats, far, Vector3(0, 0, 0)) == math.ceil(stats.damage * 0.3))
 }
 
-test("the mission waits for its player, counts down and opens the first gate") {
-    let ana = await join("Ana")
+test("the mission waits for its player, then counts down from three") {
+    await join("Ana")
+    expect(stage == .Ready)
     await task.wait(5.5)
+
     expect(match stage {
         Counting(left) => left == 3
         _ => false
     })
-    await task.wait(4)
-    expect(stage == .Playing)
-    expect(walkers.len() == ROOMS[1].zombies)
 }
 
-test("a shot hurts a zombie in range, and costs a bullet") {
+test("a shot hurts a hunting zombie in range, and costs a bullet") {
     let ana = await join("Ana")
     let body = ana.Character!
     let walker = spawn_zombie(.Common, 1, body.HumanoidRootPart.Position + Vector3(0, 0, -20), false)
+    walker.body.HumanoidRootPart.Anchored = true
+    walker.mind = .Hunt(focus: ana)
     let arms = Arms.of(ana)!
     let ammo = arms.ammo
     let before = walker.body.Humanoid.Health

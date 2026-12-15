@@ -165,6 +165,7 @@ fn roll_item(profile: Profile, free: bool) -> Item {
     }
 
     let slot = if rng.NextNumber() >= 0.5 { WearSlot.Armor } else { WearSlot.Helmet }
+
     let kind = match slot {
         Armor => LootKind.Armor
         Helmet => LootKind.Helmet
