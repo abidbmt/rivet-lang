@@ -3314,6 +3314,23 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            Left: timing a bench on a real server (`--roblox`), as `rivet test --roblox` runs tests there.
   undo:    easy: check.rs `test` and `measure`, runtime.rs BENCH, tests.rs `bench`, main.rs `bench`
 
+2026-12-15  docs/: the documentation, every sample checked by cargo test
+  before:  language.md, every form as short code, and each game's page; nothing that teaches,
+           nothing that says what an error means, and samples that nobody runs
+  after:   docs/start.md            install, `rivet setup`, `rivet new`, `rivet dev`, updating
+           docs/tour/               15 chapters, a first script to a whole game, each sample built on the last
+           docs/guides/             13 jobs: players, remotes, synced, saving, screens, input, assets, tags,
+                                    lifetimes, entities, testing, packages, shipping
+           docs/reference/          every command and rivet.toml
+           docs/from-luau.md        each Luau habit beside its Rivet
+           docs/errors.md           each error, warning and stop, the code that gives it and the fix
+
+           ```rivet                       -- appends to the page's program, which must build at -O0 and -O1
+           ```rivet,new / ,fails / ,warns -- starts again / must give exactly the errors or warnings below
+           ```text  $ rivet test my-game  -- run, and must print exactly this
+  why:     the owner, 2026-12-15: Rivet needs excellent documentation. The shape is taken from what makes the best ones good: the Rust Book's one project grown chapter by chapter, Go's and Gleam's tours of short runnable steps, rustc's error index, Elm's errors that teach, and Diátaxis's split of tutorial, guide, reference and explanation. Docs that go stale teach wrong code, so every sample is part of a program the test builds, every printed output is the test's own run, and every command has its section (the test reads `rivet`'s usage). Samples follow docs/style.md. The site shows the same pages, each sample opened in the playground.
+  undo:    easy: docs/ but style.md, compiler/tests/docs.rs
+
 2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
   before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
                Lobby(starts: number)

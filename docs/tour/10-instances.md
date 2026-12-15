@@ -1,0 +1,169 @@
+# 10. Instances
+
+From here on the samples are game code: they make things in the world, so they run in Studio or with `rivet test`, not with `rivet run`.
+
+## Making an Instance
+
+A class's name makes one, with its properties named:
+
+```rivet
+let coin = Part(
+    Name: "Coin",
+    Shape: .Cylinder,
+    Size: Vector3(1, 4, 4),
+    Color: Color3.fromRGB(255, 200, 40),
+    Material: .Neon,
+    Anchored: true,
+    Position: Vector3(0, 3, 0),
+    Parent: workspace,
+)
+```
+
+Properties are set in the order written, with `Parent` always last, so the part is whole before anyone sees it. Each name and value is checked against Roblox's API: a property the class doesn't have, a value of the wrong type, or an enum item with a typo is a compile error.
+
+```rivet,fails
+let coin = Part(
+    Name: "Coin",
+    Material: .Neom,
+    Parent: workspace,
+)
+```
+
+```text
+main.rivet:3:16: error: `Enum.Material` has no `Neom`
+  3 |     Material: .Neom,
+    |                ^^^^
+   help: did you mean `Neon`?
+```
+
+`.Neon` is short for `Enum.Material.Neon` wherever the type is known, as with Rivet's own enums. `Vector3(0, 3, 0)` is `Vector3.new`; every data type is made the same way.
+
+## Children in a block
+
+An Instance's children go in a block after it, and the whole tree goes into its parent at once, after its children:
+
+```rivet
+Model(Name: "Tree", Parent: workspace) {
+    Part(
+        Name: "Trunk",
+        Size: Vector3(2, 10, 2),
+        Position: Vector3(20, 5, 0),
+        Anchored: true,
+    )
+
+    Part(
+        Name: "Leaves",
+        Shape: .Ball,
+        Size: Vector3(8, 8, 8),
+        Position: Vector3(20, 12, 0),
+        Color: Color3.fromRGB(60, 150, 70),
+        Anchored: true,
+    )
+}
+```
+
+A `let` in the block names a child, and a function that gives an Instance can be called there too. [Screens](../guides/screens.md) are built this way.
+
+## Properties, methods and services
+
+Read and set properties with `.`. Methods are called with `.` too, never `:`, so there is no call that forgets `self`:
+
+```rivet
+coin.Position += Vector3(0, 2, 0)
+coin.Transparency = 0.2
+
+for player in Players.GetPlayers() {
+    print(player.Name)
+}
+```
+
+Services are names: `Players`, `RunService`, `ReplicatedStorage`, and the rest. Rivet fetches each once, at the top of the Luau it writes. `workspace` is the Workspace.
+
+A method with several forms in Roblox's docs takes the one its values fit: `BrickColor.new("Really red")`, or `Random.new(7).NextNumber()`.
+
+## What may be nil
+
+A Roblox property or method that gives an Instance may give `nil`, unless Roblox's docs say it never does. So `FindFirstChild` gives `Instance?`, and you handle the `nil` as in [chapter 7](07-nil.md):
+
+```rivet
+fn paint_tree(color: Color3) {
+    let tree = workspace.FindFirstChild("Tree") as? Model ?? return
+    let leaves = tree.FindFirstChild("Leaves") as? BasePart ?? return
+    leaves.Color = color
+}
+```
+
+`x.Clone()` gives the same class as `x`, as an optional:
+
+```rivet
+if let spare = coin.Clone() {
+    spare.Position = Vector3(5, 3, 0)
+    spare.Parent = workspace
+}
+```
+
+## Roblox's own children are typed
+
+`player.Character` is a `Character?`: what Roblox puts in every character, a `Humanoid`, a `HumanoidRootPart` and a `Head?`. So no `FindFirstChild` is needed to reach them:
+
+```rivet
+fn speed_of(player: Player) -> number {
+    player.Character?.Humanoid.WalkSpeed ?? 16
+}
+
+fn heal(player: Player, amount: number) {
+    let humanoid = player.Character?.Humanoid ?? return
+    humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+}
+```
+
+`player.Character` is `nil` while the player has no character, and also when one of those parts is missing, so code that has a `Character` has all of it.
+
+## Types for your own models
+
+`type` names what a model of yours holds, child by child:
+
+```rivet
+type Chest = Model {
+    Lid: BasePart {
+        Hinge: HingeConstraint
+    }
+
+    Open: Animation
+
+    Glow: PointLight?
+}
+
+on workspace.ChildAdded |child| {
+    let chest = child as? Chest ?? return
+    chest.Lid.Hinge.TargetAngle = 90
+
+    if let glow = chest.Glow {
+        glow.Enabled = true
+    }
+}
+```
+
+`child as? Chest` checks the class and every child not marked `?`, down the tree, once. After it, `chest.Lid.Hinge` is there, with its type, and a misspelt child is a compile error. A child marked `?` reads `nil` when it is missing, so it is set inside an `if let`.
+
+```rivet,fails
+type Chest = Model {
+    Lid: BasePart
+}
+
+on workspace.ChildAdded |child| {
+    let chest = child as? Chest ?? return
+    chest.Lit.Transparency = 1
+}
+```
+
+```text
+main.rivet:7:11: error: `Chest` has no child `Lit`, and Model has no `Lit`
+  7 |     chest.Lit.Transparency = 1
+    |           ^^^
+   help: did you mean `Lid`?
+```
+
+`on workspace.ChildAdded |child|` runs its block for each new child of the Workspace. The [next chapter](11-events.md) is about events.
+
+Next: [events and waiting](11-events.md).
