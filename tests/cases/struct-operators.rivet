@@ -1,0 +1,117 @@
+value struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+
+    fn -(self, other: Money) -> Money {
+        Money(coins: self.coins - other.coins)
+    }
+
+    fn -(self) -> Money {
+        Money(coins: -self.coins)
+    }
+
+    fn *(self, times: int) -> Money {
+        Money(coins: self.coins * times)
+    }
+
+    fn //(self, parts: int) -> Money {
+        Money(coins: self.coins // parts)
+    }
+
+    fn %(self, parts: int) -> Money {
+        Money(coins: self.coins % parts)
+    }
+}
+
+struct Push {
+    x: number
+    y: number
+
+    fn +(self, other: Push) -> Push {
+        Push(x: self.x + other.x, y: self.y + other.y)
+    }
+
+    fn *(self, by: number) -> Push {
+        Push(x: self.x * by, y: self.y * by)
+    }
+
+    fn /(self, by: number) -> Push {
+        Push(x: self.x / by, y: self.y / by)
+    }
+
+    fn ^(self, power: number) -> Push {
+        Push(x: self.x ^ power, y: self.y ^ power)
+    }
+}
+
+enum Tier {
+    Low
+    Mid
+    High
+
+    fn +(self, steps: int) -> Tier {
+        if steps <= 0 {
+            return self
+        }
+
+        let next = match self {
+            Low => Tier.Mid
+            Mid | High => Tier.High
+        }
+
+        next + (steps - 1)
+    }
+}
+
+struct Pair[T] {
+    left: T
+    right: T
+
+    fn +(self, other: Pair[T]) -> Pair[T] {
+        Pair(left: self.left, right: other.right)
+    }
+}
+
+let wage = Money(coins: 7)
+let bonus = Money(coins: 3)
+print(wage + bonus)
+print(wage - bonus)
+print(-wage)
+print(wage * 2 + bonus)
+print(wage // 2)
+print(wage % 2)
+print(-(wage + bonus))
+
+var purse = Money(coins: 0)
+purse += wage
+purse -= bonus
+purse *= 3
+print(purse)
+print(purse == Money(coins: 12))
+
+var drift = Push(x: 1, y: 2)
+drift += Push(x: 0.5, y: 0) * 2
+print(drift)
+print(drift / 2)
+print(drift ^ 2)
+
+print(Tier.Low + 1)
+print(Tier.Mid + 5)
+
+let joined = Pair(left: "a", right: "b") + Pair(left: "c", right: "d")
+print(joined)
+
+fn total(prices: Money...) -> Money {
+    var sum = Money(coins: 0)
+
+    for price in prices {
+        sum += price
+    }
+
+    sum
+}
+
+print(total(wage, bonus, wage))

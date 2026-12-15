@@ -102,9 +102,9 @@ if "script.Parent.Packages" in luau:
     )
     env["RIVET_TASK_INPUT"] = os.path.join(game, "build", "rivet.rbxm")
     luau = luau.replace("script.Parent.Packages", "PACKAGES")
-# A part, up to the line its ModuleScript ends with: `return nil`, or the
-# table of what Luau code may require from the game's files.
-def body(part):
+# Each side's part, up to the line its ModuleScript ends with: `return nil`,
+# or what each file gives Luau code.
+def ending(part):
     return part[: part.rindex("\nreturn ")]
 
 
@@ -113,10 +113,10 @@ def body(part):
 marker = "-- ---- each player's client ----\n"
 client = ""
 if marker in luau:
-    client = body(luau[luau.index(marker) + len(marker):])
+    client = ending(luau[luau.index(marker) + len(marker):])
     client += f"\nexpose_client({saved})"
     luau = luau[: luau.index(marker)]
-luau = body(luau)
+luau = ending(luau)
 
 
 def wire(part, pack, unpack):

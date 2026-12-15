@@ -172,9 +172,11 @@ impl<'a> Layout<'a> {
             Tok::Comma | Tok::RParen | Tok::RBracket | Tok::QDot | Tok::Question => return false,
             Tok::Bang | Tok::Colon | Tok::DotDot | Tok::DotDotDot => return false,
             Tok::Dot => return !ends_value(a),
-            // `-(a + b)`: a sign, not a subtraction.
+            // `-(a + b)`: a sign, not a subtraction; `fn +(self, ...)`: an
+            // operator's method, named by it.
             Tok::LParen | Tok::LBracket => {
-                return !callable(a) && !(matches!(a, Tok::Minus) && self.unary(i));
+                let op_name = i > 0 && matches!(self.toks[i - 1].tok, Tok::Fn);
+                return !callable(a) && !(matches!(a, Tok::Minus) && self.unary(i)) && !op_name;
             }
             _ => {}
         }
