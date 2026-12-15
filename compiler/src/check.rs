@@ -3098,7 +3098,7 @@ impl<'a> Checker<'a> {
 
     /// Whether a value struct's field can hold a value of `ty`: one that never
     /// changes, and that its pool can tell apart from every other
-    /// (`luau.rs`, `value_key`).
+    /// (`runtime::VALUE_POOL`).
     fn fixed_value(&self, ty: TypeId) -> bool {
         match self.p.types.get(ty) {
             Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
