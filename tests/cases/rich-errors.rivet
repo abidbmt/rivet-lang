@@ -1,0 +1,53 @@
+fn unclosed() -> Rich {
+    "<b>open"
+}
+
+fn crossed() -> Rich {
+    "<b><i>x</b></i>"
+}
+
+fn unknown() -> Rich {
+    "<blink>x</blink>"
+}
+
+fn shouted() -> Rich {
+    "<B>x</B>"
+}
+
+fn unquoted() -> Rich {
+    "<font color=#ffd700>x</font>"
+}
+
+fn misspelt() -> Rich {
+    "<font colour='#ffd700'>x</font>"
+}
+
+fn named_colour() -> Rich {
+    "<font color='gold'>x</font>"
+}
+
+fn too_clear() -> Rich {
+    "<font transparency='2'>x</font>"
+}
+
+fn bare_and() -> Rich {
+    "salt & pepper"
+}
+
+fn bare_less() -> Rich {
+    "1 < 2"
+}
+
+fn no_space() -> Rich {
+    "a&nbsp;b"
+}
+
+fn plain(name: string) -> string {
+    "{unclosed()} {name}"
+}
+
+server remote fn shout(player: Player, text: Rich) {
+    print("{player.Name}")
+}
+
+let off = TextLabel(RichText: false, Text: unclosed())

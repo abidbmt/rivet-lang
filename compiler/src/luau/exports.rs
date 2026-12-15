@@ -252,7 +252,7 @@ pub fn luau_type(p: &Program, ty: TypeId) -> String {
     match p.types.get(ty) {
         Ty::Int | Ty::Number | Ty::Moment | Ty::Entity(_) => "number".into(),
         Ty::Bool => "boolean".into(),
-        Ty::String => "string".into(),
+        Ty::String | Ty::Rich => "string".into(),
         Ty::Buffer => "buffer".into(),
         Ty::Unit | Ty::Nil => "nil".into(),
         Ty::Optional(t) => {

@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 959 162 969 1 970 2 972 4 973 5 975 6 976 7 978 9 979 10 980 11 986 4 987 473 988 474 990 476 991 477 995 476 999 480 1000 481 1002 482 1010 481 1012 485 1014 486 1015 487 1021 489 1022 490 1026 493 1031 494 1033 495 1034 496 1035 497 1036 498 1038 499 1043 494 1046 502 1048 503 1049 504 1050 505 1051 506 1052 507 1053 508 1055 509 1064 502 1068 493 1074 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 959 162 969 1 970 2 972 4 973 5 975 6 976 7 978 9 979 10 980 11 986 4 987 473 988 474 990 476 991 477 995 476 999 480 1000 481 1002 482 1010 481 1012 485 1014 486 1015 487 1021 489 1022 490 1026 493 1031 494 1033 495 1034 496 1035 497 1036 498 1038 499 1043 494 1046 502 1048 503 1049 504 1050 505 1051 506 1052 507 1053 508 1054 502 1056 509 1065 502 1069 493 1075 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1051,6 +1051,7 @@ do
 				_6.TextScaled = true
 				_6.TextColor3 = Color3.fromRGB(255, 255, 255)
 				_6.TextStrokeTransparency = 0
+				_6.RichText = true
 
 				local function _7()
 					if note == "" then

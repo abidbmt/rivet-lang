@@ -105,6 +105,12 @@ pub enum Builtin {
     /// which ends when it is set again. Its values are `Went`'s, after the
     /// enum.
     StateLife,
+    /// A value put into a `Rich`, shown as itself: its `&`, `<`, `>`, `"`
+    /// and `'` written as rich text's escapes (`runtime::RICH`).
+    Escape,
+    /// A `Color3` as rich text's attributes take it, `#ffd700`
+    /// (`runtime::RICH`).
+    Hex,
 }
 
 impl Builtin {
@@ -129,6 +135,8 @@ impl Builtin {
             Builtin::Go => "rivet_go",
             Builtin::Went => "rivet_went",
             Builtin::StateLife => "rivet_state_life",
+            Builtin::Escape => "rivet_rich",
+            Builtin::Hex => "rivet_hex",
         }
     }
 }
@@ -1517,6 +1525,7 @@ impl Program {
                             | crate::types::Ty::Moment
                             | crate::types::Ty::Bool
                             | crate::types::Ty::String
+                            | crate::types::Ty::Rich
                     )
             }
             TExprKind::If {
