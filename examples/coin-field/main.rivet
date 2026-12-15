@@ -47,21 +47,18 @@ fn place_coin() {
         Parent: workspace,
     )
 
-    var taken = false
+    let untaken = Lifetime(within: coin)
 
-    on coin.Touched |hit| {
-        if taken { return }
+    on coin.Touched until untaken |hit| {
         let character = hit.Parent as? Model ?? return
         let player = Players.GetPlayerFromCharacter(character) ?? return
         let collector = Collector.of(player) ?? return
-        taken = true
+        untaken.end()
         collector.coins += kind.value
-        coin.Parent = nil
+        coin.Destroy()
 
         after(COME_BACK) {
-            coin.Position = random_spot()
-            coin.Parent = workspace
-            taken = false
+            place_coin()
         }
     }
 }

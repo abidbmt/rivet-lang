@@ -359,7 +359,7 @@ fn a_profile_names_rivet_handlers_and_functions() {
             .0
     };
     let (beat, step, build) = (
-        at("the `on` at main.rivet:389"),
+        at("the `on` at main.rivet:379"),
         at("step"),
         at("the remote `build`"),
     );
@@ -391,8 +391,8 @@ fn a_profile_names_rivet_handlers_and_functions() {
     assert_eq!(
         report,
         "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
-         83.3%  16.7%  the `on` at main.rivet:389\n \
-         66.7%  66.7%  step, main.rivet:191\n  \
+         83.3%  16.7%  the `on` at main.rivet:379\n \
+         66.7%  66.7%  step, main.rivet:190\n  \
          8.3%   8.3%  the remote `build`\n         \
          8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
     );
@@ -405,11 +405,11 @@ fn a_profile_names_rivet_handlers_and_functions() {
     }];
     let report = rivet::profile::report(&rivet::profile::read(&dump).unwrap(), &modules);
     assert!(
-        report.contains(" 80.0%  80.0%  step, main.rivet:191\n"),
+        report.contains(" 80.0%  80.0%  step, main.rivet:190\n"),
         "{report}"
     );
     assert!(
-        report.contains("100.0%  20.0%  the `on` at main.rivet:389\n"),
+        report.contains("100.0%  20.0%  the `on` at main.rivet:379\n"),
         "{report}"
     );
 }
