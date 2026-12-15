@@ -40,10 +40,10 @@ fn pay(player: Player, amount: int) {
 }
 ```
 
-Change it as any struct; the next save writes it. `on Garden.loaded` runs once a player's save has loaded, with the save:
+Change it as any struct; the next save writes it. `on Garden.added` runs once a player's save has loaded, with the save, as `on X.added` runs for each player struct and each tagged Instance as it comes:
 
 ```rivet
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     print("{player.Name} has {garden.coins} coins")
 }
 ```
@@ -101,7 +101,7 @@ The editor's rename adds `@was` for you when you rename a saved field.
 
 ## Robux purchases
 
-`@product` before a `server remote fn` makes it a developer product, with the name players see in the purchase prompt and its price in Robux. A client's call opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase:
+`@product` before a `server remote fn` makes it a developer product, with the name players see in the purchase prompt and its price in Robux. On a client, `seed_pack.buy()` opens Roblox's purchase prompt. Once the player pays, the server runs it with their saved struct, exactly once for each purchase:
 
 ```rivet
 @product("250 seeds", robux: 25)
@@ -110,7 +110,7 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 }
 
 client {
-    seed_pack()
+    seed_pack.buy()
 }
 ```
 

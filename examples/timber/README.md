@@ -57,7 +57,7 @@ Axe.of(body).swish.Play()
     not forked, and it switches at the next step.
 
 ```rivet
-pub asset struct Heavy {
+pub asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
 

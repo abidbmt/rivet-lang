@@ -134,7 +134,7 @@ fn refresh_board(gone: Player?) {
     board = ranked(rows)
 }
 
-on Collector.loaded {
+on Collector.added {
     refresh_board(nil)
 }
 

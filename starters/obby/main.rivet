@@ -91,7 +91,7 @@ fn to_checkpoint(player: Player, stage: int) {
 }
 
 -- A player starts on their checkpoint, and so does each new character.
-on Course.loaded |player, course| {
+on Course.added |player, course| {
     to_checkpoint(player, course.stage)
 
     on player.CharacterAdded |body| {

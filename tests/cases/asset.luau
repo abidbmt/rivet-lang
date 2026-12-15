@@ -33,8 +33,8 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Moves__walk = {"StringValue", "WalkAnim", "Animation"}
-local rivet_kids_Moves = {"LocalScript", "walk", rivet_kids_Moves__walk}
+local rivet_kids_Animate__walk = {"StringValue", "WalkAnim", "Animation"}
+local rivet_kids_Animate = {"LocalScript", "walk", rivet_kids_Animate__walk}
 
 local function rivet_template(item: any): Instance
 	local t = item.template
@@ -166,7 +166,7 @@ local function rig(name: string)
 end
 
 local function walk_of(body)
-	local moves = rivet_as_kids(body:FindFirstChild("Animate"), rivet_kids_Moves)
+	local moves = rivet_as_kids(body:FindFirstChild("Animate"), rivet_kids_Animate)
 
 	if moves == nil then
 		return "none"

@@ -494,7 +494,7 @@ impl Analysis {
                     "add" => Some((Kind::Method, format!("{n}.add(instance, field: value)"))),
                     "remove" => Some((Kind::Method, format!("{n}.remove(x)"))),
                     "of" => Some((Kind::Method, format!("{n}.of(player) -> {n}?"))),
-                    "added" | "removed" | "loaded" => Some((Kind::Event, format!("{n}.{name}"))),
+                    "added" | "removed" => Some((Kind::Event, format!("{n}.{name}"))),
                     "mine" => Some((Kind::Property, format!("{n}.mine: {n}"))),
                     _ => None,
                 }
@@ -518,6 +518,10 @@ impl Analysis {
                     "last" => Some((
                         Kind::Method,
                         format!("{}.last(player): what it last sent them, in a test", f.name),
+                    )),
+                    "buy" if f.product.is_some() => Some((
+                        Kind::Method,
+                        format!("{}.buy(): Roblox's purchase prompt, on a client", f.name),
                     )),
                     _ => None,
                 }
@@ -1133,6 +1137,9 @@ impl Analysis {
                         .collect();
                 }
             }
+            Recv::Remote(f) if p.fns[f as usize].product.is_some() => {
+                names = vec!["buy".to_string()]
+            }
             Recv::Remote(_) => names = vec!["all".to_string(), "last".to_string()],
             Recv::Number(_) => names = vec!["parse".to_string()],
             Recv::Struct(s) => {
@@ -1144,7 +1151,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "loaded", "mine"].map(String::from).to_vec()
+                    ["of", "added", "mine"].map(String::from).to_vec()
                 } else if d.per_player {
                     ["of", "added", "reset"].map(String::from).to_vec()
                 } else {

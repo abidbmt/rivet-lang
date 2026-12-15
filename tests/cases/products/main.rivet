@@ -3,7 +3,7 @@ saved struct Wallet {
     crates: int = 0
 }
 
--- A developer product: a client's call opens the purchase prompt, and once
+-- A developer product: a client's `.buy()` opens the purchase prompt, and once
 -- the player pays, the server runs it, exactly once for each purchase.
 @product("250 coins", robux: 25)
 server remote fn coin_pack(player: Player, wallet: Wallet) {
@@ -12,5 +12,5 @@ server remote fn coin_pack(player: Player, wallet: Wallet) {
 }
 
 client {
-    coin_pack()
+    coin_pack.buy()
 }

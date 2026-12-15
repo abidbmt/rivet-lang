@@ -2,7 +2,7 @@ struct Shelf {
     items: [int]
 }
 
-struct Walk {
+struct Walk: Iterator {
     shelves: [Shelf]
     at: int = 0
     row: int = 0

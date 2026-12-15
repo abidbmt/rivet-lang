@@ -2,7 +2,7 @@ struct Plain {
     x: int = 0
 }
 
-struct Wrong {
+struct Wrong: Iterator {
     x: int = 0
 
     fn next(self, by: int) -> int? {
@@ -10,11 +10,31 @@ struct Wrong {
     }
 }
 
+struct Missing: Iterator {
+    x: int = 0
+}
+
+struct Unsaid {
+    x: int = 0
+
+    fn next(self) -> int? {
+        nil
+    }
+}
+
+fn count[T: Iterator](walk: T) -> int {
+    0
+}
+
 for n in Plain() {
     print(n)
 }
 
 for n in Wrong() {
+    print(n)
+}
+
+for n in Unsaid() {
     print(n)
 }
 

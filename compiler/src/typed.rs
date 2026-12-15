@@ -759,7 +759,7 @@ pub enum TExprKind {
     FireAll(FnId, Vec<TExprId>),
     /// `Progress.of(player)`: the player's saved struct, once loaded.
     SavedOf(StructId, TExprId),
-    /// `Progress.loaded`: fires when a player's saved struct has loaded.
+    /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
     /// the game.

@@ -213,6 +213,45 @@ impl Checker<'_> {
         l
     }
 
+    /// `Iterator`, Rivet's own trait, unless the game names a trait so.
+    fn iterator_named(&self, t: tree::TypeId) -> bool {
+        matches!(&self.tree.ty(t).kind, TypeKind::Path(path, args)
+            if path.len() == 1
+                && args.is_empty()
+                && path[0].text == "Iterator"
+                && !self.top.contains_key("Iterator"))
+    }
+
+    /// `struct Walk: Iterator`: `for` walks it through its `fn next(self)
+    /// -> T?`, which gives each value, then `nil` when there are no more.
+    /// It is Rivet's own, since what `next` gives is the struct's to say.
+    fn iterator(&mut self, sid: StructId, s: tree::TypeId, at: Span) {
+        if !self.iterators.insert(sid) {
+            let span = self.tree.ty(s).span;
+            self.error(span, "`Iterator` is already named here".to_string());
+            return;
+        }
+        if self.walk_next(sid).is_some() {
+            return;
+        }
+        let def = &self.p.structs[sid as usize];
+        let name = def.name.clone();
+        let own = def
+            .methods
+            .iter()
+            .find(|(n, _)| n == "next")
+            .map(|&(_, f)| self.p.fns[f as usize].span);
+        let msg = match own {
+            Some(_) => format!("`{name}.next` is not the method `Iterator` names"),
+            None => format!("`{name}` is an `Iterator`, and has no `next`"),
+        };
+        self.diags.push(
+            Diagnostic::new(own.unwrap_or(at), msg).help(
+                "`Iterator` names `fn next(self) -> T?`: it gives each value, then nil when there are no more",
+            ),
+        );
+    }
+
     /// The trait a bound or a struct's `: Priced` names.
     fn trait_named(&mut self, t: tree::TypeId, bound: bool) -> Option<u32> {
         let written = self.tree.ty(t);
@@ -240,6 +279,20 @@ impl Checker<'_> {
                 return None;
             }
             name = Some(n);
+        }
+        if !bound && name.as_deref() == Some("Moves") {
+            self.diags.push(
+                Diagnostic::new(span, "`Moves` is a character's moves, which an asset struct names".to_string())
+                    .help("`asset struct Heavy: Moves`, each field an `Animation` named for a move: `walk`, `run`, `idle`"),
+            );
+            return None;
+        }
+        if bound && name.as_deref() == Some("Iterator") {
+            self.diags.push(
+                Diagnostic::new(span, "`Iterator` can't bound a type parameter yet".to_string())
+                    .help("`for` walks the struct itself: take it as its own type"),
+            );
+            return None;
         }
         let what = name.map_or("this".to_string(), |n| format!("`{n}`"));
         let msg = if bound {
@@ -299,6 +352,10 @@ impl Checker<'_> {
     pub(super) fn conform(&mut self, sid: StructId, supers: &[tree::TypeId], at: Span) {
         let mut seen: Vec<u32> = Vec::new();
         for &s in supers {
+            if self.iterator_named(s) {
+                self.iterator(sid, s, at);
+                continue;
+            }
             let Some(tid) = self.trait_named(s, false) else {
                 continue;
             };

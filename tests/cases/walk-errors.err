@@ -1,11 +1,23 @@
-walk-errors.rivet:13:10: error: `for` walks a struct through its `next`, and `Plain` has no `fn next(self) -> T?`
-  13 | for n in Plain() {
+walk-errors.rivet:8:8: error: `Wrong.next` is not the method `Iterator` names
+  8 |     fn next(self, by: int) -> int? {
+    |        ^^^^
+   help: `Iterator` names `fn next(self) -> T?`: it gives each value, then nil when there are no more
+walk-errors.rivet:13:8: error: `Missing` is an `Iterator`, and has no `next`
+  13 | struct Missing: Iterator {
+     |        ^^^^^^^
+    help: `Iterator` names `fn next(self) -> T?`: it gives each value, then nil when there are no more
+walk-errors.rivet:25:13: error: `Iterator` can't bound a type parameter yet
+  25 | fn count[T: Iterator](walk: T) -> int {
+     |             ^^^^^^^^
+    help: `for` walks the struct itself: take it as its own type
+walk-errors.rivet:29:10: error: `for` walks a struct that is an `Iterator`, and `Plain` isn't one
+  29 | for n in Plain() {
      |          ^^^^^^^
-    help: give it one that gives each value, then nil when there are no more
-walk-errors.rivet:17:10: error: `for` walks a struct through its `next`, and `Wrong` has no `fn next(self) -> T?`
-  17 | for n in Wrong() {
-     |          ^^^^^^^
-    help: give it one that gives each value, then nil when there are no more
-walk-errors.rivet:21:10: error: `for` goes over a range, `1..10`, a list, a map, a set or a struct with `fn next(self) -> T?`, and this is int
-  21 | for n in 5 {
+    help: `struct Plain: Iterator`, with `fn next(self) -> T?` giving each value, then nil when there are no more
+walk-errors.rivet:37:10: error: `for` walks a struct that is an `Iterator`, and `Unsaid` isn't one
+  37 | for n in Unsaid() {
+     |          ^^^^^^^^
+    help: `struct Unsaid: Iterator`, and `for` walks it through its `fn next(self) -> int?`
+walk-errors.rivet:41:10: error: `for` goes over a range, `1..10`, a list, a map, a set or an `Iterator`, and this is int
+  41 | for n in 5 {
      |          ^

@@ -244,7 +244,7 @@ spawn {
 }
 
 -- A player's plot is made once their garden loads, and goes when they leave.
-on Garden.loaded |player, garden| {
+on Garden.added |player, garden| {
     let gardener = Gardener.of(player) ?? return
 
     if free.len() == 0 {

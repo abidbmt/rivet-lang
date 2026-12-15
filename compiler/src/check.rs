@@ -91,6 +91,8 @@ pub fn check_names(
         bounds: HashMap::new(),
         witnesses: HashMap::new(),
         conforms: HashMap::new(),
+        iterators: HashSet::new(),
+        moves: HashSet::new(),
         defaulted: Vec::new(),
         show_fns: HashMap::new(),
         show_order: Vec::new(),
@@ -433,6 +435,12 @@ struct Checker<'a> {
     /// The function of each method of a trait a struct says it is, in the
     /// trait's order: its own, or one that calls the trait's default.
     conforms: HashMap<(StructId, u32), Vec<FnId>>,
+    /// Each struct that says it is an `Iterator`, which `for` walks through
+    /// its `fn next(self) -> T?`.
+    iterators: HashSet<StructId>,
+    /// Each asset struct that says it is `Moves`: a character's moves, which
+    /// `Heavy.animate(body)` gives it.
+    moves: HashSet<StructId>,
     /// A struct's method made for a trait's default, `Item.label`, with its
     /// struct, trait and the method's place, whose body is made last.
     defaulted: Vec<(StructId, u32, u32, FnId)>,
@@ -2384,7 +2392,7 @@ impl<'a> Checker<'a> {
                             || entity.is_some()
                             || input.is_some()
                             || asset))
-                        || (!supers.is_empty() && !tagged && !words.is_empty())
+                        || (!supers.is_empty() && !tagged && !asset && !words.is_empty())
                     {
                         continue;
                     }
@@ -2416,11 +2424,14 @@ impl<'a> Checker<'a> {
                     if let Some(base) = tag {
                         self.p.types.tag_bases.insert(sid, base);
                     }
+                    if asset {
+                        self.moves_named(sid, supers);
+                    }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
                     structs.push((sid, members, name.span, m));
-                    if !tagged && !supers.is_empty() {
+                    if !tagged && !asset && !supers.is_empty() {
                         supered.push((sid, supers, name.span, m));
                     }
                 }
@@ -3200,6 +3211,34 @@ impl<'a> Checker<'a> {
                 format!("`{n}` is a name an asset struct has already: name the asset otherwise"),
             );
         }
+        if self.moves.contains(&sid) {
+            let sname = self.p.structs[sid as usize].name.clone();
+            if sound || image {
+                let what = if sound { "a sound" } else { "an image" };
+                self.diags.push(
+                    Diagnostic::new(
+                        name.span,
+                        format!("`{sname}` is `Moves`, a character's moves, and `{n}` is {what}"),
+                    )
+                    .help(format!("put `{n}` in an asset struct of its own")),
+                );
+            } else if !MOVES.iter().any(|m| m.0 == n.as_str()) {
+                self.diags.push(
+                    Diagnostic::new(
+                        name.span,
+                        format!("`{sname}` is `Moves`, and `{n}` isn't one of a character's moves"),
+                    )
+                    .help(format!(
+                        "a character's moves are {}; put `{n}` in an asset struct of its own",
+                        MOVES
+                            .iter()
+                            .map(|m| format!("`{}`", m.0))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )),
+                );
+            }
+        }
         let kind = if sound {
             "a sound"
         } else if image {
@@ -3452,6 +3491,26 @@ impl<'a> Checker<'a> {
         matches!(self.p.types.get(t), Ty::String)
     }
 
+    /// `asset struct Heavy: Moves`: its animations are a character's moves,
+    /// each named as Roblox's `Animate` names it, which `Heavy.animate(body)`
+    /// gives a character. Nothing else goes after an asset struct's `:`.
+    fn moves_named(&mut self, sid: StructId, supers: &[tree::TypeId]) {
+        for &t in supers {
+            let written = self.tree.ty(t);
+            let moves = matches!(&written.kind, TypeKind::Path(p, a)
+                if a.is_empty() && p.len() == 1 && p[0].text == "Moves");
+            if !moves {
+                let span = written.span;
+                self.diags.push(
+                    Diagnostic::new(span, "an asset struct is `Moves`, or nothing after its `:`".to_string())
+                        .help("`asset struct Heavy: Moves` gives a character its walk, run and idle; a trait names what a plain `struct` has"),
+                );
+            } else if !self.moves.insert(sid) {
+                self.error(written.span, "`Moves` is already named here".to_string());
+            }
+        }
+    }
+
     /// Whether an asset struct's field is a `Sound`, not an `Animation`.
     fn asset_sound(&self, sid: StructId, i: u32) -> bool {
         let t = self.p.structs[sid as usize].fields[i as usize].1;
@@ -3604,35 +3663,23 @@ impl<'a> Checker<'a> {
         }
         let x = self.asset_target(&n, verb, args, true, span);
         let until = until.map(|u| self.until(u));
-        // Each animation must be one of a character's moves.
-        let def = self.p.structs[sid as usize].clone();
-        let moves: Vec<&str> = MOVES.iter().map(|m| m.0).collect();
-        let mut any = false;
-        for (i, (field, _, _)) in def.fields.iter().enumerate() {
-            if self.asset_sound(sid, i as u32) {
-                continue;
-            }
-            any = true;
-            if !moves.contains(&field.as_str()) {
-                self.diags.push(
-                    Diagnostic::new(
-                        method.span,
-                        format!(
-                            "`{n}.{field}` isn't one of a character's moves, which `{verb}` gives"
-                        ),
-                    )
-                    .help(format!(
-                        "a character's moves are {}; put `{field}` in an asset struct of its own",
-                        moves
-                            .iter()
-                            .map(|m| format!("`{m}`"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )),
-                );
-            }
-        }
-        if !any {
+        // Only a struct that says it is a character's moves gives them.
+        if !self.moves.contains(&sid) {
+            self.diags.push(
+                Diagnostic::new(
+                    method.span,
+                    format!("`{n}.{verb}` is about a character's moves, and `{n}` isn't `Moves`"),
+                )
+                .help(format!(
+                    "`asset struct {n}: Moves`, each of its fields one of {}",
+                    MOVES
+                        .iter()
+                        .map(|m| format!("`{}`", m.0))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+            );
+        } else if self.p.structs[sid as usize].fields.is_empty() {
             self.error(span, format!("`{n}` has no animations to give a character"));
         }
         let Some(x) = x else {
@@ -5204,7 +5251,7 @@ impl<'a> Checker<'a> {
                     ),
                     "product" => (
                         "server",
-                        "a client's call opens Roblox's purchase prompt, and the server runs it once the player pays",
+                        "a client's `.buy()` opens Roblox's purchase prompt, and the server runs it once the player pays",
                     ),
                     _ => (
                         "client",
@@ -5583,7 +5630,7 @@ impl<'a> Checker<'a> {
                     let word = &mods.last().unwrap().text;
                     self.planned(name.span, &format!("a generic {word} struct"));
                 } else if !supers.is_empty()
-                    && !mods.iter().any(|m| m.text == "tag")
+                    && !mods.iter().any(|m| m.text == "tag" || m.text == "asset")
                     && !mods.is_empty()
                 {
                     let word = &mods.last().unwrap().text;
@@ -7527,6 +7574,21 @@ impl<'a> Checker<'a> {
     /// each value until `next` gives nil, as `while let (e, p) =
     /// query.next() { ... }` does on what the expression gave when the loop
     /// began.
+    /// A struct's `fn next(self) -> T?`, which `for` calls for each value.
+    fn walk_next(&self, sid: StructId) -> Option<FnId> {
+        self.p.structs[sid as usize]
+            .methods
+            .iter()
+            .find(|(n, _)| n == "next")
+            .map(|&(_, f)| f)
+            .filter(|&f| {
+                let func = &self.p.fns[f as usize];
+                func.params.len() == 1
+                    && self.p.locals[func.params[0] as usize].name == "self"
+                    && self.p.types.is_optional(func.ret)
+            })
+    }
+
     fn for_next(
         &mut self,
         pat: tree::PatId,
@@ -7537,28 +7599,31 @@ impl<'a> Checker<'a> {
         out: &mut Block,
     ) {
         let hty = self.p.expr(held).ty;
-        let def = &self.p.structs[sid as usize];
-        let next = def
-            .methods
-            .iter()
-            .find(|(n, _)| n == "next")
-            .map(|&(_, f)| f)
-            .filter(|&f| {
-                let func = &self.p.fns[f as usize];
-                func.params.len() == 1
-                    && self.p.locals[func.params[0] as usize].name == "self"
-                    && self.p.types.is_optional(func.ret)
-            });
-        let Some(next) = next else {
-            let msg = format!(
-                "`for` walks a struct through its `next`, and `{}` has no `fn next(self) -> T?`",
-                def.name
-            );
+        let name = self.p.structs[sid as usize].name.clone();
+        let next = self.walk_next(sid);
+        if !self.iterators.contains(&sid) {
             let at = self.p.expr(held).span;
+            let help = match next {
+                Some(f) => format!(
+                    "`struct {name}: Iterator`, and `for` walks it through its `fn next(self) -> {}`",
+                    self.p.types.name(self.p.fns[f as usize].ret)
+                ),
+                None => format!(
+                    "`struct {name}: Iterator`, with `fn next(self) -> T?` giving each value, then nil when there are no more"
+                ),
+            };
             self.diags.push(
-                Diagnostic::new(at, msg)
-                    .help("give it one that gives each value, then nil when there are no more"),
+                Diagnostic::new(
+                    at,
+                    format!("`for` walks a struct that is an `Iterator`, and `{name}` isn't one"),
+                )
+                .help(help),
             );
+            return;
+        }
+        // A struct that says it is an `Iterator` has its `next`, or an
+        // error at its own line already.
+        let Some(next) = next else {
             return;
         };
         // The walk reads its own name for the struct, unless it is a `let`.
@@ -7654,7 +7719,7 @@ impl<'a> Checker<'a> {
                 }
                 _ => {
                     let msg = format!(
-                        "`for` goes over a range, `1..10`, a list, a map, a set or a struct with `fn next(self) -> T?`, and this is {}",
+                        "`for` goes over a range, `1..10`, a list, a map, a set or an `Iterator`, and this is {}",
                         self.name_of(lty)
                     );
                     self.error(it.span, msg);
@@ -8890,7 +8955,7 @@ impl<'a> Checker<'a> {
                         let ty = self.p.types.add(Ty::Struct(sid, Vec::new()));
                         return self.p.add(TExprKind::SavedMine(sid), ty, span);
                     }
-                    if field.text == "loaded" {
+                    if field.text == "added" {
                         let player = self
                             .p
                             .types
@@ -8899,9 +8964,32 @@ impl<'a> Checker<'a> {
                         let ty = self.p.types.add(Ty::Signal(vec![player, me], false));
                         return self.p.add(TExprKind::SavedLoaded(sid), ty, span);
                     }
+                    if field.text == "loaded" {
+                        self.diags.push(
+                            Diagnostic::new(
+                                field.span,
+                                format!("a saved struct's handler is `on {n}.added`, as a player or tag struct's is"),
+                            )
+                            .help(format!(
+                                "`on {n}.added |player, {}|` runs once each player's save has loaded",
+                                n.chars()
+                                    .enumerate()
+                                    .flat_map(|(i, c)| {
+                                        let low = c.to_ascii_lowercase();
+                                        if i > 0 && c.is_ascii_uppercase() {
+                                            vec!['_', low]
+                                        } else {
+                                            vec![low]
+                                        }
+                                    })
+                                    .collect::<String>()
+                            )),
+                        );
+                        return self.err_expr(span);
+                    }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)`, `{n}.loaded` and, on a client, `{n}.mine`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.added` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -9785,7 +9873,7 @@ impl<'a> Checker<'a> {
                     if method.text != "of" {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.loaded` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.added` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -9807,6 +9895,9 @@ impl<'a> Checker<'a> {
                         && self.p.structs[sid as usize].children.is_none() =>
                 {
                     return self.struct_fn(sid, callee, method, args, hint, span);
+                }
+                Some(Binding::Fn(f)) if self.p.fns[f as usize].product.is_some() => {
+                    return self.buy(f, *obj, method, args, span);
                 }
                 Some(Binding::Fn(f))
                     if self.p.fns[f as usize].remote == Remote::Client
@@ -10761,6 +10852,48 @@ impl<'a> Checker<'a> {
             .collect()
     }
 
+    /// `coin_pack.buy()`: a client asks its player to buy a developer
+    /// product, through Roblox's purchase prompt. The product's own lines run
+    /// on the server once the player pays, so the call says what it does.
+    fn buy(
+        &mut self,
+        f: FnId,
+        named: ExprId,
+        method: &tree::Name,
+        args: &[Arg],
+        span: Span,
+    ) -> TExprId {
+        for a in args {
+            self.expr(a.value, None);
+        }
+        let name = self.p.fns[f as usize].name.clone();
+        if method.text != "buy" {
+            self.error(
+                method.span,
+                format!("a developer product is bought, `{name}.buy()`, which opens Roblox's purchase prompt"),
+            );
+            return self.err_expr(span);
+        }
+        if self.in_test {
+            self.error(
+                span,
+                "a test can't buy a developer product yet: call the function it runs instead",
+            );
+            return self.err_expr(span);
+        }
+        if !args.is_empty() {
+            self.diags.push(
+                Diagnostic::new(span, format!("`{name}.buy()` takes no values"))
+                    .help("the player who buys is the client's own, and the server is given their saved struct once they pay"),
+            );
+            return self.err_expr(span);
+        }
+        let fty = self.p.types.add(Ty::Fn(Vec::new(), UNIT));
+        let nspan = self.tree.expr(named).span;
+        let fe = self.p.add(TExprKind::Fn(f), fty, nspan);
+        self.p.add(TExprKind::Call(fe, Vec::new()), UNIT, span)
+    }
+
     /// A call of a remote: a client calls a server remote without the player,
     /// whom Roblox names; the server calls a client remote with the player
     /// first.
@@ -10768,17 +10901,7 @@ impl<'a> Checker<'a> {
         let func = &self.p.fns[f as usize];
         // In a test, a server remote is called as a player's client calls
         // it: the player first, as the server declares it.
-        if self.in_test && func.remote == Remote::Server {
-            if func.product.is_some() {
-                for a in args {
-                    self.expr(a.value, None);
-                }
-                self.error(
-                    span,
-                    "a test can't buy a developer product yet: call the function it runs instead",
-                );
-                return self.err_expr(span);
-            }
+        if self.in_test && func.remote == Remote::Server && func.product.is_none() {
             let params: Vec<TypeId> = func
                 .params
                 .iter()
@@ -10797,14 +10920,33 @@ impl<'a> Checker<'a> {
                 .p
                 .add(TExprKind::Play(Play::Call(f), values), ret, span);
         }
+        if func.product.is_some() {
+            let name = func.name.clone();
+            for a in args {
+                self.expr(a.value, None);
+            }
+            if self.in_test {
+                self.error(
+                    span,
+                    "a test can't buy a developer product yet: call the function it runs instead",
+                );
+                return self.err_expr(span);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{name}` is a developer product: it runs once its player pays, so a call doesn't run it"),
+                )
+                .help(format!("`{name}.buy()` opens Roblox's purchase prompt on a client")),
+            );
+            return self.err_expr(span);
+        }
         let mut params: Vec<TypeId> = func
             .params
             .iter()
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
         match func.remote {
-            // A product: the player's purchase prompt, with no values.
-            Remote::Server if func.product.is_some() => params.clear(),
             Remote::Server if !params.is_empty() => {
                 params.remove(0);
             }

@@ -40,7 +40,7 @@ server remote fn find(player: Player) {
     show_coins(player, wallet.coins)
 }
 
-on Wallet.loaded |player, wallet| {
+on Wallet.added |player, wallet| {
     Folder(Name: "leaderstats", Parent: player) {
         IntValue(Name: "Coins", Value: wallet.coins)
     }
