@@ -67,6 +67,9 @@ simple: expr
       | postfix passed
       | postfix UNTIL postfix passed
       | postfix UNTIL postfix
+      | AWAIT postfix passed
+      | AWAIT postfix UNTIL postfix passed
+      | AWAIT postfix UNTIL postfix
       | ON postfix passed
       | ON postfix UNTIL postfix passed
       | loop
@@ -99,9 +102,10 @@ var_decl: VAR NAME EQ expr
         | VAR LPAREN pattern COMMA pats RPAREN COLON type EQ expr
         ;
 
-fn_decl: FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt
-       | FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt block
+fn_decl: FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt until_opt
+       | FN fn_name generics_opt LPAREN params_opt RPAREN ret_opt until_opt block
        ;
+until_opt: %empty | UNTIL NAME ;
 fn_name: NAME | PLUS | MINUS | STAR | SLASH | SLASHSLASH | PERCENT | CARET | LT ;
 ret_opt: %empty | ARROW type ;
 
@@ -196,6 +200,7 @@ type: opt_type | FN LPAREN types_opt RPAREN ret_opt ;
 opt_type: type_atom | opt_type QUESTION ;
 type_atom: path
          | path LBRACKET types RBRACKET
+         | NAME LPAREN types_opt RPAREN
          | LBRACKET type RBRACKET
          | LBRACKET type COLON type RBRACKET
          | LPAREN RPAREN

@@ -588,6 +588,10 @@ pub struct Function {
     /// is called; empty when none has one.
     pub defaults: Vec<Option<TExprId>>,
     pub ret: TypeId,
+    /// `fn every(seconds: number, turn: block) until life`: it lasts until
+    /// what its call's `until` says. Its last parameter is `life`, a
+    /// `Lifetime` the call gives, never by position or name.
+    pub until: bool,
     pub body: Block,
     pub span: Span,
     pub side: Side,
@@ -740,14 +744,12 @@ pub enum TStmt {
         body: Block,
         span: Span,
     },
-    /// `after(seconds) { ... }`; with `every`, `every(seconds) { ... }`: the
-    /// block runs at each `seconds` from now, one turn at a time, until its
-    /// `until` ends.
+    /// `after(seconds) { ... }`: the block runs `seconds` from now, unless
+    /// its `until` has ended.
     After {
         delay: TExprId,
         until: Option<TExprId>,
         body: Block,
-        every: bool,
         span: Span,
     },
     /// `spawn { ... }`: the block runs now, on its own thread, so a wait in it
@@ -1163,6 +1165,10 @@ pub struct Program {
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
     pub lived: HashSet<EnumId>,
+    /// Each block given after a call, `every(5) { ... }`, by its function
+    /// value, with the word a stop in it names: "`every`" for "in the
+    /// `every` at main.rivet:6".
+    pub blocks: HashMap<TExprId, String>,
     /// The changes of a state machine's place that `crate::goes` proves
     /// go, by their `Builtin::Go`: the writer leaves the check out, at
     /// every level, since the proof is the checker's.

@@ -353,6 +353,42 @@ let basket_cost = total_cost(basket...)
 let hello = say_to("Ana", "hello", "there")
 ```
 
+A function's first lines that stop on its values, `if test { error("...") }`, are worked out at each call that writes those values out: a call they would surely stop is a compile error, with the function's own message. So `every(0)` is one, from `every`'s own first lines.
+
+A function can be given lines after its call: its last parameter is a `block`, or a `block(Player, Lifetime)` that is given those values. The call writes them after it, `twice() |n| { ... }`, as an `on` does. The function runs them with `await turn(n)`: they can wait, a stop in them ends that run alone, and they give nothing. A function value `|x| ...` can't wait, so a function whose lines given can, takes a `block`. A call that waits is `await twice() |n| { ... }`.
+
+A function that starts something that outlasts its call says what it lasts until, `until life` after its values. Inside, `life` is a `Lifetime` the call gives: the call's own `until`, `patrol(stops) until arena |stop| { ... }`; or without one, the Instance a method is called on; or, at the top level, one that never ends. Inside another function, a call without `until` is an error, since each run would start one more. `life` is the caller's, so ending it inside is an error: `Lifetime(within: life)` makes one that can end sooner.
+
+```rivet
+fn twice(turn: block(int)) {
+    await turn(1)
+    await turn(2)
+}
+
+fn patrol(stops: [string], seconds: number, at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(seconds)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+patrol(["gate", "tower"], 2) until arena |stop| {
+    print("at the {stop}")
+}
+
+spawn {
+    await twice() |n| {
+        print("turn {n}")
+    }
+}
+```
+
 ### Control flow
 
 `if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
@@ -934,7 +970,7 @@ on workspace.ChildAdded |child| {
 
 `on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
 
-`every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts.
+`every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts. It is Rivet's framework's, written in Rivet as a function given a block that lasts `until` (Functions), and every game reads it without `use`.
 
 ```rivet
 on coin.entered |player| {
@@ -1084,7 +1120,7 @@ $ rivet profile examples/wave-defense wave-defense.json
          1.1%  Luau's collector, freeing what the game no longer holds
 ```
 
-`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must an `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets).
+`until owner` ends a handler, timer or `spawn` block when that Instance is destroyed: an arena, a player, a character. It can be a `Lifetime` too, below. Roblox tells Rivet of the destroy at the end of the moment it happened in (signals are deferred), so a handler already due in that moment still runs once. Inside a function, a handler on an event that never ends, a service's or `workspace`'s, must say `until`, or it is an error: each call would add one more. So must a call of a function that lasts `until` its caller says, such as `every`. After a call, `until` ends what the call started: `Heavy.animate(body) until log` (Assets), `patrol(stops) until arena` (Functions).
 
 ```rivet
 fn match_of(seconds: int) {
@@ -2232,7 +2268,7 @@ a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 
 ### Rivet's framework
 
-What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau.
+What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`.
 
 | `use` | What it gives |
 |---|---|
@@ -2728,7 +2764,7 @@ let worth = coins.value_of(.Gold)
 
 ### Game forms
 
-Passed blocks:
+A step every frame, the prelude's as `every` is:
 
 ```rivet
 every_frame |dt| {

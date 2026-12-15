@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 636 7 647 9 648 10 654 11 655 10 657 14 658 15 659 16 660 17 662 18 663 19 669 21 672 22 677 23 678 21 681 26 684 27 689 28 690 29 691 26 695 15 696 26 698 34 699 35 700 36 702 37 707 38 709 39 714 35 715 34 717 43 719 44 725 46 729 47 730 48 733 46 739 0", {"story.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 649 7 660 9 661 10 667 11 668 10 670 14 671 15 672 16 673 17 675 18 676 19 682 21 685 22 690 23 691 21 694 26 697 27 702 28 703 29 704 26 708 15 709 26 711 34 712 35 713 36 715 37 720 38 722 39 727 35 728 34 730 43 732 44 738 46 742 47 743 48 746 46 752 0", {"story.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -48,13 +48,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -66,13 +67,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

@@ -61,7 +61,7 @@ every(1) {
 }
 ```
 
-It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs.
+It keeps its schedule from where it started: each turn runs in the first frame after it is due, so after a minute it has run 60 times, and the 60th is as close to the minute as the first was to a second. A loop that waits a second after each turn falls behind by up to a frame each time, half a second over 40 turns. A turn that stops ends that turn alone; the next still runs. `every` is written in Rivet, in Rivet's framework, and a function of yours can take lines after its call the same way ([lifetimes](../guides/lifetimes.md#a-function-that-lasts)).
 
 ## Waiting
 

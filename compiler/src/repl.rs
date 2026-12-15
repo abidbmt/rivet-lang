@@ -242,8 +242,10 @@ impl Session {
             text.push_str(&e.written);
             text.push('\n');
         }
-        let file = SourceFile::new("repl", text);
-        let first_line = file.text_line(start as u32);
+        let file = SourceFile::alone("repl", text);
+        // The prelude, when the entries name it, comes before them.
+        let before = file.parts.last().map_or(0, |p| p.start);
+        let first_line = file.text_line(start as u32 + before);
         let result = crate::compile_repl(&file).map(|(p, mut m)| {
             mark(&mut m, first_line);
             (p, m)

@@ -19,6 +19,9 @@ pub struct Diagnostic {
     /// for a form Rivet changed, which writes the form that replaced it, or
     /// a warning's that is sure, which writes what the code means.
     rewrite: bool,
+    /// The code a message whose words come from the program carries
+    /// (`crate::opening`), which no pattern of `crate::codes` can fit.
+    given: Option<&'static str>,
 }
 
 /// One fix a diagnostic offers, as edits to the file. Those that need the
@@ -78,6 +81,7 @@ impl Diagnostic {
             lint: None,
             fixes: Vec::new(),
             rewrite: false,
+            given: None,
         }
     }
 
@@ -99,7 +103,13 @@ impl Diagnostic {
         if self.is_warning() {
             return None;
         }
-        crate::codes::of(&self.message)
+        self.given.or_else(|| crate::codes::of(&self.message))
+    }
+
+    /// The code of an error whose message the program wrote.
+    pub fn coded(mut self, code: &'static str) -> Diagnostic {
+        self.given = Some(code);
+        self
     }
 
     pub fn help(mut self, help: impl Into<String>) -> Diagnostic {

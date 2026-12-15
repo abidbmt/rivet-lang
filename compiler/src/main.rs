@@ -687,7 +687,7 @@ fn read(path: &Path) -> Result<SourceFile, String> {
     let name = path
         .file_name()
         .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
-    Ok(SourceFile::new(name, text))
+    Ok(SourceFile::alone(name, text))
 }
 
 /// `rivet check`: the game's errors, or else its warnings, and a failure on

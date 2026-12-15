@@ -134,6 +134,12 @@ fn inner_fns<'p>(p: &'p Program, b: &'p Block, out: &mut Vec<(LocalId, &'p Block
 pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
     let api = api();
     match &p.expr(e).kind {
+        // A block runs to its end, and may wait.
+        TExprKind::Call(f, _)
+            if matches!(p.types.get(p.expr(*f).ty), crate::types::Ty::Block(_)) =>
+        {
+            true
+        }
         TExprKind::Call(f, _) => match p.expr(*f).kind {
             // A remote sends a message and goes on, unless its client waits
             // for the value it gives back.
@@ -471,6 +477,20 @@ impl Check<'_> {
             }
         }
         let closure = matches!(x.kind, TExprKind::Closure { .. });
+        // A block given after a call runs as an `on` block does, on a thread
+        // of its own where waiting is fine.
+        if closure && matches!(p.types.get(x.ty), crate::types::Ty::Block(_)) {
+            let was = std::mem::replace(&mut self.children, false);
+            let in_defer = std::mem::replace(&mut self.defer, false);
+            let in_loop = self.entities.take();
+            for b in p.inner_blocks(e) {
+                self.block(b, false);
+            }
+            self.children = was;
+            self.defer = in_defer;
+            self.entities = in_loop;
+            return;
+        }
         for b in p.inner_blocks(e) {
             self.block(b, in_closure || closure);
         }

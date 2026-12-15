@@ -792,6 +792,42 @@ spawn {
 
 A repeat is `every(n)`, never a `spawn` whose `loop` waits first: that loop waits `n` seconds after each turn, so it falls behind by up to a frame a turn, and its first stop ends it for good. `every` keeps its schedule from its start, and a stop ends that turn alone.
 
+A function that runs lines its caller gives takes them last, as a `block`, and the call writes them after it, as `every` does; one that starts something that outlasts its call says `until life` after its values, and the caller says what it lasts until. Not a function value and a `Lifetime` passed in: a function value can't wait, and nothing checks that the caller ends what the function started.
+
+```rivet
+fn patrol(stops: [string], at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(5)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+patrol(["gate", "tower"]) until arena |stop| {
+    print("at the {stop}")
+}
+```
+
+```rivet,avoid
+fn patrol(stops: [string], at: fn(string), life: Lifetime) {
+    spawn until life {
+        loop {
+            for stop in stops {
+                at(stop)
+                await task.wait(5)
+            }
+        }
+    }
+}
+
+patrol(["gate", "tower"], |stop| print("at the {stop}"), Lifetime(within: arena))
+```
+
 A time the server and clients both read, or a save keeps, is a `Moment`: when a round ends, when a gift is ready. A screen shows it with `clock_to` or `clock_since` from `rivet.time`, and follows the clock by itself. Not `os.time()` sent every second, a remote that tells each client how long is left, or a loop that sets `.Text`; and the shared clock is `Moment.now()`, not `workspace.GetServerTimeNow()`, a bare number a moment's checks miss.
 
 ```rivet

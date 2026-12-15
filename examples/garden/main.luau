@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1922 69 1934 0 2020 111 2024 0 2027 134 2037 22 2038 29 2039 30 2040 29 2041 31 2042 29 2043 32 2044 29 2045 22 2048 37 2049 38 2050 37 2051 39 2052 37 2053 40 2054 37 2055 22 2058 45 2059 46 2060 45 2061 47 2062 45 2063 48 2064 45 2065 22 2068 53 2069 54 2070 53 2071 55 2072 53 2073 56 2074 53 2075 22 2077 69 2087 75 2100 82 2102 83 2103 84 2104 85 2105 86 2106 87 2107 88 2108 89 2109 82 2111 92 2113 93 2114 94 2115 95 2116 96 2117 92 2119 99 2120 100 2121 101 2122 100 2124 115 2126 117 2127 118 2128 117 2130 123 2131 124 2137 125 2138 126 2139 127 2140 128 2141 129 2144 132 2145 133 2147 134 2152 135 2153 136 2154 137 2155 138 2156 139 2157 142 2158 143 2161 147 2162 148 2168 149 2181 150 2182 152 2185 153 2186 154 2189 157 2196 159 2197 160 2199 162 2200 163 2201 164 2204 167 2205 168 2206 169 2210 173 2211 174 2214 176 2215 177 2216 178 2219 181 2221 182 2222 183 2224 184 2227 187 2228 188 2231 190 2232 191 2233 192 2236 195 2255 196 2262 197 2263 198 2264 199 2266 200 2270 203 2271 204 2278 208 2279 209 2285 210 2289 213 2290 214 2296 215 2298 217 2301 218 2302 219 2305 222 2307 223 2313 226 2314 227 2320 228 2333 229 2336 230 2339 234 2340 235 2341 236 2347 237 2360 239 2361 240 2366 246 2367 247 2373 249 2374 250 2375 251 2378 254 2380 255 2397 256 2398 258 2399 259 2400 260 2401 261 2403 262 2408 263 2409 264 2410 265 2411 268 2412 269 2413 270 2415 272 2416 273 2417 274 2420 277 2421 278 2424 281 2427 282 2431 310 2432 311 2435 314 2436 315 2439 318 2440 319 2443 322 2444 323 2447 326 2448 327 2451 330 2452 331 2455 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1922 91 1934 0 2020 133 2024 0 2027 156 2037 21 2038 22 2039 23 2042 26 2043 27 2044 28 2046 30 2047 31 2048 32 2049 33 2054 44 2055 51 2056 52 2057 51 2058 53 2059 51 2060 54 2061 51 2062 44 2065 59 2066 60 2067 59 2068 61 2069 59 2070 62 2071 59 2072 44 2075 67 2076 68 2077 67 2078 69 2079 67 2080 70 2081 67 2082 44 2085 75 2086 76 2087 75 2088 77 2089 75 2090 78 2091 75 2092 44 2094 91 2104 97 2117 104 2119 105 2120 106 2121 107 2122 108 2123 109 2124 110 2125 111 2126 104 2128 114 2130 115 2131 116 2132 117 2133 118 2134 114 2136 121 2137 122 2138 123 2139 122 2141 137 2143 139 2144 140 2145 139 2147 145 2148 146 2154 147 2155 148 2156 149 2157 150 2158 151 2161 154 2162 155 2164 156 2169 157 2170 158 2171 159 2172 160 2173 161 2174 164 2175 165 2178 169 2179 170 2185 171 2198 172 2199 174 2202 175 2203 176 2206 179 2213 181 2214 182 2216 184 2217 185 2218 186 2221 189 2222 190 2223 191 2227 195 2228 196 2231 198 2232 199 2233 200 2236 203 2238 204 2239 205 2241 206 2244 209 2245 210 2248 212 2249 213 2250 214 2253 217 2272 218 2279 219 2280 220 2281 221 2283 222 2287 225 2288 226 2295 230 2296 231 2302 232 2306 235 2307 236 2313 237 2315 239 2318 240 2319 241 2322 244 2324 245 2330 248 2331 249 2337 250 2350 251 2353 252 2356 256 2357 257 2358 258 2364 259 2377 261 2378 262 2385 268 2386 269 2392 271 2393 272 2394 273 2397 276 2399 277 2416 278 2417 280 2418 281 2419 282 2420 283 2422 284 2427 285 2428 286 2429 287 2430 290 2431 291 2432 292 2434 294 2435 295 2436 296 2439 299 2440 300 2443 303 2446 304 2450 332 2451 333 2454 336 2455 337 2458 340 2459 341 2462 344 2463 345 2466 348 2467 349 2470 352 2471 353 2474 0", {"rivet/note.rivet", 0, "rivet/prelude.rivet", 14, "main.rivet", 36}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -250,24 +263,11 @@ do
 	end
 end
 
-local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-	return function()
-		local start, n = os.clock(), 1
-
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -2034,6 +2034,23 @@ local function rivet_show_Seed(value: number)
 	end
 end
 
+local function every(seconds: number, turn, life)
+	if not (seconds > 0) then
+		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
+	end
+
+	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+		local start: number = os.clock()
+		local n: number = 1
+
+		while true do
+			task.wait(start + n * seconds - os.clock())
+			rivet_run(turn)
+			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+		end
+	end)), life))
+end
+
 local function Seed_grow_time(self: number)
 	if self == 0 then
 		return 20
@@ -2336,7 +2353,7 @@ local function paint(player)
 	plot.ground.Color = garden.color
 end
 
-task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:220", @native function()
+local _13 = rivet_thread("`every` at main.rivet:220", @native function()
 	for _, player in rivet_playing() do
 		local garden: {any} = Garden.saves[player]
 
@@ -2361,7 +2378,9 @@ task.spawn(rivet_every(1, rivet_thread("`every` at main.rivet:220", @native func
 			draw(plot, plant)
 		end
 	end
-end, true)))
+end, true)
+
+every(1, _13, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
 Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(player, garden: {any})
 	local gardener: {any} = Gardener.of[player]
@@ -2378,19 +2397,19 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(pl
 	local slot: number = free[1]
 
 	do
-		local _13 = 0
+		local _14 = 0
 
-		for _14 = 1, #free do
-			local s = free[_14]
+		for _15 = 1, #free do
+			local s = free[_15]
 
 			if s ~= slot then
-				_13 += 1
-				free[_13] = s
+				_14 += 1
+				free[_14] = s
 			end
 		end
 
-		for _14 = #free, _13 + 1, -1 do
-			free[_14] = nil
+		for _15 = #free, _14 + 1, -1 do
+			free[_15] = nil
 		end
 	end
 
@@ -2400,11 +2419,11 @@ Garden.loaded:Connect(rivet_thread("`on` at main.rivet:232", @native function(pl
 	ground.Size = Vector3.new(36, 1, 36)
 	ground.CFrame = CFrame.new(center)
 
-	local function _15()
+	local function _16()
 		ground.Color = garden.color
 	end
 
-	rivet_follow(ground, _15, rivet_shows[5])
+	rivet_follow(ground, _16, rivet_shows[5])
 	ground.Material = Enum.Material.Ground
 	ground.Anchored = true
 	ground.Parent = workspace

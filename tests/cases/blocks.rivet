@@ -1,0 +1,39 @@
+-- A function given lines after its call, `block`, and one that lasts `until`.
+fn twice(turn: block(int)) {
+    await turn(1)
+    await turn(2)
+}
+
+fn patrol(stops: [string], seconds: number, at: block(string)) until life {
+    spawn until life {
+        loop {
+            for stop in stops {
+                await at(stop)
+                await task.wait(seconds)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+
+patrol(["gate", "tower"], 0.25) until arena |stop| {
+    print("at the {stop}, {os.clock()}")
+
+    if stop == "tower" {
+        error("the tower is shut")
+    }
+}
+
+spawn {
+    await twice() |n| {
+        print("turn {n}")
+        await task.wait(0.1)
+    }
+
+    print("both turns, {os.clock()}")
+    await task.wait(1)
+    arena.Destroy()
+    await task.wait(1)
+    print("the patrol ended with the arena")
+}
