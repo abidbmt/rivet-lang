@@ -546,6 +546,13 @@ impl Analysis {
                     _ => None,
                 }
             }
+            Recv::OwnEnum(e) if name == "cases" && !p.enums[e as usize].has_data() => {
+                let n = &p.enums[e as usize].name;
+                Some((
+                    Kind::Property,
+                    format!("{n}.cases: [{n}], every case in the order written"),
+                ))
+            }
             Recv::OwnEnum(_) | Recv::Number(_) => None,
         }
     }
@@ -780,6 +787,10 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if name == "life" && prev == Some(&Tok::Until) {
+                        // A player struct's field `until life`: the player's
+                        // life, which no name holds.
+                        Some((Kind::Keyword, 0))
                     } else if prev == Some(&Tok::Dot)
                         && i >= 2
                         && name == "now"
@@ -1169,6 +1180,9 @@ impl Analysis {
                     out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                 }
                 self.type_fns(&p.enums[e as usize].methods, false, &mut out);
+                if !p.enums[e as usize].has_data() {
+                    names = vec!["cases".to_string()];
+                }
             }
             Recv::Library(l) => {
                 let lib = &api.libraries[l];

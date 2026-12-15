@@ -1253,7 +1253,7 @@ main.rivet:1:28: error[twice]: `"sword"` is a key twice in this map
    help: a map keeps one value for each key: take one of them out
 ```
 
-The same for a field, a method, a case or a value named twice.
+The same for a field, a method, a case or a value named twice, and for a function that writes every case of an enum again, `fn all() -> [Ore] { [.Stone, .Gold] }`: `Ore.cases` is that list, and `rivet fix` writes it.
 
 ## `roblox`: Roblox's API used as Roblox says not to
 

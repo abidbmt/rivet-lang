@@ -571,6 +571,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is the remote that sends `*`*",
             "* is set twice",
+            "* writes every case of * again: *",
             "* is named twice after `->`",
             "a field takes one `@*`",
             "* is already a field of *",
@@ -730,6 +731,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a method of a list: call it*",
             "* is written `*`",
             "every struct has `copy()`*",
+            "* is Rivet's own: every case of an enum*",
+            "* is every case of *, and isn't called",
+            "* has no `cases`: *",
             "* has no `self`, so it is called on the struct's name*",
             "* is called on a *",
             "* cannot be indexed",

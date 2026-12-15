@@ -94,18 +94,24 @@ fn one_file_of_a_game() {
     assert!(
         out.starts_with(
             "game/main.rivet:7:11: Write `on Garden.added`\n\
-             game/main.rivet:30:22: Write `coin_pack.buy()`\n"
+             game/main.rivet:30:22: Write `coin_pack.buy()`\n\
+             game/main.rivet:53:13: Write `Step.cases`\n"
         ),
         "{out}"
     );
     assert!(out.contains("error[asset]: `Heavy.animate`"), "{out}");
     assert!(out.contains("error[flow]: `for` walks a struct"), "{out}");
-    assert!(out.ends_with("rewrote 2 old forms in 1 file\n"), "{out}");
+    assert!(
+        out.contains("error[twice]: `Step.all` writes every case"),
+        "{out}"
+    );
+    assert!(out.ends_with("rewrote 3 old forms in 1 file\n"), "{out}");
     assert_eq!(
         read(&base.join("game/main.rivet")),
         read(&here().join("fixed/main.rivet"))
             .replace("a > b", "a >= b")
             .replace("math.lerp(low, high, 0.5)", "low + (high - low) * 0.5")
+            .replace("[Step] = Step.cases", "[Step] = [.Walk, .Run, .Leap]")
     );
     assert_eq!(
         read(&base.join("game/moves.rivet")),

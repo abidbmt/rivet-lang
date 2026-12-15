@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 995 2 1003 0 1005 2 1021 7 1033 10 1046 14 1047 15 1053 16 1055 17 1057 18 1061 14 1068 0", {"players-life.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 995 2 1003 0 1005 2 1021 5 1033 8 1046 12 1047 13 1053 14 1055 15 1057 16 1061 12 1068 0", {"players-life.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -785,11 +785,11 @@ end
 
 local rivet_joined = {}
 local rivet_per_players = {}
-local rivet_life_kinds = {}
+local rivet_player_life_kinds = {}
 
-local function rivet_life_end(p: Player)
+local function rivet_player_life_end(p: Player)
 	task.defer(function()
-		for _, kind in rivet_life_kinds do
+		for _, kind in rivet_player_life_kinds do
 			local x = kind.of[p]
 
 			if x ~= nil then
@@ -801,7 +801,7 @@ local function rivet_life_end(p: Player)
 	end)
 end
 
-local function rivet_life_watch(p: Player)
+local function rivet_player_life_watch(p: Player)
 	local ends = {}
 
 	local function each(body: Model)
@@ -824,7 +824,7 @@ local function rivet_life_watch(p: Player)
 				c:Disconnect()
 			end
 
-			rivet_life_end(p)
+			rivet_player_life_end(p)
 		end
 
 		ends[body] = done
@@ -883,7 +883,7 @@ local function rivet_life_watch(p: Player)
 	end
 end
 
-local function rivet_life_reset(kind: any, x: any)
+local function rivet_player_life_reset(kind: any, x: any)
 	local fresh = kind.fresh()
 
 	for _, k in kind.life_keys do
@@ -906,7 +906,7 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 			end,
 		}
 
-		table.insert(rivet_life_kinds, kind)
+		table.insert(rivet_player_life_kinds, kind)
 	end
 
 	kind.added = {
@@ -945,8 +945,8 @@ local function rivet_join(p: Player)
 
 	table.insert(rivet_joined, p)
 
-	if #rivet_life_kinds > 0 then
-		rivet_life_watch(p)
+	if #rivet_player_life_kinds > 0 then
+		rivet_player_life_watch(p)
 	end
 
 	for _, kind in rivet_per_players do
@@ -1003,7 +1003,7 @@ rivet_mirror_kind(Guise, "Guise", {
 rivet_per_player_start()
 
 Guise.life:Connect(rivet_thread("`on` at players-life.rivet:2", function(player, guise: {any})
-	rivet_life_reset(Guise, guise)
+	rivet_player_life_reset(Guise, guise)
 	rivet_show(rivet_shows[1])
 	rivet_dirty(Guise, guise)
 end, true))

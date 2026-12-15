@@ -44,10 +44,6 @@ pub enum Weapon {
             Mortar => 200
         }
     }
-
-    fn all() -> [Weapon] {
-        [.Blaster, .Scatter, .Lance, .Mortar]
-    }
 }
 
 pub enum Ability {
@@ -82,10 +78,6 @@ pub enum Ability {
             Mend => 80
             Turret => 150
         }
-    }
-
-    fn all() -> [Ability] {
-        [.Dash, .Shield, .Mend, .Turret]
     }
 }
 

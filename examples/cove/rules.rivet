@@ -39,10 +39,6 @@ pub enum Find {
             Crown => 3
         }
     }
-
-    fn all() -> [Find] {
-        [.BottleCap, .OldCoin, .SilverRing, .Doubloon, .Crown]
-    }
 }
 
 pub let BURIED = 14        -- treasures under the sand at once
@@ -95,18 +91,18 @@ pub fn title(found: int) -> string {
 test("every roll from 0 to 1 picks a find, and the weights add up to 100") {
     var total = 0
 
-    for find in Find.all() {
+    for find in Find.cases {
         total += find.weight()
     }
 
     expect(total == 100)
-    expect(pick(Find.all(), |find| find.weight(), 0) == .BottleCap)
-    expect(pick(Find.all(), |find| find.weight(), 0.39) == .BottleCap)
-    expect(pick(Find.all(), |find| find.weight(), 0.4) == .OldCoin)
-    expect(pick(Find.all(), |find| find.weight(), 0.87) == .SilverRing)
-    expect(pick(Find.all(), |find| find.weight(), 0.96) == .Doubloon)
-    expect(pick(Find.all(), |find| find.weight(), 0.97) == .Crown)
-    expect(pick(Find.all(), |find| find.weight(), 0.99) == .Crown)
+    expect(pick(Find.cases, |find| find.weight(), 0) == .BottleCap)
+    expect(pick(Find.cases, |find| find.weight(), 0.39) == .BottleCap)
+    expect(pick(Find.cases, |find| find.weight(), 0.4) == .OldCoin)
+    expect(pick(Find.cases, |find| find.weight(), 0.87) == .SilverRing)
+    expect(pick(Find.cases, |find| find.weight(), 0.96) == .Doubloon)
+    expect(pick(Find.cases, |find| find.weight(), 0.97) == .Crown)
+    expect(pick(Find.cases, |find| find.weight(), 0.99) == .Crown)
 }
 
 test("a detector beeps faster as it nears a find, and not at all past its range") {
