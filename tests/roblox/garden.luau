@@ -52,30 +52,35 @@ end
 local function said()
 	return A.last("tell", p) or ""
 end
+-- A press of one of the player's controls, as their client sends it: an
+-- `Aim`'s with where they aimed, a button's with nothing.
+local function press(action, ...)
+	A.fire_raw("input Gardening." .. action, p, ...)
+end
 
-A.fire("tap", p, center + Vector3.new(4, 0.5, 4))
+press("tap", center + Vector3.new(4, 0.5, 4))
 check("a click plants a carrot", #g.plants == 1 and g.seeds[0] == 4 and #ground:GetChildren() == 1)
-A.fire("tap", p, center + Vector3.new(6, 0.5, 6))
+press("tap", center + Vector3.new(6, 0.5, 6))
 check("not too close to another", #g.plants == 1 and said() == "Too close to another plant")
-A.fire("tap", p, center + Vector3.new(4.2, 0.5, 3.9))
+press("tap", center + Vector3.new(4.2, 0.5, 3.9))
 check("an unripe plant says when it is ripe", string.find(said(), "ripe in", 1, true) ~= nil)
-A.fire("tap", p, center + Vector3.new(100, 0.5, 0))
+press("tap", center + Vector3.new(100, 0.5, 0))
 check("only on your own plot", said() == "Click on your own plot")
-A.fire("pick", p, 1)
-A.fire("buy", p)
+press("pumpkin")
+press("buy")
 check("buys a pumpkin seed for 8 coins", g.coins == 2 and g.seeds[1] == 1)
-A.fire("tap", p, center + Vector3.new(-8, 0.5, 0))
+press("tap", center + Vector3.new(-8, 0.5, 0))
 check("and plants it", #g.plants == 2 and g.plants[2].seed == 1)
-A.fire("buy", p)
+press("buy")
 check("can't buy without the coins", g.coins == 2 and string.find(said(), "costs 8", 1, true) ~= nil)
-A.fire_raw("pick", p, "Beet")
-A.fire_raw("pick", p, buffer.fromstring("\9"))
-check("a seed that doesn't exist is refused", g.chosen == 1)
-A.fire("paint", p)
+press("tap", "here")
+press("tap", Vector3.new(0 / 0, 0.5, 0))
+check("a click whose point isn't one is dropped", #g.plants == 2 and string.find(said(), "costs 8", 1, true) ~= nil)
+press("paint")
 check("paints the plot", same(ground.Color, g.color) and not same(g.color, Color3.fromRGB(110, 75, 45)))
 
 task.wait(21)
-A.fire("tap", p, center + Vector3.new(4, 0.5, 4))
+press("tap", center + Vector3.new(4, 0.5, 4))
 check("a ripe carrot sells for 5", g.coins == 7 and g.harvested == 1 and #g.plants == 1)
 check("the leaderboard counts it", p.root.leaderstats.Harvested.Value == 1)
 

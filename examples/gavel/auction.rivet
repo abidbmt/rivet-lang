@@ -1,5 +1,5 @@
 use rules.{Curio, LOT_SECONDS, LAST_CALL, SOLD_SECONDS, MARROW, pick, next_bid, marrow_bids, collection_worth}
-use look.{rarity_color, curio_part}
+use look.{rarity_color, curio_look}
 use collector.{Collector, pay}
 use rivet.note.{tell}
 use rivet.round.{wait_for_players}
@@ -181,25 +181,32 @@ fn open_lot(curio: Curio) {
 
 -- The curio on the plinth, turning slowly, with its name over it.
 fn show_curio(curio: Curio, hall: Folder) -> Part {
-    let shown = curio_part(curio)
-    shown.Name = "Lot"
-    shown.Anchored = true
-    shown.CanCollide = false
-    shown.CFrame = CFrame(PLINTH + Vector3(0, shown.Size.Y / 2, 0))
+    let look = curio_look(curio)
 
-    BillboardGui(Size: UDim2(0, 240, 0, 40), StudsOffset: Vector3(0, 3, 0), Parent: shown) {
-        TextLabel(
-            Text: curio.name(),
-            Size: UDim2(1, 0, 1, 0),
-            BackgroundTransparency: 1,
-            TextColor3: rarity_color(curio),
-            TextStrokeTransparency: 0.3,
-            TextScaled: true,
-            Font: .Fantasy,
-        )
+    let shown = Part(
+        Name: "Lot",
+        Shape: look.shape,
+        Size: look.size,
+        CFrame: CFrame(PLINTH + Vector3(0, look.size.Y / 2, 0)),
+        Color: look.color,
+        Material: look.material,
+        Transparency: look.transparency,
+        Anchored: true,
+        CanCollide: false,
+        Parent: hall,
+    ) {
+        BillboardGui(Size: UDim2(0, 240, 0, 40), StudsOffset: Vector3(0, 3, 0)) {
+            TextLabel(
+                Text: curio.name(),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: rarity_color(curio),
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .Fantasy,
+            )
+        }
     }
-
-    shown.Parent = hall
 
     on RunService.Heartbeat until shown |dt| {
         shown.CFrame *= CFrame.Angles(0, dt * 0.8, 0)

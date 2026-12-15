@@ -152,8 +152,10 @@ pub fn data(module: &str) -> String {
         add(name, &mut wanted);
     }
     // Every quoted name that is a class's: `Instance.new("Part")`,
-    // `GetService("Lighting")`, `IsA("BasePart")`.
-    for quoted in module.split('"').skip(1).step_by(2) {
+    // `GetService("Lighting")`, `IsA("BasePart")`. Every piece between two
+    // quotes, not every other one: a `\"` in a test's message would put the
+    // pieces after it out of step.
+    for quoted in module.split('"').skip(1) {
         if quoted.len() < 64 && quoted.bytes().all(|b| b.is_ascii_alphanumeric()) {
             add(quoted, &mut wanted);
         }

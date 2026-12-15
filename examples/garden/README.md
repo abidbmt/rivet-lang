@@ -32,7 +32,8 @@ The pains it removes (plan.md):
 
 Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py garden`: a test player joins, plants
 a carrot, is told a spot is too close or not theirs, buys and plants a pumpkin, can't buy with too
-few coins, has a made-up seed refused, paints the plot, sells the ripe carrot, leaves, and comes back
-to the pumpkin where it was, the same coins and the same paint: 20 checks, all passed.
+few coins, has a click whose point isn't one dropped, paints the plot, sells the ripe carrot, leaves,
+and comes back to the pumpkin where it was, the same coins and the same paint: 20 checks, all passed
+(again on 2026-12-15, with each control a press the server hears).
 `tests/roblox/run.py saving` checks the saving itself with two servers in one task: 26 checks, all
 passed.

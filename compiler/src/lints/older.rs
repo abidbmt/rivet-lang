@@ -450,6 +450,124 @@ impl<'a> Linter<'a> {
         }
     }
 
+    /// `let model = Model(...)` with no `Parent`, its parts put in it by
+    /// `Parent: model`, then `model.Parent = workspace`: a tree built by
+    /// hand, which one tree, `Model(..., Parent: workspace) { ... }`, says.
+    pub(super) fn tree_by_hand(&mut self, stmts: &[tree::StmtId]) {
+        for (i, &s) in stmts.iter().enumerate() {
+            let StmtKind::Decl {
+                decl:
+                    DeclKind::Let {
+                        pat,
+                        value,
+                        children: None,
+                        mutable: false,
+                        ..
+                    },
+                ..
+            } = &self.tree.stmt(s).kind
+            else {
+                continue;
+            };
+            let tree::PatKind::Name(name) = &self.tree.pat(*pat).kind else {
+                continue;
+            };
+            let Some(class) = self.class_made(*value) else {
+                continue;
+            };
+            if self.parent_given(*value).is_some() {
+                continue;
+            }
+            let mut filled = false;
+            for &t in &stmts[i + 1..] {
+                if self.puts_in(t, name) {
+                    filled = true;
+                    continue;
+                }
+                let StmtKind::Assign(AssignOp::Set, target, _) = &self.tree.stmt(t).kind else {
+                    continue;
+                };
+                let ExprKind::Field(o, f) = &self.tree.expr(*target).kind else {
+                    continue;
+                };
+                if f.text != "Parent" || !self.is_name(*o, name) {
+                    continue;
+                }
+                if filled {
+                    let at = self.tree.stmt(t).span;
+                    let api = crate::roblox::api();
+                    let model = api.class("Model");
+                    let primary = if api
+                        .class(&class)
+                        .zip(model)
+                        .is_some_and(|(c, m)| api.is_a(c, m))
+                    {
+                        format!(", and `{name}.PrimaryPart = ...` goes inside")
+                    } else {
+                        String::new()
+                    };
+                    self.warn(
+                        Lint::TreeByHand,
+                        at,
+                        format!("`{name}` is built by hand: made, its children put in it, then put in its parent"),
+                        &format!("give `Parent` in `{class}(...)` and make its children in a block after it, so the whole tree goes in at once: a `let` there is seen after the block{primary}"),
+                    );
+                }
+                break;
+            }
+        }
+    }
+
+    /// The Roblox class a call makes, `Model(...)`, when it makes one.
+    fn class_made(&self, e: ExprId) -> Option<String> {
+        let ExprKind::Call(f, _) = &self.tree.expr(e).kind else {
+            return None;
+        };
+        let ExprKind::Name(class) = &self.tree.expr(*f).kind else {
+            return None;
+        };
+        crate::roblox::api().class(class)?;
+        let made = self.p.exprs.iter().any(|x| {
+            x.span == self.tree.expr(e).span
+                && matches!(&x.kind, TExprKind::NewInstance(c, _) if c == class)
+        });
+        made.then(|| class.clone())
+    }
+
+    /// The `Parent:` a call of a class is given, if any.
+    fn parent_given(&self, e: ExprId) -> Option<ExprId> {
+        let ExprKind::Call(_, args) = &self.tree.expr(e).kind else {
+            return None;
+        };
+        args.iter()
+            .find(|a| a.name.as_ref().is_some_and(|n| n.text == "Parent"))
+            .map(|a| a.value)
+    }
+
+    fn is_name(&self, e: ExprId, name: &str) -> bool {
+        matches!(&self.tree.expr(e).kind, ExprKind::Name(n) if n == name)
+    }
+
+    /// Whether a line puts an Instance in `name`: `Part(..., Parent: name)`,
+    /// alone, named or with a block, or `x.Parent = name`.
+    fn puts_in(&self, s: tree::StmtId, name: &str) -> bool {
+        let made = match &self.tree.stmt(s).kind {
+            StmtKind::Expr(e) => *e,
+            StmtKind::Passed { callee, .. } => *callee,
+            StmtKind::Decl {
+                decl: DeclKind::Let { value, .. },
+                ..
+            } => *value,
+            StmtKind::Assign(AssignOp::Set, target, value) => {
+                return matches!(&self.tree.expr(*target).kind, ExprKind::Field(_, f) if f.text == "Parent")
+                    && self.is_name(*value, name);
+            }
+            _ => return false,
+        };
+        self.parent_given(made)
+            .is_some_and(|v| self.is_name(v, name))
+    }
+
     // ---- On the typed program: what the code means. ----
 
     /// The older forms in a line of the typed program: its own, then each

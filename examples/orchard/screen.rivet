@@ -4,7 +4,6 @@ use orchard.{Tree, Stall}
 use grower.{Grower}
 use rivet.note.{note}
 use rivet.hits.{players_near}
-use picking.{pick, sell}
 use trading.{offer, accept, decline, offered}
 
 client fn basket_text() -> string {
@@ -69,11 +68,6 @@ client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
     }
 
     button
-}
-
-client input struct Hands {
-    @keys(.MouseLeftButton, .ButtonR2)
-    reach: Aim
 }
 
 client {
@@ -220,16 +214,6 @@ client {
                 TextScaled: true,
                 Font: .BuilderSansBold,
             )
-        }
-    }
-
-    on Hands.reach.Pressed |aim| {
-        let target = aim.part ?? return
-
-        if let tree = target as? Tree {
-            pick(tree)
-        } else if let stall = target as? Stall {
-            sell(stall)
         }
     }
 }

@@ -8409,6 +8409,12 @@ impl<'a> Checker<'a> {
         self.scopes.push(HashMap::new());
         fill(self, &mut body);
         self.scopes.pop();
+        self.remade(owner, span, out, body);
+    }
+
+    /// `body`, checked, as lines among `owner`'s children that
+    /// `crate::follow` may make again.
+    fn remade(&mut self, owner: LocalId, span: Span, out: &mut Block, body: Block) {
         let fty = self.p.types.add(Ty::Fn(Vec::new(), UNIT));
         let body = self.p.add(
             TExprKind::Closure {
@@ -8508,10 +8514,27 @@ impl<'a> Checker<'a> {
         // a top-level `client let`'s on each client.
         let mut rest = Block::default();
         let saved = self.owner.replace(local);
-        self.remake(local, block.span, &mut rest, |c, b| {
-            *b = c.block_stmts(&block.stmts, Want::Nothing, block.span);
-        });
+        self.scopes.push(HashMap::new());
+        let body = self.block_stmts(&block.stmts, Want::Nothing, block.span);
+        let named = self.scopes.pop().unwrap_or_default();
         self.owner = saved;
+        let flat = !named.is_empty();
+        if flat {
+            // A block that names what it makes is never made again: its lines
+            // run here, once, and each name it made is seen after it, as a
+            // `let` written here is (`model.PrimaryPart = root` inside, then
+            // `root` kept after).
+            rest.stmts.extend(body.stmts);
+            for (n, l) in named {
+                if top {
+                    self.p.locals[l as usize].side =
+                        if client { Side::Client } else { Side::Server };
+                }
+                self.scopes.last_mut().unwrap().insert(n, l);
+            }
+        } else {
+            self.remade(local, block.span, &mut rest, body);
+        }
         if let Some(pv) = parent {
             let lv = self.p.add(TExprKind::Local(local), ty, span);
             rest.stmts.push(TStmt::Assign {
@@ -8520,7 +8543,26 @@ impl<'a> Checker<'a> {
                 span,
             });
         }
-        if top && client {
+        if top && client && flat {
+            // Its names are the client's top-level names; the lines between
+            // them run on each client, in order.
+            let mut lines = Block::default();
+            for s in rest.stmts {
+                if let TStmt::Let { local, .. } = &s {
+                    self.p.locals[*local as usize].side = Side::Client;
+                    if !lines.stmts.is_empty() {
+                        let body = std::mem::take(&mut lines);
+                        out.stmts.push(TStmt::Client { body, span });
+                    }
+                    out.stmts.push(s);
+                } else {
+                    lines.stmts.push(s);
+                }
+            }
+            if !lines.stmts.is_empty() {
+                out.stmts.push(TStmt::Client { body: lines, span });
+            }
+        } else if top && client {
             out.stmts.push(TStmt::Client { body: rest, span });
         } else {
             out.stmts.extend(rest.stmts);
