@@ -381,7 +381,9 @@ fn pages_show_what_the_compiler_does() {
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     };
-    specs.sort_by_key(number);
+    // Games without a number (the large ones) by name, since a folder's
+    // order differs from one file system to another.
+    specs.sort_by(|a, b| number(a).cmp(&number(b)).then_with(|| a.game.cmp(&b.game)));
     let games = Json::Arr(specs.iter().map(page).collect());
     let mut text = String::new();
     pretty(&Json::Obj(vec![("games".into(), games)]), 0, &mut text);
