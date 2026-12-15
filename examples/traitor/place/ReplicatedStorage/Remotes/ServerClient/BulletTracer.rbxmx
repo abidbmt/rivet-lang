@@ -1,0 +1,7 @@
+<roblox version="4">
+  <Item class="UnreliableRemoteEvent" referent="RBX0">
+    <Properties>
+      <string name="Name">BulletTracer</string>
+    </Properties>
+  </Item>
+</roblox>

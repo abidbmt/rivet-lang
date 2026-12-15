@@ -1,0 +1,52 @@
+use airframes.{Plane}
+use jobs.{Job}
+use watch.{Watch, Landing}
+
+-- What a pilot keeps between visits.
+pub saved struct Logbook {
+    @leaderboard
+    money: int = 300
+
+    flown: number = 0         -- seconds in the air
+
+    @leaderboard
+    landings: int = 0
+
+    best_grade: string = "-"
+    jobs: int = 0
+    owned: Set[Plane] = Set([.Trainer])
+    best_rings: number = 0    -- seconds round the ring course, 0 before the first
+
+    @leaderboard("Hours")
+    fn hours(self) -> number {
+        math.round(self.flown / 360) / 10
+    }
+}
+
+-- One aircraft's life, from the apron to parked again or a wreck.
+pub struct Sortie {
+    craft: Model
+    plane: Plane
+    watch: Watch = Watch()
+    took_off_from: int = 0    -- the airport of the last take-off, 0 for none
+}
+
+-- A pilot while they are here.
+pub player struct Pilot {
+    sortie: Sortie? = nil
+    job: Job? = nil
+    landing: Landing? = nil
+    ring_next: int = 0        -- the next gate of the ring course, 0 when not racing
+    ring_started: Moment = Moment.now()
+}
+
+-- The better of two grades.
+pub fn better(a: string, b: string) -> string {
+    if a == "-" { b } else if b == "-" { a } else if a < b { a } else { b }
+}
+
+test("the best grade is the nearest A") {
+    expect(better("-", "C") == "C")
+    expect(better("B", "D") == "B")
+    expect(better("C", "A") == "A")
+}

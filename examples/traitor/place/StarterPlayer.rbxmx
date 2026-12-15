@@ -1,0 +1,17 @@
+<roblox version="4">
+  <Item class="StarterPlayer" referent="RBX0">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <token name="AvatarJointUpgrade_SerializedRollout">2</token>
+      <float name="CameraMaxZoomDistance">128</float>
+      <token name="CameraMode">1</token>
+      <bool name="CharacterBreakJointsOnDeath">false</bool>
+      <float name="CharacterJumpPower">18</float>
+      <token name="EnableDynamicHeads">2</token>
+      <bool name="EnableMouseLockOption">false</bool>
+      <float name="HealthDisplayDistance">0</float>
+      <token name="LoadCharacterLayeredClothing">2</token>
+      <float name="NameDisplayDistance">0</float>
+    </Properties>
+  </Item>
+</roblox>

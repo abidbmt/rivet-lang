@@ -603,6 +603,9 @@ impl Parser {
                 self.bump();
                 if let Tok::String(path) = self.peek().clone() {
                     self.bump();
+                    if !self.at(&Tok::As) {
+                        return Ok(DeclKind::RunLuau { path });
+                    }
                     self.expect(&Tok::As, "`as` and a name for the Luau module")?;
                     let name = self.name("a name for the Luau module")?;
                     let mut items = Vec::new();

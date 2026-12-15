@@ -1,0 +1,157 @@
+-- Whole numbers only, so a match comes out the same on every machine and at every level.
+
+-- A cell is 4 studs, and a cell is FINE steps across: a position is in steps.
+pub let FINE = 256
+pub let CELL_STUDS = 4
+pub let SIZE = 128     -- cells a side
+pub let TICK = 0.1     -- seconds a step of the match
+
+-- The whole root of `n`: Luau's `math.sqrt` is IEEE 754's, rounded right on every machine.
+pub fn root(n: int) -> int {
+    if n <= 0 {
+        return 0
+    }
+
+    math.floor(math.sqrt(n))
+}
+
+-- How far apart two points are, in steps.
+pub fn apart(ax: int, az: int, bx: int, bz: int) -> int {
+    let dx = bx - ax
+    let dz = bz - az
+    root(dx * dx + dz * dz)
+}
+
+-- The cell a position is in, counted from 0 row by row.
+pub fn cell_of(x: int, z: int) -> int {
+    math.clamp(z // FINE, 0, SIZE - 1) * SIZE + math.clamp(x // FINE, 0, SIZE - 1)
+}
+
+pub fn cell_x(cell: int) -> int {
+    cell % SIZE
+}
+
+pub fn cell_z(cell: int) -> int {
+    cell // SIZE
+}
+
+-- The middle of a cell, in steps.
+pub fn mid_x(cell: int) -> int {
+    cell_x(cell) * FINE + FINE // 2
+}
+
+pub fn mid_z(cell: int) -> int {
+    cell_z(cell) * FINE + FINE // 2
+}
+
+pub fn on_map(cx: int, cz: int) -> bool {
+    cx >= 0 and cz >= 0 and cx < SIZE and cz < SIZE
+}
+
+-- The eight ways out of a cell, east first, then round: the steps across and down for each.
+pub fn way_x(way: int) -> int {
+    match way {
+        0 | 1 | 7 => 1
+        3 | 4 | 5 => -1
+        _ => 0
+    }
+}
+
+pub fn way_z(way: int) -> int {
+    match way {
+        1 | 2 | 3 => 1
+        5 | 6 | 7 => -1
+        _ => 0
+    }
+}
+
+-- Which of 16 ways a step points, from 0 east round to 15: drawn on the screen, never stepped.
+pub fn facing(dx: int, dz: int) -> int {
+    if dx == 0 and dz == 0 {
+        return 0
+    }
+
+    let ax = math.abs(dx)
+    let az = math.abs(dz)
+
+    -- tan 11.25° = 0.199, tan 33.75° = 0.668, tan 56.25° = 1.497, tan 78.75° = 5.027, in 1000ths
+    let eighth = if az * 1000 <= ax * 199 {
+        0
+    } else if az * 1000 <= ax * 668 {
+        1
+    } else if az * 1000 <= ax * 1497 {
+        2
+    } else if az * 1000 <= ax * 5027 {
+        3
+    } else {
+        4
+    }
+
+    if dx >= 0 and dz >= 0 {
+        eighth % 16
+    } else if dx < 0 and dz >= 0 {
+        (8 - eighth) % 16
+    } else if dx < 0 {
+        (8 + eighth) % 16
+    } else {
+        (16 - eighth) % 16
+    }
+}
+
+-- Random numbers of the match's own, the same wherever it runs: Park and Miller's minimal standard.
+pub struct Dice {
+    state: int
+
+    fn seeded(seed: int) -> Dice {
+        Dice(state: seed % 2147483646 + 1)
+    }
+
+    -- A whole number from `low` to `high`, both in.
+    fn roll(self, low: int, high: int) -> int {
+        self.state = self.state * 48271 % 2147483647
+        low + self.state % (high - low + 1)
+    }
+}
+
+test("a root is whole and never over") {
+    expect(root(0) == 0)
+    expect(root(15) == 3)
+    expect(root(16) == 4)
+    expect(root(65536) == 256)
+    expect(apart(0, 0, 3 * FINE, 4 * FINE) == 5 * FINE)
+}
+
+test("a cell and its middle") {
+    let cell = cell_of(5 * FINE + 10, 7 * FINE + 200)
+    expect(cell_x(cell) == 5)
+    expect(cell_z(cell) == 7)
+    expect(mid_x(cell) == 5 * FINE + 128)
+    expect(cell_of(-40, 99999999) == (SIZE - 1) * SIZE)
+}
+
+test("the dice roll the same from the same seed, and in range") {
+    let a = Dice.seeded(7)
+    let b = Dice.seeded(7)
+    var same = true
+
+    for _ in 1..1000 {
+        let n = a.roll(1, 6)
+
+        if n != b.roll(1, 6) or n < 1 or n > 6 {
+            same = false
+        }
+    }
+
+    expect(same)
+    expect(Dice.seeded(7).roll(0, 1000000) == Dice.seeded(7).roll(0, 1000000))
+}
+
+test("a step's facing goes round in sixteenths") {
+    expect(facing(10, 0) == 0)
+    expect(facing(10, 10) == 2)
+    expect(facing(0, 10) == 4)
+    expect(facing(-10, 0) == 8)
+    expect(facing(0, -10) == 12)
+    expect(facing(10, -1) == 0)
+    expect(facing(10, -10) == 14)
+}

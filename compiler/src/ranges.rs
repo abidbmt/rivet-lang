@@ -15,9 +15,13 @@
 //! The bounds of a value are known for a whole number written as is, `a % n`
 //! with `n` at least 1 (Luau's `%` gives the sign of `n`), `math.clamp` of
 //! known bounds, a `+`, `-`, `*` or `//` of values whose bounds are known, a
-//! `for i in a..b`'s `i`, and a name a `let` makes whose every value has
-//! known bounds. Anything else may be any int.
+//! `for i in a..b`'s `i`, a name a `let` makes whose every value has
+//! known bounds, and a call of a named function whose last line and every
+//! `return` have known bounds. Anything else may be any int. `x.field = v`
+//! on an entity, tag or children struct gives only that struct's field a
+//! value; on a value of no known struct, every field of that name.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::typed::*;
@@ -120,6 +124,9 @@ struct Walk<'p> {
     spans: HashMap<LocalId, (TExprId, TExprId)>,
     /// Each field's values, by struct and place; `None` for one unknown.
     field_values: HashMap<(StructId, usize), Vec<Option<TExprId>>>,
+    /// The functions whose bounds are being worked out, so one that calls
+    /// itself is unknown.
+    calling: RefCell<HashSet<FnId>>,
 }
 
 impl<'p> Walk<'p> {
@@ -130,6 +137,7 @@ impl<'p> Walk<'p> {
             sets: HashMap::new(),
             spans: HashMap::new(),
             field_values: HashMap::new(),
+            calling: RefCell::new(HashSet::new()),
         };
         let mut roots: Vec<&Block> = vec![&p.body];
         roots.extend(p.fns.iter().map(|f| &f.body));
@@ -253,6 +261,10 @@ impl<'p> Walk<'p> {
                 let hi = self.bounds(args[2], seen)?;
                 Bounds::new(lo.lo, hi.hi)
             }
+            TExprKind::Call(f, _) if p.expr(e).ty == INT => match p.expr(*f).kind {
+                TExprKind::Fn(id) => self.gives(id, seen),
+                _ => None,
+            },
             TExprKind::Local(l) => {
                 if !seen.insert(*l) {
                     return None;
@@ -281,5 +293,36 @@ impl<'p> Walk<'p> {
             }
             _ => None,
         }
+    }
+
+    /// The bounds of what a function gives: its last line and every
+    /// `return`'s value, each known. A `return` in a function value inside
+    /// it counts too, which only widens them.
+    fn gives(&self, id: FnId, seen: &mut HashSet<LocalId>) -> Option<Bounds> {
+        let p = self.p;
+        if !self.calling.borrow_mut().insert(id) {
+            return None;
+        }
+        let body = &p.fns[id as usize].body;
+        let mut values: Vec<Option<TExprId>> = body.tail.into_iter().map(Some).collect();
+        p.each_expr_in_block(body, &mut |x| {
+            if let TExprKind::Return(v) = &p.expr(x).kind {
+                values.push(*v);
+            }
+        });
+        let mut found: Option<Bounds> = None;
+        for v in values {
+            let b = v.and_then(|v| self.bounds(v, seen));
+            found = match (found, b) {
+                (_, None) => {
+                    found = None;
+                    break;
+                }
+                (None, Some(b)) => Some(b),
+                (Some(f), Some(b)) => Some(f.join(b)),
+            };
+        }
+        self.calling.borrow_mut().remove(&id);
+        found
     }
 }

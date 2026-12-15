@@ -84,18 +84,20 @@ usage:
                                     (ServerScriptService/Modules/Shop); a place file's
                                     world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]
+  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
                                     run the program's tests off Roblox, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
                                     with --coverage, list the lines no test ran; with
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
                                     stand-in must give the same outcome, and the Roblox
-                                    they ran on; --verbose lists the place's switches for
-                                    changes Roblox rolls out; --next runs them with each
-                                    switch the place leaves at Default turned on, saved as
-                                    a version of the scratch place (or of the test place,
-                                    then saved back), and names the switch a failure needs
+                                    they ran on; --next runs them with each switch the
+                                    place leaves at Default turned on, saved as a version
+                                    of the scratch place (or of the test place, then saved
+                                    back), and names the switch a failure needs; --verbose
+                                    shows what each test printed and the bytes the server
+                                    sent each player, and with --roblox the place's
+                                    switches for changes Roblox rolls out
   rivet repl                        type Rivet, see what it gives: each entry is checked and
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
@@ -327,10 +329,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                 }
             }
             match paths[..] {
-                [path]
-                    if !(run.coverage && run.roblox)
-                        && (run.roblox || !(run.next || run.verbose)) =>
-                {
+                [path] if !(run.coverage && run.roblox) && (run.roblox || !run.next) => {
+                    rivet::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
                     return test(Path::new(path), level, run);
                 }
                 _ => Err(USAGE.to_string()),
