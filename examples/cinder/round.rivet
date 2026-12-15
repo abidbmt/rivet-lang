@@ -1,7 +1,8 @@
-use rules.{Near, Pass, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to, pass_text}
+use rules.{Near, Pass, FUSE_SHORTEST, FUSE_LONGEST, FLARING, COUNTDOWN, BREATHER, CHEERS, SURVIVED, WON, pass_to}
 use keeper.{Keeper}
 use rivet.note.{tell}
 use courtyard.{BRAZIER}
+use rivet.time.{clock_to}
 
 pub enum Stage {
     Waiting
@@ -14,7 +15,7 @@ pub enum Stage {
 -- The round, as every screen shows it.
 pub struct Round {
     stage: Stage = .Waiting
-    seconds: int = 0           -- the countdown before a round, a flare's breather, the winner's cheers
+    ends: Moment = Moment.now()  -- when the countdown before a round, a flare's breather or the winner's cheers ends
     holder: string? = nil
     flaring: bool = false      -- the cinder's last seconds
     playing: [string] = []     -- still standing this round
@@ -28,7 +29,7 @@ pub synced var round = Round()
 pub fn headline() -> string {
     match round.stage {
         Waiting => "Press Play to join the next round"
-        Starting => "The next round starts in {round.seconds}"
+        Starting => "The next round starts in {clock_to(round.ends)}"
         Burning => if round.flaring { "The cinder flares!" } else { "{round.holder ?? "Nobody"} holds the cinder" }
         Flared(singed) => "{singed} is singed!"
         Won(by) => "{by} is the last one standing!"
@@ -40,26 +41,10 @@ var ready_players: [Player] = []
 var holder: Player? = nil
 var gave: Player? = nil          -- who handed the cinder to the holder
 var fuse = 0.0                   -- seconds left before the cinder flares
-var waits = 0                    -- each countdown, breather and cheer, so an old timer knows it is old
-
-fn has(list: [Player], player: Player) -> bool {
-    for p in list {
-        if p == player {
-            return true
-        }
-    }
-
-    false
-}
+var pausing = Lifetime()         -- the countdown, breather or cheers running now; the next one ends it
 
 fn names(list: [Player]) -> [string] {
-    let out: [string] = []
-
-    for p in list {
-        out.push(p.DisplayName)
-    }
-
-    out
+    list.map(|p| p.DisplayName)
 }
 
 fn root_of(player: Player) -> Vector3? {
@@ -78,16 +63,8 @@ pub fn light(player: Player, seconds: number) {
 
 -- A round with these players: the cinder lights in one of their hands.
 pub fn begin(list: [Player]) {
-    let waiting = ready_players
-    ready_players = []
-
-    for p in waiting {
-        if not has(list, p) {
-            ready_players.push(p)
-        }
-    }
-
-    players = list
+    players = list.copy()
+    ready_players.retain(|p| not players.contains(p))
     round.playing = names(players)
     round.out = []
     round.ready = names(ready_players)
@@ -107,42 +84,33 @@ fn maybe_start() {
         return
     }
 
-    waits += 1
-    let this_wait = waits
     round.stage = .Starting
-    round.seconds = COUNTDOWN
 
-    spawn {
-        while round.seconds > 0 {
-            await task.wait(1)
-
-            if waits != this_wait {
-                return
-            }
-
-            if ready_players.len() < 2 {
-                round.stage = .Waiting
-                return
-            }
-
-            round.seconds -= 1
-        }
-
+    pause(COUNTDOWN, || {
         begin(ready_players)
+    })
+}
+
+-- The countdown stops when fewer than two are ready.
+fn maybe_stop() {
+    if round.stage == .Starting and ready_players.len() < 2 {
+        pausing.end()
+        round.stage = .Waiting
     }
 }
 
 -- Ready for the next round, or not any more.
 @limit(per_second: 4)
 pub server remote fn ready(player: Player) {
-    if has(players, player) {
+    if players.contains(player) {
         tell(player, "You're in this round")
         return
     }
 
-    if has(ready_players, player) {
+    if ready_players.contains(player) {
         ready_players.retain(|p| p != player)
         round.ready = names(ready_players)
+        maybe_stop()
         return
     }
 
@@ -169,13 +137,7 @@ fn others(player: Player) -> [Near] {
 }
 
 fn player_named(name: string) -> Player? {
-    for p in players {
-        if p.DisplayName == name {
-            return p
-        }
-    }
-
-    nil
+    players.find(|p| p.DisplayName == name)
 }
 
 -- The holder hands the cinder to the nearest player in reach.
@@ -196,7 +158,7 @@ pub server remote fn pass(player: Player) {
             round.holder = name
             tell(next, "{player.DisplayName} passed you the cinder!")
         }
-        _ => tell(player, pass_text(to))
+        _ => tell(player, to.text())
     }
 }
 
@@ -224,21 +186,11 @@ fn win(player: Player) {
 
 -- A few seconds' wait, then what follows, unless the round moved on first.
 fn pause(seconds: int, then: fn() -> ()) {
-    waits += 1
-    let this_wait = waits
-    round.seconds = seconds
+    pausing.end()
+    pausing = Lifetime()
+    round.ends = Moment.now() + seconds
 
-    spawn {
-        while round.seconds > 0 {
-            await task.wait(1)
-
-            if waits != this_wait {
-                return
-            }
-
-            round.seconds -= 1
-        }
-
+    after(seconds) until pausing {
         then()
     }
 }
@@ -284,8 +236,9 @@ fn flare() {
 fn leaving(player: Player) {
     ready_players.retain(|p| p != player)
     round.ready = names(ready_players)
+    maybe_stop()
 
-    if not has(players, player) {
+    if not players.contains(player) {
         return
     }
 

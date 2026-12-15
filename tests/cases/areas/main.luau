@@ -1,0 +1,668 @@
+--!nocheck
+--!nolint
+--!optimize 2
+-- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+local Players = game:GetService("Players")
+local rivet_thread
+
+do
+	local map, files, shift = "1 0 539 11 540 12 541 13 542 14 548 16 552 25 553 26 555 28 559 29 566 30 569 31 573 35 575 28 579 38 580 28 582 43 583 44 585 46 586 47 592 49 593 50 597 54 602 55 603 54 605 58 606 59 612 60 613 59 615 64 616 65 617 66 618 67 619 68 620 69 621 72 623 74 624 75 626 77 627 78 631 97 633 99 634 100 635 101 636 102 637 103 638 104 639 105 640 106 642 109 643 110 644 111 647 114 648 111 650 154 651 155 652 156 653 157 654 158 655 159 657 162 659 163 660 164 661 165 662 166 663 167 664 168 665 169 666 162 668 0", {"rivet/hits.rivet", 0, "main.rivet", 61}, debug.info(1, "l") - 9
+	local source = debug.info(1, "s")
+	local starts, lines
+
+	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	local function place(luau: number): string?
+		if starts == nil then
+			starts, lines = {}, {}
+
+			for at, line in string.gmatch(map, "(%d+) (%d+)") do
+				table.insert(starts, tonumber(at))
+				table.insert(lines, tonumber(line))
+			end
+		end
+
+		local low, high, found = 1, #starts, 0
+
+		while low <= high do
+			local mid = (low + high) // 2
+
+			if starts[mid] <= luau - shift then
+				found, low = mid, mid + 1
+			else
+				high = mid - 1
+			end
+		end
+
+		local line = lines[found]
+
+		if line == nil or line == 0 then
+			return nil
+		end
+
+		for i = #files - 1, 1, -2 do
+			if files[i + 1] < line then
+				return `{files[i]}:{line - files[i + 1]}`
+			end
+		end
+
+		return nil
+	end
+
+	local function trace(message: any): string
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			return if at then `{at}: ` else nil
+		end)
+
+		local out = { text }
+		local level = 2
+
+		while true do
+			local s, l, name = debug.info(level, "sln")
+
+			if s == nil then
+				break
+			end
+
+			local at = s == source and place(l)
+
+			if at then
+				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+			end
+
+			level += 1
+		end
+
+		return table.concat(out, "\n")
+	end
+
+	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- error, which the Error Report counts by its text; the rest goes just
+	-- before it as a structured warning, which the Report counts by its
+	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
+	local logs = nil
+
+	pcall(function()
+		local service = game:GetService("LogService")
+
+		if service.Warn ~= nil then
+			logs = service
+		end
+	end)
+
+	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
+
+	function rivet_thread(
+		started: string,
+		f: (...any) -> ...any,
+		timed: boolean?,
+		stopped: ((...any) -> ())?,
+		heard: number?
+	): (...any) -> ()
+		return function(...)
+			local t = 0
+
+			if timed then
+				if begin then
+					begin(started)
+				end
+
+				t = os.clock()
+			end
+
+			local ok, message = xpcall(f, trace, ...)
+
+			if timed then
+				local took = os.clock() - t
+
+				if finish then
+					finish()
+				end
+
+				if took > 0.004 and t - (slow[started] or -1000) >= 30 then
+					slow[started] = t
+					local ms = string.format("%.1f", took * 1000)
+
+					if logs == nil or not pcall(logs.Warn, logs, "slow: the " .. started .. " ran {ms} ms in one go (a frame has 16.7 ms)", { ms = ms }) then
+						warn(`slow: the {started} ran {ms} ms in one go (a frame has 16.7 ms)`)
+					end
+				end
+			end
+
+			if not ok then
+				if stopped then
+					-- A remote's client hears that it will get no value.
+					pcall(stopped, ...)
+				end
+
+				local text = `{message}\n  in the {started}`
+				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
+
+				if first ~= nil and logs ~= nil and pcall(logs.Warn, logs, "{stop}\n{more}", { stop = first, more = rest }) then
+					error(first, 0)
+				end
+
+				error(text, 0)
+			end
+		end
+	end
+end
+
+local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+	local n = #list
+
+	for lo = 1, n, 16 do
+		local hi = math.min(lo + 15, n)
+
+		for i = lo + 1, hi do
+			local x = list[i]
+			local j = i - 1
+
+			while j >= lo and before(x, list[j]) do
+				list[j + 1] = list[j]
+				j -= 1
+			end
+
+			list[j + 1] = x
+		end
+	end
+
+	if n <= 16 then
+		return
+	end
+
+	local from, to = list, table.create(n)
+	local width = 16
+
+	while width < n do
+		for lo = 1, n, 2 * width do
+			local mid = math.min(lo + width, n + 1)
+			local hi = math.min(lo + 2 * width, n + 1)
+			local i, j = lo, mid
+
+			for k = lo, hi - 1 do
+				if j < hi and (i >= mid or before(from[j], from[i])) then
+					to[k] = from[j]
+					j += 1
+				else
+					to[k] = from[i]
+					i += 1
+				end
+			end
+		end
+
+		from, to = to, from
+		width *= 2
+	end
+
+	if from ~= list then
+		table.move(from, 1, n, 1, list)
+	end
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
+end
+
+local rivet_zone_players = game:GetService("Players")
+local rivet_zones = {}
+local rivet_zone_beat = nil
+
+local function rivet_body(player: any): (CFrame?, vector, number)
+	local body = player.Character
+
+	if body == nil then
+		return nil, vector.zero, 0
+	end
+
+	local root = body:FindFirstChild("HumanoidRootPart")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return nil, vector.zero, 0
+	end
+
+	local size: vector = root.Size
+	local legs: number = humanoid.HipHeight
+
+	if legs <= 0 then
+		legs = 2
+	end
+
+	local down = size.y / 2 + legs + 0.5
+	local up = size.y / 2 + 1.5
+	local half = vector.create(size.x / 2, (up + down) / 2, size.z / 2)
+	return root.CFrame * CFrame.new(0, (up - down) / 2, 0), half, vector.magnitude(half)
+end
+
+local function rivet_overlaps(a: CFrame, ha: vector, b: CFrame, hb: vector): boolean
+	local a0, a1, a2 = a.RightVector, a.UpVector, a.LookVector
+	local b0, b1, b2 = b.RightVector, b.UpVector, b.LookVector
+	local e = 0.00001
+	local r00, r01, r02 = vector.dot(a0, b0), vector.dot(a0, b1), vector.dot(a0, b2)
+	local r10, r11, r12 = vector.dot(a1, b0), vector.dot(a1, b1), vector.dot(a1, b2)
+	local r20, r21, r22 = vector.dot(a2, b0), vector.dot(a2, b1), vector.dot(a2, b2)
+	local q00, q01, q02 = math.abs(r00) + e, math.abs(r01) + e, math.abs(r02) + e
+	local q10, q11, q12 = math.abs(r10) + e, math.abs(r11) + e, math.abs(r12) + e
+	local q20, q21, q22 = math.abs(r20) + e, math.abs(r21) + e, math.abs(r22) + e
+	local d = b.Position - a.Position
+	local t0, t1, t2 = vector.dot(d, a0), vector.dot(d, a1), vector.dot(d, a2)
+	local x0, x1, x2 = ha.x, ha.y, ha.z
+	local y0, y1, y2 = hb.x, hb.y, hb.z
+	if math.abs(t0) > x0 + y0 * q00 + y1 * q01 + y2 * q02 then return false end
+	if math.abs(t1) > x1 + y0 * q10 + y1 * q11 + y2 * q12 then return false end
+	if math.abs(t2) > x2 + y0 * q20 + y1 * q21 + y2 * q22 then return false end
+	if math.abs(t0 * r00 + t1 * r10 + t2 * r20) > x0 * q00 + x1 * q10 + x2 * q20 + y0 then return false end
+	if math.abs(t0 * r01 + t1 * r11 + t2 * r21) > x0 * q01 + x1 * q11 + x2 * q21 + y1 then return false end
+	if math.abs(t0 * r02 + t1 * r12 + t2 * r22) > x0 * q02 + x1 * q12 + x2 * q22 + y2 then return false end
+	if math.abs(t2 * r10 - t1 * r20) > x1 * q20 + x2 * q10 + y1 * q02 + y2 * q01 then return false end
+	if math.abs(t2 * r11 - t1 * r21) > x1 * q21 + x2 * q11 + y0 * q02 + y2 * q00 then return false end
+	if math.abs(t2 * r12 - t1 * r22) > x1 * q22 + x2 * q12 + y0 * q01 + y1 * q00 then return false end
+	if math.abs(t0 * r20 - t2 * r00) > x0 * q20 + x2 * q00 + y1 * q12 + y2 * q11 then return false end
+	if math.abs(t0 * r21 - t2 * r01) > x0 * q21 + x2 * q01 + y0 * q12 + y2 * q10 then return false end
+	if math.abs(t0 * r22 - t2 * r02) > x0 * q22 + x2 * q02 + y0 * q11 + y1 * q10 then return false end
+	if math.abs(t1 * r00 - t0 * r10) > x0 * q10 + x1 * q00 + y1 * q22 + y2 * q21 then return false end
+	if math.abs(t1 * r01 - t0 * r11) > x0 * q11 + x1 * q01 + y0 * q22 + y2 * q20 then return false end
+	if math.abs(t1 * r02 - t0 * r12) > x0 * q12 + x1 * q02 + y0 * q21 + y1 * q20 then return false end
+	return true
+end
+
+local function rivet_holds(part: BasePart, cf: CFrame, half: vector, reach: number): boolean
+	local pcf = part.CFrame
+	local phalf: vector = part.Size / 2
+
+	if vector.magnitude(pcf.Position - cf.Position) > reach + vector.magnitude(phalf) then
+		return false
+	end
+
+	return rivet_overlaps(pcf, phalf, cf, half)
+end
+
+local function rivet_inside(part: BasePart): { Player }
+	local out = {}
+
+	if not part:IsDescendantOf(workspace) then
+		return out
+	end
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil and rivet_holds(part, cf, half, reach) then
+			table.insert(out, player)
+		end
+	end
+
+	return out
+end
+
+local function rivet_zone_step()
+	local bodies = {}
+
+	for _, player in rivet_zone_players:GetPlayers() do
+		local cf, half, reach = rivet_body(player)
+
+		if cf ~= nil then
+			table.insert(bodies, { player, cf, half, reach })
+		end
+	end
+
+	for part, zone in rivet_zones do
+		local now = {}
+
+		if part:IsDescendantOf(workspace) then
+			for _, b in bodies do
+				if rivet_holds(part, b[2], b[3], b[4]) then
+					now[b[1]] = true
+				end
+			end
+		end
+
+		for _, h in table.clone(zone.heard) do
+			if h.live then
+				for player, stay in h.inside do
+					if not now[player] then
+						h.inside[player] = nil
+						rivet_life_end(stay)
+					end
+				end
+
+				for _, b in bodies do
+					local player = b[1]
+
+					if now[player] and h.inside[player] == nil and h.live and part.Parent ~= nil then
+						local stay = rivet_life(part)
+						h.inside[player] = stay
+						task.spawn(h.f, player, stay)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function rivet_zone_drop(part: BasePart, h: any)
+	local zone = rivet_zones[part]
+
+	if not h.live then
+		return
+	end
+
+	h.live = false
+
+	for player, stay in h.inside do
+		h.inside[player] = nil
+		rivet_life_end(stay)
+	end
+
+	if zone ~= nil then
+		local i = table.find(zone.heard, h)
+
+		if i ~= nil then
+			table.remove(zone.heard, i)
+		end
+
+		if #zone.heard == 0 then
+			rivet_zones[part] = nil
+			zone.gone:Disconnect()
+
+			if next(rivet_zones) == nil and rivet_zone_beat ~= nil then
+				rivet_zone_beat:Disconnect()
+				rivet_zone_beat = nil
+			end
+		end
+	end
+end
+
+local function rivet_entered(part: BasePart): any
+	return {
+		Connect = function(_, f)
+			local h = { f = f, inside = {}, live = true }
+			local zone = rivet_zones[part]
+
+			if zone == nil then
+				zone = { heard = {} }
+
+				zone.gone = part.Destroying:Connect(function()
+					for _, x in table.clone(zone.heard) do
+						rivet_zone_drop(part, x)
+					end
+				end)
+
+				rivet_zones[part] = zone
+			end
+
+			table.insert(zone.heard, h)
+
+			if rivet_zone_beat == nil then
+				rivet_zone_beat = game:GetService("RunService").Heartbeat:Connect(rivet_zone_step)
+			end
+
+			return {
+				Disconnect = function()
+					rivet_zone_drop(part, h)
+				end,
+			}
+		end,
+	}
+end
+
+local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+	if x == nil or class ~= false and not x:IsA(kids[1]) then
+		return nil
+	end
+
+	for i = 2, #kids, 2 do
+		local c = x:FindFirstChild(kids[i])
+		local kind = kids[i + 1]
+
+		if type(kind) == "string" then
+			if c == nil or not c:IsA(kind) then
+				return nil
+			end
+		elseif rivet_as_kids(c, kind) == nil then
+			return nil
+		end
+	end
+
+	return x
+end
+
+local function rivet_child_sure(x: Instance, name: string, ...): Instance
+	local c = x:FindFirstChild(name)
+
+	if c == nil then
+		error(`{x:GetFullName()} has no {name}`, 2)
+	end
+
+	return c
+end
+
+local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local player_of, distance
+
+local function ray(from: vector, to: vector, except: {any})
+	local params: RaycastParams = RaycastParams.new()
+	params.ExcludeInstances = except
+	local found: RaycastResult = workspace:Raycast(from, to - from, params)
+
+	if found == nil then
+		return nil
+	end
+
+	local found_Instance = found.Instance
+	return {part = found_Instance, at = found.Position, normal = found.Normal, player = player_of(found_Instance)}
+end
+
+@native function player_of(part)
+	local at = part.Parent
+
+	while true do
+		local here = at
+
+		if here ~= nil then
+			local body = here
+
+			if not body:IsA("Model") then
+				body = nil
+			end
+
+			if body ~= nil then
+				local player = Players:GetPlayerFromCharacter(body)
+
+				if player ~= nil then
+					return player
+				end
+			end
+
+			at = here.Parent
+		else
+			break
+		end
+	end
+
+	return nil
+end
+
+@native local function players_near(at: vector, reach: number, except: {any})
+	local near: {any} = {}
+
+	for _, player in Players:GetPlayers() do
+		local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+		if body == nil then
+			continue
+		end
+
+		if rivet_child_sure(body, "Humanoid").Health > 0 and vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at) <= reach and not (table.find(except, player) ~= nil) then
+			table.insert(near, player)
+		end
+	end
+
+	local function _1(a, b)
+		return distance(a, at) < distance(b, at)
+	end
+
+	rivet_sort(near, _1)
+	return near
+end
+
+function distance(player, at: vector)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return math.huge
+	end
+
+	return vector.magnitude(rivet_child_sure(body, "HumanoidRootPart").Position - at)
+end
+
+local pad = Instance.new("Part")
+pad.Name = "Pad"
+pad.Size = Vector3.new(8, 1, 8)
+pad.Position = Vector3.new(0, 0.5, 0)
+pad.Anchored = true
+pad.Parent = workspace
+local log: {any} = {}
+
+rivet_entered(pad):Connect(rivet_thread("`on` at main.rivet:13", function(player, stay)
+	table.insert(log, player.Name .. " in")
+
+	stay:Connect(rivet_thread("`on` at main.rivet:16", function()
+		table.insert(log, player.Name .. " out")
+	end, true))
+end, true))
+
+local paid: number = 0
+
+local function drop_coin(at: vector)
+	local coin = Instance.new("Part")
+	coin.Shape = Enum.PartType.Ball
+	coin.Size = Vector3.new(2, 2, 2)
+	coin.Position = at
+	coin.Anchored = true
+	coin.CanCollide = false
+	coin.Parent = workspace
+
+	rivet_entered(coin):Connect(rivet_thread("`on` at main.rivet:48", function()
+		coin:Destroy()
+		paid += 1
+	end, true))
+
+	return coin
+end
+
+local wall = Instance.new("Part")
+wall.Name = "Wall"
+wall.Size = Vector3.new(1, 10, 10)
+wall.Position = Vector3.new(20, 5, 100)
+wall.Anchored = true
+wall.Parent = workspace
+
+do
+	local _2 = Instance.new("Part")
+	_2.Name = "Ghost"
+	_2.Size = Vector3.new(1, 10, 10)
+	_2.Position = Vector3.new(5, 5, 100)
+	_2.Anchored = true
+	_2.CanCollide = false
+	_2.CanQuery = false
+	_2.Parent = workspace
+end
+
+return nil

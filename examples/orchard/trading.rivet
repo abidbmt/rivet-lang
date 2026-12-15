@@ -1,4 +1,4 @@
-use rules.{Fruit, fair_price, fruit_name, held, room_for}
+use rules.{Fruit, fair_price, held, room_for}
 use grower.{Grower}
 use rivet.note.{tell}
 use orchard.{Stall}
@@ -31,7 +31,7 @@ pub server remote fn offer(player: Player, buyer: Player, fruit: Fruit, count: i
     }
 
     if count < 1 or held(seller.basket, fruit) < count {
-        tell(player, "You have {fruit_name(fruit, held(seller.basket, fruit))} to offer")
+        tell(player, "You have {fruit.name(held(seller.basket, fruit))} to offer")
         return
     }
 
@@ -42,18 +42,12 @@ pub server remote fn offer(player: Player, buyer: Player, fruit: Fruit, count: i
 
     offers.retain(|o| o.buyer != buyer)
     offers.push(Offer(seller: player, buyer: buyer, fruit: fruit, count: count, asked: asked))
-    show_offer(buyer, "{player.Name} offers {fruit_name(fruit, count)} for {asked} coins")
-    tell(player, "You offered {buyer.Name} {fruit_name(fruit, count)} for {asked} coins")
+    show_offer(buyer, "{player.Name} offers {fruit.name(count)} for {asked} coins")
+    tell(player, "You offered {buyer.Name} {fruit.name(count)} for {asked} coins")
 }
 
 fn offer_to(buyer: Player) -> Offer? {
-    for o in offers {
-        if o.buyer == buyer {
-            return o
-        }
-    }
-
-    nil
+    offers.find(|o| o.buyer == buyer)
 }
 
 fn withdraw(o: Offer) {
@@ -70,7 +64,7 @@ pub server remote fn accept(player: Player) {
     let seller = Grower.of(o.seller) ?? return
 
     if held(seller.basket, o.fruit) < o.count {
-        tell(player, "{o.seller.Name} no longer has {fruit_name(o.fruit, o.count)}")
+        tell(player, "{o.seller.Name} no longer has {o.fruit.name(o.count)}")
         return
     }
 
@@ -80,7 +74,7 @@ pub server remote fn accept(player: Player) {
     }
 
     if room_for(buyer.basket, o.count) < o.count {
-        tell(player, "Your basket has no room for {fruit_name(o.fruit, o.count)}")
+        tell(player, "Your basket has no room for {o.fruit.name(o.count)}")
         return
     }
 
@@ -90,8 +84,8 @@ pub server remote fn accept(player: Player) {
     buyer.coins -= o.asked
     seller.trades += 1
     buyer.trades += 1
-    tell(o.seller, "{player.Name} paid {o.asked} coins for {fruit_name(o.fruit, o.count)}")
-    tell(player, "You bought {fruit_name(o.fruit, o.count)} for {o.asked} coins")
+    tell(o.seller, "{player.Name} paid {o.asked} coins for {o.fruit.name(o.count)}")
+    tell(player, "You bought {o.fruit.name(o.count)} for {o.asked} coins")
 }
 
 @limit(per_second: 2)

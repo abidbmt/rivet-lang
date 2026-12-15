@@ -1,7 +1,6 @@
 use rules.{REACH, MILL_REACH, SWING, BITE, ROUND, REST, WALK, LADEN, points, ready}
 use forest.{Tree, Log, MILL_AT, grow, plant, nearest_tree, nearest_log, strike}
 use assets.{Axe, Load, Heavy, Wood, Mill, Forest}
-use rivet.round.{count_down}
 
 -- What a woodcutter does, on a computer, a gamepad or a phone.
 pub input struct Net {
@@ -25,7 +24,7 @@ pub enum Stage {
 
 pub struct Round {
     stage: Stage = .Chopping
-    seconds: int = 120
+    ends: Moment = Moment.now()
 }
 
 pub synced var round = Round()
@@ -55,13 +54,7 @@ player struct Cutter {
 var mill: Instance? = nil
 
 fn row_of(player: Player) -> Row? {
-    for row in board {
-        if row.name == player.Name {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == player.Name)
 }
 
 on Players.PlayerAdded |player| {
@@ -191,26 +184,21 @@ pub fn rounds(forest: Folder) {
 
             grow(forest)
             round.stage = .Chopping
-            await count_down(ROUND, |left| { round.seconds = left })
+            round.ends = Moment.now() + ROUND
+            await task.wait(ROUND)
 
             for player in Players.GetPlayers() {
                 Cutter.of(player)?.carrying?.end()
             }
 
             round.stage = .Resting(winner: best())
-            await count_down(REST, |left| { round.seconds = left })
+            await task.wait(REST)
         }
     }
 }
 
 fn score_of(name: string) -> int {
-    for row in board {
-        if row.name == name {
-            return row.score
-        }
-    }
-
-    -1
+    board.find(|row| row.name == name)?.score ?? -1
 }
 
 fn a_log(at: Vector3, size: int) -> Log {

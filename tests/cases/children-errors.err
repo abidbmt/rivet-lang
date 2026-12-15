@@ -1,41 +1,41 @@
-children-errors.rivet:3:5: error: Model has its own `Name`, so no child can be reached by that name
+children-errors.rivet:3:5: error[instance]: Model has its own `Name`, so no child can be reached by that name
   3 |     Name: Part
     |     ^^^^
    help: reach it with `x.FindFirstChild("Name")`
-children-errors.rivet:5:5: error: `Open` is already a child
+children-errors.rivet:5:5: error[instance]: `Open` is already a child
   5 |     Open: Sound
     |     ^^^^
-children-errors.rivet:6:12: error: a child is an Instance: a Roblox class or a type with children, not int
+children-errors.rivet:6:12: error[instance]: a child is an Instance: a Roblox class or a type with children, not int
   6 |     Count: int
     |            ^^^
-children-errors.rivet:8:10: error: a child with children is a Roblox class and what it holds
+children-errors.rivet:8:10: error[instance]: a child with children is a Roblox class and what it holds
   8 |     Lid: Vector3 {
     |          ^^^^^^^
    help: `Controller: AnimationController { Animator: Animator }`
-children-errors.rivet:13:13: error: a type with children is a Roblox class and what it holds
+children-errors.rivet:13:13: error[instance]: a type with children is a Roblox class and what it holds
   13 | type Flat = Vector3 {
      |             ^^^^^^^
     help: `type Chest = Model { Glow: BasePart? }`
-children-errors.rivet:19:11: error: `Chest` has no child `Glwo`, and Model has no `Glwo`
+children-errors.rivet:19:11: error[no-member]: `Chest` has no child `Glwo`, and Model has no `Glwo`
   19 |     chest.Glwo?.Destroy()
      |           ^^^^
     help: did you mean `Glow`?
-children-errors.rivet:20:11: error: `Glow` is a child, reached by its name
+children-errors.rivet:20:11: error[no-member]: `Glow` is a child, reached by its name
   20 |     chest.Glow = nil
      |           ^^^^
     help: to move an Instance, set its `Parent`
-children-errors.rivet:21:11: error: `Open` is a child, not a method
+children-errors.rivet:21:11: error[no-member]: `Open` is a child, not a method
   21 |     chest.Open()
      |           ^^^^
-children-errors.rivet:22:22: error: expected Part, and this is BasePart?
+children-errors.rivet:22:22: error[maybe-nil]: expected Part, and this is BasePart?
   22 |     let held: Part = chest.Glow
      |                      ^^^^^^^^^^
     help: it may be another kind of BasePart: check with `as? Part`, as in `x as? Part ?? return`
-children-errors.rivet:24:17: error: `Chest` has no child `Nme`, and Model has no `Nme`
+children-errors.rivet:24:17: error[no-member]: `Chest` has no child `Nme`, and Model has no `Nme`
   24 |     print(chest.Nme)
      |                 ^^^
     help: did you mean `Name`?
-children-errors.rivet:28:10: error: a type inside a block is planned, not built yet
+children-errors.rivet:28:10: error[planned]: a type inside a block is planned, not built yet
   28 |     type Box = Model {
      |          ^^^
     help: language.md lists what is built and what is planned

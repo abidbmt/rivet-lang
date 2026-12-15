@@ -47,6 +47,9 @@ pub struct Luau {
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
+    /// In the tests' module `rivet debug` runs, each place it can stop, in
+    /// the order of their ids (`crate::debug`).
+    pub stops: Vec<crate::debug::Stop>,
     /// For writing around Luau's limits: the lines of each block written as
     /// a function's or a scope's, in the order reached, and each `let`
     /// declared as a Luau local, with the lines its statement took and its
@@ -119,6 +122,17 @@ pub fn has_client(program: &Program) -> bool {
 /// Whether a top-level statement is written into this side's module, or
 /// with `tests`, into the tests' module: only what the tests reach.
 fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
+    // The client with its stories: its names and functions, none of its
+    // starting lines.
+    if let Some(r) = tests
+        && r.stories
+    {
+        return match s {
+            TStmt::Client { .. } => false,
+            TStmt::Fn { f, .. } if p.stories.contains(f) => true,
+            _ => belongs(p, s, side, None),
+        };
+    }
     // The game, with its tests on Roblox.
     if let Some(r) = tests
         && r.on_roblox
@@ -187,6 +201,22 @@ pub fn write_tests(
 /// The game's server module with its tests on Roblox, for a Luau execution
 /// task: it gives back the tests, and a test player given to Roblox is its
 /// stand-in Instance (`runtime::PLAY`).
+/// The client's module with its stories, for `rivet story` on the stand-in
+/// server: the client's names and functions, and a runner that shows the
+/// story its first value names, or lists them all.
+pub fn write_stories(
+    program: &Program,
+    storage: &Storage,
+    file: &SourceFile,
+    header: &str,
+) -> Luau {
+    let reach = Reach {
+        stories: true,
+        ..Reach::default()
+    };
+    write_module(program, storage, file, header, Side::Client, Some(&reach))
+}
+
 pub fn write_roblox_tests(
     program: &Program,
     storage: &Storage,
@@ -524,7 +554,8 @@ fn write_with(
     spill: &Spill,
     tests: Option<&Reach>,
 ) -> Luau {
-    let testing = tests.is_some_and(|r| !r.on_roblox);
+    let testing = tests.is_some_and(|r| !r.on_roblox && !r.stories);
+    let story = tests.is_some_and(|r| r.stories);
     let mut reserved = reserved_names(program);
     // Names the written Luau makes for itself.
     // A product has no RemoteEvent: Roblox's purchase prompt stands for it.
@@ -614,6 +645,16 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
+        "rivet_entered",
+        "rivet_inside",
+        "rivet_zones",
+        "rivet_zone_players",
+        "rivet_zone_beat",
+        "rivet_zone_step",
+        "rivet_zone_drop",
+        "rivet_body",
+        "rivet_overlaps",
+        "rivet_holds",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -634,6 +675,7 @@ fn write_with(
         "rivet_scope",
         "rivet_set",
         "rivet_set_of",
+        "rivet_sub_list",
         "rivet_tuple",
         "rivet_join",
         "rivet_leave",
@@ -812,7 +854,12 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        story,
         play: tests.is_some_and(|r| r.on_roblox),
+        debug: tests
+            .filter(|r| r.debug)
+            .map(|_| crate::debug::scopes(program)),
+        stops: Vec::new(),
         covered: HashSet::new(),
         many_ret: false,
         analysis: None,
@@ -848,7 +895,12 @@ fn write_with(
     // (decisions.md).
     w.line("--!nocheck");
     w.line("--!nolint");
-    w.line("--!optimize 2");
+    // `rivet debug` shows every function's frame: Luau inlines none at 1.
+    w.line(if w.debug.is_some() {
+        "--!optimize 1"
+    } else {
+        "--!optimize 2"
+    });
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
         // Luau keeps 200 locals at most: the names used least live here.
@@ -859,6 +911,9 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        if w.debug.is_some() {
+            w.lines(crate::debug::HOOK);
+        }
         w.lines(crate::runtime::EXPECT);
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH);
@@ -967,6 +1022,7 @@ fn write_with(
         (Builtin::ParseInt, crate::runtime::INT_PARSE),
         (Builtin::ParseNumber, crate::runtime::NUMBER_PARSE),
         (Builtin::Quote, crate::runtime::QUOTE),
+        (Builtin::SubList, crate::runtime::SUB_LIST),
     ] {
         if used
             .iter()
@@ -1119,11 +1175,19 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    if used
-        .iter()
-        .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
+    let zones = used.iter().any(|&e| {
+        matches!(&program.expr(e).kind,
+            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
+    });
+    if zones
+        || used
+            .iter()
+            .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
     {
         w.lines(&crate::runtime::life(defer && threads, until));
+    }
+    if zones {
+        w.lines(crate::runtime::ZONES);
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -1387,13 +1451,13 @@ fn write_with(
         .inputs
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
-    if (!remotes.is_empty() || heard) && !testing {
+    if (!remotes.is_empty() || heard) && !testing && !story {
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
     }
-    if !program.inputs.is_empty() && !testing {
+    if !program.inputs.is_empty() && !testing && !story {
         w.inputs();
     }
     if !program.assets.is_empty() {
@@ -1430,7 +1494,11 @@ fn write_with(
     }
     if side == Side::Client && !mirrored.is_empty() {
         w.lines(crate::runtime::CODEC);
-        w.lines(crate::runtime::MINE);
+        w.lines(if story {
+            crate::runtime::MINE_STORY
+        } else {
+            crate::runtime::MINE
+        });
         w.shapes(&kept);
         for &s in &mirrored {
             w.mine(s);
@@ -1476,6 +1544,52 @@ fn write_with(
     w.at_top = true;
     w.block(&body, &Tail::Discard);
     w.at = 0;
+    if story {
+        // Show the story the first value names, or with none, list them.
+        let stories: Vec<(&str, String)> = body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Fn { f, .. } if program.stories.contains(f) => program.fns[*f as usize]
+                    .test
+                    .as_deref()
+                    .map(|n| (n, w.fn_names[*f as usize].clone())),
+                _ => None,
+            })
+            .collect();
+        w.line("local rivet_stories = {");
+        w.indent += 1;
+        for (name, f) in stories {
+            let mut n = String::new();
+            string(&mut n, name);
+            w.line(&format!("{{{n}, {f}}},"));
+        }
+        w.indent -= 1;
+        w.line("}");
+        w.lines(crate::runtime::STORIES);
+        let moved = w.space_apart();
+        let mut text = w.text;
+        if let Some(line) = own_line {
+            text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
+        }
+        if threads {
+            text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
+            text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
+        }
+        return Luau {
+            text,
+            map: w.map,
+            roblox: true,
+            tests: Vec::new(),
+            functions: w.functions,
+            beside: Vec::new(),
+            packages: None,
+            past: Vec::new(),
+            stops: Vec::new(),
+            regions: w.regions,
+            lets: w.lets,
+        };
+    }
     if testing {
         // Run the test the first value names, or with none, list them.
         // In the order they are written, file by file.
@@ -1523,13 +1637,14 @@ fn write_with(
             beside: Vec::new(),
             packages: None,
             past: Vec::new(),
+            stops: w.stops,
             regions: w.regions,
             lets: w.lets,
         };
     }
     if side == Side::Server && !saved.is_empty() {
         // Players load only once the top level has run, so every `on
-        // Progress.loaded` hears each of them.
+        // Progress.added` hears each of them.
         let kinds: Vec<String> = saved
             .iter()
             .map(|&s| w.saved_names[s as usize].clone())
@@ -1541,7 +1656,9 @@ fn write_with(
             .iter()
             .enumerate()
             .filter_map(|(i, f)| {
-                let id = f.product?;
+                // One not made on Roblox yet can't be bought, so nothing
+                // waits for its purchases.
+                let id = f.product.as_ref()?.id?;
                 let l = *f.params.get(1)?;
                 let Ty::Struct(s, _) = program.types.get(program.locals[l as usize].ty) else {
                     return None;
@@ -1551,10 +1668,8 @@ fn write_with(
                 let mut started = String::new();
                 string(&mut started, &format!("product `{}`", f.name));
                 Some(format!(
-                    "[{}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
-                    number(id),
-                    w.saved_names[*s as usize],
-                    w.fn_names[i]
+                    "[{id}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
+                    w.saved_names[*s as usize], w.fn_names[i]
                 ))
             })
             .collect();
@@ -1617,6 +1732,7 @@ fn write_with(
         beside: Vec::new(),
         packages: None,
         past: Vec::new(),
+        stops: Vec::new(),
         regions: w.regions,
         lets: w.lets,
     }
@@ -3017,9 +3133,16 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Writing the client with its stories (`write_stories`): no remote is
+    /// heard, since no server sends.
+    story: bool,
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
     /// player is a table, so one given to Roblox is its stand-in Instance.
     play: bool,
+    /// For `rivet debug`: the names each statement sees, by where it
+    /// starts, and each place written so far that can stop.
+    debug: Option<HashMap<u32, Vec<LocalId>>>,
+    stops: Vec<crate::debug::Stop>,
     /// What `Luau::functions` holds, as it is written.
     functions: Vec<(u32, String)>,
     /// `math.floor` calls and sums of them inside a sum being written,
@@ -3146,19 +3269,11 @@ impl Writer<'_> {
                 self.line("rivet_reply.Name = \"rivet reply\"");
                 self.line("rivet_reply.Parent = rivet_remotes");
             }
-            for d in &self.p.inputs {
-                let def = &self.p.structs[d.sid as usize];
-                if def.input == Some(Side::Server) {
-                    self.line(&format!(
-                        "local remote_input_{} = Instance.new(\"RemoteEvent\")",
-                        def.name
-                    ));
-                    self.line(&format!(
-                        "remote_input_{}.Name = \"input {}\"",
-                        def.name, def.name
-                    ));
-                    self.line(&format!("remote_input_{}.Parent = rivet_remotes", def.name));
-                }
+            // One for each action of an input struct the server hears.
+            for (n, name) in self.input_remotes() {
+                self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
+                self.line(&format!("{n}.Name = \"{name}\""));
+                self.line(&format!("{n}.Parent = rivet_remotes"));
             }
             self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
             if asks {
@@ -3207,14 +3322,10 @@ impl Writer<'_> {
                     ));
                 }
             }
-            for d in &self.p.inputs {
-                let def = &self.p.structs[d.sid as usize];
-                if def.input == Some(Side::Server) {
-                    self.line(&format!(
-                        "local remote_input_{} = rivet_remotes:WaitForChild(\"input {}\")",
-                        def.name, def.name
-                    ));
-                }
+            for (n, name) in self.input_remotes() {
+                self.line(&format!(
+                    "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
+                ));
             }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
@@ -3226,6 +3337,27 @@ impl Writer<'_> {
         }
     }
 
+    /// The RemoteEvent of each action of an `input struct` that the server
+    /// hears: its local and its name, `input Net.swing`.
+    fn input_remotes(&self) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        for d in &self.p.inputs {
+            let def = &self.p.structs[d.sid as usize];
+            if def.input != Some(Side::Server) {
+                continue;
+            }
+            for a in &d.actions {
+                if a.hears != Hears::Nothing {
+                    out.push((
+                        format!("remote_input_{}_{}", def.name, a.name),
+                        format!("input {}.{}", def.name, a.name),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     /// Each `asset struct`'s animations and sounds, by name, with what to
     /// set on each track or sound (`runtime::ASSETS`), and `animate`'s
     /// runtime where a side gives a character moves.
@@ -3233,6 +3365,9 @@ impl Writer<'_> {
         let mut wanted = HashSet::new();
         for &e in used {
             match self.p.expr(e).kind {
+                // An image is its id, written where it is read.
+                TExprKind::AssetTemplate(..)
+                    if matches!(self.p.types.get(self.p.expr(e).ty), Ty::String) => {}
                 TExprKind::AssetTemplate(sid, _)
                 | TExprKind::AssetOf(sid, ..)
                 | TExprKind::Animate(sid, ..)
@@ -3259,7 +3394,7 @@ impl Writer<'_> {
             let name = self.p.structs[d.sid as usize].name.clone();
             self.line(&format!("local asset_{name} = {{"));
             self.indent += 1;
-            for item in &d.items {
+            for item in d.items.iter().filter(|item| !item.image) {
                 let props: Vec<String> = item
                     .props
                     .iter()
@@ -3285,9 +3420,10 @@ impl Writer<'_> {
     }
 
     /// Each input struct: on the server, what each player's client sends of
-    /// the ones it hears (`runtime::HEARD`); on a client, each one's
-    /// `InputContext`, with its actions, bindings and touch buttons, which
-    /// send to the server what it hears (`runtime::INPUT`).
+    /// the ones it hears (`runtime::HEARD`), each action with what the
+    /// server hears of it and its RemoteEvent; on a client, each one's
+    /// `InputContext`, with its actions, bindings and touch buttons, each
+    /// action sending what the server hears (`runtime::INPUT`).
     fn inputs(&mut self) {
         let defs = self.p.inputs.clone();
         if self.side == Side::Server {
@@ -3301,21 +3437,22 @@ impl Writer<'_> {
             self.lines(crate::runtime::INPUT_HEARD);
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
-                let names: Vec<String> = d
-                    .actions
-                    .iter()
-                    .map(|a| format!("\"{}\"", a.name))
-                    .collect();
-                let kinds: Vec<String> = d
-                    .actions
-                    .iter()
-                    .map(|a| format!("\"{}\"", a.kind.name()))
-                    .collect();
-                self.line(&format!(
-                    "local input_{name} = rivet_heard(remote_input_{name}, {{{}}}, {{{}}})",
-                    names.join(", "),
-                    kinds.join(", ")
-                ));
+                self.line(&format!("local input_{name} = rivet_heard({{"));
+                self.indent += 1;
+                for a in &d.actions {
+                    let remote = match a.hears {
+                        Hears::Nothing => "nil".to_string(),
+                        _ => format!("remote_input_{name}_{}", a.name),
+                    };
+                    self.line(&format!(
+                        "{{ \"{}\", \"{}\", {}, {remote} }},",
+                        a.name,
+                        a.kind.name(),
+                        a.hears.luau()
+                    ));
+                }
+                self.indent -= 1;
+                self.line("})");
             }
             return;
         }
@@ -3323,11 +3460,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let remote = if def.input == Some(Side::Server) {
-                format!("remote_input_{name}")
-            } else {
-                "nil".to_string()
-            };
+            let server = def.input == Some(Side::Server);
             self.line(&format!(
                 "local input_{name}, input_{name}_actions = rivet_input(\"{name}\", {{"
             ));
@@ -3350,15 +3483,20 @@ impl Writer<'_> {
                     Some(t) => format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")),
                     None => "nil".into(),
                 };
+                let sends = if server && a.hears != Hears::Nothing {
+                    format!(", {}, remote_input_{name}_{}", a.hears.luau(), a.name)
+                } else {
+                    String::new()
+                };
                 self.line(&format!(
-                    "{{ \"{}\", \"{}\", {{ {} }}, {touch} }},",
+                    "{{ \"{}\", \"{}\", {{ {} }}, {touch}{sends} }},",
                     a.name,
                     a.kind.name(),
                     keys.join(", ")
                 ));
             }
             self.indent -= 1;
-            self.line(&format!("}}, {remote})"));
+            self.line("})");
         }
         for (sid, a, set) in std::mem::take(&mut self.input_watches) {
             let def = &self.p.structs[sid as usize];
@@ -4901,7 +5039,7 @@ impl Writer<'_> {
         match &x.kind {
             TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Match { .. }
             | TExprKind::Push(..)
@@ -5143,7 +5281,7 @@ impl Writer<'_> {
         let jumps = final_expr.is_some_and(|e| {
             matches!(
                 self.p.expr(e).kind,
-                TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
             )
         });
         let top = std::mem::take(&mut self.at_top);
@@ -5164,6 +5302,7 @@ impl Writer<'_> {
                 continue;
             }
             let last = i + 1 == n && b.tail.is_none() && (ends_turn.is_none() || jumps);
+            self.stop_here(s.span().start);
             self.stmt(s, last);
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
@@ -5173,6 +5312,9 @@ impl Writer<'_> {
             Some(Frame::Block(ds)) => ds.first().cloned(),
             _ => None,
         };
+        if let Some(t) = b.tail {
+            self.stop_here(self.p.expr(t).span.start);
+        }
         match (first, b.tail) {
             (None, Some(t)) => self.tail(t, tail),
             (None, None) => {}
@@ -5213,7 +5355,7 @@ impl Writer<'_> {
                 let jumps = b.stmts.last().is_some_and(|s| {
                     matches!(s, TStmt::Expr { expr, .. } if matches!(
                         self.p.expr(*expr).kind,
-                        TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue
+                        TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue
                     ))
                 });
                 if !jumps {
@@ -5306,6 +5448,33 @@ impl Writer<'_> {
             }
         }
         self.at = saved;
+    }
+
+    /// For `rivet debug`: a line that can stop before the statement or last
+    /// value at `at`, given what its names hold.
+    fn stop_here(&mut self, at: u32) {
+        let Some(scopes) = &self.debug else {
+            return;
+        };
+        let Some(seen) = scopes.get(&at) else {
+            return;
+        };
+        let locals: Vec<LocalId> = seen
+            .iter()
+            .copied()
+            .filter(|&l| self.names[l as usize] != "_")
+            .collect();
+        let locals = locals[locals.len().saturating_sub(crate::debug::MOST)..].to_vec();
+        let line = self.file.text_line(at);
+        let mut call = format!("rivet_at({}", self.stops.len());
+        for &l in &locals {
+            call.push_str(", ");
+            call.push_str(&self.names[l as usize]);
+        }
+        call.push(')');
+        self.at = line;
+        self.line(&call);
+        self.stops.push(crate::debug::Stop { line, locals });
     }
 
     fn stmt(&mut self, s: &TStmt, last: bool) {
@@ -5990,7 +6159,7 @@ impl Writer<'_> {
                 | TExprKind::Not(_)
                 | TExprKind::Neg(_)
                 | TExprKind::If { .. }
-                | TExprKind::Break
+                | TExprKind::Break(_)
                 | TExprKind::Continue => true,
                 TExprKind::Local(l) => {
                     if !seen.contains(l) {
@@ -6105,6 +6274,9 @@ impl Writer<'_> {
         let Some(remote) = self.remote_names[f as usize].clone() else {
             return;
         };
+        if self.story {
+            return;
+        }
         let name = self.fn_names[f as usize].clone();
         // The handler's lines are the remote's own, for the line map.
         self.at = self.file.text_line(func.span.start);
@@ -6358,6 +6530,22 @@ impl Writer<'_> {
         } else {
             self.bind(&name, value, Some(&typed));
         }
+    }
+
+    /// Whether `b` reads a local made before `own` whose Luau name is
+    /// `name`. Locals are numbered as they are made, so one made inside `b`
+    /// comes after `own`.
+    fn block_mentions(&self, b: &Block, name: &str, own: LocalId) -> bool {
+        let mut found = false;
+        self.p.each_expr_in_block(b, &mut |x| {
+            if let TExprKind::Local(l) = self.p.expr(x).kind
+                && l < own
+                && self.names[l as usize] == name
+            {
+                found = true;
+            }
+        });
+        found
     }
 
     /// Whether `e` reads a local other than `own` whose Luau name is `name`.
@@ -6709,7 +6897,7 @@ impl Writer<'_> {
                         || top_fns.get(g).is_some_and(|&j| j < stmt);
                 }
                 TExprKind::Return(_)
-                | TExprKind::Break
+                | TExprKind::Break(_)
                 | TExprKind::Continue
                 | TExprKind::NewInstance(..) => fits = false,
                 _ => {}
@@ -6989,7 +7177,7 @@ impl Writer<'_> {
     fn expr_stmt(&mut self, e: TExprId, last: bool) {
         let x = self.p.expr(e);
         match &x.kind {
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, last);
             }
             TExprKind::If {
@@ -7590,7 +7778,7 @@ impl Writer<'_> {
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
         let kind = self.p.expr(e).kind.clone();
-        let to_loop = matches!(kind, TExprKind::Break | TExprKind::Continue);
+        let to_loop = matches!(kind, TExprKind::Break(_) | TExprKind::Continue);
         let done = self.leaving(to_loop);
         // The turns of the things in groups it leaves end first.
         let ends = self.ent_jump_lines(&kind);
@@ -7612,7 +7800,11 @@ impl Writer<'_> {
                 let v = self.returned(*v);
                 format!("return {v}")
             }
-            TExprKind::Break => "break".to_string(),
+            TExprKind::Break(None) => "break".to_string(),
+            TExprKind::Break(Some(flag)) => {
+                before.push(format!("{} = true", self.names[*flag as usize]));
+                "break".to_string()
+            }
             TExprKind::Continue => "continue".to_string(),
             _ => {
                 // Something that never gives a value, such as `x ?? return`.
@@ -7720,6 +7912,26 @@ impl Writer<'_> {
                     let read = self.field_at(*o, &ov, f);
                     self.line(&format!("local {typed} = {read}"));
                     self.line(&format!("if {name} then"));
+                } else if let Some(b) = els
+                    && !name.contains('.')
+                    && !self.spilled.contains(&l)
+                    && !self.storage.columns.contains_key(&l)
+                    && self.block_mentions(b, &name, l)
+                {
+                    // The `else` reads an outer name the new one would hide
+                    // there: the value waits in a temporary, and the name
+                    // is made inside.
+                    let t = self.temp();
+                    let typed_t = match self.luau_type(self.p.expr(cond).ty) {
+                        Some(ty) => format!("{t}: {ty}"),
+                        None => t.clone(),
+                    };
+                    let v = self.value(cond);
+                    self.line(&format!("local {typed_t} = {}", v.text));
+                    self.line(&format!("if {t} ~= nil then"));
+                    self.indent += 1;
+                    self.line(&format!("local {typed} = {t}"));
+                    self.indent -= 1;
                 } else {
                     self.let_as(l, cond, typed);
                     self.line(&format!("if {name} ~= nil then"));
@@ -8879,12 +9091,24 @@ impl Writer<'_> {
             }
             TExprKind::Call(f, _)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind
-                    && let Some(id) = self.p.fns[fid as usize].product =>
+                    && let Some(product) = &self.p.fns[fid as usize].product =>
             {
-                Val::atom(format!(
-                    "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {})",
-                    number(id)
-                ))
+                match product.id {
+                    Some(id) => Val::atom(format!(
+                        "game:GetService(\"MarketplaceService\"):PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, {id})"
+                    )),
+                    None => {
+                        let mut text = String::new();
+                        string(
+                            &mut text,
+                            &format!(
+                                "the product \"{}\" isn't on Roblox yet: `rivet products <game> <place>` makes it",
+                                product.name
+                            ),
+                        );
+                        Val::atom(format!("warn({text})"))
+                    }
+                }
             }
             TExprKind::Call(f, args)
                 if let TExprKind::Fn(fid) = self.p.expr(*f).kind
@@ -9400,6 +9624,22 @@ impl Writer<'_> {
                     def.name, def.fields[*i as usize].0
                 ))
             }
+            TExprKind::AssetTemplate(sid, i)
+                if matches!(self.p.types.get(self.p.expr(e).ty), Ty::String) =>
+            {
+                let name = &self.p.structs[*sid as usize].fields[*i as usize].0;
+                let id = self
+                    .p
+                    .assets
+                    .iter()
+                    .find(|d| d.sid == *sid)
+                    .and_then(|d| d.items.iter().find(|item| item.name == *name))
+                    .map(|item| item.id.clone())
+                    .unwrap_or_default();
+                let mut text = String::new();
+                string(&mut text, &id);
+                Val::atom(text)
+            }
             TExprKind::AssetTemplate(sid, i) => {
                 let def = &self.p.structs[*sid as usize];
                 Val::atom(format!(
@@ -9710,7 +9950,7 @@ impl Writer<'_> {
                     }
                 }
             }
-            TExprKind::Return(_) | TExprKind::Break | TExprKind::Continue => {
+            TExprKind::Return(_) | TExprKind::Break(_) | TExprKind::Continue => {
                 self.jump_or_value(e, false);
                 Val::atom("nil".into())
             }
@@ -9829,6 +10069,11 @@ fn interp_text(out: &mut String, s: &str) {
             c => out.push(c),
         }
     }
+}
+
+/// A string as Luau writes it, in double quotes.
+pub fn write_string(out: &mut String, s: &str) {
+    string(out, s)
 }
 
 fn string(out: &mut String, s: &str) {

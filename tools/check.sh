@@ -33,6 +33,10 @@ cd "$root/compiler"
 cargo fmt --check
 cargo clippy -q --all-targets -- -D warnings
 
+say "The playground builds against the compiler"
+(cd "$root/site/playground" && cargo check -q)
+cd "$root/compiler"
+
 say "cargo test"
 cargo test -q
 
@@ -50,6 +54,18 @@ for p in examples/*/; do
 done
 cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive > /dev/null
 
+say "Each starting point's workflow, as GitHub runs it, with this rivet"
+cargo build -q --manifest-path compiler/Cargo.toml
+bin=$(mktemp -d)
+cp compiler/target/debug/rivet "$bin/"
+for s in starters/*/; do
+  start=$(basename "$s")
+  game="$(mktemp -d)/$start"
+  "$bin/rivet" new "$game" "$start" > /dev/null
+  python3 tools/run-workflow.py "$game" --rivet "$bin" > "$game.log" 2>&1 || { cat "$game.log"; exit 1; }
+  tail -1 "$game.log"
+done
+
 if git diff --name-only origin/main...HEAD | grep -qE '^(editors/|compiler/src/editor/)'; then
   editors=yes
 fi
@@ -59,10 +75,11 @@ if [ "$editors" = yes ]; then
   (cd editors/vscode && npm ci --silent && xvfb-run -a npm test)
   nvim=${NVIM:-$(command -v nvim || true)}
   if [ -z "$nvim" ]; then
-    dir="$HOME/.cache/rivet-nvim/v0.11.6"
+    # Neovim's newest release, fetched again each day.
+    dir="$HOME/.cache/rivet-nvim/stable-$(date -u +%F)"
     if [ ! -x "$dir/nvim-linux-x86_64/bin/nvim" ]; then
       mkdir -p "$dir"
-      curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.11.6/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"
+      curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"
     fi
     nvim="$dir/nvim-linux-x86_64/bin/nvim"
   fi

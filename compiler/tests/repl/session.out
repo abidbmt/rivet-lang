@@ -1,0 +1,85 @@
+3: int
+speed: int = 5
+10: number
+speed: int = 7
+14: number
+count: int = 0
+1: int
+bob: Enemy = Enemy(at: 3, name: "Bob")
+[Enemy(at: 3, name: "Bob"), Enemy(at: 1, name: "Ana")]: [Enemy]
+Shape.Circle(2): Shape
+["a": 1, "b": 2]: [string: int]
+r: Result[int, string] = Err("no")
+the count is 1
+list: [int] = [1, 2]
+stopped: repl:26: no place 5 in a list of 2
+not kept
+repl:26:1: error[wrong-type]: `+` joins two strings or adds two numbers, and these are int and string
+  26 | 1 + "a"
+     | ^^^^^^^
+   1 | 1 + 2
+   2 | let speed = 7
+   3 | fn far(seconds: number) -> number {
+   4 |     speed * seconds
+   5 | }
+   6 | far(2)
+   7 | far(2)
+   8 | var count = 0
+   9 | count += 1
+  10 | count
+  11 | struct Enemy {
+  12 |     at: number
+  13 |     name: string
+  14 | }
+  15 | let bob = Enemy(at: 3, name: "Bob")
+  16 | [bob, Enemy(at: 1, name: "Ana")]
+  17 | enum Shape {
+  18 |     Empty
+  19 |     Circle(number)
+  20 | }
+  21 | Shape.Circle(2)
+  22 | ["a": 1, "b": 2]
+  23 | let r: Result[int, string] = Err("no")
+  24 | print("the count is {count}")
+  25 | let list = [1, 2]
+dropped the last entry
+   1 | 1 + 2
+   2 | let speed = 7
+   3 | fn far(seconds: number) -> number {
+   4 |     speed * seconds
+   5 | }
+   6 | far(2)
+   7 | far(2)
+   8 | var count = 0
+   9 | count += 1
+  10 | count
+  11 | struct Enemy {
+  12 |     at: number
+  13 |     name: string
+  14 | }
+  15 | let bob = Enemy(at: 3, name: "Bob")
+  16 | [bob, Enemy(at: 1, name: "Ana")]
+  17 | enum Shape {
+  18 |     Empty
+  19 |     Circle(number)
+  20 | }
+  21 | Shape.Circle(2)
+  22 | ["a": 1, "b": 2]
+  23 | let r: Result[int, string] = Err("no")
+  24 | print("the count is {count}")
+rock: Part = Part(Name: "Rock")
+Vector3(4, 1, 2): Vector3
+2.0000400000000003: number
+2.0000400000000003: number
+10
+20
+30
+cleared
+repl:1:1: error[no-name]: no name `speed` here
+  1 | speed
+    | ^^^^^
+:list   what is kept, numbered as errors number it
+:drop   forget the last entry
+:clear  forget them all
+:save <file>  write what is kept as a Rivet file
+:quit   leave (or end the input)

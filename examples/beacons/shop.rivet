@@ -1,4 +1,4 @@
-use rules.{Weapon, Ability, MAX_LEVEL, weapons, abilities, weapon_name, ability_name, weapon_says, ability_says, weapon_price, ability_price, upgrade_price}
+use rules.{Weapon, Ability, MAX_LEVEL, upgrade_price}
 use look.{GOLD, PANEL, DARK, GREY, GREEN, LIGHT, ROBUX, ability_color}
 use fighter.{Fighter, PACK_COINS, buy_weapon, buy_ability, hold, coin_pack}
 
@@ -10,12 +10,12 @@ client fn pay_color(cost: int) -> Color3 {
 
 -- The weapon's button: its price, or the next level's, or nothing left to buy.
 client fn weapon_button(weapon: Weapon) -> string {
-    let level = Fighter.mine.guns[weapon] ?? return "{weapon_price(weapon)}"
+    let level = Fighter.mine.guns[weapon] ?? return "{weapon.price()}"
     if level >= MAX_LEVEL { "Best" } else { "Level {level + 1}: {upgrade_price(level + 1)}" }
 }
 
 client fn weapon_cost(weapon: Weapon) -> int {
-    let level = Fighter.mine.guns[weapon] ?? return weapon_price(weapon)
+    let level = Fighter.mine.guns[weapon] ?? return weapon.price()
     if level >= MAX_LEVEL { 1_000_000 } else { upgrade_price(level + 1) }
 }
 
@@ -28,7 +28,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: "{order}  {weapon_name(weapon)}{if let level = Fighter.mine.guns[weapon] { "  level {level}" } else { "" }}",
+            Text: "{order}  {weapon}{if let level = Fighter.mine.guns[weapon] { "  level {level}" } else { "" }}",
             Position: UDim2(0, 10, 0, 4),
             Size: UDim2(1, -250, 0, 28),
             BackgroundTransparency: 1,
@@ -39,7 +39,7 @@ client fn weapon_row(weapon: Weapon, order: int) -> Frame {
         )
 
         TextLabel(
-            Text: weapon_says(weapon),
+            Text: weapon.says(),
             Position: UDim2(0, 10, 0, 32),
             Size: UDim2(1, -250, 0, 20),
             BackgroundTransparency: 1,
@@ -93,7 +93,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: ability_name(ability),
+            Text: "{ability}",
             Position: UDim2(0, 10, 0, 4),
             Size: UDim2(1, -170, 0, 28),
             BackgroundTransparency: 1,
@@ -104,7 +104,7 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
         )
 
         TextLabel(
-            Text: ability_says(ability),
+            Text: ability.says(),
             Position: UDim2(0, 10, 0, 32),
             Size: UDim2(1, -170, 0, 20),
             BackgroundTransparency: 1,
@@ -114,10 +114,10 @@ client fn ability_row(ability: Ability, order: int) -> Frame {
         )
 
         let take = TextButton(
-            Text: if Fighter.mine.ability == ability { "On Q" } else if owned { "Use on Q" } else { "{ability_price(ability)}" },
+            Text: if Fighter.mine.ability == ability { "On Q" } else if owned { "Use on Q" } else { "{ability.price()}" },
             Position: UDim2(1, -148, 0.5, -20),
             Size: UDim2(0, 140, 0, 40),
-            BackgroundColor3: if owned { GREY } else { pay_color(ability_price(ability)) },
+            BackgroundColor3: if owned { GREY } else { pay_color(ability.price()) },
             TextColor3: LIGHT,
             TextScaled: true,
             Font: .BuilderSansBold,
@@ -181,11 +181,11 @@ client {
             )
 
             for i in 1..4 {
-                weapon_row(weapons()[i], i)
+                weapon_row(Weapon.all()[i], i)
             }
 
             for i in 1..4 {
-                ability_row(abilities()[i], 10 + i)
+                ability_row(Ability.all()[i], 10 + i)
             }
 
             let pack = TextButton(
@@ -201,7 +201,7 @@ client {
             }
 
             on pack.Activated {
-                coin_pack()
+                coin_pack.buy()
             }
         }
     }

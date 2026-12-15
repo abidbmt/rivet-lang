@@ -14,6 +14,24 @@ pub enum Hue {
     Rose
     Jade
     Sky
+
+    fn price(self) -> int {
+        match self {
+            Gold => 0
+            Rose => 20
+            Jade => 40
+            Sky => 80
+        }
+    }
+
+    -- Lanterns a player must have released before a hue opens.
+    fn needs(self) -> int {
+        match self {
+            Gold | Rose => 0
+            Jade => 2
+            Sky => 5
+        }
+    }
 }
 
 pub enum WishError {
@@ -21,16 +39,39 @@ pub enum WishError {
     TooLong
     TooPoor
     TooSoon
+
+    fn why(self) -> string {
+        match self {
+            Empty => "Write a wish first"
+            TooLong => "A wish fits in {WISH_LIMIT} letters"
+            TooPoor => "A lantern costs {LANTERN_COST} sparks: gather them in the meadow"
+            TooSoon => "Your last lantern is still lifting off"
+        }
+    }
 }
 
 pub enum BuyError {
     Locked
     TooPoor
+
+    fn why(self, hue: Hue) -> string {
+        match self {
+            Locked => "{hue} lanterns open after {hue.needs()} lanterns"
+            TooPoor => "{hue} lanterns cost {hue.price()} sparks"
+        }
+    }
 }
 
 pub enum LightError {
     Own
     Already
+
+    fn why(self) -> string {
+        match self {
+            Own => "That one is yours: the others light it"
+            Already => "You lit that one already"
+        }
+    }
 }
 
 -- A wish as it will fly, once the meadow's rules allow it.
@@ -56,61 +97,18 @@ pub fn check_wish(text: string, sparks: int, since_last: number) -> Result[strin
     Ok(wish)
 }
 
-pub fn why(e: WishError) -> string {
-    match e {
-        Empty => "Write a wish first"
-        TooLong => "A wish fits in {WISH_LIMIT} letters"
-        TooPoor => "A lantern costs {LANTERN_COST} sparks: gather them in the meadow"
-        TooSoon => "Your last lantern is still lifting off"
-    }
-}
-
-pub fn hue_name(hue: Hue) -> string {
-    match hue {
-        Gold => "Gold"
-        Rose => "Rose"
-        Jade => "Jade"
-        Sky => "Sky"
-    }
-}
-
-pub fn hue_price(hue: Hue) -> int {
-    match hue {
-        Gold => 0
-        Rose => 20
-        Jade => 40
-        Sky => 80
-    }
-}
-
--- Lanterns a player must have released before a hue opens.
-pub fn hue_needs(hue: Hue) -> int {
-    match hue {
-        Gold | Rose => 0
-        Jade => 2
-        Sky => 5
-    }
-}
-
 -- What a hue costs this player now: nothing once owned.
 pub fn buy_hue(hue: Hue, owned: bool, sparks: int, released: int) -> Result[int, BuyError] {
     if owned {
         return Ok(0)
     }
 
-    if released < hue_needs(hue) {
+    if released < hue.needs() {
         return Err(.Locked)
     }
 
-    let price = hue_price(hue)
+    let price = hue.price()
     if sparks < price { Err(.TooPoor) } else { Ok(price) }
-}
-
-pub fn buy_why(e: BuyError, hue: Hue) -> string {
-    match e {
-        Locked => "{hue_name(hue)} lanterns open after {hue_needs(hue)} lanterns"
-        TooPoor => "{hue_name(hue)} lanterns cost {hue_price(hue)} sparks"
-    }
 }
 
 pub fn may_light(owner: int, by: int, already: bool) -> Result[(), LightError] {
@@ -119,13 +117,6 @@ pub fn may_light(owner: int, by: int, already: bool) -> Result[(), LightError] {
     }
 
     if already { Err(.Already) } else { Ok() }
-}
-
-pub fn light_why(e: LightError) -> string {
-    match e {
-        Own => "That one is yours: the others light it"
-        Already => "You lit that one already"
-    }
 }
 
 pub fn glow_title(lit: int) -> string {

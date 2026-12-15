@@ -207,16 +207,67 @@ pub fn package(dir: &Path, name: &str) -> Result<Package, String> {
         let tree = json
             .get("tree")
             .ok_or("default.project.json has no `tree`")?;
-        node(dir, name, tree, &mut left)?
+        node(dir, name, tree, &mut left, false)?
     } else {
         path(dir, dir, name, &mut left, Some(&[]))?
     };
     Ok(Package { top, left, lib })
 }
 
-/// One node of a Rojo project's tree.
-fn node(dir: &Path, name: &str, j: &Json, left: &mut Vec<String>) -> Result<Item, String> {
+/// A game's instances, as its `default.project.json` lays them out, the
+/// top one named `name`: a `$path` the folder doesn't hold, as `Packages`
+/// before Wally installs them, is left out and named.
+pub fn game(dir: &Path, name: &str) -> Result<Package, String> {
+    let project = dir.join("default.project.json");
+    let mut left = Vec::new();
+    let top = if project.is_file() {
+        let text = std::fs::read_to_string(&project).map_err(|e| e.to_string())?;
+        let json = Json::parse(&text).map_err(|e| format!("default.project.json: {e}"))?;
+        let tree = json
+            .get("tree")
+            .ok_or("default.project.json has no `tree`")?;
+        node(dir, name, tree, &mut left, true)?
+    } else {
+        path(dir, dir, name, &mut left, Some(&[]))?
+    };
+    Ok(Package {
+        top,
+        left,
+        lib: Vec::new(),
+    })
+}
+
+/// A game's own Luau files, which go into the place where they sit under
+/// its `place/` folder, by Rojo's rules: `place/ServerScriptService/Shop.luau`
+/// is the ModuleScript `ServerScriptService.Shop`. `None` when there is no
+/// such folder.
+pub fn place(dir: &Path) -> Result<Option<Item>, String> {
+    let at = dir.join("place");
+    if !at.is_dir() {
+        return Ok(None);
+    }
+    let mut left = Vec::new();
+    let item = path(&at, &at, "place", &mut left, None)?;
+    match left.first() {
+        Some(l) => Err(format!("place/{l}")),
+        None => Ok(Some(item)),
+    }
+}
+
+/// One node of a Rojo project's tree; with `lenient`, a `$path` that isn't
+/// there is named in `left`.
+fn node(
+    dir: &Path,
+    name: &str,
+    j: &Json,
+    left: &mut Vec<String>,
+    lenient: bool,
+) -> Result<Item, String> {
     let mut item = match j.get_str("$path") {
+        Some(p) if lenient && !dir.join(p).exists() => {
+            left.push(format!("{p}: not in the folder"));
+            Item::folder(name, Vec::new())
+        }
         Some(p) => path(dir, &dir.join(p), name, left, None)?,
         None => {
             let class = j.get_str("$className").unwrap_or("Folder");
@@ -229,7 +280,7 @@ fn node(dir: &Path, name: &str, j: &Json, left: &mut Vec<String>) -> Result<Item
     if let Json::Obj(fields) = j {
         for (k, v) in fields {
             if !k.starts_with('$') {
-                item.children.push(node(dir, k, v, left)?);
+                item.children.push(node(dir, k, v, left, lenient)?);
             }
         }
     }

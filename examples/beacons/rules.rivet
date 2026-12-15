@@ -3,6 +3,13 @@
 pub enum Side {
     Red
     Blue
+
+    fn other(self) -> Side {
+        match self {
+            Red => .Blue
+            Blue => .Red
+        }
+    }
 }
 
 pub enum Weapon {
@@ -10,6 +17,37 @@ pub enum Weapon {
     Scatter
     Lance
     Mortar
+
+    fn gun(self) -> Gun {
+        match self {
+            Blaster => Gun(damage: 14, speed: 110, reach: 180, wait: 0.35)
+            Scatter => Gun(damage: 8, speed: 140, reach: 70, wait: 0.9, pellets: 6, spread: 4)
+            Lance => Gun(damage: 40, speed: 420, reach: 320, wait: 1.4, pierces: true)
+            Mortar => Gun(damage: 50, speed: 75, reach: 260, wait: 2.2, splash: 12, drops: true, walls: 1.5)
+        }
+    }
+
+    fn says(self) -> string {
+        match self {
+            Blaster => "Steady orbs. Good at any range."
+            Scatter => "Six pellets at once. Deadly up close."
+            Lance => "A fast bolt through everyone in its way."
+            Mortar => "A shell that lands where you aim. Breaks beacons."
+        }
+    }
+
+    fn price(self) -> int {
+        match self {
+            Blaster => 0
+            Scatter => 60
+            Lance => 120
+            Mortar => 200
+        }
+    }
+
+    fn all() -> [Weapon] {
+        [.Blaster, .Scatter, .Lance, .Mortar]
+    }
 }
 
 pub enum Ability {
@@ -17,6 +55,38 @@ pub enum Ability {
     Shield
     Mend
     Turret
+
+    fn says(self) -> string {
+        match self {
+            Dash => "A quick jump the way you face."
+            Shield => "A bubble that stops enemy shots for 4 s."
+            Mend => "Heals you and your side near you."
+            Turret => "A turret that fires at enemies for 12 s."
+        }
+    }
+
+    -- Seconds between uses.
+    fn cooldown(self) -> number {
+        match self {
+            Dash => 4
+            Shield => 14
+            Mend => 12
+            Turret => 20
+        }
+    }
+
+    fn price(self) -> int {
+        match self {
+            Dash => 0
+            Shield => 80
+            Mend => 80
+            Turret => 150
+        }
+    }
+
+    fn all() -> [Ability] {
+        [.Dash, .Shield, .Mend, .Turret]
+    }
 }
 
 pub let BEACON_MAX = 1000
@@ -37,47 +107,6 @@ pub let TURRET_SECONDS = 12
 pub let TURRET_WAIT = 0.6
 pub let TURRET_DAMAGE = 9
 
--- Every weapon and ability, in the shop's order.
-pub fn weapons() -> [Weapon] {
-    [.Blaster, .Scatter, .Lance, .Mortar]
-}
-
-pub fn abilities() -> [Ability] {
-    [.Dash, .Shield, .Mend, .Turret]
-}
-
-pub fn other(side: Side) -> Side {
-    match side {
-        Red => .Blue
-        Blue => .Red
-    }
-}
-
-pub fn side_name(side: Side) -> string {
-    match side {
-        Red => "Red"
-        Blue => "Blue"
-    }
-}
-
-pub fn weapon_name(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Blaster"
-        Scatter => "Scatter"
-        Lance => "Lance"
-        Mortar => "Mortar"
-    }
-}
-
-pub fn ability_name(ability: Ability) -> string {
-    match ability {
-        Dash => "Dash"
-        Shield => "Shield"
-        Mend => "Mend"
-        Turret => "Turret"
-    }
-}
-
 -- What a weapon fires.
 pub struct Gun {
     damage: int               -- each shot's, at level 1, up close
@@ -92,37 +121,10 @@ pub struct Gun {
     walls: number = 1         -- times as hard on beacons, relays and turrets
 }
 
-pub fn gun(weapon: Weapon) -> Gun {
-    match weapon {
-        Blaster => Gun(damage: 14, speed: 110, reach: 180, wait: 0.35)
-        Scatter => Gun(damage: 8, speed: 140, reach: 70, wait: 0.9, pellets: 6, spread: 4)
-        Lance => Gun(damage: 40, speed: 420, reach: 320, wait: 1.4, pierces: true)
-        Mortar => Gun(damage: 50, speed: 75, reach: 260, wait: 2.2, splash: 12, drops: true, walls: 1.5)
-    }
-}
-
-pub fn weapon_says(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Steady orbs. Good at any range."
-        Scatter => "Six pellets at once. Deadly up close."
-        Lance => "A fast bolt through everyone in its way."
-        Mortar => "A shell that lands where you aim. Breaks beacons."
-    }
-}
-
-pub fn ability_says(ability: Ability) -> string {
-    match ability {
-        Dash => "A quick jump the way you face."
-        Shield => "A bubble that stops enemy shots for 4 s."
-        Mend => "Heals you and your side near you."
-        Turret => "A turret that fires at enemies for 12 s."
-    }
-}
-
 -- A shot's damage: 12% more for each level, and past a third of its reach less, down to half at the
 -- end. A falling shell hits as hard anywhere.
 pub fn damage(weapon: Weapon, level: int, flown: number) -> int {
-    let g = gun(weapon)
+    let g = weapon.gun()
     let full = g.damage * (1 + (level - 1) * 0.12)
     let near = g.reach / 3
 
@@ -228,40 +230,12 @@ pub fn pick_side(wants: Side?, red: int, blue: int) -> Side {
     if blue < red { .Blue } else { .Red }
 }
 
--- Seconds between uses.
-pub fn cooldown(ability: Ability) -> number {
-    match ability {
-        Dash => 4
-        Shield => 14
-        Mend => 12
-        Turret => 20
-    }
-}
-
-pub fn weapon_price(weapon: Weapon) -> int {
-    match weapon {
-        Blaster => 0
-        Scatter => 60
-        Lance => 120
-        Mortar => 200
-    }
-}
-
-pub fn ability_price(ability: Ability) -> int {
-    match ability {
-        Dash => 0
-        Shield => 80
-        Mend => 80
-        Turret => 150
-    }
-}
-
 -- Raising a weapon to `level`: 30 coins for level 2, twice as much each level after.
 pub fn upgrade_price(level: int) -> int {
     math.round(30 * 2 ^ (level - 2))
 }
 
-pub fn over(red: int, blue: int, seconds_left: int) -> bool {
+pub fn over(red: int, blue: int, seconds_left: number) -> bool {
     red <= 0 or blue <= 0 or seconds_left <= 0
 }
 
@@ -293,11 +267,6 @@ pub fn score(kills: int, deaths: int, hurt: int, broke: int) -> int {
     kills * 100 + hurt + broke - deaths * 25
 }
 
-pub fn clock(seconds: int) -> string {
-    let s = seconds % 60
-    "{seconds // 60}:{if s < 10 { "0" } else { "" }}{s}"
-}
-
 test("a player joins the side they pick, unless it has more") {
     expect(pick_side(.Blue, 0, 0) == .Blue)
     expect(pick_side(.Blue, 1, 1) == .Blue)
@@ -313,8 +282,8 @@ test("with no pick, the smaller side, Red when even") {
 }
 
 test("each side's other is the enemy") {
-    expect(other(.Red) == .Blue)
-    expect(other(other(.Red)) == .Red)
+    expect(Side.Red.other() == .Blue)
+    expect(Side.Red.other().other() == .Red)
 }
 
 test("a shot hits hardest up close and half as hard at its reach") {
@@ -365,7 +334,7 @@ test("a lobbed shell comes down where it was aimed") {
     let from = Vector3(0, 5, 0)
     let to = Vector3(60, 0, 30)
     var at = from
-    var speed = lob(from, to, gun(.Mortar).speed, gun(.Mortar).reach)
+    var speed = lob(from, to, Weapon.Mortar.gun().speed, Weapon.Mortar.gun().reach)
     var t = 0.0
 
     while at.Y > 0 and t < 10 {
@@ -385,7 +354,7 @@ test("cover and the ground stop shots") {
 }
 
 test("weapons and abilities cost more as they get stronger") {
-    expect(weapon_price(.Blaster) == 0 and ability_price(.Dash) == 0)
+    expect(Weapon.Blaster.price() == 0 and Ability.Dash.price() == 0)
     expect(upgrade_price(2) == 30)
     expect(upgrade_price(3) == 60)
     expect(upgrade_price(MAX_LEVEL) == 240)
@@ -414,10 +383,4 @@ test("winners get the most coins, a draw half") {
 test("the best player takes down most and breaks most") {
     expect(score(2, 1, 50, 300) == 525)
     expect(score(0, 3, 0, 0) == -75)
-}
-
-test("the clock shows minutes and seconds") {
-    expect(clock(240) == "4:00")
-    expect(clock(65) == "1:05")
-    expect(clock(9) == "0:09")
 }

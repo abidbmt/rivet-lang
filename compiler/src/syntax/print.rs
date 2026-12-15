@@ -79,9 +79,10 @@ struct Printer<'a> {
 
 fn level(kind: &ExprKind) -> u8 {
     match kind {
-        ExprKind::Closure { .. } | ExprKind::Return(_) | ExprKind::Break | ExprKind::Continue => {
-            L_ANY
-        }
+        ExprKind::Closure { .. }
+        | ExprKind::Return(_)
+        | ExprKind::Break(_)
+        | ExprKind::Continue(_) => L_ANY,
         ExprKind::Binary(op, ..) => match op {
             BinOp::Coalesce => L_COALESCE,
             BinOp::Or => L_OR,
@@ -214,6 +215,10 @@ impl Printer<'_> {
                 self.out.push_str("loop ");
                 self.block(b);
             }
+            StmtKind::Label(l, s) => {
+                let _ = write!(self.out, "{}: ", l.text);
+                self.stmt(*s);
+            }
             StmtKind::Decl { attrs, mods, decl } => {
                 self.attrs_mods(attrs, mods);
                 self.decl(decl);
@@ -323,10 +328,15 @@ impl Printer<'_> {
             DeclKind::Enum {
                 name,
                 generics,
+                supers,
                 members,
             } => {
                 let _ = write!(self.out, "enum {}", name.text);
                 self.generics(generics);
+                if !supers.is_empty() {
+                    self.out.push_str(": ");
+                    self.bounds(supers);
+                }
                 self.out.push(' ');
                 self.members(members.len(), |p, i| match &members[i] {
                     CaseMember::Case { name, fields } => {
@@ -691,8 +701,18 @@ impl Printer<'_> {
                     self.expr(*v, L_ANY);
                 }
             }
-            ExprKind::Break => self.out.push_str("break"),
-            ExprKind::Continue => self.out.push_str("continue"),
+            ExprKind::Break(l) => {
+                self.out.push_str("break");
+                if let Some(l) = l {
+                    let _ = write!(self.out, " {}", l.text);
+                }
+            }
+            ExprKind::Continue(l) => {
+                self.out.push_str("continue");
+                if let Some(l) = l {
+                    let _ = write!(self.out, " {}", l.text);
+                }
+            }
             ExprKind::Binary(op, a, b) => {
                 let (left, right) = match op {
                     BinOp::Coalesce => (L_OR, L_COALESCE),
@@ -710,7 +730,7 @@ impl Printer<'_> {
                 let _ = write!(self.out, " {} ", op.symbol());
                 let jump = matches!(
                     self.tree.expr(*b).kind,
-                    ExprKind::Return(_) | ExprKind::Break | ExprKind::Continue
+                    ExprKind::Return(_) | ExprKind::Break(_) | ExprKind::Continue(_)
                 );
                 if *op == BinOp::Coalesce && jump {
                     self.expr(*b, L_ANY);

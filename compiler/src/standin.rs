@@ -103,10 +103,19 @@ const ALWAYS: &[&str] = &[
     "Part",
     "Humanoid",
     "Backpack",
+    "Player",
+    "PlayerGui",
 ];
 
 /// Enums the stand-in's own defaults use.
-const ENUMS: &[&str] = &["Material", "PartType", "SurfaceType"];
+const ENUMS: &[&str] = &[
+    "Material",
+    "PartType",
+    "RaycastFilterType",
+    "SurfaceType",
+    "TextXAlignment",
+    "TextYAlignment",
+];
 
 /// The task file for the `i`th test: its first line brings in the stand-in
 /// and starts the task in it, so every line after keeps its number. Luau's
@@ -402,4 +411,93 @@ pub fn compare(roblox: Vec<Outcome>, stand_in: &[Outcome]) -> Vec<Outcome> {
             o
         })
         .collect()
+}
+
+/// How one story showed on the stand-in: the Instances of its screen, a line
+/// each, or why it could not.
+pub struct Shown {
+    pub name: String,
+    pub screen: String,
+    pub passed: bool,
+    pub detail: String,
+}
+
+/// Shows each story of a stories' module (`luau::write_stories`) on the
+/// stand-in, each in a Luau of its own.
+pub fn stories(
+    module: &crate::luau::Luau,
+    names: &[String],
+    luau: &Path,
+) -> Result<Vec<Shown>, String> {
+    let mut out = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        // A stop is said, on the first line, so the line map holds.
+        let text = format!(
+            "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
+            module.text.replacen(
+                "local rivet_pick = tonumber((...))",
+                &format!("local rivet_pick = {}", i + 1),
+                1
+            )
+        );
+        let printed = run_file(&text, luau)?;
+        let printed = module.map.translate(&printed, "./task.luau");
+        let shown = match printed.split_once("--rivet-story--\n") {
+            Some((said, screen))
+                if !printed.contains("--rivet-gap--") && !printed.contains("--rivet-stop--") =>
+            {
+                Shown {
+                    name: name.clone(),
+                    screen: screen.to_string(),
+                    passed: true,
+                    detail: said.trim_end().to_string(),
+                }
+            }
+            _ => {
+                let why = match printed.rsplit_once("--rivet-gap--\n") {
+                    Some((_, gap)) => {
+                        let mut lines = gap.lines();
+                        let what = lines.next().unwrap_or("");
+                        let at = lines
+                            .next()
+                            .map(|a| format!(", at {a}"))
+                            .unwrap_or_default();
+                        format!("the stand-in server {what}{at}")
+                    }
+                    None => match printed.split_once("--rivet-stop--\n") {
+                        Some((_, stop)) => {
+                            format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
+                        }
+                        None => "it stopped before it gave its screen".to_string(),
+                    },
+                };
+                Shown {
+                    name: name.clone(),
+                    screen: String::new(),
+                    passed: false,
+                    detail: why,
+                }
+            }
+        };
+        out.push(shown);
+    }
+    Ok(out)
+}
+
+/// `rivet story`'s report: each story's name, then its screen indented.
+pub fn stories_report(shown: &[Shown]) -> String {
+    let mut out = String::new();
+    for s in shown {
+        if !s.passed {
+            out.push_str("FAIL  ");
+        }
+        out.push_str(&s.name);
+        out.push('\n');
+        for line in s.detail.lines().chain(s.screen.lines()) {
+            out.push_str("  ");
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }

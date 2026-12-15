@@ -116,7 +116,7 @@ screen.rivet: `launch(Design(name: named(name.Text), hull: hull, fittings: fitti
 In Luau, `{ kind = "Sail" }` goes out with no height, and the server's speed sum reads `nil`.
 
 ## slip: A name that may be missing
-race.rivet: `let name = design.name ?? "{player.Name}'s {hull_name(design.hull)}"` → `let name = design.name`
+race.rivet: `let name = design.name ?? "{player.Name}'s {design.hull}"` → `let name = design.name`
 
 In Luau, an unnamed boat is named `nil`, and the dock's sign stops the launch.
 

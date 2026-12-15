@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1516 83 1526 29 1527 30 1528 29 1530 33 1531 34 1532 35 1533 34 1534 36 1535 34 1536 37 1537 34 1538 38 1539 34 1540 33 1542 43 1543 44 1544 45 1545 44 1546 46 1547 44 1548 47 1549 44 1550 48 1551 44 1552 43 1554 52 1555 53 1556 54 1557 53 1558 55 1559 53 1560 56 1561 53 1562 57 1563 53 1564 52 1566 62 1567 63 1569 65 1570 66 1573 69 1574 66 1576 73 1577 74 1579 76 1580 77 1583 80 1584 77 1586 83 1596 86 1609 94 1610 95 1611 97 1614 98 1617 101 1618 98 1620 104 1621 105 1622 104 1624 119 1625 120 1626 121 1627 122 1628 123 1629 124 1630 127 1632 130 1634 132 1635 133 1641 134 1643 135 1646 136 1650 139 1651 141 1654 140 1666 144 1688 146 1694 147 1695 148 1696 150 1699 151 1700 152 1703 155 1705 156 1707 157 1710 145 1713 160 1714 162 1720 163 1721 165 1724 166 1725 167 1728 170 1730 171 1732 172 1735 161 1747 176 1748 177 1750 179 1751 180 1757 181 1761 184 1767 185 1769 187 1770 188 1771 189 1776 193 1777 189 1779 197 1781 198 1782 199 1783 200 1784 201 1785 202 1786 203 1787 204 1788 197 1790 207 1792 208 1793 209 1794 210 1795 211 1796 207 1798 214 1799 215 1800 216 1801 217 1802 218 1803 219 1804 220 1806 222 1807 223 1811 225 1812 226 1815 229 1821 230 1824 231 1829 232 1830 233 1831 234 1832 235 1833 236 1834 230 1838 229 1841 214 1843 242 1844 243 1846 245 1847 246 1849 248 1850 249 1856 250 1857 251 1859 252 1862 253 1864 254 1868 257 1870 259 1871 260 1877 266 1878 267 1881 268 1883 270 1884 271 1887 274 1889 276 1890 277 1892 278 1895 279 1899 283 1903 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1516 83 1526 17 1527 24 1528 25 1529 24 1530 26 1531 24 1532 27 1533 24 1534 28 1535 24 1536 17 1539 34 1540 35 1541 34 1542 36 1543 34 1544 37 1545 34 1546 38 1547 34 1548 17 1551 43 1552 44 1553 43 1554 45 1555 43 1556 46 1557 43 1558 47 1559 43 1560 17 1563 52 1564 17 1566 62 1567 63 1569 65 1570 66 1573 69 1574 66 1576 73 1577 74 1579 76 1580 77 1583 80 1584 77 1586 83 1596 86 1609 94 1610 95 1611 97 1614 98 1617 101 1618 98 1620 104 1621 105 1622 104 1624 119 1625 120 1626 121 1627 122 1628 123 1629 124 1630 127 1632 130 1634 132 1635 133 1641 134 1643 135 1646 136 1650 139 1651 141 1654 140 1666 144 1688 146 1694 147 1695 148 1696 150 1699 151 1700 152 1703 155 1705 156 1707 157 1710 145 1713 160 1714 162 1720 163 1721 165 1724 166 1725 167 1728 170 1730 171 1732 172 1735 161 1747 176 1748 177 1750 179 1751 180 1757 181 1761 184 1767 185 1769 187 1770 188 1771 189 1776 193 1777 189 1779 197 1781 198 1782 199 1783 200 1784 201 1785 202 1786 203 1787 204 1788 197 1790 207 1792 208 1793 209 1794 210 1795 211 1796 207 1798 214 1799 215 1800 216 1801 217 1802 218 1803 219 1804 220 1806 222 1807 223 1811 225 1812 226 1815 229 1821 230 1824 231 1829 232 1830 233 1831 234 1832 235 1833 236 1834 230 1838 229 1841 214 1843 242 1844 243 1846 245 1847 246 1849 248 1850 249 1856 250 1857 251 1859 252 1862 253 1864 254 1868 257 1870 259 1871 260 1877 266 1878 267 1881 268 1883 270 1884 271 1887 274 1889 276 1890 277 1892 278 1895 279 1899 283 1903 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1523,48 +1523,48 @@ end, {
 	{"seen", "int", nil},
 }, rivet_dirty)
 
-local function helpers()
-	return {0, 1, 2, 3}
-end
-
-local function helper_name(helper: number)
-	if helper == 0 then
+local function Helper_name(self: number)
+	if self == 0 then
 		return "Apprentice"
-	elseif helper == 1 then
+	elseif self == 1 then
 		return "Waterwheel"
-	elseif helper == 2 then
+	elseif self == 2 then
 		return "Furnace"
 	else
 		return "Steam engine"
 	end
 end
 
-@native local function gives(helper: number)
-	if helper == 0 then
+@native local function Helper_gives(self: number)
+	if self == 0 then
 		return 1
-	elseif helper == 1 then
+	elseif self == 1 then
 		return 6
-	elseif helper == 2 then
+	elseif self == 2 then
 		return 35
 	else
 		return 180
 	end
 end
 
-local function first_price(helper: number)
-	if helper == 0 then
+local function Helper_first_price(self: number)
+	if self == 0 then
 		return 15
-	elseif helper == 1 then
+	elseif self == 1 then
 		return 120
-	elseif helper == 2 then
+	elseif self == 2 then
 		return 1000
 	else
 		return 7500
 	end
 end
 
+local function Helper_all()
+	return {0, 1, 2, 3}
+end
+
 @native local function price(helper: number, owned: number)
-	local p: number = first_price(helper)
+	local p: number = Helper_first_price(helper)
 
 	for _ = 1, owned do
 		p = p * 23 // 20
@@ -1610,8 +1610,8 @@ end, true))
 	local sum: number = 0
 	local workshop_helpers: {any} = workshop.helpers
 
-	for _, helper: number in helpers() do
-		sum = sum + (workshop_helpers[helper] or 0) * gives(helper)
+	for _, helper: number in Helper_all() do
+		sum = sum + (workshop_helpers[helper] or 0) * Helper_gives(helper)
 	end
 
 	return sum
@@ -1696,7 +1696,7 @@ local function hire(player, rivet_b)
 	local workshop_gears: number = workshop.gears
 
 	if workshop_gears < cost_ then
-		remote_tell:FireClient(player, helper_name(helper) .. ": " .. short(cost_) .. " gears, and you have " .. short(workshop_gears))
+		remote_tell:FireClient(player, Helper_name(helper) .. ": " .. short(cost_) .. " gears, and you have " .. short(workshop_gears))
 		return
 	end
 
@@ -1704,7 +1704,7 @@ local function hire(player, rivet_b)
 	rivet_dirty(Workshop, workshop)
 	workshop.helpers[helper] = owned + 1
 	rivet_dirty(Workshop, workshop)
-	remote_tell:FireClient(player, `Hired: {helper_name(helper)}, +{gives(helper)} gears a second`)
+	remote_tell:FireClient(player, `Hired: {Helper_name(helper)}, +{Helper_gives(helper)} gears a second`)
 end
 
 remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", hire, true, nil, 2))

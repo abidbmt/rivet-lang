@@ -1,4 +1,4 @@
-use rules.{Side, Weapon, BEACON_MAX, weapons, side_name, weapon_name, ability_name, clock}
+use rules.{Side, Weapon, BEACON_MAX}
 use look.{RED, BLUE, GOLD, PANEL, DARK, GREY, GREEN, LIGHT, side_color, maybe_color, ability_color}
 use rivet.note.{note}
 use fighter.{Fighter, hold}
@@ -7,6 +7,7 @@ use combat.{Line, feed, red_kills, blue_kills}
 use weapons.{fire, use_ability, fire_ready, ability_ready}
 use round.{Stage, Row, round, mine, board, results, picked, is_ready, pick, pick_any, set_ready}
 use shop.{shop_open}
+use rivet.time.{clock_to}
 
 client var health = 100.0
 client var max_health = 100.0
@@ -15,15 +16,15 @@ client var board_open = false
 client fn round_text() -> string {
     match round.stage {
         Waiting => "Waiting for players"
-        Starting => "The match starts in {round.seconds}"
-        Fighting => clock(round.seconds)
-        Over => if let side = results.winner { "{side_name(side)} wins!" } else { "A draw" }
+        Starting => "The match starts in {clock_to(round.ends)}"
+        Fighting => clock_to(round.ends)
+        Over => if let side = results.winner { "{side} wins!" } else { "A draw" }
     }
 }
 
 client fn side_text() -> string {
     if let side = mine {
-        "You are {side_name(side)}: break the other beacon"
+        "You are {side}: break the other beacon"
     } else {
         "In the lobby"
     }
@@ -53,7 +54,7 @@ client fn beacon_bar(side: Side, x: number) -> Frame {
         }
 
         TextLabel(
-            Text: "{side_name(side)} {beacon_hp(side)}   {relay_marks(side)}   {kills(side)} kills",
+            Text: "{side} {beacon_hp(side)}   {relay_marks(side)}   {kills(side)} kills",
             Position: UDim2(0, 0, 0, 17),
             Size: UDim2(1, 0, 0, 16),
             BackgroundTransparency: 1,
@@ -66,16 +67,16 @@ client fn beacon_bar(side: Side, x: number) -> Frame {
 client fn weapon_text() -> string {
     let weapon = Fighter.mine.weapon
     let level = Fighter.mine.guns[weapon] ?? 1
-    "{weapon_name(weapon)} {level}: click"
+    "{weapon} {level}: click"
 }
 
 client fn owned_text() -> string {
     let owned: [string] = []
     var key = 1
 
-    for weapon in weapons() {
+    for weapon in Weapon.all() {
         if Fighter.mine.guns[weapon] != nil {
-            owned.push("{key} {weapon_name(weapon)}")
+            owned.push("{key} {weapon}")
         }
 
         key += 1
@@ -90,7 +91,7 @@ client fn pick_color(side: Side?) -> Color3 {
 
 client fn lobby_text() -> string {
     match round.stage {
-        Starting => "Starts in {round.seconds}   {round.ready} of {round.waiting} ready"
+        Starting => "Starts in {clock_to(round.ends)}   {round.ready} of {round.waiting} ready"
         Waiting => "Waiting for players"
         _ => "A match is on: you join the next one"
     }
@@ -111,7 +112,7 @@ client fn row_label(row: Row, order: int) -> TextLabel {
 
 client fn side_title(side: Side) -> TextLabel {
     TextLabel(
-        Text: side_name(side),
+        Text: "{side}",
         Size: UDim2(1, 0, 0, 28),
         LayoutOrder: 0,
         BackgroundTransparency: 1,
@@ -297,7 +298,7 @@ client {
             }
 
             TextLabel(
-                Text: if ability_ready { "Q: {ability_name(Fighter.mine.ability)}" } else { "Q: {ability_name(Fighter.mine.ability)}, charging" },
+                Text: if ability_ready { "Q: {Fighter.mine.ability}" } else { "Q: {Fighter.mine.ability}, charging" },
                 Position: UDim2(0.5, 6, 0, 0),
                 Size: UDim2(0.5, -6, 0, 52),
                 BackgroundColor3: if ability_ready { ability_color(Fighter.mine.ability) } else { GREY },
@@ -438,7 +439,7 @@ client {
             UICorner(CornerRadius: UDim(0, 12))
 
             TextLabel(
-                Text: if let side = results.winner { "{side_name(side)} wins" } else { "A draw" },
+                Text: if let side = results.winner { "{side} wins" } else { "A draw" },
                 Position: UDim2(0, 12, 0, 8),
                 Size: UDim2(1, -24, 0, 36),
                 BackgroundTransparency: 1,

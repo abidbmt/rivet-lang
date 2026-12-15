@@ -25,6 +25,35 @@ struct World {
     /// The Luau lines of the server's and the client's stops, as built.
     server_line: usize,
     client_line: usize,
+    /// The game's developer products: id, name, description, price, on sale.
+    products: Vec<(u64, String, String, u64, bool)>,
+    /// The body of each asset uploaded.
+    uploads: Vec<String>,
+}
+
+/// The text parts of a multipart body, by name.
+fn form_fields(body: &[u8]) -> Vec<(String, String)> {
+    let text = String::from_utf8_lossy(body);
+    let boundary = text.lines().next().unwrap_or("").trim().to_string();
+    text.split(boundary.as_str())
+        .filter_map(|part| {
+            let name = part.split("name=\"").nth(1)?.split('"').next()?.to_string();
+            let value = part
+                .split("\r\n\r\n")
+                .nth(1)?
+                .trim_end_matches("\r\n--")
+                .trim_end_matches("\r\n");
+            Some((name, value.to_string()))
+        })
+        .collect()
+}
+
+/// A product as Open Cloud's List and Create give it.
+fn product_json(p: &(u64, String, String, u64, bool)) -> String {
+    format!(
+        "{{\"productId\":{},\"name\":\"{}\",\"description\":\"{}\",\"iconImageAssetId\":null,\"universeId\":{UNIVERSE},\"isForSale\":{},\"priceInformation\":{{\"defaultPriceInRobux\":{},\"enabledFeatures\":[]}},\"isImmutable\":false,\"createdTimestamp\":\"2026-12-15T04:20:01Z\",\"updatedTimestamp\":\"2026-12-15T04:20:01Z\",\"isManagedPricingEnabled\":false}}",
+        p.0, p.1, p.2, p.4, p.3
+    )
 }
 
 /// The file part of a multipart body.
@@ -75,6 +104,48 @@ fn answer(
             json(format!("{{\"location\":\"{base}/file\"}}"))
         }
         ("GET", "/file") => (200, w.place.clone()),
+        ("GET", p)
+            if p.starts_with(&format!(
+                "/developer-products/v2/universes/{UNIVERSE}/developer-products/creator?"
+            )) =>
+        {
+            let all: Vec<String> = w.products.iter().map(product_json).collect();
+            json(format!(
+                "{{\"developerProducts\":[{}],\"nextPageToken\":null}}",
+                all.join(",")
+            ))
+        }
+        ("POST", p) if p == format!("/developer-products/v2/universes/{UNIVERSE}/developer-products") => {
+            let f = form_fields(body);
+            let get = |k: &str| f.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap();
+            let made = (
+                1001 + w.products.len() as u64,
+                get("name"),
+                get("description"),
+                get("price").parse().unwrap(),
+                get("isForSale") == "true",
+            );
+            let out = product_json(&made);
+            w.products.push(made);
+            json(out)
+        }
+        ("PATCH", p) if p.starts_with(&format!("/developer-products/v2/universes/{UNIVERSE}/developer-products/")) => {
+            let id: u64 = p.rsplit('/').next().unwrap().parse().unwrap();
+            let f = form_fields(body);
+            let Some(have) = w.products.iter_mut().find(|p| p.0 == id) else {
+                return (404, b"{}".to_vec());
+            };
+            for (k, v) in f {
+                match k.as_str() {
+                    "name" => have.1 = v,
+                    "description" => have.2 = v,
+                    "price" => have.3 = v.parse().unwrap(),
+                    "isForSale" => have.4 = v == "true",
+                    _ => {}
+                }
+            }
+            (204, Vec::new())
+        }
         ("PATCH", p) if p == format!("/assets/v1/assets/{PLACE}") => {
             let text = String::from_utf8_lossy(body);
             w.published = Some(text.contains("\"published\":true"));
@@ -107,6 +178,22 @@ fn answer(
             r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Rivet.client:LINE: Ana's client stops","stackTrace":""}]}"#
                 .replace("LINE", &w.client_line.to_string()),
         ),
+        ("GET", p) if p == format!("/cloud/v2/universes/{UNIVERSE}") => {
+            json(format!("{{\"path\":\"universes/{UNIVERSE}\",\"user\":\"users/66\"}}"))
+        }
+        ("POST", "/assets/v1/assets") => {
+            let text = String::from_utf8_lossy(body).into_owned();
+            w.uploads.push(text);
+            let n = w.uploads.len();
+            json(format!("{{\"path\":\"operations/up-{n}\",\"done\":false}}"))
+        }
+        ("GET", p) if p.starts_with("/assets/v1/operations/up-") => {
+            let n: u64 = p.trim_start_matches("/assets/v1/operations/up-").parse().unwrap();
+            json(format!(
+                "{{\"path\":\"operations/up-{n}\",\"done\":true,\"response\":{{\"assetId\":\"{}\"}}}}",
+                9000 + n
+            ))
+        }
         _ => (404, b"{}".to_vec()),
     }
 }
@@ -263,6 +350,183 @@ fn publish_then_read_errors() {
            stack:\n    \
              rules.rivet:2\n\
          \n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn products_made_changed_and_taken_off_sale() {
+    let dir = std::env::temp_dir().join(format!("rivet-products-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let game = |crate_too: bool| {
+        let mut text = String::from(
+            "saved struct Wallet {\n    coins: int = 0\n}\n\n\
+             @product(\"250 coins\", robux: 25)\n\
+             server remote fn coin_pack(player: Player, wallet: Wallet) {\n    wallet.coins += 250\n}\n",
+        );
+        if crate_too {
+            text.push_str(
+                "\n@product(\"Crate\", robux: 40, description: \"A crate of parts\")\n\
+                 server remote fn open_crate(player: Player, wallet: Wallet) {\n    wallet.coins += 1\n}\n",
+            );
+        }
+        text.push_str("\nclient {\n    coin_pack.buy()\n}\n");
+        std::fs::write(dir.join("main.rivet"), text).unwrap();
+    };
+    game(true);
+    let d = dir.to_str().unwrap();
+    // Built before any product is made: the prompt says so, and nothing waits
+    // for a purchase.
+    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    assert!(ok, "{out}");
+    let client = std::fs::read_to_string(dir.join("build/luau/client.luau")).unwrap();
+    assert!(
+        client.contains("warn(\"the product \\\"250 coins\\\" isn't on Roblox yet"),
+        "{client}"
+    );
+
+    // A crate made by hand on Creator Hub, off sale at another price.
+    let world = Arc::new(Mutex::new(World {
+        products: vec![(900, "Crate".into(), String::new(), 50, false)],
+        ..World::default()
+    }));
+    let base = stand_in(world.clone());
+    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "made \"250 coins\" for 25 Robux: product 1002\n\
+         changed product 900 to \"Crate\" for 40 Robux\n"
+    );
+    assert_eq!(
+        world.lock().unwrap().products,
+        [
+            (900, "Crate".into(), "A crate of parts".into(), 40, true),
+            (1002, "250 coins".into(), String::new(), 25, true),
+        ]
+    );
+    let lock = std::fs::read_to_string(dir.join("products.lock")).unwrap();
+    assert!(
+        lock.ends_with("game = 55\n\n[products]\n\"250 coins\" = 1002\nCrate = 900\n"),
+        "{lock}"
+    );
+
+    // The build carries the ids.
+    let (ok, out) = rivet(&base, &["build", d]);
+    assert!(ok, "{out}");
+    let client = std::fs::read_to_string(dir.join("build/luau/client.luau")).unwrap();
+    assert!(
+        client.contains("PromptProductPurchase(game:GetService(\"Players\").LocalPlayer, 1002)"),
+        "{client}"
+    );
+    let server = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
+    assert!(
+        server.contains("[1002] = {") && server.contains("[900] = {"),
+        "{server}"
+    );
+
+    // Again: nothing to change, and nothing written.
+    world.lock().unwrap().heard.clear();
+    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "the products of game 55 already match the code\n");
+    assert_eq!(
+        world.lock().unwrap().heard,
+        [
+            "GET /universes/v1/places/77/universe",
+            "GET /developer-products/v2/universes/55/developer-products/creator",
+        ]
+    );
+
+    // The crate no longer sold: off sale, and out of products.lock.
+    game(false);
+    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "took \"Crate\" off sale: product 900, which the code no longer sells\n"
+    );
+    assert!(!world.lock().unwrap().products[0].4);
+    let lock = std::fs::read_to_string(dir.join("products.lock")).unwrap();
+    assert!(
+        lock.ends_with("game = 55\n\n[products]\n\"250 coins\" = 1002\n"),
+        "{lock}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `rivet assets`: each file an asset struct names is uploaded once, as the
+/// owner of the place's game, its id kept in assets.lock and written into
+/// the game; a file that changes is uploaded again.
+#[test]
+fn assets_upload_once_and_their_ids_go_in() {
+    let dir = std::env::temp_dir().join(format!("rivet-assets-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let game = root().join("tests/roblox/assets");
+    for f in ["main.rivet", "sounds/chime.wav", "images/coin.png"] {
+        std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+        std::fs::copy(game.join(f), dir.join(f)).unwrap();
+    }
+    let d = dir.to_str().unwrap();
+    let (ok, out) = rivet("http://127.0.0.1:9", &["check", d]);
+    assert!(
+        !ok && out.contains("`sounds/chime.wav` isn't on Roblox yet"),
+        "{out}"
+    );
+
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "uploaded sounds/chime.wav: 9001\nuploaded images/coin.png: 9002\n"
+    );
+    {
+        let w = world.lock().unwrap();
+        assert_eq!(
+            w.heard,
+            [
+                "GET /universes/v1/places/77/universe",
+                "GET /cloud/v2/universes/55",
+                "POST /assets/v1/assets",
+                "GET /assets/v1/operations/up-1",
+                "POST /assets/v1/assets",
+                "GET /assets/v1/operations/up-2",
+            ]
+        );
+        let sound = &w.uploads[0];
+        assert!(sound.contains(r#""assetType":"Audio""#), "{sound}");
+        assert!(sound.contains(r#""creator":{"userId":66}"#), "{sound}");
+        assert!(sound.contains("Content-Type: audio/wav"), "{sound}");
+        assert!(w.uploads[1].contains(r#""assetType":"Image""#));
+        assert!(w.uploads[1].contains("Content-Type: image/png"));
+    }
+    let (ok, out) = rivet(&base, &["check", d]);
+    assert!(ok, "{out}");
+    let (ok, out) = rivet(&base, &["build", d]);
+    assert!(ok, "{out}");
+    let luau = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
+    assert!(luau.contains(r#"id = "rbxassetid://9001""#), "{luau}");
+    assert!(luau.contains(r#"Texture = "rbxassetid://9002""#), "{luau}");
+
+    // Nothing changed: nothing goes up. A changed file goes up again.
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        "all 2 files are on Roblox already, as assets.lock says\n"
+    );
+    std::fs::write(dir.join("images/coin.png"), b"another coin").unwrap();
+    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    assert!(ok, "{out}");
+    assert_eq!(out, "uploaded images/coin.png: 9003\n");
+    let lock = std::fs::read_to_string(dir.join("assets.lock")).unwrap();
+    assert!(
+        lock.contains("id = 9003") && lock.contains("id = 9001"),
+        "{lock}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

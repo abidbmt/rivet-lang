@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1026 77 1037 1 1038 2 1040 4 1041 5 1043 6 1044 7 1046 9 1047 10 1048 11 1054 4 1056 28 1057 29 1058 30 1059 29 1060 31 1061 29 1062 32 1063 29 1064 28 1066 302 1067 303 1069 304 1070 305 1071 306 1072 305 1074 329 1076 330 1077 331 1083 333 1088 334 1090 335 1091 336 1092 337 1093 338 1095 339 1104 334 1107 342 1109 343 1110 344 1111 345 1112 346 1113 347 1114 342 1118 333 1119 351 1125 353 1126 354 1129 357 1130 358 1135 361 1136 362 1141 365 1142 366 1147 369 1148 370 1151 373 1152 374 1159 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1035 69 1046 134 1056 1 1057 2 1059 4 1060 5 1062 6 1063 7 1065 9 1066 10 1067 11 1073 4 1075 294 1076 295 1078 296 1079 297 1080 298 1081 297 1083 321 1085 322 1086 323 1092 325 1097 326 1099 327 1100 328 1101 329 1102 330 1104 331 1113 326 1116 334 1118 335 1119 336 1120 337 1121 338 1122 339 1123 334 1127 325 1128 343 1134 345 1135 346 1138 349 1139 350 1144 353 1145 354 1150 357 1151 358 1156 361 1157 362 1160 365 1161 366 1168 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -682,13 +682,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -712,13 +712,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -726,7 +735,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -758,7 +767,7 @@ local input_Gardening, input_Gardening_actions = rivet_input("Gardening", {
 	{ "sunflower", "Bool", { { KeyCode = Enum.KeyCode.Three }, { KeyCode = Enum.KeyCode.DPadRight } }, "Sunflower" },
 	{ "buy", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonY } }, "Buy" },
 	{ "paint", "Bool", { { KeyCode = Enum.KeyCode.C }, { KeyCode = Enum.KeyCode.ButtonX } }, "Paint" },
-}, nil)
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1034,6 +1043,16 @@ end, {
 	{"color", "Color3", nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8])
 
+local function rivet_show_Seed(value: number)
+	if value == 0 then
+		return "Carrot"
+	elseif value == 1 then
+		return "Pumpkin"
+	else
+		return "Sunflower"
+	end
+end
+
 local note: string = ""
 local notes: number = 0
 
@@ -1053,28 +1072,18 @@ end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
 
-local function seed_name(seed: number)
-	if seed == 0 then
-		return "Carrot"
-	elseif seed == 1 then
-		return "Pumpkin"
-	else
-		return "Sunflower"
-	end
-end
-
 local function line_of(garden: {any})
 	local garden_seeds__: {any} = garden.seeds
 	local carrots: number = garden_seeds__[0] or 0
 	local pumpkins: number = garden_seeds__[1] or 0
 	local sunflowers: number = garden_seeds__[2] or 0
-	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {seed_name(garden.chosen)}`
+	return `{garden.coins} coins. Seeds: {carrots} carrot, {pumpkins} pumpkin, {sunflowers} sunflower. Planting: {rivet_show_Seed(garden.chosen)}`
 end
 
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:317")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:309")
 
 		if gui == nil then
 			return
@@ -1122,33 +1131,33 @@ do
 			return
 		end
 
-		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
+		input_Gardening_actions.tap.Pressed:Connect(rivet_thread("`on` at main.rivet:331", function()
 			remote_tap:FireServer(mouse.Hit.Position)
 		end, true))
 
-		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
+		input_Gardening_actions.carrot.Pressed:Connect(rivet_thread("`on` at main.rivet:335", function()
 			local _5 = buffer.create(1)
 			buffer.writeu8(_5, 0, 0)
 			remote_pick:FireServer(_5)
 		end, true))
 
-		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
+		input_Gardening_actions.pumpkin.Pressed:Connect(rivet_thread("`on` at main.rivet:339", function()
 			local _6 = buffer.create(1)
 			buffer.writeu8(_6, 0, 1)
 			remote_pick:FireServer(_6)
 		end, true))
 
-		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:351", function()
+		input_Gardening_actions.sunflower.Pressed:Connect(rivet_thread("`on` at main.rivet:343", function()
 			local _7 = buffer.create(1)
 			buffer.writeu8(_7, 0, 2)
 			remote_pick:FireServer(_7)
 		end, true))
 
-		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:355", function()
+		input_Gardening_actions.buy.Pressed:Connect(rivet_thread("`on` at main.rivet:347", function()
 			remote_buy:FireServer()
 		end, true))
 
-		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:359", function()
+		input_Gardening_actions.paint.Pressed:Connect(rivet_thread("`on` at main.rivet:351", function()
 			remote_paint:FireServer()
 		end, true))
 	end

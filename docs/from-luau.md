@@ -24,6 +24,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `nil` | `nil`, but only where a type has `?` |
 | `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
+| `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 
 A block's last line is its value, so most functions have no `return`.
@@ -141,18 +142,18 @@ enum Goal {
     Walking
     Hitting(target: Model)
     Stunned(until_time: number)
-}
 
-fn speed_of(goal: Goal) -> number {
-    match goal {
-        Walking => 16
-        Hitting(_) => 0
-        Stunned(_) => 4
+    fn speed(self) -> number {
+        match self {
+            Walking => 16
+            Hitting(_) => 0
+            Stunned(_) => 4
+        }
     }
 }
 ```
 
-A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
+A case can carry values only it has, and `match` must handle every case: add one, and each `match` that misses it stops compiling. What each case does goes inside the enum, as a method: `goal.speed()`. In the Luau, an enum case is a number or a short table, so it is as fast as your strings. [Tour, chapter 6](tour/06-enums.md).
 
 ## pcall
 
@@ -511,6 +512,7 @@ test("a newcomer joins the smaller side") {
 | Rojo, `rojo serve` and its plugin | `rivet dev`, with Rivet's plugin, which finds it by itself |
 | `rojo build` | `rivet place` |
 | Wally, pesde | `rivet add` |
+| A Luau game | `rivet convert`, which writes it as Rivet |
 | luau-lsp | `rivet lsp`, and the VS Code extension |
 | StyLua | `rivet fmt` |
 | Selene | `rivet check` |
@@ -528,3 +530,5 @@ test("a newcomer joins the smaller side") {
 ## Luau from Rivet
 
 Rivet uses Luau packages from Wally and pesde with their own types, and Luau modules already in your place, so a game can move to Rivet a part at a time. [Packages and Luau](guides/packages.md).
+
+`rivet convert` moves a whole Rojo game at once: it writes each script and module as Rivet, keeps as Luau, in the game's `place/` folder, what Rivet can't write yet, and lists the forms of Rivet's worth rewriting parts in by hand. [Every command](reference/commands.md).

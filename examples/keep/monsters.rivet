@@ -6,69 +6,60 @@ pub enum Kind {
     Runner
     Brute
     Boss
-}
 
-fn kind_name(kind: Kind) -> string {
-    match kind {
-        Grunt => "Grunt"
-        Runner => "Runner"
-        Brute => "Brute"
-        Boss => "Boss"
+    -- Studs a second, health, coins for the one who finishes it, and what each bite takes from the heart.
+    fn speed(self) -> number {
+        match self {
+            Grunt => 7
+            Runner => 13
+            Brute => 4.5
+            Boss => 3
+        }
     }
-}
 
--- Studs a second, health, coins for the one who finishes it, and what each bite takes from the heart.
-fn speed(kind: Kind) -> number {
-    match kind {
-        Grunt => 7
-        Runner => 13
-        Brute => 4.5
-        Boss => 3
+    fn toughness(self) -> number {
+        match self {
+            Grunt => 30
+            Runner => 18
+            Brute => 120
+            Boss => 900
+        }
     }
-}
 
-fn toughness(kind: Kind) -> number {
-    match kind {
-        Grunt => 30
-        Runner => 18
-        Brute => 120
-        Boss => 900
+    fn reward(self) -> int {
+        match self {
+            Grunt => 3
+            Runner => 4
+            Brute => 10
+            Boss => 60
+        }
     }
-}
 
-fn reward(kind: Kind) -> int {
-    match kind {
-        Grunt => 3
-        Runner => 4
-        Brute => 10
-        Boss => 60
+    fn bite(self) -> int {
+        match self {
+            Grunt => 4
+            Runner => 3
+            Brute => 12
+            Boss => 40
+        }
     }
-}
 
-fn bite(kind: Kind) -> int {
-    match kind {
-        Grunt => 4
-        Runner => 3
-        Brute => 12
-        Boss => 40
+    fn size(self) -> Vector3 {
+        match self {
+            Grunt => Vector3(3, 4, 3)
+            Runner => Vector3(2, 3, 2)
+            Brute => Vector3(5, 6, 5)
+            Boss => Vector3(9, 11, 9)
+        }
     }
-}
 
-fn size(kind: Kind) -> Vector3 {
-    match kind {
-        Grunt => Vector3(3, 4, 3)
-        Runner => Vector3(2, 3, 2)
-        Brute => Vector3(5, 6, 5)
-        Boss => Vector3(9, 11, 9)
-    }
-}
-
-fn color(kind: Kind) -> Color3 {
-    match kind {
-        Grunt => Color3.fromRGB(110, 160, 70)
-        Runner => Color3.fromRGB(220, 200, 60)
-        Brute => Color3.fromRGB(150, 70, 60)
-        Boss => Color3.fromRGB(110, 40, 140)
+    fn color(self) -> Color3 {
+        match self {
+            Grunt => Color3.fromRGB(110, 160, 70)
+            Runner => Color3.fromRGB(220, 200, 60)
+            Brute => Color3.fromRGB(150, 70, 60)
+            Boss => Color3.fromRGB(110, 40, 140)
+        }
     }
 }
 
@@ -103,14 +94,14 @@ pub synced var heart = HEART_MAX
 pub synced var left = 0            -- monsters still standing
 
 pub fn spawn_monster(kind: Kind, gate: int) {
-    let tall = size(kind).Y
+    let tall = kind.size().Y
     let at = GATES[gate] + Vector3(math.random(-8, 8), tall / 2, math.random(-8, 8))
 
     let part = Part(
-        Name: kind_name(kind),
-        Size: size(kind),
+        Name: "{kind}",
+        Size: kind.size(),
         CFrame: CFrame(at),
-        Color: color(kind),
+        Color: kind.color(),
         Material: .SmoothPlastic,
         Anchored: true,
         CanCollide: false,
@@ -124,11 +115,11 @@ pub fn spawn_monster(kind: Kind, gate: int) {
             Material: .Neon,
             Anchored: true,
             CanCollide: false,
-            CFrame: CFrame(at + Vector3(0, tall / 4, -size(kind).Z / 2)),
+            CFrame: CFrame(at + Vector3(0, tall / 4, -kind.size().Z / 2)),
         )
     }
 
-    monsters.push(Monster(kind: kind, part: part, position: at, health: toughness(kind)))
+    monsters.push(Monster(kind: kind, part: part, position: at, health: kind.toughness()))
     left += 1
 }
 
@@ -144,10 +135,10 @@ pub fn hurt(monster: Monster, damage: number, by: Player) {
     }
 
     left -= 1
-    flash(monster.position, EMBER, size(monster.kind).Y)
+    flash(monster.position, EMBER, monster.kind.size().Y)
     let hero = Hero.of(by) ?? return
     let score = Score.of(by) ?? return
-    let coins = reward(monster.kind)
+    let coins = monster.kind.reward()
     hero.coins += coins
     hero.kills += 1
     score.kills += 1
@@ -176,11 +167,11 @@ on RunService.Heartbeat |dt| {
         let away = flat.Magnitude
 
         if away > REACH {
-            monster.position += flat.Unit * math.min(speed(monster.kind) * dt, away - REACH)
+            monster.position += flat.Unit * math.min(monster.kind.speed() * dt, away - REACH)
             monster.part.CFrame = CFrame.lookAt(monster.position, monster.position + flat)
         } else if now >= monster.next_bite and heart > 0 {
             monster.next_bite = now + 1
-            heart -= bite(monster.kind)
+            heart -= monster.kind.bite()
 
             if heart < 0 {
                 heart = 0

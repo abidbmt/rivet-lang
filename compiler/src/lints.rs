@@ -89,6 +89,8 @@ pub enum Lint {
     /// Controls read from `InputBegan` or a mouse's buttons, which an
     /// `input struct` says.
     InputByHand,
+    /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
+    NotUploaded,
 }
 
 impl Lint {
@@ -121,6 +123,7 @@ impl Lint {
             Lint::Leaderstats => "leaderstats",
             Lint::AssetId => "asset_id",
             Lint::InputByHand => "input_by_hand",
+            Lint::NotUploaded => "not_uploaded",
         }
     }
 
@@ -266,6 +269,24 @@ impl<'a> Linter<'a> {
         Fix::RemoveLine { title, span }
     }
 
+    /// Each `@file` asset with no id in `assets.lock`, which plays or shows
+    /// nothing until it is uploaded.
+    fn not_uploaded(&mut self) {
+        let p = self.p;
+        for item in p.assets.iter().flat_map(|d| d.items.iter()) {
+            let Some(file) = &item.file else { continue };
+            if !self.file.assets.contains_key(file) {
+                let does = if item.image { "shows" } else { "plays" };
+                self.warn(
+                    Lint::NotUploaded,
+                    item.at,
+                    format!("`{file}` isn't on Roblox yet, so `{}` {does} nothing", item.name),
+                    "`rivet assets <game> <place id>` uploads it and writes its id in assets.lock; `rivet publish` does too",
+                );
+            }
+        }
+    }
+
     // ---- The syntax tree: lints on how the code is written. ----
 
     fn tree_lints(&mut self) {
@@ -318,7 +339,7 @@ impl<'a> Linter<'a> {
 
     fn expr_leaves(&self, e: ExprId) -> bool {
         match &self.tree.expr(e).kind {
-            ExprKind::Return(_) | ExprKind::Break | ExprKind::Continue => true,
+            ExprKind::Return(_) | ExprKind::Break(_) | ExprKind::Continue(_) => true,
             ExprKind::Call(callee, _) => self.is_error_call(*callee),
             ExprKind::If {
                 then,
@@ -363,8 +384,10 @@ impl<'a> Linter<'a> {
         };
         match &self.tree.expr(*e).kind {
             ExprKind::Return(_) => "returns",
-            ExprKind::Break => "breaks out of the loop",
-            ExprKind::Continue => "goes on to the loop's next turn",
+            ExprKind::Break(None) => "breaks out of the loop",
+            ExprKind::Continue(None) => "goes on to the loop's next turn",
+            ExprKind::Break(Some(_)) => "breaks out of a loop",
+            ExprKind::Continue(Some(_)) => "goes on to a loop's next turn",
             ExprKind::Call(..) => "stops with an error",
             _ => "always leaves",
         }
@@ -467,6 +490,7 @@ impl<'a> Linter<'a> {
                 self.empty_loop(body, span);
                 self.block(body);
             }
+            StmtKind::Label(_, s) => self.stmt(*s),
             StmtKind::Decl { decl, .. } => self.decl(decl),
         }
     }
@@ -543,8 +567,8 @@ impl<'a> Linter<'a> {
             | ExprKind::SelfValue
             | ExprKind::Unit
             | ExprKind::Case(_)
-            | ExprKind::Break
-            | ExprKind::Continue => {}
+            | ExprKind::Break(_)
+            | ExprKind::Continue(_) => {}
             ExprKind::Interp(pieces) => {
                 for p in pieces {
                     if let tree::Piece::Expr(x) = p {
@@ -662,8 +686,8 @@ impl<'a> Linter<'a> {
             | ExprKind::SelfValue
             | ExprKind::Unit
             | ExprKind::Case(_)
-            | ExprKind::Break
-            | ExprKind::Continue
+            | ExprKind::Break(_)
+            | ExprKind::Continue(_)
             | ExprKind::Return(None) => true,
             ExprKind::Return(Some(x)) => self.calls_nothing(*x),
             ExprKind::Interp(pieces) => pieces.iter().all(|p| match p {
@@ -1362,6 +1386,7 @@ impl<'a> Linter<'a> {
 
     fn typed_lints(&mut self) {
         self.uncalled();
+        self.not_uploaded();
         let p = self.p;
         for b in self.blocks() {
             for s in &b.stmts {

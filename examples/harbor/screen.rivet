@@ -1,4 +1,4 @@
-use rules.{fishes, Fish, MAX_ROD, fish_name, bucket_size, rod_price, title, best, count}
+use rules.{Fish, MAX_ROD, bucket_size, rod_price, title, best, count}
 use look.{PANEL, LIGHT, GOLD, GREY, fish_color, short}
 use angler.{Angler, buy_rod}
 use rivet.note.{note}
@@ -7,17 +7,17 @@ use fishing.{cast}
 
 client fn heaviest() -> string {
     let top = best(Angler.mine.bucket, |c| c.weight) ?? return "nothing yet"
-    "{top.weight} kg {fish_name(top.fish)}"
+    "{top.weight} kg {top.fish}"
 }
 
 client fn record() -> string {
     let r = Angler.mine.record ?? return "none yet"
-    "{r.weight} kg {fish_name(r.fish)}"
+    "{r.weight} kg {r.fish}"
 }
 
 client fn journal_text(fish: Fish) -> string {
     let seen = Angler.mine.caught[fish] ?? 0
-    if seen > 0 { "{fish_name(fish)}   {seen}" } else { "???" }
+    if seen > 0 { "{fish}   {seen}" } else { "???" }
 }
 
 client fn journal_row(fish: Fish, i: int) -> TextLabel {
@@ -96,7 +96,7 @@ client {
             UICorner(CornerRadius: UDim(0, 10))
 
             TextLabel(
-                Text: "Journal: {count(fishes(), |f| (Angler.mine.caught[f] ?? 0) > 0)} of {fishes().len()}",
+                Text: "Journal: {count(Fish.all(), |f| (Angler.mine.caught[f] ?? 0) > 0)} of {Fish.all().len()}",
                 Position: UDim2(0, 10, 0, 6),
                 Size: UDim2(1, -20, 0, 26),
                 BackgroundTransparency: 1,
@@ -105,8 +105,8 @@ client {
                 Font: .BuilderSansBold,
             )
 
-            for i in 1..fishes().len() {
-                journal_row(fishes()[i], i)
+            for i in 1..Fish.all().len() {
+                journal_row(Fish.all()[i], i)
             }
         }
 

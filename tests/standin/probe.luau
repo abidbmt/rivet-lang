@@ -287,4 +287,75 @@ track:Play()
 say("Play sets the speed", track.Speed)
 rig:Destroy()
 
+-- What a screen's Instances are before the game sets them
+for _, c in { "Frame", "TextLabel", "TextButton", "TextBox", "ImageLabel", "ImageButton", "ScrollingFrame" } do
+	local g = Instance.new(c)
+	for _, k in { "Visible", "Position", "Size", "AnchorPoint", "BackgroundTransparency", "BackgroundColor3", "BorderSizePixel", "LayoutOrder", "ZIndex", "Rotation" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+for _, c in { "TextLabel", "TextButton", "TextBox" } do
+	local g = Instance.new(c)
+	for _, k in { "Text", "TextColor3", "TextScaled", "TextSize", "TextTransparency", "TextStrokeTransparency", "TextWrapped", "RichText", "TextXAlignment", "TextYAlignment" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+for _, c in { "ImageLabel", "ImageButton" } do
+	local g = Instance.new(c)
+	for _, k in { "Image", "ImageColor3", "ImageTransparency" } do
+		say(c .. "." .. k, g[k])
+	end
+end
+local sg = Instance.new("ScreenGui")
+for _, k in { "Enabled", "ResetOnSpawn", "DisplayOrder", "IgnoreGuiInset" } do
+	say("ScreenGui." .. k, sg[k])
+end
+say("UICorner.CornerRadius", Instance.new("UICorner").CornerRadius)
+say("UIListLayout.Padding", Instance.new("UIListLayout").Padding)
+say("UDim2 shown", UDim2.new(0.5, -230, 0, 12))
+say("UDim shown", UDim.new(0, 8))
+say("UDim2 shown, a 32-bit scale", UDim2.new(0.7, -12, 0.3, 0))
+say("UDim shown, a 32-bit scale", UDim.new(0.1, 4))
+say("UDim scale read", UDim.new(0.7, 0).Scale)
+
+-- Raycast: the nearest part, its face, what's skipped.
+local wallA = Instance.new("Part")
+wallA.Name = "RayWall"
+wallA.Anchored = true
+wallA.Size = Vector3.new(1, 10, 10)
+wallA.Position = Vector3.new(500, 5, 0)
+wallA.Parent = workspace
+local ghost = Instance.new("Part")
+ghost.Name = "RayGhost"
+ghost.Anchored = true
+ghost.Size = Vector3.new(1, 10, 10)
+ghost.Position = Vector3.new(495, 5, 0)
+ghost.CanCollide = false
+ghost.CanQuery = false
+ghost.Parent = workspace
+local ball = Instance.new("Part")
+ball.Name = "RayBall"
+ball.Shape = Enum.PartType.Ball
+ball.Anchored = true
+ball.Size = Vector3.new(4, 4, 4)
+ball.Position = Vector3.new(490, 6.8, 1.8)
+ball.Parent = workspace
+local hit = workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast hits", hit and `{hit.Instance.Name} {hit.Position} {hit.Normal} {hit.Distance}`)
+say("Raycast misses the ball's corner", hit and hit.Instance ~= ball)
+local params = RaycastParams.new()
+say("RaycastParams.FilterType", params.FilterType)
+params.ExcludeInstances = { wallA }
+say("Raycast past what's left out", workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0), params))
+ghost.CanCollide = true
+local solid = workspace:Raycast(Vector3.new(480, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast: CanQuery counts only where CanCollide is false", solid and solid.Instance.Name)
+local inside = workspace:Raycast(Vector3.new(500, 5, 0), Vector3.new(40, 0, 0))
+say("Raycast from inside a part", inside)
+local round = workspace:Raycast(Vector3.new(480, 6.8, 1.8), Vector3.new(40, 0, 0))
+say("Raycast meets a ball", round and `{round.Instance.Name} {round.Position}`)
+wallA:Destroy()
+ghost:Destroy()
+ball:Destroy()
+
 print(table.concat(out, "\n"))

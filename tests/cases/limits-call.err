@@ -1,8 +1,8 @@
-limits-call.rivet:1:1: error: more than 200 values are alive here at once, and a Luau function keeps 200
+limits-call.rivet:1:1: error[limits]: more than 200 values are alive here at once, and a Luau function keeps 200
   1 | fn sum(
     | ^^^^^^^
    help: Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function
-limits-call.rivet:266:1: error: this needs 263 registers at once, and a Luau function has 255
+limits-call.rivet:266:1: error[limits]: this needs 263 registers at once, and a Luau function has 255
   266 | print(sum(
       | ^^^^^^^^^^
      help: a call with that many values, or values nested that deep: split it into parts

@@ -86,6 +86,9 @@ pub enum Builtin {
     /// The test of a `bench`'s `measure` loop: true while the runner wants
     /// another run (`runtime::BENCH`).
     Measuring,
+    /// `list[a..b]`: a new list of the items at `a` to `b`, as `for i in
+    /// a..b` counts them (`runtime::SUB_LIST`).
+    SubList,
 }
 
 impl Builtin {
@@ -106,6 +109,7 @@ impl Builtin {
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",
             Builtin::Measuring => "rivet_measuring",
+            Builtin::SubList => "rivet_sub_list",
         }
     }
 }
@@ -245,8 +249,10 @@ pub struct AssetDef {
 #[derive(Debug, Clone)]
 pub struct AssetItem {
     pub name: String,
-    /// `true` for a `Sound`, `false` for an `Animation`.
+    /// `true` for a `Sound`, `false` for an `Animation` or an `Image`.
     pub sound: bool,
+    /// `true` for an `Image`: its content id, a string.
+    pub image: bool,
     /// The content id: `rbxassetid://522635514`, or a file Roblox ships,
     /// `rbxasset://sounds/swordslash.wav`.
     pub id: String,
@@ -254,6 +260,12 @@ pub struct AssetItem {
     /// their values in Luau: `Priority`, `Looped`, `Volume`,
     /// `PlaybackSpeed`, `RollOffMaxDistance`.
     pub props: Vec<(String, String)>,
+    /// `@file("sounds/thunk.ogg")`: the file in the game's folder whose id
+    /// on Roblox `rivet assets` keeps in `assets.lock`. `id` is that id, put
+    /// in from the lock after checking, or empty when it isn't uploaded.
+    pub file: Option<String>,
+    /// Where its `@id` or `@file` is.
+    pub at: crate::source::Span,
 }
 
 /// A character's moves an `asset struct` can give with `animate`: each
@@ -289,6 +301,54 @@ pub struct ActionDef {
     pub keys: Vec<Keys>,
     /// The text of the touch button Rivet makes for it, if any.
     pub touch: Option<String>,
+    /// What the game's server hears of it, and so what each client sends:
+    /// worked out from the whole game but its tests.
+    pub hears: Hears,
+}
+
+/// What a server hears of an action of an `input struct`, from what the
+/// game, its tests aside, reads of it on the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Hears {
+    /// Nothing: its client sends nothing.
+    #[default]
+    Nothing,
+    /// Only `Pressed`: its client sends each press, with no state.
+    Presses,
+    /// Only `Released`: its client sends each release, with no state.
+    Releases,
+    /// Its state, `StateChanged`, or both `Pressed` and `Released`: its
+    /// client sends each change, with the state.
+    Changes,
+}
+
+impl Hears {
+    /// What a server that hears this and an `InputSignal` of `which` (0
+    /// `Pressed`, 1 `Released`, 2 `StateChanged`), or the state when
+    /// `which` is 3, hears in all.
+    pub fn and(self, which: u8) -> Hears {
+        match (self, which) {
+            (Hears::Nothing | Hears::Presses, 0) => Hears::Presses,
+            (Hears::Nothing | Hears::Releases, 1) => Hears::Releases,
+            _ => Hears::Changes,
+        }
+    }
+
+    /// Whether a server that hears this hears `which`, as `and` takes it.
+    pub fn covers(self, which: u8) -> bool {
+        self.and(which) == self
+    }
+
+    /// Its name in the Luau Rivet writes: `rivet_heard` and `rivet_input`
+    /// read it.
+    pub fn luau(self) -> &'static str {
+        match self {
+            Hears::Nothing => "nil",
+            Hears::Presses => "\"presses\"",
+            Hears::Releases => "\"releases\"",
+            Hears::Changes => "\"changes\"",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -373,6 +433,9 @@ pub struct EnumDef {
     pub cases: Vec<CaseDef>,
     /// A generic enum's type parameters, as a struct's.
     pub params: Vec<TypeId>,
+    /// Its functions by name: a method, `ore.worth()`, or one called on
+    /// the enum's name, `Ore.all()`.
+    pub methods: Vec<(String, FnId)>,
 }
 
 impl EnumDef {
@@ -391,6 +454,19 @@ pub const STRING_CAP: u32 = 200;
 /// The most items a list or map a client sends a server remote may hold,
 /// unless the remote's `@limit` names it, as `STRING_CAP` is for strings.
 pub const ITEM_CAP: u32 = 200;
+
+/// A developer product as a game declares it. `rivet products` and `rivet
+/// publish` make it on Roblox through Open Cloud (`products.rs`) and write
+/// its id into rivet.lock, which the build reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Product {
+    /// The name players see in the purchase prompt, one per game.
+    pub name: String,
+    pub robux: u64,
+    pub description: String,
+    /// Its id in the game rivet.lock names, or `None` before it is made.
+    pub id: Option<u64>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Function {
@@ -414,11 +490,12 @@ pub struct Function {
     /// value may hold, or items a list or map value, by its local, in place
     /// of `STRING_CAP` or `ITEM_CAP`.
     pub caps: Vec<(LocalId, u32)>,
-    /// `@product(id)` on a server remote: a developer product. A client's
-    /// call opens Roblox's purchase prompt, and once the player has paid the
-    /// server runs it, exactly once for each purchase, with the player's
-    /// saved struct, which is written before Roblox hears it was given.
-    pub product: Option<f64>,
+    /// `@product("250 coins", robux: 25)` on a server remote: a developer
+    /// product. A client's call opens Roblox's purchase prompt, and once the
+    /// player has paid the server runs it, exactly once for each purchase,
+    /// with the player's saved struct, which is written before Roblox hears
+    /// it was given.
+    pub product: Option<Product>,
     /// `@latest` on a client remote: sent through an UnreliableRemoteEvent,
     /// for state where only the newest value matters. The client runs only
     /// a call newer than the last it ran, and the newest call still arrives:
@@ -689,7 +766,7 @@ pub enum TExprKind {
     FireAll(FnId, Vec<TExprId>),
     /// `Progress.of(player)`: the player's saved struct, once loaded.
     SavedOf(StructId, TExprId),
-    /// `Progress.loaded`: fires when a player's saved struct has loaded.
+    /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
     /// the game.
@@ -728,7 +805,10 @@ pub enum TExprKind {
     /// `result ?? b`: the `Ok`'s value, or `b` when it is an `Err`.
     OrElse(TExprId, TExprId),
     Return(Option<TExprId>),
-    Break,
+    /// `break`; with a local, it is set true first: a `break outer` or
+    /// `continue outer` leaving a loop inside `outer`, which the lines
+    /// after each loop it leaves read (check.rs, `a_loop`).
+    Break(Option<LocalId>),
     Continue,
     /// `value as? Class`: the value when it is a `Class`, else nil. From
     /// `any`, the class is `type:int`, `type:number`, `type:string`,
@@ -971,6 +1051,8 @@ pub struct Program {
     /// Each `type X = ...` without children: its name and the type it names,
     /// for the editor. Every use is that type itself.
     pub aliases: Vec<(String, TypeId)>,
+    /// Every `trait`, with each of its methods as written: `fn price(self) -> int`.
+    pub traits: Vec<(String, Vec<String>)>,
     pub structs: Vec<StructDef>,
     pub enums: Vec<EnumDef>,
     /// The file's top level, in order.
@@ -993,6 +1075,9 @@ pub struct Program {
     /// The `bench`es: functions with a `test` name, which `rivet bench`
     /// times and `rivet test` runs once.
     pub benches: Vec<FnId>,
+    /// The `story`s: client functions with a `test` name, which `rivet
+    /// story` shows and `rivet test` makes once.
+    pub stories: Vec<FnId>,
 }
 
 impl Program {
@@ -1120,7 +1205,7 @@ impl Program {
             | TExprKind::Show(_)
             | TExprKind::Closure { .. }
             | TExprKind::EnumItem(..)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::Error => Vec::new(),
             TExprKind::Binary(_, a, b)
@@ -1216,7 +1301,7 @@ impl Program {
             | TExprKind::SetAdd(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Return(_)
-            | TExprKind::Break
+            | TExprKind::Break(_)
             | TExprKind::Continue
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)

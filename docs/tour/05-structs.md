@@ -26,7 +26,7 @@ print(coin.valeu)
 ```
 
 ```text
-main.rivet:7:12: error: `Coin` has no field `valeu`
+main.rivet:7:12: error[no-member]: `Coin` has no field `valeu`
   7 | print(coin.valeu)
     |            ^^^^^
    help: did you mean `value`?
@@ -105,12 +105,64 @@ names.push("Bo")
 print(names.size())
 ```
 
-## Walking a struct with for
+## Traits
 
-A struct with a method `fn next(self) -> T?` can be walked by `for`: it calls `next` until it gives `nil`.
+A trait names methods several structs have. A struct says it is one after `:`, and writes each method the trait names; a method the trait writes with a body is a default it may leave out. A generic function whose type parameter is bound by the trait, `[T: Priced]`, takes any struct that is one and calls its methods.
 
 ```rivet
-struct Countdown {
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+}
+
+struct Ware: Priced {
+    cost: int
+
+    fn price(self) -> int {
+        self.cost
+    }
+}
+
+struct Crate: Priced {
+    wares: [Ware]
+
+    fn price(self) -> int {
+        var sum = 0
+
+        for ware in self.wares {
+            sum += ware.price()
+        }
+
+        sum
+    }
+}
+
+fn total[T: Priced](items: [T]) -> int {
+    var sum = 0
+
+    for item in items {
+        sum += item.price()
+    }
+
+    sum
+}
+
+let wares = [Ware(cost: 4), Ware(cost: 9)]
+print(total(wares))
+print(Crate(wares: wares).label())
+```
+
+A trait is not a type: a list holds one type. Things of several kinds in one list are an enum's cases ([chapter 6](06-enums.md)).
+
+## Walking a struct with for
+
+A struct that says it is an `Iterator`, a trait of Rivet's own, has `fn next(self) -> T?`, and `for` walks it: it calls `next` until it gives `nil`. A struct whose `next` is for something else is never walked by chance.
+
+```rivet
+struct Countdown: Iterator {
     left: int
 
     fn next(self) -> int? {
@@ -136,6 +188,8 @@ $ rivet run tour/main.rivet
 12
 0
 2
+13
+13 coins
 3
 2
 1

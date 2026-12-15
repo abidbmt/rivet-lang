@@ -1,0 +1,133 @@
+struct Coin: Shown + Ranked {
+    worth: int
+
+    fn rank(self) -> int {
+        self.worth
+    }
+
+    fn beats(self, other: Coin) -> bool {
+        self.worth > other.worth
+    }
+}
+
+struct Box[T]: Ranked {
+    held: [T]
+
+    fn rank(self) -> int {
+        self.held.len()
+    }
+
+    fn beats(self, other: Box[T]) -> bool {
+        self.held.len() > other.held.len()
+    }
+}
+
+trait Shown {
+    fn rank(self) -> int
+
+    fn show(self) -> string {
+        "rank {self.rank()}"
+    }
+
+    fn shout(self, times: int) {
+        for _ in 1..times {
+            print("{self.show()}!")
+        }
+    }
+}
+
+trait Ranked {
+    fn rank(self) -> int
+
+    fn beats(self, other: Self) -> bool
+}
+
+trait Priced {
+    fn price(self) -> int
+
+    fn label(self) -> string {
+        "{self.price()} coins"
+    }
+}
+
+struct Item: Priced {
+    name: string
+    cost: int
+
+    fn price(self) -> int {
+        self.cost
+    }
+}
+
+struct Bundle: Priced {
+    items: [Item]
+
+    fn price(self) -> int {
+        var sum = 0
+
+        for item in self.items {
+            sum += item.price()
+        }
+
+        sum * 9 // 10
+    }
+
+    fn label(self) -> string {
+        "a bundle for {self.price()}"
+    }
+}
+
+fn best[T: Ranked](items: [T]) -> T? {
+    var top: T? = nil
+
+    for item in items {
+        if let t = top {
+            if item.beats(t) {
+                top = item
+            }
+        } else {
+            top = item
+        }
+    }
+
+    top
+}
+
+fn both[T: Ranked + Shown](item: T) -> string {
+    "{item.rank()} {item.show()}"
+}
+
+fn outer[U: Ranked](items: [U]) -> int {
+    best(items)?.rank() ?? 0
+}
+
+fn cheapest[T: Priced](items: [T]) -> T? {
+    var low: T? = nil
+
+    for item in items {
+        if item.price() < (low?.price() ?? math.huge) {
+            low = item
+        }
+    }
+
+    low
+}
+
+fn labels[T: Priced](items: [T]) -> [string] {
+    items.map(|item| item.label())
+}
+
+let coins = [Coin(worth: 3), Coin(worth: 9), Coin(worth: 4)]
+print(best(coins)?.worth ?? 0)
+print(outer(coins))
+print(both(coins[1]))
+coins[2].shout(2)
+let boxes = [Box(held: [1, 2]), Box(held: [1, 2, 3])]
+print(outer(boxes))
+let stock = [Item(name: "sword", cost: 30), Item(name: "bow", cost: 20)]
+print(cheapest(stock)?.name ?? "none")
+print(labels(stock))
+let bundles = [Bundle(items: stock), Bundle(items: [stock[1]])]
+print(cheapest(bundles)?.price() ?? 0)
+print(labels(bundles))
+print(stock[1].label())

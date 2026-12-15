@@ -6,8 +6,10 @@ A game is a folder. Everything Rivet needs is in it, and everything Rivet writes
 my-game/
   main.rivet          the game starts here, and runs last
   rules.rivet         any other .rivet files, in folders too: shared/look.rivet
-  rivet.toml          the packages the game uses, and settings for its place
+  rivet.toml          the Rivet it needs, its packages, and settings for its place
+  place/              what the game keeps of its place: built in Studio, or its own Luau
   rivet.lock          written by rivet: the exact packages it builds with
+  products.lock       written by rivet: each developer product's id on Roblox
   packages/           written by rivet: the packages' files
   build/              written by rivet: Luau, line maps, scripts and places
 ```
@@ -29,11 +31,46 @@ shapes = "../shapes"
 authority = "server"
 ```
 
-`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+
+## place/
+
+A map, a model or anything else built in Studio that the game keeps is a file here, at the path where it sits in the place: `place/Workspace/Map.rbxmx` is `workspace.Map`. Each is Roblox's own model format as text, one property a line, so a diff shows what moved. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to one in Studio is written back to its file, and Rivet's Keep button, in Studio's Plugins tab, starts keeping the instance selected. When the file changed in the project since Studio had it, the file wins and goes to Studio. Keep the folder in version control.
+
+Luau the game keeps as Luau sits here the same way, with Rojo's names: `place/ServerScriptService/Shop.luau` is a ModuleScript, `Shop.server.luau` a Script, `Shop.client.luau` a LocalScript, and a folder is a Folder, or the place's own folder of that name. `rivet place` puts each in, in place of any script of the same name there, and the Rivet uses a module by its path: `use "@game/ServerScriptService/Shop" as shop { fn open(player: Player) }`. `rivet convert` puts there what it can't write as Rivet yet. A script is not synced with Studio while `rivet dev` runs, as a model is: edit its file.
+
+## Several places
+
+A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`. The game's other `.rivet` files are shared: every place reads them as if they were in its own folder, so `use record.{Record}` is the same line in each.
+
+```text
+hill/
+  rivet.toml          places = ["lobby", "match"]
+  record.rivet        shared
+  places.rivet        shared
+  lobby/main.rivet
+  lobby/place/        what the lobby keeps of its place
+  lobby/build/        the lobby's place
+  match/main.rivet
+  match/build/        the match's place
+```
+
+`rivet build`, `place`, `check`, `test` and `dev` given `hill` do each place; given `hill/lobby`, the lobby alone. `rivet publish` and `rivet errors` take a place's folder. Packages, `rivet.toml` and `rivet.lock` are the game's; a place's own `rivet.toml` may hold only its `[place]` settings. A file a place has of its own may not share a name with a shared one. `rivet new hill lobby` makes a game like this one.
 
 ## rivet.lock and packages/
 
 `rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+
+## products.lock
+
+`rivet products` and `rivet publish` write it: the Roblox game the products were made in, and each `@product`'s id there, by the name players see. Every build reads it ([Robux purchases](../guides/saving.md#robux-purchases)). Keep it in version control.
+
+```toml
+game = 10787179085
+
+[products]
+"250 coins" = 3746135600
+```
 
 ## build
 

@@ -13,6 +13,6 @@ show(enemies[1])
 heal(enemies[2])
 print(dump(enemies[1]))
 
-on Profile.loaded |player, profile| {
+on Profile.added |player, profile| {
     reward(profile, 5)
 }

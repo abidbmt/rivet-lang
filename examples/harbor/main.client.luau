@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 899 334 910 34 911 35 912 34 914 38 915 39 916 40 917 39 918 41 919 39 920 42 921 39 922 43 923 39 924 44 925 39 926 45 927 39 928 46 929 39 930 38 932 150 933 151 934 150 936 155 937 156 939 158 940 159 943 162 944 159 946 165 947 166 948 165 950 203 951 204 952 205 954 207 955 208 957 210 958 211 959 212 963 216 964 212 966 229 967 230 969 232 970 233 971 234 975 238 976 234 978 316 979 317 981 319 982 320 984 321 985 322 987 324 988 325 989 326 995 319 996 370 997 371 998 372 999 373 1001 381 1002 382 1003 383 1004 382 1005 384 1006 382 1007 385 1008 382 1009 386 1010 382 1011 387 1012 382 1013 388 1014 382 1015 389 1016 382 1017 381 1019 394 1020 395 1021 394 1023 816 1024 817 1034 818 1035 817 1037 821 1038 822 1044 823 1045 822 1047 826 1048 827 1049 828 1050 827 1052 831 1053 832 1055 833 1060 834 1061 835 1062 836 1064 837 1073 838 1074 839 1075 832 1076 831 1078 843 1079 844 1080 845 1081 844 1083 848 1084 849 1085 850 1086 849 1088 858 1090 859 1091 860 1097 862 1102 863 1105 864 1110 865 1111 866 1112 867 1113 868 1114 869 1115 870 1116 871 1117 872 1118 863 1121 875 1124 876 1129 877 1130 878 1131 879 1132 880 1133 881 1134 882 1135 883 1136 875 1139 886 1141 887 1142 888 1143 889 1144 890 1145 891 1146 892 1147 893 1148 894 1149 886 1152 898 1153 899 1154 900 1155 901 1156 902 1158 903 1159 904 1165 906 1168 907 1177 908 1178 909 1179 910 1180 911 1181 912 1182 913 1183 906 1186 916 1188 917 1194 898 1195 922 1196 923 1197 924 1198 925 1200 926 1201 927 1202 928 1203 929 1204 930 1205 931 1206 932 1207 933 1209 934 1210 935 1217 927 1219 938 1220 939 1223 942 1225 943 1230 944 1231 945 1233 946 1242 947 1243 948 1244 949 1246 950 1247 951 1254 942 1256 954 1257 955 1261 922 1262 959 1264 960 1270 961 1275 962 1276 963 1277 964 1278 965 1279 966 1280 967 1282 968 1283 969 1290 959 1293 862 1294 973 1300 975 1301 976 1308 0", {"rules.rivet", 0, "rivet/note.rivet", 315, "angler.rivet", 329, "look.rivet", 367, "market.rivet", 402, "fishing.rivet", 490, "harbor.rivet", 618, "screen.rivet", 808, "main.rivet", 978}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 908 321 919 579 937 3 938 67 939 3 941 137 942 138 943 137 945 142 946 143 948 145 949 146 952 149 953 146 955 152 956 153 957 152 959 190 960 191 961 192 963 194 964 195 966 197 967 198 968 199 972 203 973 199 975 216 976 217 978 219 979 220 980 221 984 225 985 221 987 303 988 304 990 306 991 307 993 308 994 309 996 311 997 312 998 313 1004 306 1005 357 1006 358 1007 359 1008 360 1010 368 1011 369 1012 370 1013 369 1014 371 1015 369 1016 372 1017 369 1018 373 1019 369 1020 374 1021 369 1022 375 1023 369 1024 376 1025 369 1026 368 1028 381 1029 382 1030 381 1032 803 1033 804 1043 805 1044 804 1046 808 1047 809 1053 810 1054 809 1056 813 1057 814 1058 815 1059 814 1061 818 1062 819 1064 820 1069 821 1070 822 1071 823 1073 824 1082 825 1083 826 1084 819 1085 818 1087 830 1088 831 1089 832 1090 831 1092 835 1093 836 1094 837 1095 836 1097 845 1099 846 1100 847 1106 849 1111 850 1114 851 1119 852 1120 853 1121 854 1122 855 1123 856 1124 857 1125 858 1126 859 1127 850 1130 862 1133 863 1138 864 1139 865 1140 866 1141 867 1142 868 1143 869 1144 870 1145 862 1148 873 1150 874 1151 875 1152 876 1153 877 1154 878 1155 879 1156 880 1157 881 1158 873 1161 885 1162 886 1163 887 1164 888 1165 889 1167 890 1168 891 1174 893 1177 894 1186 895 1187 896 1188 897 1189 898 1190 899 1191 900 1192 893 1195 903 1197 904 1203 885 1204 909 1205 910 1206 911 1207 912 1209 913 1210 914 1211 915 1212 916 1213 917 1214 918 1215 919 1216 920 1218 921 1219 922 1226 914 1228 925 1229 926 1232 929 1234 930 1239 931 1240 932 1242 933 1251 934 1252 935 1253 936 1255 937 1256 938 1263 929 1265 941 1266 942 1270 909 1271 946 1273 947 1279 948 1284 949 1285 950 1286 951 1287 952 1288 953 1289 954 1291 955 1292 956 1299 946 1302 849 1303 960 1309 962 1310 963 1317 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -561,13 +561,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -591,13 +591,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -605,7 +614,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -632,7 +641,7 @@ end
 
 local input_Fishing, input_Fishing_actions = rivet_input("Fishing", {
 	{ "cast", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Cast" },
-}, nil)
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -907,26 +916,26 @@ end, {
 	{"record", {maybe = rivet_shape_Catch}, nil},
 }, rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[8], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12], rivet_shows[13], rivet_shows[14])
 
-local function fishes()
-	return {0, 1, 2, 3, 4, 5, 6}
-end
-
-local function fish_name(fish: number)
-	if fish == 0 then
+local function rivet_show_Fish(value: number)
+	if value == 0 then
 		return "Sardine"
-	elseif fish == 1 then
+	elseif value == 1 then
 		return "Mackerel"
-	elseif fish == 2 then
+	elseif value == 2 then
 		return "Cod"
-	elseif fish == 3 then
+	elseif value == 3 then
 		return "Salmon"
-	elseif fish == 4 then
+	elseif value == 4 then
 		return "Tuna"
-	elseif fish == 5 then
+	elseif value == 5 then
 		return "Swordfish"
 	else
 		return "Moonfish"
 	end
+end
+
+local function Fish_all()
+	return {0, 1, 2, 3, 4, 5, 6}
 end
 
 local function bucket_size(rod: number)
@@ -1031,7 +1040,7 @@ local function heaviest()
 		return "nothing yet"
 	end
 
-	return `{top.weight} kg {fish_name(top.fish)}`
+	return `{top.weight} kg {rivet_show_Fish(top.fish)}`
 end
 
 local function record()
@@ -1041,12 +1050,12 @@ local function record()
 		return "none yet"
 	end
 
-	return `{r.weight} kg {fish_name(r.fish)}`
+	return `{r.weight} kg {rivet_show_Fish(r.fish)}`
 end
 
 local function journal_text(fish: number)
 	local seen: number = Angler.record.caught[fish] or 0
-	return if seen > 0 then `{fish_name(fish)}   {seen}` else "???"
+	return if seen > 0 then `{rivet_show_Fish(fish)}   {seen}` else "???"
 end
 
 local function journal_row(fish: number, i: number)
@@ -1170,7 +1179,7 @@ do
 							return (Angler.record.caught[f] or 0) > 0
 						end
 
-						_12.Text = `Journal: {count(fishes(), _14)} of {#fishes()}`
+						_12.Text = `Journal: {count(Fish_all(), _14)} of {#Fish_all()}`
 					end
 
 					rivet_follow(_12, _13, rivet_shows[8], rivet_shows[14])
@@ -1184,8 +1193,8 @@ do
 				end
 
 				do
-					for i = 1, #fishes() do
-						local _15 = fishes()
+					for i = 1, #Fish_all() do
+						local _15 = Fish_all()
 						journal_row(_15[i] or rivet_past_end(_15, i), i).Parent = frame
 					end
 				end

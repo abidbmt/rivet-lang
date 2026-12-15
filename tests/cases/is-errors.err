@@ -1,13 +1,13 @@
-is-errors.rivet:6:7: error: Part is never Lamp
+is-errors.rivet:6:7: error[wrong-type]: Part is never Lamp
   6 | print(part is Lamp)
     |       ^^^^^^^^^^^^
-is-errors.rivet:7:7: error: Part is never Model
+is-errors.rivet:7:7: error[wrong-type]: Part is never Model
   7 | print(part is Model)
     |       ^^^^^^^^^^^^^
-is-errors.rivet:8:7: error: `is` other than from one Roblox class to another is planned, not built yet
+is-errors.rivet:8:7: error[planned]: `is` other than from one Roblox class to another is planned, not built yet
   8 | print(3 is int)
     |       ^^^^^^^^
    help: language.md lists what is built and what is planned
-is-errors.rivet:9:15: error: no type `Glass`
+is-errors.rivet:9:15: error[no-name]: no type `Glass`
   9 | print(part is Glass)
     |               ^^^^^

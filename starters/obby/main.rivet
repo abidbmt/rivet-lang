@@ -1,0 +1,115 @@
+let STAGES = 10
+let GAP = 16                -- studs between one checkpoint and the next
+let RISE = 4                -- studs each stage climbs
+let STEPS = 3               -- blocks to jump across between checkpoints
+
+-- How far each player has come, kept between visits.
+saved struct Course {
+    @leaderboard
+    stage: int = 1
+}
+
+-- Where a stage's checkpoint stands.
+fn checkpoint_at(stage: int) -> Vector3 {
+    Vector3(0, (stage - 1) * RISE, (stage - 1) * GAP)
+}
+
+-- A checkpoint takes a player forward, never back.
+fn reached(now: int, touched: int) -> int {
+    math.max(now, touched)
+}
+
+fn player_of(hit: BasePart) -> Player? {
+    let character = hit.Parent as? Model ?? return nil
+    Players.GetPlayerFromCharacter(character)
+}
+
+SpawnLocation(
+    Size: Vector3(10, 1, 6),
+    CFrame: CFrame(checkpoint_at(1) - Vector3(0, 0, 8)),
+    Anchored: true,
+    Parent: workspace,
+)
+
+for stage in 1..STAGES {
+    let at = checkpoint_at(stage)
+    let last = stage == STAGES
+
+    let checkpoint = Part(
+        Name: "Checkpoint{stage}",
+        Size: Vector3(10, 1, 6),
+        CFrame: CFrame(at),
+        Color: if last { Color3.fromRGB(255, 200, 40) } else { Color3.fromRGB(80, 200, 120) },
+        Material: .Neon,
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    on checkpoint.Touched |hit| {
+        let player = player_of(hit) ?? return
+        let course = Course.of(player) ?? return
+        course.stage = reached(course.stage, stage)
+    }
+
+    if last {
+        break
+    }
+
+    -- The blocks to the next checkpoint, over a floor that sends you back.
+    for step in 1..STEPS {
+        let along = step / (STEPS + 1)
+
+        Part(
+            Name: "Step",
+            Size: Vector3(4, 1, 4),
+            CFrame: CFrame(at + Vector3(if step % 2 == 0 { 3 } else { -3 }, along * RISE, along * GAP)),
+            Color: Color3.fromRGB(200, 200, 210),
+            Anchored: true,
+            Parent: workspace,
+        )
+    }
+
+    let lava = Part(
+        Name: "Lava",
+        Size: Vector3(24, 1, GAP - 6),
+        CFrame: CFrame(at + Vector3(0, -6, GAP / 2)),
+        Color: Color3.fromRGB(230, 70, 40),
+        Material: .Neon,
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    on lava.Touched |hit| {
+        let character = hit.Parent as? Character ?? return
+        character.Humanoid.Health = 0
+    }
+}
+
+fn to_checkpoint(player: Player, stage: int) {
+    let character = player.Character ?? return
+    character.PivotTo(CFrame(checkpoint_at(stage) + Vector3(0, 4, 0)))
+}
+
+-- A player starts on their checkpoint, and so does each new character.
+on Course.added |player, course| {
+    to_checkpoint(player, course.stage)
+
+    on player.CharacterAdded |body| {
+        await body as? Character ?? return
+        to_checkpoint(player, course.stage)
+    }
+}
+
+test("a checkpoint takes you forward, never back") {
+    expect(reached(1, 2) == 2)
+    expect(reached(5, 3) == 5)
+}
+
+test("each checkpoint stands higher and further on than the last") {
+    for stage in 1..STAGES - 1 {
+        let here = checkpoint_at(stage)
+        let next = checkpoint_at(stage + 1)
+        expect(next.Y > here.Y)
+        expect(next.Z > here.Z)
+    }
+}

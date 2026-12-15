@@ -1,0 +1,6 @@
+# Written by rivet: each developer product, by the name players see, and its id in the game. Keep it beside rivet.toml.
+
+game = 55
+
+[products]
+"250 coins" = 3412341234

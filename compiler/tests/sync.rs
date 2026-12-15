@@ -250,6 +250,15 @@ fn dev_sends_each_build_to_studio() {
         main,
         std::fs::read_to_string(tmp.join("build/luau/main.luau")).unwrap()
     );
+    // The start scripts sent are those that let the plugin restart a playtest.
+    assert_eq!(
+        source(&model, &["1", "Rivet", "start"]),
+        rivet::sync::LIVE_START
+    );
+    assert_eq!(
+        source(&model, &["2", "Rivet", "start"]),
+        rivet::sync::LIVE_CLIENT_START
+    );
     let client = source(&model, &["2", "Rivet", "client"]);
     assert_eq!(
         client,
@@ -319,5 +328,307 @@ fn dev_sends_each_build_to_studio() {
     out.wait_for("ServerScriptService.Rivet.main was changed in Studio");
     assert_eq!(ask(port, "GET", "/nothing", "").0, 404);
     drop(child);
+    let _ = std::fs::remove_dir_all(&top);
+}
+
+/// A model as Studio serializes one: a Model holding a Part at `x`.
+fn map_model(x: f32) -> String {
+    let mut dom = Dom::default();
+    let map = dom.add(rivet::place::Instance::new("Model", "Map"), None);
+    let mut part = rivet::place::Instance::new("Part", "Floor");
+    part.set("Anchored", Value::Bool(true));
+    part.set(
+        "CFrame",
+        Value::CFrame {
+            rot: [1., 0., 0., 0., 1., 0., 0., 0., 1.],
+            id: 2,
+            pos: [x, 0.5, 0.],
+        },
+    );
+    part.set("size", Value::Vector3([64., 1., 64.]));
+    dom.add(part, Some(map));
+    rivet::sync::base64(&dom.write().unwrap())
+}
+
+/// What Studio builds, both ways: Keep in Studio writes `place/Workspace/
+/// Map.rbxmx`; the next build sends it whole, with the hash the plugin was
+/// told, so Studio's copy stays; a part moved in Studio changes one line of
+/// the file; the file changed on disk is a new hash, which Studio takes; and
+/// `rivet place` puts it in the place.
+#[test]
+fn dev_keeps_what_studio_builds() {
+    let top = std::env::temp_dir().join(format!("rivet-keep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tmp = top.join("hello");
+    copy(&root().join("examples/hello"), &tmp);
+    let mut child = Running(
+        Command::new(env!("CARGO_BIN_EXE_rivet"))
+            .arg("dev")
+            .arg(&tmp)
+            .env("RIVET_PLUGINS_DIR", top.join("Plugins"))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap(),
+    );
+    let (send, lines) = std::sync::mpsc::channel::<String>();
+    let stdout = child.0.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    let mut out = Output {
+        lines,
+        seen: String::new(),
+    };
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    out.wait_for("watching");
+    let (_, first) = ask(port, "GET", "/sync?after=0&good=0&place=P", "");
+    assert_eq!(json(&first).at("owns").arr().len(), 2);
+
+    // Only what the game keeps, or what the owner asks to keep, is written.
+    let body = |key: &str, x: f32, keep: bool| {
+        format!(
+            r#"{{"key":"{key}","model":"{}","keep":{keep}}}"#,
+            map_model(x)
+        )
+    };
+    let after_seeing = |seen: &str, x: f32| {
+        format!(
+            r#"{{"key":"Workspace/Map","model":"{}","keep":false,"seen":"{seen}"}}"#,
+            map_model(x)
+        )
+    };
+    assert_eq!(
+        ask(port, "POST", "/kept", &body("Workspace/Map", 0., false)).0,
+        400
+    );
+    assert_eq!(
+        ask(port, "POST", "/kept", &body("Workspace/../x", 0., true)).0,
+        400
+    );
+    let (status, kept) = ask(port, "POST", "/kept", &body("Workspace/Map", 0., true));
+    assert_eq!(status, 200, "{kept}");
+    let hash = json(&kept).get_str("hash").unwrap().to_string();
+    out.wait_for("Studio keeps Workspace.Map: wrote place");
+    let file = tmp.join("place/Workspace/Map.rbxmx");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains(r#"<Item class="Model""#) && text.contains("<X>0</X><Y>0.5</Y>"),
+        "{text}"
+    );
+
+    // The file brings a build that sends it whole, as Studio has it.
+    out.wait_for("built hello");
+    let (_, second) = ask(port, "GET", "/sync?after=1&good=1&place=P", "");
+    let second = json(&second);
+    let owns = second.at("owns").arr();
+    assert_eq!(owns.len(), 3);
+    assert_eq!(
+        owns[2]
+            .arr()
+            .iter()
+            .map(|n| n.str().unwrap())
+            .collect::<Vec<_>>(),
+        ["Workspace", "Map"]
+    );
+    assert_eq!(
+        second.at("whole").get_str("Workspace/Map"),
+        Some(hash.as_str())
+    );
+    let model = Dom::read(&unbase64(second.get_str("model").unwrap())).unwrap();
+    let map = model.child(model.child(None, "3"), "Map").unwrap();
+    assert!(model.child(Some(map), "Floor").is_some());
+
+    // A part moved in Studio: one line of the file changes.
+    let (status, moved) = ask(port, "POST", "/kept", &after_seeing(&hash, 12.));
+    assert_eq!(status, 200);
+    out.wait_for("Studio changed Workspace.Map");
+    let after = std::fs::read_to_string(&file).unwrap();
+    let changed: Vec<(&str, &str)> = text
+        .lines()
+        .zip(after.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    assert!(changed[0].1.contains("<X>12</X>"));
+    let moved = json(&moved).get_str("hash").unwrap().to_string();
+    assert_ne!(moved, hash);
+
+    // The file changed on disk, by an editor or git: a new hash, which the
+    // plugin takes as the file's copy to put in.
+    out.wait_for("built hello");
+    std::fs::write(&file, after.replace("<X>12</X>", "<X>30</X>")).unwrap();
+    out.wait_for("built hello");
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        let (_, third) = ask(port, "GET", "/sync?after=0&good=0&place=P", "");
+        let now = json(&third)
+            .at("whole")
+            .get_str("Workspace/Map")
+            .unwrap()
+            .to_string();
+        if now != moved && now != hash {
+            break;
+        }
+        assert!(
+            Instant::now() < until,
+            "the file's change never reached a build"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    // Studio's copy from before the file changed is not written over it.
+    let (status, _) = ask(port, "POST", "/kept", &after_seeing(&moved, 50.));
+    assert_eq!(status, 409);
+    out.wait_for("its file changed since Studio had it");
+    assert!(
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("<X>30</X>")
+    );
+    drop(child);
+
+    let place = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false).unwrap();
+    let place = Dom::read(&std::fs::read(place.place).unwrap()).unwrap();
+    let workspace = place.child_of_class(None, "Workspace").unwrap();
+    let map = place.child(Some(workspace), "Map").unwrap();
+    let floor = place.child(Some(map), "Floor").unwrap();
+    match place.instances[floor].get("CFrame") {
+        Some(Value::CFrame { pos, .. }) => assert_eq!(pos[0], 30.),
+        other => panic!("{other:?}"),
+    }
+    let _ = std::fs::remove_dir_all(&top);
+}
+
+/// `rivet` started with its output read a line at a time.
+fn start(args: &[&str], dir: &Path, envs: &[(&str, &Path)]) -> (Running, Output) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rivet"));
+    cmd.args(args)
+        .arg(dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    let mut child = Running(cmd.spawn().unwrap());
+    let (send, lines) = std::sync::mpsc::channel::<String>();
+    let stdout = child.0.stdout.take().unwrap();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    (
+        child,
+        Output {
+            lines,
+            seen: String::new(),
+        },
+    )
+}
+
+/// `rivet play` with no Studio that has the place: it opens Studio on the
+/// place, here a stand-in program that writes down how it was started, and
+/// the first place to ask gets the playtest. Studio's output comes back with
+/// Rivet's lines; a second `rivet play` asks the first for another
+/// playtest, and prints the output too.
+#[cfg(unix)]
+#[test]
+fn play_opens_studio_and_names_rivet_lines_in_its_output() {
+    let top = std::env::temp_dir().join(format!("rivet-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tmp = top.join("lanterns");
+    copy(&root().join("examples/lanterns"), &tmp);
+    let plugins = top.join("Plugins");
+    let opened = top.join("opened.txt");
+    let studio = top.join("studio.sh");
+    std::fs::write(
+        &studio,
+        format!("#!/bin/sh\necho \"$@\" > '{}'\n", opened.display()),
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&studio, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let envs = [
+        ("RIVET_PLUGINS_DIR", plugins.as_path()),
+        ("RIVET_STUDIO", studio.as_path()),
+    ];
+    let (_first, mut out) = start(&["play"], &tmp, &envs);
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .unwrap()
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    out.wait_for("opened Studio on");
+    let place = tmp.join("build/place.rbxl").canonicalize().unwrap();
+    let until = Instant::now() + Duration::from_secs(10);
+    while !opened.is_file() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap().trim(),
+        format!("--task EditFile --localPlaceFile {}", place.display())
+    );
+    out.wait_for("watching");
+
+    // The plugin of the place Studio opened asks: the build, and the playtest.
+    let (_, first) = ask(port, "GET", "/sync?after=0&good=0&place=lanterns", "");
+    let first = json(&first);
+    assert_eq!(first.at("play").num(), Some(1.0));
+    assert!(first.get("model").is_some());
+    // Taken once: another place asking gets the build alone.
+    let (_, other) = ask(port, "GET", "/sync?after=0&good=0&place=Other", "");
+    assert!(json(&other).get("play").is_none());
+
+    // The playtest's server stops on a line of the game's Luau.
+    let map = rivet::linemap::LineMap::from_json(
+        &std::fs::read_to_string(tmp.join("build/luau/main.luau.map")).unwrap(),
+    )
+    .unwrap();
+    let luau = map.lines.iter().position(|&l| l > 0).unwrap() as u32 + 1;
+    let rivet_line = map.place(map.rivet_line(luau).unwrap());
+    assert!(rivet_line.contains(".rivet:"), "{rivet_line}");
+    let sent = format!(
+        r#"{{"side":"server","lines":[{{"text":"hello","kind":"MessageOutput"}},{{"text":"ServerScriptService.Rivet.main:{luau}: attempt to index nil","kind":"MessageError"}}]}}"#
+    );
+    assert_eq!(ask(port, "POST", "/output", &sent).0, 200);
+    assert_eq!(out.wait_for("[server] hello"), "[server] hello");
+    assert_eq!(
+        out.wait_for("attempt to index nil"),
+        format!("[server] error: {rivet_line}: attempt to index nil")
+    );
+
+    // A second `rivet play` asks the first, and follows the output.
+    let (_second, mut out2) = start(&["play"], &tmp, &envs);
+    out2.wait_for("asked the rivet dev on 127.0.0.1");
+    let (_, again) = ask(port, "GET", "/sync?after=1&good=1&place=lanterns", "");
+    assert_eq!(json(&again).at("play").num(), Some(2.0));
+    let sent = r#"{"side":"client","lines":[{"text":"a lantern lit","kind":"MessageWarning"}]}"#;
+    assert_eq!(ask(port, "POST", "/output", sent).0, 200);
+    assert_eq!(
+        out2.wait_for("a lantern lit"),
+        "[client] warning: a lantern lit"
+    );
+    out.wait_for("[client] warning: a lantern lit");
     let _ = std::fs::remove_dir_all(&top);
 }

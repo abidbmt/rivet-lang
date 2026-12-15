@@ -1,8 +1,11 @@
 name: tests
 
-# By hand only. Every check runs in the thread's own container before it
-# merges, with `sh tools/check.sh`: nothing waits on GitHub Actions' minutes.
+# Free while the repository is public. A thread also runs every check in its
+# own container first, with `sh tools/check.sh`.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # A push to a pull request ends its run that is still going; every merge to
@@ -134,6 +137,16 @@ jobs:
         working-directory: compiler
         run: cargo build
 
+      # For `rivet debug`, which runs the game's tests.
+      - name: Keep Luau between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -153,9 +166,6 @@ jobs:
 
   neovim:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        nvim: [v0.13.0, v0.11.6]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -181,10 +191,11 @@ jobs:
         working-directory: compiler
         run: cargo build
 
-      - name: Neovim ${{ matrix.nvim }}
+      # Only the newest release, as the owner asked (decisions/).
+      - name: Neovim, its newest release
         run: |
           mkdir -p "$RUNNER_TEMP/nvim"
-          curl -fsSL "https://github.com/neovim/neovim/releases/download/${{ matrix.nvim }}/nvim-linux-x86_64.tar.gz" | tar xz -C "$RUNNER_TEMP/nvim"
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$RUNNER_TEMP/nvim"
 
       - name: Neovim itself, with Rivet's plugin, on a copy of the editor game
         run: NVIM="$RUNNER_TEMP/nvim/nvim-linux-x86_64/bin/nvim" editors/nvim/test/run.sh

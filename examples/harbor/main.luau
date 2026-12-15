@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1288 334 1299 0 1385 412 1389 502 1393 0 1395 18 1396 19 1398 24 1399 25 1403 34 1404 35 1405 34 1407 38 1408 39 1409 40 1410 39 1411 41 1412 39 1413 42 1414 39 1415 43 1416 39 1417 44 1418 39 1419 45 1420 39 1421 46 1422 39 1423 38 1425 51 1426 52 1427 53 1428 52 1429 54 1430 52 1431 55 1432 52 1433 56 1434 52 1435 57 1436 52 1437 58 1438 52 1439 59 1440 52 1441 51 1443 64 1444 65 1447 66 1448 65 1449 67 1450 65 1451 68 1452 65 1453 69 1454 65 1455 70 1456 65 1457 71 1458 65 1459 72 1460 65 1462 75 1463 65 1465 79 1466 80 1467 81 1468 80 1469 82 1470 80 1471 83 1472 80 1473 84 1474 80 1475 85 1476 80 1477 86 1478 80 1479 87 1480 80 1481 79 1483 92 1484 93 1485 94 1491 98 1492 99 1493 100 1494 99 1495 101 1496 99 1497 102 1498 99 1499 103 1500 99 1501 104 1502 99 1503 105 1504 99 1505 106 1506 99 1507 98 1509 111 1510 112 1513 111 1515 116 1516 117 1517 116 1519 126 1520 127 1521 128 1524 131 1525 128 1527 135 1528 136 1531 137 1532 136 1534 141 1535 142 1536 141 1538 146 1539 147 1540 146 1542 150 1543 151 1544 150 1546 155 1547 156 1549 158 1550 159 1553 162 1554 159 1556 165 1557 166 1558 165 1560 178 1561 179 1563 181 1564 182 1567 185 1569 187 1570 188 1572 190 1573 191 1577 195 1580 196 1583 199 1584 196 1586 203 1587 204 1588 205 1590 207 1591 208 1593 210 1594 211 1595 212 1599 216 1600 212 1602 219 1603 220 1605 222 1606 223 1609 226 1610 223 1612 229 1613 230 1615 232 1616 233 1617 234 1621 238 1622 234 1624 334 1634 335 1646 342 1659 348 1660 350 1666 352 1667 353 1668 354 1671 357 1673 359 1674 360 1675 361 1678 364 1681 365 1683 366 1686 349 1697 370 1698 371 1699 372 1700 373 1701 374 1702 375 1703 376 1704 377 1705 378 1706 379 1708 381 1709 382 1710 383 1711 382 1712 384 1713 382 1714 385 1715 382 1716 386 1717 382 1718 387 1719 382 1720 388 1721 382 1722 389 1723 382 1724 381 1726 394 1727 395 1728 394 1730 407 1731 408 1732 409 1734 416 1735 417 1736 416 1738 421 1739 422 1740 423 1745 426 1751 427 1756 431 1757 432 1758 433 1760 434 1780 435 1781 436 1784 438 1785 439 1788 442 1789 443 1805 444 1811 445 1814 446 1819 451 1820 453 1826 454 1839 456 1840 457 1841 458 1844 461 1845 462 1846 463 1849 466 1854 467 1855 468 1858 469 1860 470 1861 471 1865 452 1877 474 1878 475 1880 477 1881 478 1882 479 1883 480 1887 484 1888 485 1889 486 1890 487 1895 507 1896 509 1902 510 1908 512 1911 513 1912 514 1915 517 1928 519 1929 520 1930 521 1933 524 1934 525 1935 526 1938 529 1939 530 1940 531 1943 534 1949 535 1950 536 1951 538 1952 539 1953 540 1954 541 1955 542 1956 543 1957 544 1958 545 1959 546 1960 547 1961 548 1962 551 1963 552 1964 553 1966 555 1967 556 1968 557 1969 558 1970 559 1971 560 1972 561 1973 562 1977 508 1993 566 1994 567 2000 568 2006 569 2007 570 2010 573 2011 574 2013 576 2014 577 2015 578 2018 581 2023 582 2024 583 2026 584 2030 585 2033 586 2035 588 2036 589 2040 592 2041 593 2044 596 2045 597 2046 598 2047 599 2048 600 2049 601 2050 602 2051 603 2052 604 2053 605 2054 606 2055 607 2056 608 2058 611 2059 612 2063 616 2064 617 2067 623 2068 624 2069 626 2073 627 2075 628 2076 629 2077 630 2078 631 2079 632 2080 633 2081 634 2082 627 2085 637 2087 638 2088 639 2089 640 2090 641 2091 642 2092 643 2093 637 2096 646 2098 647 2099 648 2100 649 2101 650 2102 651 2103 652 2104 646 2107 655 2109 656 2110 657 2111 658 2112 659 2113 660 2114 661 2115 655 2119 626 2121 665 2122 666 2123 667 2126 670 2127 671 2130 674 2131 675 2133 676 2134 677 2135 678 2136 679 2137 680 2138 681 2139 675 2141 684 2142 685 2143 686 2144 687 2145 688 2146 689 2147 690 2148 691 2149 692 2151 694 2152 695 2161 684 2164 700 2165 701 2167 702 2168 703 2169 704 2170 705 2171 706 2172 707 2173 708 2174 701 2176 711 2178 712 2179 713 2180 714 2181 715 2182 716 2183 717 2184 718 2185 711 2187 721 2189 722 2190 723 2191 724 2192 725 2193 726 2194 727 2195 721 2197 730 2199 731 2200 732 2201 733 2202 734 2203 735 2204 736 2205 730 2207 739 2208 740 2209 741 2210 742 2211 743 2212 744 2214 746 2215 747 2220 748 2222 749 2223 750 2224 751 2225 752 2226 753 2227 754 2228 748 2231 757 2233 758 2239 747 2242 739 2245 764 2246 765 2248 766 2253 767 2254 768 2255 769 2257 770 2266 771 2267 772 2268 773 2269 765 2270 764 2272 778 2273 779 2274 780 2275 781 2276 782 2277 783 2278 784 2279 785 2281 787 2282 788 2288 789 2291 790 2296 791 2297 792 2298 793 2299 794 2300 795 2301 789 2304 798 2306 799 2307 800 2308 801 2309 802 2310 803 2311 804 2312 798 2316 788 2319 779 2322 982 2323 983 2324 0", {"rules.rivet", 0, "rivet/note.rivet", 315, "angler.rivet", 329, "look.rivet", 367, "market.rivet", 402, "fishing.rivet", 490, "harbor.rivet", 618, "screen.rivet", 808, "main.rivet", 978}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1288 321 1299 0 1385 399 1389 489 1393 0 1396 579 1414 3 1415 14 1416 15 1417 14 1418 16 1419 14 1420 17 1421 14 1422 18 1423 14 1424 19 1425 14 1426 20 1427 14 1428 21 1429 14 1430 3 1433 27 1436 28 1437 27 1438 29 1439 27 1440 30 1441 27 1442 31 1443 27 1444 32 1445 27 1446 33 1447 27 1448 34 1449 27 1451 37 1452 27 1454 3 1455 42 1456 43 1457 42 1458 44 1459 42 1460 45 1461 42 1462 46 1463 42 1464 47 1465 42 1466 48 1467 42 1468 49 1469 42 1470 3 1473 55 1474 56 1475 55 1476 57 1477 55 1478 58 1479 55 1480 59 1481 55 1482 60 1483 55 1484 61 1485 55 1486 62 1487 55 1488 3 1491 67 1492 3 1494 76 1495 77 1497 82 1498 83 1502 92 1503 93 1504 94 1510 98 1511 99 1514 98 1516 103 1517 104 1518 103 1520 113 1521 114 1522 115 1525 118 1526 115 1528 122 1529 123 1532 124 1533 123 1535 128 1536 129 1537 128 1539 133 1540 134 1541 133 1543 137 1544 138 1545 137 1547 142 1548 143 1550 145 1551 146 1554 149 1555 146 1557 152 1558 153 1559 152 1561 165 1562 166 1564 168 1565 169 1568 172 1570 174 1571 175 1573 177 1574 178 1578 182 1581 183 1584 186 1585 183 1587 190 1588 191 1589 192 1591 194 1592 195 1594 197 1595 198 1596 199 1600 203 1601 199 1603 206 1604 207 1606 209 1607 210 1610 213 1611 210 1613 216 1614 217 1616 219 1617 220 1618 221 1622 225 1623 221 1625 321 1635 322 1647 329 1660 335 1661 337 1667 339 1668 340 1669 341 1672 344 1674 346 1675 347 1676 348 1679 351 1682 352 1684 353 1687 336 1698 357 1699 358 1700 359 1701 360 1702 361 1703 362 1704 363 1705 364 1706 365 1707 366 1709 368 1710 369 1711 370 1712 369 1713 371 1714 369 1715 372 1716 369 1717 373 1718 369 1719 374 1720 369 1721 375 1722 369 1723 376 1724 369 1725 368 1727 381 1728 382 1729 381 1731 394 1732 395 1733 396 1735 403 1736 404 1737 403 1739 408 1740 409 1741 410 1746 413 1752 414 1757 418 1758 419 1759 420 1761 421 1781 422 1782 423 1785 425 1786 426 1789 429 1790 430 1806 431 1812 432 1815 433 1820 438 1821 440 1827 441 1840 443 1841 444 1842 445 1845 448 1846 449 1847 450 1850 453 1855 454 1856 455 1859 456 1861 457 1862 458 1866 439 1878 461 1879 462 1881 464 1882 465 1883 466 1884 467 1888 471 1889 472 1890 473 1891 474 1896 494 1897 496 1903 497 1909 499 1912 500 1913 501 1916 504 1929 506 1930 507 1931 508 1934 511 1935 512 1936 513 1939 516 1940 517 1941 518 1944 521 1950 522 1951 523 1952 525 1953 526 1954 527 1955 528 1956 529 1957 530 1958 531 1959 532 1960 533 1961 534 1962 535 1963 538 1964 539 1965 540 1967 542 1968 543 1969 544 1970 545 1971 546 1972 547 1973 548 1974 549 1978 495 1994 553 1995 554 2001 555 2007 556 2008 557 2011 560 2012 561 2014 563 2015 564 2016 565 2019 568 2024 569 2025 570 2027 571 2031 572 2034 573 2036 575 2037 576 2041 579 2042 580 2045 583 2046 584 2047 585 2048 586 2049 587 2050 588 2051 589 2052 590 2053 591 2054 592 2055 593 2056 594 2057 595 2059 598 2060 599 2064 603 2065 604 2068 610 2069 611 2070 613 2074 614 2076 615 2077 616 2078 617 2079 618 2080 619 2081 620 2082 621 2083 614 2086 624 2088 625 2089 626 2090 627 2091 628 2092 629 2093 630 2094 624 2097 633 2099 634 2100 635 2101 636 2102 637 2103 638 2104 639 2105 633 2108 642 2110 643 2111 644 2112 645 2113 646 2114 647 2115 648 2116 642 2120 613 2122 652 2123 653 2124 654 2127 657 2128 658 2131 661 2132 662 2134 663 2135 664 2136 665 2137 666 2138 667 2139 668 2140 662 2142 671 2143 672 2144 673 2145 674 2146 675 2147 676 2148 677 2149 678 2150 679 2152 681 2153 682 2162 671 2165 687 2166 688 2168 689 2169 690 2170 691 2171 692 2172 693 2173 694 2174 695 2175 688 2177 698 2179 699 2180 700 2181 701 2182 702 2183 703 2184 704 2185 705 2186 698 2188 708 2190 709 2191 710 2192 711 2193 712 2194 713 2195 714 2196 708 2198 717 2200 718 2201 719 2202 720 2203 721 2204 722 2205 723 2206 717 2208 726 2209 727 2210 728 2211 729 2212 730 2213 731 2215 733 2216 734 2221 735 2223 736 2224 737 2225 738 2226 739 2227 740 2228 741 2229 735 2232 744 2234 745 2240 734 2243 726 2246 751 2247 752 2249 753 2254 754 2255 755 2256 756 2258 757 2267 758 2268 759 2269 760 2270 752 2271 751 2273 765 2274 766 2275 767 2276 768 2277 769 2278 770 2279 771 2280 772 2282 774 2283 775 2289 776 2292 777 2297 778 2298 779 2299 780 2300 781 2301 782 2302 776 2305 785 2307 786 2308 787 2309 788 2310 789 2311 790 2312 791 2313 785 2317 775 2320 766 2323 969 2324 970 2325 0", {"rules.rivet", 0, "rivet/note.rivet", 302, "angler.rivet", 316, "look.rivet", 354, "market.rivet", 389, "fishing.rivet", 477, "harbor.rivet", 605, "screen.rivet", 795, "main.rivet", 965}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1392,6 +1392,105 @@ end, { "line" })
 
 rivet_per_player_start()
 local end_line, reel, splash, post, stall, price_row, chest_box
+
+local function rivet_show_Fish(value: number)
+	if value == 0 then
+		return "Sardine"
+	elseif value == 1 then
+		return "Mackerel"
+	elseif value == 2 then
+		return "Cod"
+	elseif value == 3 then
+		return "Salmon"
+	elseif value == 4 then
+		return "Tuna"
+	elseif value == 5 then
+		return "Swordfish"
+	else
+		return "Moonfish"
+	end
+end
+
+local function Fish_rarity(self: number)
+	if self == 0 then
+		return 0
+	elseif self == 1 then
+		return 1
+	elseif self == 2 then
+		return 2
+	elseif self == 3 then
+		return 3
+	elseif self == 4 then
+		return 4
+	elseif self == 5 then
+		return 5
+	else
+		return 6
+	end
+end
+
+local function Fish_chance(self: number, rod: number)
+	local base: number
+
+	if self == 0 then
+		base = 40
+	elseif self == 1 then
+		base = 30
+	elseif self == 2 then
+		base = 18
+	elseif self == 3 then
+		base = 8
+	elseif self == 4 then
+		base = 3
+	elseif self == 5 then
+		base = 1
+	else
+		base = 0.2
+	end
+
+	return base * (1 + (rod - 1) * Fish_rarity(self) / 4)
+end
+
+local function Fish_weight_range(self: number)
+	if self == 0 then
+		return Vector3.new(0.1, 0.3, 0)
+	elseif self == 1 then
+		return Vector3.new(0.4, 1.2, 0)
+	elseif self == 2 then
+		return Vector3.new(2, 8, 0)
+	elseif self == 3 then
+		return Vector3.new(3, 12, 0)
+	elseif self == 4 then
+		return Vector3.new(20, 80, 0)
+	elseif self == 5 then
+		return Vector3.new(50, 200, 0)
+	else
+		return Vector3.new(1, 3, 0)
+	end
+end
+
+local function Fish_per_kg(self: number)
+	if self == 0 then
+		return 20
+	elseif self == 1 then
+		return 12
+	elseif self == 2 then
+		return 5
+	elseif self == 3 then
+		return 6
+	elseif self == 4 then
+		return 3
+	elseif self == 5 then
+		return 2
+	else
+		return 400
+	end
+end
+
+local function Fish_all()
+	return {0, 1, 2, 3, 4, 5, 6}
+end
+
 local STALL: vector = Vector3.new(-34, 0, 14)
 local CHEST: vector = Vector3.new(7, 3, -16)
 
@@ -1400,114 +1499,16 @@ local function in_water(at: vector)
 	return at_Z < -12 and at_Z > -170 and math.abs(at.X) < 118 and at.Y < 3
 end
 
-local function fishes()
-	return {0, 1, 2, 3, 4, 5, 6}
-end
-
-local function fish_name(fish: number)
-	if fish == 0 then
-		return "Sardine"
-	elseif fish == 1 then
-		return "Mackerel"
-	elseif fish == 2 then
-		return "Cod"
-	elseif fish == 3 then
-		return "Salmon"
-	elseif fish == 4 then
-		return "Tuna"
-	elseif fish == 5 then
-		return "Swordfish"
-	else
-		return "Moonfish"
-	end
-end
-
-local function rarity(fish: number)
-	if fish == 0 then
-		return 0
-	elseif fish == 1 then
-		return 1
-	elseif fish == 2 then
-		return 2
-	elseif fish == 3 then
-		return 3
-	elseif fish == 4 then
-		return 4
-	elseif fish == 5 then
-		return 5
-	else
-		return 6
-	end
-end
-
-local function chance(fish: number, rod: number)
-	local base: number
-
-	if fish == 0 then
-		base = 40
-	elseif fish == 1 then
-		base = 30
-	elseif fish == 2 then
-		base = 18
-	elseif fish == 3 then
-		base = 8
-	elseif fish == 4 then
-		base = 3
-	elseif fish == 5 then
-		base = 1
-	else
-		base = 0.2
-	end
-
-	return base * (1 + (rod - 1) * rarity(fish) / 4)
-end
-
-local function weight_range(fish: number)
-	if fish == 0 then
-		return Vector3.new(0.1, 0.3, 0)
-	elseif fish == 1 then
-		return Vector3.new(0.4, 1.2, 0)
-	elseif fish == 2 then
-		return Vector3.new(2, 8, 0)
-	elseif fish == 3 then
-		return Vector3.new(3, 12, 0)
-	elseif fish == 4 then
-		return Vector3.new(20, 80, 0)
-	elseif fish == 5 then
-		return Vector3.new(50, 200, 0)
-	else
-		return Vector3.new(1, 3, 0)
-	end
-end
-
 local function weigh(fish: number, roll: number)
-	local range: vector = weight_range(fish)
+	local range: vector = Fish_weight_range(fish)
 	local range_X: number = range.X
 	local _1 = math.round((range_X + (range.Y - range_X) * roll) * 10)
 	if _1 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(0.1, _1 / 10)
 end
 
-local function per_kg(fish: number)
-	if fish == 0 then
-		return 20
-	elseif fish == 1 then
-		return 12
-	elseif fish == 2 then
-		return 5
-	elseif fish == 3 then
-		return 6
-	elseif fish == 4 then
-		return 3
-	elseif fish == 5 then
-		return 2
-	else
-		return 400
-	end
-end
-
 local function worth(c: {any}, want_: number)
-	local _2 = math.round(c.weight * per_kg(c.fish) * want_ / 100)
+	local _2 = math.round(c.weight * Fish_per_kg(c.fish) * want_ / 100)
 	if _2 * 0 ~= 0 then rivet_whole("math.round") end
 	return math.max(1, _2)
 end
@@ -1557,17 +1558,17 @@ local function title(caught: number)
 	return if caught >= 200 then "Harbor master" else if caught >= 60 then "Skipper" else if caught >= 15 then "Angler" else "Deckhand"
 end
 
-@native local function pick(items: {any}, chance_, roll: number)
+@native local function pick(items: {any}, chance, roll: number)
 	local all: number = 0
 
 	for _, item in items do
-		all = all + chance_(item)
+		all = all + chance(item)
 	end
 
 	local left: number = roll * all
 
 	for _, item in items do
-		left = left - chance_(item)
+		left = left - chance(item)
 
 		if left < 0 then
 			return item
@@ -1736,7 +1737,7 @@ local chest: number = 0
 end
 
 @native local function move_market()
-	for _, fish: number in fishes() do
+	for _, fish: number in Fish_all() do
 		wants[fish] = drift(want(fish), math.random())
 		rivet_show_sets(nil, nil, rivet_shows[14], rivet_shows[2])
 		rivet_dirty(Angler)
@@ -1746,7 +1747,7 @@ end
 		return if f == wanted then 0 else 1
 	end
 
-	wanted = pick(fishes(), _9, math.random()) or 2
+	wanted = pick(Fish_all(), _9, math.random()) or 2
 	rivet_show(rivet_shows[3])
 	wants[wanted] = 180
 	rivet_show_sets(nil, nil, rivet_shows[14], rivet_shows[2])
@@ -2016,10 +2017,10 @@ function reel(player, angler: {any}, line: {any})
 	end
 
 	local function _16(f: number)
-		return chance(f, angler.rod)
+		return Fish_chance(f, angler.rod)
 	end
 
-	local fish: number = pick(fishes(), _16, math.random()) or 0
+	local fish: number = pick(Fish_all(), _16, math.random()) or 0
 	local caught: {any} = {fish = fish, weight = weigh(fish, math.random())}
 	table.insert(angler.bucket, caught)
 	rivet_dirty(Angler, angler)
@@ -2037,7 +2038,7 @@ function reel(player, angler: {any}, line: {any})
 		rivet_dirty(Angler, angler)
 	end
 
-	remote_tell:FireClient(player, `A {caught.weight} kg {fish_name(fish)}!`)
+	remote_tell:FireClient(player, `A {caught.weight} kg {rivet_show_Fish(fish)}!`)
 	splash(line.float.Position, fish)
 end
 
@@ -2229,8 +2230,8 @@ function stall(harbor)
 			end
 
 			do
-				for i = 1, #fishes() do
-					local _28 = fishes()
+				for i = 1, #Fish_all() do
+					local _28 = Fish_all()
 					price_row(_28[i] or rivet_past_end(_28, i), i).Parent = surfacegui
 				end
 			end
@@ -2246,7 +2247,7 @@ function price_row(fish: number, i: number)
 	local _29 = Instance.new("TextLabel")
 
 	local function _30()
-		_29.Text = `{fish_name(fish)}   {per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
+		_29.Text = `{rivet_show_Fish(fish)}   {Fish_per_kg(fish) * (wants[fish] or 100) // 100}{if fish == wanted then "   wanted!" else ""}`
 	end
 
 	rivet_follow(_29, _30, rivet_shows[2], rivet_shows[3], rivet_shows[14])

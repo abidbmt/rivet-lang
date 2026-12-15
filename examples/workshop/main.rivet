@@ -5,6 +5,38 @@ enum Helper {
     Waterwheel
     Furnace
     Engine
+
+    fn name(self) -> string {
+        match self {
+            Apprentice => "Apprentice"
+            Waterwheel => "Waterwheel"
+            Furnace => "Furnace"
+            Engine => "Steam engine"
+        }
+    }
+
+    -- The gears each helper makes a second, and what the first one costs.
+    fn gives(self) -> int {
+        match self {
+            Apprentice => 1
+            Waterwheel => 6
+            Furnace => 35
+            Engine => 180
+        }
+    }
+
+    fn first_price(self) -> int {
+        match self {
+            Apprentice => 15
+            Waterwheel => 120
+            Furnace => 1_000
+            Engine => 7_500
+        }
+    }
+
+    fn all() -> [Helper] {
+        [.Apprentice, .Waterwheel, .Furnace, .Engine]
+    }
 }
 
 enum Tab {
@@ -12,41 +44,9 @@ enum Tab {
     Board
 }
 
-fn helpers() -> [Helper] {
-    [Helper.Apprentice, Helper.Waterwheel, Helper.Furnace, Helper.Engine]
-}
-
-fn helper_name(helper: Helper) -> string {
-    match helper {
-        Apprentice => "Apprentice"
-        Waterwheel => "Waterwheel"
-        Furnace => "Furnace"
-        Engine => "Steam engine"
-    }
-}
-
--- The gears each helper makes a second, and what the first one costs.
-fn gives(helper: Helper) -> int {
-    match helper {
-        Apprentice => 1
-        Waterwheel => 6
-        Furnace => 35
-        Engine => 180
-    }
-}
-
-fn first_price(helper: Helper) -> int {
-    match helper {
-        Apprentice => 15
-        Waterwheel => 120
-        Furnace => 1_000
-        Engine => 7_500
-    }
-}
-
 -- Each helper costs 15% more than the one before.
 fn price(helper: Helper, owned: int) -> int {
-    var p = first_price(helper)
+    var p = helper.first_price()
 
     for _ in 1..owned {
         p = p * 23 // 20
@@ -80,8 +80,8 @@ saved struct Workshop {
 fn rate(workshop: Workshop) -> int {
     var sum = 0
 
-    for helper in helpers() {
-        sum += (workshop.helpers[helper] ?? 0) * gives(helper)
+    for helper in Helper.all() {
+        sum += (workshop.helpers[helper] ?? 0) * helper.gives()
     }
 
     sum
@@ -134,13 +134,13 @@ server remote fn hire(player: Player, helper: Helper) {
     let cost = price(helper, owned)
 
     if workshop.gears < cost {
-        tell(player, "{helper_name(helper)}: {short(cost)} gears, and you have {short(workshop.gears)}")
+        tell(player, "{helper.name()}: {short(cost)} gears, and you have {short(workshop.gears)}")
         return
     }
 
     workshop.gears -= cost
     workshop.helpers[helper] = owned + 1
-    tell(player, "Hired: {helper_name(helper)}, +{gives(helper)} gears a second")
+    tell(player, "Hired: {helper.name()}, +{helper.gives()} gears a second")
 }
 
 @limit(per_second: 4)
@@ -249,7 +249,7 @@ spawn {
 }
 
 -- Helpers work at half speed while their owner is away, for up to 8 hours.
-on Workshop.loaded |player, workshop| {
+on Workshop.added |player, workshop| {
     if workshop.seen > 0 {
         var away = os.time() - workshop.seen
 
@@ -287,11 +287,11 @@ client fn tab_color(chosen: bool) -> Color3 {
 
 -- One row of the shop: a helper, how many you have, and a button to hire one.
 client fn shop_row(helper: Helper) -> Frame {
-    Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL, LayoutOrder: gives(helper)) {
+    Frame(Size: UDim2(1, 0, 0, 64), BackgroundColor3: PANEL, LayoutOrder: helper.gives()) {
         UICorner(CornerRadius: UDim(0, 8))
 
         TextLabel(
-            Text: "{helper_name(helper)}  x{have(helper)}",
+            Text: "{helper.name()}  x{have(helper)}",
             Position: UDim2(0, 12, 0, 6),
             Size: UDim2(1, -128, 0, 30),
             BackgroundTransparency: 1,
@@ -302,7 +302,7 @@ client fn shop_row(helper: Helper) -> Frame {
         )
 
         TextLabel(
-            Text: "+{gives(helper)} gears a second",
+            Text: "+{helper.gives()} gears a second",
             Position: UDim2(0, 12, 0, 36),
             Size: UDim2(1, -128, 0, 20),
             BackgroundTransparency: 1,
@@ -455,7 +455,7 @@ client {
             ) {
                 UIListLayout(Padding: UDim(0, 8), SortOrder: .LayoutOrder)
 
-                for helper in helpers() {
+                for helper in Helper.all() {
                     shop_row(helper)
                 }
 

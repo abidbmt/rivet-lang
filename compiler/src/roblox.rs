@@ -488,6 +488,12 @@ fn parse(text: &str, plugin: bool) -> Result<Api, String> {
                         if word == "const" {
                             d.consts.insert(name.to_string(), ty);
                         } else {
+                            // A query's parameters are set before the query, as
+                            // Roblox's docs show for both; every other data
+                            // type is a value whose fields are read.
+                            if matches!(d.name.as_str(), "RaycastParams" | "OverlapParams") {
+                                d.settable.insert(name.to_string());
+                            }
                             d.fields.insert(name.to_string(), ty);
                         }
                     }

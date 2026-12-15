@@ -1,11 +1,9 @@
 //! `rivet setup` and `rivet new`: Rivet put on the PATH with the VS Code
-//! extension and the Studio plugin beside it, and a game folder to start from.
+//! extension and the Studio plugin beside it, and a game folder to start from,
+//! one of several (`STARTS`), with a GitHub workflow that checks and tests it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// The game `rivet new` writes: a pad that changes colour, and one test.
-pub const STARTER: &str = include_str!("starter/main.rivet");
 
 /// The VS Code extension's package for this system, as the release ships it
 /// beside rivet: `rivet-vscode-win32-x64.vsix`, by VS Code's names for
@@ -45,32 +43,172 @@ pub const NEOVIM: &[(&str, &str)] = &[
     ),
 ];
 
-/// `rivet new <dir>`: a folder holding `main.rivet`, ready for `rivet dev`.
-pub fn new_game(dir: &Path) -> Result<String, String> {
-    let main = dir.join("main.rivet");
-    if main.exists() {
-        return Err(format!("{} is already there", main.display()));
-    }
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    std::fs::write(&main, STARTER).map_err(|e| format!("{}: {e}", main.display()))?;
-    // The game needs at least the Rivet that made it.
-    if let Some(v) = crate::version::RELEASE {
-        let toml = dir.join(crate::packages::MANIFEST);
-        if !toml.exists() {
-            std::fs::write(
-                &toml,
-                format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n"),
-            )
-            .map_err(|e| format!("{}: {e}", toml.display()))?;
+/// A game `rivet new` starts from: the repository's `starters/<name>/`.
+pub struct Start {
+    pub name: &'static str,
+    /// What it is, in the list `rivet new` prints.
+    pub about: &'static str,
+    /// Its files, by their path in the game.
+    pub files: &'static [(&'static str, &'static str)],
+}
+
+pub const STARTS: &[Start] = &[
+    Start {
+        name: "pad",
+        about: "the smallest game: a pad that changes colour as you step on it",
+        files: &[("main.rivet", include_str!("../../starters/pad/main.rivet"))],
+    },
+    Start {
+        name: "obby",
+        about: "an obstacle course whose checkpoints are kept between visits",
+        files: &[("main.rivet", include_str!("../../starters/obby/main.rivet"))],
+    },
+    Start {
+        name: "round",
+        about: "rounds: wait for players, count down, take the most coins, wins kept",
+        files: &[(
+            "main.rivet",
+            include_str!("../../starters/round/main.rivet"),
+        )],
+    },
+    Start {
+        name: "lobby",
+        about: "a lobby and a match, two places of one game sharing code",
+        files: &[
+            (
+                "rivet.toml",
+                include_str!("../../starters/lobby/rivet.toml"),
+            ),
+            (
+                "places.rivet",
+                include_str!("../../starters/lobby/places.rivet"),
+            ),
+            (
+                "record.rivet",
+                include_str!("../../starters/lobby/record.rivet"),
+            ),
+            (
+                "screen.rivet",
+                include_str!("../../starters/lobby/screen.rivet"),
+            ),
+            (
+                "lobby/main.rivet",
+                include_str!("../../starters/lobby/lobby/main.rivet"),
+            ),
+            (
+                "match/main.rivet",
+                include_str!("../../starters/lobby/match/main.rivet"),
+            ),
+        ],
+    },
+];
+
+/// The GitHub workflow every new game gets: Rivet installed from its
+/// release, then the game formatted, checked and tested on every push and
+/// pull request.
+pub const WORKFLOW: &str = include_str!("starter/rivet.yml");
+
+/// What git leaves out of a new game: the build folders.
+pub const GITIGNORE: &str = "build/\n";
+
+/// `rivet new <dir> [<start>]`: a folder holding the starting point's game,
+/// a workflow that checks and tests it on GitHub, and a `.gitignore`. It
+/// writes over nothing.
+pub fn new_game(dir: &Path, start: Option<&str>) -> Result<String, String> {
+    let list = || {
+        STARTS
+            .iter()
+            .map(|s| format!("  {:<7}{}\n", s.name, s.about))
+            .collect::<String>()
+    };
+    let chosen = start.unwrap_or(STARTS[0].name);
+    let Some(start) = STARTS.iter().find(|s| s.name == chosen) else {
+        return Err(format!(
+            "`{chosen}` is not a starting point; `rivet new <folder> <start>` takes one of\n{}",
+            list()
+        ));
+    };
+    let mut files: Vec<(String, &str)> = start
+        .files
+        .iter()
+        .map(|(path, text)| (path.to_string(), *text))
+        .collect();
+    files.push((".github/workflows/rivet.yml".into(), WORKFLOW));
+    files.push((".gitignore".into(), GITIGNORE));
+    for (path, _) in &files {
+        let at = dir.join(path);
+        if at.exists() {
+            return Err(format!(
+                "{} is already there: `rivet new` writes over nothing",
+                at.display()
+            ));
         }
     }
-    let place = dir.join("build").join("place.rbxl");
-    Ok(format!(
-        "made {}\nnext: rivet dev {}, which makes {}: open it in Studio\n",
-        main.display(),
+    if crate::project::is_game(dir) || dir.join(crate::packages::MANIFEST).exists() {
+        return Err(format!(
+            "{} already holds a game, or its rivet.toml: `rivet new` writes over nothing",
+            dir.display()
+        ));
+    }
+    for (path, text) in &files {
+        let at = dir.join(path);
+        std::fs::create_dir_all(at.parent().unwrap())
+            .map_err(|e| format!("{}: {e}", at.display()))?;
+        // The game needs at least the Rivet that made it.
+        let text = match crate::version::RELEASE {
+            Some(v) if path == crate::packages::MANIFEST => {
+                format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n\n{text}")
+            }
+            _ => text.to_string(),
+        };
+        std::fs::write(&at, text).map_err(|e| format!("{}: {e}", at.display()))?;
+    }
+    if let Some(v) = crate::version::RELEASE
+        && !start
+            .files
+            .iter()
+            .any(|(p, _)| *p == crate::packages::MANIFEST)
+    {
+        let toml = dir.join(crate::packages::MANIFEST);
+        std::fs::write(
+            &toml,
+            format!("# The Rivet this game needs, or newer.\nrivet = \"{v}\"\n"),
+        )
+        .map_err(|e| format!("{}: {e}", toml.display()))?;
+    }
+    let places = crate::project::targets(dir)?;
+    let made: Vec<String> = places
+        .iter()
+        .map(|p| p.join("build").join("place.rbxl").display().to_string())
+        .collect();
+    let mut out = format!(
+        "made {}, from the starting point `{}`: {}\n",
         dir.display(),
-        place.display(),
-    ))
+        start.name,
+        start.about
+    );
+    out.push_str(&format!(
+        "next: rivet dev {}, which makes {}: open {} in Studio\n",
+        dir.display(),
+        made.join(" and "),
+        if made.len() == 1 { "it" } else { "each" },
+    ));
+    out.push_str(
+        ".github/workflows/rivet.yml checks and tests the game on GitHub: while Rivet is private, \
+         give the repository a secret RIVET_TOKEN, a GitHub token that can read abidbmt/rivet-lang\n",
+    );
+    if start.name == STARTS[0].name {
+        out.push_str(&format!(
+            "other starting points, as `rivet new <folder> <start>`:\n{}",
+            {
+                STARTS[1..]
+                    .iter()
+                    .map(|s| format!("  {:<7}{}\n", s.name, s.about))
+                    .collect::<String>()
+            }
+        ));
+    }
+    Ok(out)
 }
 
 /// Where `rivet setup` puts rivet and luau: `%LOCALAPPDATA%\Rivet\bin` on

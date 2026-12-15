@@ -1,4 +1,4 @@
-use rules.{Fruit, BASKET, PIE, fruits, fruit_name, price, held, basket_count, pies_in, title}
+use rules.{Fruit, BASKET, PIE, held, basket_count, pies_in, title}
 use look.{PANEL, LIGHT, GOLD, GREY, OFFER, fruit_color}
 use orchard.{Tree, Stall}
 use grower.{Grower}
@@ -16,9 +16,9 @@ client fn basket_text() -> string {
 
     var parts = ""
 
-    for fruit in fruits() {
+    for fruit in Fruit.all() {
         if held(basket, fruit) > 0 {
-            parts = if parts == "" { fruit_name(fruit, held(basket, fruit)) } else { "{parts}, {fruit_name(fruit, held(basket, fruit))}" }
+            parts = if parts == "" { fruit.name(held(basket, fruit)) } else { "{parts}, {fruit.name(held(basket, fruit))}" }
         }
     }
 
@@ -28,7 +28,7 @@ client fn basket_text() -> string {
 
 -- What a player asks for all of one fruit: a coin more each than the stall pays.
 client fn asking(fruit: Fruit) -> int {
-    held(Grower.mine.basket, fruit) * (price(fruit) + 1)
+    held(Grower.mine.basket, fruit) * (fruit.price() + 1)
 }
 
 -- The other player standing nearest, if any.
@@ -56,7 +56,7 @@ client fn nearest(me: Player) -> Player? {
 
 client fn offer_button(me: Player, fruit: Fruit, slot: int) -> TextButton {
     let button = TextButton(
-        Text: "Offer {fruit_name(fruit, held(Grower.mine.basket, fruit))} for {asking(fruit)}",
+        Text: "Offer {fruit.name(held(Grower.mine.basket, fruit))} for {asking(fruit)}",
         Visible: held(Grower.mine.basket, fruit) > 0,
         Position: UDim2(0, 16, 1, -60 - slot * 44),
         Size: UDim2(0, 260, 0, 38),
@@ -208,7 +208,7 @@ client {
             Parent: tree,
         ) {
             TextLabel(
-                Text: if tree.ripe { "{fruit_name(tree.fruit, 1)}s, ripe" } else { "growing" },
+                Text: if tree.ripe { "{tree.fruit.name(1)}s, ripe" } else { "growing" },
                 TextColor3: if tree.ripe { fruit_color(tree.fruit) } else { GREY },
                 Size: UDim2(1, 0, 1, 0),
                 BackgroundTransparency: 1,
@@ -227,7 +227,7 @@ client {
             Parent: stall,
         ) {
             TextLabel(
-                Text: "Pies {PIE}   Apples {price(.Apple)}   Pears {price(.Pear)}   Plums {price(.Plum)}",
+                Text: "Pies {PIE}   Apples {Fruit.Apple.price()}   Pears {Fruit.Pear.price()}   Plums {Fruit.Plum.price()}",
                 TextColor3: GOLD,
                 Size: UDim2(1, 0, 1, 0),
                 BackgroundTransparency: 1,

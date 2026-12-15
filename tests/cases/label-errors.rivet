@@ -1,0 +1,33 @@
+let grid = [[1, 2], [3, 4]]
+
+rows: for row in grid {
+    for cell in row {
+        if cell == 3 {
+            break row
+        }
+    }
+}
+
+rows: for row in grid {
+    rows: for cell in row {
+        continue rows
+    }
+}
+
+fn nothing() {
+    break outer
+}
+
+outer: for row in grid {
+    let f = || {
+        for cell in row {
+            break outer
+        }
+    }
+
+    f()
+}
+
+for row in grid {
+    break rows
+}

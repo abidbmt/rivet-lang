@@ -205,8 +205,9 @@ pub enum ExprKind {
         body: ClosureBody,
     },
     Return(Option<ExprId>),
-    Break,
-    Continue,
+    /// `break`, or `break outer` for the loop named `outer`.
+    Break(Option<Name>),
+    Continue(Option<Name>),
     Binary(BinOp, ExprId, ExprId),
     Prefix(PrefixOp, ExprId),
     Is(ExprId, TypeId),
@@ -333,6 +334,8 @@ pub enum DeclKind {
     Enum {
         name: Name,
         generics: Vec<Generic>,
+        /// `enum Ore: Priced`: the traits it is.
+        supers: Vec<TypeId>,
         members: Vec<CaseMember>,
     },
     Trait {
@@ -392,6 +395,9 @@ pub enum StmtKind {
     While(Cond, Block),
     For(PatId, ExprId, Block),
     Loop(Block),
+    /// `outer: for ...`: a loop named, for `break outer` and `continue
+    /// outer` inside another loop in it.
+    Label(Name, StmtId),
     Decl {
         attrs: Vec<Attr>,
         mods: Vec<Name>,
@@ -681,8 +687,14 @@ impl Tree {
                 self.sx_opt(out, v, |t, o, &v| t.sx_expr(o, v));
                 out.push(')');
             }
-            ExprKind::Break => out.push_str("(break)"),
-            ExprKind::Continue => out.push_str("(continue)"),
+            ExprKind::Break(None) => out.push_str("(break)"),
+            ExprKind::Continue(None) => out.push_str("(continue)"),
+            ExprKind::Break(Some(l)) => {
+                let _ = write!(out, "(break {})", l.text);
+            }
+            ExprKind::Continue(Some(l)) => {
+                let _ = write!(out, "(continue {})", l.text);
+            }
             ExprKind::Binary(op, a, b) => {
                 let _ = write!(out, "({} ", op.symbol());
                 self.sx_expr(out, *a);
@@ -859,6 +871,11 @@ impl Tree {
                 self.sx_block(out, b);
                 out.push(')');
             }
+            StmtKind::Label(l, s) => {
+                let _ = write!(out, "(label {} ", l.text);
+                self.sx_stmt(out, *s);
+                out.push(')');
+            }
             StmtKind::Decl { attrs, mods, decl } => {
                 out.push('(');
                 self.sx_attrs_mods(out, attrs, mods);
@@ -927,11 +944,16 @@ impl Tree {
             DeclKind::Enum {
                 name,
                 generics,
+                supers,
                 members,
             } => {
                 let _ = write!(out, "enum {} ", name.text);
                 self.sx_generics(out, generics);
                 out.push(' ');
+                if !supers.is_empty() {
+                    self.sx_list(out, supers, |t, o, &s| t.sx_type(o, s));
+                    out.push(' ');
+                }
                 self.sx_list(out, members, |t, o, m| match m {
                     CaseMember::Case { name, fields } => {
                         let _ = write!(o, "({} ", name.text);

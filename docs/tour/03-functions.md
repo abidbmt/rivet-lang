@@ -33,7 +33,7 @@ heal("lots")
 ```
 
 ```text
-main.rivet:5:6: error: expected int, and this is string
+main.rivet:5:6: error[wrong-type]: expected int, and this is string
   5 | heal("lots")
     |      ^^^^^^
 ```
@@ -137,7 +137,7 @@ let longest = best(["a", "abc", "ab"], |s| string.len(s)) ?? ""
 print("{biggest} {longest}")
 ```
 
-Inside, a `T` can be passed, kept and compared with `==`, and nothing more, so a generic function works for every type it is given. `T?` is "a `T` or `nil`": a list may be empty.
+Inside, a `T` can be passed, kept and compared with `==`, so a generic function works for every type it is given. A bound lets it do more: `[T: Priced]` takes only a type that is `Priced`, and calls its methods ([chapter 5](05-structs.md#traits)). `T?` is "a `T` or `nil`": a list may be empty.
 
 ## Run it
 

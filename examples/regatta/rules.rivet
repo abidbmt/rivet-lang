@@ -4,6 +4,31 @@ pub enum Hull {
     Raft
     Sloop
     Clipper
+
+    fn slots(self) -> int {
+        match self {
+            Raft => 3
+            Sloop => 5
+            Clipper => 7
+        }
+    }
+
+    fn cost(self) -> int {
+        match self {
+            Raft => 0
+            Sloop => 20
+            Clipper => 60
+        }
+    }
+
+    -- Studs a second the bare hull makes in still water.
+    fn speed(self) -> number {
+        match self {
+            Raft => 2
+            Sloop => 3
+            Clipper => 4
+        }
+    }
 }
 
 -- What a boat carries. Each takes one of its hull's slots.
@@ -12,6 +37,24 @@ pub enum Fitting {
     Oars(pairs: int)    -- 1 to 3: rows the same in any wind
     Flag(color: Color3)
     Lantern
+
+    fn name(self) -> string {
+        match self {
+            Sail(height) => "Sail {height}"
+            Oars(pairs) => "Oars {pairs}"
+            Flag(_) => "Flag"
+            Lantern => "Lantern"
+        }
+    }
+
+    fn cost(self) -> int {
+        match self {
+            Sail(height) => 8 * height
+            Oars(pairs) => 12 * pairs
+            Flag(_) => 3
+            Lantern => 5
+        }
+    }
 }
 
 -- A boat as a player draws it on their screen and sends it to the dock.
@@ -28,62 +71,11 @@ pub let LONGEST = 60       -- seconds a race may run
 pub let NAME = 20          -- the most letters of a boat's name
 pub let TALLEST = 3        -- the tallest sail, and the most pairs of oars
 
-pub fn hull_name(hull: Hull) -> string {
-    match hull {
-        Raft => "Raft"
-        Sloop => "Sloop"
-        Clipper => "Clipper"
-    }
-}
-
-pub fn slots(hull: Hull) -> int {
-    match hull {
-        Raft => 3
-        Sloop => 5
-        Clipper => 7
-    }
-}
-
-pub fn hull_cost(hull: Hull) -> int {
-    match hull {
-        Raft => 0
-        Sloop => 20
-        Clipper => 60
-    }
-}
-
--- Studs a second the bare hull makes in still water.
-pub fn hull_speed(hull: Hull) -> number {
-    match hull {
-        Raft => 2
-        Sloop => 3
-        Clipper => 4
-    }
-}
-
-pub fn fitting_name(fitting: Fitting) -> string {
-    match fitting {
-        Sail(height) => "Sail {height}"
-        Oars(pairs) => "Oars {pairs}"
-        Flag(_) => "Flag"
-        Lantern => "Lantern"
-    }
-}
-
-pub fn fitting_cost(fitting: Fitting) -> int {
-    match fitting {
-        Sail(height) => 8 * height
-        Oars(pairs) => 12 * pairs
-        Flag(_) => 3
-        Lantern => 5
-    }
-}
-
 pub fn cost(design: Design) -> int {
-    var sum = hull_cost(design.hull)
+    var sum = design.hull.cost()
 
     for fitting in design.fittings {
-        sum += fitting_cost(fitting)
+        sum += fitting.cost()
     }
 
     sum
@@ -91,8 +83,8 @@ pub fn cost(design: Design) -> int {
 
 -- What the dock says to a design it turns away, or what the boat costs.
 pub fn check(design: Design, coins: int) -> Result[int, string] {
-    if design.fittings.len() > slots(design.hull) {
-        return Err("A {hull_name(design.hull)} holds {slots(design.hull)} fittings")
+    if design.fittings.len() > design.hull.slots() {
+        return Err("A {design.hull} holds {design.hull.slots()} fittings")
     }
 
     for fitting in design.fittings {
@@ -121,7 +113,7 @@ pub fn check(design: Design, coins: int) -> Result[int, string] {
 -- Studs a second in a wind of 0 to 3: sails pull with the wind, oars row
 -- whatever it does, and every fitting weighs the hull down a little.
 pub fn speed(design: Design, wind: int) -> number {
-    var push = hull_speed(design.hull)
+    var push = design.hull.speed()
 
     for fitting in design.fittings {
         match fitting {

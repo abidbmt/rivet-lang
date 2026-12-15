@@ -9,7 +9,7 @@
 local real = game
 local PART = "{{PART}}"
 local store = real:GetService("DataStoreService"):GetDataStore("Fighter")
-local PACK = 3485522871
+local PACK = 3746135600
 local GRANTED = Enum.ProductPurchaseDecision.PurchaseGranted
 local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
 
@@ -178,7 +178,7 @@ local function round()
 	local r = A.last("synced_round", false) or {}
 	return {
 		stage = r.stage,
-		seconds = r.seconds,
+		ends = r.ends,
 		red_players = r.red_players,
 		blue_players = r.blue_players,
 		ready = r.ready,
@@ -472,11 +472,12 @@ local function find(pattern)
 	return nil
 end
 check("it starts in the lobby", find("^Waiting for players$") ~= nil and find("^In the lobby$") ~= nil and find("^Pick a side$") ~= nil)
-heard.synced_round({ stage = 1, seconds = 12, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
-check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 12   1 of 3 ready$") ~= nil)
+heard.synced_round({ stage = 1, ends = workspace:GetServerTimeNow() + 11.5, red_players = 2, blue_players = 1, ready = 1, waiting = 3 })
+task.wait()
+check("the lobby counts the picks and the ready", find("^Red  2$") ~= nil and find("^Blue  1$") ~= nil and find("^Starts in 0:12   1 of 3 ready$") ~= nil)
 heard.show_pick(1, true)
 check("your pick and ready show", find("^Ready!$") ~= nil)
-heard.synced_round({ stage = 2, seconds = 75, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.synced_round({ stage = 2, ends = workspace:GetServerTimeNow() + 74.5, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
 heard.synced_red_kills(2)
 heard.synced_blue_kills(1)
 heard.show_side(0)
@@ -510,7 +511,7 @@ for _, f in character_added do
 end
 task.wait(0.1)
 check("health follows your Humanoid", find("^30$") ~= nil)
-heard.synced_round({ stage = 3, seconds = 0, red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
+heard.synced_round({ stage = 3, ends = workspace:GetServerTimeNow(), red_players = 0, blue_players = 0, ready = 0, waiting = 0 })
 heard.synced_blue_kills(4)
 heard.synced_results({ winner = 1, best = "Bo", rows = { { name = "Bo", side = 1, kills = 4, deaths = 0, hurt = 300, broke = 900 } } })
 check("the results show the winner and the best player", find("^Blue wins$") ~= nil and find("^Best player: Bo$") ~= nil)

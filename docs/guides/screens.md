@@ -62,6 +62,7 @@ What a property can follow:
 - a [tag struct's](tags.md) field
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
+- the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
 
 ## Buttons
 
@@ -166,6 +167,25 @@ client fn pages(count: int) -> Frame {
 
 A `var` inside such a function, `page` here, belongs to the Instances that call made: each card has its own, and it ends with them.
 
+## Seeing a screen without playing
+
+A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
+
+```rivet
+story("a card titled Pages") {
+    card("Pages")
+}
+```
+
+```text
+$ rivet story my-game
+a card titled Pages
+  ScreenGui  "Story"
+    Frame  size {0, 200}, {0, 100}
+      UIListLayout
+      TextLabel  text "Pages"  size {0, 0}, {0, 0}
+```
+
 ## A screen for each device
 
 A property of a service is followed too, so a screen fits the device in hand. `UserInputService.PreferredInput` is keyboard and mouse, gamepad or touch, whichever the player used last; `GuiService.ViewportDisplaySize` is `Small` for a phone and `Large` for a TV:
@@ -181,6 +201,31 @@ client {
     }
 }
 ```
+
+## A countdown everyone sees
+
+A `Moment` is a point on the clock the server and every client share, so a round's end set on the server is the same moment on each screen. A property that reads `Moment.now()` follows the clock, set again each frame; `clock_to` from `rivet.time` writes the time left as `"1:05"`:
+
+```rivet
+use rivet.time.{clock_to}
+
+synced var round_ends = Moment.now()
+
+fn start_round() {
+    round_ends = Moment.now() + 120
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Round", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{clock_to(round_ends)} left", Visible: Moment.now() < round_ends)
+    }
+}
+```
+
+Only a property follows the clock. A `for`, `if` or `match` among children that reads it would be made again every frame, which is an error: read the clock in a property, such as `Visible`, instead.
 
 ## Screens in the world
 

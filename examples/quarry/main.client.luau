@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1079 433 1088 18 1089 19 1090 18 1092 22 1093 23 1094 24 1095 23 1096 25 1097 23 1098 26 1099 23 1100 27 1101 23 1102 28 1103 23 1104 29 1105 23 1106 22 1108 46 1109 47 1110 48 1111 47 1112 49 1113 47 1114 50 1115 47 1116 51 1117 47 1118 52 1119 47 1120 53 1121 47 1122 46 1124 58 1125 59 1126 60 1127 59 1128 61 1129 59 1130 62 1131 59 1132 63 1133 59 1134 64 1135 59 1136 58 1138 69 1139 70 1142 69 1144 74 1145 75 1146 74 1148 127 1149 128 1151 130 1152 131 1155 134 1156 131 1158 142 1159 143 1160 142 1162 205 1163 206 1164 207 1165 208 1166 214 1168 217 1169 218 1170 219 1171 218 1172 220 1173 218 1174 221 1175 218 1176 222 1177 218 1178 223 1179 218 1180 224 1181 218 1182 217 1184 229 1185 230 1186 229 1188 286 1189 287 1195 288 1196 287 1198 415 1199 416 1201 418 1202 419 1204 420 1205 421 1207 423 1208 424 1209 425 1215 418 1216 563 1218 565 1219 566 1222 568 1223 569 1228 565 1230 579 1231 580 1234 581 1235 580 1236 582 1239 583 1240 582 1241 585 1244 580 1247 589 1248 590 1253 593 1254 594 1255 595 1256 594 1258 598 1259 599 1260 600 1261 599 1263 608 1265 609 1266 610 1272 612 1277 613 1280 614 1285 615 1286 616 1287 617 1288 618 1289 619 1290 620 1291 621 1292 622 1293 613 1296 625 1299 626 1304 627 1305 628 1306 629 1307 630 1308 631 1309 632 1310 633 1311 625 1314 636 1316 637 1317 638 1318 639 1319 640 1320 641 1321 642 1322 643 1323 644 1324 636 1327 647 1329 648 1334 649 1335 650 1337 651 1346 652 1347 653 1348 654 1350 655 1351 656 1358 647 1360 659 1361 660 1364 663 1366 664 1372 665 1377 666 1378 667 1379 668 1380 669 1381 670 1382 671 1384 672 1385 673 1392 663 1394 676 1397 677 1403 678 1408 679 1409 680 1410 681 1411 682 1412 683 1413 684 1414 685 1415 676 1419 612 1421 691 1422 692 1423 693 1424 694 1425 695 1427 697 1428 698 1431 699 1437 700 1446 701 1447 702 1448 703 1449 704 1450 705 1451 698 1455 692 1458 710 1459 711 1460 712 1461 713 1462 714 1464 716 1465 717 1468 718 1474 719 1483 720 1484 721 1485 722 1486 723 1487 724 1488 717 1492 711 1495 729 1496 730 1497 731 1498 732 1499 733 1501 735 1502 736 1505 737 1510 738 1511 739 1512 740 1513 741 1514 742 1515 743 1516 736 1520 730 1523 748 1529 750 1530 751 1536 753 1539 754 1541 755 1544 756 1546 757 1549 758 1551 756 1552 754 1559 0", {"rules.rivet", 0, "look.rivet", 202, "quarry.rivet", 237, "rivet/note.rivet", 414, "miner.rivet", 428, "digging.rivet", 463, "screen.rivet", 571, "main.rivet", 761}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1088 421 1097 495 1113 3 1114 25 1115 26 1116 25 1117 27 1118 25 1119 28 1120 25 1121 29 1122 25 1123 30 1124 25 1125 31 1126 25 1127 3 1130 36 1131 3 1133 46 1134 47 1135 48 1136 47 1137 49 1138 47 1139 50 1140 47 1141 51 1142 47 1143 52 1144 47 1145 46 1147 57 1148 58 1151 57 1153 62 1154 63 1155 62 1157 115 1158 116 1160 118 1161 119 1164 122 1165 119 1167 130 1168 131 1169 130 1171 193 1172 194 1173 195 1174 196 1175 202 1177 205 1178 206 1179 207 1180 206 1181 208 1182 206 1183 209 1184 206 1185 210 1186 206 1187 211 1188 206 1189 212 1190 206 1191 205 1193 217 1194 218 1195 217 1197 274 1198 275 1204 276 1205 275 1207 403 1208 404 1210 406 1211 407 1213 408 1214 409 1216 411 1217 412 1218 413 1224 406 1225 551 1227 553 1228 554 1231 556 1232 557 1237 553 1239 567 1240 568 1243 569 1244 568 1245 570 1248 571 1249 570 1250 573 1253 568 1256 577 1257 578 1262 581 1263 582 1264 583 1265 582 1267 586 1268 587 1269 588 1270 587 1272 596 1274 597 1275 598 1281 600 1286 601 1289 602 1294 603 1295 604 1296 605 1297 606 1298 607 1299 608 1300 609 1301 610 1302 601 1305 613 1308 614 1313 615 1314 616 1315 617 1316 618 1317 619 1318 620 1319 621 1320 613 1323 624 1325 625 1326 626 1327 627 1328 628 1329 629 1330 630 1331 631 1332 632 1333 624 1336 635 1338 636 1343 637 1344 638 1346 639 1355 640 1356 641 1357 642 1359 643 1360 644 1367 635 1369 647 1370 648 1373 651 1375 652 1381 653 1386 654 1387 655 1388 656 1389 657 1390 658 1391 659 1393 660 1394 661 1401 651 1403 664 1406 665 1412 666 1417 667 1418 668 1419 669 1420 670 1421 671 1422 672 1423 673 1424 664 1428 600 1430 679 1431 680 1432 681 1433 682 1434 683 1436 685 1437 686 1440 687 1446 688 1455 689 1456 690 1457 691 1458 692 1459 693 1460 686 1464 680 1467 698 1468 699 1469 700 1470 701 1471 702 1473 704 1474 705 1477 706 1483 707 1492 708 1493 709 1494 710 1495 711 1496 712 1497 705 1501 699 1504 717 1505 718 1506 719 1507 720 1508 721 1510 723 1511 724 1514 725 1519 726 1520 727 1521 728 1522 729 1523 730 1524 731 1525 724 1529 718 1532 736 1538 738 1539 739 1545 741 1548 742 1550 743 1553 744 1555 745 1558 746 1560 744 1561 742 1568 0", {"rules.rivet", 0, "look.rivet", 190, "quarry.rivet", 225, "rivet/note.rivet", 402, "miner.rivet", 416, "digging.rivet", 451, "screen.rivet", 559, "main.rivet", 749}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -748,13 +748,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -778,13 +778,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -792,7 +801,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -819,7 +828,7 @@ end
 
 local input_Pick, input_Pick_actions = rivet_input("Pick", {
 	{ "swing", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Swing" },
-}, nil)
+})
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
@@ -1085,40 +1094,40 @@ end, {
 	{"mined", "int", nil},
 }, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
 
-local function ores()
-	return {0, 1, 2, 3, 4, 5}
-end
-
-local function ore_name(ore: number)
-	if ore == 0 then
+local function rivet_show_Ore(value: number)
+	if value == 0 then
 		return "Stone"
-	elseif ore == 1 then
+	elseif value == 1 then
 		return "Copper"
-	elseif ore == 2 then
+	elseif value == 2 then
 		return "Iron"
-	elseif ore == 3 then
+	elseif value == 3 then
 		return "Silver"
-	elseif ore == 4 then
+	elseif value == 4 then
 		return "Gold"
 	else
 		return "Crystal"
 	end
 end
 
-local function toughness(ore: number)
-	if ore == 0 then
+local function Ore_toughness(self: number)
+	if self == 0 then
 		return 3
-	elseif ore == 1 then
+	elseif self == 1 then
 		return 5
-	elseif ore == 2 then
+	elseif self == 2 then
 		return 8
-	elseif ore == 3 then
+	elseif self == 3 then
 		return 12
-	elseif ore == 4 then
+	elseif self == 4 then
 		return 18
 	else
 		return 30
 	end
+end
+
+local function Ore_all()
+	return {0, 1, 2, 3, 4, 5}
 end
 
 local function power(pick: number)
@@ -1148,7 +1157,7 @@ end
 @native local function bag_count(bag: {any})
 	local n: number = 0
 
-	for _, ore: number in ores() do
+	for _, ore: number in Ore_all() do
 		n = n + (bag[ore] or 0)
 	end
 
@@ -1236,10 +1245,10 @@ local function rock_text(rock_)
 		local gate_ = shut_by(rock_)
 
 		if gate_ ~= nil then
-			return ore_name(rivet_Rock_ore(rock_)) .. ", past the " .. rivet_Gate_label(gate_)
+			return rivet_show_Ore(rivet_Rock_ore(rock_)) .. ", past the " .. rivet_Gate_label(gate_)
 		else
 			local rock_ore__: number = rivet_Rock_ore(rock_)
-			return `{ore_name(rock_ore__)}  {rock_hits}/{toughness(rock_ore__)}`
+			return `{rivet_show_Ore(rock_ore__)}  {rock_hits}/{Ore_toughness(rock_ore__)}`
 		end
 	end
 end

@@ -304,7 +304,8 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     for (i, f) in p.fns.iter().enumerate() {
         let on_client = f.side == Side::Client
             || (f.side == Side::Both && p.client_fns.get(i).copied().unwrap_or(false));
-        if on_client && !made.contains(&(i as FnId)) {
+        // A story sets what its screen shows, made up for it.
+        if on_client && !made.contains(&(i as FnId)) && !p.stories.contains(&(i as FnId)) {
             roots.push(&f.body);
         }
     }
@@ -1319,7 +1320,7 @@ fn jump_out(p: &Program, b: &Block, loops: u32) -> Option<Span> {
             TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_) => {
                 return Some(x.span);
             }
-            TExprKind::Break | TExprKind::Continue if loops == 0 => return Some(x.span),
+            TExprKind::Break(_) | TExprKind::Continue if loops == 0 => return Some(x.span),
             TExprKind::Closure { .. } => return None,
             _ => {}
         }

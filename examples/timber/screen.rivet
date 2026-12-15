@@ -1,24 +1,18 @@
-use rules.{clock, hits_for}
+use rules.{hits_for}
 use look.{PANEL, LIGHT, DIM, GOLD}
 use forest.{Tree}
 use round.{Net, Row, round, board, note}
 use assets.{Forest}
+use rivet.time.{clock_to}
 
 client fn mine() -> Row? {
     let me = Players.LocalPlayer!.Name
-
-    for row in board {
-        if row.name == me {
-            return row
-        }
-    }
-
-    nil
+    board.find(|row| row.name == me)
 }
 
 client fn headline() -> string {
     match round.stage {
-        Chopping => "{clock(round.seconds)} left"
+        Chopping => "{clock_to(round.ends)} left"
         Resting(winner) => "{winner ?? "Nobody"} sawed the most!"
     }
 }

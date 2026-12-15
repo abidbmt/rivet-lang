@@ -35,6 +35,11 @@ impl Editor {
                 std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
             }
         }
+        Editor::start(dir)
+    }
+
+    /// The server started on a game already in its folder.
+    fn start(dir: PathBuf) -> Editor {
         let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
             .arg("lsp")
             .stdin(Stdio::piped())
@@ -392,6 +397,40 @@ fn colours_come_from_the_checker() {
 }
 
 #[test]
+fn a_game_of_several_places_is_checked_with_its_shared_files() {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-places-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let made = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["new", dir.to_str().unwrap(), "lobby"])
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let mut e = Editor::start(dir);
+    e.open("match/main.rivet");
+    e.open("places.rivet");
+    assert_eq!(e.errors("match/main.rivet"), vec![]);
+    assert_eq!(e.errors("places.rivet"), vec![]);
+
+    // A slip in a shared file shows in that file, where it is.
+    let good = e.text("places.rivet");
+    e.change("places.rivet", &good.replacen("id_of(to)", "id_off(to)", 1));
+    let errs = e.errors("places.rivet");
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].3.starts_with("no name `id_off` here"), "{errs:?}");
+    e.change("places.rivet", &good);
+    assert_eq!(e.errors("places.rivet"), vec![]);
+
+    // A place's `Record` is the shared file's.
+    let (line, col) = e.find("match/main.rivet", "Record.of", 0);
+    let d = e.request(
+        "textDocument/definition",
+        &e.at("match/main.rivet", line, col + 1),
+    );
+    assert_eq!(d.at("uri").str(), Some(e.uri("record.rivet").as_str()));
+    e.close();
+}
+
+#[test]
 fn go_to_definition_and_references_cross_files() {
     let mut e = Editor::on("tests/editor/game", "definition");
     e.open("round.rivet");
@@ -701,7 +740,7 @@ fn hover_shows_what_a_name_is() {
     };
     assert_eq!(
         show("rules.rivet", "orb_damage", 0, 1),
-        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```"
+        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
     );
     assert_eq!(
         show("rules.rivet", "let full", 0, 5),
@@ -710,6 +749,11 @@ fn hover_shows_what_a_name_is() {
     assert_eq!(
         show("rules.rivet", "math.min", 0, 6),
         "```rivet\nmath.min(x: number, ...: any) -> number\n```"
+    );
+    // The comment at the end of its line.
+    assert_eq!(
+        show("rules.rivet", "FULL_REACH", 0, 1),
+        "```rivet\nlet FULL_REACH: int\n```\n\nan orb hits for full damage this far, then less"
     );
     assert!(
         show("rules.rivet", "Side {", 0, 1)

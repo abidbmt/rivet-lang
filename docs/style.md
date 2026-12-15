@@ -137,28 +137,24 @@ while let name = next_in_line() {
 
 ## Choices
 
-A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value.
+A choice between a few things is an `enum`, never a string or a number with meanings. One value tested against several is a `match`, never an `if` chain; `match` checks that every case is handled. Both `if` and `match` give a value. What each case is worth, says or looks like is a method inside the enum, called as `weapon.damage(close)`. Every case in a list is `Weapon.all()`, a function inside the enum without `self`. A case shows as its own name, `"{weapon}"`, so a method that spells each name again is left out; one that says other words, `"Steam engine"` for `Engine`, stays.
 
 ```rivet
 enum Weapon {
     Blaster
     Scatter
     Lance
-}
 
-fn damage(weapon: Weapon, close: bool) -> int {
-    match weapon {
-        Blaster => 12
-        Scatter => if close { 30 } else { 8 }
-        Lance => 40
+    fn damage(self, close: bool) -> int {
+        match self {
+            Blaster => 12
+            Scatter => if close { 30 } else { 8 }
+            Lance => 40
+        }
     }
-}
 
-fn weapon_name(weapon: Weapon) -> string {
-    match weapon {
-        Blaster => "Blaster"
-        Scatter => "Scatter"
-        Lance => "Lance"
+    fn all() -> [Weapon] {
+        [.Blaster, .Scatter, .Lance]
     }
 }
 ```
@@ -183,7 +179,15 @@ fn damage(weapon: string, close: bool) -> int {
 }
 ```
 
-A function that names each case, as `weapon_name` does, sits beside its enum until enums have methods of their own.
+```rivet,avoid
+fn weapon_name(weapon: Weapon) -> string {
+    match weapon {
+        Blaster => "Blaster"
+        Scatter => "Scatter"
+        Lance => "Lance"
+    }
+}
+```
 
 ## Functions
 
@@ -229,6 +233,56 @@ struct Plot {
 
 let plot = Plot(owner: "Ana")
 print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
+```
+
+When several structs answer the same question, name it in a trait, say so on each struct, and bind a generic function's type parameter by it. Pass a function instead, `|lap| lap.seconds`, when what is read changes from call to call. Things of several kinds in one list are an enum's cases, never a trait.
+
+```rivet
+trait Scored {
+    fn score(self) -> int
+}
+
+struct Lap: Scored {
+    seconds: number
+
+    fn score(self) -> int {
+        math.round(1000 / self.seconds)
+    }
+}
+
+struct Dive: Scored {
+    depth: int
+
+    fn score(self) -> int {
+        self.depth * 10
+    }
+}
+
+fn top[T: Scored](runs: [T]) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, run.score())
+    }
+
+    best
+}
+
+print(top([Lap(seconds: 40), Lap(seconds: 32)]) + top([Dive(depth: 12)]))
+```
+
+```rivet,avoid
+fn top[T](runs: [T], score: fn(T) -> int) -> int {
+    var best = 0
+
+    for run in runs {
+        best = math.max(best, score(run))
+    }
+
+    best
+}
+
+print(top(laps, |lap| lap.score()) + top(dives, |dive| dive.score()))
 ```
 
 ## Lists, maps and sets
@@ -299,9 +353,63 @@ for c in hauls {
 }
 ```
 
+To leave two loops at once, name the outer one, `rows: for ...`, and write `break rows` or `continue rows` in the inner, never a flag the outer loop tests after it.
+
+```rivet
+let crates = [[3, 1], [0, 2]]
+
+crates: for row in crates {
+    for apples in row {
+        if apples == 0 {
+            print("a crate is empty")
+            break crates
+        }
+    }
+}
+```
+
+```rivet,avoid
+var empty = false
+
+for row in crates {
+    for apples in row {
+        if apples == 0 {
+            empty = true
+            break
+        }
+    }
+
+    if empty {
+        break
+    }
+}
+```
+
+Take part of a list with `list[a..b]`, the items at `a` to `b` in a new list, never a loop that pushes each one into an empty list.
+
+```rivet
+var feed = ["Ana fell", "Bo fell", "Cy fell", "Di fell"]
+
+if feed.len() > 3 {
+    feed = feed[feed.len() - 2..feed.len()]
+}
+```
+
+```rivet,avoid
+if feed.len() > 3 {
+    let last: [string] = []
+
+    for i in (feed.len() - 2)..feed.len() {
+        last.push(feed[i])
+    }
+
+    feed = last
+}
+```
+
 A saved struct can't hold a `Set` yet, so a saved set is still a map to `bool`.
 
-Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point.
+Count with `1..n`, walk a map with `for (key, value) in map`, and walk a list by its items, not its places, unless the place is the point. A struct that hands out values one at a time, a query or a path, says `struct Query: Iterator` and is walked with `for`, not called in a `while let` by hand.
 
 ## Building the world
 
@@ -565,7 +673,7 @@ fn run_match(seconds: int) {
 }
 ```
 
-A handler that runs once ends its own `Lifetime`, with no flag to test.
+A coin that pays once destroys itself, which ends its handler, with no flag to test.
 
 ```rivet
 fn coin_at(spot: Vector3) {
@@ -578,13 +686,9 @@ fn coin_at(spot: Vector3) {
         Parent: workspace,
     )
 
-    let untaken = Lifetime(within: coin)
-
-    on coin.Touched until untaken |hit| {
-        let character = hit.Parent as? Model ?? return
-        Players.GetPlayerFromCharacter(character) ?? return
-        untaken.end()
+    on coin.entered |player| {
         coin.Destroy()
+        print("{player.Name} took a coin")
     }
 }
 ```
@@ -602,9 +706,68 @@ on coin.Touched |hit| {
 }
 ```
 
+## Areas and hits
+
+A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`.
+
+```rivet
+use rivet.hits.{ray, players_near}
+
+tag struct Lava: Part {
+    burn: number = 40
+}
+
+on Lava.added |lava| {
+    on lava.entered |player, stay| {
+        let body = player.Character ?? return
+
+        on RunService.Heartbeat until stay |dt| {
+            body.Humanoid.TakeDamage(lava.burn * dt)
+        }
+    }
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let from = body.HumanoidRootPart.Position
+    let hit = ray(from, from + body.HumanoidRootPart.CFrame.LookVector * 90, except: [body]) ?? return
+
+    if let other = hit.player {
+        print("{player.Name} hit {other.Name}")
+    }
+}
+
+fn shove(player: Player) {
+    let root = player.Character?.HumanoidRootPart ?? return
+
+    for other in players_near(root.Position + root.CFrame.LookVector * 3, 3.5, except: [player]) {
+        print("{player.Name} shoved {other.Name}")
+    }
+}
+```
+
+```rivet,avoid
+on lava.Touched |hit| {
+    let character = hit.Parent as? Model ?? return
+    let player = Players.GetPlayerFromCharacter(character) ?? return
+    let body = player.Character ?? return
+    body.Humanoid.TakeDamage(10)
+}
+
+fn sling(player: Player) {
+    let body = player.Character ?? return
+    let params = RaycastParams.new()
+    params.FilterDescendantsInstances = [body]
+    let from = body.HumanoidRootPart.Position
+    let found = workspace.Raycast(from, body.HumanoidRootPart.CFrame.LookVector * 90, params) ?? return
+    let model = found.Instance.FindFirstAncestorOfClass("Model") as? Model ?? return
+    let other = Players.GetPlayerFromCharacter(model) ?? return
+}
+```
+
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`.
 
 ```rivet
 player struct Runner {
@@ -626,9 +789,23 @@ fn finish(player: Player) {
     racer.coins += 10
 }
 
-@product(3485522871)
+on Racer.added |player, racer| {
+    racer.coins += 5
+}
+
+@product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
+}
+
+client fn shop_button() -> TextButton {
+    let buy = TextButton(Text: "500 coins")
+
+    on buy.Activated {
+        coin_pack.buy()
+    }
+
+    buy
 }
 ```
 
@@ -653,7 +830,7 @@ A client asks the server through a `server remote fn`, whose values the server c
 ```rivet
 enum Stage {
     Waiting
-    Racing(left: int)
+    Racing(ends: Moment)
     Over(winner: string?)
 }
 
@@ -682,7 +859,7 @@ client remote fn boosted(seconds: number) {
 }
 
 fn start_race() {
-    stage = .Racing(left: 90)
+    stage = .Racing(ends: Moment.now() + 90)
 }
 ```
 
@@ -694,7 +871,7 @@ client remote fn show_stage(now: Stage) {
 }
 
 fn start_race() {
-    show_stage.all(.Racing(left: 90))
+    show_stage.all(.Racing(ends: Moment.now() + 90))
 }
 ```
 
@@ -711,9 +888,8 @@ tag struct Pad: BasePart {
 }
 
 on Pad.added |pad| {
-    on pad.Touched until pad |hit| {
-        let character = hit.Parent as? Model ?? return
-        let root = character.PrimaryPart ?? return
+    on pad.entered |player| {
+        let root = player.Character?.HumanoidRootPart ?? return
         root.AssemblyLinearVelocity += pad.CFrame.LookVector * pad.boost
         pad.uses += 1
     }
@@ -838,6 +1014,24 @@ let ding = Sound(SoundId: "rbxassetid://9120972444", Volume: 0.4, Parent: part)
 ding.Play()
 ```
 
+A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
+
+A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
+
+```rivet
+asset struct Heavy: Moves {
+    @id(616168032)
+    walk: Animation
+
+    @id(616163682)
+    run: Animation
+}
+
+fn carry(body: Character, log: Part) {
+    Heavy.animate(body) until log
+}
+```
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
@@ -848,14 +1042,14 @@ client var picked = Weapon.Blaster
 client fn stage_text() -> string {
     match stage {
         Waiting => "Waiting for players"
-        Racing(left) => "{left} s left"
+        Racing(ends) => "{clock_to(ends)} left"
         Over(winner) => "{winner ?? "Nobody"} wins"
     }
 }
 
 client fn weapon_button(weapon: Weapon) -> TextButton {
     let button = TextButton(
-        Text: weapon_name(weapon),
+        Text: "{weapon}",
         Size: UDim2(0, 120, 0, 40),
         BackgroundColor3: if picked == weapon { Color3.fromRGB(250, 200, 60) } else { Color3.fromRGB(40, 40, 48) },
     )
@@ -878,7 +1072,7 @@ client {
         Frame(Size: UDim2(0, 400, 0, 40), Position: UDim2(0, 0, 1, -40)) {
             UIListLayout(FillDirection: .Horizontal)
 
-            for weapon in [Weapon.Blaster, .Scatter, .Lance] {
+            for weapon in Weapon.all() {
                 weapon_button(weapon)
             }
         }
@@ -906,6 +1100,13 @@ A step that can fail in a way the caller should handle gives a `Result`, with an
 enum BuyError {
     TooPoor
     SoldOut
+
+    fn why(self) -> string {
+        match self {
+            TooPoor => "not enough coins"
+            SoldOut => "none left"
+        }
+    }
 }
 
 fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
@@ -920,16 +1121,9 @@ fn buy(coins: int, price: int, left: int) -> Result[int, BuyError] {
     Ok(coins - price)
 }
 
-fn why(e: BuyError) -> string {
-    match e {
-        TooPoor => "not enough coins"
-        SoldOut => "none left"
-    }
-}
-
 match buy(30, 40, 2) {
     Ok(change) => print("bought, {change} left")
-    Err(e) => print("not bought: {why(e)}")
+    Err(e) => print("not bought: {e.why()}")
 }
 
 fn shown_name(id: User) -> string {
@@ -974,6 +1168,10 @@ Write the plain form first. Don't copy a field into a local to read it faster, k
 
 A tool for Studio is a Rivet folder with `[plugin]` in its `rivet.toml`, built and tested as a game is, not a Luau plugin kept beside the game. Its logic sits in functions its tests call off Roblox; its button handlers only read the selection, call them and record one undo step. `examples/tidy` is one.
 
+## What is built in Studio
+
+A map, a model to clone or a screen laid out by hand is built in Studio and kept in `place/` with Rivet's Keep button, not made by code that sets each part's properties, and not left only in the owner's place. Code that makes many of a thing clones the kept one.
+
 ## Files
 
 A game of more than a few hundred lines is split by part: the rules, the world, the round, the screens. `pub` only what another file uses. `main.rivet` runs last and starts the game. Shared numbers and colours sit in one file the others `use`.
@@ -993,6 +1191,23 @@ test("a finish pays ten coins") {
 test("the top catch is the biggest") {
     let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
     expect(top!.who == "Bo")
+}
+```
+
+A screen with states, a lot with no bids and one with a leader, is a `client fn` with a `story` for each state, never a state reached by playing to it, nor a test place with the values set by hand. A story sets what the screen reads, then calls it.
+
+```rivet
+synced var catches: [Catch] = []
+
+client fn catch_card() -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 60)) {
+        TextLabel(Text: "{catches.len()} fish")
+    }
+}
+
+story("a card with two fish") {
+    catches = [Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)]
+    catch_card()
 }
 ```
 

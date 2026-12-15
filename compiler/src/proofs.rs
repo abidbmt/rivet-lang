@@ -673,7 +673,7 @@ impl Walk<'_> {
                 self.returned.push(r);
                 None
             }
-            TExprKind::Break | TExprKind::Continue => None,
+            TExprKind::Break(_) | TExprKind::Continue => None,
             TExprKind::Builtin(Builtin::Error, args) => {
                 for v in args {
                     self.expr(env, *v)?;

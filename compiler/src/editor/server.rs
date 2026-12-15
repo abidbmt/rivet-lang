@@ -53,7 +53,7 @@ pub fn run() -> Result<(), String> {
 }
 
 /// One message: its headers, then `Content-Length` bytes of JSON.
-fn read_message(input: &mut impl BufRead) -> Option<Json> {
+pub(crate) fn read_message(input: &mut impl BufRead) -> Option<Json> {
     loop {
         let mut length = None;
         loop {
@@ -262,6 +262,11 @@ impl Server {
             if main.is_file() || self.docs.contains_key(&path_to_uri(&main)) {
                 return UnitKey::Project(d.to_path_buf());
             }
+            // A game of several places: a shared file is checked as part of
+            // the first place.
+            if let Ok(Some(places)) = crate::project::places(d) {
+                return UnitKey::Project(d.join(&places[0]));
+            }
             dir = d.parent();
         }
         UnitKey::File(uri.to_string())
@@ -290,7 +295,11 @@ impl Server {
                 let name = uri.rsplit('/').next().unwrap_or("main.rivet").to_string();
                 Ok((SourceFile::new(name, text), vec![uri.clone()]))
             }
-            UnitKey::Project(root) => {
+            UnitKey::Project(dir) => {
+                // Files are named by their path in the game's folder, which
+                // for a place of several is the folder above it.
+                let game = crate::project::root_of(dir).unwrap_or_else(|_| dir.clone());
+                let root = &game;
                 let mut given = HashMap::new();
                 for (uri, text) in &self.docs {
                     if let Some(name) = uri_to_path(uri).and_then(|p| relative(root, &p)) {
@@ -314,7 +323,7 @@ impl Server {
                         .or_insert_with(|| crate::project::uses_of(text))
                         .clone()
                 };
-                let loaded = crate::project::load_using(root, &given, &mut uses);
+                let loaded = crate::project::load_using(dir, &given, &mut uses);
                 drop(cache);
                 match loaded {
                     Ok(file) => {
@@ -329,7 +338,7 @@ impl Server {
                         Err((self.uri_for(&root.join(&file)), text, diag))
                     }
                     Err(crate::project::LoadError::Io(e)) => {
-                        let main = self.uri_for(&root.join("main.rivet"));
+                        let main = self.uri_for(&dir.join("main.rivet"));
                         Err((
                             main,
                             String::new(),
@@ -525,7 +534,16 @@ impl Server {
                 "contents",
                 obj![
                     ("kind", "markdown"),
-                    ("value", format!("```rivet\n{}\n```", a.describe(&meaning))),
+                    ("value", {
+                        let code = format!("```rivet\n{}\n```", a.describe(&meaning));
+                        match &meaning {
+                            Meaning::Own(sym) => match a.doc(*sym) {
+                                Some(doc) => format!("{code}\n\n{doc}"),
+                                None => code,
+                            },
+                            Meaning::Roblox(..) => code,
+                        }
+                    }),
                 ]
             ),
             ("range", range_in(a, span)),
@@ -1167,12 +1185,17 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         message.push_str(h);
     }
     let Some(lint) = d.lint else {
-        return obj![
+        // An error, with its code (`rivet explain <code>`) where it has one.
+        let mut e = obj![
             ("range", span_range(text, span)),
             ("severity", 1u32),
             ("source", "rivet"),
             ("message", message),
         ];
+        if let (Some(code), Json::Obj(fields)) = (d.code(), &mut e) {
+            fields.push(("code".to_string(), Json::from(code)));
+        }
+        return e;
     };
     // A warning, named by its lint; code that does nothing is shown faded
     // (the tag Unnecessary), as editors show unused code.

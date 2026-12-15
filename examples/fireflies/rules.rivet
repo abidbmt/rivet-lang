@@ -9,22 +9,22 @@ pub enum Glow {
     Amber
     Green
     Blue
-}
 
--- The jar after this one, round and round.
-pub fn next_jar(jar: Glow) -> Glow {
-    match jar {
-        Amber => .Green
-        Green => .Blue
-        Blue => .Amber
+    -- The jar after this one, round and round.
+    fn next_jar(self) -> Glow {
+        match self {
+            Amber => .Green
+            Green => .Blue
+            Blue => .Amber
+        }
     }
-}
 
-pub fn glow_name(glow: Glow) -> string {
-    match glow {
-        Amber => "amber"
-        Green => "green"
-        Blue => "blue"
+    fn name(self) -> string {
+        match self {
+            Amber => "amber"
+            Green => "green"
+            Blue => "blue"
+        }
     }
 }
 
@@ -33,25 +33,12 @@ pub fn points(fly: Glow, jar: Glow) -> int {
     if fly == jar { 2 } else { 1 }
 }
 
--- 75 seconds as "1:15".
-pub fn clock(seconds: int) -> string {
-    let rest = seconds % 60
-    let pad = if rest < 10 { "0" } else { "" }
-    "{seconds // 60}:{pad}{rest}"
-}
-
 test("a jar of its own glow counts two") {
     expect(points(.Green, .Green) == 2)
     expect(points(.Green, .Blue) == 1)
 }
 
 test("the jars go round") {
-    expect(next_jar(.Amber) == .Green)
-    expect(next_jar(next_jar(.Green)) == .Amber)
-}
-
-test("a clock reads minutes and seconds") {
-    expect(clock(75) == "1:15")
-    expect(clock(9) == "0:09")
-    expect(clock(90) == "1:30")
+    expect(Glow.Amber.next_jar() == .Green)
+    expect(Glow.Green.next_jar().next_jar() == .Amber)
 }

@@ -1,4 +1,4 @@
-use rules.{Weapon, Ability, MAX_LEVEL, weapon_name, ability_name, weapon_price, ability_price, upgrade_price}
+use rules.{Weapon, Ability, MAX_LEVEL, upgrade_price}
 use rivet.note.{tell}
 
 -- What a player keeps between visits.
@@ -25,7 +25,7 @@ pub let PACK_COINS = 250
 @limit(per_second: 4)
 pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
-    let name = weapon_name(weapon)
+    let name = "{weapon}"
 
     if let level = fighter.guns[weapon] {
         if level >= MAX_LEVEL {
@@ -46,7 +46,7 @@ pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
         return
     }
 
-    let cost = weapon_price(weapon)
+    let cost = weapon.price()
 
     if fighter.coins < cost {
         tell(player, "The {name}: {cost} coins, and you have {fighter.coins}")
@@ -62,7 +62,7 @@ pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
 @limit(per_second: 4)
 pub server remote fn buy_ability(player: Player, ability: Ability) {
     let fighter = Fighter.of(player) ?? return
-    let name = ability_name(ability)
+    let name = "{ability}"
 
     if fighter.powers[ability] == true {
         fighter.ability = ability
@@ -70,7 +70,7 @@ pub server remote fn buy_ability(player: Player, ability: Ability) {
         return
     }
 
-    let cost = ability_price(ability)
+    let cost = ability.price()
 
     if fighter.coins < cost {
         tell(player, "{name}: {cost} coins, and you have {fighter.coins}")
@@ -89,7 +89,7 @@ pub server remote fn hold(player: Player, weapon: Weapon) {
     let fighter = Fighter.of(player) ?? return
 
     if fighter.guns[weapon] == nil {
-        tell(player, "Buy the {weapon_name(weapon)} in the shop (B) first")
+        tell(player, "Buy the {weapon} in the shop (B) first")
         return
     }
 
@@ -97,7 +97,7 @@ pub server remote fn hold(player: Player, weapon: Weapon) {
 }
 
 -- 250 coins for Robux: given once for each purchase, and saved before Roblox hears it was.
-@product(3485522871)
+@product("250 coins", robux: 25)
 pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     fighter.coins += PACK_COINS
     fighter.packs += 1

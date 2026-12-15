@@ -4,6 +4,47 @@ pub enum Fruit {
     Apple
     Pear
     Plum
+
+    fn name(self, count: int) -> string {
+        let one = match self {
+            Apple => "Apple"
+            Pear => "Pear"
+            Plum => "Plum"
+        }
+
+        if count == 1 { "1 {one}" } else { "{count} {one}s" }
+    }
+
+    -- What the stall pays for one fruit.
+    fn price(self) -> int {
+        match self {
+            Apple => 2
+            Pear => 3
+            Plum => 5
+        }
+    }
+
+    -- How many fruit a ripe tree gives.
+    fn crop(self) -> int {
+        match self {
+            Apple => 4
+            Pear => 3
+            Plum => 2
+        }
+    }
+
+    -- A pie takes 3 apples, 2 pears and a plum: 17 coins of fruit, 40 as a pie.
+    fn needs(self) -> int {
+        match self {
+            Apple => 3
+            Pear => 2
+            Plum => 1
+        }
+    }
+
+    fn all() -> [Fruit] {
+        [.Apple, .Pear, .Plum]
+    }
 }
 
 pub let REACH = 12        -- how near a tree or the stall a player must stand
@@ -12,48 +53,6 @@ pub let BASKET = 24       -- fruit a basket holds
 pub let PIE = 40          -- what the stall pays for a pie
 pub let MOST_ASKED = 999  -- the most coins a trade may ask
 
--- Every fruit, commonest first.
-pub fn fruits() -> [Fruit] {
-    [.Apple, .Pear, .Plum]
-}
-
-pub fn fruit_name(fruit: Fruit, count: int) -> string {
-    let one = match fruit {
-        Apple => "Apple"
-        Pear => "Pear"
-        Plum => "Plum"
-    }
-
-    if count == 1 { "1 {one}" } else { "{count} {one}s" }
-}
-
--- What the stall pays for one fruit.
-pub fn price(fruit: Fruit) -> int {
-    match fruit {
-        Apple => 2
-        Pear => 3
-        Plum => 5
-    }
-}
-
--- How many fruit a ripe tree gives.
-pub fn crop(fruit: Fruit) -> int {
-    match fruit {
-        Apple => 4
-        Pear => 3
-        Plum => 2
-    }
-}
-
--- A pie takes 3 apples, 2 pears and a plum: 17 coins of fruit, 40 as a pie.
-pub fn needs(fruit: Fruit) -> int {
-    match fruit {
-        Apple => 3
-        Pear => 2
-        Plum => 1
-    }
-}
-
 pub fn held(basket: [Fruit: int], fruit: Fruit) -> int {
     basket[fruit] ?? 0
 }
@@ -61,7 +60,7 @@ pub fn held(basket: [Fruit: int], fruit: Fruit) -> int {
 pub fn basket_count(basket: [Fruit: int]) -> int {
     var n = 0
 
-    for fruit in fruits() {
+    for fruit in Fruit.all() {
         n += held(basket, fruit)
     }
 
@@ -72,8 +71,8 @@ pub fn basket_count(basket: [Fruit: int]) -> int {
 pub fn pies_in(basket: [Fruit: int]) -> int {
     var pies = BASKET
 
-    for fruit in fruits() {
-        pies = math.min(pies, held(basket, fruit) // needs(fruit))
+    for fruit in Fruit.all() {
+        pies = math.min(pies, held(basket, fruit) // fruit.needs())
     }
 
     pies
@@ -84,8 +83,8 @@ pub fn sale(basket: [Fruit: int]) -> int {
     let pies = pies_in(basket)
     var coins = pies * PIE
 
-    for fruit in fruits() {
-        coins += (held(basket, fruit) - pies * needs(fruit)) * price(fruit)
+    for fruit in Fruit.all() {
+        coins += (held(basket, fruit) - pies * fruit.needs()) * fruit.price()
     }
 
     coins

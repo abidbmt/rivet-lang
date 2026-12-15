@@ -1,46 +1,78 @@
-asset-errors.rivet:2:30: error: `priority:` is one of Roblox's animation priorities
+asset-errors.rivet:2:30: error[asset]: `priority:` is one of Roblox's animation priorities
   2 |     @id(522635514, priority: .Loud)
     |                              ^^^^^
    help: `.Idle`, `.Movement`, `.Action`, `.Action2`, `.Action3`, `.Action4`, `.Core`: an animation of a higher one plays over a lower one
-asset-errors.rivet:5:9: error: an asset id is written as its number
+asset-errors.rivet:5:9: error[asset]: an asset id is written as its number
   5 |     @id("rbxassetid://9114725984", volume: 0.6)
     |         ^^^^^^^^^^^^^^^^^^^^^^^^^
    help: `@id(9114725984)`
-asset-errors.rivet:8:20: error: an animation has no `volume:`
+asset-errors.rivet:8:20: error[asset]: an animation has no `volume:`
   8 |     @id(507768375, volume: 1)
     |                    ^^^^^^
    help: an animation takes `priority:`, `looped:`
-asset-errors.rivet:11:5: error: an asset struct holds `Animation`s and `Sound`s: `tree` is a `Part`
+asset-errors.rivet:11:5: error[asset]: an asset struct holds `Animation`s, `Sound`s and `Image`s: `tree` is a `Part`
   11 |     tree: Part
      |     ^^^^
     help: `@id(522635514)` before `chop: Animation`, or `@id(9114725984)` before `thunk: Sound`
-asset-errors.rivet:13:5: error: `swish` doesn't say which sound it is
+asset-errors.rivet:13:5: error[asset]: `swish` doesn't say which sound it is
   13 |     swish: Sound
      |     ^^^^^
     help: `@id(...)` before it, with the id Creator Hub shows for a sound
-asset-errors.rivet:25:8: error: a `Part` can't play an animation
-  25 | Axe.of(tree).chop.Play()
+asset-errors.rivet:15:11: error[asset]: `../sounds/thunk.ogg` is not a path inside the game's folder
+  15 |     @file("../sounds/thunk.ogg")
+     |           ^^^^^^^^^^^^^^^^^^^^^
+    help: a path from the folder that holds rivet.toml, with `/` between folders: `@file("sounds/thunk.ogg")`
+asset-errors.rivet:18:11: error[asset]: Roblox can't take `sounds/thunk.mp4` as a sound
+  18 |     @file("sounds/thunk.mp4")
+     |           ^^^^^^^^^^^^^^^^^^
+    help: a sound is a .mp3, .ogg, .wav or .flac file
+asset-errors.rivet:21:11: error[asset]: an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`
+  21 |     @file("anims/chop.rbxm")
+     |           ^^^^^^^^^^^^^^^^^
+    help: `@id(522635514)`, the id Studio gives it when it is saved to Roblox
+asset-errors.rivet:24:11: error[asset]: `@file` takes the file's path in the game's folder, in quotes
+  24 |     @file(9114725984)
+     |           ^^^^^^^^^^
+    help: `@file("images/coin.png")`
+asset-errors.rivet:33:5: error[asset]: `Strides` is `Moves`, and `chop` isn't one of a character's moves
+  33 |     chop: Animation
+     |     ^^^^
+    help: a character's moves are `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`; put `chop` in an asset struct of its own
+asset-errors.rivet:36:5: error[asset]: `Strides` is `Moves`, a character's moves, and `step` is a sound
+  36 |     step: Sound
+     |     ^^^^
+    help: put `step` in an asset struct of its own
+asset-errors.rivet:44:21: error[asset]: an asset struct is `Moves`, or nothing after its `:`
+  44 | asset struct Carry: Priced {
+     |                     ^^^^^^
+    help: `asset struct Heavy: Moves` gives a character its walk, run and idle; a trait names what a plain `struct` has
+asset-errors.rivet:50:11: error[asset]: `Swing.animate` gives a character its moves, and `Swing` isn't `Moves`
+  50 |     Swing.animate(body)
+     |           ^^^^^^^
+    help: `asset struct Swing: Moves`, each of its fields one of `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`
+asset-errors.rivet:54:8: error[asset]: a `Part` can't play an animation
+  54 | Axe.of(tree).chop.Play()
      |        ^^^^
     help: give a model with a `Humanoid` or an `AnimationController`, such as a player's `Character`
-asset-errors.rivet:27:14: error: `Axe` has no asset `chopp`
-  27 | Axe.of(tree).chopp.Play()
+asset-errors.rivet:56:14: error[asset]: `Axe` has no asset `chopp`
+  56 | Axe.of(tree).chopp.Play()
      |              ^^^^^
     help: did you mean `chop`?
-asset-errors.rivet:29:1: error: `Axe.of(x)` reads one asset: `Axe.of(x).chop`
-  29 | Axe.of(tree)
+asset-errors.rivet:58:1: error[asset]: `Axe.of(x)` reads one asset: `Axe.of(x).chop`
+  58 | Axe.of(tree)
      | ^^^^^^^^^^^^
-asset-errors.rivet:30:11: error: `Axe` is an asset struct: `Axe.of(x).chop` is its `chop` loaded on x
-  30 | let axe = Axe
+asset-errors.rivet:59:11: error[asset]: `Axe` is an asset struct: `Axe.of(x).chop` is its `chop` loaded on x
+  59 | let axe = Axe
      |           ^^^
-asset-errors.rivet:31:7: error: `Moves.chop` isn't one of a character's moves, which `animate` gives
-  31 | Moves.animate(workspace.FindFirstChild("Ana"))
-     |       ^^^^^^^
-    help: a character's moves are `idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`; put `chop` in an asset struct of its own
-asset-errors.rivet:31:15: error: `Moves.animate` takes an Instance, and this is Instance?
-  31 | Moves.animate(workspace.FindFirstChild("Ana"))
-     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+asset-errors.rivet:60:17: error[wrong-type]: `Strides.animate` takes an Instance, and this is Instance?
+  60 | Strides.animate(workspace.FindFirstChild("Ana"))
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: it may be nil: name it first, as in `let body = player.Character ?? return`
-asset-errors.rivet:32:12: error: `until` after a call goes with an asset struct's `animate`
-  32 | print("x") until tree
+asset-errors.rivet:61:12: error[asset]: `until` after a call goes with an asset struct's `animate`
+  61 | print("x") until tree
      |            ^^^^^
     help: a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
+asset-errors.rivet:62:1: error[asset]: `Axe.coin` is an image's id, the same for every Instance
+  62 | Axe.of(tree).coin
+     | ^^^^^^^^^^^^^^^^^
+    help: `label.Image = Axe.coin`

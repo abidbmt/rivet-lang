@@ -13,6 +13,45 @@ pub enum Curio {
     Astrolabe
     Crown
     DragonEgg
+
+    fn name(self) -> string {
+        match self {
+            Teacup => "Porcelain teacup"
+            Pocketwatch => "Brass pocketwatch"
+            Snowglobe => "Snowglobe"
+            Compass => "Ship's compass"
+            MusicBox => "Music box"
+            Telescope => "Telescope"
+            Hourglass => "Hourglass"
+            Globe => "Old globe"
+            Lantern => "Storm lantern"
+            Astrolabe => "Astrolabe"
+            Crown => "Jewelled crown"
+            DragonEgg => "Dragon egg"
+        }
+    }
+
+    -- What the catalogue says a curio is worth: a collection's worth is the sum.
+    fn worth(self) -> int {
+        match self {
+            Teacup => 40
+            Pocketwatch => 60
+            Snowglobe => 80
+            Compass => 90
+            MusicBox => 140
+            Telescope => 180
+            Hourglass => 220
+            Globe => 260
+            Lantern => 320
+            Astrolabe => 500
+            Crown => 700
+            DragonEgg => 1000
+        }
+    }
+
+    fn all() -> [Curio] {
+        [.Teacup, .Pocketwatch, .Snowglobe, .Compass, .MusicBox, .Telescope, .Hourglass, .Globe, .Lantern, .Astrolabe, .Crown, .DragonEgg]
+    }
 }
 
 pub enum Rarity {
@@ -27,48 +66,8 @@ pub let SOLD_SECONDS = 5    -- how long a sale stays on the screens before the n
 pub let INCOME = 10         -- coins each collector gets every 10 seconds in the hall
 pub let MARROW = "Old Marrow"
 
--- Every curio, from the commonest to the rarest.
-pub fn curios() -> [Curio] {
-    [.Teacup, .Pocketwatch, .Snowglobe, .Compass, .MusicBox, .Telescope, .Hourglass, .Globe, .Lantern, .Astrolabe, .Crown, .DragonEgg]
-}
-
-pub fn curio_name(curio: Curio) -> string {
-    match curio {
-        Teacup => "Porcelain teacup"
-        Pocketwatch => "Brass pocketwatch"
-        Snowglobe => "Snowglobe"
-        Compass => "Ship's compass"
-        MusicBox => "Music box"
-        Telescope => "Telescope"
-        Hourglass => "Hourglass"
-        Globe => "Old globe"
-        Lantern => "Storm lantern"
-        Astrolabe => "Astrolabe"
-        Crown => "Jewelled crown"
-        DragonEgg => "Dragon egg"
-    }
-}
-
--- What the catalogue says a curio is worth: a collection's worth is the sum.
-pub fn worth(curio: Curio) -> int {
-    match curio {
-        Teacup => 40
-        Pocketwatch => 60
-        Snowglobe => 80
-        Compass => 90
-        MusicBox => 140
-        Telescope => 180
-        Hourglass => 220
-        Globe => 260
-        Lantern => 320
-        Astrolabe => 500
-        Crown => 700
-        DragonEgg => 1000
-    }
-}
-
 pub fn rarity(curio: Curio) -> Rarity {
-    let w = worth(curio)
+    let w = curio.worth()
     if w >= 500 { .Legendary } else if w >= 140 { .Rare } else { .Common }
 }
 
@@ -85,7 +84,7 @@ fn weight(curio: Curio) -> int {
 pub fn pick(roll: int) -> Curio {
     var left = roll
 
-    for curio in curios() {
+    for curio in Curio.all() {
         left -= weight(curio)
 
         if left <= 0 {
@@ -98,7 +97,7 @@ pub fn pick(roll: int) -> Curio {
 
 -- The first bid on a curio: a quarter of its worth, in tens.
 pub fn opening(curio: Curio) -> int {
-    worth(curio) // 40 * 10
+    curio.worth() // 40 * 10
 }
 
 -- What a bid that raises by this much comes to: the opening price first.
@@ -116,7 +115,7 @@ pub fn collection_worth(owned: [Curio: int]) -> int {
     var total = 0
 
     for (curio, count) in owned {
-        total += worth(curio) * count
+        total += curio.worth() * count
     }
 
     total
@@ -137,7 +136,7 @@ pub fn title(total: int) -> string {
 test("every roll from 1 to 100 picks a curio, and the weights add up to 100") {
     var total = 0
 
-    for curio in curios() {
+    for curio in Curio.all() {
         total += weight(curio)
     }
 

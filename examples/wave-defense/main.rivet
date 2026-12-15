@@ -30,19 +30,19 @@ client let HINT = "Click to place a turret (20 coins). Press R for a wall (5 coi
 enum Kind {
     Turret
     Wall
-}
 
-fn price(kind: Kind) -> int {
-    match kind {
-        Turret => 20
-        Wall => 5
+    fn price(self) -> int {
+        match self {
+            Turret => 20
+            Wall => 5
+        }
     }
-}
 
-fn name(kind: Kind) -> string {
-    match kind {
-        Turret => "turret"
-        Wall => "wall"
+    fn name(self) -> string {
+        match self {
+            Turret => "turret"
+            Wall => "wall"
+        }
     }
 }
 
@@ -149,10 +149,10 @@ fn key_of(at: Vector3) -> int {
 
 server remote fn build(player: Player, kind: Kind, at: Vector3) {
     let progress = Progress.of(player) ?? return
-    let cost = price(kind)
+    let cost = kind.price()
 
     if progress.coins < cost {
-        tell(player, "A {name(kind)} costs {cost} coins, and you have {progress.coins}")
+        tell(player, "A {kind.name()} costs {cost} coins, and you have {progress.coins}")
         return
     }
 
@@ -172,7 +172,7 @@ server remote fn build(player: Player, kind: Kind, at: Vector3) {
     let height = if kind == .Turret { 5 } else { 3 }
 
     let part = Part(
-        Name: name(kind),
+        Name: kind.name(),
         Size: Vector3(CELL, height, CELL),
         CFrame: CFrame(spot + Vector3(0, height / 2, 0)),
         Color: if kind == .Turret { Color3.fromRGB(60, 120, 230) } else { Color3.fromRGB(130, 130, 130) },
