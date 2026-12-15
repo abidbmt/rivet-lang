@@ -34,7 +34,7 @@ Keep the rules a game's tests check in functions with no Roblox in them, such as
 
 ## Time that jumps
 
-A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running every `spawn` block, `after` timer and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
+A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
 
 ```rivet
 var shield_up = false

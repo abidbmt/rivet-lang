@@ -2,7 +2,7 @@
 -- port (server.rivet) run on Luau's command-line tool against the same world and print what they do. Every
 -- result read from it is the stand-in's, not Roblox's. Signals run their handlers at once, each in a thread of
 -- its own (Roblox's immediate mode, not the deferred mode stage 2's stand-in takes; both programs meet the
--- same one). `task.wait` waits on the stand-in's clock, which play.luau moves. A data store's calls wait until
+-- same one). `task.wait` waits on the stand-in's clock, which play.luau moves and `os.clock` reads. A data store's calls wait until
 -- the clock next moves, and may fail. `math.random` is Luau's, seeded once, so both programs draw the same
 -- numbers in the same order. What it prints is the world's side of each effect: an instance put in place or
 -- destroyed, a save, a sound, a tag, a value set.
@@ -43,8 +43,14 @@ end
 
 local task = {
 	wait = function(seconds) sleep(seconds or 0); return seconds end,
-	spawn = function(f, ...) resume(coroutine.create(f), ...) end,
+	spawn = function(f, ...)
+		local thread = if type(f) == "thread" then f else coroutine.create(f)
+		resume(thread, ...)
+		return thread
+	end,
 }
+-- `os.clock()` reads the stand-in's clock, as `task.wait` waits on it.
+local os = setmetatable({ clock = function() return clock end }, { __index = os })
 
 -- Data types.
 local Vector3 = { new = function(x, y, z) return vector.create(x or 0, y or 0, z or 0) end }

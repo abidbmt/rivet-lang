@@ -12,14 +12,11 @@ pub fn after_one(seconds: number, ran: fn()) -> Lifetime {
     life
 }
 
-pub fn every(seconds: number, ran: fn()) -> Lifetime {
+pub fn repeating(seconds: number, ran: fn()) -> Lifetime {
     let life = Lifetime()
 
-    spawn until life {
-        loop {
-            await task.wait(seconds)
-            ran()
-        }
+    every(seconds) until life {
+        ran()
     }
 
     life
