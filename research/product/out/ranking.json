@@ -60,7 +60,7 @@
    "id": "P32",
    "area": "Ship and run live",
    "name": "What is built in Studio saved back to the project",
-   "rivet": "missing: the map lives in the owner's place; the sync thread sends files to Studio, one way",
+   "rivet": "missing: the map lives in the owner's place; Rivet's Studio plugin (PR 118) sends each build to Studio, and a script changed in Studio is put back, so Studio's changes never reach the files",
    "standard": 0.8333333333333334,
    "built": 9,
    "asked": 278,

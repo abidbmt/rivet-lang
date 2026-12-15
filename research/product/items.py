@@ -256,7 +256,7 @@ ITEMS = [
          fix=r'\bdeprecat\w*\b|\bbreaking change\b|\bnew (api|syntax)\b|\bmigrat\w*\b',
          files=r'$^'),
     dict(id='P32', area='Ship and run live', name='What is built in Studio saved back to the project',
-         rivet='missing: the map lives in the owner\'s place; the sync thread sends files to Studio, one way',
+         rivet='missing: the map lives in the owner\'s place; Rivet\'s Studio plugin (PR 118) sends each build to Studio, and a script changed in Studio is put back, so Studio\'s changes never reach the files',
          std=std('- - - - - - - p y y'),
          df=r'\b(rojo|sync\w*)\b|\bversion (control|history)\b|\bold version\b|\bgit\b|\bteam create\b.*\b(merge|conflict|branch)',
          proj=r'\b(two[- ]way|bidirectional|sync ?back|syncback|decompile places?|place (files? )?into (a )?folder|version control|branches for|using diffs|diff friendly)\b|\binto a folder tree\b',

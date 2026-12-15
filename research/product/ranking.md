@@ -69,7 +69,7 @@ Written by `rank.py`. How each number is made is in [README.md](README.md). Each
 
 - **P7. Build Studio plugins in Rivet**: missing: Rivet builds games (a place and rivet.rbxm), not plugins
 - **P5. Rivet on macOS and Linux**: missing: only a Windows build ships; Studio runs on Windows and macOS
-- **P32. What is built in Studio saved back to the project**: missing: the map lives in the owner's place; the sync thread sends files to Studio, one way
+- **P32. What is built in Studio saved back to the project**: missing: the map lives in the owner's place; Rivet's Studio plugin (PR 118) sends each build to Studio, and a script changed in Studio is put back, so Studio's changes never reach the files
 - **P6. `rivet new` with several starting points**: part: `rivet new` writes one game, a pad that changes colour (PR 110)
 - **P10. Doc comments shown in the editor, and `rivet doc`**: missing: `--` comments only; hover shows types, never the comment above a name
 - **P19. Open Studio on the game and play it from `rivet` or the editor**: missing: the owner opens the place and presses Play; Studio's command line can open a place (EditFile)

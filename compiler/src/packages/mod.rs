@@ -1836,7 +1836,7 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         // path; these require by Instance. Off Roblox, the package's own
         // files see the tests' stand-ins for Roblox's globals.
         let from = tests.len();
-        top.sync_files(&at, &mut tests);
+        top.test_files(&at, &mut tests);
         for (_, text) in &mut tests[from..] {
             text.insert_str(0, STAND_INS);
         }

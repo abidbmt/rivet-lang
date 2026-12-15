@@ -308,7 +308,7 @@ Small games, each picked by the highest-ranked pain still open, run beside it, a
 
 **Track 2, working in Rivet day to day**
 
-**8. The `rivet` command.** One command that builds a game, syncs it to Studio while you edit, and runs its tests. Rojo and Lune are no longer needed. Answers pains 30, 33 and 35. Done when: you change a line, save, and see the change in Studio without doing anything else. **Built 14 December:** `rivet dev`, with Studio's own Script Sync, and Rivet's own place files; you try it in Studio.
+**8. The `rivet` command.** One command that builds a game, syncs it to Studio while you edit, and runs its tests. Rojo and Lune are no longer needed. Answers pains 30, 33 and 35. Done when: you change a line, save, and see the change in Studio without doing anything else. **Built 14 December:** `rivet dev`, with Studio's own Script Sync, and Rivet's own place files; you try it in Studio. **Changed 15 December:** Script Sync is gone. Rivet's own Studio plugin, which `rivet setup` and `rivet dev` put in, connects by itself to the `rivet dev` of the place's game, with nothing to set up in a place, and brings packages' text and models too.
 
 **9. The editor extension,** for VS Code first. Colours, errors as you type, completing names, jumping to where a name is made, and renaming, on Rivet's own language server. The colours come from how the compiler reads the code, so they always match the language. Answers pain 32. Done when: you open a game in your editor, type a mistake, and see the error under it before you save. **Built 14 December:** `rivet lsp` and the VS Code extension in `editors/vscode`, checked in VS Code itself, run headless; you try it in your editor.
 
