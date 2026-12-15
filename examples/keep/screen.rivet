@@ -94,8 +94,8 @@ client input struct Spells {
 }
 
 client {
-    let player = Players.LocalPlayer ?? return
-    let gui = await player.PlayerGui ?? return
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Keep", ResetOnSpawn: false, Parent: gui) {
         -- The round, and the heart's health.
@@ -230,7 +230,7 @@ client {
         }
     }
 
-    let mouse = player.GetMouse() ?? return
+    let mouse = me.GetMouse() ?? return
 
     on Spells.bolt.Pressed {
         bolt(mouse.Hit.Position)

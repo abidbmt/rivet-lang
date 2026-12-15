@@ -3430,6 +3430,57 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     the docs thread found it in language.md's own Errors sample. The form was the Result entry's (2026-12-14) from the start, but the checker read any name among a case's values as a new name, at -O0 and -O1 alike. A name alone already names a case at an arm's start (`Walking =>`), so among values it does too, in every case's values (`Hitting(Sword, swing)`) and a Roblox enum's items (`Ok(Neon)`): one form, as Rust reads a variant in scope and OCaml and Haskell read a capital letter. Swift's `.tooPoor` would be a second spelling of the same case, so `Err(.TooPoor)` stays an error that now says a pattern names a case alone. A capitalised name that is no case is an error with the nearest case, since taking it as a name would match every value without a word, the bug's own shape. The arm's guard tests the value where it is (`r[2] == 1`, nothing made), arms that name every case cover the case, and the last one runs untested; `match` says what is left, `misses Err(Locked)`. The lint named no case for a Result; it says `Err` now, and finds an arm whose case an arm above named. Not built: a case's values named inside another case's (`Err(Roblox(message))`), and `|` between `Ok(_)` and `Err(TooPoor)`.
   undo:    easy: check.rs value_pattern, case_in_value, inner_test, join_inner; typed.rs Within; luau.rs `covers`; lints.rs dead_arms
 
+2026-12-15  The games in the guide's forms: a round is a loop that waits, a handler that runs once ends its own Lifetime
+  before:  enum Round {                                        -- wave-defense: a round stepped every frame, a sign set by hand
+               Lobby(starts: number)
+               Fighting(wave: int)
+               Resting(wave: int, ends: number)
+               Over(again: number)
+           }
+
+           fn step_round(now: number) {
+               match round {
+                   Lobby(starts) => {
+                       show("Wave 1 in {math.ceil(starts - now)}")
+
+                       if now >= starts {
+                           round = .Fighting(wave: 1)
+                           spawn_wave(1)
+                       }
+                   }
+                   ...
+               }
+           }
+
+           var taken = false                                   -- coin-field: a flag tested on every touch
+
+           on coin.Touched |hit| {
+               if taken { return }
+               ...
+               taken = true
+           }
+  after:   spawn {
+               loop {
+                   base_health = BASE_HEALTH
+                   await count_down(LOBBY, |seconds| { stage = .Lobby(seconds) })
+                   let held = await play_waves()
+                   end_round(held)
+                   await task.wait(10)
+               }
+           }
+
+           TextLabel(Text: sign_text(), ...)                   -- the sign follows `stage` and `base_health`
+
+           let untaken = Lifetime(within: coin)
+
+           on coin.Touched until untaken |hit| {
+               ...
+               untaken.end()
+               coin.Destroy()
+           }
+  why:     the owner, 2026-12-15: the games aren't ideal Rivet. The second pass, over what the warnings can't see: wave-defense's round reads in the order it is played, as keep's does; lobby's arena is one tree, its tiles fall once through a `Lifetime`, and `defer` takes it away however the match ends; coin-field's coin pays once the same way; arena names `by:` and `size:` at the call and lets `by` default; fireflies' meadow, timber's trees and apiary's flowers go in as one tree; fifteen games' clients read `Players.LocalPlayer!`, named `me`; five Instances written on one line take a line a property. docs/style.md gains the two forms. Left as they are, for forms being built (step 20): 19 loops that find one item, and 74 functions that match one enum, which become `find` and enum methods.
+  undo:    easy: each game's own diff
+
 2026-12-15  An error's own fix is a quick fix, and the editor shows calls, types and an outline
   before:  round.rivet:44:9: error: no name `lft` here
              help: did you mean `left`?

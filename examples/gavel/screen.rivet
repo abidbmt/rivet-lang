@@ -36,7 +36,7 @@ client fn clock_text() -> string {
 }
 
 client fn mine(name: string?) -> bool {
-    name == Players.LocalPlayer?.DisplayName
+    name == Players.LocalPlayer!.DisplayName
 }
 
 client fn bid_button(raise: int, x: int) -> TextButton {

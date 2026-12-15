@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 450 30 454 0 456 5 458 6 459 7 460 8 461 9 462 5 464 18 465 19 467 22 468 23 469 22 471 26 472 27 473 26 475 30 485 31 498 35 499 36 500 38 502 39 503 40 504 41 505 42 506 43 507 44 508 45 509 46 510 47 511 50 513 52 514 53 518 54 528 55 534 56 540 57 541 58 543 59 545 61 546 62 547 63 548 64 553 69 554 70 557 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 549 30 553 0 555 5 557 6 558 7 559 8 560 9 561 5 563 18 564 19 566 22 567 23 568 22 570 26 571 27 572 26 574 30 584 31 597 35 598 36 599 38 601 39 602 40 603 41 604 42 605 43 606 44 607 45 608 46 609 47 610 50 612 52 613 53 623 54 629 55 635 56 636 57 638 58 640 60 641 61 646 66 647 67 650 0", {"main.rivet", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -179,6 +179,105 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	end
 
 	return item
+end
+
+local rivet_tied = 0
+local rivet_lives = {}
+rivet_lives.__index = rivet_lives
+
+local function rivet_untie(item: any)
+	if type(item) == "thread" then
+		if not pcall(task.cancel, item) then
+			task.defer(task.cancel, item)
+		end
+	elseif type(item) == "function" then
+		task.spawn(item)
+	else
+		item:Disconnect()
+	end
+end
+
+local function rivet_tie<T>(item: T, life: any): T
+	if not life.live then
+		rivet_untie(item)
+
+		if type(item) == "thread" then
+			return coroutine.create(function() end) :: any
+		end
+
+		return item
+	end
+
+	rivet_tied += 1
+
+	if type(item) == "thread" then
+		life.threads[item] = rivet_tied
+	else
+		life.items[item] = rivet_tied
+	end
+
+	return item
+end
+
+local function rivet_life_end(life: any)
+	if not life.live then
+		return
+	end
+
+	life.live = false
+
+	if life.watch ~= nil then
+		life.watch:Disconnect()
+	end
+
+	if life.within ~= nil then
+		life.within.items[life] = nil
+	end
+
+	local ending = {}
+
+	for item, n in life.items do
+		table.insert(ending, { n, item })
+	end
+
+	for thread, n in life.threads do
+		table.insert(ending, { n, thread })
+	end
+
+	table.sort(ending, function(a, b)
+		return a[1] > b[1]
+	end)
+
+	for _, e in ending do
+		rivet_untie(e[2])
+	end
+end
+
+rivet_lives.Disconnect = rivet_life_end
+
+function rivet_lives.Connect(life: any, f: () -> ()): any
+	rivet_tie(f, life)
+
+	return {
+		Disconnect = function()
+			life.items[f] = nil
+		end,
+	}
+end
+
+local function rivet_life(within: any?): any
+	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+
+	if getmetatable(within) == rivet_lives then
+		life.within = within
+		rivet_tie(life, within)
+	elseif within ~= nil then
+		life.watch = within.Destroying:Connect(function()
+			rivet_life_end(life)
+		end)
+	end
+
+	return life
 end
 
 local rivet_scope: { any }? = nil
@@ -508,13 +607,9 @@ local function place_coin()
 	coin.CanCollide = false
 	coin.Position = random_spot()
 	coin.Parent = workspace
-	local taken: boolean = false
+	local untaken = rivet_life(coin)
 
-	coin.Touched:Connect(rivet_thread("`on` at main.rivet:52", function(hit)
-		if taken then
-			return
-		end
-
+	rivet_tie(coin.Touched:Connect(rivet_thread("`on` at main.rivet:52", function(hit)
 		local character = hit.Parent
 
 		if character ~= nil and not character:IsA("Model") then
@@ -537,17 +632,15 @@ local function place_coin()
 			return
 		end
 
-		taken = true
+		rivet_life_end(untaken)
 		collector.coins += kind.value
 		rivet_show(rivet_shows[1])
-		coin.Parent = nil
+		coin:Destroy()
 
-		task.delay(5, rivet_thread("`after` at main.rivet:61", function()
-			coin.Position = random_spot()
-			coin.Parent = workspace
-			taken = false
+		task.delay(5, rivet_thread("`after` at main.rivet:60", function()
+			place_coin()
 		end, true))
-	end, true))
+	end, true)), untaken)
 end
 
 for _ = 1, 30 do
