@@ -1,6 +1,8 @@
-# Decisions
+# Decisions, to 2026-12-15
 
 Every choice about Rivet, one entry each, newest last. Claude makes them; the owner overrules any of them at any time. Each says what changed, with the code before and after, why in one line, and how hard it is to undo.
+
+This file is closed: every entry since 2026-12-15 is a file of its own in [decisions/](decisions/README.md), so two pull requests never write the same lines. Read this file, then those, in name order.
 
 ```
 2026-12-13  The compiler is written in Rust, with no dependencies
