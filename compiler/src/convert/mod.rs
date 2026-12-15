@@ -152,7 +152,8 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             && !types.requires.values().any(|&r| r == i)
         {
             kept.insert(i);
-            why[i] = Some("no file requires it by its path, so it stays where Luau finds it".into());
+            why[i] =
+                Some("no file requires it by its path, so it stays where Luau finds it".into());
         }
     }
     // Each module a unit requires: one kept as Luau still requires it by
