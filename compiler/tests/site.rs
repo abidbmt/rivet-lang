@@ -373,13 +373,16 @@ fn pages_show_what_the_compiler_does() {
             specs.push(parse(&game, &std::fs::read_to_string(&p).unwrap()));
         }
     }
-    // In the order the games were made.
-    let number = |s: &Spec| -> u32 {
-        s.title
+    // In the order the games were made; a large game, which has no number,
+    // after them by name, so the order never hangs on the folder's.
+    let number = |s: &Spec| -> (u32, String) {
+        let n = s
+            .title
             .strip_prefix("Game ")
             .and_then(|t| t.split(':').next())
             .and_then(|n| n.parse().ok())
-            .unwrap_or(0)
+            .unwrap_or(u32::MAX);
+        (n, s.title.clone())
     };
     specs.sort_by_key(number);
     let games = Json::Arr(specs.iter().map(page).collect());
