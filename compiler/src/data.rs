@@ -171,7 +171,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
         Ty::Number => num(e)
             .map(number)
             .ok_or_else(|| "this is not a number".into()),
-        Ty::String => match kind {
+        Ty::String | Ty::Rich => match kind {
             ExprKind::String(s) => Ok(Json::Str(s.clone())),
             _ => Err("this is not a string in quotes".into()),
         },
@@ -486,7 +486,7 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
             .filter(|v| v.fract() == 0.0)
             .map(crate::luau::number),
         Ty::Number => raw.num().map(crate::luau::number),
-        Ty::String => raw.str().map(|s| {
+        Ty::String | Ty::Rich => raw.str().map(|s| {
             let mut out = String::new();
             crate::luau::write_string(&mut out, s);
             out

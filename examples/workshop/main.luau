@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1739 83 1751 17 1752 24 1753 25 1754 24 1755 26 1756 24 1757 27 1758 24 1759 28 1760 24 1761 17 1764 34 1765 35 1766 34 1767 36 1768 34 1769 37 1770 34 1771 38 1772 34 1773 17 1776 43 1777 44 1778 43 1779 45 1780 43 1781 46 1782 43 1783 47 1784 43 1785 17 1788 52 1789 17 1791 62 1792 63 1794 65 1795 66 1798 69 1799 66 1801 73 1802 74 1804 76 1805 77 1808 80 1809 77 1811 83 1821 86 1834 94 1835 95 1836 97 1839 98 1842 101 1843 98 1845 104 1846 105 1847 104 1849 119 1850 120 1851 121 1852 122 1853 123 1854 124 1855 127 1857 130 1859 132 1860 133 1866 134 1868 135 1871 136 1875 139 1876 141 1879 140 1891 144 1913 146 1919 147 1920 148 1921 150 1924 151 1925 152 1928 155 1930 156 1932 157 1935 145 1938 160 1939 162 1945 163 1946 165 1949 166 1950 167 1953 170 1955 171 1957 172 1960 161 1972 176 1973 177 1975 179 1976 180 1982 181 1986 184 1992 185 1994 187 1995 188 1996 189 2001 193 2002 189 2004 197 2006 198 2007 199 2008 200 2009 201 2010 202 2011 203 2012 204 2013 197 2015 207 2017 208 2018 209 2019 210 2020 211 2021 207 2023 214 2024 215 2025 216 2026 217 2027 218 2028 219 2029 220 2030 223 2034 225 2035 226 2038 229 2044 230 2047 231 2052 232 2053 233 2054 234 2055 235 2056 236 2057 230 2061 229 2062 214 2064 242 2065 243 2066 244 2072 245 2073 246 2075 247 2078 248 2080 249 2085 253 2086 254 2090 258 2091 259 2094 260 2096 262 2097 263 2100 266 2102 268 2103 269 2105 270 2108 271 2112 275 2116 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1745 83 1757 17 1758 24 1759 25 1760 24 1761 26 1762 24 1763 27 1764 24 1765 28 1766 24 1767 17 1770 34 1771 35 1772 34 1773 36 1774 34 1775 37 1776 34 1777 38 1778 34 1779 17 1782 43 1783 44 1784 43 1785 45 1786 43 1787 46 1788 43 1789 47 1790 43 1791 17 1794 52 1795 17 1797 62 1798 63 1800 65 1801 66 1804 69 1805 66 1807 73 1808 74 1810 76 1811 77 1814 80 1815 77 1817 83 1827 86 1840 94 1841 95 1842 97 1845 98 1848 101 1849 98 1851 104 1852 105 1853 104 1855 119 1856 120 1857 121 1858 122 1859 123 1860 124 1861 127 1863 130 1865 132 1866 133 1872 134 1874 135 1877 136 1881 139 1882 141 1885 140 1897 144 1919 146 1925 147 1926 148 1927 150 1930 151 1931 152 1934 155 1936 156 1938 157 1941 145 1944 160 1945 162 1951 163 1952 165 1955 166 1956 167 1959 170 1961 171 1963 172 1966 161 1978 176 1979 177 1981 179 1982 180 1988 181 1992 184 1998 185 2000 187 2001 188 2002 189 2007 193 2008 189 2010 197 2012 198 2013 199 2014 200 2015 201 2016 202 2017 203 2018 204 2019 197 2021 207 2023 208 2024 209 2025 210 2026 211 2027 207 2029 214 2030 215 2031 216 2032 217 2033 218 2034 219 2035 220 2036 223 2040 225 2041 226 2044 229 2050 230 2053 231 2058 232 2059 233 2060 234 2061 235 2062 236 2063 230 2067 229 2068 214 2070 242 2071 243 2072 244 2078 245 2079 246 2081 247 2084 248 2086 249 2091 253 2092 254 2096 258 2097 259 2100 260 2102 262 2103 263 2106 266 2108 268 2109 269 2111 270 2114 271 2118 275 2122 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -310,6 +310,12 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	if from ~= list then
 		table.move(from, 1, n, 1, list)
 	end
+end
+
+local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+local function rivet_rich(text: string): string
+	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })
@@ -1921,7 +1927,7 @@ local function hire(player, rivet_b)
 	local workshop_gears: number = workshop.gears
 
 	if workshop_gears < cost_ then
-		remote_tell:FireClient(player, Helper_name(helper) .. ": " .. short(cost_) .. " gears, and you have " .. short(workshop_gears))
+		remote_tell:FireClient(player, `{rivet_rich(Helper_name(helper))}: {rivet_rich(short(cost_))} gears, and you have {rivet_rich(short(workshop_gears))}`)
 		return
 	end
 
@@ -1929,7 +1935,7 @@ local function hire(player, rivet_b)
 	rivet_dirty(Workshop, workshop)
 	workshop.helpers[helper] = owned + 1
 	rivet_dirty(Workshop, workshop)
-	remote_tell:FireClient(player, `Hired: {Helper_name(helper)}, +{Helper_gives(helper)} gears a second`)
+	remote_tell:FireClient(player, `Hired: {rivet_rich(Helper_name(helper))}, +{Helper_gives(helper)} gears a second`)
 end
 
 remote_hire.OnServerEvent:Connect(rivet_thread("remote `hire`", hire, true, nil, 2))
@@ -1946,7 +1952,7 @@ local function sharpen(player)
 	local workshop_gears_: number = workshop.gears
 
 	if workshop_gears_ < cost_ then
-		remote_tell:FireClient(player, "Sharpening: " .. short(cost_) .. " gears, and you have " .. short(workshop_gears_))
+		remote_tell:FireClient(player, `Sharpening: {rivet_rich(short(cost_))} gears, and you have {rivet_rich(short(workshop_gears_))}`)
 		return
 	end
 
@@ -2105,7 +2111,7 @@ Workshop.loaded:Connect(rivet_thread("`on` at main.rivet:244", function(player, 
 			workshop.made += earned
 			rivet_show(rivet_shows[8])
 			rivet_dirty(Workshop, workshop)
-			remote_tell:FireClient(player, "While you were away, your helpers made " .. short(earned) .. " gears")
+			remote_tell:FireClient(player, `While you were away, your helpers made {rivet_rich(short(earned))} gears`)
 		end
 	end
 
