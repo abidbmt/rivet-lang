@@ -1360,6 +1360,9 @@ pub struct Writer<'g, 'a> {
     in_closure: u32,
     /// The current function's results, and whether it waits.
     ret_stack: Vec<(Option<usize>, bool)>,
+    /// The loops around, each with `ret_stack`'s length inside it and
+    /// whether `continue` goes to its next pass (not a `repeat`'s).
+    loops: Vec<(usize, bool)>,
     /// Names given to temporaries.
     temp: u32,
     /// Luau modules of the place this file uses, kept as Luau: by unit,
@@ -1396,6 +1399,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             pending_paths: Vec::new(),
             in_closure: 0,
             ret_stack: Vec::new(),
+            loops: Vec::new(),
             temp: 0,
             luau_uses: Default::default(),
             cast_vars: HashMap::new(),
@@ -2068,14 +2072,18 @@ impl<'g, 'a> Writer<'g, 'a> {
                     let c = self.cond(cond);
                     self.line(&format!("while {c} {{"));
                 }
+                self.loops.push((self.ret_stack.len(), true));
                 self.block(body);
+                self.loops.pop();
                 self.line("}");
                 1
             }
             StmtKind::Repeat { body, cond } => {
                 self.line("loop {");
                 self.indent += 1;
+                self.loops.push((self.ret_stack.len(), false));
                 self.block_body(&body.stmts, body.end_line, false);
+                self.loops.pop();
                 let c = self.cond(cond);
                 self.line(&format!("if {c} {{"));
                 self.line("    break");
@@ -2467,6 +2475,11 @@ impl<'g, 'a> Writer<'g, 'a> {
         }
         let v = *self.g.t.binding_var.get(&names[0].id)?;
         let name = self.g.var_name(v);
+        // A list of connections.
+        if self.g.t.lifetime_vars.contains(&v) {
+            self.line(&format!("let {name} = Lifetime()"));
+            return Some(1);
+        }
         if self.is_trove_new(&values[0]) {
             if let Some(Stmt {
                 kind: StmtKind::Call(c),
@@ -2509,6 +2522,63 @@ impl<'g, 'a> Writer<'g, 'a> {
         };
         self.on(&stmts[i], sig, &args[0], m == "Once", Some(until));
         Some(1)
+    }
+
+    /// `table.insert(conns, event:Connect(f))` of a list of connections:
+    /// its variable, the event, `Connect` or `Once`, and `f`.
+    fn lifetime_insert<'e>(&self, e: &'e Expr) -> Option<(usize, &'e Expr, &'e str, &'e Expr)> {
+        let ExprKind::Call(f, args) = &e.kind else {
+            return None;
+        };
+        let ExprKind::Field(lib, insert) = &f.kind else {
+            return None;
+        };
+        if !matches!(&lib.kind, ExprKind::Name(n) if n == "table") || insert != "insert" {
+            return None;
+        }
+        let [list, c] = args.as_slice() else {
+            return None;
+        };
+        let v = root_var(self.g.t, *self.g.t.expr_var.get(&list.id)?);
+        if !self.g.t.lifetime_vars.contains(&v) {
+            return None;
+        }
+        let ExprKind::Method(sig, m, fs) = &c.kind else {
+            return None;
+        };
+        let [f] = fs.as_slice() else {
+            return None;
+        };
+        Some((v, sig, m.as_str(), f))
+    }
+
+    /// `for _, c in conns do c:Disconnect() end` of a list of connections,
+    /// or of one a function gave back: its name.
+    fn lifetime_loop(&mut self, vars: &[Binding], exprs: &[Expr], body: &Block) -> Option<String> {
+        let [e] = exprs else {
+            return None;
+        };
+        let list = match &e.kind {
+            ExprKind::Call(f, args)
+                if matches!(&f.kind, ExprKind::Name(n) if n == "pairs" || n == "ipairs")
+                    && args.len() == 1 =>
+            {
+                &args[0]
+            }
+            _ => e,
+        };
+        let v = root_var(self.g.t, *self.g.t.expr_var.get(&list.id)?);
+        if self.g.t.lifetime_vars.contains(&v) {
+            return Some(self.g.var_name(v));
+        }
+        let [_, item] = vars else {
+            return None;
+        };
+        let disconnects = matches!(body.stmts.as_slice(), [Stmt { kind: StmtKind::Call(c), .. }]
+            if matches!(&c.kind, ExprKind::Method(o, m, args)
+                if m == "Disconnect" && args.is_empty() && matches!(&o.kind, ExprKind::Name(n) if *n == item.name)));
+        let lifetime = matches!(self.ty(list), Ty::Data(ref d) if d == "RBXScriptConnection");
+        (disconnects && lifetime).then(|| self.expr(list, L_POSTFIX).at(L_POSTFIX))
     }
 
     /// How many times a name is read.
@@ -2896,6 +2966,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         w.shadowed = std::mem::take(&mut self.shadowed);
         w.paths = self.paths.clone();
         w.ret_stack = self.ret_stack.clone();
+        w.loops = self.loops.clone();
         w.temp = self.temp;
         w.last = self.last;
         w.cast_vars = self.cast_vars.clone();
@@ -3149,6 +3220,21 @@ impl<'g, 'a> Writer<'g, 'a> {
             && matches!(self.ty(sig).strip(), Ty::Event(_))
         {
             self.on(s, sig, &args[0], m == "Once", None);
+            return;
+        }
+        // `table.insert(conns, event:Connect(f))` of a list of
+        // connections: `on event until conns`.
+        if let Some((list, sig, m, f)) = self.lifetime_insert(e) {
+            if matches!(self.ty(sig).strip(), Ty::Event(_)) {
+                let name = self.g.var_name(list);
+                self.on(s, sig, f, m == "Once", Some(name));
+            } else {
+                self.note(
+                    s.line,
+                    "a connection to a signal whose values Rivet doesn't know",
+                    true,
+                );
+            }
             return;
         }
         // `trove:Add(x)`: a connection is tied to it where it is made; an
@@ -3732,6 +3818,34 @@ impl<'g, 'a> Writer<'g, 'a> {
         let (heads, narrowed) = self.if_heads(cond, body);
         let paths = std::mem::take(&mut self.pending_paths);
         self.fold = None;
+        // A test of what is always there, or never: `if data.part` of a
+        // field never `nil`, `if not x` of a name that is never `nil`.
+        if let [head] = heads.as_slice()
+            && (head == "true" || head == "false")
+            && narrowed.is_empty()
+            && paths.is_empty()
+        {
+            let rest = &arms[1..];
+            let runs = if head == "true" {
+                Some(body)
+            } else if !rest.is_empty() {
+                self.if_chain(rest, otherwise, chained);
+                return;
+            } else {
+                otherwise
+            };
+            match (runs, chained) {
+                (Some(b), true) => {
+                    self.line("} else {");
+                    self.block(b);
+                    self.line("}");
+                }
+                (None, true) => self.line("}"),
+                (Some(b), false) => self.always(b),
+                (None, false) => {}
+            }
+            return;
+        }
         if chained {
             self.line(&format!("}} else if {} {{", heads[0]));
         } else {
@@ -3767,6 +3881,26 @@ impl<'g, 'a> Writer<'g, 'a> {
             self.if_chain(rest, otherwise, false);
             self.indent -= 1;
             self.line("}");
+        }
+    }
+
+    /// A block that always runs, as the lines around it; in a block of its
+    /// own when it makes names, so they stay inside.
+    fn always(&mut self, b: &Block) {
+        let names = b.stmts.iter().any(|s| {
+            matches!(
+                s.kind,
+                StmtKind::Local { .. } | StmtKind::LocalFunction { .. }
+            )
+        });
+        if names {
+            self.line("if true {");
+            self.block(b);
+            self.line("}");
+        } else {
+            let paths = self.paths.len();
+            self.block_body(&b.stmts, b.end_line, false);
+            self.paths.truncate(paths);
         }
     }
 
@@ -4183,6 +4317,14 @@ impl<'g, 'a> Writer<'g, 'a> {
         if self.g.t.vars[base].sets > 0 {
             return None;
         }
+        // A test that never holds: a name already of the class.
+        if let Filter::IsA(k) = filter
+            && value.is_none()
+            && !vt.is_opt()
+            && matches!(vt.strip(), Ty::Class(j) if roblox::api().is_a(j, k))
+        {
+            return Some(());
+        }
         // The narrowed name after the `if`.
         let after: Vec<usize> = self
             .g
@@ -4301,7 +4443,9 @@ impl<'g, 'a> Writer<'g, 'a> {
                 self.line(&format!("    let {name} = {a} + {k} * {stp}"));
             }
         }
+        self.loops.push((self.ret_stack.len(), true));
         self.block(body);
+        self.loops.pop();
         self.line("}");
     }
 
@@ -4316,6 +4460,11 @@ impl<'g, 'a> Writer<'g, 'a> {
     }
 
     fn gen_for(&mut self, s: &Stmt, vars: &[Binding], exprs: &[Expr], body: &Block) {
+        // Each connection of a list of them disconnected: its end.
+        if let Some(name) = self.lifetime_loop(vars, exprs, body) {
+            self.line(&format!("{name}.end()"));
+            return;
+        }
         let vs: Vec<Option<usize>> = vars
             .iter()
             .map(|b| self.g.t.binding_var.get(&b.id).copied())
@@ -4402,7 +4551,9 @@ impl<'g, 'a> Writer<'g, 'a> {
         } else {
             self.line(&format!("for ({k}, {v}) in {src} {{"));
         }
+        self.loops.push((self.ret_stack.len(), true));
         self.block(body);
+        self.loops.pop();
         self.line("}");
     }
 
@@ -4570,6 +4721,10 @@ impl<'g, 'a> Writer<'g, 'a> {
         let ExprKind::Table(fields) = &e.kind else {
             unreachable!()
         };
+        // An empty list of connections given back.
+        if self.g.t.empty_lifetimes.contains(&e.id) {
+            return "Lifetime()".into();
+        }
         let et = self.ty(e);
         let t = if matches!(target.strip(), Ty::Table(_)) {
             target.strip()
@@ -4754,21 +4909,51 @@ impl<'g, 'a> Writer<'g, 'a> {
             ExprKind::Cast(x, _) => {
                 let t = self.ty(e);
                 let xt = self.ty(x);
-                match (t.strip(), xt.strip()) {
-                    (Ty::Class(k), Ty::Class(j)) if k != j && roblox::api().is_a(k, j) => {
-                        let r = self.expr(x, L_CAST);
-                        let class = &roblox::api().classes[k].name;
-                        R::new(format!("{} as? {class}", r.at(L_CAST)), L_CAST)
+                let checked = match (t.strip(), xt.strip()) {
+                    (Ty::Class(k), Ty::Class(j)) if k != j && roblox::api().is_a(k, j) => Some(k),
+                    (Ty::Class(k), Ty::Dyn | Ty::Never) => Some(k),
+                    _ => None,
+                };
+                let Some(k) = checked else {
+                    // Already one, or `nil` only.
+                    if !t.is_opt() && xt.is_opt() && matches!(t.strip(), Ty::Class(_)) {
+                        let r = self.expr(x, L_COALESCE + 1);
+                        return self.checked(r.at(L_COALESCE + 1));
                     }
-                    (Ty::Class(k), Ty::Dyn | Ty::Never) => {
-                        let r = self.expr(x, L_CAST);
-                        let class = &roblox::api().classes[k].name;
-                        R::new(format!("{} as? {class}", r.at(L_CAST)), L_CAST)
-                    }
-                    _ => self.expr_inner(x),
+                    return self.expr_inner(x);
+                };
+                let r = self.expr(x, L_CAST);
+                let class = &roblox::api().classes[k].name;
+                let cast = format!("{} as? {class}", r.at(L_CAST));
+                if t.is_opt() {
+                    R::new(cast, L_CAST)
+                } else {
+                    self.checked(cast)
                 }
             }
         }
+    }
+
+    /// Luau's `x :: C`, said to be one, checked once: `x as? C ?? return`
+    /// in a function that gives back nothing, `?? continue` in a loop's
+    /// pass; elsewhere a stop that names the line, `(x as? C)!`.
+    fn checked(&mut self, opt: String) -> R {
+        match self.leave() {
+            Some(l) => R::new(format!("{opt} ?? {l}"), L_COALESCE),
+            None => R::new(format!("({opt})!"), L_POSTFIX),
+        }
+    }
+
+    /// How the code here leaves its pass or its function, if it can.
+    fn leave(&self) -> Option<&'static str> {
+        if let Some(&(depth, next)) = self.loops.last()
+            && depth == self.ret_stack.len()
+        {
+            return next.then_some("continue");
+        }
+        let (froot, _) = self.ret_stack.last()?;
+        let info = &self.g.t.funcs[(*froot)?];
+        self.g.ret_text(info).is_none().then_some("return")
     }
 
     fn interp_value(&mut self, x: &Expr) -> String {

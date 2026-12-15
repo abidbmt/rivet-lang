@@ -12,7 +12,7 @@ end
 local rivet_thread, rivet_trace
 
 do
-	local map, files, shift = "1 0 916 262 920 0 997 10 998 16 1002 17 1003 16 1005 18 1006 16 1007 19 1008 16 1009 10 1012 24 1016 25 1017 24 1019 26 1020 24 1021 27 1022 24 1023 10 1026 33 1030 34 1031 33 1033 35 1034 33 1035 36 1036 33 1037 10 1039 42 1040 43 1043 44 1044 43 1045 45 1046 43 1047 46 1048 43 1049 47 1050 43 1051 42 1053 52 1054 53 1055 54 1058 57 1059 54 1061 61 1062 62 1063 61 1065 86 1066 87 1067 88 1068 89 1069 90 1070 91 1071 92 1072 93 1073 94 1074 103 1076 106 1077 107 1078 108 1079 109 1080 110 1081 111 1082 112 1083 113 1084 114 1086 116 1087 117 1089 118 1090 119 1091 120 1092 121 1093 122 1094 123 1095 117 1099 107 1100 127 1101 107 1103 131 1104 132 1105 133 1107 134 1110 137 1111 138 1112 139 1115 143 1116 144 1117 145 1119 147 1120 148 1121 149 1123 151 1124 152 1125 153 1129 157 1130 153 1132 161 1133 162 1139 163 1140 165 1144 166 1146 167 1147 168 1148 169 1149 170 1150 171 1151 172 1152 166 1155 175 1157 176 1158 177 1159 178 1160 179 1161 180 1162 181 1163 182 1164 175 1167 185 1169 186 1170 187 1171 188 1172 189 1173 190 1174 191 1175 192 1176 185 1180 165 1182 196 1183 197 1184 198 1185 199 1186 200 1187 201 1190 204 1191 201 1193 235 1196 237 1197 238 1208 237 1210 241 1211 242 1213 243 1216 246 1217 247 1238 259 1241 266 1242 267 1248 268 1249 269 1251 271 1254 272 1257 275 1258 276 1260 277 1262 278 1264 280 1265 281 1278 283 1279 284 1283 288 1284 289 1287 332 1288 333 1294 334 1300 335 1301 336 1302 338 1305 339 1306 340 1308 341 1309 342 1312 345 1318 346 1321 348 1322 349 1325 352 1326 353 1328 354 1331 381 1332 382 1333 383 1336 386 1338 388 1339 389 1340 390 1345 396 1346 397 1347 398 1351 421 1352 422 1354 424 1355 425 1358 428 1359 429 1365 430 1366 431 1368 432 1372 436 1373 437 1379 438 1381 439 1384 448 1385 449 1391 450 1392 451 1393 452 1394 453 1396 454 1399 456 1400 457 1405 459 1406 460 1409 463 1410 464 1412 466 1413 467 1417 471 1420 473 1421 474 1422 475 1426 480 1427 481 1428 482 1432 487 1433 488 1434 489 1436 491 1437 492 1444 500 1445 501 1448 672 1450 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 1017 262 1021 0 1123 10 1124 16 1128 17 1129 16 1131 18 1132 16 1133 19 1134 16 1135 10 1138 24 1142 25 1143 24 1145 26 1146 24 1147 27 1148 24 1149 10 1152 33 1156 34 1157 33 1159 35 1160 33 1161 36 1162 33 1163 10 1165 42 1166 43 1169 44 1170 43 1171 45 1172 43 1173 46 1174 43 1175 47 1176 43 1177 42 1179 52 1180 53 1181 54 1184 57 1185 54 1187 61 1188 62 1189 61 1191 86 1192 87 1193 88 1194 89 1195 90 1196 91 1197 92 1198 93 1199 94 1200 103 1202 106 1203 107 1204 108 1205 109 1206 110 1207 111 1208 112 1209 113 1210 114 1212 116 1213 117 1215 118 1216 119 1217 120 1218 121 1219 122 1220 123 1221 117 1225 107 1226 127 1227 107 1229 131 1230 132 1231 133 1233 134 1236 137 1237 138 1238 139 1241 143 1242 144 1243 145 1245 147 1246 148 1247 149 1249 151 1250 152 1251 153 1255 157 1256 153 1258 161 1259 162 1265 163 1266 165 1270 166 1272 167 1273 168 1274 169 1275 170 1276 171 1277 172 1278 166 1281 175 1283 176 1284 177 1285 178 1286 179 1287 180 1288 181 1289 182 1290 175 1293 185 1295 186 1296 187 1297 188 1298 189 1299 190 1300 191 1301 192 1302 185 1306 165 1308 196 1309 197 1310 198 1311 199 1312 200 1313 201 1316 204 1317 201 1319 235 1322 237 1323 238 1334 237 1336 241 1337 242 1339 243 1342 246 1343 247 1364 259 1367 266 1368 267 1374 268 1375 269 1377 271 1380 272 1383 275 1384 276 1386 277 1388 278 1390 280 1391 281 1404 283 1405 284 1409 288 1410 289 1413 332 1414 333 1420 334 1426 335 1427 336 1428 338 1431 339 1432 340 1434 341 1435 342 1438 345 1444 346 1447 348 1448 349 1451 352 1452 353 1454 354 1457 381 1458 382 1459 383 1462 386 1464 388 1465 389 1466 390 1471 396 1472 397 1473 398 1477 421 1478 422 1480 424 1481 425 1484 428 1485 429 1491 430 1492 431 1494 432 1498 436 1499 437 1505 438 1507 439 1510 448 1511 449 1517 450 1518 451 1519 452 1520 453 1522 454 1525 456 1526 457 1531 459 1532 460 1535 463 1536 464 1538 466 1539 467 1543 471 1546 473 1547 474 1548 475 1552 480 1553 481 1554 482 1558 487 1559 488 1560 489 1562 491 1563 492 1570 500 1571 501 1574 672 1576 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -200,6 +200,7 @@ end
 local rivet_tied = 0
 local rivet_lives = {}
 rivet_lives.__index = rivet_lives
+local rivet_weak = { __mode = "k" }
 
 local function rivet_untie(item: any)
 	if type(item) == "thread" then
@@ -214,7 +215,9 @@ local function rivet_untie(item: any)
 end
 
 local function rivet_tie<T>(item: T, life: any): T
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		rivet_untie(item)
 
 		if type(item) == "thread" then
@@ -224,45 +227,139 @@ local function rivet_tie<T>(item: T, life: any): T
 		return item
 	end
 
+	if not items then
+		if type(item) ~= "thread" then
+			local a = life.a
+
+			if not a then
+				life.a = item
+				return item
+			end
+
+			local b = life.b
+
+			if not b then
+				if a ~= item then
+					life.b = item
+				end
+
+				return item
+			elseif b == item then
+				return item
+			elseif a == item then
+				life.a, life.b = b, item
+				return item
+			end
+		end
+
+		items = {}
+		life.items = items
+		local a, b = life.a, life.b
+
+		if a then
+			rivet_tied += 1
+			items[a] = rivet_tied
+			life.a = false
+		end
+
+		if b then
+			rivet_tied += 1
+			items[b] = rivet_tied
+			life.b = false
+		end
+	end
+
 	rivet_tied += 1
 
 	if type(item) == "thread" then
-		life.threads[item] = rivet_tied
+		local threads = life.threads
+
+		if not threads then
+			threads = setmetatable({}, rivet_weak)
+			life.threads = threads
+		end
+
+		threads[item] = rivet_tied
 	else
-		life.items[item] = rivet_tied
+		items[item] = rivet_tied
 	end
 
 	return item
 end
 
+local function rivet_loose(life: any, item: any)
+	local items = life.items
+
+	if items then
+		if items ~= true then
+			items[item] = nil
+		end
+	elseif life.a == item then
+		life.a, life.b = life.b, false
+	elseif life.b == item then
+		life.b = false
+	end
+end
+
+local function rivet_last_first(x: any, y: any): boolean
+	return x[1] > y[1]
+end
+
 local function rivet_life_end(life: any)
-	if not life.live then
+	local items = life.items
+
+	if items == true then
 		return
 	end
 
-	life.live = false
+	life.items = true
+	local up = life.up
 
-	if life.watch ~= nil then
-		life.watch:Disconnect()
+	if up then
+		if getmetatable(up) == rivet_lives then
+			rivet_loose(up, life)
+		else
+			up:Disconnect()
+		end
 	end
 
-	if life.within ~= nil then
-		life.within.items[life] = nil
+	if not items then
+		local a, b = life.a, life.b
+
+		if b then
+			if type(b) == "table" then
+				b:Disconnect()
+			else
+				rivet_untie(b)
+			end
+		end
+
+		if a then
+			if type(a) == "table" then
+				a:Disconnect()
+			else
+				rivet_untie(a)
+			end
+		end
+
+		return
 	end
 
 	local ending = {}
 
-	for item, n in life.items do
+	for item, n in items do
 		table.insert(ending, { n, item })
 	end
 
-	for thread, n in life.threads do
-		table.insert(ending, { n, thread })
+	local threads = life.threads
+
+	if threads then
+		for thread, n in threads do
+			table.insert(ending, { n, thread })
+		end
 	end
 
-	table.sort(ending, function(a, b)
-		return a[1] > b[1]
-	end)
+	table.sort(ending, rivet_last_first)
 
 	for _, e in ending do
 		rivet_untie(e[2])
@@ -276,19 +373,23 @@ function rivet_lives.Connect(life: any, f: () -> ()): any
 
 	return {
 		Disconnect = function()
-			life.items[f] = nil
+			rivet_loose(life, f)
 		end,
 	}
 end
 
 local function rivet_life(within: any?): any
-	local life = setmetatable({ live = true, items = {}, threads = setmetatable({}, { __mode = "k" }) }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	if within == nil then
+		return life
+	end
 
 	if getmetatable(within) == rivet_lives then
-		life.within = within
+		life.up = within
 		rivet_tie(life, within)
-	elseif within ~= nil then
-		life.watch = within.Destroying:Connect(function()
+	else
+		life.up = within.Destroying:Connect(function()
 			rivet_life_end(life)
 		end)
 	end
@@ -920,11 +1021,9 @@ end, { "nectar" })
 rivet_per_player_start()
 local rivet_events = {}
 rivet_events.__index = rivet_events
-local rivet_hearing = {}
-rivet_hearing.__index = rivet_hearing
 
 local function rivet_event(): any
-	return setmetatable({ list = {} }, rivet_events)
+	return setmetatable({ list = {}, dead = 0 }, rivet_events)
 end
 
 local function rivet_fire(event: any, ...: any)
@@ -944,25 +1043,52 @@ local function rivet_fire(event: any, ...: any)
 	end
 end
 
-local function rivet_event_on(event: any, started: string, f: any): any
-	local list = table.clone(event.list)
-	local node = setmetatable({ f = f, started = started, event = event }, rivet_hearing)
-	table.insert(list, node)
-	event.list = list
-	return node
-end
-
--- Ends a handler: a call going over the list now skips it.
-function rivet_hearing.Disconnect(node: any)
+local function rivet_hearing_off(node: any)
 	if not node.f then
 		return
 	end
 
 	node.f = false
 	local event = node.event
-	local list = table.clone(event.list)
-	table.remove(list, table.find(list, node))
-	event.list = list
+	local list = event.list
+	local dead = event.dead + 1
+	local n = #list
+
+	if dead * 2 > n then
+		local live = table.create(n)
+		local k = 0
+
+		for i = 1, n do
+			local x = list[i]
+
+			if x.f then
+				k += 1
+				live[k] = x
+			end
+		end
+
+		event.list = live
+		event.dead = 0
+	else
+		event.dead = dead
+	end
+end
+
+local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+	local list = event.list
+	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	list[#list + 1] = node
+
+	-- `until life`: the runtime of `Lifetime`s comes first in the module.
+	if life ~= nil then
+		if not life.items and not life.a then
+			life.a = node
+		else
+			rivet_tie(node, life)
+		end
+	end
+
+	return node
 end
 
 rivet_events.Connect = rivet_event_on
@@ -1238,7 +1364,7 @@ end, true))
 local hive: {any} = {nectar = 0, jars = 0}
 rivet_syncs[2] = rivet_sync(function() return hive end, function(v) remote_synced_hive:FireAllClients(rivet_pack.synced_hive(v)) end, function(p, v) remote_synced_hive:FireClient(p, rivet_pack.synced_hive(v)) end)
 
-brought:Connect("`on` at hive.rivet:18", @native function(player, nectar: number)
+rivet_event_on(brought, "`on` at hive.rivet:18", @native function(player, nectar: number)
 	local share_: {any} = Share.of[player]
 
 	if share_ == nil then
@@ -1328,7 +1454,7 @@ input_Bee.gather.Pressed:Connect(rivet_thread("`on` at bees.rivet:15", function(
 	rivet_fire(gathered, player, flower, sip)
 end, true))
 
-gathered:Connect("`on` at meadow.rivet:6", function(_, flower)
+rivet_event_on(gathered, "`on` at meadow.rivet:6", function(_, flower)
 	if rivet_Flower_nectar(flower) > 0 then
 		return
 	end
@@ -1342,13 +1468,13 @@ gathered:Connect("`on` at meadow.rivet:6", function(_, flower)
 	end, true)), flower)
 end)
 
-honey_made:Connect("`on` at meadow.rivet:21", @native function()
+rivet_event_on(honey_made, "`on` at meadow.rivet:21", @native function()
 	for _, flower in rivet_tagged("Flower", "Part") do
 		bloom(flower)
 	end
 end)
 
-honey_made:Connect("`on` at purse.rivet:7", @native function(jars: number, shares: {any})
+rivet_event_on(honey_made, "`on` at purse.rivet:7", @native function(jars: number, shares: {any})
 	local all: number = 0
 
 	for _, nectar: number in shares do
@@ -1369,7 +1495,7 @@ honey_made:Connect("`on` at purse.rivet:7", @native function(jars: number, share
 	end
 end)
 
-quest_done:Connect("`on` at purse.rivet:22", function(player, quest: {any})
+rivet_event_on(quest_done, "`on` at purse.rivet:22", function(player, quest: {any})
 	local row: {any} = row_of(player)
 
 	if row == nil then
@@ -1417,17 +1543,17 @@ local function ask(player, n: number)
 	local _15 = quest[1]
 
 	if _15 == "Gather" then
-		rivet_tie(gathered:Connect("`on` at quests.rivet:33", function(who, _, nectar: number)
+		rivet_event_on(gathered, "`on` at quests.rivet:33", function(who, _, nectar: number)
 			if who == player then
 				count(nectar)
 			end
-		end), life)
+		end, life)
 	elseif _15 == "Bring" then
-		rivet_tie(brought:Connect("`on` at quests.rivet:40", function(who, nectar: number)
+		rivet_event_on(brought, "`on` at quests.rivet:40", function(who, nectar: number)
 			if who == player then
 				count(nectar)
 			end
-		end), life)
+		end, life)
 	else
 		task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at quests.rivet:47", @native function()
 			while true do
@@ -1441,7 +1567,7 @@ local function ask(player, n: number)
 	end
 end
 
-joined:Connect("`on` at quests.rivet:60", function(player)
+rivet_event_on(joined, "`on` at quests.rivet:60", function(player)
 	ask(player, 0)
 end)
 

@@ -9,6 +9,7 @@
 //! it by `use "@game/..."`: the game still builds, part Rivet, part Luau, as
 //! Zig's translate-c keeps what it can't translate as an extern.
 
+pub mod connections;
 pub mod infer;
 pub mod luau;
 pub mod remotes;
