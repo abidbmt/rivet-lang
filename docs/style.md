@@ -970,6 +970,10 @@ fn share_of(pot: int, players: int) -> int {
 
 Write the plain form first. Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, and an `entity struct` keeps its fields in columns. `rivet profile` names the lines that are slow, in Rivet's names.
 
+## Studio plugins
+
+A tool for Studio is a Rivet folder with `[plugin]` in its `rivet.toml`, built and tested as a game is, not a Luau plugin kept beside the game. Its logic sits in functions its tests call off Roblox; its button handlers only read the selection, call them and record one undo step. `examples/tidy` is one.
+
 ## Files
 
 A game of more than a few hundred lines is split by part: the rules, the world, the round, the screens. `pub` only what another file uses. `main.rivet` runs last and starts the game. Shared numbers and colours sit in one file the others `use`.
