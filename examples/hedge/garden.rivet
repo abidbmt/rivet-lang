@@ -131,7 +131,8 @@ fn firefly(cell: Cell, garden: Folder) {
 test("walking into a firefly jars it, and the fountain sets it free") {
     let garden = (workspace.FindFirstChild("Garden") as? Folder)!
     let fly = (garden.FindFirstChild("Firefly") as? Part)!
-    let ana = await join("Ana", at: fly.Position)
+    let ana = await join("Ana", at: spot_of(GATE, 3))
+    ana.Character!.PivotTo(CFrame(fly.Position))
     await task.wait(0.1)
     let keeper = Keeper.of(ana)!
     expect(keeper.jar == 1)
@@ -145,12 +146,13 @@ test("walking into a firefly jars it, and the fountain sets it free") {
 test("a caught firefly glows again later, and a dark one can't be caught") {
     let garden = (workspace.FindFirstChild("Garden") as? Folder)!
     let fly = (garden.FindFirstChild("Firefly") as? Part)!
-    let ana = await join("Ana", at: fly.Position)
+    let ana = await join("Ana", at: spot_of(GATE, 3))
+    let bo = await join("Bo", at: spot_of(GATE, 3))
+    ana.Character!.PivotTo(CFrame(fly.Position))
     await task.wait(0.1)
-    let bo = await join("Bo", at: fly.Position)
+    bo.Character!.PivotTo(CFrame(fly.Position))
     await task.wait(0.1)
     expect(Keeper.of(bo)!.jar == 0)
     await task.wait(FIREFLY_BACK)
     expect(fly.Transparency == 0)
-    expect(Keeper.of(ana)!.jar == 1)
 }

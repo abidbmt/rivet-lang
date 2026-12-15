@@ -114,11 +114,13 @@ fn spark(at: Vector3, meadow: Folder) {
 test("walking into a spark gives one more, once, and it comes back") {
     let meadow = (workspace.FindFirstChild("Meadow") as? Folder)!
     let mote = (meadow.FindFirstChild("Spark") as? Part)!
-    let ana = await join("Ana", at: mote.Position)
+    let ana = await join("Ana", at: DOCK + Vector3(0, 3, 0))
+    let bo = await join("Bo", at: DOCK + Vector3(0, 3, 0))
+    ana.Character!.PivotTo(CFrame(mote.Position))
     await task.wait(0.1)
     expect(Keeper.of(ana)!.sparks == 21)
     expect(mote.Transparency == 1)
-    let bo = await join("Bo", at: mote.Position)
+    bo.Character!.PivotTo(CFrame(mote.Position))
     await task.wait(0.1)
     expect(Keeper.of(bo)!.sparks == 20)
     await task.wait(SPARK_BACK)
