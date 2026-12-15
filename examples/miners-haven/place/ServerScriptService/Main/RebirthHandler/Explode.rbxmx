@@ -1,0 +1,19 @@
+<roblox version="4">
+  <Item class="Sound" referent="RBX0">
+    <Properties>
+      <string name="Name">Explode</string>
+      <float name="EmitterSize">10</float>
+      <bool name="Looped">false</bool>
+      <bool name="PlayOnRemove">false</bool>
+      <float name="PlaybackSpeed">1.2</float>
+      <bool name="Playing">false</bool>
+      <token name="RollOffMode">0</token>
+      <Ref name="SoundGroup">null</Ref>
+      <string name="SoundId">http://roblox.com/asset?id=142070127</string>
+      <string name="Tags"></string>
+      <double name="TimePosition">0</double>
+      <float name="Volume">0.02</float>
+      <float name="xmlRead_MaxDistance_3">500</float>
+    </Properties>
+  </Item>
+</roblox>

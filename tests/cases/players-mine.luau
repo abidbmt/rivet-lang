@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 869 13 880 0 882 48 890 58 898 22 920 24 926 25 928 26 930 27 933 23 936 30 958 32 964 33 965 35 968 36 971 39 973 40 977 31 980 43 981 44 985 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 904 13 915 0 917 48 925 58 933 22 955 24 961 25 963 26 965 27 968 23 971 30 993 32 999 33 1000 35 1003 36 1006 39 1008 40 1012 31 1015 43 1016 44 1020 0", {"players-mine.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -47,13 +47,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -65,13 +66,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 
@@ -248,6 +261,28 @@ do
 			end
 		end
 	end
+end
+
+local function rivet_same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+
+	for k, v in a do
+		if not rivet_same(v, b[k]) then
+			return false
+		end
+	end
+
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+
+	return true
 end
 
 local rivet_remotes = Instance.new("Folder")
@@ -783,7 +818,7 @@ end
 local rivet_joined = {}
 local rivet_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 

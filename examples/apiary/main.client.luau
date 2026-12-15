@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1085 91 1086 92 1087 93 1088 94 1089 235 1100 259 1111 401 1112 402 1114 404 1115 405 1117 406 1118 407 1120 409 1121 410 1122 411 1128 404 1130 544 1131 545 1132 546 1143 545 1145 550 1146 551 1147 550 1149 554 1150 555 1151 556 1152 557 1153 558 1154 559 1155 560 1156 561 1157 555 1158 554 1160 565 1162 566 1163 567 1169 569 1174 570 1175 571 1176 572 1177 573 1178 574 1179 575 1181 576 1182 577 1188 579 1191 580 1196 581 1197 582 1198 583 1199 584 1200 585 1201 586 1202 579 1205 589 1206 590 1207 591 1208 592 1210 593 1211 594 1217 596 1219 597 1224 598 1226 599 1227 600 1234 596 1237 589 1240 570 1241 605 1242 606 1243 607 1244 608 1245 609 1246 610 1248 611 1249 612 1255 613 1263 614 1269 615 1317 616 1333 617 1349 619 1360 620 1362 621 1363 622 1364 623 1365 620 1368 626 1370 627 1371 628 1372 629 1373 630 1374 631 1375 632 1376 633 1377 626 1381 619 1384 605 1385 638 1386 639 1387 640 1388 641 1389 642 1390 643 1392 644 1393 645 1399 646 1407 647 1413 648 1415 650 1417 651 1475 638 1476 655 1480 656 1486 657 1491 658 1492 659 1493 660 1494 661 1495 662 1496 663 1497 664 1499 665 1500 666 1507 655 1510 569 1516 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1098 91 1099 92 1100 93 1101 94 1102 235 1113 259 1124 401 1125 402 1127 404 1128 405 1130 406 1131 407 1133 409 1134 410 1135 411 1141 404 1143 544 1144 545 1145 546 1156 545 1158 550 1159 551 1160 550 1162 554 1163 555 1164 556 1165 557 1166 558 1167 559 1168 560 1169 561 1170 555 1171 554 1173 565 1175 566 1176 567 1182 569 1187 570 1188 571 1189 572 1190 573 1191 574 1192 575 1194 576 1195 577 1201 579 1204 580 1209 581 1210 582 1211 583 1212 584 1213 585 1214 586 1215 579 1218 589 1219 590 1220 591 1221 592 1223 593 1224 594 1230 596 1232 597 1237 598 1239 599 1240 600 1247 596 1250 589 1253 570 1254 605 1255 606 1256 607 1257 608 1258 609 1259 610 1261 611 1262 612 1268 613 1276 614 1282 615 1330 616 1346 617 1362 619 1373 620 1375 621 1376 622 1377 623 1378 620 1381 626 1383 627 1384 628 1385 629 1386 630 1387 631 1388 632 1389 633 1390 626 1394 619 1397 605 1398 638 1399 639 1400 640 1401 641 1402 642 1403 643 1405 644 1406 645 1412 646 1420 647 1426 648 1428 650 1430 651 1488 638 1489 655 1493 656 1499 657 1504 658 1505 659 1506 660 1507 661 1508 662 1509 663 1510 664 1512 665 1513 666 1520 655 1523 569 1529 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -49,13 +49,14 @@ do
 		return nil
 	end
 
-	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 
-		local out = { text }
+	local function trace(message: any): string
+		local out = {}
+		local first = nil
 		local level = 2
 
 		while true do
@@ -67,13 +68,25 @@ do
 
 			local at = s == source and place(l)
 
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 
 			level += 1
 		end
 
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+
+			if at and first and framework(at) then
+				at = first
+			end
+
+			return if at then `{at}: ` else nil
+		end)
+
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 

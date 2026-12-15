@@ -1,0 +1,23 @@
+<roblox version="4">
+  <Item class="IntValue" referent="RBX0">
+    <Properties>
+      <string name="Name">GlobalRadio</string>
+      <string name="Tags"></string>
+      <int64 name="Value">0</int64>
+    </Properties>
+    <Item class="StringValue" referent="RBX1">
+      <Properties>
+        <string name="Name">DJ</string>
+        <string name="Tags"></string>
+        <string name="Value"></string>
+      </Properties>
+    </Item>
+    <Item class="StringValue" referent="RBX2">
+      <Properties>
+        <string name="Name">SongName</string>
+        <string name="Tags"></string>
+        <string name="Value"></string>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

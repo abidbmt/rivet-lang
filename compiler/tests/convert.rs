@@ -1,10 +1,10 @@
 //! `rivet convert` on the Luau games in `tests/convert/`.
 //!
 //! Each folder `x/` there is a Luau game as its repository lays it out, for
-//! Rojo. Beside it:
+//! Rojo, and each `x.rbxlx` a game that is a place file. Beside it:
 //! - `x.rivet/` is what `rivet convert` writes from it: its Rivet files, the
-//!   files kept as Luau under `place/`, and `convert.txt`, what the command
-//!   says. `RIVET_ACCEPT=1` writes it again; then read the diff.
+//!   files kept as Luau under `place/`, a place file's world there too, and
+//!   `convert.txt`, what the command says. `RIVET_ACCEPT=1` writes it again; then read the diff.
 //! - The Rivet must build, at every level of Rivet's. Its warnings, which
 //!   name a form to rewrite it in by hand, are in `convert.txt`.
 //! - `x.port`, when there is one, names a port in `ports/` that plays the
@@ -102,13 +102,15 @@ fn every_game_converts_builds_and_plays() {
         .unwrap()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.is_dir() && p.extension().is_none())
+        .filter(|p| {
+            (p.is_dir() && p.extension().is_none()) || p.extension().is_some_and(|x| x == "rbxlx")
+        })
         .collect();
     games.sort();
     assert!(!games.is_empty());
     let mut failures = Vec::new();
     for game in &games {
-        let name = game.file_name().unwrap().to_string_lossy().into_owned();
+        let name = game.file_stem().unwrap().to_string_lossy().into_owned();
         let out = match rivet::convert::convert(game, &[], &scratch.join(&name)) {
             Ok(o) => o,
             Err(e) => {
@@ -119,6 +121,9 @@ fn every_game_converts_builds_and_plays() {
         let mut written: Vec<(String, String)> = out.files.clone();
         for (path, text, _) in &out.kept {
             written.push((path.clone(), text.clone()));
+        }
+        for (path, bytes) in &out.world {
+            written.push((path.clone(), String::from_utf8_lossy(bytes).into_owned()));
         }
         written.push(("convert.txt".into(), rivet::convert::report(&out)));
         written.sort();
@@ -436,5 +441,26 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
         main.contains("print(\"hi\")"),
         "rivet convert wrote:\n{main}"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Traitor!'s shape that overflowed the stack: a type alias read through a
+/// call that gives it. The alias is `any` there, and the game converts.
+#[test]
+fn a_type_alias_that_reads_itself_converts() {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-alias-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("game/src")).unwrap();
+    std::fs::write(
+        dir.join("game/default.project.json"),
+        r#"{"name": "Alias", "tree": {"$className": "DataModel", "ReplicatedStorage": {"$className": "ReplicatedStorage", "$path": "src"}}}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("game/src/Point.luau"),
+        "local Point = {}\ntype Point = typeof(Point.new(0))\nfunction Point.new(x: number): Point\n\treturn { x = x }\nend\nfunction Point.copy(p: Point): Point\n\treturn Point.new(p.x)\nend\nreturn Point\n",
+    )
+    .unwrap();
+    rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }

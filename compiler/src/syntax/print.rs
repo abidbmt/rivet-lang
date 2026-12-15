@@ -316,6 +316,7 @@ impl Printer<'_> {
                         name,
                         ty,
                         default,
+                        until,
                     } => {
                         p.attrs_mods(attrs, &[]);
                         let _ = write!(p.out, "{}: ", name.text);
@@ -324,6 +325,7 @@ impl Printer<'_> {
                             p.out.push_str(" = ");
                             p.expr(*d, L_ANY);
                         }
+                        p.until(until);
                     }
                     Member::Method(m) => p.method(m),
                 });
@@ -514,6 +516,9 @@ impl Printer<'_> {
         if let Some(r) = f.ret {
             self.out.push_str(" -> ");
             self.ty(r);
+        }
+        if let Some(u) = &f.until {
+            let _ = write!(self.out, " until {}", u.text);
         }
         if let Some(b) = &f.body {
             self.out.push(' ');
@@ -874,6 +879,12 @@ impl Printer<'_> {
                     self.out.push_str(" -> ");
                     self.ty(*r);
                 }
+            }
+            TypeKind::Call(n, ps) => {
+                self.out.push_str(&n.text);
+                self.out.push('(');
+                self.types(ps);
+                self.out.push(')');
             }
             TypeKind::Optional(a) => {
                 // `fn() -> T?` returns an optional; `T??` would read as `??`.

@@ -41,6 +41,25 @@ fn new_round() {
 
 It is the server's, and it can't be made with `Runner()`, copied or sent. No map keyed by player to clear when they leave, so none that leaks.
 
+## What lasts one life: `until life`
+
+A field that ends `until life` goes back to its default each time the player's character dies, is removed or goes as they leave. A disguise, a combo or a cooldown is set back with no `Died` handler to write:
+
+```rivet
+player struct Thief {
+    coins: int = 0
+    disguised: bool = false until life
+    combo: int = 0 until life
+}
+
+server remote fn disguise(player: Player) {
+    let thief = Thief.of(player) ?? return
+    thief.disguised = true
+}
+```
+
+It goes back once each life, after the game's own handlers of the death have run, so they still read the life's values. A client's `.mine` and the leaderboard follow it back. `Thief.reset()` still sets every field back, `until life` ones too, for a new round.
+
 ## What their screen shows of it: `.mine`
 
 On a client, `Runner.mine` is its own player's `Runner`, as the server last sent it. The server sends the fields client code reads, once the code that changed them is done, and all of them as the player joins, so no remote is written to keep the client's copy, and a screen that reads it follows it ([screens](screens.md)):

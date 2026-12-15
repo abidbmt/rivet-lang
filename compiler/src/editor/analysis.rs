@@ -168,8 +168,8 @@ fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "crash", "spawn", "after", "every", "defer", "test", "bench", "measure", "story",
-    "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
+    "tilt", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story", "client",
+    "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
 ];
 
 impl Analysis {
@@ -657,6 +657,7 @@ impl Analysis {
                 | "Iterator"
                 | "Moves"
                 | "Image"
+                | "block"
         ) {
             return Some((Kind::Type, LIBRARY));
         }
@@ -788,6 +789,10 @@ impl Analysis {
                             Some(s) => Some(self.own_kind(s)),
                             None => self.member_roblox(r, name).map(|(k, _)| (k, LIBRARY)),
                         }
+                    } else if name == "life" && prev == Some(&Tok::Until) {
+                        // A player struct's field `until life`: the player's
+                        // life, which no name holds.
+                        Some((Kind::Keyword, 0))
                     } else if prev == Some(&Tok::Dot)
                         && i >= 2
                         && name == "now"
@@ -1276,7 +1281,7 @@ impl Analysis {
         match want {
             Want::Type => {
                 for n in [
-                    "int", "number", "string", "bool", "buffer", "any", "Result", "Set",
+                    "int", "number", "string", "bool", "buffer", "any", "Result", "Set", "block",
                 ] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }

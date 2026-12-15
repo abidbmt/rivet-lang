@@ -450,12 +450,13 @@ do
 		end
 		return nil
 	end
+	-- The framework's lines are its own: a stop names the game's.
+	local function framework(at: string): boolean
+		return string.find(at, "^rivet[/.]") ~= nil
+	end
 	local function trace(message: any): string
-		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
-			local at = chunk == source and place(tonumber(luau) :: number)
-			return if at then `{at}: ` else nil
-		end)
-		local out = { text }
+		local out = {}
+		local first = nil
 		local level = 2
 		while true do
 			local s, l, name = debug.info(level, "sln")
@@ -463,11 +464,20 @@ do
 				break
 			end
 			local at = s == source and place(l)
-			if at then
+			if at and not framework(at) then
+				first = first or at
 				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
 			end
 			level += 1
 		end
+		local text = string.gsub(tostring(message), "^(.-):(%d+): ", function(chunk, luau)
+			local at = chunk == source and place(tonumber(luau) :: number)
+			if at and first and framework(at) then
+				at = first
+			end
+			return if at then `{at}: ` else nil
+		end)
+		table.insert(out, 1, text)
 		return table.concat(out, "\n")
 	end
 RIVET_TRACERIVET_HEARD	-- On Roblox, a stop's first line (its Rivet place and message) is the
@@ -536,30 +546,14 @@ RIVET_LAST				local first, rest = string.match(text, "^([^\n]*)\n(.*)$")
 	end
 end"#;
 
-/// `every(n) { ... }`: the function of a thread that runs its block at n,
-/// 2n, 3n seconds from where the repeat started, each turn in the first frame
-/// after it is due, as `task.wait` resumes, so the schedule never drifts. A
-/// turn whose lines wait holds up the next. The next turn is the first due
-/// after a turn ends, so turns missed while the server stalled, or while a
-/// turn waited, are skipped, not run late in a heap. Each turn runs through
-/// `rivet_thread`, as an `on` block's run does, so a stop ends that turn
-/// alone: it is shown from a thread of its own, and the repeat goes on. The
-/// seconds are read once, as it starts; the `...` keeps Luau from inlining
-/// this at level 2, which would lose the caller's line.
-pub const EVERY: &str = r#"local function rivet_every(seconds: number, turn: () -> (), ...): () -> ()
-	if not (seconds > 0) then
-		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`, 2)
-	end
-	return function()
-		local start, n = os.clock(), 1
-		while true do
-			task.wait(start + n * seconds - os.clock())
-			local ok, message = pcall(turn)
-			if not ok then
-				task.spawn(error, message, 0)
-			end
-			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
-		end
+/// A block given after a call, run to its end by the function it is given
+/// to, `await turn()`: a stop in it ends that run alone. It came through
+/// `rivet_thread`, which names its stop; this shows the stop from a thread
+/// of its own and goes on.
+pub const RUN: &str = r#"local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end"#;
 
@@ -3135,11 +3129,57 @@ end"#;
 /// here already first. A player's go once every handler of their leave has
 /// run. A reset sets each player's keys again from a fresh one, in place, so
 /// a name held for one stays good.
-pub const PER_PLAYER: &str = r#"local rivet_joined = {}
+///
+/// A kind with `@life` fields has their keys, and `life`, which runs its
+/// handlers with a player and theirs when one of the player's lives ends:
+/// when the Humanoid's health reaches 0 or it dies, when the character is
+/// removed or destroyed, whichever comes first, once each character. They
+/// run once every handler of that end has, so those still read the life's
+/// values. A test's build doesn't hear `Died`, which neither the stand-in
+/// nor a Luau execution task fires: a test player dies at 0 health.
+pub fn per_player(lives: bool, play: bool) -> String {
+    let mut out = String::new();
+    let (mut life, mut died) = (true, true);
+    for line in PER_PLAYER.lines() {
+        match line.trim() {
+            "--rivet:life" => life = lives,
+            "--rivet:died" => died = !play,
+            "--rivet:end life" => life = true,
+            "--rivet:end died" => died = true,
+            _ if life && died => {
+                out.push_str(line);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    out.pop();
+    out
+}
+
+const PER_PLAYER: &str = r#"local rivet_joined = {}
 local rivet_per_players = {}
-local function rivet_per_player(fresh: () -> any, keys: { string })
+local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
+	--rivet:life
+	if life ~= nil then
+		local heard = {}
+		kind.life_keys = life
+		kind.life_heard = heard
+		kind.life = {
+			Connect = function(_, f)
+				table.insert(heard, f)
+			end,
+		}
+		function kind.life_reset(x: any)
+			local new = fresh()
+			for _, k in life do
+				x[k] = new[k]
+			end
+		end
+	end
+	--rivet:end life
 	kind.added = {
 		Connect = function(_, f)
 			table.insert(handlers, f)
@@ -3178,6 +3218,85 @@ local function rivet_join(p: Player)
 end
 local function rivet_per_player_start()
 	local Players = game:GetService("Players")
+	--rivet:life
+	local function life_ended(p: Player)
+		task.defer(function()
+			for _, kind in rivet_per_players do
+				local x = kind.of[p]
+				if x ~= nil and kind.life ~= nil then
+					for _, f in kind.life_heard do
+						f(p, x)
+					end
+				end
+			end
+		end)
+	end
+	local function watch(p: Player)
+		local ends = {}
+		local function each(body: Model)
+			if ends[body] ~= nil then
+				return
+			end
+			local links = {}
+			local ended = false
+			local function done()
+				if ended then
+					return
+				end
+				ended = true
+				ends[body] = nil
+				for _, c in links do
+					c:Disconnect()
+				end
+				life_ended(p)
+			end
+			ends[body] = done
+			local function heard(h: Instance)
+				if not h:IsA("Humanoid") then
+					return false
+				end
+				local humanoid = h :: Humanoid
+				table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+					if humanoid.Health <= 0 then
+						done()
+					end
+				end))
+				--rivet:died
+				table.insert(links, humanoid.Died:Connect(done))
+				--rivet:end died
+				if humanoid.Health <= 0 then
+					done()
+				end
+				return true
+			end
+			local h = body:FindFirstChildOfClass("Humanoid")
+			if h == nil or not heard(h) then
+				local waiting
+				waiting = body.ChildAdded:Connect(function(x)
+					if heard(x) then
+						waiting:Disconnect()
+					end
+				end)
+				table.insert(links, waiting)
+			end
+			table.insert(links, body.Destroying:Connect(done))
+		end
+		p.CharacterAdded:Connect(each)
+		p.CharacterRemoving:Connect(function(body)
+			local f = ends[body]
+			if f ~= nil then
+				f()
+			end
+		end)
+		if p.Character ~= nil then
+			each(p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	--rivet:end life
 	Players.PlayerAdded:Connect(rivet_join)
 	Players.PlayerRemoving:Connect(function(p)
 		task.defer(function()
@@ -4328,6 +4447,10 @@ local function rivet_person(name, id, locale)
 	end
 	function p.GetFullName()
 		return "Players." .. name
+	end
+	-- A test player sends nothing over a network, so its ping is none.
+	function p.GetNetworkPing()
+		return 0
 	end
 	function p.IsDescendantOf(_, x)
 		return x == rivet_stand or x == rivet_stand_game

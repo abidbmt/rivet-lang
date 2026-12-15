@@ -60,6 +60,9 @@ pub struct Effects {
     pub looped: HashSet<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
+    /// A run of a block given after a call, `await turn()`: what one of
+    /// those blocks changes may change.
+    pub given: bool,
 }
 
 impl Effects {
@@ -74,10 +77,7 @@ impl Effects {
             self.calls.len(),
             self.removed.len(),
             self.looped.len(),
-            self.roblox,
-            self.yields,
-            self.engine,
-            self.all,
+            (self.roblox, self.yields, self.engine, self.all, self.given),
         );
         self.removed.extend(other.removed.iter().copied());
         self.looped.extend(other.looped.iter().copied());
@@ -91,6 +91,7 @@ impl Effects {
         self.yields |= other.yields;
         self.engine |= other.engine;
         self.all |= other.all;
+        self.given |= other.given;
         before
             != (
                 self.fields.len(),
@@ -101,10 +102,7 @@ impl Effects {
                 self.calls.len(),
                 self.removed.len(),
                 self.looped.len(),
-                self.roblox,
-                self.yields,
-                self.engine,
-                self.all,
+                (self.roblox, self.yields, self.engine, self.all, self.given),
             )
     }
 
@@ -148,6 +146,9 @@ pub struct Analysis {
     inside_calls: Effects,
     /// What any handler at all can change, inside a call that yields.
     any_handler: Effects,
+    /// What the blocks given after calls change, any of which a block's run
+    /// may be.
+    given: Effects,
 }
 
 /// A block of code an event runs: a handler, a timer, a remote.
@@ -180,14 +181,30 @@ impl Analysis {
                         between_steps: true,
                     }),
                     // After its first wait, a `spawn` block goes on whenever
-                    // what it waits for comes.
+                    // what it waits for comes: between steps, when that is
+                    // only the clock (`task.wait`) and the blocks it runs,
+                    // which are entries of their own.
                     TStmt::Spawn { body, .. } => entries.push(Entry {
                         body,
                         event: None,
-                        between_steps: false,
+                        between_steps: on_the_clock(p, body),
                     }),
                     _ => {}
                 }
+            }
+        }
+        // The lines given after a call, `every(5) { ... }`, run as a timer's
+        // do: between steps, or inside a call that yields.
+        let first_given = entries.len();
+        let mut given: Vec<TExprId> = p.blocks.keys().copied().collect();
+        given.sort();
+        for e in given {
+            if let TExprKind::Closure { body, .. } = &p.expr(e).kind {
+                entries.push(Entry {
+                    body,
+                    event: None,
+                    between_steps: true,
+                });
             }
         }
         let entry_direct: Vec<Effects> = entries.iter().map(|e| direct_block(p, e.body)).collect();
@@ -200,6 +217,7 @@ impl Analysis {
             fns: direct.clone(),
             inside_calls: Effects::default(),
             any_handler: Effects::default(),
+            given: Effects::default(),
         };
         let mut entry_total = entry_direct.clone();
         loop {
@@ -220,6 +238,9 @@ impl Analysis {
                 // A call of the event runs every handler that hears it.
                 if let Some(f) = e.event {
                     changed |= a.fns[f as usize].add(&t);
+                }
+                if i >= first_given {
+                    changed |= a.given.add(&t);
                 }
             }
             for &f in &remotes {
@@ -244,6 +265,9 @@ impl Analysis {
         }
         if direct.yields {
             out.add(&self.any_handler);
+        }
+        if direct.given {
+            out.add(&self.given);
         }
         out
     }
@@ -380,12 +404,28 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
     }
 }
 
+/// Whether a `spawn` block waits only on the clock, `task.wait`, and on the
+/// blocks given after calls that it runs, which are entries of their own:
+/// then it goes on only between steps, as a timer does.
+fn on_the_clock(p: &Program, body: &Block) -> bool {
+    let mut clock = true;
+    p.each_expr_in_block(body, &mut |e| {
+        let mut d = Effects::default();
+        node(p, e, &mut d);
+        let timer = matches!(&p.expr(e).kind, TExprKind::Static(path, _) if path == "task.wait");
+        if d.all || (d.yields && !timer) || !d.calls.is_empty() {
+            clock = false;
+        }
+    });
+    clock
+}
+
 /// Whether an event is one Roblox fires only between steps, never inside a
 /// script's call that does not yield.
 fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
-        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::PlayerLife(_) => true,
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
@@ -527,6 +567,11 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
 fn node(p: &Program, e: TExprId, d: &mut Effects) {
     let api = api();
     match &p.expr(e).kind {
+        // A block's run, `await turn()`, runs one of the blocks given after
+        // calls, whose changes `Analysis::given` holds.
+        TExprKind::Call(f, _) if matches!(p.types.get(p.expr(*f).ty), Ty::Block(_)) => {
+            d.given = true;
+        }
         TExprKind::Call(f, _) => match p.expr(*f).kind {
             TExprKind::Fn(g) if p.fns[g as usize].remote == Remote::No => {
                 d.calls.insert(g);
@@ -650,6 +695,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // Every player's struct, each field set again.
         TExprKind::PlayerReset(s) => {
             for (f, _, _) in &p.structs[*s as usize].fields {
+                d.fields.insert((*s, f.clone()));
+            }
+        }
+        // One player's `@life` fields, set back as a life ends.
+        TExprKind::PlayerLifeReset(s, _) => {
+            for f in &p.structs[*s as usize].life {
                 d.fields.insert((*s, f.clone()));
             }
         }

@@ -1,0 +1,19 @@
+entity struct Mob {
+    turn: int = 0
+}
+
+struct Seen {
+    turn: int
+}
+
+client remote fn seen(list: [Seen]) {
+    for s in list {
+        print("turn {s.turn}")
+    }
+}
+
+on Players.PlayerAdded |player| {
+    let mob = Mob.add()
+    mob.turn = 90000
+    seen(player, [Seen(turn: mob.turn % 256)])
+}

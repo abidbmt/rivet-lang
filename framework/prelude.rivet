@@ -1,0 +1,22 @@
+-- What every game reads without `use`.
+
+-- Runs `turn` every `seconds`, at `seconds`, twice that and on from its start, each turn in the first
+-- frame it is due, so the schedule never drifts. One turn runs at a time: the next is the first due
+-- after a turn ends, so turns a stall or a long turn missed are skipped, not run in a heap. A stop in
+-- a turn ends that turn alone.
+pub fn every(seconds: number, turn: block) until life {
+    if not (seconds > 0) {
+        error("`every` waits more than 0 seconds from one turn to the next, and this is {seconds}")
+    }
+
+    spawn until life {
+        let start = os.clock()
+        var n = 1.0
+
+        loop {
+            await task.wait(start + n * seconds - os.clock())
+            await turn()
+            n = math.max(n + 1, (os.clock() - start) // seconds + 1)
+        }
+    }
+}

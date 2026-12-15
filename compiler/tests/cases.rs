@@ -156,7 +156,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
     let file = if name == "main.rivet" {
         rivet::project::load(path.parent().unwrap())?
     } else {
-        SourceFile::new(name, std::fs::read_to_string(path).unwrap())
+        SourceFile::alone(name, std::fs::read_to_string(path).unwrap())
     };
     let sides =
         rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
@@ -399,7 +399,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         let file = if name == "main.rivet" {
             rivet::project::load(path.parent().unwrap()).unwrap()
         } else {
-            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
@@ -497,7 +497,7 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
         let file = if name == "main.rivet" {
             rivet::project::load(path.parent().unwrap()).unwrap()
         } else {
-            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let Ok(Some(module)) = rivet::compile_tests_with(&file, Level::O1, true) else {
             continue;
@@ -526,7 +526,7 @@ fn benches_report_their_timings() {
         let file = if name == "main.rivet" {
             rivet::project::load(path.parent().unwrap()).unwrap()
         } else {
-            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let Ok(Some(plan)) = rivet::plan_tests(&file, Level::O1, false) else {
             continue;
@@ -590,7 +590,7 @@ fn stories_show_their_screens() {
         let file = if name == "main.rivet" {
             rivet::project::load(path.parent().unwrap()).unwrap()
         } else {
-            SourceFile::new(name, std::fs::read_to_string(&path).unwrap())
+            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let mut reports = Vec::new();
         for level in [Level::O0, Level::O1] {

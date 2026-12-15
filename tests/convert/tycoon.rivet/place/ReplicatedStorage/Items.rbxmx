@@ -1,0 +1,33 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">Items</string>
+    </Properties>
+    <Item class="Model" referent="RBX1">
+      <Properties>
+        <string name="Name">Lamp</string>
+      </Properties>
+      <Item class="Script" referent="RBX2">
+        <Properties>
+          <string name="Name">Glow</string>
+          <bool name="Disabled">true</bool>
+          <string name="Source">script.Parent:SetAttribute(&quot;Lit&quot;, true)
+</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Model" referent="RBX3">
+      <Properties>
+        <string name="Name">Lamp</string>
+      </Properties>
+      <Item class="Script" referent="RBX4">
+        <Properties>
+          <string name="Name">Glow</string>
+          <bool name="Disabled">true</bool>
+          <string name="Source">script.Parent:SetAttribute(&quot;Lit&quot;, false)
+</string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

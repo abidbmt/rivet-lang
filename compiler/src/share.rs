@@ -484,6 +484,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::SavedTrade(..)
         | TExprKind::PlayerOf(..)
         | TExprKind::PlayerReset(_)
+        | TExprKind::PlayerLifeReset(..)
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
         | TExprKind::AsKids(..)

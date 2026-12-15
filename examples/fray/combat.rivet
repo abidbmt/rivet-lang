@@ -1,0 +1,337 @@
+use moves.{Move, Plane, Phase, BODY, MIDDLE, PARRIED, RIPOSTE, BROKEN, BROKEN_HURT, FEINT, DODGE, DODGE_SAFE, DODGE_SPEED, DODGE_COST, DODGE_EVERY, GLANCE, BUFFER, STAMINA_BACK, STAMINA_REST, phase_of, wind_of, passes, seen_from, guarded, blocked, next_light, blade_angle, toward}
+use fighters.{STAMINA, Fighter, Stance, Act, News, Shown, Strike, move_of, shown, near, step_ago, stood}
+use field.{walled, clear_of_walls}
+
+-- How far behind the server a client draws other fighters, in seconds: a player's blow is judged
+-- where they saw its target, this and their ping ago.
+pub let DRAW_DELAY = 0.1
+
+-- What the clients hear at the end of this step.
+pub let news: [News] = []
+
+-- A fighter's stance changed, was thrown back, or fell: the players' side of the game hears these.
+pub event fn stance_changed(f: Fighter)
+pub event fn thrown(f: Fighter, push: Vector3)
+pub event fn fell(f: Fighter, by: Fighter?)
+
+pub fn set_stance(f: Fighter, stance: Stance) {
+    f.stance = stance
+
+    let (move, heavy, since, wind) = match stance {
+        Attacking(move, heavy, since, wind) => (move, heavy, since, wind)
+        Blocking(since) => (0, false, since, 0.0)
+        Dodging(since, _) => (0, false, since, 0.0)
+        Staggered(ends) => (0, false, ends, 0.0)
+        Ready | Down => (0, false, Moment.now(), 0.0)
+    }
+
+    news.push(.Took(wire: f.wire, stance: shown(stance), move: move, heavy: heavy, since: since, wind: wind))
+    stance_changed(f)
+}
+
+-- How fast a fighter can walk in a stance, as a part of their weapon's pace.
+pub fn pace(stance: Stance) -> number {
+    match stance {
+        Ready => 1
+        Attacking(_, _, _, _) => 0.4
+        Blocking(_) => 0.55
+        Dodging(_, _) => 1
+        Staggered(_) => 0.2
+        Down => 0
+    }
+}
+
+fn spend(f: Fighter, stamina: number, now: Moment) {
+    f.stamina = math.max(0, f.stamina - stamina)
+    f.rested = now + STAMINA_REST
+}
+
+-- The phase of the swing a fighter is in, or `nil` when they aren't swinging.
+pub fn swing_phase(f: Fighter, now: Moment) -> Phase? {
+    match f.stance {
+        Attacking(move, heavy, since, wind) => phase_of(move_of(f.weapon.set(), move, heavy), now - since, wind)
+        Ready | Blocking(_) | Dodging(_, _) | Staggered(_) | Down => nil
+    }
+}
+
+fn start_attack(f: Fighter, heavy: bool, now: Moment) {
+    let set = f.weapon.set()
+    let move = if heavy { 0 } else { next_light(set, f.combo, now - f.combo_ended) }
+    let m = move_of(set, move, heavy)
+    f.combo = move
+    f.struck.clear()
+    f.swept = 0
+    set_stance(f, .Attacking(move: move, heavy: heavy, since: now, wind: wind_of(m, now < f.riposte)))
+    f.riposte = now
+    spend(f, m.stamina, now)
+}
+
+fn start_dodge(f: Fighter, way: Vector3, now: Moment) -> bool {
+    if now < f.dodge_ready or f.stamina < DODGE_COST {
+        return false
+    }
+
+    let flat = Vector3(way.X, 0, way.Z)
+    let unit = if flat.Magnitude > 0.01 { flat.Unit } else { -toward(f.face, 0) }
+    set_stance(f, .Dodging(since: now, way: unit))
+    f.dodge_ready = now + DODGE_EVERY
+    spend(f, DODGE_COST, now)
+    true
+}
+
+-- Does what a fighter asks, if they can now. Gives whether it was done.
+fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
+    let phase = swing_phase(f, now)
+
+    match act {
+        Light | Heavy => {
+            let heavy = act == .Heavy
+
+            match f.stance {
+                Ready | Blocking(_) => {
+                    if f.stamina < 1 {
+                        return false
+                    }
+
+                    start_attack(f, heavy, now)
+                    true
+                }
+                Attacking(_, _, _, _) => {
+                    if phase != .Recovering or f.stamina < 1 {
+                        return false
+                    }
+
+                    -- A light swing in recovery goes on with the combo at once.
+                    f.combo_ended = now
+                    start_attack(f, heavy, now)
+                    true
+                }
+                Dodging(_, _) | Staggered(_) | Down => false
+            }
+        }
+        Block => {
+            match f.stance {
+                Ready => {
+                    set_stance(f, .Blocking(since: now))
+                    true
+                }
+                Attacking(_, _, _, _) => {
+                    -- Only a wind-up is taken back: a feint, for stamina.
+                    if phase != .Winding or f.stamina < FEINT {
+                        return false
+                    }
+
+                    spend(f, FEINT, now)
+                    set_stance(f, .Blocking(since: now))
+                    true
+                }
+                Blocking(_) | Dodging(_, _) | Staggered(_) | Down => false
+            }
+        }
+        Lower => {
+            match f.stance {
+                Blocking(_) => {
+                    set_stance(f, .Ready)
+                    true
+                }
+                Ready | Attacking(_, _, _, _) | Dodging(_, _) | Staggered(_) | Down => true
+            }
+        }
+        Dodge(way) => {
+            match f.stance {
+                Ready | Blocking(_) => start_dodge(f, way, now)
+                Attacking(_, _, _, _) => phase == .Recovering and start_dodge(f, way, now)
+                Dodging(_, _) | Staggered(_) | Down => false
+            }
+        }
+    }
+}
+
+-- A fighter asks to act: done now, or kept for a moment and done when they can.
+pub fn act(f: Fighter, act: Act, now: Moment) {
+    if f.stance == .Down {
+        return
+    }
+
+    if try_act(f, act, now) {
+        f.queued = nil
+    } else if act != .Block and act != .Lower {
+        f.queued = act
+        f.queued_at = now
+    }
+}
+
+pub fn stagger(f: Fighter, seconds: number, now: Moment) {
+    var ends = now + seconds
+
+    match f.stance {
+        Staggered(was) => {
+            if was > ends {
+                ends = was
+            }
+        }
+        Ready | Attacking(_, _, _, _) | Blocking(_) | Dodging(_, _) | Down => {}
+    }
+
+    if f.stance != .Down {
+        set_stance(f, .Staggered(ends))
+        f.queued = nil
+    }
+}
+
+pub fn fall(f: Fighter, by: Fighter?) {
+    f.hp = 0
+    set_stance(f, .Down)
+    news.push(.Fell(wire: f.wire, by: by?.wire ?? 0))
+    fell(f, by)
+}
+
+pub fn hurt(target: Fighter, by: Fighter, amount: int, stagger_for: number, knock: number, now: Moment) {
+    target.hp -= amount
+    target.last_by = by
+    news.push(.Struck(wire: target.wire, by: by.wire, how: .Hurt, amount: amount))
+
+    if target.hp <= 0 {
+        fall(target, by)
+        return
+    }
+
+    stagger(target, stagger_for, now)
+
+    if knock > 0 {
+        let d = target.at - by.at
+        let flat = Vector3(d.X, 0, d.Z)
+        let way = if flat.Magnitude > 0.01 { flat.Unit } else { toward(by.face, 0) }
+
+        if target.player == nil {
+            target.push = way * knock
+        }
+
+        thrown(target, way * knock)
+    }
+}
+
+-- A blade meets a fighter: dodged, parried, stopped, broken through, or a wound.
+fn land(by: Fighter, target: Fighter, m: Move, now: Moment) {
+    match target.stance {
+        Dodging(since, _) => {
+            if now - since < DODGE_SAFE {
+                news.push(.Struck(wire: target.wire, by: by.wire, how: .Dodged, amount: 0))
+                return
+            }
+        }
+        Blocking(since) => {
+            if guarded(seen_from(target.at, target.face, by.at).turn) {
+                match blocked(m, now - since, math.floor(target.stamina), target.weapon.set().guard) {
+                    Parried => {
+                        news.push(.Struck(wire: target.wire, by: by.wire, how: .Parried, amount: 0))
+                        stagger(by, PARRIED, now)
+                        target.riposte = now + RIPOSTE
+                    }
+                    Stopped(cost) => {
+                        news.push(.Struck(wire: target.wire, by: by.wire, how: .Stopped, amount: 0))
+                        spend(target, cost, now)
+                    }
+                    Broken => {
+                        news.push(.Struck(wire: target.wire, by: by.wire, how: .Broke, amount: 0))
+                        target.stamina = 0
+                        hurt(target, by, math.round(m.damage * BROKEN_HURT), BROKEN, 0, now)
+                    }
+                }
+
+                return
+            }
+        }
+        Ready | Attacking(_, _, _, _) | Staggered(_) | Down => {}
+    }
+
+    hurt(target, by, m.damage, m.stagger, m.knock, now)
+}
+
+let found: [Fighter] = []
+
+-- The blade's way through this step, from `before` to `into` seconds into its swing: everyone of
+-- the other side it passed, each once a swing, where the swinger saw them; and a wall it met.
+fn sweep(f: Fighter, m: Move, before: number, into: number, now: Moment) {
+    let lag = if let player = f.player { math.min(player.GetNetworkPing() + DRAW_DELAY, 0.25) } else { 0.0 }
+    let step = step_ago(now, lag)
+    near(f.at, m.reach + BODY + 4, found)
+
+    for target in found {
+        if target.side == f.side or target.stance == .Down or f.struck.contains(target) {
+            continue
+        }
+
+        if passes(m, before, into, seen_from(f.at, f.face, stood(target, step))) {
+            f.struck.push(target)
+            land(f, target, m, now)
+
+            if shown(f.stance) != .Attacking {
+                return
+            }
+        }
+    }
+
+    if m.plane == .Flat {
+        let middle = f.at + Vector3(0, MIDDLE, 0)
+
+        if walled(middle, middle + toward(f.face, blade_angle(m, into)) * (m.reach - 0.5)) {
+            news.push(.Struck(wire: f.wire, by: f.wire, how: .Glanced, amount: 0))
+            stagger(f, GLANCE, now)
+        }
+    }
+}
+
+-- One step of a fighter: its swing, its stance's end, a kept press, its stamina, and for a bot, a
+-- throw or a dodge carrying it.
+pub fn step_fighter(f: Fighter, dt: number, now: Moment) {
+    match f.stance {
+        Attacking(move, heavy, since, wind) => {
+            let m = move_of(f.weapon.set(), move, heavy)
+            let t = now - since
+
+            if t >= wind and f.swept < m.swing {
+                let before = f.swept
+                f.swept = math.min(t - wind, m.swing)
+                sweep(f, m, before, f.swept, now)
+            }
+
+            if swing_phase(f, now) == .Done {
+                f.combo_ended = now
+                set_stance(f, .Ready)
+            }
+        }
+        Dodging(since, way) => {
+            if f.player == nil {
+                f.at = clear_of_walls(f.at + way * DODGE_SPEED * dt, BODY)
+            }
+
+            if now - since >= DODGE {
+                set_stance(f, .Ready)
+            }
+        }
+        Staggered(ends) => {
+            if now >= ends {
+                set_stance(f, .Ready)
+            }
+        }
+        Ready | Blocking(_) | Down => {}
+    }
+
+    if let kept = f.queued {
+        if now - f.queued_at > BUFFER {
+            f.queued = nil
+        } else if try_act(f, kept, now) {
+            f.queued = nil
+        }
+    }
+
+    if now > f.rested and f.stance != .Down and shown(f.stance) != .Blocking {
+        f.stamina = math.min(STAMINA, f.stamina + STAMINA_BACK * dt)
+    }
+
+    if f.player == nil and f.push.Magnitude > 0.1 {
+        f.at = clear_of_walls(f.at + f.push * dt, BODY)
+        f.push *= math.max(0, 1 - 6 * dt)
+    }
+}

@@ -1,0 +1,174 @@
+use items.{Item, Slot, Gear, Stat}
+
+-- A hero's numbers, worked out again whenever their level, points, gear or food change.
+pub struct Stats {
+    level: int = 1
+    str: number = 0
+    int: number = 0
+    dex: number = 0
+    vit: number = 0
+    damage: number = 0
+    defense: number = 0
+    max_health: int = 20
+    max_mana: int = 5
+    health_regen: number = 0.74
+    mana_regen: number = 1.035
+    attack_speed: number = 0
+    critical_chance: number = 0
+    block_chance: number = 0
+    jump: number = 75
+    walk_speed: number = 18
+    stamina: number = 3
+    luck: number = 1
+    greed: number = 1
+    wisdom: number = 1
+    woodcutting: number = 1
+    mining: number = 1
+}
+
+-- What one hit does, before it lands.
+pub struct Blow {
+    damage: number
+    critical: bool = false
+    blocked: bool = false
+}
+
+pub let CRITICAL_TIMES = 2
+pub let BLOCKED_TIMES = 0.25
+
+pub fn stats_of(level: int, points: [Stat: int], gear: [Slot: Item], food: [Stat: number]) -> Stats {
+    let base: [Stat: number] = [:]
+
+    for (stat, by) in points {
+        base[stat] += by
+    }
+
+    for (stat, by) in food {
+        base[stat] += by
+    }
+
+    var swing: number = 3
+    var main_hand: number? = nil
+    var off_hand: number? = nil
+
+    for (slot, item) in gear {
+        let info = item.info()
+
+        for (stat, by) in info.bonus {
+            base[stat] += by
+        }
+
+        match slot {
+            Weapon => {
+                main_hand = info.damage
+                swing = info.attack_speed ?? swing
+            }
+            Offhand if info.gear == .Sword => off_hand = info.damage
+            Offhand if info.gear == .Bow or info.gear == .Dagger or info.gear == .FishingRod => {}
+            _ => base[.Damage] += info.damage
+        }
+    }
+
+    if let main = main_hand {
+        if let off = off_hand {
+            base[.Damage] += (main + off) / 2
+        } else {
+            base[.Damage] += main
+        }
+    }
+
+    let str = base[.Str] ?? 0
+    let int = base[.Int] ?? 0
+    let dex = base[.Dex] ?? 0
+    let vit = base[.Vit] ?? 0
+
+    Stats(
+        level: level,
+        str: str,
+        int: int,
+        dex: dex,
+        vit: vit,
+        damage: base[.Damage] ?? 0,
+        defense: base[.Defense] ?? 0,
+        max_health: math.ceil(15 + 5 * level + 5 * vit + (base[.MaxHealth] ?? 0)),
+        max_mana: math.ceil(3 + 2 * level + int + (base[.MaxMana] ?? 0)),
+        health_regen: 0.5 + 0.24 * level + 0.1 * vit,
+        mana_regen: 1 + 0.035 * level + 0.05 * int,
+        attack_speed: (swing - 3) / 3.5,
+        critical_chance: 0.5 / 100 / 3 * dex + (base[.CriticalStrikeChance] ?? 0),
+        block_chance: math.clamp(0.2 * (dex / (3 * level)), 0, 1),
+        jump: 75 + (base[.Jump] ?? 0),
+        stamina: 3 + (base[.Stamina] ?? 0),
+        luck: 1 + (base[.Luck] ?? 0),
+        woodcutting: math.max(base[.Woodcutting] ?? 1, 1),
+        mining: math.max(base[.Mining] ?? 1, 1),
+    )
+}
+
+-- One hit: attack against defense, then a critical roll, a block roll and strength, in the
+-- original's order. The rolls are given so a test can name them.
+pub fn blow(
+    attack: number,
+    defense: number,
+    str: number,
+    critical_chance: number,
+    block_chance: number,
+    critical_roll: number,
+    block_roll: number,
+) -> Blow {
+    let hit = Blow(damage: math.max(0, math.floor(attack - defense)))
+
+    if critical_chance > 0 and critical_chance >= critical_roll {
+        hit.damage *= CRITICAL_TIMES
+        hit.critical = true
+    }
+
+    if block_chance > 0 and block_roll <= block_chance {
+        hit.damage *= BLOCKED_TIMES
+        hit.blocked = true
+    }
+
+    hit.damage *= 1 + str / 160
+    hit
+}
+
+test("a new hero's numbers are the original's") {
+    let stats = stats_of(1, [:], [:], [:])
+    expect(stats.max_health == 20)
+    expect(stats.max_mana == 5)
+    expect(stats.damage == 0)
+    expect(stats.attack_speed == 0)
+    expect(stats.walk_speed == 18)
+}
+
+test("points, gear and food add up as the original adds them") {
+    let points: [Stat: int] = [.Str: 6, .Dex: 9, .Vit: 3]
+    let gear: [Slot: Item] = [.Weapon: .OakDagger, .Upper: .LeatherTunic, .Head: .HogHeaddress]
+    let stats = stats_of(4, points, gear, [.Damage: 5])
+    expect(stats.damage == 8)
+    expect(stats.defense == 1)
+    expect(stats.max_health == 15 + 20 + 15 + 10)
+    expect(stats.max_mana == 11)
+    expect(math.abs(stats.critical_chance - (0.015 + 0.05)) < 0.000001)
+    expect(math.abs(stats.block_chance - 0.15) < 0.000001)
+    expect(math.abs(stats.attack_speed - 2 / 3.5) < 0.000001)
+    expect(stats.luck == 2)
+}
+
+test("two swords swing for their average") {
+    let stats = stats_of(10, [:], [.Weapon: .CopperSword, .Offhand: .OakSword], [:])
+    expect(stats.damage == 7)
+}
+
+test("a blow is floored, doubled on a critical, quartered when blocked, raised by strength") {
+    expect(blow(9, 1, 0, 0, 0, 0.5, 0.5).damage == 8)
+    expect(blow(9.7, 0, 0, 0, 0, 0.5, 0.5).damage == 9)
+    expect(blow(2, 5, 0, 0, 0, 0.5, 0.5).damage == 0)
+
+    let critical = blow(9, 1, 0, 0.6, 0, 0.5, 0.5)
+    expect(critical.critical and critical.damage == 16)
+
+    let blocked = blow(9, 1, 0, 0, 0.6, 0.5, 0.5)
+    expect(blocked.blocked and blocked.damage == 2)
+    expect(math.abs(blow(9, 1, 16, 0, 0, 0.5, 0.5).damage - 8.8) < 0.000001)
+}

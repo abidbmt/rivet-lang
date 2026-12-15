@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="SurfaceSelection" referent="RBX0">
+    <Properties>
+      <string name="Name">Shadows</string>
+      <Ref name="Adornee">null</Ref>
+      <Color3 name="Color3"><R>0.12941177</R><G>0.7411765</G><B>1</B></Color3>
+      <string name="Tags"></string>
+      <token name="TargetSurface">0</token>
+      <float name="Transparency">0</float>
+      <bool name="Visible">true</bool>
+    </Properties>
+  </Item>
+</roblox>

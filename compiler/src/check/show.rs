@@ -111,6 +111,7 @@ impl Checker<'_> {
             many: false,
             defaults: Vec::new(),
             ret: STRING,
+            until: false,
             body: Block::default(),
             span,
             side: Side::Both,

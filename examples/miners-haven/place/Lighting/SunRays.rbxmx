@@ -1,0 +1,11 @@
+<roblox version="4">
+  <Item class="SunRaysEffect" referent="RBX0">
+    <Properties>
+      <string name="Name">SunRays</string>
+      <bool name="Enabled">true</bool>
+      <float name="Intensity">0.2</float>
+      <float name="Spread">1</float>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>
