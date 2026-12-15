@@ -93,7 +93,8 @@ they go to the player's `Points`. These slips of the originals are not copied:
 - Dark Illuminator's x1.5 for the Educated was never used.
 - Solar Flare's night popup left out the power.
 - Book of Knowledge wrote its clamp back into its multiplier.
-- Shortcake's teleporter set its lava's colour twice; Rivet's is the second, as the game showed.
+- Shortcake's teleporter set its lava's colour twice and its small lava's never; Rivet's gives the
+  second colour to the small lava, as the other teleporters do.
 - Equinox removed from its list in a loop and skipped entries.
 
 Every other script is still the original Luau. Saving, bases, the market and the screens come
