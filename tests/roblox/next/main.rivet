@@ -1,0 +1,17 @@
+fn new_audio_by_default() -> bool {
+    PlaceSettings.GetRolloutState("AudioApiByDefault") == Enum.RolloutState.Enabled
+}
+
+fn crate(at: Vector3) -> Part {
+    Part(Name: "Crate", Size: Vector3.new(2, 2, 2), Position: at, Anchored: true, Parent: workspace)
+}
+
+test("a crate lands where it is put") {
+    let box = crate(Vector3.new(0, 10, 0))
+    expect(box.Parent == workspace)
+    expect(box.Position.Y == 10)
+}
+
+test("sounds are made the old way") {
+    expect(not new_audio_by_default())
+}

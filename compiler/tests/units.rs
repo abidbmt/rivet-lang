@@ -195,7 +195,7 @@ fn roblox_api_reads() {
         math.functions.iter().filter(|(n, _)| n == "random").count(),
         3
     );
-    assert!(api.source.starts_with("Studio 0.750"), "{}", api.source);
+    assert!(api.source.starts_with("Roblox 0."), "{}", api.source);
 }
 
 /// The place's baseplate has its top at y = 0. A place file puts a part where

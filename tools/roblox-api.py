@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 """Write compiler/roblox/api.txt: Roblox's API as Rivet's compiler reads it.
 
-    python3 tools/roblox-api.py <API-Dump.json> <creator-docs>
+    python3 tools/roblox-api.py <API-Dump.json> <creator-docs> [<version>]
 
-Two sources, of the same Studio build (compiler/roblox/README.md says which and
-how to fetch them):
+Two sources (compiler/roblox/README.md says which and how to fetch them):
 
 - Roblox's API dump: classes, their members with exact types, and enums.
 - Roblox's Creator Documentation (github.com/Roblox/creator-docs, CC BY 4.0),
   its reference YAML under content/en-us/reference/engine: the data types
   (Vector3, Color3, ...), the libraries (math, task, ...) and the globals, which
   the dump lacks, and the element types of lists the dump calls `Objects`.
+
+The dump is of the build the docs name in STUDIO_VERSION, unless <version>
+names another: the server's, from the Roblox-Client-Tracker, when Roblox's own
+sources do not name it yet. The docs may then be a build behind.
+
+It also writes compiler/roblox/rollouts.txt: Roblox's switches for a change it
+rolls out (properties of type Enum.RolloutState on a service, which a place
+file holds), which `rivet test --roblox --next` turns on.
 
 What a game script may use is written, and what only a Studio plugin may
 (PluginSecurity), its line ending in ` plugin`; a property a plugin may set
@@ -28,6 +35,7 @@ import sys
 import yaml
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.txt")
+ROLLOUTS = os.path.join(os.path.dirname(OUT), "rollouts.txt")
 
 PRIMITIVES = {
     "bool": "bool",
@@ -333,6 +341,7 @@ def main():
     engine = os.path.join(docs_root, "content", "en-us", "reference", "engine")
     doc_classes, doc_datatypes, doc_libraries, doc_globals = load_docs(engine)
     studio = open(os.path.join(engine, "STUDIO_VERSION")).read().split()
+    version = sys.argv[3] if len(sys.argv) > 3 else studio[0]
 
     classes = {c["Name"]: c for c in dump["Classes"]}
     enums = {e["Name"] for e in dump["Enums"]}
@@ -448,8 +457,13 @@ def main():
     out = []
     w = out.append
     w("-- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.")
-    w(f"-- Studio {studio[0]} ({studio[1] if len(studio) > 1 else '?'}): Roblox's API dump of that build,")
-    w("-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.")
+    if version == studio[0]:
+        w(f"-- Roblox {version} ({studio[1] if len(studio) > 1 else '?'}): Roblox's API dump of that build,")
+        w("-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.")
+    else:
+        w(f"-- Roblox {version}: Roblox's API dump of that build, from the Roblox-Client-Tracker,")
+        w(f"-- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio {studio[0]},")
+        w("-- CC BY 4.0, Roblox Corporation.")
     w("")
 
     for c in sorted(dump["Classes"], key=lambda c: c["Name"]):
@@ -611,6 +625,25 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     print(f"wrote {os.path.normpath(OUT)}: {len(out)} lines")
+
+    # The switches: each a service's property of type RolloutState that a
+    # place file saves, whether or not a script may read it.
+    switches = []
+    for c in dump["Classes"]:
+        if "Service" not in (c.get("Tags") or []):
+            continue
+        for m in c["Members"]:
+            if (
+                m["MemberType"] == "Property"
+                and m["ValueType"] == {"Category": "Enum", "Name": "RolloutState"}
+                and (m.get("Serialization") or {}).get("CanSave")
+            ):
+                switches.append(f"{c['Name']} {m['Name']}")
+    with open(ROLLOUTS, "w", encoding="utf-8") as f:
+        f.write(f"-- Roblox {version}: each switch for a change Roblox rolls out (Enum.RolloutState)\n")
+        f.write("-- that a place file holds, as `Service Property`. Written by tools/roblox-api.py; do not edit.\n")
+        f.write("\n".join(sorted(switches)) + "\n")
+    print(f"wrote {os.path.normpath(ROLLOUTS)}: {len(switches)} switches")
 
 
 if __name__ == "__main__":

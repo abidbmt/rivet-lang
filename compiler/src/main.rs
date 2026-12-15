@@ -79,13 +79,18 @@ usage:
                                     Rivet by its path, as --keep keeps one by its path in
                                     the place (ServerScriptService/Modules/Shop)
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox]
+  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next] [--verbose]]
                                     run the program's tests off Roblox, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
                                     with --coverage, list the lines no test ran; with
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
-                                    stand-in must give the same outcome
+                                    stand-in must give the same outcome, and the Roblox
+                                    they ran on; --verbose lists the place's switches for
+                                    changes Roblox rolls out; --next runs them with each
+                                    switch the place leaves at Default turned on, saved as
+                                    a version of the scratch place (or of the test place,
+                                    then saved back), and names the switch a failure needs
   rivet repl                        type Rivet, see what it gives: each entry is checked and
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
@@ -295,12 +300,29 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
             _ => Err(USAGE.to_string()),
         },
-        ["test", path] => return test(Path::new(path), level, false, false),
-        ["test", path, "--coverage"] | ["test", "--coverage", path] => {
-            return test(Path::new(path), level, true, false);
-        }
-        ["test", path, "--roblox"] | ["test", "--roblox", path] => {
-            return test(Path::new(path), level, false, true);
+        ["test", path] => return test(Path::new(path), level, TestRun::default()),
+        ["test", rest @ ..] if !rest.is_empty() => {
+            let mut run = TestRun::default();
+            let mut paths = Vec::new();
+            for a in rest {
+                match *a {
+                    "--coverage" => run.coverage = true,
+                    "--roblox" => run.roblox = true,
+                    "--next" => run.next = true,
+                    "--verbose" => run.verbose = true,
+                    a if !a.starts_with("--") => paths.push(a),
+                    _ => paths.clear(),
+                }
+            }
+            match paths[..] {
+                [path]
+                    if !(run.coverage && run.roblox)
+                        && (run.roblox || !(run.next || run.verbose)) =>
+                {
+                    return test(Path::new(path), level, run);
+                }
+                _ => Err(USAGE.to_string()),
+            }
         }
         ["luau", file] => read(Path::new(file)).and_then(|f| {
             rivet::compile_sides(&f, level)
@@ -866,10 +888,22 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     }
 }
 
+/// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`.
+#[derive(Default, Clone, Copy)]
+struct TestRun {
+    coverage: bool,
+    roblox: bool,
+    next: bool,
+    verbose: bool,
+}
+
 /// Compiles a program's tests and runs each off Roblox, and with `roblox`
 /// those that reach Roblox on it, printing how each went. Fails when one
 /// fails, or when there are none.
-fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
+fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
+    let TestRun {
+        coverage, roblox, ..
+    } = run;
     let file = if path.is_dir() {
         rivet::project::root_of(path)
             .and_then(|root| rivet::packages::install(&root, &mut log))
@@ -913,6 +947,8 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
         };
         // Tests that reach Roblox run on the stand-in server off Roblox,
         // and with --roblox on a real server too, where the two must agree.
+        let mut server = None;
+        let mut turned_on = None;
         let on = match &plan.roblox {
             Some((module, names)) => {
                 let stand_in = rivet::standin::run(module, names, &luau_binary())?;
@@ -926,14 +962,28 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
                         .or_else(|_| rivet::tests::test_place(Path::new(".")))?;
                     // A test that needs physics needs it there too, since a
                     // Luau execution task runs none: it stays skipped.
-                    let run: Vec<bool> = names
-                        .iter()
-                        .map(|n| !stand_in.iter().any(|s| &s.name == n && s.physics))
+                    let (physics, stand_in): (Vec<_>, Vec<_>) =
+                        stand_in.into_iter().partition(|s| s.physics);
+                    let picks: Vec<usize> = (0..names.len())
+                        .filter(|&i| !physics.iter().any(|s| s.name == names[i]))
                         .collect();
-                    let real = rivet::tests::run_on_roblox(module, names, &run, place)?;
-                    let mut both = rivet::standin::compare(real, &stand_in);
-                    both.extend(stand_in.into_iter().filter(|s| s.physics));
-                    Some(both)
+                    let mut real = if run.next {
+                        let scratch = rivet::tests::scratch_place(dir)
+                            .or_else(|| rivet::tests::scratch_place(Path::new(".")));
+                        let (real, met, n) = test_next(module, names, &picks, place, scratch)?;
+                        server = met;
+                        turned_on = Some(n);
+                        // The stand-in is today's Roblox: a test that
+                        // fails only on the next is the news, not a fault.
+                        real
+                    } else {
+                        let (real, met) =
+                            rivet::tests::run_picked(module, names, &picks, place, None)?;
+                        server = met;
+                        rivet::standin::compare(real, &stand_in)
+                    };
+                    real.extend(physics);
+                    Some(real)
                 } else {
                     Some(stand_in)
                 }
@@ -942,7 +992,10 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
         };
         let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
         outcomes.extend(stories);
-        print!("{}", rivet::tests::report(&outcomes));
+        print!(
+            "{}",
+            rivet::tests::report_on(&outcomes, server.as_ref(), turned_on, run.verbose)
+        );
         if let (Some(lines), Some(module)) = (lines, &plan.off) {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
         }
@@ -959,6 +1012,82 @@ fn test(path: &Path, level: Level, coverage: bool, roblox: bool) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet test --roblox --next`: the tests on Roblox with every switch the
+/// test place leaves at `Default` turned on, and each that fails there run
+/// again with each of those switches on alone, to name what it needs.
+/// Gives the outcomes, the Roblox they met and how many switches were on.
+fn test_next(
+    module: &rivet::luau::Luau,
+    names: &[String],
+    picks: &[usize],
+    test: (u64, u64),
+    scratch: Option<u64>,
+) -> Result<
+    (
+        Vec<rivet::tests::Outcome>,
+        Option<rivet::tests::Server>,
+        usize,
+    ),
+    String,
+> {
+    let trial = rivet::next::Trial::start(test, scratch)?;
+    let left = trial.left.clone();
+    type Ran = (Vec<rivet::tests::Outcome>, Option<rivet::tests::Server>);
+    let tried = (|| -> Result<Ran, String> {
+        let version = trial.save_with(&left)?;
+        let named: Vec<String> = left.iter().map(|s| s.to_string()).collect();
+        eprintln!(
+            "the test place with {} switch{} turned on ({}), saved as version {version} of place {}",
+            left.len(),
+            if left.len() == 1 { "" } else { "es" },
+            named.join(", "),
+            trial.place.1
+        );
+        let (mut outcomes, server) =
+            rivet::tests::run_picked(module, names, picks, trial.place, Some(version))?;
+        let failed: Vec<usize> = (0..outcomes.len())
+            .filter(|&k| !outcomes[k].passed)
+            .collect();
+        if failed.is_empty() {
+            return Ok((outcomes, server));
+        }
+        // Each failure again, with one switch on at a time.
+        let again: Vec<usize> = failed.iter().map(|&k| picks[k]).collect();
+        let mut needs: Vec<Vec<String>> = vec![Vec::new(); failed.len()];
+        for switch in &left {
+            let version = trial.save_with(std::slice::from_ref(switch))?;
+            let (alone, _) =
+                rivet::tests::run_picked(module, names, &again, trial.place, Some(version))?;
+            for (n, o) in alone.iter().enumerate() {
+                if !o.passed {
+                    needs[n].push(switch.to_string());
+                }
+            }
+        }
+        for (n, &k) in failed.iter().enumerate() {
+            let o = &mut outcomes[k];
+            let said = match needs[n].as_slice() {
+                [] => "it passes with each switch on alone: it fails only with several on".into(),
+                [one] => format!("it fails with {one} turned on alone"),
+                many => format!(
+                    "it fails with each of these turned on alone: {}",
+                    many.join(", ")
+                ),
+            };
+            o.detail = format!("{said}\n{}", o.detail);
+        }
+        Ok((outcomes, server))
+    })();
+    // The test place ends as it began, whatever happened.
+    let finished = trial.finish();
+    if let Ok(Some(v)) = &finished {
+        eprintln!("the test place as it was, saved back as version {v}");
+    }
+    let (outcomes, server) = tried?;
+    finished?;
+    Ok((outcomes, server, left.len()))
 }
 
 /// `rivet repl`: reads entries from the terminal, or any input, and says

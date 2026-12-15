@@ -1,0 +1,24 @@
+-- Roblox 0.751.0.7511587: each switch for a change Roblox rolls out (Enum.RolloutState)
+-- that a place file holds, as `Service Property`. Written by tools/roblox-api.py; do not edit.
+Lighting ExtendLightRangeTo120
+SoundService AudioApiByDefault
+SoundService CharacterSoundsUseNewApi
+StarterGui ClipsDescendantsSupportsRotation
+StarterPlayer UseImprovedCharacterEvents
+TextChatService PlatformIntegratedChat
+VoiceChatService EnableVoiceVolumeControls
+Workspace EnableSLIMAvatars
+Workspace ExpandedTerrain
+Workspace ImprovedPhysicsReplication
+Workspace InputSinkEnabled
+Workspace LayeredClothingCacheOptimizations
+Workspace MapTVRemoteToGamepadKeycodes
+Workspace MeshStreamingAndImprovedLods
+Workspace NextGenerationPhysicsSolver
+Workspace NextGenerationReplication
+Workspace ParticlesUseDynamicWind
+Workspace PlayerScriptsUseInputActionSystem
+Workspace TouchEventsUseCollisionGroups
+Workspace UseFixedSimulation
+Workspace UseNewLuauTypeSolver
+Workspace ValidateEnabledProximityPrompt
