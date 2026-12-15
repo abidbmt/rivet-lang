@@ -225,6 +225,7 @@ Found on 15 December by the large games' studies of their kinds (step 22), each 
 70. Maps and items made by others run against a game's own code, and a change to it breaks them.
 71. A step that must run at a fixed rate is counted by hand: frame events come 30 to 240 times a second, so a physics model keeps its own clock and divides it, and Roblox's fixed step (`BindToSimulation`) is only reached through Luau.
 72. A control read from keys is all or nothing, so flying, driving and anything steered ramps it by hand.
+73. What each player is sent is picked by hand: a grid of who is near, kept up to date, and each send filtered by it, or every player is sent everything.
 
 ## Using the collected projects
 
