@@ -1,0 +1,12 @@
+lerp-by-hand.rivet:15:11: warning: a lerp written out can miss its end by the last digit
+  15 |     print(range.low + (range.high - range.low) * t)
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `math.lerp(range.low, range.high, t)`: exact at both ends, at the same cost
+lerp-by-hand.rivet:17:11: warning: a lerp written out can miss its end by the last digit
+  17 |     print(start + t * (goal - start))
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `math.lerp(start, goal, t)`: exact at both ends, at the same cost
+lerp-by-hand.rivet:18:11: warning: a lerp written out can miss its end by the last digit
+  18 |     print(((goal - start) * t + start) * 10)
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `math.lerp(start, goal, t)`: exact at both ends, at the same cost

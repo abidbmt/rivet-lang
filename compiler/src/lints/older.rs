@@ -712,6 +712,7 @@ impl<'a> Linter<'a> {
                     }
                 }
             }
+            TExprKind::Binary(BinOp::Add, a, b) => self.lerp_by_hand(e, *a, *b),
             TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
                 let (other, written) = match (&p.expr(*a).kind, &p.expr(*b).kind) {
                     (_, TExprKind::Bool(v)) => (*a, *v),
@@ -736,6 +737,107 @@ impl<'a> Linter<'a> {
                 );
             }
             _ => {}
+        }
+    }
+
+    /// `a + (b - a) * t` of numbers, with `a` read the same twice, or the
+    /// same with its `+` or `*` turned around: a lerp written out, which
+    /// `math.lerp(a, b, t)` says, exact at both ends (`a + (b - a) * 1` can
+    /// miss `b` by its last digit) at the same cost. Only where the rewrite
+    /// changes nothing else: `b` runs nothing that could change `a` between
+    /// its two reads, and in a turned form `b` and `t` run nothing, since
+    /// `math.lerp` works them out in another order.
+    fn lerp_by_hand(&mut self, e: TExprId, left: TExprId, right: TExprId) {
+        let p = self.p;
+        let numeric = |x: TExprId| matches!(p.types.get(p.expr(x).ty), Ty::Int | Ty::Number);
+        if !matches!(p.types.get(p.expr(e).ty), Ty::Number) {
+            return;
+        }
+        // `a + m` or `m + a`, where `m` is `(b - a) * t` or `t * (b - a)`.
+        let found = [(left, right, true), (right, left, false)]
+            .into_iter()
+            .find_map(|(a, m, a_first)| {
+                let TExprKind::Binary(BinOp::Mul, x, y) = &p.expr(m).kind else {
+                    return None;
+                };
+                [(*x, *y, true), (*y, *x, false)]
+                    .into_iter()
+                    .find_map(|(d, t, d_first)| match &p.expr(d).kind {
+                        TExprKind::Binary(BinOp::Sub, b, a2) if same_read(p, a, *a2) => {
+                            Some((a, *b, t, a_first && d_first))
+                        }
+                        _ => None,
+                    })
+            });
+        let Some((a, b, t, in_order)) = found else {
+            return;
+        };
+        if ![a, b, t].into_iter().all(numeric) || !quiet(p, b) || !(in_order || quiet(p, t)) {
+            return;
+        }
+        let new = format!(
+            "math.lerp({}, {}, {})",
+            self.text(p.expr(a).span),
+            self.text(p.expr(b).span),
+            self.text(p.expr(t).span)
+        );
+        let span = self.grouped(p.expr(e).span);
+        self.warn_sure(
+            Lint::LerpByHand,
+            span,
+            "a lerp written out can miss its end by the last digit".into(),
+            &format!("write `{new}`: exact at both ends, at the same cost"),
+            Fix::Replace {
+                title: format!("Write `{new}`"),
+                span,
+                text: new.clone(),
+            },
+        );
+    }
+
+    /// A span with the parentheses that group it, `(a + b)` in `(a + b) * 2`,
+    /// which a call put in its place no longer needs. Never a call's own.
+    fn grouped(&self, span: Span) -> Span {
+        let text = self.file.text.as_bytes();
+        let (mut s, mut e) = (span.start as usize, span.end as usize);
+        loop {
+            let before = text[..s].iter().rposition(|c| !c.is_ascii_whitespace());
+            let after = text[e..].iter().position(|c| !c.is_ascii_whitespace());
+            let (Some(open), Some(close)) = (before, after.map(|i| e + i)) else {
+                break;
+            };
+            if text[open] != b'(' || text[close] != b')' {
+                break;
+            }
+            // A `(` after a name, `)`, `]`, `!` or `?` is a call's.
+            let grouping = open == 0
+                || matches!(
+                    text[open - 1],
+                    b' ' | b'\t'
+                        | b'\n'
+                        | b'('
+                        | b'['
+                        | b'{'
+                        | b','
+                        | b'='
+                        | b'+'
+                        | b'-'
+                        | b'*'
+                        | b'/'
+                        | b'%'
+                        | b'^'
+                        | b'<'
+                        | b'|'
+                        | b':'
+                );
+            if !grouping {
+                break;
+            }
+            (s, e) = (open, close + 1);
+        }
+        Span {
+            start: s as u32,
+            end: e as u32,
         }
     }
 
@@ -1084,6 +1186,34 @@ fn returns(p: &Program, b: &Block) -> bool {
         found |= matches!(p.expr(e).kind, TExprKind::Return(_));
     });
     found
+}
+
+/// Whether two values are one read twice, the same each time and running
+/// nothing: the same name, through the same fields. Not a number written
+/// out: `1 + (level - 1) * 0.12` grows from 1, and is no lerp.
+fn same_read(p: &Program, a: TExprId, b: TExprId) -> bool {
+    match (&p.expr(a).kind, &p.expr(b).kind) {
+        (TExprKind::Local(x), TExprKind::Local(y)) => x == y,
+        (TExprKind::Field(o, f), TExprKind::Field(q, g)) => f == g && same_read(p, *o, *q),
+        _ => false,
+    }
+}
+
+/// Whether working a value out runs nothing that could change another or
+/// stop: names, fields, numbers, and `+ - * / ^` and Luau's `math` on them,
+/// but `math.random`.
+fn quiet(p: &Program, e: TExprId) -> bool {
+    match &p.expr(e).kind {
+        TExprKind::Number(_) | TExprKind::Local(_) | TExprKind::Global(_) => true,
+        TExprKind::Field(o, _) | TExprKind::Neg(o) => quiet(p, *o),
+        TExprKind::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Pow, a, b) => {
+            quiet(p, *a) && quiet(p, *b)
+        }
+        TExprKind::Static(path, args) => {
+            path.starts_with("math.") && path != "math.random" && args.iter().all(|&a| quiet(p, a))
+        }
+        _ => false,
+    }
 }
 
 /// Whether two reads name the same list: the same name, through the same

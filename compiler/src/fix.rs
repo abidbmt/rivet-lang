@@ -2,8 +2,10 @@
 //! form that replaced it. A change to a form keeps the old form as an
 //! error whose first fix writes the new one (`Diagnostic::old_form`); this
 //! makes those fixes in a game's files, and checks again, until none is
-//! left. Every other fix is the editor's to offer, and the person's to
-//! pick: a near name is a guess.
+//! left. Once the game checks, it makes each warning's sure fix too
+//! (`Diagnostic::sure`): `>` for a sort's `>=`, `math.lerp` for a lerp
+//! written out. Every other fix is the editor's to offer, and the person's
+//! to pick: a near name is a guess.
 
 use std::path::{Path, PathBuf};
 
@@ -12,13 +14,15 @@ use crate::editor::fixes;
 use crate::source::{SourceFile, Span};
 
 /// One rewrite: the file, its line and column there before the rewrite,
-/// and what the fix did.
+/// what the fix did, and whether it mended a warning rather than an old
+/// form.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fixed {
     pub path: PathBuf,
     pub line: u32,
     pub col: u32,
     pub what: String,
+    pub warning: bool,
 }
 
 /// What `rivet fix` did to a game or a file: each rewrite, and the errors
@@ -33,9 +37,9 @@ pub struct Report {
 /// the check found, and an old form inside another shows the next round.
 const ROUNDS: usize = 8;
 
-/// A fix to make: the part (file) it changes, its edits there, and its
-/// title.
-type Wanted = (usize, Vec<(Span, String)>, String);
+/// A fix to make: the part (file) it changes, its edits there, its title,
+/// and whether it mends a warning.
+type Wanted = (usize, Vec<(Span, String)>, String, bool);
 
 /// What one check reads: a place of a game, or a file alone.
 enum Unit {
@@ -169,19 +173,24 @@ fn same(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// The errors of what `file` holds, if it has any.
-fn errors(file: &SourceFile) -> Vec<Diagnostic> {
-    crate::warnings(file).err().unwrap_or_default()
+/// What a check of `file` finds: its errors, if it has any, and true;
+/// else its warnings, and false.
+fn found(file: &SourceFile) -> (Vec<Diagnostic>, bool) {
+    match crate::warnings(file) {
+        Ok(warnings) => (warnings, false),
+        Err(errors) => (errors, true),
+    }
 }
 
 fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
     for _ in 0..ROUNDS {
         let file = load(unit)?;
-        let left = errors(&file);
-        // Each old form's fix, as edits by the part they change.
+        let (left, failed) = found(&file);
+        // Each old form's fix, or once it checks each sure fix of a
+        // warning, as edits by the part they change.
         let mut wanted: Vec<Wanted> = Vec::new();
         for d in &left {
-            let Some(fix) = d.new_form() else {
+            let Some(fix) = d.rewrite() else {
                 continue;
             };
             let Some(edits) = fixes::in_parts(&file, d.span, fix) else {
@@ -195,11 +204,11 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
             }
             let edits: Vec<(Span, String)> = edits.into_iter().map(|(_, s, t)| (s, t)).collect();
             // Two `for`s over one struct ask for one `: Iterator`.
-            if wanted.iter().any(|(p, e, _)| *p == part && *e == edits) {
+            if wanted.iter().any(|(p, e, _, _)| *p == part && *e == edits) {
                 continue;
             }
             // A fix that meets one already taken waits for the next round.
-            let meets = wanted.iter().any(|(p, e, _)| {
+            let meets = wanted.iter().any(|(p, e, _, _)| {
                 *p == part
                     && e.iter().any(|(a, _)| {
                         edits
@@ -208,11 +217,11 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
                     })
             });
             if !meets {
-                wanted.push((part, edits, fix.title()));
+                wanted.push((part, edits, fix.title(), d.is_warning()));
             }
         }
         if wanted.is_empty() {
-            if !left.is_empty() {
+            if failed {
                 report
                     .errors
                     .push_str(&crate::diag::render_all(&left, &file));
@@ -233,13 +242,14 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
             let mut text = file.text[base as usize..end].to_string();
             let mut edits: Vec<&(Span, String)> = Vec::new();
             let mut done: Vec<Fixed> = Vec::new();
-            for (_, e, title) in wanted.iter().filter(|w| w.0 == part) {
+            for (_, e, title, warning) in wanted.iter().filter(|w| w.0 == part) {
                 let (line, col) = file.line_col(base + e[0].0.start);
                 done.push(Fixed {
                     path: path.clone(),
                     line,
                     col,
                     what: title.clone(),
+                    warning: *warning,
                 });
                 edits.extend(e.iter());
             }
@@ -254,8 +264,8 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
         report.fixed.extend(round);
     }
     let file = load(unit)?;
-    let left = errors(&file);
-    if !left.is_empty() {
+    let (left, failed) = found(&file);
+    if failed {
         report
             .errors
             .push_str(&crate::diag::render_all(&left, &file));
