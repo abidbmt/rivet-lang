@@ -2147,7 +2147,7 @@ end
 	end
 
 	for i = 1, all_len do
-		(all[i] or rivet_past_end(all, i)).rank = i
+		all[i].rank = i
 	end
 
 	return all

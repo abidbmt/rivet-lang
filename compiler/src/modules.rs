@@ -104,5 +104,6 @@ pub fn sig_of(tree: &Tree, f: &FnDecl) -> Option<Sig> {
         rest: None,
         ret,
         yields: false,
+        generics: Vec::new(),
     })
 }

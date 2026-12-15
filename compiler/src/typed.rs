@@ -768,6 +768,18 @@ pub enum InputVerb {
     Tilt,
 }
 
+/// Checks proven never to fire, by the expression that holds each.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Proven {
+    /// An int's `a // b` or `a % b` whose `b` is never 0: no test for 0.
+    pub nonzero: HashSet<TExprId>,
+    /// A read `list[i]` whose `i` is always one of the list's places: no
+    /// past-end test.
+    pub in_range: HashSet<TExprId>,
+    /// The same for a write, `list[i] = v`, by its `i`.
+    pub in_range_set: HashSet<TExprId>,
+}
+
 /// What a property or block can follow: a change to it runs them again.
 /// Changes are told apart by type, not by value, as in `crate::effects`: a
 /// write to one Coin's `value` runs everything that reads any Coin's
@@ -807,6 +819,9 @@ pub struct Program {
     /// The entity structs kept in groups by their key fields, whose handles
     /// never leave a loop over them (`crate::entities::grouped`).
     pub grouped: HashSet<StructId>,
+    /// The checks the optimizer proved never fire, which the writer leaves
+    /// out (`crate::proofs`); empty at `-O0`.
+    pub proven: Proven,
     pub types: Types,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.

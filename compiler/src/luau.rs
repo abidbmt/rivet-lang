@@ -40,6 +40,9 @@ pub struct Luau {
     /// Files that go beside the module when it runs off Roblox, by their
     /// path from its folder: the tests' copy of the game's Luau packages.
     pub beside: Vec<(String, String)>,
+    /// On Roblox, the server's `Packages` folder, which a test's task is sent
+    /// as its binary input.
+    pub packages: Option<crate::packages::tree::Item>,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -562,9 +565,20 @@ fn write_with(
     }
     // Each Luau package this side calls, from the side's own `Packages`
     // folder; off Roblox, the tests' copy of it beside their module.
+    let packages = packages_used(program, &used);
+    let api = crate::roblox::api();
+    if testing
+        && packages
+            .iter()
+            .any(|a| api.libraries[api.library_index[a]].place.is_none())
+    {
+        w.line(&format!(
+            "do local r = require(\"./Packages/{}\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end",
+            crate::packages::STAND_IN_MODULE
+        ));
+    }
     let mut place_modules = Vec::new();
-    for alias in packages_used(program, &used) {
-        let api = crate::roblox::api();
+    for alias in packages {
         let lib = &api.libraries[api.library_index[&alias]];
         if let Some(path) = &lib.place {
             place_modules.push((alias, path.clone(), lib.functions.clone()));
@@ -590,10 +604,10 @@ fn write_with(
             "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
-    let past_end = used
-        .iter()
-        .any(|&e| matches!(program.expr(e).kind, TExprKind::ListIndex(..)))
-        || has_list_write(program, &body);
+    let past_end = used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::ListIndex(..))
+            && !program.proven.in_range.contains(&e)
+    }) || has_list_write(program, &body);
     if past_end {
         w.lines(crate::runtime::PAST_END);
     }
@@ -1101,6 +1115,7 @@ fn write_with(
             tests,
             functions: w.functions,
             beside: Vec::new(),
+            packages: None,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -1191,6 +1206,7 @@ fn write_with(
         tests: Vec::new(),
         functions: w.functions,
         beside: Vec::new(),
+        packages: None,
     }
 }
 
@@ -1402,9 +1418,9 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
         for s in &b.stmts {
             match s {
                 TStmt::Assign {
-                    place: Place::ListIndex(..),
+                    place: Place::ListIndex(_, k),
                     ..
-                } => *found = true,
+                } if !p.proven.in_range_set.contains(k) => *found = true,
                 TStmt::While { body, .. }
                 | TStmt::Range { body, .. }
                 | TStmt::Each { body, .. }
@@ -1651,12 +1667,14 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
 }
 
 /// An int's `//` or `%` whose right side may be 0: written through
-/// `rivet_nonzero`, since an int is always a whole number.
+/// `rivet_nonzero`, since an int is always a whole number. One the optimizer
+/// proved never 0 (`crate::proofs`) is not.
 fn checked_division(p: &Program, e: TExprId) -> bool {
     match &p.expr(e).kind {
         TExprKind::Binary(BinOp::FloorDiv | BinOp::Mod, _, b) => {
             p.expr(e).ty == crate::types::INT
                 && !matches!(p.expr(*b).kind, TExprKind::Number(n) if n != 0.0)
+                && !p.proven.nonzero.contains(&e)
         }
         _ => false,
     }
@@ -1700,7 +1718,7 @@ fn finite_bound(p: &Program, e: TExprId) -> Option<f64> {
         TExprKind::Field(o, part)
             if matches!(part.as_str(), "X" | "Y" | "Z")
                 && matches!(p.expr(*o).kind, TExprKind::Local(l) if sent(l))
-                && matches!(p.types.get(p.expr(*o).ty), Ty::Data(d)
+                && matches!(p.types.get(p.expr(*o).ty), Ty::Data(d, _)
                     if crate::roblox::api().datatypes[*d as usize].name == "Vector3") =>
         {
             f64::from(f32::MAX)
@@ -2943,7 +2961,7 @@ impl Writer<'_> {
             Ty::Number => "\"number\"".into(),
             Ty::String => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
-            Ty::Data(d) => format!("\"{}\"", api.datatypes[*d as usize].name),
+            Ty::Data(d, _) => format!("\"{}\"", api.datatypes[*d as usize].name),
             // A case is kept by its name, so a save outlives a reordering.
             Ty::OwnEnum(e, _) => format!("{{cases = {}}}", self.case_names(*e)),
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),
@@ -2963,7 +2981,7 @@ impl Writer<'_> {
             Ty::Number => format!("type({v}) == \"number\" and {v} * 0 == 0"),
             Ty::String => format!("type({v}) == \"string\""),
             Ty::Bool => format!("type({v}) == \"boolean\""),
-            Ty::Data(d) => {
+            Ty::Data(d, _) => {
                 let name = &api.datatypes[*d as usize].name;
                 match name.as_str() {
                     "Vector3" => {
@@ -4570,7 +4588,9 @@ impl Writer<'_> {
                         } else {
                             vv
                         };
-                        if !self.tested_place(*o_e, *k_e) {
+                        if !self.tested_place(*o_e, *k_e)
+                            && !self.p.proven.in_range_set.contains(k_e)
+                        {
                             self.line(&format!(
                                 "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
                             ));
@@ -5999,7 +6019,7 @@ impl Writer<'_> {
                 format!("e{}", names.join(","))
             }
             Ty::String => "s".into(),
-            Ty::Data(_) => "v".into(),
+            Ty::Data(..) => "v".into(),
             Ty::Unit => "u".into(),
             Ty::Optional(t) => self.shows_as(*t),
             Ty::Result(t, e) => format!("R{}|{}", self.shows_as(*t), self.shows_as(*e)),
@@ -6024,7 +6044,7 @@ impl Writer<'_> {
             Ty::Bool => "boolean".into(),
             Ty::String => "string".into(),
             Ty::Buffer => "buffer".into(),
-            Ty::Data(d) => {
+            Ty::Data(d, _) => {
                 let data = &crate::roblox::api().datatypes[*d as usize];
                 let name = &data.name;
                 // Roblox's Vector3 is Luau's vector, the one name both sides know.
@@ -6069,7 +6089,7 @@ impl Writer<'_> {
     /// method does, with the same result for every value tried on Roblox
     /// (bench/vector-twins), if it has one.
     fn vector_twin(&self, o: TExprId, method: &str) -> Option<&'static str> {
-        let Ty::Data(d) = self.p.types.get(self.p.expr(o).ty) else {
+        let Ty::Data(d, _) = self.p.types.get(self.p.expr(o).ty) else {
             return None;
         };
         if crate::roblox::api().datatypes[*d as usize].name != "Vector3" {
@@ -7427,7 +7447,7 @@ impl Writer<'_> {
             TExprKind::Field(o, f) => {
                 // A Vector3 is Luau's vector on Roblox: the vector library gives the same
                 // results, and fast calls make it two to three times faster (decisions.md).
-                if let Ty::Data(d) = self.p.types.get(self.p.expr(*o).ty)
+                if let Ty::Data(d, _) = self.p.types.get(self.p.expr(*o).ty)
                     && crate::roblox::api().datatypes[*d as usize].name == "Vector3"
                     && (f == "Magnitude" || f == "Unit")
                 {
@@ -7500,11 +7520,13 @@ impl Writer<'_> {
             }
             TExprKind::ListIndex(l, i) => {
                 let elem = x.ty;
+                // Proven one of the list's places: no test.
+                let sure = self.p.proven.in_range.contains(&e);
                 // An infinity or NaN in a sum used as the index is no place
                 // in the list: the index test stops on it, so the sum needs
                 // no test of its own.
                 let mut chain = Vec::new();
-                if !self.covered.contains(i) {
+                if !sure && !self.covered.contains(i) {
                     whole_chain(self.p, &self.whole_fns, *i, &mut chain);
                 }
                 self.covered.extend(chain.iter().copied());
@@ -7515,7 +7537,7 @@ impl Writer<'_> {
                 let mut it = vs.into_iter();
                 let (lv, iv) = (it.next().unwrap(), it.next().unwrap());
                 let (l, i) = (*l, *i);
-                if self.tested_place(l, i) {
+                if sure || self.tested_place(l, i) {
                     return Val::atom(format!("{}[{}]", lv.at(P_ATOM), iv.text));
                 }
                 if self.rereadable(l) && self.rereadable(i) && !self.may_be_false(elem) {
@@ -8071,6 +8093,11 @@ fn field_key(name: &str) -> String {
 
 fn is_luau_name(name: &str) -> bool {
     !LUAU_KEYWORDS.contains(&name)
+}
+
+/// Whether `name` is one of Luau's reserved words.
+pub fn is_keyword(name: &str) -> bool {
+    LUAU_KEYWORDS.contains(&name)
 }
 
 /// A number as Luau source that reads back to the same bits. Only finite

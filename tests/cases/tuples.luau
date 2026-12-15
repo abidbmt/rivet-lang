@@ -88,10 +88,10 @@ print(p + q + r)
 
 @native local function find(grid: {any}, v: number)
 	for y = 1, #grid do
-		local grid_item: {any} = grid[y] or rivet_past_end(grid, y)
+		local grid_item: {any} = grid[y]
 
 		for x = 1, #grid_item do
-			if (grid_item[x] or rivet_past_end(grid_item, x)) == v then
+			if grid_item[x] == v then
 				return {"At", {x, y}}
 			end
 		end

@@ -346,7 +346,7 @@ impl Analysis {
                 }
                 Ty::Class(c) => class_member(*c as usize),
                 Ty::Tag(s) | Ty::Kids(s) => class_member(*p.types.tag_bases.get(s)? as usize),
-                Ty::Data(d) => {
+                Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
                     if let Some(t) = dt.fields.get(name) {
                         Some((Kind::Property, format!("{}.{name}: {}", dt.name, api_ty(t))))
@@ -983,7 +983,7 @@ impl Analysis {
                         .map(String::from)
                         .collect()
                 }
-                Ty::Data(d) => {
+                Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
                     names = dt.fields.keys().chain(dt.methods.keys()).cloned().collect();
                 }
@@ -1258,6 +1258,11 @@ pub fn api_ty(t: &ApiType) -> String {
             ps.iter().map(api_ty).collect::<Vec<_>>().join(", ")
         ),
         ApiType::Same => "Self".into(),
+        ApiType::Param(n) => n.clone(),
+        ApiType::Generic(n, args) => format!(
+            "{n}[{}]",
+            args.iter().map(api_ty).collect::<Vec<_>>().join(", ")
+        ),
     }
 }
 
@@ -1282,8 +1287,13 @@ fn sig_text(s: &Sig) -> String {
     } else {
         format!(" -> {}", api_ty(&s.ret))
     };
+    let generics = if s.generics.is_empty() {
+        String::new()
+    } else {
+        format!("[{}]", s.generics.join(", "))
+    };
     format!(
-        "({}){ret}{}",
+        "{generics}({}){ret}{}",
         ps.join(", "),
         if s.yields { " (waits)" } else { "" }
     )

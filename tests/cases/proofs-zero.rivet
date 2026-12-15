@@ -1,0 +1,14 @@
+-- A test that held before a change says nothing after it: the `//` is tested, and stops.
+fn split(coins: int, people: int) -> int {
+    var left = people
+
+    if left == 0 {
+        return coins
+    }
+
+    left -= 1
+    coins // left
+}
+
+print(split(10, 3))
+print(split(10, 1))

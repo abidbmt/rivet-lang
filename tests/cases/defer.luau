@@ -2,10 +2,6 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from defer.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
 local rivet_pending = setmetatable({}, { __mode = "k" })
 
 local function rivet_defer(f: () -> ()): () -> ()
@@ -155,10 +151,7 @@ end
 			note(`seat {i} looked at`)
 		end)
 
-		local _6 = seats[i]
-		if _6 == nil then rivet_past_end(seats, i) end
-
-		if _6 then
+		if seats[i] then
 			rivet_done(_5)
 			continue
 		end
@@ -168,9 +161,9 @@ end
 			break
 		end
 
-		local _7 = i
+		local _6 = i
 		rivet_done(_4)
-		return _7
+		return _6
 	end
 
 	rivet_done(_4)
@@ -188,96 +181,96 @@ end
 @native local function total(names: {any})
 	local sum: number = 0
 
-	local _8 = rivet_defer(function()
+	local _7 = rivet_defer(function()
 		note(`total so far {sum}`)
 	end)
 
 	for _, name: string in names do
-		local _9 = sum
-		local _10 = price(name)
+		local _8 = sum
+		local _9 = price(name)
 
-		if type(_10) == "table" then
-			rivet_done(_8)
-			return _10
+		if type(_9) == "table" then
+			rivet_done(_7)
+			return _9
 		end
 
-		sum = _9 + _10
+		sum = _8 + _9
 	end
 
-	local _11 = sum
-	rivet_done(_8)
-	return _11
+	local _10 = sum
+	rivet_done(_7)
+	return _10
 end
 
 local function last(text: string)
 	local shown: string = text
 
-	local _12 = rivet_defer(function()
+	local _11 = rivet_defer(function()
 		shown = "changed after"
 	end)
 
-	local _13 = shown
-	rivet_done(_12)
-	return _13
+	local _12 = shown
+	rivet_done(_11)
+	return _12
 end
 
 local function round(players: number)
-	local _14 = rivet_defer(function()
+	local _13 = rivet_defer(function()
 		note("round over")
 	end)
 
 	local leader: string = if players > 1 then "Ava" else nil
 
 	if leader == nil then
-		rivet_done(_14)
+		rivet_done(_13)
 		return
 	end
 
-	local _15 = rivet_defer(function()
+	local _14 = rivet_defer(function()
 		note(`{leader} steps down`)
 	end)
 
 	note(`{leader} leads`)
-	rivet_done(_14)
+	rivet_done(_13)
 end
 
 @native local function sweep()
 	local seen: number = 0
 
 	do
-		local _16 = Mote[5]
+		local _15 = Mote[5]
 
-		for _17 = 1, Mote[1] do
-			local mote = _16[_17]
+		for _16 = 1, Mote[1] do
+			local mote = _15[_16]
 
 			if mote then
-				local _18 = rivet_defer(function()
+				local _17 = rivet_defer(function()
 					if Mote_age[rivet_slot(Mote, mote)] > 2 then
 						rivet_remove(Mote, mote)
 					end
 				end)
 
 				if Mote_age[rivet_slot(Mote, mote)] == 1 then
-					rivet_done(_18)
+					rivet_done(_17)
 					continue
 				end
 
 				if true then
-					local _19 = rivet_defer(function()
+					local _18 = rivet_defer(function()
 						Mote_age[rivet_slot(Mote, mote)] += 1
 					end)
 
 					seen += 1
-					rivet_done(_19)
+					rivet_done(_18)
 				end
 
 				if Mote_age[rivet_slot(Mote, mote)] > 4 then
-					rivet_done(_18)
+					rivet_done(_17)
 					break
 				end
 
 				Mote_age[rivet_slot(Mote, mote)] += 1
-				rivet_done(_18)
+				rivet_done(_17)
 			end
 		end
 	end
@@ -289,20 +282,20 @@ print(open_shop(0))
 print(open_shop(3))
 print(first_free({true, false}) or -1)
 print(first_free({true, true, true, false}) or -1)
-local _20 = total({"axe", "rope"})
+local _19 = total({"axe", "rope"})
+
+if type(_19) == "table" then
+	_19 = -1
+end
+
+print(_19)
+local _20 = total({"axe", "", "rope"})
 
 if type(_20) == "table" then
 	_20 = -1
 end
 
 print(_20)
-local _21 = total({"axe", "", "rope"})
-
-if type(_21) == "table" then
-	_21 = -1
-end
-
-print(_21)
 print(last("given back"))
 round(1)
 round(2)

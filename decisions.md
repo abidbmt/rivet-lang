@@ -2551,6 +2551,100 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
   why:     hard limit 2. A read a loop can't change is read once before the loop (share.rs), which is a gain for a loop that runs, and a loss for one that runs no turn. A `for` over a list or range nearly always runs; a `while` often doesn't, as in jecs's query, whose loop runs once per archetype while `next()` runs once per entity. When the `while`'s test reads only what can't fail or change anything, compared, the reads moved out go under an `if` of the same test, which costs one more test when the loop runs. jecs's port, 50,000 entities for 20 steps, middle of 5, Luau 0.750: interpreted 158 to 140 ms, native 119 to 109; jecs itself takes 127 and 78.
   undo:    easy: share.rs `guardable`, `copy_test`
 
+2026-12-14  A Luau package's generic function or type is a Rivet generic one; a type pack is one type
+  before:  $ rivet add game sleitnick/signal
+           sleitnick/signal@2.0.3: `use signal`, then signal.Is()
+             types: signal.Connection
+             left out: signal.new: a generic function, which Rivet can't call yet
+             left out: signal.Wrap: a generic function, which Rivet can't call yet
+  after:   sleitnick/signal@2.0.3: `use signal`, then signal.Is(), signal.Wrap(), signal.new()
+             types: signal.Signal[T], signal.Connection
+           let hits: signal.Signal[int] = signal.new()    -- Luau: local hits = signal.new()
+           let c = hits.Connect(|n| heard.push(n))        -- n is int
+           hits.Fire("two")                               -- error: expected int, and this is string
+  why:     pain 34. `function Signal.new<T...>(): Signal<T...>` and `export type Signal<T...> = {...}` (Signal 2.0.3, the version Wally serves) read as `fn new[T]() -> signal.Signal[T]` and a type with one parameter; its methods' `T...` are that parameter. Rivet's type parameters hold one type each, so a pack is one value: `Signal[int]` fires one int. A package call learns its types as a Rivet generic call does: from its values, then from the type it is wanted as, else "can't tell what `T` is here". `signal.Signal` with no types asks for them, as a generic struct does. A generic alias that isn't a table (`type Callback<T> = (T) -> ()`) stands for its type with the given types put in; a table written in place inside a generic function names none of the function's parameters, so its field is left out and named. A package type's value carries its types (`Ty::Data(d, [int])`). Two packages' Signals are two types, as their two copies are. Proved off Roblox by tests/packages.rs (a stand-in generic package) and tests/cases/kits, and on a real server by `rivet test tests/cases/kits --roblox`.
+  undo:    easy: packages/luau.rs `generic_names`, `scope`, `LT::Pack`; roblox.rs `ApiType::Param`, `Generic`; check.rs `generic_sig_args`, `data_env`
+
+2026-12-14  `rivet add pesde:scope/name` takes a Luau package from pesde's registry
+  before:  $ rivet add game dancodesrbx/math
+           error: Wally's registry has no package `dancodesrbx/math`
+  after:   $ rivet add game pesde:dancodesrbx/math as numbers
+           fetching pesde:dancodesrbx/math@0.1.1
+           added numbers = "pesde:dancodesrbx/math@0.1.1" to rivet.toml
+           -- rivet.lock: name = "pesde:dancodesrbx/math", with its blake3 as a Wally package's
+  why:     pain 34: 437 Roblox packages are on pesde, some on no other registry (dancodesrbx/math is one; Wally answers 404). pesde 0.7.6 (tag v0.7.6+registry.0.2.4) reads its index from the git repository github.com/pesde-pkg/index, a TOML file per package, and downloads from the registry its config.toml names (registry.pesde.daimond113.com, `/v1/packages/{name}/{version}/{target}/archive`, a redirect to a .tar.gz). Rivet reads the same file raw over HTTPS, so no git is needed, and its own TOML reader now reads whole documents (all 895 index files read). A `roblox` target is used, else `roblox_server`; a Wally dependency in a pesde package installs from Wally, a pesde one from pesde; dev dependencies are left out. The package's `lib` and `build_files` say what goes in; its dependencies go in its own `roblox_packages` folder, as pesde puts them. The prefix keeps Wally the default, as the community's larger registry. pesde 0.8's new registry (registry.pesde.dev) is still a beta, so it isn't used.
+  undo:    easy: packages/pesde.rs; `Source::Registry` in packages/mod.rs
+
+2026-12-14  A package's data and model files go in as Rojo makes them
+  before:  packages/_Index/acme_kit@1.0.0/data.json      -- left out of the place; require("@self/data") stopped
+  after:   data.json, limits.toml  -> ModuleScripts giving the table: return { ["speed"] = 16, ... }
+           notes.txt               -> a StringValue holding the text
+           lamp.rbxm, sign.rbxmx   -> the model's one instance, named for the file
+           strings.csv             -> left out: strings.csv: a localization table
+  why:     pain 34: packages ship JSON config, text and models beside their Luau, and Rojo 7.7.1's default sync rules (master 1b7c43d, read 2026-12-14) are what every Wally and pesde package was built against. `.rbxmx` is read by a new XML reader (place/xml.rs); a property type it doesn't read is left out and named. `.csv`, `.yaml`, `.model.json`, `.project.json` and `.plugin.luau` are left out and named, since nothing reads them yet. Script Sync (`rivet dev`) syncs scripts only, so a StringValue or model reaches Studio through `rivet place`.
+  undo:    easy: packages/tree.rs `file_item`; project.rs `item`
+
+2026-12-14  A Rivet package names packages of its own, which install beside the game's
+  before:  $ rivet add game ../tally
+           error: ../tally: a Rivet package that uses packages of its own isn't built yet
+  after:   # tally/rivet.toml
+           [packages]
+           numbers = "pesde:dancodesrbx/math@0.1.1"
+           events = "sleitnick/signal@2.0.3"
+           # the game's rivet.lock
+           [[rivet]]
+           name = "tally"
+           source = "../../packages/tally"
+           uses = ["numbers = pesde:dancodesrbx/math@0.1.1", "events = sleitnick/signal@2.0.3"]
+  why:     pain 34. Each owner's packages resolve together, one version per line as the game's do, so a package that needs vec 0.1 beside a game on vec 1.2 gets its own. One the game names the same way, at the same version, is one module; any other is `Packages/tally_vec`. Names are per file: inside tally, `vec` is tally's; in the game, a name only the package gave is "a package of `tally`, not of this game". A Rivet package another names by folder is copied once, by its real path or git commit. Proved by tests/packages.rs and tests/cases/kits.
+  undo:    easy: packages/mod.rs `install_rivet`, `Installed::libraries`, `scopes`; check.rs `pkg_lib`
+
+2026-12-14  Tests with packages run on real Roblox, and off Roblox a package sees the tests' Roblox
+  before:  $ rivet test tests/cases/kits --roblox
+           FAIL  every package on a real server: the game stopped as it started: attempt to index nil with 'Parent'
+           $ rivet test game                              -- a package calling task.spawn or Random.new
+           stopped with an error: .../signal/init.luau:334: attempt to index nil with 'spawn'
+  after:   ok    every package on a real server, on Roblox
+           ok    a generic package function and type
+  why:     a test on Roblox is a Luau execution task with no `script`, so the game's server `Packages` folder is sent as the tasks' binary input (one upload, as tests/roblox/run.py does for hedge) and the module requires from it. Off Roblox, each package file gets the tests' own `task`, `warn`, `os` and `Vector3`, on its first line so its lines keep their numbers, through a module the tests fill in, found by an alias in a `.luaurc` beside them; `Random` is a Park-Miller generator of its own, since dancodesrbx/math makes one as it loads. On the stand-in server (game 18), a test's packages are that same copy, required with Luau's own `require` kept as `rivet_require`, since the stand-in's `require` is a gap for a script's ModuleScript; so `tests/cases/kits` passes all four off Roblox.
+  undo:    easy: tests.rs `binary_input`, `task_script`; packages/mod.rs `STAND_INS`
+
+2026-12-14  An int division by a value proven never 0, and a list's place proven in range, are written without their test
+  before:  pub fn share(chest: int, people: int) -> Share {
+               if people == 0 {
+                   return Share(each: 0, left: chest)
+               }
+
+               Share(each: chest // people, left: chest % people)
+           }
+           -- Luau: return {each = chest // (if people == 0 then rivet_nonzero(0, "//") else people), left = chest % (if people == 0 then rivet_nonzero(0, "%") else people)}
+           for i in 2..names.len() - 1 {
+               text = "{text}, {names[i]}"
+           }
+           -- Luau: text = `{text}, {names_[i] or rivet_past_end(names_, i)}`
+  after:   -- the same Rivet
+           -- Luau: return {each = chest // people, left = chest % people}
+           -- Luau: text = `{text}, {names_[i]}`
+  why:     hard limit 2: a check that cannot fire costs a compare and a branch, and says nothing. A pass after the shared reads (`proofs.rs`) walks each body in the order it runs and keeps, for each int it reads, its least and most, whether it is never 0, whether it is surely a number, and at most which list's length plus how much. It learns from numbers, lengths, `for i in a..b`, tests (`if n == 0 { return }`, `if xs.len() > 0 { ... }`), `+ - * %`, `math.min` and `math.max`, and a function whose every value given back is known (Orchard's `needs` gives 3, 2 or 1). What it knows dies where a shared read would. A false test says nothing of a NaN, which a product too big for an int can give, so an index must surely be a number. 20 tests are gone from 10 games; a loop that shortens its list keeps its test and stops (`tests/cases/proofs.rivet`), as does a `//` by a var changed after its test (`proofs-zero.rivet`).
+  undo:    easy: proofs.rs; luau.rs `checked_division` and `ListIndex` read `p.proven`
+
+2026-12-14  A child or a tag field is read once while nothing could change it, as a struct's field is
+  before:  for step in 1..12 {
+               whole.Lid.CFrame = hinge * CFrame.Angles(math.rad(step * 9), 0, 0) * CFrame(0, 0.3, -1)
+               whole.Prize.CFrame = whole.Prize.CFrame * CFrame(0, 0.12, 0)
+               await task.wait(0.03)
+           }
+           -- Luau: rivet_child_sure(whole, "Prize").CFrame = rivet_child_sure(whole, "Prize").CFrame * CFrame.new(0, 0.12, 0)
+           rock.Material = if rock.ore == .Crystal { .Neon } else if rock.ore == .Stone { .Slate } else { .Pebble }
+           -- Luau: rock_.Material = if rivet_Rock_ore(rock_) == 5 then ... else if rivet_Rock_ore(rock_) == 0 then ...
+  after:   -- the same Rivet
+           -- Luau: local whole_Prize = rivet_child_sure(whole, "Prize")
+           --       whole_Prize.CFrame = whole_Prize.CFrame * CFrame.new(0, 0.12, 0)
+           -- Luau: local rock_ore: number = rivet_Rock_ore(rock_)
+           --       rock_.Material = if rock_ore == 5 then ... else if rock_ore == 0 then ...
+  why:     each read is a `FindFirstChild` or a `GetAttribute` and a test. Children and attributes are the engine's, and any script in the place may change them: under Immediate signals, still Roblox's default outside Server Authority (platform/roblox.md), a property set, a Roblox method, a new Instance, an attribute set or a print runs every script's handlers before it returns. So a child or tag field is shared only between two reads with none of those, nor a wait, between them (`effects.rs` `engine`): Cove's `Prize` once a turn, not twice, but its `Lid` set still ends the `Prize` read before it. Reading a child, an attribute or a tag fires nothing, so those reads no longer count as Roblox calls, and a struct's field is shared across them too (Orchard's `grower.basket`). A child that stops when gone is read first in its line, so the stop names the same line.
+  undo:    easy: share.rs `Key::Child`, `Key::Attr`; effects.rs `engine`
+
 2026-12-15  Game 19 is Fireflies: catch fireflies in a meadow at night, with any device in hand
   before:  -- pain 41, the top open pain from the 27 found on 14 December (plan.md): every game wrote its
            -- controls by hand for the keyboard, and some for touch; none for the gamepad

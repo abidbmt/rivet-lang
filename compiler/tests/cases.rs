@@ -390,7 +390,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     std::process::id(),
                     ran
                 ));
-                std::fs::write(&script, rivet::tests::task_script(module, 0)).unwrap();
+                std::fs::write(&script, rivet::tests::task_script(module, 0, true)).unwrap();
                 let check = Command::new(luau_compile())
                     .arg("--null")
                     .arg(&script)

@@ -14,7 +14,8 @@ pub enum Level {
     /// No optimization: the Luau follows the Rivet line for line.
     O0,
     /// The default: constants folded, unread `let`s dropped, reads shared
-    /// ([`crate::share`]), and values laid out for speed
+    /// ([`crate::share`]), checks that never fire left out
+    /// ([`crate::proofs`]), and values laid out for speed
     /// ([`crate::storage`]).
     O1,
 }
@@ -46,6 +47,7 @@ pub fn optimize(program: Program, level: Level) -> Program {
             fold_constants(&mut p);
             remove_unused_lets(&mut p);
             crate::share::share_reads(&mut p);
+            crate::proofs::prove(&mut p);
             p
         }
     }

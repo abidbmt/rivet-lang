@@ -147,7 +147,7 @@ The same shop, as each tool lays it out. Lines are lines with code; config is th
 
 Rivet's build put each name where it is used ([bench/sides.out](bench/sides.out), "lands"): `can_afford` in both the server's script and the client's, `add_coins` and `factor` in the server's alone. Every other tool that ran places code by the folder its file is in, and a function in shared code ships to both sides, whoever calls it.
 
-What Rivet cannot share is a table. A top-level `let` is on both sides only when it is a number, a string, a bool or an enum, built from parts the same on each side ([check.rs#L9958-L9971](../compiler/src/check.rs#L9958-L9971)); a map, a list or a struct is the server's. The other seven share a table as it is:
+What Rivet cannot share is a table. A top-level `let` is on both sides only when it is a number, a string, a bool or an enum, built from parts the same on each side ([check.rs#L10645-L10658](../compiler/src/check.rs#L10645-L10658)); a map, a list or a struct is the server's. The other seven share a table as it is:
 
 ```luau
 Shop.PRICES = { Sword = 50, Bow = 30 } :: { [string]: number }
