@@ -2065,7 +2065,7 @@ this game needs Rivet 0.2.14 or newer, and this is Rivet 0.2.9: run `rivet updat
 
 ### Built in Studio
 
-A map, a model or anything else built in Studio that the game keeps is a file in `place/`, at the path where it sits. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to it in Studio is written back to its file, and Rivet's Keep button in Studio starts keeping the instance selected. The file is Roblox's own XML, one property a line, so a change reads in a diff.
+A map, a model or anything else built in Studio that the game keeps is a file in `place/`, at the path where it sits. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to it in Studio is written back to its file, and Rivet's Keep button in Studio starts keeping the instance selected. The file is Roblox's own XML, one property a line, so a change reads in a diff. A world too big for that, over 2 MB as XML, is Roblox's binary `.rbxm` instead, which `rivet convert` writes for it; Rivet reads and writes both the same way.
 
 ```text
 place/Workspace/Map.rbxmx          -- workspace.Map
@@ -2161,7 +2161,7 @@ shop.init()
 print(shop.VERSION)
 ```
 
-A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, in place of any script of the same name, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
+A game's own Luau goes in its `place/` folder, beside what it keeps that was built in Studio, laid out as the place is, with Rojo's names: `place/ServerScriptService/Modules/ShopManager.luau` is a ModuleScript there, `.server.luau` a Script and `.client.luau` a LocalScript, and a folder of the place's own, such as `StarterPlayerScripts`, has its class. `rivet place` puts each one in where it sits, after what the game keeps from Studio, in place of any script of the same name, whose children it takes, so the game uses it by its `@game/` path. `rivet convert` writes the Luau it can't turn into Rivet there.
 
 ```text
 my-game/
@@ -2169,7 +2169,7 @@ my-game/
     place/ServerScriptService/Modules/ShopManager.luau
 ```
 
-`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo, into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped. An Instance built by hand, made with no parent, its children put in it, then it put in its parent, is one tree: `Frame(..., Parent: gui) { UICorner(CornerRadius: UDim(0, 8)) }`, each child's properties given as it is made, and a name the code reads after made in the block.
+`rivet convert <luau game> <folder>` turns a Luau game, laid out for Rojo or saved as a place file (`.rbxl` or `.rbxlx`), into a Rivet game: a file of Rivet for each script and module, and a `place/` file for each one Rivet can't write yet, with why. From a place file, the rest of the place is kept in `place/` beside its Luau, each child of a service a file, so the game builds into the place it came from; a script that holds parts of the world becomes a folder of them, and a module that Luau it keeps requires stays Luau too. The Rivet checks and builds. Its warnings are listed `by hand`: each names a form of Rivet's to rewrite a part in. A RemoteFunction the game sets up by hand becomes a `server remote fn`, and a module's field first set inside a function a `var`, with a note where its start differs from Luau's `nil`. Luau's `x :: C` says `x` is a `C`, so Rivet checks it once, `x as? C ?? return`, and it is one after: `?? continue` in a loop, and a stop that names the line, `(x as? C)!`, where nothing can leave. A list of connections, `table.insert(conns, event:Connect(f))`, is a `Lifetime`: each handler is `on event until conns`, and a loop that disconnects them `conns.end()`. A test of what is never `nil`, or of a class a name already is, is dropped. An Instance built by hand, made with no parent, its children put in it, then it put in its parent, is one tree: `Frame(..., Parent: gui) { UICorner(CornerRadius: UDim(0, 8)) }`, each child's properties given as it is made, and a name the code reads after made in the block.
 
 ```text
 $ rivet convert simple-game simple-game-rivet

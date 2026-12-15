@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX0">
+    <Properties>
+      <string name="Name">Waitlist</string>
+      <string name="Tags"></string>
+    </Properties>
+  </Item>
+</roblox>

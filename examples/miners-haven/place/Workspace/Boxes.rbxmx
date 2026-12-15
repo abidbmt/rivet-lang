@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="IntValue" referent="RBX0">
+    <Properties>
+      <string name="Name">Boxes</string>
+      <string name="Tags"></string>
+      <int64 name="Value">0</int64>
+    </Properties>
+  </Item>
+</roblox>
