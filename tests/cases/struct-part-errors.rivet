@@ -20,5 +20,6 @@ match goal {
     Hitting(swing: s) => print("swing")
     Hitting(next_swing: t, w) => print(t)
     Hitting(wall: w, wall: v) => print(w.x)
+    Hitting(next_swing, wall) => print(wall)
     Walking => print("walking")
 }

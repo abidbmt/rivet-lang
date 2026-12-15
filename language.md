@@ -111,7 +111,7 @@ let b: number = 1
 let c: string = "c"
 let d: bool = true
 let e: Part? = nil
-let g: [Player: int] = [:]
+let g: [string: int] = [:]
 let h: buffer = buffer.create(16)
 ```
 
@@ -190,7 +190,7 @@ fn sum_of(items: [int], value: fn(int) -> int) -> int {
 let tripled = sum_of([1, 2], |n| n * 3)
 let summed = sum_of([1, 2], sign)
 let double = |x: int| x * 2
-let shout = |text: string| -> string { string.upper(text) + "!" }
+let shout = |text: string| -> string { "{string.upper(text)}!" }
 let positive: fn(int) -> bool = |n| n > 0
 let on_hit: (fn(Part) -> ())? = nil
 ```
@@ -638,7 +638,7 @@ for (place, name) in names.enumerate() {
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -913,15 +913,17 @@ on workspace.ChildAdded |child| {
 `every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts.
 
 ```rivet
-on coin.Touched |hit| {
-    let character = hit.Parent as? Model ?? return
-    let player = Players.GetPlayerFromCharacter(character) ?? return
+on coin.entered |player| {
     print(player.Name)
     coin.Parent = nil
 
     after(5) {
         coin.Parent = workspace
     }
+}
+
+on coin.Touched |hit| {
+    print("{hit.Name} bumped the coin")
 }
 
 on Players.PlayerAdded |player| {
@@ -1168,7 +1170,7 @@ When the thread stops, what it deferred runs before the stop is shown; a `defer`
 
 ### The clock
 
-A `Moment` is a point on the clock that every side shares: the server and each client read the same `Moment.now()`, which Roblox keeps in step, so a moment the server sends, syncs or saves means the same time on a client and in a later server. It is Roblox's `workspace:GetServerTimeNow()`, seconds since 1970. A number of seconds added to or taken from a moment gives a moment; a moment taken from another gives the seconds between them; two moments compare with `<` and `==`. A moment plus a moment, a moment times a number, and a moment beside a number or `os.clock()` are errors. A moment is shown as the time to it or since it, through `rivet.time` (see "Rivet's framework"), never as its own number. `Moment.now()` moves on as code runs, within a frame too, so two reads that must agree read it once, into a `let`. `os.clock()` still measures how long something takes on one side; `os.time()` is the whole seconds of the wall clock.
+A `Moment` is a point on the clock that every side shares: the server and each client read the same `Moment.now()`, which Roblox keeps in step, so a moment the server sends, syncs or saves means the same time on a client and in a later server. It is Roblox's `workspace:GetServerTimeNow()`, seconds since 1970, which Rivet code reads as `Moment.now()`: `GetServerTimeNow()` written out warns. A number of seconds added to or taken from a moment gives a moment; a moment taken from another gives the seconds between them; two moments compare with `<` and `==`. A moment plus a moment, a moment times a number, and a moment beside a number or `os.clock()` are errors. A moment is shown as the time to it or since it, through `rivet.time` (see "Rivet's framework"), never as its own number. `Moment.now()` moves on as code runs, within a frame too, so two reads that must agree read it once, into a `let`. `os.clock()` still measures how long something takes on one side; `os.time()` is the whole seconds of the wall clock.
 
 ```rivet
 use rivet.time.{clock_to, clock_since}
@@ -1199,7 +1201,7 @@ A game can run under Roblox's Server Authority: the server runs every character,
 authority = "server"
 ```
 
-A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps. `@latest` before a `client remote fn` sends it unreliably, for state where only the newest value matters, such as a clock: a call may be lost, and the client runs only a call newer than the last it ran. The newest still arrives, sent again reliably within 2 seconds, a player's first call goes reliably, and a player who joins gets the last `.all` call. A remote whose values always pack past 997 bytes can't be `@latest`, and a call that does goes reliably.
+A `server remote fn` is called from a client without its first value, the player; the server checks every value's type before the function runs, all the way in: each field of a struct, each item of a list or map, each case and its values. A string must be valid UTF-8 of at most 200 characters, and a list or map hold at most 200 items. A call that fails a check is dropped. A remote's values are ints, numbers, strings, bools, Roblox's values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, `nil` where the type has `?`; a client can't send a saved struct or an entity. The compiler packs a remote's values into one buffer when that sends fewer bytes, and unpacks them on the other side; the code doesn't change. A `client remote fn` is called from the server with the player first, or with `.all` for every player. `@limit(per_second: n)` lets each player call a server remote n times a second; a call past that is dropped before anything else runs. `@limit(text: n)` lets the string value `text` hold up to n characters instead of 200, and `@limit(marks: n)` the list or map value `marks` up to n items; what they hold keeps the usual caps. `@latest` before a `client remote fn` sends it unreliably, for state where only the newest value matters and that changes every frame, such as a gust the server makes up as it goes (a time every side counts to is a `Moment`, below): a call may be lost, and the client runs only a call newer than the last it ran. The newest still arrives, sent again reliably within 2 seconds, a player's first call goes reliably, and a player who joins gets the last `.all` call. A remote whose values always pack past 997 bytes can't be `@latest`, and a call that does goes reliably.
 
 ```rivet
 client let label = TextLabel(Text: "Click to build")
@@ -1214,14 +1216,20 @@ client remote fn show_text(text: string) {
 }
 
 @latest
-client remote fn show_clock(seconds: int) {
-    label.Text = "{seconds} s"
+client remote fn show_wind(wind: Vector3) {
+    label.Text = "the wind blows {wind.Magnitude}"
+}
+
+var wind = Vector3(0, 0, 0)
+
+on RunService.Heartbeat |dt| {
+    wind += Vector3(math.random() - 0.5, 0, math.random() - 0.5) * dt
+    show_wind.all(wind)
 }
 
 @limit(per_second: 4)
 server remote fn wave(player: Player) {
     show_text.all("{player.Name} waves")
-    show_clock.all(30)
 }
 
 @limit(per_second: 1, text: 500)
@@ -1249,11 +1257,10 @@ client {
     let me = Players.LocalPlayer ?? return
     print(me.Name)
     build(Plan(name: "Hut", pieces: [.Wall(height: 3), .Torch]), [.Door(color: Color3(1, 0, 0))])
+    let button = TextButton(Text: "Build", Parent: label)
 
-    on UserInputService.InputBegan |input, typing| {
-        if not typing {
-            place_wall(Vector3(0, 0, 0))
-        }
+    on button.Activated {
+        place_wall(Vector3(0, 0, 0))
     }
 }
 ```
@@ -2465,7 +2472,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, and a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 

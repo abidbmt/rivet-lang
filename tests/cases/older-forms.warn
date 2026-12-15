@@ -62,35 +62,43 @@ older-forms.rivet:106:7: warning: `Players.GetPlayers()` counts players still lo
   106 | print(Players.GetPlayers().len())
       |       ^^^^^^^^^^^^^^^^^^^^
      help: write `Players.playing`, who can play now; `on Players.entered` runs as each one can
-older-forms.rivet:109:12: warning: a Sound's id written where it plays
-  109 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
+older-forms.rivet:113:19: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
+  113 |     let toucher = Players.GetPlayerFromCharacter(body) ?? return
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`
+older-forms.rivet:121:7: warning: `GetServerTimeNow()` is the clock every side shares, as a bare number
+  121 | print(workspace.GetServerTimeNow() > 0)
+      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: write `Moment.now()`, the same clock as a moment: seconds added to one give a moment, two compare, and a screen that reads it follows the clock
+older-forms.rivet:125:12: warning: a Sound's id written where it plays
+  125 | let ding = Sound(SoundId: "rbxassetid://9120972444", Parent: workspace)
       |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:110:1: warning: a Sound's id written where it plays
-  110 | ding.SoundId = "rbxassetid://9120972445"
+older-forms.rivet:126:1: warning: a Sound's id written where it plays
+  126 | ding.SoundId = "rbxassetid://9120972445"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-older-forms.rivet:113:30: warning: an image's id written where it shows
-  113 | let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
+older-forms.rivet:129:30: warning: an image's id written where it shows
+  129 | let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
       |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
-older-forms.rivet:114:1: warning: an image's id written where it shows
-  114 | coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+older-forms.rivet:130:1: warning: an image's id written where it shows
+  130 | coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
-older-forms.rivet:118:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
-  118 |     on UserInputService.InputBegan |input| {
+older-forms.rivet:134:8: warning: controls read from `InputBegan` by hand, for a keyboard and mouse alone
+  134 |     on UserInputService.InputBegan |input| {
       |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:124:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
-  124 |     on mouse.Button1Down {
+older-forms.rivet:140:8: warning: controls read from `Button1Down` by hand, for a keyboard and mouse alone
+  140 |     on mouse.Button1Down {
       |        ^^^^^^^^^^^^^^^^^
      help: name each control in an `input struct`, or a `client input struct` for screens, with its key, gamepad button and touch button
-older-forms.rivet:125:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
-  125 |         print(mouse.Hit.Position.X)
+older-forms.rivet:141:15: warning: a mouse's `Hit` is where a mouse last was: on a gamepad there is none, and on touch it is the last tap
+  141 |         print(mouse.Hit.Position.X)
       |               ^^^^^^^^^
      help: make the control an `Aim` in an `input struct`, `@keys(.MouseLeftButton, .ButtonR2) throw: Aim`; its press gives `aim.at` and `aim.part` on every device
-older-forms.rivet:138:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
-  138 | caught["cod"] = (caught["cod"] ?? 0) + 1
+older-forms.rivet:154:1: warning: this counts `caught["cod"]` from 0 by hand: `caught["cod"] += ...` starts a missing entry at 0
+  154 | caught["cod"] = (caught["cod"] ?? 0) + 1
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: write `caught["cod"] += 1`

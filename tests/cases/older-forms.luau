@@ -11,7 +11,7 @@ end
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 293 140 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 432 110 433 112 435 113 438 114 439 115 440 133 441 134 442 135 443 136 459 137 460 138 461 139 462 140 463 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 293 156 308 3 309 4 310 5 311 6 312 7 313 8 314 9 316 10 317 11 318 12 319 13 322 14 323 15 326 16 327 17 329 19 330 20 333 23 334 24 337 33 338 34 339 33 341 45 342 46 343 45 345 61 346 62 348 64 349 65 350 66 353 69 370 70 374 74 375 75 378 78 381 79 384 82 385 79 387 85 389 87 390 88 391 89 392 88 394 92 400 93 406 95 407 96 408 97 411 100 412 101 416 102 424 101 427 106 428 107 429 109 434 111 435 112 445 113 451 114 454 117 455 118 458 121 459 122 460 123 461 125 464 126 465 128 467 129 470 130 471 131 472 149 473 150 474 151 475 152 491 153 492 154 493 155 494 156 495 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -426,6 +426,38 @@ end, true))
 
 print(#Players:GetPlayers())
 print(#rivet_playing())
+local pad = Instance.new("Part")
+pad.Name = "Pad"
+pad.Anchored = true
+pad.Parent = workspace
+
+pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:111", function(hit)
+	local body = hit.Parent
+
+	if body ~= nil and not body:IsA("Model") then
+		body = nil
+	end
+
+	if body == nil then
+		return
+	end
+
+	local toucher = Players:GetPlayerFromCharacter(body)
+
+	if toucher == nil then
+		return
+	end
+
+	print(toucher.Name)
+end, true))
+
+pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:117", function(hit)
+	print(hit.Name .. " bumped the pad")
+end, true))
+
+print(workspace:GetServerTimeNow() > 0)
+local shared_now: number = workspace:GetServerTimeNow()
+print(shared_now - 1 < shared_now)
 local ding = Instance.new("Sound")
 ding.SoundId = "rbxassetid://9120972444"
 ding.Parent = workspace

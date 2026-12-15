@@ -22,6 +22,10 @@ damage.rivet:208:4: warning: `getDamageMitigationByVIT` is never called
   208 | fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBeingDone: number, vit: number) -> number {
       |    ^^^^^^^^^^^^^^^^^^^^^^^^
      help: remove it
+damage.rivet:255:5: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
+  255 |     Players.GetPlayerFromCharacter(character)
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`
 damage.rivet:454:13: warning: `killingBlowTag` is built by hand: made, its children put in it, then put in its parent
   454 |             killingBlowTag.Parent = serverHitbox
       |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
