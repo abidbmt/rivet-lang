@@ -22,6 +22,7 @@ use crate::typed::*;
 use crate::types::{NEVER, Ty};
 
 mod entities;
+pub mod limits;
 mod wire;
 
 pub use crate::typed::Side;
@@ -43,6 +44,15 @@ pub struct Luau {
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
     pub packages: Option<crate::packages::tree::Item>,
+    /// Where the Luau still passes one of Luau's limits after writing around
+    /// them, at the Rivet line: each is a compile error.
+    pub past: Vec<crate::diag::Diagnostic>,
+    /// For writing around Luau's limits: the lines of each block written as
+    /// a function's or a scope's, in the order reached, and each `let`
+    /// declared as a Luau local, with the lines its statement took and its
+    /// Luau name.
+    regions: Vec<(u32, u32)>,
+    lets: Vec<(u32, u32, LocalId, String)>,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -194,21 +204,124 @@ fn write_module(
     side: Side,
     tests: Option<&Reach>,
 ) -> Luau {
-    let first = write_with(
-        program,
-        storage,
-        file,
-        header,
-        side,
-        &Spill::default(),
-        tests,
-    );
-    let count = top_locals(&first.text);
-    if count <= TOP_LOCALS {
-        return first;
+    let mut spill = Spill::default();
+    let mut out = write_with(program, storage, file, header, side, &spill, tests);
+    let count = top_locals(&out.text);
+    if count > TOP_LOCALS {
+        spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
+        out = write_with(program, storage, file, header, side, &spill, tests);
     }
-    let spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
-    write_with(program, storage, file, header, side, &spill, tests)
+    // Luau's own count, on what was written: a function past `ROOM` moves
+    // the locals it reads least into a table of its own, until none is or
+    // nothing more can move.
+    let mut reads = vec![0usize; program.locals.len()];
+    for e in &program.exprs {
+        if let TExprKind::Local(l) = e.kind {
+            reads[l as usize] += 1;
+        }
+    }
+    for _ in 0..ROUNDS {
+        let report = limits::check(&out.text, ROOM);
+        if report.past.is_empty() || !spill.grow(program, storage, &out, &report, &reads) {
+            break;
+        }
+        out = write_with(program, storage, file, header, side, &spill, tests);
+    }
+    out.past = past_limits(&out, file);
+    out
+}
+
+/// How many times a module is written again, each time with more locals in
+/// tables, before what is left past Luau's limits is an error.
+const ROUNDS: usize = 8;
+
+/// The limits the writer keeps the Luau under, a little below Luau's own:
+/// what the count can't see, such as a call Luau inlines, has room.
+const ROOM: limits::Limits = limits::Limits {
+    locals: 190,
+    registers: 245,
+    upvalues: 190,
+};
+
+/// Luau takes a register for each term of a sum or a joined string, and two
+/// more than its values for a string with values in it: past this many, the
+/// writer builds it in pieces of this many, in the order written.
+const PIECE: usize = 32;
+
+/// Luau's parser reads each `elseif` a level deeper than the one before, and
+/// stops at 1,000: past this many arms, a `match` goes on in another chain
+/// after the first, which runs when none of the first's arms fit.
+const ARMS: usize = 200;
+
+/// The operators a chain of terms takes in turn, read from the left: `a + b
+/// - c`, `a * b / c`, and joined strings.
+fn chain_family(op: BinOp) -> Option<u8> {
+    match op {
+        BinOp::Add | BinOp::Sub => Some(0),
+        BinOp::Mul | BinOp::Div | BinOp::FloorDiv | BinOp::Mod => Some(1),
+        BinOp::Join => Some(2),
+        _ => None,
+    }
+}
+
+/// Each place the module still passes Luau's own limits, as an error at its
+/// Rivet line.
+fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
+    let report = limits::check(&out.text, limits::LUAU);
+    // Where a line passes two limits, the one it names is the one the code
+    // there can fix: a function's parameters take registers too.
+    let mut passes: Vec<&limits::Past> = report.past.iter().collect();
+    passes.sort_by_key(|p| p.limit == limits::Limit::Registers);
+    let mut errors: Vec<crate::diag::Diagnostic> = Vec::new();
+    for past in passes {
+        let line = out.map.rivet_line(past.line).unwrap_or(1);
+        let span = line_span(file, line);
+        let (message, help) = match past.limit {
+            limits::Limit::Locals => (
+                "more than 200 values are alive here at once, and a Luau function keeps 200"
+                    .to_string(),
+                "Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function",
+            ),
+            limits::Limit::Registers => (
+                format!(
+                    "this needs {} registers at once, and a Luau function has 255",
+                    past.count
+                ),
+                "a call with that many values, or values nested that deep: split it into parts",
+            ),
+            limits::Limit::Upvalues => (
+                format!(
+                    "this function reads {} names of the functions around it, and Luau allows 200",
+                    past.count
+                ),
+                "pass some of them in a struct",
+            ),
+            limits::Limit::Depth => (
+                "this is nested deeper than the 1,000 levels Luau reads".to_string(),
+                "split it into functions",
+            ),
+        };
+        if errors.iter().any(|d| d.span.start == span.start) {
+            continue;
+        }
+        errors.push(crate::diag::Diagnostic::new(span, message).help(help));
+    }
+    errors
+}
+
+/// The span of Rivet line `line`, from its first character to its end.
+fn line_span(file: &SourceFile, line: u32) -> crate::source::Span {
+    let mut start = 0;
+    for _ in 1..line {
+        match file.text[start..].find('\n') {
+            Some(i) => start += i + 1,
+            None => break,
+        }
+    }
+    let rest = &file.text[start..];
+    let end = start + rest.find('\n').unwrap_or(rest.len());
+    let first = start + (rest.len() - rest.trim_start_matches([' ', '\t']).len()).min(end - start);
+    crate::source::Span::new(first, end.max(first + 1))
 }
 
 /// The number of locals a module declares at its top level.
@@ -226,11 +339,24 @@ fn top_locals(text: &str) -> usize {
         .sum()
 }
 
-/// The top-level names kept in `rivet_top` rather than in locals.
+/// Where a local moved into a table lives: the block whose table it is, by
+/// its place in `Luau::regions`, and the function of `limits::Report`.
+type Home = (usize, usize);
+
+/// A chain's first term, then each step's operation, operator and term.
+type Chain = (TExprId, Vec<(TExprId, BinOp, TExprId)>);
+
+/// The top-level names kept in `rivet_top` rather than in locals, and the
+/// locals of blocks moved into tables of their own.
 #[derive(Default)]
 struct Spill {
     locals: HashSet<LocalId>,
     fns: HashSet<FnId>,
+    /// Locals moved into the table of a block written as a function's or a
+    /// scope's, by the order the writer reaches it (`Luau::regions`).
+    inner: HashMap<LocalId, usize>,
+    /// Each such block's table, by the name of its function.
+    tables: HashMap<usize, String>,
 }
 
 impl Spill {
@@ -278,6 +404,111 @@ impl Spill {
             };
         }
         spill
+    }
+    /// More locals into tables, where `report` finds the Luau past `ROOM`:
+    /// of each function past it, the `let`s holding a register there that are
+    /// read least, as many as it is past by, and ten more. Gives whether any
+    /// moved. A local made new each time round a loop, which a closure keeps,
+    /// stays: a table would share it between the closures.
+    fn grow(
+        &mut self,
+        p: &Program,
+        storage: &Storage,
+        out: &Luau,
+        report: &limits::Report,
+        reads: &[usize],
+    ) -> bool {
+        let top: HashSet<LocalId> = p
+            .body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Let { local, .. } => Some(*local),
+                _ => None,
+            })
+            .collect();
+        let mut moved = false;
+        for past in &report.past {
+            let limit = match past.limit {
+                limits::Limit::Locals => ROOM.locals,
+                limits::Limit::Registers => ROOM.registers,
+                limits::Limit::Upvalues => ROOM.upvalues,
+                limits::Limit::Depth => continue,
+            };
+            let need = past.count.saturating_sub(limit) as usize;
+            // (reads, later first, the local, its block and function)
+            let mut can: Vec<(usize, u32, LocalId, Option<Home>)> = Vec::new();
+            for &i in &past.holding {
+                let local = &report.locals[i];
+                if local.fixed || (local.captured && local.in_loop) {
+                    continue;
+                }
+                let Some(&(_, _, l, _)) = out.lets.iter().find(|(first, last, _, name)| {
+                    *first <= local.line && local.line <= *last && *name == local.name
+                }) else {
+                    continue;
+                };
+                if self.locals.contains(&l)
+                    || self.inner.contains_key(&l)
+                    || storage.columns.contains_key(&l)
+                    || !matches!(p.locals[l as usize].made, Made::No | Made::Read)
+                    || p.shows
+                        .iter()
+                        .any(|k| matches!(k, ShowKey::Local(m) if *m == l))
+                {
+                    continue;
+                }
+                let region = if local.function == 0 {
+                    if !top.contains(&l) {
+                        continue;
+                    }
+                    None
+                } else {
+                    let f = &report.functions[local.function];
+                    // The outermost block written inside the function that
+                    // holds the line: its table is in reach of all of it.
+                    let found = out
+                        .regions
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, (first, last))| {
+                            f.line < *first
+                                && *last <= f.end
+                                && *first <= local.line
+                                && local.line <= *last
+                        })
+                        .min_by_key(|(_, (first, _))| *first);
+                    match found {
+                        Some((k, _)) => Some((k, local.function)),
+                        None => continue,
+                    }
+                };
+                can.push((reads[l as usize], u32::MAX - local.line, l, region));
+            }
+            if can.is_empty() || can.len() < need {
+                // Moving them all would not be enough: the limit is passed by
+                // something else, an error.
+                continue;
+            }
+            can.sort();
+            for (_, _, l, region) in can.into_iter().take(need + 10) {
+                match region {
+                    None => {
+                        self.locals.insert(l);
+                    }
+                    Some((k, f)) => {
+                        let name = report.functions[f].name.clone();
+                        self.tables.entry(k).or_insert_with(|| match name {
+                            Some(n) if is_luau_name(&n) => format!("rivet_{n}"),
+                            _ => "rivet_locals".to_string(),
+                        });
+                        self.inner.insert(l, k);
+                    }
+                }
+                moved = true;
+            }
+        }
+        moved
     }
 }
 
@@ -461,6 +692,32 @@ fn write_with(
             fn_names[f as usize] = format!("rivet_top.{}", fn_names[f as usize]);
         }
     }
+    // Each block's table takes a name no other takes, and each of its
+    // locals a field of its own: two locals of one name may both be there.
+    let mut tables = HashMap::new();
+    if !spill.inner.is_empty() {
+        let mut taken: HashSet<String> = for_locals.clone();
+        taken.extend(names.iter().cloned());
+        taken.extend(program.locals.iter().map(|l| l.name.clone()));
+        let mut regions: Vec<(&usize, &String)> = spill.tables.iter().collect();
+        regions.sort();
+        for (&k, base) in regions {
+            let n = free_name(base, &taken, &HashSet::new());
+            taken.insert(n.clone());
+            reserved.insert(n.clone());
+            for_locals.insert(n.clone());
+            tables.insert(k, n);
+        }
+        let mut inner: Vec<(&LocalId, &usize)> = spill.inner.iter().collect();
+        inner.sort();
+        let mut fields: HashMap<usize, HashSet<String>> = HashMap::new();
+        for (&l, k) in inner {
+            let used = fields.entry(*k).or_default();
+            let field = free_name(&names[l as usize], used, &HashSet::new());
+            used.insert(field.clone());
+            names[l as usize] = format!("{}.{field}", tables[k]);
+        }
+    }
     // A loop over a list kept one list per field names each column it uses
     // `<list>_<field>`, a name no Rivet name or other column takes.
     let mut taken: HashSet<String> = for_locals.clone();
@@ -512,7 +769,15 @@ fn write_with(
         waiting: crate::waits::waiting_fns(program),
         row_each: false,
         patch_rows: false,
-        spilled: spill.locals.clone(),
+        spilled: spill
+            .locals
+            .iter()
+            .chain(spill.inner.keys())
+            .copied()
+            .collect(),
+        regions: Vec::new(),
+        lets: Vec::new(),
+        tables,
         testing,
         play: tests.is_some_and(|r| r.on_roblox),
         covered: HashSet::new(),
@@ -1129,6 +1394,9 @@ fn write_with(
             functions: w.functions,
             beside: Vec::new(),
             packages: None,
+            past: Vec::new(),
+            regions: w.regions,
+            lets: w.lets,
         };
     }
     if side == Side::Server && !saved.is_empty() {
@@ -1220,6 +1488,9 @@ fn write_with(
         functions: w.functions,
         beside: Vec::new(),
         packages: None,
+        past: Vec::new(),
+        regions: w.regions,
+        lets: w.lets,
     }
 }
 
@@ -2361,8 +2632,15 @@ struct Writer<'a> {
     /// Some kept rows on this side set a field's properties again by
     /// themselves (`rivet_show_item`).
     patch_rows: bool,
-    /// Top-level locals kept in `rivet_top`, which are set, not declared.
+    /// Locals kept in a table, `rivet_top` or a function's own, which are
+    /// set, not declared.
     spilled: HashSet<LocalId>,
+    /// What `Luau::regions` and `Luau::lets` hold, as they are written.
+    regions: Vec<(u32, u32)>,
+    lets: Vec<(u32, u32, LocalId, String)>,
+    /// The table declared at the start of each such block that has one, by
+    /// its place in `regions`.
+    tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
@@ -3269,6 +3547,19 @@ impl Writer<'_> {
             if let Some(&to) = moved.get(*line as usize - 1) {
                 *line = to as u32;
             }
+        }
+        let to = |line: &mut u32| {
+            if let Some(&n) = moved.get((*line as usize).wrapping_sub(1)) {
+                *line = n as u32;
+            }
+        };
+        for (first, last) in &mut self.regions {
+            to(first);
+            to(last);
+        }
+        for (first, last, _, _) in &mut self.lets {
+            to(first);
+            to(last);
         }
         self.text = text;
         moved
@@ -4191,6 +4482,16 @@ impl Writer<'_> {
             {
                 true
             }
+            TExprKind::Binary(..) if self.long_chain(e).is_some() => true,
+            TExprKind::Interp(pieces)
+                if pieces
+                    .iter()
+                    .filter(|p| matches!(p, Piece::Value(_)))
+                    .count()
+                    > PIECE =>
+            {
+                true
+            }
             TExprKind::Coalesce(..) if self.or_form(e) => false,
             TExprKind::Coalesce(a, b) => {
                 !self.stable(*a)
@@ -4465,7 +4766,16 @@ impl Writer<'_> {
         // The things in groups being written are out of its reach.
         let outer = std::mem::take(&mut self.ent);
         self.frames.push(Frame::Function);
+        let k = self.regions.len();
+        let first = self.map.lines.len() as u32 + 1;
+        self.regions.push((first, first));
+        if let Some(t) = self.tables.get(&k) {
+            // Luau keeps 200 locals at most: the ones read least live here.
+            let t = t.clone();
+            self.line(&format!("local {t} = {{}}"));
+        }
         self.block(b, tail);
+        self.regions[k].1 = self.map.lines.len() as u32;
         self.frames.pop();
         self.ent = outer;
     }
@@ -5477,7 +5787,13 @@ impl Writer<'_> {
 
     fn let_(&mut self, local: LocalId, value: TExprId) {
         let typed = self.typed_name(local);
+        let first = self.map.lines.len() as u32 + 1;
         self.let_as(local, value, typed);
+        if !self.spilled.contains(&local) {
+            let last = self.map.lines.len() as u32;
+            let name = self.names[local as usize].clone();
+            self.lets.push((first, last, local, name));
+        }
         if self.side == Side::Server
             && !self.testing
             && let Some(i) = self.p.synced.iter().position(|(l, _)| *l == local)
@@ -6625,6 +6941,15 @@ impl Writer<'_> {
         let mut levels: Vec<bool> = Vec::new();
         let mut chain = false;
         let n = arms.len();
+        // Past `ARMS` arms, the chain goes on in another after it, which runs
+        // when none of the arms before fit: Luau reads no deeper.
+        let rest = (n > ARMS).then(|| {
+            let t = self.temp();
+            self.line(&format!("local {t} = false"));
+            t
+        });
+        let mut run = 0;
+        let mut in_rest = false;
         for (i, arm) in arms.iter().enumerate() {
             // A Result's `Ok` is the value itself, and its `Err` holds the
             // error second.
@@ -6647,6 +6972,32 @@ impl Writer<'_> {
                 self.indent -= 1;
                 break;
             }
+            if let Some(r) = &rest
+                && chain
+                && run >= ARMS
+            {
+                self.line("else");
+                self.indent += 1;
+                self.line(&format!("{r} = true"));
+                self.indent -= 1;
+                while let Some(nested) = levels.pop() {
+                    self.line("end");
+                    if nested {
+                        self.indent -= 1;
+                    }
+                }
+                if in_rest {
+                    self.indent -= 1;
+                    self.line("end");
+                }
+                self.line(&format!("if {r} then"));
+                self.indent += 1;
+                self.line(&format!("{r} = false"));
+                in_rest = true;
+                chain = false;
+                run = 0;
+            }
+            run += 1;
             let pat = (!any).then(|| self.pat_cond(&arm.pats, &sv, &tag, en, result));
             let simple = arm.guard.is_none_or(|g| !self.needs_stmts(g));
             if simple {
@@ -6699,6 +7050,10 @@ impl Writer<'_> {
             if nested {
                 self.indent -= 1;
             }
+        }
+        if in_rest {
+            self.indent -= 1;
+            self.line("end");
         }
     }
 
@@ -7116,6 +7471,143 @@ impl Writer<'_> {
         }
     }
 
+    /// `a op b`, from the values of `a` and `b`; `e` is the operation.
+    fn binary_val(&mut self, e: TExprId, op: BinOp, b: TExprId, va: Val, mut vb: Val) -> Val {
+        let (sym, prec) = op_info(op);
+        if checked_division(self.p, e) {
+            // An int is whole: `//` or `%` by 0 stops, naming the line.
+            // A divisor read twice for free is tested in place.
+            vb = if self.stable(b) {
+                let b = vb.at(P_CMP + 1);
+                Val::atom(format!(
+                    "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
+                ))
+            } else {
+                Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
+            };
+        }
+        // Left-associative, but for `..` and `^`, which Luau reads from
+        // the right: then the left side needs the parentheses.
+        let (la, lb) = match op {
+            BinOp::Pow => (prec + 1, prec),
+            // Joining strings gives the same text either way round.
+            BinOp::Join => (prec, prec),
+            _ => (prec, prec + 1),
+        };
+        Val {
+            text: format!("{} {sym} {}", va.at(la), vb.at(lb)),
+            prec,
+        }
+    }
+
+    /// A chain of more than `PIECE` terms (`chain_family`): its first term,
+    /// then each step's operation, operator and term, in order.
+    fn long_chain(&self, e: TExprId) -> Option<Chain> {
+        let TExprKind::Binary(op, _, _) = self.p.expr(e).kind else {
+            return None;
+        };
+        let family = chain_family(op)?;
+        let mut steps = Vec::new();
+        let mut at = e;
+        while let TExprKind::Binary(op, a, b) = self.p.expr(at).kind
+            && chain_family(op) == Some(family)
+        {
+            steps.push((at, op, b));
+            at = a;
+        }
+        if steps.len() < PIECE {
+            return None;
+        }
+        steps.reverse();
+        Some((at, steps))
+    }
+
+    /// A long chain built in a local, `PIECE` terms at a time, so Luau never
+    /// holds more than that many at once:
+    ///
+    /// ```text
+    /// local _1 = v0 + v1 + ... + v31
+    /// _1 = _1 + v32 + ... + v63
+    /// ```
+    fn chain_in_pieces(&mut self, first: TExprId, steps: Vec<(TExprId, BinOp, TExprId)>) -> Val {
+        let mut terms = vec![first];
+        terms.extend(steps.iter().map(|&(_, _, t)| t));
+        let acc = self.temp();
+        let mut at = 0;
+        loop {
+            let end = (at + PIECE).min(terms.len());
+            let mut vs = self.values(&terms[at..end]).into_iter();
+            let mut v = if at == 0 {
+                vs.next().unwrap()
+            } else {
+                Val::atom(acc.clone())
+            };
+            let from = if at == 0 { 1 } else { at };
+            for (k, vb) in (from..end).zip(vs) {
+                let (node, op, b) = steps[k - 1];
+                v = self.binary_val(node, op, b, v, vb);
+            }
+            if end == terms.len() {
+                return v;
+            }
+            let local_ = if at == 0 { "local " } else { "" };
+            self.line(&format!("{local_}{acc} = {}", v.text));
+            at = end;
+        }
+    }
+
+    /// A string with more than `PIECE` values in it, joined in a local from
+    /// strings of `PIECE` values each.
+    fn interp_in_pieces(&mut self, pieces: &[Piece]) -> Val {
+        let mut groups: Vec<Vec<&Piece>> = vec![Vec::new()];
+        let mut count = 0;
+        for p in pieces {
+            if matches!(p, Piece::Value(_)) {
+                if count == PIECE {
+                    groups.push(Vec::new());
+                    count = 0;
+                }
+                count += 1;
+            }
+            groups.last_mut().unwrap().push(p);
+        }
+        let acc = self.temp();
+        let n = groups.len();
+        for (i, group) in groups.into_iter().enumerate() {
+            let es: Vec<TExprId> = group
+                .iter()
+                .filter_map(|p| match p {
+                    Piece::Value(v) => Some(*v),
+                    Piece::Text(_) => None,
+                })
+                .collect();
+            let mut vs = self.values(&es).into_iter();
+            let mut text = String::from("`");
+            for p in group {
+                match p {
+                    Piece::Text(t) => interp_text(&mut text, t),
+                    Piece::Value(_) => {
+                        text.push('{');
+                        text.push_str(&vs.next().unwrap().text);
+                        text.push('}');
+                    }
+                }
+            }
+            text.push('`');
+            if i == 0 {
+                self.line(&format!("local {acc} = {text}"));
+            } else if i + 1 < n {
+                self.line(&format!("{acc} ..= {text}"));
+            } else {
+                return Val {
+                    text: format!("{acc} .. {text}"),
+                    prec: P_CONCAT,
+                };
+            }
+        }
+        Val::atom(acc)
+    }
+
     fn value_raw(&mut self, e: TExprId) -> Val {
         let x = self.p.expr(e);
         if matches!(
@@ -7293,35 +7785,14 @@ impl Writer<'_> {
                     }
                 }
             }
+            TExprKind::Binary(..) if let Some((first, steps)) = self.long_chain(e) => {
+                self.chain_in_pieces(first, steps)
+            }
             TExprKind::Binary(op, a, b) => {
-                let (sym, prec) = op_info(*op);
                 let vs = self.values(&[*a, *b]);
                 let mut vs = vs.into_iter();
-                let (va, mut vb) = (vs.next().unwrap(), vs.next().unwrap());
-                if checked_division(self.p, e) {
-                    // An int is whole: `//` or `%` by 0 stops, naming the line.
-                    // A divisor read twice for free is tested in place.
-                    vb = if self.stable(*b) {
-                        let b = vb.at(P_CMP + 1);
-                        Val::atom(format!(
-                            "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
-                        ))
-                    } else {
-                        Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
-                    };
-                }
-                // Left-associative, but for `..` and `^`, which Luau reads from
-                // the right: then the left side needs the parentheses.
-                let (la, lb) = match op {
-                    BinOp::Pow => (prec + 1, prec),
-                    // Joining strings gives the same text either way round.
-                    BinOp::Join => (prec, prec),
-                    _ => (prec, prec + 1),
-                };
-                Val {
-                    text: format!("{} {sym} {}", va.at(la), vb.at(lb)),
-                    prec,
-                }
+                let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
+                self.binary_val(e, *op, *b, va, vb)
             }
             TExprKind::Not(a) => {
                 let v = self.value(*a);
@@ -7608,6 +8079,12 @@ impl Writer<'_> {
                     text: format!("#{}", v.at(P_ATOM)),
                     prec: P_UNARY,
                 }
+            }
+            TExprKind::Interp(pieces)
+                if pieces.iter().filter(|p| matches!(p, Piece::Value(_))).count() > PIECE =>
+            {
+                let pieces = pieces.clone();
+                self.interp_in_pieces(&pieces)
             }
             TExprKind::Interp(pieces) => {
                 let es: Vec<TExprId> = pieces

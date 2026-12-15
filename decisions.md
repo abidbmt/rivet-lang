@@ -2778,3 +2778,49 @@ Every choice about Rivet, one entry each, newest last. Claude makes them; the ow
            -- Luau: game:GetService("GuiService"):GetPropertyChangedSignal("ViewportDisplaySize"):Connect(...)
   why:     pain 41: what device a player holds (`UserInputService.PreferredInput`) and how big their screen is (`GuiService.ViewportDisplaySize`) change while they play, and a screen must change with them. A property follows what it reads (Screens); now that covers a service's properties, which Roblox says it changes through `GetPropertyChangedSignal`, and an input action's state, through `StateChanged`. A property that holds an Instance, such as `Players.LocalPlayer`, is left out: it never changes for a script, and following it put a signal into every screen that names it.
   undo:    easy: follow.rs `read_key`, `changes`; luau.rs Prop and Input watches
+
+2026-12-15  Rivet counts Luau's limits on the Luau it writes, and writes around them
+  before:  fn big(n: int) -> int {
+               let v0 = n + 0
+               ...
+               let v249 = n + 249
+
+               v0 + v1 + ... + v249
+           }
+           -- Studio: "Out of local registers when trying to allocate v200: exceeded limit 200"
+  after:   local function big(n: number)
+               local rivet_big = {}
+               local v0: number = n + 0
+               ...
+               rivet_big.v249 = n + 249
+               local _1 = v0 + v1 + ... + v31
+               _1 = _1 + v32 + ... + v63
+               ...
+               return _1 + ... + rivet_big.v249
+           end
+  why:     pain 9. Research (research/limits-and-native.md) found five shapes Roblox refuses and only Alloy, of six tools, catching them before the game runs. Rivet never names a register, so it can do better than catch them: compiler/src/luau/limits.rs reads the Luau it wrote and counts as Luau 0.750's compiler counts at `--!optimize 2` (a local stops counting after its last use, a local holding a constant never counts), held to luau-compile at each limit by tests/limits.rs. Where a function passes 190 locals, 245 registers or 190 upvalues, the `let`s read least move into one table of that function's, `rivet_<function>`, and it writes again; a `let` made new each time round a loop that a closure keeps stays, since a table would share it. A sum, product or joined string of more than 32 terms, and a string with more than 32 values, is built in a local 32 at a time, in the order written. A `match` of more than 200 arms goes on in another chain after the first, which runs when none of the first's arms fit, since Luau reads each `elseif` a level deeper and stops at 1,000. Code that stays under the limits is written as before: no case's Luau changed. All five shapes compile and print the same on Roblox 0.751 as off it (tests/cases/limits-*.rivet).
+  undo:    medium: luau.rs Spill::grow, long_chain, interp_in_pieces, match_stmt runs; luau/limits.rs
+
+2026-12-15  What can't be written around is a compile error at its Rivet line
+  before:  fn sum(
+               a0: int,
+               ...
+               a259: int,
+           ) -> int {
+               a0 + a259
+           }
+           -- Studio: "Out of local registers when trying to allocate a200: exceeded limit 200", at the Luau line
+  after:   limits-call.rivet:1:1: error: more than 200 values are alive here at once, and a Luau function keeps 200
+             1 | fn sum(
+               | ^^^^^^^
+              help: Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function
+  why:     pain 9: the error comes from `rivet build`, not from Studio when the place runs. Parameters, loop names and a match's names can't move into a table without changing what the code means, and a call with more than 255 values has nowhere else to put them. The Luau is counted against Luau's own limits after writing around them, and each place still past one names its Rivet line through the line map. The editor shows only what the checker finds, so these show on build.
+  undo:    easy: luau.rs past_limits, lib.rs past_limits
+
+2026-12-15  The compiler runs with 256 MB of stack
+  before:  $ rivet build big        -- a sum of 5,000 terms
+           thread 'main' has overflowed its stack
+  after:   $ rivet build big
+           built big/build
+  why:     Rivet reads, checks and writes an expression by recursion, so a sum of 5,000 terms is 5,000 calls deep: past the 8 MB of a main thread on Linux, and Windows gives 1 MB. `rivet::deep` runs the command, and each compile and test plan the library makes, on a thread with 256 MB; the memory is only reserved, not used, until code nests that deep.
+  undo:    easy: lib.rs deep
