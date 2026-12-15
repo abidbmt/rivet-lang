@@ -146,7 +146,19 @@ pub fn open(
             log(&format!("fetching the registry {address}"));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).map_err(|e| format!("{}: {e}", root.display()))?;
-            git(&["clone", "--quiet", address, "."], &root)?;
+            // Files as published, byte for byte: their hash is checked, so
+            // Git for Windows must not turn `\n` into `\r\n`.
+            git(
+                &[
+                    "clone",
+                    "--quiet",
+                    "--config",
+                    "core.autocrlf=false",
+                    address,
+                    ".",
+                ],
+                &root,
+            )?;
         } else if fresh && fetched_now(address) {
             log(&format!("fetching the registry {address}"));
             git(&["fetch", "--quiet", "origin"], &root)?;

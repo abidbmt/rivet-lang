@@ -30,6 +30,21 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
 
+/// Each Instance, enum item or value struct a value struct's field holds, by
+/// a number of its own, for the key of the value struct's pool. A thing gone
+/// takes its number with it, and no number is given twice.
+pub const VALUE_ID: &str = r#"local rivet_ids = setmetatable({}, {__mode = "k"})
+local rivet_last_id = 0
+local function rivet_id(x: any): number
+	local id = rivet_ids[x]
+	if id == nil then
+		rivet_last_id += 1
+		id = rivet_last_id
+		rivet_ids[x] = id
+	end
+	return id
+end"#;
+
 /// `list.sort(before)`: runs of 16 put in order one by one, then merged
 /// two by two. A value moves ahead of another only when `before` says so,
 /// so values neither is before keep their order, as Luau's `table.sort`

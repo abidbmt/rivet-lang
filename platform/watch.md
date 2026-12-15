@@ -19,7 +19,7 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Roblox's Luau posts | `https://devforum.roblox.com/c/updates/luau/438.json` | Luau betas and releases on Roblox, posted here and not in the announcements. Read with them, same bookmark. |
 | API changes by version | `https://setup-rbxcdn.github.io/ref/updates/index.html` | A community site: each client version with the API members it adds, removes and changes, often before a release note. |
 | Client files by version | `https://github.com/MaximumADHD/Roblox-Client-Tracker`, branch `roblox`, through git | A community mirror: `API-Dump.json`, `LuauTypes.d.luau`, `FVariables.txt` (flag names without values). A new `FFlagLuau...` name hints at Luau work before any post. Flag values come from `clientsettingscdn.roblox.com/v2/settings/application/<app>`. |
-| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Bookmark `docs_through`. |
+| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
 
 **Luau**
 
@@ -39,7 +39,7 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Alloy | A rival language | its repository, as `carried/research/alloy.md` names it |
 | roblox-ts, Flamework | A rival language and its main framework (pain 24) | npm: `roblox-ts`, `@flamework/core` |
 
-Also new or changed libraries that answer a pain: new versions of the libraries in the collected projects (`carried/research/real-code/`) that the pain notes compare. Read how: every GitHub repository that `research/saving.md`, `research/screens.md`, `research/cleanup-and-waits.md` (and any later pain note) links, `git ls-remote <repo> HEAD` against its `head` in `research/out/census.json`; for each that moved, its commits since the bookmark and its changelog. A rival that moved is read again before it is next used.
+Also new or changed libraries that answer a pain: new versions of the libraries in the collected projects (`carried/research/real-code/`) that the pain notes compare. Read how: every GitHub repository that a note in `research/` links (581 on 2026-12-15) and `research/out/census.json` holds with a `head`, `git ls-remote <repo> HEAD` against that `head`; for each that moved, its commits since the bookmark and its changelog. A rival that moved is read again before it is next used.
 
 **Rust.** `https://static.rust-lang.org/dist/channel-rust-stable.toml`: the `date` line, and `version` under `[pkg.rustc]`. Bookmark `rust`.
 

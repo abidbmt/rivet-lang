@@ -413,6 +413,24 @@ clicks.listeners.push(|n| print(n))
 clicks.fire(2)
 ```
 
+A `value struct` is its values. Its fields are fixed once it is made, and two made with the same values are the same one, so `==`, a map's keys and a set's values go by value. A change is a new one. Its fields hold ints, numbers, strings, bools, enum cases that hold nothing, Vector3s, Instances and other value structs; anything else that can change goes in a plain struct.
+
+```rivet
+value struct Tile {
+    x: int
+    y: int
+
+    fn right(self) -> Tile {
+        Tile(x: self.x + 1, y: self.y)
+    }
+}
+
+let claims: [Tile: string] = [:]
+claims[Tile(x: 1, y: 2)] = "Ana"
+print(claims[Tile(x: 0, y: 2).right()] ?? "nobody")
+print(Tile(x: 1, y: 2) == Tile(y: 2, x: 1))
+```
+
 A trait names methods that several types have. A struct says it is one after `:`, `struct Ware: Priced`, and `+` before each more; it has each method the trait names, as the trait writes it, with the struct for `Self`. A method the trait writes with a body is a default, which a struct that writes none of its own takes. A type parameter bound by a trait, `[T: Priced]`, stands only for a type that is one, and calls its methods; `+` binds it by more. A trait is not a type: a list holds one type, and things of several kinds in one list are an enum's cases.
 
 ```rivet
@@ -2271,6 +2289,15 @@ impl Priced for Part {
     fn price(self) -> int {
         1
     }
+}
+
+value struct Span[T] {
+    low: T
+    high: T
+}
+
+saved struct Home {
+    door: Tile = Tile(x: 0, y: 0)
 }
 ```
 
