@@ -3165,88 +3165,6 @@ pub fn per_player(lives: bool, play: bool) -> String {
 
 const PER_PLAYER: &str = r#"local rivet_joined = {}
 local rivet_per_players = {}
---rivet:life
-local rivet_player_life_kinds = {}
-local function rivet_player_life_end(p: Player)
-	task.defer(function()
-		for _, kind in rivet_player_life_kinds do
-			local x = kind.of[p]
-			if x ~= nil then
-				for _, f in kind.life_heard do
-					f(p, x)
-				end
-			end
-		end
-	end)
-end
-local function rivet_player_life_watch(p: Player)
-	local ends = {}
-	local function each(body: Model)
-		if ends[body] ~= nil then
-			return
-		end
-		local links = {}
-		local ended = false
-		local function done()
-			if ended then
-				return
-			end
-			ended = true
-			ends[body] = nil
-			for _, c in links do
-				c:Disconnect()
-			end
-			rivet_player_life_end(p)
-		end
-		ends[body] = done
-		local function heard(h: Instance)
-			if not h:IsA("Humanoid") then
-				return false
-			end
-			local humanoid = h :: Humanoid
-			table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
-				if humanoid.Health <= 0 then
-					done()
-				end
-			end))
-			--rivet:died
-			table.insert(links, humanoid.Died:Connect(done))
-			--rivet:end died
-			if humanoid.Health <= 0 then
-				done()
-			end
-			return true
-		end
-		local h = body:FindFirstChildOfClass("Humanoid")
-		if h == nil or not heard(h) then
-			local waiting
-			waiting = body.ChildAdded:Connect(function(x)
-				if heard(x) then
-					waiting:Disconnect()
-				end
-			end)
-			table.insert(links, waiting)
-		end
-		table.insert(links, body.Destroying:Connect(done))
-	end
-	p.CharacterAdded:Connect(each)
-	p.CharacterRemoving:Connect(function(body)
-		local f = ends[body]
-		if f ~= nil then
-			f()
-		end
-	end)
-	if p.Character ~= nil then
-		each(p.Character)
-	end
-end
-local function rivet_player_life_reset(kind: any, x: any)
-	local fresh = kind.fresh()
-	for _, k in kind.life_keys do
-		x[k] = fresh[k]
-	end
-end
---rivet:end life
 local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
@@ -3260,7 +3178,12 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 				table.insert(heard, f)
 			end,
 		}
-		table.insert(rivet_player_life_kinds, kind)
+		function kind.life_reset(x: any)
+			local new = fresh()
+			for _, k in life do
+				x[k] = new[k]
+			end
+		end
 	end
 	--rivet:end life
 	kind.added = {
@@ -3291,11 +3214,6 @@ local function rivet_join(p: Player)
 		return
 	end
 	table.insert(rivet_joined, p)
-	--rivet:life
-	if #rivet_player_life_kinds > 0 then
-		rivet_player_life_watch(p)
-	end
-	--rivet:end life
 	for _, kind in rivet_per_players do
 		local x = kind.fresh()
 		kind.of[p] = x
@@ -3306,6 +3224,85 @@ local function rivet_join(p: Player)
 end
 local function rivet_per_player_start()
 	local Players = game:GetService("Players")
+	--rivet:life
+	local function life_ended(p: Player)
+		task.defer(function()
+			for _, kind in rivet_per_players do
+				local x = kind.of[p]
+				if x ~= nil and kind.life ~= nil then
+					for _, f in kind.life_heard do
+						f(p, x)
+					end
+				end
+			end
+		end)
+	end
+	local function watch(p: Player)
+		local ends = {}
+		local function each(body: Model)
+			if ends[body] ~= nil then
+				return
+			end
+			local links = {}
+			local ended = false
+			local function done()
+				if ended then
+					return
+				end
+				ended = true
+				ends[body] = nil
+				for _, c in links do
+					c:Disconnect()
+				end
+				life_ended(p)
+			end
+			ends[body] = done
+			local function heard(h: Instance)
+				if not h:IsA("Humanoid") then
+					return false
+				end
+				local humanoid = h :: Humanoid
+				table.insert(links, humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+					if humanoid.Health <= 0 then
+						done()
+					end
+				end))
+				--rivet:died
+				table.insert(links, humanoid.Died:Connect(done))
+				--rivet:end died
+				if humanoid.Health <= 0 then
+					done()
+				end
+				return true
+			end
+			local h = body:FindFirstChildOfClass("Humanoid")
+			if h == nil or not heard(h) then
+				local waiting
+				waiting = body.ChildAdded:Connect(function(x)
+					if heard(x) then
+						waiting:Disconnect()
+					end
+				end)
+				table.insert(links, waiting)
+			end
+			table.insert(links, body.Destroying:Connect(done))
+		end
+		p.CharacterAdded:Connect(each)
+		p.CharacterRemoving:Connect(function(body)
+			local f = ends[body]
+			if f ~= nil then
+				f()
+			end
+		end)
+		if p.Character ~= nil then
+			each(p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	--rivet:end life
 	Players.PlayerAdded:Connect(rivet_join)
 	Players.PlayerRemoving:Connect(function(p)
 		task.defer(function()
