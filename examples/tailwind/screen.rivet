@@ -74,7 +74,7 @@ client fn path_text(r: Readout) -> string {
 }
 
 -- The artificial horizon: sky over earth, turned by the bank, moved by the pitch.
-client fn horizon(r: Readout) -> Frame {
+client fn horizon() -> Frame {
     Frame(
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2(0.5, 0, 0.5, 0),
@@ -86,9 +86,9 @@ client fn horizon(r: Readout) -> Frame {
 
         Frame(
             AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2(0.5, 0, 0.5, math.clamp(r.pitch, -40, 40) * 4),
+            Position: UDim2(0.5, 0, 0.5, math.clamp(readout.pitch, -40, 40) * 4),
             Size: UDim2(0, 700, 0, 700),
-            Rotation: -r.bank,
+            Rotation: -readout.bank,
             BackgroundColor3: SKY,
             BackgroundTransparency: 0.55,
         ) {
@@ -108,13 +108,10 @@ client fn horizon(r: Readout) -> Frame {
     }
 }
 
-client fn warning(text: string, shown: bool, row: int) -> TextLabel {
+client fn warning(text: string) -> TextLabel {
     TextLabel(
         Text: text,
-        Visible: shown,
-        AnchorPoint: Vector2(0.5, 0),
-        Position: UDim2(0.5, 0, 0, 90 + row * 34),
-        Size: UDim2(0, 220, 0, 30),
+        Size: UDim2(1, 0, 0, 30),
         BackgroundColor3: ALARM,
         TextColor3: INK,
         TextScaled: true,
@@ -122,44 +119,139 @@ client fn warning(text: string, shown: bool, row: int) -> TextLabel {
     )
 }
 
+-- The warnings showing now, in the order they stack.
+client fn warnings() -> [string] {
+    var out: [string] = []
+
+    if readout.stalling {
+        out.push("STALL")
+    }
+
+    if readout.overspeed {
+        out.push("OVERSPEED")
+    }
+
+    if readout.sinking_fast {
+        out.push("PULL UP")
+    }
+
+    if readout.gear_warning {
+        out.push("GEAR")
+    }
+
+    if readout.fuel < 0.15 {
+        out.push("FUEL")
+    }
+
+    out
+}
+
+client fn status_text() -> string {
+    let r = readout
+    let brake = if r.parking { "  PARK" } else if r.braking { "  BRAKE" } else { "" }
+    "{r.plane}  PWR {power_text(r)}  FLAPS {math.round(r.flaps * 100)}%  GEAR {gear_text(r.gear)}  FUEL {math.round(r.fuel * 100)}%  TRIM {signed(r.trim * 100)}{brake}"
+}
+
 client fn instruments() -> Frame {
     Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: flying) {
-        horizon(readout)
+        horizon()
 
         panel(UDim2(0.5, -360, 0.5, -70), UDim2(0, 130, 0, 140)) {
             label("SPD kt", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
-            label("{math.round(readout.airspeed)}", UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), if readout.overspeed or readout.stalling { ALARM } else { INK })
-            label("AOA {math.round(readout.alpha)}°  {math.round(readout.load * 10) / 10} g", UDim2(0, 0, 0.7, 0), UDim2(1, 0, 0.25, 0), DIM)
+
+            TextLabel(
+                Text: "{math.round(readout.airspeed)}",
+                Position: UDim2(0, 0, 0.2, 0),
+                Size: UDim2(1, 0, 0.45, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.overspeed or readout.stalling { ALARM } else { INK },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: "AOA {math.round(readout.alpha)}°  {math.round(readout.load * 10) / 10} g",
+                Position: UDim2(0, 0, 0.7, 0),
+                Size: UDim2(1, 0, 0.25, 0),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
         }
 
         panel(UDim2(0.5, 230, 0.5, -70), UDim2(0, 150, 0, 140)) {
             label("ALT ft", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
-            label(grouped(math.round(readout.altitude)), UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), INK)
-            label("VS {signed(readout.climb)}", UDim2(0, 0, 0.7, 0), UDim2(1, 0, 0.25, 0), if readout.sinking_fast { ALARM } else { DIM })
+
+            TextLabel(
+                Text: grouped(math.round(readout.altitude)),
+                Position: UDim2(0, 0, 0.2, 0),
+                Size: UDim2(1, 0, 0.45, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: "VS {signed(readout.climb)}",
+                Position: UDim2(0, 0, 0.7, 0),
+                Size: UDim2(1, 0, 0.25, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.sinking_fast { ALARM } else { DIM },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
         }
 
         panel(UDim2(0.5, -70, 0, 12), UDim2(0, 140, 0, 46)) {
-            label("HDG {readout.heading}°", UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), INK)
+            TextLabel(
+                Text: "HDG {readout.heading}°",
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
         }
 
         panel(UDim2(0.5, -380, 1, -96), UDim2(0, 760, 0, 40)) {
-            label(
-                "{readout.plane}  PWR {power_text(readout)}  FLAPS {math.round(readout.flaps * 100)}%  GEAR {gear_text(readout.gear)}  FUEL {math.round(readout.fuel * 100)}%  TRIM {signed(readout.trim * 100)}{if readout.parking { "  PARK" } else if readout.braking { "  BRAKE" } else { "" }}",
-                UDim2(0, 0, 0, 0),
-                UDim2(1, 0, 1, 0),
-                INK,
+            TextLabel(
+                Text: status_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
             )
         }
 
         panel(UDim2(0.5, -300, 1, -146), UDim2(0, 600, 0, 40)) {
-            label(path_text(readout), UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), if readout.approach.lined_up { GOOD } else { INK })
+            TextLabel(
+                Text: path_text(readout),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.approach.lined_up { GOOD } else { INK },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
         }
 
-        warning("STALL", readout.stalling, 0)
-        warning("OVERSPEED", readout.overspeed, 1)
-        warning("PULL UP", readout.sinking_fast, 2)
-        warning("GEAR", readout.gear_warning, 3)
-        warning("FUEL", readout.fuel < 0.15, 4)
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 90),
+            Size: UDim2(0, 220, 0, 200),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+
+            for text in warnings() {
+                warning(text)
+            }
+        }
     }
 }
 
@@ -195,21 +287,32 @@ client fn hint_text() -> string {
     }
 }
 
+client fn book_text() -> string {
+    let book = Logbook.mine
+    "Money {grouped(book.money)}   Hours {book.hours()}   Landings {book.landings}   Best {book.best_grade}   Jobs {book.jobs}"
+}
+
+client fn plane_text(plane: Plane) -> string {
+    if Logbook.mine.owned.has(plane) { plane.title() } else { "{plane.title()}: {grouped(plane.price())}" }
+}
+
 client fn plane_row(plane: Plane) -> Frame {
-    let owned = Logbook.mine.owned.has(plane)
     let all = airports()
 
     Frame(Size: UDim2(1, 0, 0, 40), BackgroundTransparency: 1) {
         UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6))
 
-        label(
-            if owned { plane.title() } else { "{plane.title()}: {grouped(plane.price())}" },
-            UDim2(0, 0, 0, 0),
-            UDim2(0, 150, 1, 0),
-            if owned { INK } else { DIM },
+        TextLabel(
+            Text: plane_text(plane),
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(0, 150, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: if Logbook.mine.owned.has(plane) { INK } else { DIM },
+            TextScaled: true,
+            Font: .RobotoMono,
         )
 
-        if owned {
+        if Logbook.mine.owned.has(plane) {
             for (i, airport) in all.enumerate() {
                 let go = TextButton(Text: "Fly from {airport.code}", Size: UDim2(0, 130, 1, 0), BackgroundColor3: GOOD, TextScaled: true) {
                     UICorner(CornerRadius: UDim(0, 6))
@@ -257,25 +360,29 @@ client fn job_row(job: Job) -> TextButton {
 }
 
 client fn menu() -> Frame {
-    let book = Logbook.mine
-
     panel(UDim2(0.5, -330, 0.5, -230), UDim2(0, 660, 0, 460)) {
         UIListLayout(Padding: UDim(0, 6))
 
         label("Tailwind", UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 40), INK)
 
-        label(
-            "Money {grouped(book.money)}   Hours {book.hours()}   Landings {book.landings}   Best {book.best_grade}   Jobs {book.jobs}",
-            UDim2(0, 0, 0, 0),
-            UDim2(1, 0, 0, 26),
-            DIM,
+        TextLabel(
+            Text: book_text(),
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
         )
 
-        label(
-            "Wind from {wind_from(weather)}° at {math.round(knots(weather.wind.Magnitude))} kt. A crash costs its repairs: {repair_cost(.Trainer)} for the trainer.",
-            UDim2(0, 0, 0, 0),
-            UDim2(1, 0, 0, 22),
-            DIM,
+        TextLabel(
+            Text: "Wind from {wind_from(weather)}° at {math.round(knots(weather.wind.Magnitude))} kt. A crash costs its repairs: {repair_cost(.Trainer)} for the trainer.",
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(1, 0, 0, 22),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
         )
 
         for plane in Plane.cases {
@@ -327,9 +434,36 @@ client {
 
         panel(UDim2(0, 12, 0, 12), UDim2(0, 520, 0, 92)) {
             UIListLayout(Padding: UDim(0, 2))
-            label(job_text(), UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 26), GOOD)
-            label(ring_text(), UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 26), GATE)
-            label(landing_text(), UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 26), INK)
+
+            TextLabel(
+                Text: job_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GOOD,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: ring_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GATE,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: landing_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
         }
 
         TextLabel(
@@ -344,7 +478,15 @@ client {
             Font: .GothamBold,
         )
 
-        label(hint_text(), UDim2(0, 12, 1, -34), UDim2(1, -24, 0, 22), DIM)
+        TextLabel(
+            Text: hint_text(),
+            Position: UDim2(0, 12, 1, -34),
+            Size: UDim2(1, -24, 0, 22),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
+        )
 
         Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: menu_open or not flying) {
             menu()

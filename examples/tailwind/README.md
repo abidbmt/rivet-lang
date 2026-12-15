@@ -203,5 +203,22 @@ controls.roll = toward(controls.roll, stick.X, dt * 4)
 - A seat welded to a pilot pulls the aircraft to the pilot when the pilot's body is the heavier
   root, so the aircraft sank into the ground and the flight model called it a crash. The pilot is
   moved to the seat first, and the aircraft's root has the highest `RootPriority`.
+- **A screen made by a helper doesn't follow what it is given.** `label("PWR {power_text(readout)}", ...)`
+  set its text once: a property follows what it reads itself, not a value passed in. The owner
+  saw every instrument stuck at 0. Each changing text now reads `readout` where it is shown:
+
+```rivet
+TextLabel(
+    Text: status_text(),
+    Position: UDim2(0, 0, 0, 0),
+    Size: UDim2(1, 0, 1, 0),
+    BackgroundTransparency: 1,
+    TextColor3: INK,
+    TextScaled: true,
+    Font: .RobotoMono,
+)
+```
+
+  Nothing warned. Under "Start now" in the state file for the compiler.
 - An Instance kept in a tag's field did not work in tests: the stand-in server had no
   `InstanceHandle`, and a test player is a table. Both are fixed beside this game.

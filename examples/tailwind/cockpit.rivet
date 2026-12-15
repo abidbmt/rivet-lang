@@ -183,6 +183,12 @@ client fn steer(flight: Flight, dt: number) {
     controls.roll = toward(controls.roll, stick.X, dt * 4)
     controls.yaw = toward(controls.yaw, Stick.rudder.GetState(), dt * 3)
     controls.throttle = math.clamp(controls.throttle + Stick.power.GetState() * dt * 0.5, 0, 1)
+
+    -- Power past a third lets the parking brake off, so a first take-off needs no key for it.
+    if parking and controls.throttle > 0.33 {
+        parking = false
+    }
+
     controls.trim = math.clamp(controls.trim + Stick.trim.GetState() * dt * 0.4, -1, 1)
     controls.brakes = if parking or Stick.brakes.GetState() { 1 } else { 0 }
 
