@@ -62,6 +62,7 @@ What a property can follow:
 - a [tag struct's](tags.md) field
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
+- the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
 
 ## Buttons
 
@@ -200,6 +201,31 @@ client {
     }
 }
 ```
+
+## A countdown everyone sees
+
+A `Moment` is a point on the clock the server and every client share, so a round's end set on the server is the same moment on each screen. A property that reads `Moment.now()` follows the clock, set again each frame; `clock_to` from `rivet.time` writes the time left as `"1:05"`:
+
+```rivet
+use rivet.time.{clock_to}
+
+synced var round_ends = Moment.now()
+
+fn start_round() {
+    round_ends = Moment.now() + 120
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Round", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{clock_to(round_ends)} left", Visible: Moment.now() < round_ends)
+    }
+}
+```
+
+Only a property follows the clock. A `for`, `if` or `match` among children that reads it would be made again every frame, which is an error: read the clock in a property, such as `Visible`, instead.
 
 ## Screens in the world
 

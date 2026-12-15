@@ -59,6 +59,8 @@ cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; 
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- check ../examples/beacons   # errors, or else warnings; a game gives none, and cargo test checks
+cargo run -- doc ../examples/beacons     # the game's names, each with its doc comment; `doc ../examples/beacons Part.Touched` looks one up
+cargo run -- explain flow                # an error code's page, from docs/errors.md
 cargo run -- dev ../examples/beacons  # build and test on every save; Rivet's Studio plugin puts each build in the open place
 cargo run -- play ../examples/beacons # `rivet dev`, then Studio opened on the place and a playtest; its output here in Rivet lines
 cargo run -- lsp                      # the language server an editor starts; editors/vscode is the extension

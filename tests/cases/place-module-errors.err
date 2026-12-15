@@ -1,33 +1,33 @@
-place-module-errors.rivet:5:1: error: a Luau module of the place is named by its path from `@game/`
+place-module-errors.rivet:5:1: error[files]: a Luau module of the place is named by its path from `@game/`
   5 | use "ServerScriptService/Shop" as a {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: as in `use "@game/ReplicatedStorage/Modules/Shop" as shop { fn init() }`
-place-module-errors.rivet:9:18: error: `math` is already a library of Luau's or Roblox's
+place-module-errors.rivet:9:18: error[files]: `math` is already a library of Luau's or Roblox's
   9 | use "@game/X" as math {
     |                  ^^^^
    help: name this module another way, after `as`
-place-module-errors.rivet:13:1: error: say what the game uses of `shop`
+place-module-errors.rivet:13:1: error[files]: say what the game uses of `shop`
   13 | use "@game/Y" as shop
      | ^^^^^^^^^^^^^^^^^^^^^
     help: in a block after it: `use "@game/Y" as shop { fn init() }`
-place-module-errors.rivet:16:15: error: a Luau module takes and gives Luau's own values, and State is Rivet's
+place-module-errors.rivet:16:15: error[files]: a Luau module takes and gives Luau's own values, and State is Rivet's
   16 |     fn bad(s: State) -> Set[int]
      |               ^^^^^
     help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
-place-module-errors.rivet:16:25: error: a Luau module takes and gives Luau's own values, and Set[int] is Rivet's
+place-module-errors.rivet:16:25: error[files]: a Luau module takes and gives Luau's own values, and Set[int] is Rivet's
   16 |     fn bad(s: State) -> Set[int]
      |                         ^^^^^^^^
     help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
-place-module-errors.rivet:18:15: error: a function of a Luau module has no body here: its body is the module's
+place-module-errors.rivet:18:15: error[files]: a function of a Luau module has no body here: its body is the module's
   18 |     fn body() {
      |               ^
     help: write what it takes and gives: `fn body(...) -> ...`
-place-module-errors.rivet:22:16: error: `x` needs its type
+place-module-errors.rivet:22:16: error[needs-type]: `x` needs its type
   22 |     fn untyped(x)
      |                ^
-place-module-errors.rivet:25:3: error: `z` has no `nothing`
+place-module-errors.rivet:25:3: error[no-member]: `z` has no `nothing`
   25 | z.nothing()
      |   ^^^^^^^
-place-module-errors.rivet:26:6: error: `shop` has no `f`
+place-module-errors.rivet:26:6: error[no-member]: `shop` has no `f`
   26 | shop.f()
      |      ^

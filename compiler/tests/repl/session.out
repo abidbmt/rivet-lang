@@ -14,7 +14,7 @@ the count is 1
 list: [int] = [1, 2]
 stopped: repl:26: no place 5 in a list of 2
 not kept
-repl:26:1: error: `+` joins two strings or adds two numbers, and these are int and string
+repl:26:1: error[wrong-type]: `+` joins two strings or adds two numbers, and these are int and string
   26 | 1 + "a"
      | ^^^^^^^
    1 | 1 + 2
@@ -75,7 +75,7 @@ Vector3(4, 1, 2): Vector3
 20
 30
 cleared
-repl:1:1: error: no name `speed` here
+repl:1:1: error[no-name]: no name `speed` here
   1 | speed
     | ^^^^^
 :list   what is kept, numbered as errors number it
