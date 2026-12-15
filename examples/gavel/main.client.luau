@@ -1771,4 +1771,40 @@ do
 	_22()
 end
 
-return nil
+return {
+	["rules"] = {
+		rarity = rarity,
+		opening = opening,
+		next_bid = next_bid,
+		collection_worth = collection_worth,
+		title = title,
+		Curio = {
+			Teacup = 0,
+			Pocketwatch = 1,
+			Snowglobe = 2,
+			Compass = 3,
+			MusicBox = 4,
+			Telescope = 5,
+			Hourglass = 6,
+			Globe = 7,
+			Lantern = 8,
+			Astrolabe = 9,
+			Crown = 10,
+			DragonEgg = 11,
+			name = Curio_name,
+			worth = Curio_worth,
+		},
+		Rarity = {
+			Common = 0,
+			Rare = 1,
+			Legendary = 2,
+		},
+	},
+	["look"] = {
+		rarity_color = rarity_color,
+		rarity_name = rarity_name,
+	},
+	["collector"] = {},
+	["auction"] = {},
+	["hall"] = {},
+}

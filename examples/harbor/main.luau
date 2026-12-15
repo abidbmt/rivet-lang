@@ -2323,4 +2323,43 @@ end
 build_harbor()
 open_market()
 rivet_saved_start({Angler})
-return nil
+
+return {
+	["rules"] = {
+		in_water = in_water,
+		weigh = weigh,
+		worth = worth,
+		tax = tax,
+		share = share,
+		drift = drift,
+		bite_wait = bite_wait,
+		bite_window = bite_window,
+		bucket_size = bucket_size,
+		rod_price = rod_price,
+		title = title,
+		Fish = {
+			Sardine = 0,
+			Mackerel = 1,
+			Cod = 2,
+			Salmon = 3,
+			Tuna = 4,
+			Swordfish = 5,
+			Moonfish = 6,
+			rarity = Fish_rarity,
+			chance = Fish_chance,
+			weight_range = Fish_weight_range,
+			per_kg = Fish_per_kg,
+			all = Fish_all,
+		},
+	},
+	["look"] = {
+		fish_color = fish_color,
+		short = short,
+	},
+	["market"] = {
+		open_market = open_market,
+	},
+	["harbor"] = {
+		build_harbor = build_harbor,
+	},
+}

@@ -2527,4 +2527,55 @@ local hall, gavel = build_hall()
 run_auction(hall, gavel)
 pay_allowances()
 rivet_saved_start({Collector})
-return nil
+
+return {
+	["rules"] = {
+		rarity = rarity,
+		pick = pick,
+		opening = opening,
+		next_bid = next_bid,
+		marrow_bids = marrow_bids,
+		collection_worth = collection_worth,
+		title = title,
+		Curio = {
+			Teacup = 0,
+			Pocketwatch = 1,
+			Snowglobe = 2,
+			Compass = 3,
+			MusicBox = 4,
+			Telescope = 5,
+			Hourglass = 6,
+			Globe = 7,
+			Lantern = 8,
+			Astrolabe = 9,
+			Crown = 10,
+			DragonEgg = 11,
+			name = Curio_name,
+			worth = Curio_worth,
+			all = Curio_all,
+		},
+		Rarity = {
+			Common = 0,
+			Rare = 1,
+			Legendary = 2,
+		},
+	},
+	["look"] = {
+		rarity_color = rarity_color,
+		rarity_name = rarity_name,
+		curio_part = curio_part,
+	},
+	["collector"] = {
+		pay = pay,
+		pay_allowances = pay_allowances,
+	},
+	["auction"] = {
+		take_bid = take_bid,
+		ranked = ranked,
+		hammer = hammer,
+		run_auction = run_auction,
+	},
+	["hall"] = {
+		build_hall = build_hall,
+	},
+}

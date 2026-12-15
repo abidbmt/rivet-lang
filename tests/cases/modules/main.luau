@@ -63,4 +63,15 @@ print(`{bag.coins} coins, {#bag.items} items, {short(12345)}`)
 sold += 2
 print(`sold {sold}`)
 print(price(third(bag)))
-return nil
+
+return {
+	["shared/money"] = {
+		short = short,
+		steps = steps,
+	},
+	["shop"] = {
+		price = price,
+		buy = buy,
+		third = third,
+	},
+}

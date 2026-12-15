@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 777 100 787 1 788 2 790 4 791 5 793 6 794 7 796 9 797 10 798 11 804 4 806 55 807 56 808 57 809 56 810 58 811 56 812 59 813 56 814 60 815 56 816 55 818 427 819 428 821 435 822 436 826 435 830 439 831 440 833 441 841 440 843 444 845 445 846 446 852 448 853 449 857 452 862 453 864 454 865 455 866 456 867 457 869 458 874 453 877 461 879 462 880 463 881 464 882 465 883 466 884 467 886 468 895 461 899 452 900 472 906 474 907 475 913 476 923 477 929 478 942 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 777 162 787 1 788 2 790 4 791 5 793 6 794 7 796 9 797 10 798 11 804 4 806 117 807 118 808 119 809 118 810 120 811 118 812 121 813 118 814 122 815 118 816 117 818 475 819 476 821 483 822 484 826 483 830 487 831 488 833 489 841 488 843 492 845 493 846 494 852 496 853 497 857 500 862 501 864 502 865 503 866 504 867 505 869 506 874 501 877 509 879 510 880 511 881 512 882 513 883 514 884 515 886 516 895 509 899 500 900 520 906 522 907 523 913 524 923 525 929 526 942 0", {"rivet/note.rivet", 0, "rivet/hits.rivet", 14, "main.rivet", 75}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -843,13 +843,13 @@ end
 do
 	local function _3()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:432")
+		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "main.rivet:419")
 
 		if gui == nil then
 			return
 		end
 
-		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:434", @native function()
+		RunService.RenderStepped:Connect(rivet_thread("`on` at main.rivet:421", @native function()
 			now = os.clock()
 			rivet_show(rivet_shows[2])
 		end, true))
@@ -903,7 +903,7 @@ do
 			return
 		end
 
-		input_Casting_actions.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:460", function()
+		input_Casting_actions.cast.Pressed:Connect(rivet_thread("`on` at main.rivet:447", function()
 			local character = rivet_as_kids(me.Character, rivet_kids_Character, false)
 
 			if character == nil then

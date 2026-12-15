@@ -47,13 +47,8 @@ fn place_coin() {
         Parent: workspace,
     )
 
-    let untaken = Lifetime(within: coin)
-
-    on coin.Touched until untaken |hit| {
-        let character = hit.Parent as? Model ?? return
-        let player = Players.GetPlayerFromCharacter(character) ?? return
+    on coin.entered |player| {
         let collector = Collector.of(player) ?? return
-        untaken.end()
         collector.coins += kind.value
         coin.Destroy()
 
@@ -65,4 +60,16 @@ fn place_coin() {
 
 for _ in 1..COINS {
     place_coin()
+}
+
+test("a coin pays the player who walks into it, once, and comes back") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let coin = (workspace.FindFirstChild("Coin") as? Part)!
+    ana.Character!.PivotTo(CFrame(coin.Position))
+    await task.wait(0.5)
+    expect(Collector.of(ana)!.coins >= 1)
+    expect(coin.Parent == nil)
+    ana.Character!.PivotTo(CFrame(0, 3, 0))
+    await task.wait(COME_BACK + 0.5)
+    expect(workspace.GetChildren().filter(|it| it.Name == "Coin").len() == COINS)
 }

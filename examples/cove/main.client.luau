@@ -1414,4 +1414,27 @@ do
 	_8()
 end
 
-return nil
+return {
+	["rules"] = {
+		range = range,
+		price = price,
+		title = title,
+		Find = {
+			BottleCap = 0,
+			OldCoin = 1,
+			SilverRing = 2,
+			Doubloon = 3,
+			Crown = 4,
+			name = Find_name,
+			worth = Find_worth,
+			all = Find_all,
+		},
+	},
+	["look"] = {
+		find_color = find_color,
+	},
+	["beach"] = {},
+	["comber"] = {},
+	["treasure"] = {},
+	["detector"] = {},
+}

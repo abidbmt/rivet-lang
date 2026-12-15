@@ -2021,4 +2021,40 @@ do
 	_23()
 end
 
-return nil
+return {
+	["look"] = {
+		short = short,
+	},
+	["hero"] = {
+		bolt_damage = bolt_damage,
+		nova_radius = nova_radius,
+		bolt_wait = bolt_wait,
+		level = level,
+		Power = {
+			Bolt = 0,
+			Nova = 1,
+			Haste = 2,
+			says = Power_says,
+			price = Power_price,
+			all = Power_all,
+		},
+	},
+	["monsters"] = {
+		Kind = {
+			Grunt = 0,
+			Runner = 1,
+			Brute = 2,
+			Boss = 3,
+		},
+	},
+	["round"] = {
+		Stage = {
+			Waiting = 0,
+			Starting = 1,
+			Fighting = 2,
+			Resting = 3,
+			Won = 4,
+			Lost = 5,
+		},
+	},
+}

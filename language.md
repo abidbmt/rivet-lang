@@ -1666,6 +1666,30 @@ use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
 ```
 
+Luau code in the place uses a file with its types. Beside `main`, Rivet writes a typed module for each file but `main.rivet`: `Rivet.gems` for `gems.rivet`, `Rivet.shared.look` for `shared/look.rivet`, on the server and on the client. It gives the file's `pub` functions, its structs' and enums' functions, and the cases of an enum whose cases hold no values; its `pub` structs and enums are its types. Studio, luau-analyze and luau-lsp check each call from Luau as Rivet checks one from Rivet. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs. The game runs once, whichever requires it first.
+
+```luau
+--!strict
+local gems = require(game.ServerScriptService.Rivet.gems)
+
+local price: number = gems.gem_price(gems.Gem.Opal)
+```
+
+```luau
+-- ServerScriptService.Rivet.gems, as Rivet writes it
+export type Gem = number
+
+local gems: {
+	gem_price: (gem: Gem) -> number,
+	Gem: {
+		Ruby: Gem,
+		Opal: Gem,
+	},
+} = (require("./main") :: any)["gems"]
+
+return gems
+```
+
 A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`; the game's other files are shared, and every place reads them as if they were in its own folder, so a saved struct, a remote or a screen written once is the same in each. Each place builds into a place of its own, in its folder's `build/`, carrying the game's name and the place's, `hill/lobby`. `rivet build`, `place`, `check`, `test` and `dev` given the game's folder do every place; `rivet publish` takes a place's folder. Packages are the game's; a place's own `rivet.toml` holds only its `[place]` settings.
 
 ```text
