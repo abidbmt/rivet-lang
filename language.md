@@ -2383,6 +2383,11 @@ value struct Span[T] {
 saved struct Home {
     door: Tile = Tile(x: 0, y: 0)
 }
+
+match tile {
+    Tile(x: 0) => print("left edge")
+    _ => print("inside")
+}
 ```
 
 ### Types
