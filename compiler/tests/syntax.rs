@@ -514,34 +514,31 @@ fn recognize(bin: &Path, programs: &[Vec<Token>]) -> Vec<Option<usize>> {
 
 /// The token lists one step from `toks`: each token dropped, doubled, swapped
 /// with the next, or with a line break before it.
-fn neighbours(toks: &[Token]) -> Vec<Vec<Token>> {
+fn neighbours(toks: &[Token]) -> impl Iterator<Item = Vec<Token>> + '_ {
+    // Made one at a time as they are read: held all at once, a file of
+    // 5,000 tokens is 20,000 lists of 5,000, past 10 GB.
     let n = toks.len() - 1; // the last is Eof, kept
-    let mut out = Vec::with_capacity(4 * n);
-    for i in 0..n {
-        let mut v = toks.to_vec();
-        v.remove(i);
-        out.push(v);
-        let mut v = toks.to_vec();
-        v.insert(i, toks[i].clone());
-        out.push(v);
-        if i + 1 < n {
+    (0..n).flat_map(move |i| {
+        (0..4).filter_map(move |change| {
             let mut v = toks.to_vec();
-            v.swap(i, i + 1);
-            out.push(v);
-        }
-        if toks[i].tok != Tok::Newline {
-            let mut v = toks.to_vec();
-            v.insert(
-                i,
-                Token {
-                    tok: Tok::Newline,
-                    span: toks[i].span,
-                },
-            );
-            out.push(v);
-        }
-    }
-    out
+            match change {
+                0 => {
+                    v.remove(i);
+                }
+                1 => v.insert(i, toks[i].clone()),
+                2 if i + 1 < n => v.swap(i, i + 1),
+                3 if toks[i].tok != Tok::Newline => v.insert(
+                    i,
+                    Token {
+                        tok: Tok::Newline,
+                        span: toks[i].span,
+                    },
+                ),
+                _ => return None,
+            }
+            Some(v)
+        })
+    })
 }
 
 /// The grammar has no ambiguity, and the parser reads exactly its language:
