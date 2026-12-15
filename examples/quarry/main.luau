@@ -2050,4 +2050,39 @@ end, true, nil, 4))
 rivet_said[4] = {"sell", false, "i"}
 build_quarry()
 rivet_saved_start({Miner})
-return nil
+
+return {
+	["rules"] = {
+		power = power,
+		pick_price = pick_price,
+		bag_size = bag_size,
+		chance = chance,
+		grow = grow,
+		sale = sale,
+		bag_count = bag_count,
+		toll = toll,
+		title = title,
+		Ore = {
+			Stone = 0,
+			Copper = 1,
+			Iron = 2,
+			Silver = 3,
+			Gold = 4,
+			Crystal = 5,
+			worth = Ore_worth,
+			toughness = Ore_toughness,
+			all = Ore_all,
+		},
+	},
+	["look"] = {
+		ore_color = ore_color,
+		short = short,
+	},
+	["quarry"] = {
+		paint = paint,
+		regrow = regrow,
+		shut_by = shut_by,
+		swing_open = swing_open,
+		build_quarry = build_quarry,
+	},
+}

@@ -3691,4 +3691,55 @@ do
 	_66()
 end
 
-return nil
+return {
+	["rules"] = {
+		fly = fly,
+		fall = fall,
+		upgrade_price = upgrade_price,
+		Side = {
+			Red = 0,
+			Blue = 1,
+		},
+		Weapon = {
+			Blaster = 0,
+			Scatter = 1,
+			Lance = 2,
+			Mortar = 3,
+			gun = Weapon_gun,
+			says = Weapon_says,
+			price = Weapon_price,
+			all = Weapon_all,
+		},
+		Ability = {
+			Dash = 0,
+			Shield = 1,
+			Mend = 2,
+			Turret = 3,
+			says = Ability_says,
+			price = Ability_price,
+			all = Ability_all,
+		},
+	},
+	["look"] = {
+		side_color = side_color,
+		maybe_color = maybe_color,
+		shot_size = shot_size,
+		ability_color = ability_color,
+	},
+	["arena"] = {
+		beacon_of = beacon_of,
+		beacon_hp = beacon_hp,
+		relays_up = relays_up,
+	},
+	["combat"] = {},
+	["shots"] = {},
+	["weapons"] = {},
+	["round"] = {
+		Stage = {
+			Waiting = 0,
+			Starting = 1,
+			Fighting = 2,
+			Over = 3,
+		},
+	},
+}

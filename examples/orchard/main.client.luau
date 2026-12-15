@@ -1681,4 +1681,25 @@ do
 	_4()
 end
 
-return nil
+return {
+	["rules"] = {
+		held = held,
+		basket_count = basket_count,
+		pies_in = pies_in,
+		title = title,
+		Fruit = {
+			Apple = 0,
+			Pear = 1,
+			Plum = 2,
+			name = Fruit_name,
+			price = Fruit_price,
+			needs = Fruit_needs,
+			all = Fruit_all,
+		},
+	},
+	["look"] = {
+		fruit_color = fruit_color,
+	},
+	["orchard"] = {},
+	["picking"] = {},
+}

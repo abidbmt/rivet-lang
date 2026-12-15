@@ -874,4 +874,11 @@ do
 	_1()
 end
 
-return nil
+return {
+	["rules"] = {
+		title = title,
+	},
+	["keeper"] = {},
+	["garden"] = {},
+	["gardener"] = {},
+}

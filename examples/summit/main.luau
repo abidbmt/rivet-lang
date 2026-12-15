@@ -2854,4 +2854,27 @@ end
 
 rounds(build_hill())
 rivet_saved_start({Champion})
-return nil
+
+return {
+	["rules"] = {
+		summit_text = summit_text,
+		summit_of = summit_of,
+		start_of = start_of,
+		springs = springs,
+		throw_from = throw_from,
+	},
+	["champion"] = {
+		reward = reward,
+	},
+	["hill"] = {
+		build_hill = build_hill,
+		put = put,
+	},
+	["moves"] = {},
+	["round"] = {
+		row_of = row_of,
+		score = score,
+		leader = leader,
+		rounds = rounds,
+	},
+}

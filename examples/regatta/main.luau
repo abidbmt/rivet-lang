@@ -2394,4 +2394,38 @@ end
 build_lake()
 run_races()
 rivet_saved_start({Captain})
-return nil
+
+return {
+	["look"] = {
+		flag_colors = flag_colors,
+	},
+	["rules"] = {
+		cost = cost,
+		check = check,
+		speed = speed,
+		prize = prize,
+		wind_name = wind_name,
+		Hull = {
+			Raft = 0,
+			Sloop = 1,
+			Clipper = 2,
+			slots = Hull_slots,
+			cost = Hull_cost,
+			speed = Hull_speed,
+		},
+		Fitting = {
+			name = Fitting_name,
+			cost = Fitting_cost,
+		},
+	},
+	["water"] = {
+		lane_x = lane_x,
+		spot = spot,
+		build_lake = build_lake,
+		build_boat = build_boat,
+	},
+	["race"] = {
+		place_name = place_name,
+		run_races = run_races,
+	},
+}

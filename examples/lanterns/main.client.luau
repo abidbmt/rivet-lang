@@ -1177,4 +1177,34 @@ do
 	_6()
 end
 
-return nil
+return {
+	["rules"] = {
+		glow_title = glow_title,
+		Hue = {
+			Gold = 0,
+			Rose = 1,
+			Jade = 2,
+			Sky = 3,
+			price = Hue_price,
+			needs = Hue_needs,
+		},
+		WishError = {
+			Empty = 0,
+			TooLong = 1,
+			TooPoor = 2,
+			TooSoon = 3,
+		},
+		BuyError = {
+			Locked = 0,
+			TooPoor = 1,
+		},
+		LightError = {
+			Own = 0,
+			Already = 1,
+		},
+	},
+	["look"] = {
+		hue_color = hue_color,
+	},
+	["meadow"] = {},
+}

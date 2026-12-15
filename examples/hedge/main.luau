@@ -1816,4 +1816,29 @@ end
 local open: {any} = carve(os.time())
 start_gardener(open, build_garden(open))
 rivet_saved_start({Keeper})
-return nil
+
+return {
+	["rules"] = {
+		index = index,
+		inside = inside,
+		is_open = is_open,
+		carve = carve,
+		dead_ends = dead_ends,
+		spot_of = spot_of,
+		cell_of = cell_of,
+		grid_of = grid_of,
+		route = route,
+		room_in_jar = room_in_jar,
+		title = title,
+	},
+	["keeper"] = {
+		catch_firefly = catch_firefly,
+		bank = bank,
+	},
+	["garden"] = {
+		build_garden = build_garden,
+	},
+	["gardener"] = {
+		start_gardener = start_gardener,
+	},
+}

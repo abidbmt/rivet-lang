@@ -2043,4 +2043,12 @@ do
 	_11()
 end
 
-return nil
+return {
+	["rules"] = {
+		summit_text = summit_text,
+	},
+	["champion"] = {},
+	["hill"] = {},
+	["moves"] = {},
+	["round"] = {},
+}

@@ -1682,9 +1682,22 @@ impl<'a> Linter<'a> {
             }
         }
         let synced: HashSet<FnId> = p.synced.iter().map(|(_, f)| *f).collect();
+        // A file's `pub` functions and its types' methods are Luau's to call
+        // too, through the file's typed module.
+        let luau: HashSet<FnId> = p
+            .exports
+            .iter()
+            .flat_map(|e| {
+                e.fns
+                    .iter()
+                    .chain(e.methods.iter().flat_map(|(_, ms)| ms.iter()))
+                    .map(|(_, f)| *f)
+            })
+            .collect();
         for (i, f) in p.fns.iter().enumerate() {
             let id = i as FnId;
             if called.contains(&id)
+                || luau.contains(&id)
                 || f.test.is_some()
                 || f.product.is_some()
                 || synced.contains(&id)

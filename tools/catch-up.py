@@ -33,9 +33,9 @@ CLOSED = "2026-12-15"  # as compiler/tests/decisions.rs
 MADE_ENDINGS = (".client.luau", ".luau", ".out", ".err", ".warn", ".tests", ".coverage", ".bench")
 MADE_FILES = {"site/pages.json", "editors/vscode/syntaxes/rivet.tmLanguage.json"}
 # The tests that write expected files under RIVET_ACCEPT=1.
-WRITERS = ["cases", "site", "lsp", "docs", "ports", "convert"]
+WRITERS = ["cases", "site", "lsp", "docs", "ports", "convert", "requires"]
 # Where they write, for `git add`.
-MADE_DIRS = ["tests/cases", "tests/convert", "examples", "ports", "docs", "site/pages.json",
+MADE_DIRS = ["tests/cases", "tests/convert", "tests/requires", "examples", "ports", "docs", "site/pages.json",
              "editors/vscode/syntaxes", "decisions", "decisions.md"]
 
 
@@ -56,6 +56,8 @@ def made(path):
         return True
     parts = path.split("/")
     if parts[0] == "ports" and len(parts) == 3 and parts[2] in ("expected.out", "warnings.out"):
+        return True
+    if path.startswith("tests/requires/typed/") or path in ("tests/requires/uses.out", "tests/requires/wrong.err"):
         return True
     if parts[0] == "examples" or path.startswith("tests/cases/"):
         name = parts[-1]

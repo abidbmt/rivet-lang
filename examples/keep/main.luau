@@ -2576,4 +2576,53 @@ task.spawn(rivet_thread("`spawn` at main.rivet:79", function()
 end))
 
 rivet_saved_start({Hero})
-return nil
+
+return {
+	["look"] = {
+		short = short,
+		flash = flash,
+	},
+	["hero"] = {
+		bolt_damage = bolt_damage,
+		nova_radius = nova_radius,
+		nova_damage = nova_damage,
+		bolt_wait = bolt_wait,
+		level = level,
+		Power = {
+			Bolt = 0,
+			Nova = 1,
+			Haste = 2,
+			says = Power_says,
+			price = Power_price,
+			all = Power_all,
+		},
+	},
+	["monsters"] = {
+		spawn_monster = spawn_monster,
+		hurt = hurt,
+		clear_monsters = clear_monsters,
+		Kind = {
+			Grunt = 0,
+			Runner = 1,
+			Brute = 2,
+			Boss = 3,
+			speed = Kind_speed,
+			toughness = Kind_toughness,
+			reward = Kind_reward,
+			bite = Kind_bite,
+			size = Kind_size,
+			color = Kind_color,
+		},
+	},
+	["round"] = {
+		run_rounds = run_rounds,
+		Stage = {
+			Waiting = 0,
+			Starting = 1,
+			Fighting = 2,
+			Resting = 3,
+			Won = 4,
+			Lost = 5,
+		},
+	},
+}

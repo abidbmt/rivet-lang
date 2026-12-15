@@ -1314,4 +1314,26 @@ do
 	_5()
 end
 
-return nil
+return {
+	["rules"] = {
+		bucket_size = bucket_size,
+		rod_price = rod_price,
+		title = title,
+		Fish = {
+			Sardine = 0,
+			Mackerel = 1,
+			Cod = 2,
+			Salmon = 3,
+			Tuna = 4,
+			Swordfish = 5,
+			Moonfish = 6,
+			all = Fish_all,
+		},
+	},
+	["look"] = {
+		fish_color = fish_color,
+		short = short,
+	},
+	["market"] = {},
+	["harbor"] = {},
+}

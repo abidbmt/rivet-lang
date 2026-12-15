@@ -2189,4 +2189,45 @@ end, true))
 
 build_meadow()
 rivet_saved_start({Keeper})
-return nil
+
+return {
+	["rules"] = {
+		check_wish = check_wish,
+		buy_hue = buy_hue,
+		may_light = may_light,
+		glow_title = glow_title,
+		drift = drift,
+		spark_spot = spark_spot,
+		Hue = {
+			Gold = 0,
+			Rose = 1,
+			Jade = 2,
+			Sky = 3,
+			price = Hue_price,
+			needs = Hue_needs,
+		},
+		WishError = {
+			Empty = 0,
+			TooLong = 1,
+			TooPoor = 2,
+			TooSoon = 3,
+			why = WishError_why,
+		},
+		BuyError = {
+			Locked = 0,
+			TooPoor = 1,
+			why = BuyError_why,
+		},
+		LightError = {
+			Own = 0,
+			Already = 1,
+			why = LightError_why,
+		},
+	},
+	["look"] = {
+		hue_color = hue_color,
+	},
+	["meadow"] = {
+		build_meadow = build_meadow,
+	},
+}

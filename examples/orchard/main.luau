@@ -2215,4 +2215,36 @@ end, true))
 
 plant_orchard()
 rivet_saved_start({Grower})
-return nil
+
+return {
+	["rules"] = {
+		held = held,
+		basket_count = basket_count,
+		pies_in = pies_in,
+		sale = sale,
+		room_for = room_for,
+		fair_price = fair_price,
+		title = title,
+		Fruit = {
+			Apple = 0,
+			Pear = 1,
+			Plum = 2,
+			name = Fruit_name,
+			price = Fruit_price,
+			crop = Fruit_crop,
+			needs = Fruit_needs,
+			all = Fruit_all,
+		},
+	},
+	["look"] = {
+		fruit_color = fruit_color,
+	},
+	["orchard"] = {
+		paint = paint,
+		regrow = regrow,
+		plant_orchard = plant_orchard,
+	},
+	["picking"] = {
+		near = near,
+	},
+}
