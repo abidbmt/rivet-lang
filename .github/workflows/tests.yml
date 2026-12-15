@@ -188,7 +188,7 @@ jobs:
         working-directory: compiler
         run: cargo build
 
-      # Only the newest release, as the owner asked (decisions.md).
+      # Only the newest release, as the owner asked (decisions/).
       - name: Neovim, its newest release
         run: |
           mkdir -p "$RUNNER_TEMP/nvim"
