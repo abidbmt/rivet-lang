@@ -158,7 +158,7 @@ fn send_to(m: Match, player: Player, commander: Commander) {
     let changed: [UnitView] = []
     let seen_now: Set[int] = Set([])
 
-    for unit in Unit {
+    for unit in m.units {
         if unit.hp <= 0 {
             continue
         }

@@ -2,7 +2,7 @@
 
 use numbers.{FINE, apart, root, cell_of, facing}
 use rules.{Kind, ARROW_SPEED, TOWER_REACH, TOWER_RELOAD, blow, blow_to_building, tower_blow}
-use state.{Match, Unit, Building, Mark, Task, Shot, BUCKETS, BUCKET, STILL, WALK, STRIKE, LOADED}
+use state.{Match, Unit, Arrow, Building, Mark, Task, Shot, BUCKETS, BUCKET, STILL, WALK, STRIKE, LOADED}
 use paths.{next_stop, toward, slide, building_goal}
 use work.{gather, carry, build, farm, haul}
 use halls.{raze}
@@ -10,15 +10,6 @@ use halls.{raze}
 let NEAR = 4 * FINE      -- nearer than this a unit heads straight for its spot
 let LOOK_EVERY = 4       -- steps between looks for a fight
 let GIVE_UP = 80         -- steps a unit chases what it picked itself
-
--- An arrow on its way: it lands on what it was shot at, wherever that went.
-pub entity struct Arrow {
-    side: int
-    at: Mark
-    damage: int
-    building_damage: int
-    left: int
-}
 
 -- Steps a unit toward `tx, tz`, by its field to `goal` while far: whether it is there.
 pub fn go(m: Match, unit: Unit, tx: int, tz: int, goal: int) -> bool {
@@ -289,12 +280,12 @@ fn strike_building(m: Match, unit: Unit, building: Building, at: Mark) {
 
 pub fn shoot(m: Match, side: int, x: int, z: int, tx: int, tz: int, at: Mark, damage: int, building_damage: int) {
     let steps = math.max(1, apart(x, z, tx, tz) // ARROW_SPEED)
-    Arrow.add(side: side, at: at, damage: damage, building_damage: building_damage, left: steps)
+    m.arrows.push(Arrow(side: side, at: at, damage: damage, building_damage: building_damage, left: steps))
     m.shots.push(Shot(from_x: x, from_z: z, to_x: tx, to_z: tz, steps: steps))
 }
 
 pub fn fly(m: Match) {
-    for arrow in Arrow {
+    for arrow in m.arrows {
         arrow.left -= 1
 
         if arrow.left > 0 {
@@ -313,9 +304,9 @@ pub fn fly(m: Match) {
                 }
             }
         }
-
-        Arrow.remove(arrow)
     }
+
+    m.arrows.retain(|arrow| arrow.left > 0)
 }
 
 -- A tower shoots the nearest enemy in reach.

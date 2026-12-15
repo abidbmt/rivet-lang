@@ -164,6 +164,10 @@ pub struct Match {
     dice: Dice
     sides: [Side]
     buildings: [Building] = []
+
+    -- Every unit, in the order made: a match goes over them so, never in the entity store's own order.
+    units: [Unit] = []
+    arrows: [Arrow] = []
     by_number: [int: Building] = [:]
     by_id: [int: Unit] = [:]
     tick: int = 0
@@ -220,6 +224,15 @@ pub struct Match {
     }
 }
 
+-- An arrow on its way: it lands on what it was shot at, wherever that went.
+pub struct Arrow {
+    side: int
+    at: Mark
+    damage: int
+    building_damage: int
+    left: int
+}
+
 pub struct Shot {
     from_x: int
     from_z: int
@@ -240,7 +253,7 @@ pub fn fill_buckets(m: Match) {
 
     m.filled.clear()
 
-    for unit in Unit {
+    for unit in m.units {
         let b = bucket_of(unit.x, unit.z)
 
         if m.buckets[b].len() == 0 {

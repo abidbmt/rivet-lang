@@ -40,7 +40,7 @@ struct Count {
 fn count(m: Match, side: int) -> Count {
     let seen = Count()
 
-    for unit in Unit {
+    for unit in m.units {
         if unit.side != side or unit.hp <= 0 {
             continue
         }
@@ -125,8 +125,8 @@ fn needs(seen: Count) -> [Res] {
 }
 
 -- Whether a worker farms a farm already.
-fn farmed(number: int) -> bool {
-    for unit in Unit {
+fn farmed(m: Match, number: int) -> bool {
+    for unit in m.units {
         match unit.task {
             Farm(n) => if n == number { return true }
             Haul(n) => if n == number { return true }
@@ -246,7 +246,7 @@ pub fn think(m: Match, log: Log, mind: Mind) {
             continue
         }
 
-        if let farm = m.buildings.find(|b| b.side == mind.side and b.kind == .Farm and b.done and not farmed(b.number)) {
+        if let farm = m.buildings.find(|b| b.side == mind.side and b.kind == .Farm and b.done and not farmed(m, b.number)) {
             give(log, m, mind.side, .Send([worker.id], .Build(farm.number)))
             seen.working[Res.Food] += 1
             continue

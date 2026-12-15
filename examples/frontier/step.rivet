@@ -7,7 +7,7 @@ use computer.{Mind, think}
 use units.{act, spread, fly}
 use halls.{work_buildings}
 use sight.{look, stamp}
-use orders.{Log, carry_out}
+use orders.{Log, carry_out, give}
 
 pub fn step(m: Match, log: Log) {
     if m.over {
@@ -20,7 +20,7 @@ pub fn step(m: Match, log: Log) {
     fill_buckets(m)
     work_buildings(m)
 
-    for unit in Unit {
+    for unit in m.units {
         act(m, unit)
     }
 
@@ -35,11 +35,15 @@ pub fn step(m: Match, log: Log) {
 
 -- Units that fell this step go.
 fn bury(m: Match) {
-    for unit in Unit {
-        if unit.hp > 0 {
-            continue
-        }
+    let fallen = m.units.filter(|unit| unit.hp <= 0)
 
+    if fallen.len() == 0 {
+        return
+    }
+
+    m.units.retain(|unit| unit.hp > 0)
+
+    for unit in fallen {
         let side = m.sides[unit.side]
 
         if unit.eye >= 0 {
@@ -60,7 +64,7 @@ fn settle_outcome(m: Match) {
         alive.push(0)
     }
 
-    for unit in Unit {
+    for unit in m.units {
         alive[unit.side] += 1
     }
 
@@ -103,7 +107,7 @@ pub fn check_number(m: Match) -> int {
         sum = (sum * 31 + value % 1000003 + 1000003) % 2147483647
     }
 
-    for unit in Unit {
+    for unit in m.units {
         mix(unit.id)
         mix(unit.x)
         mix(unit.z)
@@ -175,3 +179,38 @@ test("two computers play: they gather, build, train and fight") {
     expect(m.sides[1].score.made > 10)
     expect(m.sides[1].score.built > 4)
 }
+
+-- Plays a match again from its seed and the commands its log kept, each at the step it was done.
+pub fn replay(seed: int, names: [string], kept: Log, steps: int) -> Match {
+    let m = new_match(seed, names, names.map(|_| 0), names.map(|_| true))
+    forget_fields()
+
+    for side in m.sides {
+        settle(m, side)
+    }
+
+    let log = Log()
+    var next = 1
+
+    while m.tick < steps and not m.over {
+        while next <= kept.done.len() and kept.done[next].tick == m.tick {
+            let logged = kept.done[next]
+            give(log, m, logged.side, logged.command)
+            next += 1
+        }
+
+        step(m, log)
+    }
+
+    m
+}
+
+test("a match played again from its seed and commands comes out the same") {
+    let (m, log) = play_computers(23, 3, 3000)
+    let first = check_number(m)
+    let again = replay(23, ["Computer 1", "Computer 2", "Computer 3"], log, m.tick)
+    expect(again.tick == m.tick)
+    expect(check_number(again) == first)
+    expect(first == 1713910941)
+}
+

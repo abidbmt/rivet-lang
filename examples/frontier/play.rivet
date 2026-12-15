@@ -9,6 +9,7 @@ use halls.{settle}
 use paths.{forget_fields}
 use orders.{Log, Command, Order, give}
 use computer.{Mind, think}
+use work.{nearest_res}
 use step.{step, check_number}
 use record.{Record, rated}
 use wire.{send_views, Commander}
@@ -328,4 +329,47 @@ pub fn tick_lobby() {
         }
         Playing | Over => {}
     }
+}
+
+test("a player alone plays the computer, and their side gathers") {
+    let ana = await join("Ana")
+    set_ready(ana, true)
+    await task.wait(1)
+    expect(lobby.phase == .Playing)
+    expect(lobby.seats.len() == 2)
+    expect(Commander.of(ana)?.side == 1)
+    let m = current!
+    let workers: [int] = []
+
+    for unit in m.units {
+        if unit.side == 1 and unit.kind == .Worker {
+            workers.push(unit.id)
+        }
+    }
+
+    expect(workers.len() == 3)
+    let town = m.buildings[1]
+    let berries = nearest_res(m, .Food, town.mid_x(), town.mid_z(), 20)!
+    command(ana, workers, .Gather(berries))
+    await task.wait(60)
+    expect(m.sides[1].score.gathered > 20)
+    expect(Commander.of(ana)!.food > 200)
+    expect(m.sides[2].score.gathered > 10)
+}
+
+test("a match ends when a side resigns, and the record keeps it") {
+    let ana = await join("Ana")
+    set_ready(ana, true)
+    await task.wait(1)
+    resign(ana)
+    await task.wait(1)
+    expect(lobby.phase == .Over)
+    expect(outcome.standings.len() == 2)
+    expect(not outcome.standings[1].won)
+    expect(outcome.standings[2].won)
+    expect(Record.of(ana)?.losses == 1)
+    expect(Record.of(ana)?.rating == 984)
+    await task.wait(21)
+    expect(lobby.phase == .Lobby)
+    expect(lobby.seats.len() == 1)
 }

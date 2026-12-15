@@ -273,7 +273,7 @@ pub fn apply(m: Match, side_number: int, command: Command) {
         Resign => {
             side.out = true
 
-            for unit in Unit {
+            for unit in m.units {
                 if unit.side == side_number {
                     unit.hp = 0
                 }

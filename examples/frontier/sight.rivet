@@ -1,7 +1,7 @@
 -- What each side sees: every eye stamps a circle of cells, and takes it off when it moves or goes.
 
 use numbers.{SIZE, cell_x, cell_z, on_map, cell_of}
-use state.{Match, Side, Unit}
+use state.{Match, Side}
 
 -- Each radius's circle, as steps across and down, two numbers a cell.
 let circles: [int: [int]] = [:]
@@ -53,7 +53,7 @@ pub fn stamp(side: Side, cell: int, radius: int, by: int) {
 
 -- Moves each unit's eye to the cell it stands on now.
 pub fn look(m: Match) {
-    for unit in Unit {
+    for unit in m.units {
         let cell = cell_of(unit.x, unit.z)
 
         if cell == unit.eye {
