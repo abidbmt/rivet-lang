@@ -9,13 +9,15 @@ use rivet::source::SourceFile;
 const USAGE: &str = "\
 usage:
   rivet setup                       put rivet, and the luau beside it, on your PATH, and
-                                    install the VS Code extension beside it
-  rivet update                      install the newest build from GitHub: rivet, luau and
-                                    the VS Code extension, as `rivet setup` does
+                                    install the VS Code extension beside it and Rivet's
+                                    Studio plugin
+  rivet update                      install the newest build from GitHub: rivet, luau, the
+                                    VS Code extension and the Studio plugin, as `rivet setup` does
   rivet --version                   the commit this rivet was built from
   rivet new <folder>                make a game to start from: <folder>/main.rivet
   rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
-                                    Studio's Script Sync shows each change in the place
+                                    Rivet's Studio plugin puts each build in the open place
+                                    by itself. Makes build/place.rbxl when there is none
   rivet build <project> [-O0|-O1]   write the project's build folder
   rivet place <project> [-O0|-O1] [--template <place>] [--archive]
                                     build, then make build/place.rbxl and build/rivet.rbxm;

@@ -40,6 +40,7 @@ pub mod share;
 pub mod source;
 pub mod standin;
 pub mod storage;
+pub mod sync;
 pub mod syntax;
 pub mod tests;
 pub mod typed;
