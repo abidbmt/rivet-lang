@@ -63,6 +63,11 @@ The level is -O1 unless given. `rivet run`, `rivet test` and `rivet dev` find Lu
 which `eval \"$(sh tools/build-luau.sh)\"` sets.";
 
 fn main() -> ExitCode {
+    // Code nested deep is read by recursion: room for it.
+    rivet::deep(command)
+}
+
+fn command() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut level = Level::O1;
     let mut rest = Vec::new();

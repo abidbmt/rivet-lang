@@ -745,6 +745,12 @@ fn format_puts_a_file_in_rivets_layout() {
 /// name the program declares is found from each of its uses.
 #[test]
 fn every_program_reads_in_the_editor() {
+    // A test's thread has 2 MB; the language server runs with room for the
+    // deep sums of the limits cases (`rivet::deep`).
+    rivet::deep(every_program_reads);
+}
+
+fn every_program_reads() {
     use rivet::editor::analysis::{Kind, Meaning, analyze};
     use rivet::syntax::lexer::{Tok, lex};
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
