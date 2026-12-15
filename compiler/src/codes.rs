@@ -177,6 +177,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* needs a default: a new player starts with it",
             "`@was*",
             "* can't be copied: a saved struct*",
+            "a saved struct's handler is *",
         ],
     ),
     (
@@ -196,6 +197,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a product*",
             "`@product*",
             "a test can't buy a developer product*",
+            "* is a developer product*",
+            "a developer product is bought*",
         ],
     ),
     (
@@ -266,6 +269,10 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`priority:` *",
             "* has no asset `*`",
             "`*`'s `@id` has no id",
+            "* is `Moves`, a character's moves, and * is *",
+            "* gives a character its moves, and * isn't `Moves`",
+            "`Moves` is a character's moves*",
+            "`Moves` is already named here",
         ],
     ),
     (
@@ -470,6 +477,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` is * from an earlier value, and this is *",
             "* has no types to be given",
             "* can't tell what `*` is here",
+            "* can't bound a type parameter yet",
+            "an enum can't be an `Iterator`",
         ],
     ),
     (

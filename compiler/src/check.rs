@@ -3693,7 +3693,7 @@ impl<'a> Checker<'a> {
             self.diags.push(
                 Diagnostic::new(
                     method.span,
-                    format!("`{n}.{verb}` is about a character's moves, and `{n}` isn't `Moves`"),
+                    format!("`{n}.{verb}` gives a character its moves, and `{n}` isn't `Moves`"),
                 )
                 .help(format!(
                     "`asset struct {n}: Moves`, each of its fields one of {}",
