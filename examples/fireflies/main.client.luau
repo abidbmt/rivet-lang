@@ -8,7 +8,7 @@ local GuiService = game:GetService("GuiService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1000 23 1001 24 1002 25 1003 24 1004 26 1005 24 1006 27 1007 24 1008 23 1010 37 1011 38 1012 39 1013 40 1014 39 1016 62 1017 63 1018 64 1019 65 1020 66 1021 67 1023 152 1024 153 1025 154 1026 153 1027 155 1028 153 1029 156 1030 153 1031 152 1033 240 1034 241 1036 243 1037 244 1039 245 1040 246 1042 248 1043 249 1044 250 1050 243 1051 301 1062 302 1073 465 1075 467 1076 468 1089 470 1090 471 1091 472 1095 476 1096 472 1098 479 1099 480 1115 479 1117 484 1118 485 1119 484 1121 489 1122 490 1125 491 1126 490 1127 492 1128 490 1129 493 1130 490 1131 489 1133 497 1134 498 1138 499 1139 498 1141 500 1142 498 1143 497 1145 505 1146 506 1151 507 1153 508 1154 509 1155 510 1156 507 1159 513 1161 514 1162 515 1163 516 1164 517 1165 518 1166 519 1167 520 1168 521 1169 513 1173 506 1174 513 1176 526 1178 527 1179 528 1185 530 1186 531 1190 534 1195 535 1206 537 1207 538 1208 539 1209 540 1210 541 1211 542 1213 543 1214 544 1220 546 1223 547 1228 548 1229 549 1230 550 1231 551 1232 552 1233 553 1234 546 1237 556 1240 557 1260 558 1261 559 1262 560 1264 561 1269 562 1270 556 1274 537 1275 566 1277 567 1282 568 1283 569 1284 570 1285 571 1287 572 1288 573 1294 574 1295 575 1296 576 1299 566 1300 579 1302 580 1307 581 1308 582 1309 583 1310 584 1311 585 1313 586 1314 587 1320 588 1328 589 1334 591 1336 592 1337 593 1338 594 1339 595 1340 596 1341 591 1344 599 1346 600 1349 601 1354 602 1355 603 1357 604 1362 605 1363 606 1364 600 1377 579 1378 611 1380 612 1386 613 1391 614 1392 615 1393 616 1394 617 1395 618 1396 619 1397 620 1399 621 1400 622 1407 611 1410 534 1416 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "rivet/note.rivet", 239, "rivet/round.rivet", 253, "round.rivet", 270, "screen.rivet", 452, "main.rivet", 625}, debug.info(1, "l") - 11
+	local map, files, shift = "1 0 1010 23 1011 24 1012 25 1013 24 1014 26 1015 24 1016 27 1017 24 1018 23 1020 37 1021 38 1022 39 1023 40 1024 39 1026 62 1027 63 1028 64 1029 65 1030 66 1031 67 1033 152 1034 153 1035 154 1036 153 1037 155 1038 153 1039 156 1040 153 1041 152 1043 240 1044 241 1046 243 1047 244 1049 245 1050 246 1052 248 1053 249 1054 250 1060 243 1061 301 1072 302 1083 463 1085 465 1086 466 1099 468 1100 469 1101 470 1105 474 1106 470 1108 477 1109 478 1125 477 1127 482 1128 483 1129 482 1131 487 1132 488 1135 489 1136 488 1137 490 1138 488 1139 491 1140 488 1141 487 1143 495 1144 496 1148 497 1149 496 1151 498 1152 496 1153 495 1155 503 1156 504 1161 505 1163 506 1164 507 1165 508 1166 505 1169 511 1171 512 1172 513 1173 514 1174 515 1175 516 1176 517 1177 518 1178 519 1179 511 1183 504 1184 511 1186 524 1188 525 1189 526 1195 528 1196 529 1200 532 1205 533 1216 535 1217 536 1218 537 1219 538 1220 539 1221 540 1223 541 1224 542 1230 544 1233 545 1238 546 1239 547 1240 548 1241 549 1242 550 1243 551 1244 544 1247 554 1250 555 1270 556 1271 557 1272 558 1274 559 1279 560 1280 554 1284 535 1285 564 1287 565 1292 566 1293 567 1294 568 1295 569 1297 570 1298 571 1304 572 1305 573 1306 574 1309 564 1310 577 1312 578 1317 579 1318 580 1319 581 1320 582 1321 583 1323 584 1324 585 1330 586 1338 587 1344 589 1346 590 1347 591 1348 592 1349 593 1350 594 1351 589 1354 597 1356 598 1359 599 1364 600 1365 601 1367 602 1372 603 1373 604 1374 598 1387 577 1388 609 1390 610 1396 611 1401 612 1402 613 1403 614 1404 615 1405 616 1406 617 1407 618 1409 619 1410 620 1417 609 1420 532 1426 0", {"rules.rivet", 0, "look.rivet", 57, "meadow.rivet", 67, "flies.rivet", 147, "rivet/note.rivet", 239, "rivet/round.rivet", 253, "round.rivet", 270, "screen.rivet", 450, "main.rivet", 623}, debug.info(1, "l") - 11
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -662,7 +662,8 @@ local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRe
 local remote_tell = rivet_remotes:WaitForChild("tell")
 local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
 local remote_synced_board = rivet_remotes:WaitForChild("synced_board")
-local remote_input_Net = rivet_remotes:WaitForChild("input Net")
+local remote_input_Net_swing = rivet_remotes:WaitForChild("input Net.swing")
+local remote_input_Net_jar = rivet_remotes:WaitForChild("input Net.jar")
 local rivet_pack, rivet_unpack = {}, {}
 
 do
@@ -919,13 +920,13 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 
@@ -949,13 +950,22 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 		end
 
 		action.Parent = context
-
 		out[a[1]] = action
 
+		local hears, remote = a[5], a[6]
+
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -963,7 +973,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
@@ -989,13 +999,13 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 end
 
 local input_Net, input_Net_actions = rivet_input("Net", {
-	{ "swing", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Swing" },
-	{ "jar", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonY } }, "Jar" },
-}, remote_input_Net)
+	{ "swing", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, "Swing", "presses", remote_input_Net_swing },
+	{ "jar", "Bool", { { KeyCode = Enum.KeyCode.Q }, { KeyCode = Enum.KeyCode.ButtonY } }, "Jar", "presses", remote_input_Net_jar },
+})
 
 local input_Menu, input_Menu_actions = rivet_input("Menu", {
 	{ "scores", "Bool", { { KeyCode = Enum.KeyCode.B }, { KeyCode = Enum.KeyCode.ButtonX } }, "Scores" },
-}, nil)
+})
 
 local function glow_name(glow: number)
 	if glow == 0 then

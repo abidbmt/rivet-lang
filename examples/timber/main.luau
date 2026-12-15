@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1161 366 1165 0 1167 69 1168 70 1169 69 1171 74 1172 75 1173 74 1175 79 1176 80 1177 79 1179 84 1180 85 1181 84 1183 89 1184 90 1185 91 1186 92 1187 91 1189 114 1190 115 1191 116 1192 117 1193 118 1194 119 1195 120 1196 121 1197 122 1198 123 1199 139 1201 142 1202 143 1203 145 1204 146 1205 147 1206 148 1207 149 1208 150 1209 151 1210 152 1212 153 1213 154 1215 155 1216 156 1217 157 1218 158 1219 159 1220 160 1221 161 1222 162 1223 154 1227 166 1228 167 1229 166 1231 171 1232 172 1233 173 1235 175 1236 176 1237 177 1239 179 1240 180 1241 181 1245 185 1246 181 1248 189 1249 190 1250 191 1252 193 1253 194 1255 196 1256 197 1257 198 1261 202 1262 198 1264 207 1265 208 1266 209 1267 211 1270 212 1273 215 1274 216 1275 217 1281 218 1282 219 1283 220 1289 222 1290 223 1291 224 1292 225 1293 226 1294 227 1297 230 1298 231 1302 236 1303 237 1309 238 1310 240 1314 241 1316 242 1317 243 1318 244 1319 245 1320 246 1321 247 1322 241 1325 250 1327 251 1328 252 1329 253 1330 254 1331 255 1332 256 1333 257 1334 250 1337 260 1338 261 1339 262 1340 263 1341 264 1342 265 1343 266 1345 267 1346 268 1348 269 1349 270 1350 271 1351 272 1352 273 1353 274 1354 275 1355 276 1356 268 1360 260 1363 240 1364 281 1365 240 1367 285 1368 286 1369 287 1372 290 1373 291 1376 294 1377 295 1378 296 1379 297 1380 298 1384 301 1385 302 1387 304 1388 305 1389 306 1390 307 1393 310 1396 313 1397 314 1398 315 1402 348 1404 349 1406 372 1408 374 1409 375 1410 376 1411 377 1415 381 1416 377 1418 384 1419 385 1423 388 1424 389 1443 390 1457 393 1458 394 1464 395 1470 397 1471 398 1474 401 1475 402 1476 403 1478 405 1479 406 1485 407 1489 413 1490 414 1491 415 1492 416 1493 417 1494 418 1495 419 1499 420 1500 421 1501 422 1502 423 1503 424 1504 425 1505 426 1507 428 1508 429 1511 432 1512 433 1513 434 1514 435 1515 436 1516 438 1523 439 1526 442 1527 443 1528 444 1529 445 1534 451 1535 452 1537 453 1539 455 1540 456 1541 457 1547 458 1549 459 1550 460 1553 463 1559 464 1560 465 1562 466 1564 467 1565 468 1566 469 1569 472 1570 473 1576 474 1582 476 1585 477 1587 479 1593 480 1597 485 1598 486 1600 488 1601 489 1618 490 1622 494 1629 490 1631 499 1632 500 1634 502 1635 503 1636 504 1637 505 1639 506 1643 509 1644 510 1647 511 1654 513 1655 514 1669 517 1672 518 1682 523 1683 524 1684 525 1685 526 1689 530 1690 526 1692 533 1693 534 1694 535 1695 536 1696 537 1697 538 1698 539 1699 540 1700 543 1701 534 1703 807 1704 808 1705 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "rivet/round.rivet", 300, "round.rivet", 317, "screen.rivet", 640, "main.rivet", 803}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1185 366 1189 0 1191 69 1192 70 1193 69 1195 74 1196 75 1197 74 1199 79 1200 80 1201 79 1203 84 1204 85 1205 84 1207 89 1208 90 1209 91 1210 92 1211 91 1213 114 1214 115 1215 116 1216 117 1217 118 1218 119 1219 120 1220 121 1221 122 1222 123 1223 139 1225 142 1226 143 1227 145 1228 146 1229 147 1230 148 1231 149 1232 150 1233 151 1234 152 1236 153 1237 154 1239 155 1240 156 1241 157 1242 158 1243 159 1244 160 1245 161 1246 162 1247 154 1251 166 1252 167 1253 166 1255 171 1256 172 1257 173 1259 175 1260 176 1261 177 1263 179 1264 180 1265 181 1269 185 1270 181 1272 189 1273 190 1274 191 1276 193 1277 194 1279 196 1280 197 1281 198 1285 202 1286 198 1288 207 1289 208 1290 209 1291 211 1294 212 1297 215 1298 216 1299 217 1305 218 1306 219 1307 220 1313 222 1314 223 1315 224 1316 225 1317 226 1318 227 1321 230 1322 231 1326 236 1327 237 1333 238 1334 240 1338 241 1340 242 1341 243 1342 244 1343 245 1344 246 1345 247 1346 241 1349 250 1351 251 1352 252 1353 253 1354 254 1355 255 1356 256 1357 257 1358 250 1361 260 1362 261 1363 262 1364 263 1365 264 1366 265 1367 266 1369 267 1370 268 1372 269 1373 270 1374 271 1375 272 1376 273 1377 274 1378 275 1379 276 1380 268 1384 260 1387 240 1388 281 1389 240 1391 285 1392 286 1393 287 1396 290 1397 291 1400 294 1401 295 1402 296 1403 297 1404 298 1408 301 1409 302 1411 304 1412 305 1413 306 1414 307 1417 310 1420 313 1421 314 1422 315 1426 348 1428 349 1430 372 1432 374 1433 375 1434 376 1435 377 1439 381 1440 377 1442 384 1443 385 1447 388 1448 389 1467 390 1481 393 1482 394 1488 395 1494 397 1495 398 1498 401 1499 402 1500 403 1502 405 1503 406 1509 407 1513 413 1514 414 1515 415 1516 416 1517 417 1518 418 1519 419 1523 420 1524 421 1525 422 1526 423 1527 424 1528 425 1529 426 1531 428 1532 429 1535 432 1536 433 1537 434 1538 435 1539 436 1540 438 1547 439 1550 442 1551 443 1552 444 1553 445 1558 451 1559 452 1561 453 1563 455 1564 456 1565 457 1571 458 1573 459 1574 460 1577 463 1583 464 1584 465 1586 466 1588 467 1589 468 1590 469 1593 472 1594 473 1600 474 1606 476 1609 477 1611 479 1617 480 1621 485 1622 486 1624 488 1625 489 1642 490 1646 494 1653 490 1655 499 1656 500 1658 502 1659 503 1660 504 1661 505 1663 506 1667 509 1668 510 1671 511 1678 513 1679 514 1693 517 1696 518 1706 523 1707 524 1708 525 1709 526 1713 530 1714 526 1716 533 1717 534 1718 535 1719 536 1720 537 1721 538 1722 539 1723 540 1724 543 1725 534 1727 807 1728 808 1729 0", {"assets.rivet", 0, "rules.rivet", 55, "look.rivet", 113, "forest.rivet", 123, "rivet/round.rivet", 300, "round.rivet", 317, "screen.rivet", 640, "main.rivet", 803}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -510,9 +510,12 @@ remote_synced_round.Parent = rivet_remotes
 local remote_synced_board = Instance.new("RemoteEvent")
 remote_synced_board.Name = "synced_board"
 remote_synced_board.Parent = rivet_remotes
-local remote_input_Net = Instance.new("RemoteEvent")
-remote_input_Net.Name = "input Net"
-remote_input_Net.Parent = rivet_remotes
+local remote_input_Net_chop = Instance.new("RemoteEvent")
+remote_input_Net_chop.Name = "input Net.chop"
+remote_input_Net_chop.Parent = rivet_remotes
+local remote_input_Net_lift = Instance.new("RemoteEvent")
+remote_input_Net_lift.Name = "input Net.lift"
+remote_input_Net_lift.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -690,10 +693,8 @@ do
 	end
 end
 
-local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
-	local heard = { states = {}, remote = remote, kinds = kinds }
-
-	local signals = {}
+local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
 	local function event()
 		local list = {}
@@ -722,18 +723,15 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		return e
 	end
 
-	for i, n in names do
-		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
-		heard[n] = signals[i]
-	end
-
 	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 
 	local function fresh()
 		local t = {}
 
-		for i, n in names do
-			t[n] = rest[kinds[i]]
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
 		end
 
 		return t
@@ -746,7 +744,7 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 
 	local calls = {}
 
-	remote.OnServerEvent:Connect(function(player, i, v)
+	local function allowed(player): boolean
 		local now = os.clock()
 
 		local c = calls[player]
@@ -757,54 +755,77 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 		end
 
 		c[2] += 1
+		return c[2] <= 60
+	end
 
-		if c[2] > 60 then
-			return
+	for _, a in actions do
+		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+
+		if remote == nil then
+			continue
 		end
 
-		local kind = type(i) == "number" and kinds[i]
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
 
-		if not kind then
-			return
-		elseif kind == "Bool" then
-			if type(v) ~= "boolean" then
+		heard[n] = s
+
+		if hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
 				return
 			end
-		elseif kind == "Direction1D" then
-			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v then
 				return
 			end
-		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
-			return
-		end
 
-		local state = heard.states[player]
+			state[n] = v
 
-		if state == nil then
-			state = fresh()
-			heard.states[player] = state
-		end
-
-		local n = names[i]
-
-		if state[n] == v then
-			return
-		end
-
-		state[n] = v
-
-		local s = signals[i]
-
-		if kind == "Bool" then
-			if v then
-				s.Pressed.fire(player)
-			else
-				s.Released.fire(player)
+			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+				else
+					s.Released.fire(player)
+				end
 			end
-		end
 
-		s.StateChanged.fire(player, v)
-	end)
+			s.StateChanged.fire(player, v)
+		end)
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
@@ -814,7 +835,10 @@ local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { stri
 	return heard
 end
 
-local input_Net = rivet_heard(remote_input_Net, {"chop", "lift"}, {"Bool", "Bool"})
+local input_Net = rivet_heard({
+	{ "chop", "Bool", "presses", remote_input_Net_chop },
+	{ "lift", "Bool", "presses", remote_input_Net_lift },
+})
 
 local function rivet_template(item: any): Instance
 	local t = item.template

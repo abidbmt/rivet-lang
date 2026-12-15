@@ -1,0 +1,4 @@
+ok    a swing is heard on each press, and holding it swings once
+ok    a shield is heard when it is let go
+ok    a crouch is heard both ways, and two keys of one action are one state, as on Roblox
+3 tests: 3 passed, 0 failed

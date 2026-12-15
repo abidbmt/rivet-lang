@@ -2922,16 +2922,19 @@ function rivet_play.last(r, p, unpack, sure)
 end
 -- A test's keys: what each player holds of each action, part by part, and
 -- the action's state worked out from it as Roblox's Input Action System
--- does, sent as that player's client sends it.
+-- does; a change of state is sent as that player's client sends it, by
+-- what the server hears of the action.
 local rivet_held = {}
+local rivet_states = {}
 function rivet_play.input(p, verb, moves, value)
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
 		local key = tostring(heard) .. "/" .. i
 		rivet_held[p] = rivet_held[p] or {}
+		rivet_states[p] = rivet_states[p] or {}
 		local held = rivet_held[p][key] or {}
 		rivet_held[p][key] = held
-		local kind = heard.kinds[i]
+		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
 		local function state()
 			if kind == "Bool" then
 				for k, v in held do
@@ -2957,7 +2960,27 @@ function rivet_play.input(p, verb, moves, value)
 			)
 		end
 		local function send()
-			rivet_play.from(p, heard.remote):FireServer(i, state())
+			local now = state()
+			local was = rivet_states[p][key]
+			if was == nil then
+				was = if kind == "Bool" then false elseif kind == "Direction1D" then 0 else Vector2.zero
+			end
+			if now == was then
+				return
+			end
+			rivet_states[p][key] = now
+			local client = rivet_play.from(p, remote)
+			if hears == "presses" then
+				if now == true then
+					client:FireServer()
+				end
+			elseif hears == "releases" then
+				if now == false then
+					client:FireServer()
+				end
+			else
+				client:FireServer(now)
+			end
 		end
 		if verb == "tilt" then
 			held[part] = value
@@ -3017,15 +3040,17 @@ for _, p in rivet_used do
 end
 return nil"#;
 
-/// What each player's client sends of an `input struct` the server hears:
-/// for each player, the state of each action, checked as its type says
-/// (a `bool`, a finite `number` from -1 to 1, a `Vector2` with both from -1
-/// to 1), and an action's `Pressed`, `Released` and `StateChanged`, with the
-/// player first. A call past 60 a second from one player, or one that
-/// doesn't fit, is dropped.
-pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent, names: { string }, kinds: { string })
-	local heard = { states = {}, remote = remote, kinds = kinds }
-	local signals = {}
+/// What each player's client sends of an `input struct` the server hears.
+/// Each action is its name, its kind, what the server hears of it and its
+/// RemoteEvent: an action heard only `"presses"` or only `"releases"` comes
+/// with no value, and fires that event; one heard as `"changes"` comes with
+/// its state, checked as its type says (a `bool`, a finite `number` from -1
+/// to 1, a `Vector2` with both from -1 to 1), kept for each player, and
+/// fires `Pressed`, `Released` and `StateChanged`, with the player first.
+/// More than 60 calls a second from one player, over all the struct's
+/// actions, are dropped, as is one that doesn't fit.
+pub const INPUT_HEARD: &str = r#"local function rivet_heard(actions: { any })
+	local heard = { states = {}, actions = actions }
 
 	local function event()
 		local list = {}
@@ -3053,18 +3078,15 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 		return e
 	end
 
-	for i, n in names do
-		signals[i] = { Pressed = event(), Released = event(), StateChanged = event() }
-		heard[n] = signals[i]
-	end
-
 	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 
 	local function fresh()
 		local t = {}
 
-		for i, n in names do
-			t[n] = rest[kinds[i]]
+		for _, a in actions do
+			if a[3] == "changes" then
+				t[a[1]] = rest[a[2]]
+			end
 		end
 
 		return t
@@ -3077,7 +3099,7 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 
 	local calls = {}
 
-	remote.OnServerEvent:Connect(function(player, i, v)
+	local function allowed(player): boolean
 		local now = os.clock()
 		local c = calls[player]
 
@@ -3087,53 +3109,76 @@ pub const INPUT_HEARD: &str = r#"local function rivet_heard(remote: RemoteEvent,
 		end
 
 		c[2] += 1
+		return c[2] <= 60
+	end
 
-		if c[2] > 60 then
-			return
+	for _, a in actions do
+		local n, kind, hears, remote = a[1], a[2], a[3], a[4]
+
+		if remote == nil then
+			continue
 		end
 
-		local kind = type(i) == "number" and kinds[i]
+		local s = { Pressed = event(), Released = event(), StateChanged = event() }
+		heard[n] = s
 
-		if not kind then
-			return
-		elseif kind == "Bool" then
-			if type(v) ~= "boolean" then
+		if hears == "presses" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Pressed.fire(player)
+				end
+			end)
+
+			continue
+		elseif hears == "releases" then
+			remote.OnServerEvent:Connect(function(player)
+				if allowed(player) then
+					s.Released.fire(player)
+				end
+			end)
+
+			continue
+		end
+
+		remote.OnServerEvent:Connect(function(player, v)
+			if not allowed(player) then
+				return
+			elseif kind == "Bool" then
+				if type(v) ~= "boolean" then
+					return
+				end
+			elseif kind == "Direction1D" then
+				if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+					return
+				end
+			elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
 				return
 			end
-		elseif kind == "Direction1D" then
-			if type(v) ~= "number" or not (v >= -1 and v <= 1) then
+
+			local state = heard.states[player]
+
+			if state == nil then
+				state = fresh()
+				heard.states[player] = state
+			end
+
+			if state[n] == v then
 				return
 			end
-		elseif typeof(v) ~= "Vector2" or not (math.abs(v.X) <= 1 and math.abs(v.Y) <= 1) then
-			return
-		end
 
-		local state = heard.states[player]
+			state[n] = v
 
-		if state == nil then
-			state = fresh()
-			heard.states[player] = state
-		end
-
-		local n = names[i]
-
-		if state[n] == v then
-			return
-		end
-
-		state[n] = v
-		local s = signals[i]
-
-		if kind == "Bool" then
-			if v then
-				s.Pressed.fire(player)
-			else
-				s.Released.fire(player)
+			if kind == "Bool" then
+				if v then
+					s.Pressed.fire(player)
+				else
+					s.Released.fire(player)
+				end
 			end
-		end
 
-		s.StateChanged.fire(player, v)
-	end)
+			s.StateChanged.fire(player, v)
+		end)
+	end
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		heard.states[player] = nil
@@ -3146,8 +3191,10 @@ end"#;
 /// An `input struct` on a client: its `InputContext` in ReplicatedStorage,
 /// an `InputAction` for each action with an `InputBinding` for each of its
 /// keys, and a touch button for each `touch:`, shown only while the player
-/// plays by touch. One the server hears sends each change: a `bool` at
-/// once, a `number` or `Vector2` at most 20 times a second, the newest last.
+/// plays by touch. An action the server hears comes with what it hears and
+/// its RemoteEvent, and sends that: each press alone, each release alone,
+/// or each change, a `bool` at once and a `number` or `Vector2` at most 20
+/// times a second, the newest last.
 pub const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
 
 local function rivet_touch_button(text: string, binding: InputBinding)
@@ -3214,12 +3261,12 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
+local function rivet_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 	local out = {}
 
-	for i, a in actions do
+	for _, a in actions do
 		local action = Instance.new("InputAction")
 		action.Name = a[1]
 		action.Type = Enum.InputActionType[a[2]]
@@ -3243,11 +3290,20 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 
 		action.Parent = context
 		out[a[1]] = action
+		local hears, remote = a[5], a[6]
 
 		if remote ~= nil then
-			if a[2] == "Bool" then
+			if hears == "presses" then
+				action.Pressed:Connect(function()
+					remote:FireServer()
+				end)
+			elseif hears == "releases" then
+				action.Released:Connect(function()
+					remote:FireServer()
+				end)
+			elseif a[2] == "Bool" then
 				action.StateChanged:Connect(function(v)
-					remote:FireServer(i, v == true)
+					remote:FireServer(v == true)
 				end)
 			else
 				local last, waiting = -1, false
@@ -3255,7 +3311,7 @@ local function rivet_input(name: string, actions: { any }, remote: RemoteEvent?)
 				local function send()
 					waiting = false
 					last = os.clock()
-					remote:FireServer(i, action:GetState())
+					remote:FireServer(action:GetState())
 				end
 
 				action.StateChanged:Connect(function()
