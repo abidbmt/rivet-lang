@@ -62,4 +62,4 @@ keeper.gift = Moment.now() + GIFT_EVERY
     since start, Unix time and `os.clock()` can't pass for each other.
 
 45. **What belongs to one life or one round is reset by hand,** in part: a wind ends with its
-    climber's character, `after(WOUND) until body`.
+    climber's life, `after(WOUND) until life`, from `player.life`, so it ends at a death too.

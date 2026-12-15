@@ -4,7 +4,7 @@ use orchard.{Tree, Stall}
 use grower.{Grower}
 use rivet.note.{note}
 use rivet.hits.{players_near}
-use trading.{offer, accept, decline, offered}
+use trading.{Trader, offer, accept, decline}
 
 client fn basket_text() -> string {
     let basket = Grower.mine.basket
@@ -114,7 +114,7 @@ client {
         offer_button(me, .Apple, 2)
 
         Frame(
-            Visible: offered != "",
+            Visible: Trader.mine.offered != "",
             Position: UDim2(0.5, -220, 1, -150),
             Size: UDim2(0, 440, 0, 96),
             BackgroundColor3: PANEL,
@@ -123,7 +123,7 @@ client {
             UICorner(CornerRadius: UDim(0, 10))
 
             TextLabel(
-                Text: offered,
+                Text: Trader.mine.offered,
                 Position: UDim2(0, 12, 0, 8),
                 Size: UDim2(1, -24, 0, 36),
                 BackgroundTransparency: 1,
