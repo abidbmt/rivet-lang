@@ -81,6 +81,12 @@ pub enum Ty {
     /// its index in `Types::param_names`. Inside the function it is a type
     /// of its own; each call puts a type in its place.
     Param(u32),
+    /// `type Coins: int`: a type of its own made of an int, a number or a
+    /// string, by its index in `Types::distinct_names`. It fits where its
+    /// base does; nothing else fits where it is wanted but a number or
+    /// string written out. The checker alone sees it: the program it gives
+    /// on has each one's base in its place (`erase_distinct`).
+    Distinct(u32),
 }
 
 pub struct Types {
@@ -95,6 +101,9 @@ pub struct Types {
     /// Each `tag struct`'s base class, and each `type` with children's
     /// class, by struct.
     pub tag_bases: HashMap<StructId, u32>,
+    /// Each distinct type's name and base, `int`, `number` or `string`.
+    pub distinct_names: Vec<String>,
+    pub distinct_bases: Vec<TypeId>,
 }
 
 pub const ERROR: TypeId = 0;
@@ -120,6 +129,8 @@ impl Default for Types {
             enum_names: Vec::new(),
             param_names: Vec::new(),
             tag_bases: HashMap::new(),
+            distinct_names: Vec::new(),
+            distinct_bases: Vec::new(),
         };
         for ty in [
             Ty::Error,
@@ -200,6 +211,9 @@ impl Types {
             (Ty::Error | Ty::Never, _) | (_, Ty::Error) => true,
             (Ty::Any, _) | (_, Ty::Any) => true,
             (Ty::Int, Ty::Number) => true,
+            // `Coins` is an int, so it fits where any int does; an int is
+            // not Coins.
+            (Ty::Distinct(d), _) => self.fits(self.distinct_bases[*d as usize], to),
             (Ty::Nil, Ty::Optional(_)) => true,
             (Ty::Optional(a), Ty::Optional(b)) => self.fits(*a, *b),
             (_, Ty::Optional(b)) => self.fits(from, *b),
@@ -310,6 +324,7 @@ impl Types {
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
             Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
             Ty::Param(i) => self.param_names[*i as usize].clone(),
+            Ty::Distinct(d) => self.distinct_names[*d as usize].clone(),
             Ty::Signal(ps, many) => format!(
                 "an event giving ({})",
                 ps.iter()
@@ -328,6 +343,87 @@ impl Types {
         }
         let args: Vec<String> = args.iter().map(|&t| self.name(t)).collect();
         format!("{name}[{}]", args.join(", "))
+    }
+
+    /// A distinct type's base, `int` for `Coins`; any other type itself.
+    pub fn base(&self, id: TypeId) -> TypeId {
+        match self.get(id) {
+            Ty::Distinct(d) => self.distinct_bases[*d as usize],
+            _ => id,
+        }
+    }
+
+    /// Whether a type names a distinct type anywhere in it.
+    pub fn has_distinct(&self, id: TypeId) -> bool {
+        match self.get(id) {
+            Ty::Distinct(_) => true,
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_distinct(*t),
+            Ty::Map(k, v) | Ty::Result(k, v) => self.has_distinct(*k) || self.has_distinct(*v),
+            Ty::Tuple(ts)
+            | Ty::Signal(ts, _)
+            | Ty::Struct(_, ts)
+            | Ty::OwnEnum(_, ts)
+            | Ty::Data(_, ts) => ts.iter().any(|t| self.has_distinct(*t)),
+            Ty::Fn(ps, r) => self.has_distinct(*r) || ps.iter().any(|t| self.has_distinct(*t)),
+            _ => false,
+        }
+    }
+
+    /// The type with each distinct type's base in its place: what the
+    /// optimizer and the Luau writer see, since a `Coins` is an int there.
+    pub fn erase(&mut self, id: TypeId) -> TypeId {
+        if !self.has_distinct(id) {
+            return id;
+        }
+        match self.get(id).clone() {
+            Ty::Distinct(d) => self.distinct_bases[d as usize],
+            Ty::Optional(t) => {
+                let t = self.erase(t);
+                self.optional(t)
+            }
+            Ty::List(t) => {
+                let t = self.erase(t);
+                self.add(Ty::List(t))
+            }
+            Ty::Set(t) => {
+                let t = self.erase(t);
+                self.add(Ty::Set(t))
+            }
+            Ty::Map(k, v) => {
+                let (k, v) = (self.erase(k), self.erase(v));
+                self.add(Ty::Map(k, v))
+            }
+            Ty::Result(t, e) => {
+                let (t, e) = (self.erase(t), self.erase(e));
+                self.add(Ty::Result(t, e))
+            }
+            Ty::Tuple(ts) => {
+                let ts = ts.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::Tuple(ts))
+            }
+            Ty::Signal(ts, many) => {
+                let ts = ts.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::Signal(ts, many))
+            }
+            Ty::Struct(s, ts) => {
+                let ts = ts.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::Struct(s, ts))
+            }
+            Ty::OwnEnum(e, ts) => {
+                let ts = ts.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::OwnEnum(e, ts))
+            }
+            Ty::Data(d, ts) => {
+                let ts = ts.iter().map(|&t| self.erase(t)).collect();
+                self.add(Ty::Data(d, ts))
+            }
+            Ty::Fn(ps, r) => {
+                let ps = ps.iter().map(|&t| self.erase(t)).collect();
+                let r = self.erase(r);
+                self.add(Ty::Fn(ps, r))
+            }
+            _ => id,
+        }
     }
 
     /// A new type parameter, named `name`.

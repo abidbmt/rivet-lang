@@ -3197,6 +3197,9 @@ fn reserved_names(p: &Program) -> HashSet<String> {
             TExprKind::Service(s) => {
                 r.insert(s.clone());
             }
+            TExprKind::MapEmpty(..) => {
+                r.insert("next".to_string());
+            }
             _ => {}
         }
     }
@@ -4123,6 +4126,9 @@ impl Writer<'_> {
                 sets.join(", ")
             ));
         }
+        if let Some((old, _)) = &def.kept_as {
+            self.line(&format!("{name}.store = \"{old}\""));
+        }
         if mirror != "false" {
             self.line(&format!(
                 "{name}.remote = rivet_mirror_remote(\"{}\")",
@@ -4588,7 +4594,7 @@ impl Writer<'_> {
                 let name = &api.classes[def.tag.unwrap() as usize].name;
                 format!(
                     "typeof({v}) == \"Instance\" and {v}:IsA(\"{name}\") and {v}:HasTag(\"{}\")",
-                    def.name
+                    def.kept_name()
                 )
             }
             Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
@@ -4847,7 +4853,7 @@ impl Writer<'_> {
         let class = crate::roblox::api().classes[def.tag.unwrap() as usize]
             .name
             .clone();
-        (def.name.clone(), class)
+        (def.kept_name().to_string(), class)
     }
 
     fn line(&mut self, text: &str) {
@@ -7688,6 +7694,7 @@ impl Writer<'_> {
             | K::ListLen(_)
             | K::Push(..)
             | K::MapLen(_)
+            | K::MapEmpty(..)
             | K::NewCase(..)
             | K::Coalesce(..)
             | K::If { .. }
@@ -10615,6 +10622,14 @@ impl Writer<'_> {
             TExprKind::MapLen(m) => {
                 let v = self.value(*m);
                 Val::atom(format!("rivet_map_len({})", v.text))
+            }
+            TExprKind::MapEmpty(m, is) => {
+                let v = self.value(*m);
+                let sym = if *is { "==" } else { "~=" };
+                Val {
+                    text: format!("next({}) {sym} nil", v.text),
+                    prec: P_CMP,
+                }
             }
             TExprKind::NewList(items) => {
                 let vs = self.values(items);

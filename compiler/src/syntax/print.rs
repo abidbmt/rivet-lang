@@ -422,10 +422,11 @@ impl Printer<'_> {
                 generics,
                 ty,
                 children,
+                distinct,
             } => {
                 let _ = write!(self.out, "type {}", name.text);
                 self.generics(generics);
-                self.out.push_str(" = ");
+                self.out.push_str(if *distinct { ": " } else { " = " });
                 self.ty(*ty);
                 if let Some(cs) = children {
                     self.children(cs);

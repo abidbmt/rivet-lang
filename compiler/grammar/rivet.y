@@ -167,6 +167,7 @@ impl_decl: IMPL type LBRACE methods_opt RBRACE
 
 type_decl: TYPE NAME generics_opt EQ type
          | TYPE NAME generics_opt EQ type kids
+         | TYPE NAME COLON type
          ;
 /* The children an Instance holds by name: `{ Glow: BasePart? }`. */
 kids: LBRACE kids_opt RBRACE ;

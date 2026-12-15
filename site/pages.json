@@ -1428,6 +1428,53 @@
           "error": "screen.rivet:102:19: error[wrong-type]: expected string, and this is Say\n  102 |             label(Say.YourFlock, DIM, 22)\n      |                   ^^^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `Say.YourFlock.text(language)`\nscreen.rivet:105:23: error[wrong-type]: expected string, and this is Say\n  105 |                 label(bird_line(bird), LIGHT, 22)\n      |                       ^^^^^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `bird_line(bird).text(language)`\nscreen.rivet:108:19: error[wrong-type]: expected string, and this is Say\n  108 |             label(prices_line(), GOLD, 22)\n      |                   ^^^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `prices_line().text(language)`\nscreen.rivet:126:19: error[wrong-type]: expected string, and this is Say\n  126 |             label(Say.RareHatches, DIM, 22)\n      |                   ^^^^^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `Say.RareHatches.text(language)`\nscreen.rivet:129:23: error[wrong-type]: expected string, and this is Say\n  129 |                 label(line, LIGHT, 22)\n      |                       ^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `line.text(language)`\nscreen.rivet:134:19: error[wrong-type]: expected string, and this is Say\n  134 |             label(Say.Richest, DIM, 22)\n      |                   ^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `Say.Richest.text(language)`\nscreen.rivet:137:23: error[wrong-type]: expected string, and this is Say\n  137 |                 label(Say.Place(place: place, name: row.name, coins: row.coins), GOLD, 22)\n      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `Say.Place(place: place, name: row.name, coins: row.coins).text(language)`\n"
         }
       ]
+    },
+    {
+      "game": "fairground",
+      "title": "Game 27: Fairground",
+      "about": "A fairground at four in the afternoon. Sweep up litter for coins, swing the hammer at the high striker when the dial's needle points straight up, trade coins for tickets at the window, and spend tickets on prizes. Coins, tickets, degrees and studs are each a type of their own, so the game can't add tickets to coins or hand the dial's degrees to the puck as studs.",
+      "beside": [
+        {
+          "title": "What a swing wins",
+          "file": "rules.rivet",
+          "line": 64,
+          "note": "Each number says what it counts, and Rivet keeps them apart: the needle's degrees divide into a plain share, the share scales the tower's studs, and studs become tickets only where `as` says how. In Luau all four are numbers, and a comment is the only thing that tells them apart:",
+          "rivet": "pub fn height(at: Degrees) -> Studs {\n    let off = math.abs(at - UP) / UP\n    TOWER * (1 - off)\n}\n",
+          "server": "local function height(at: number)\n\tlocal off: number = math.abs(at - 90) / 90\n\treturn 24 * (1 - off)\nend\n\n",
+          "client": null,
+          "by_hand": "local UP = 90       -- degrees\nlocal TOWER = 24    -- studs\nlocal BELL = 22     -- studs\nlocal BELL_PAYS = 12 -- tickets\n\nlocal function height(at)\n\tlocal off = math.abs(at - UP) / UP\n\treturn TOWER * (1 - off)\nend\n\nlocal function ticketsWon(flew)\n\tif flew >= BELL then\n\t\treturn BELL_PAYS\n\tend\n\treturn math.round(flew / 3)\nend\n"
+        },
+        {
+          "title": "The ticket window",
+          "file": "rules.rivet",
+          "line": 79,
+          "note": "The window is where coins become tickets, so it is the one place the two meet: `coins // FARE` is how many lots, a plain number, and a lot of tickets is scaled by it. By hand, the coins and tickets are both ints, and nothing stops a swap of the two:",
+          "rivet": "pub fn exchange(coins: Coins) -> (Tickets, Coins) {\n    let lots = coins // FARE\n    (LOT * lots, FARE * lots)\n}\n",
+          "server": "local function exchange(coins: number)\n\tlocal lots: number = coins // 5\n\treturn 2 * lots, 5 * lots\nend\n\n",
+          "client": null,
+          "by_hand": "local FARE = 5 -- coins\nlocal LOT = 2  -- tickets\n\nlocal function exchange(coins)\n\tlocal lots = coins // FARE\n\treturn LOT * lots, FARE * lots\nend\n"
+        }
+      ],
+      "slips": [
+        {
+          "title": "Tickets paid in coins",
+          "file": "fair.rivet",
+          "line": 228,
+          "before": "purse.tickets += won",
+          "after": "purse.tickets += purse.coins",
+          "note": "In Luau this runs: every swing gives the player as many tickets as they have coins, and nobody notices until the prizes are gone.",
+          "error": "fair.rivet:228:5: error[kinds]: `+` on Tickets and Coins: one would pass for the other\n  228 |     purse.tickets += purse.coins\n      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     help: Tickets and Coins are two kinds; say how one becomes the other: `(x * RATE) as Tickets`\n"
+        },
+        {
+          "title": "A plain number where tickets go",
+          "file": "rules.rivet",
+          "line": 75,
+          "before": "math.round(flew / 3) as Tickets",
+          "after": "math.round(flew / 3)",
+          "note": "In Luau there is nothing to say: a number of studs, rounded, is returned as tickets. Rivet asks for the line that says it is.",
+          "error": "rules.rivet:75:5: error[wrong-type]: expected Tickets, and this is int\n  75 |     math.round(flew / 3)\n     |     ^^^^^^^^^^^^^^^^^^^^\n    help: Tickets is a kind of its own: if this is one, say so, `x as Tickets`\n"
+        }
+      ]
     }
   ]
 }

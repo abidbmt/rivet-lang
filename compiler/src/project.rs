@@ -661,6 +661,7 @@ pub fn load_using(
         file.products = made.ids.into_iter().collect();
     }
     file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
+    file.saves = crate::saves::read(dir).map_err(LoadError::Io)?;
     Ok(file)
 }
 
@@ -988,6 +989,8 @@ pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     let file = load(&dir)?;
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    // Where its saves are, so a later build that loses one says so.
+    crate::saves::write(&dir, &sides.saves)?;
     let warnings = crate::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
 

@@ -1,0 +1,36 @@
+struct Spot {
+    x: int
+    y: int
+}
+
+struct Bag {
+    items: [string]
+}
+
+let carried: [string: string] = [:]
+let route = ["spawn", "cave"]
+let seen: Set[string] = Set(["spawn"])
+let start = Spot(x: 1, y: 2)
+let spots = [start]
+let bags: Set[Bag] = Set([])
+let lost: [string]? = nil
+
+test("nobody carries a gem at the start") {
+    expect(carried == [:])
+}
+
+print(route != [])
+print(seen == Set([]))
+print(lost == [])
+print(route == ["spawn", "cave"])
+print(carried != ["Bo": "Ruby"])
+print(seen == Set(["spawn", "cave", "spawn"]))
+print(start == Spot(x: 1, y: 2))
+print(Bag(items: ["a"]) != Bag(items: ["a"]))
+print(route == route.copy())
+print(route.filter(|r| r != "cave") == route)
+print(route[1..1] == route)
+print(route == ["spawn", "cave", "hill", "lake", "tower", "gate", "keep"])
+print(spots.contains(Spot(x: 1, y: 2)))
+print(bags.has(Bag(items: [])))
+print([route].contains(["spawn"]))

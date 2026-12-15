@@ -83,6 +83,31 @@ let standings: Standings = ["Ana": 3, "Bo": 1]
 print(standings)
 ```
 
+Two amounts, units or ids that a game keeps apart, coins and tickets, degrees and studs, are each a type of its own, `type Coins: int`, not two ints that a comment tells apart. The kind goes on the field and the `let` that tunes it, and where one kind becomes another, `as` says so beside the rule.
+
+```rivet
+type Coins: int
+type Tickets: int
+
+let FARE: Coins = 5
+let LOT: Tickets = 2
+
+fn exchange(coins: Coins) -> Tickets {
+    LOT * (coins // FARE)
+}
+
+print(exchange(17))
+```
+
+```rivet,avoid
+let FARE = 5    -- coins
+let LOT = 2     -- tickets
+
+fn exchange(coins: int) -> int {
+    coins // FARE * LOT
+}
+```
+
 A value made of parts that add up together, a load of ores or a wallet of two coins, is a struct that names its operators, `fn +(self, other: Load) -> Load`, so it adds as a number does, never through a function that takes two.
 
 ```rivet
@@ -1156,7 +1181,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
 
 ```rivet
 player struct Runner {
@@ -1329,7 +1354,7 @@ fn start_race() {
 
 ## Tagged things
 
-A thing placed in Studio, or made by the game, that has fields of its own and is found again is a `tag struct`. Its fields are attributes every client can read.
+A thing placed in Studio, or made by the game, that has fields of its own and is found again is a `tag struct`. Its fields are attributes every client can read. One renamed says `@was(Pad)` above it and keeps its tag, rather than every part in Studio tagged again.
 
 ```rivet
 tag struct Pad: BasePart {
