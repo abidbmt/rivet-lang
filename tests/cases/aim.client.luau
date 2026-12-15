@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 516 50 517 51 518 52 521 55 522 56 526 0", {"aim.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 527 50 528 51 529 52 532 55 533 56 537 0", {"aim.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

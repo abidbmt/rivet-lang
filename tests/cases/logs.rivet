@@ -1,0 +1,26 @@
+let prices = ["sword": 9, "shield": 4]
+
+server remote fn buy(player: Player, item: string, coins: int) {
+    let price = prices[item] ?? return
+
+    if coins < price {
+        warn("could not buy {item}: {coins} coins, needs {price}")
+        return
+    }
+
+    print("{player.Name} bought {item} for {price}, {coins - price} left")
+}
+
+on Players.PlayerAdded |player| {
+    print("{player.Name} joined")
+}
+
+warn("could not buy {"sword"}: {5} coins, needs {prices["sword"] ?? 0}")
+print("{prices.len()} things on sale: {prices}, open {true}")
+print("braces \{as written}, a } alone, and {1 + 2} {1 + 2}")
+print("no values")
+
+client {
+    buy("sword", 5)
+    buy("shield", 7)
+}

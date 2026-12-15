@@ -5,7 +5,7 @@
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 648 31 649 32 652 31 656 46 657 47 658 46 660 54 667 55 678 56 682 54 684 64 686 65 696 66 702 67 703 68 704 69 711 70 717 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 709 31 710 32 713 31 717 46 718 47 719 46 721 54 728 55 739 56 743 54 745 64 747 65 757 66 763 67 764 68 765 69 772 70 778 0", {"wire.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -91,6 +91,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -109,7 +112,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -145,6 +156,56 @@ do
 			end
 		end
 	end
+end
+
+local rivet_logs = nil
+
+pcall(function()
+	local service = game:GetService("LogService")
+
+	if service.Output ~= nil and service.Warn ~= nil then
+		rivet_logs = service
+	end
+end)
+
+if rivet_logs == nil then
+	local function fill(template: string, values: { [string]: any }): string
+		local out, at = {}, 1
+
+		while true do
+			local brace = string.find(template, "[{}]", at)
+
+			if brace == nil then
+				table.insert(out, string.sub(template, at))
+				return table.concat(out)
+			end
+
+			table.insert(out, string.sub(template, at, brace - 1))
+			local c = string.sub(template, brace, brace)
+			local close = string.find(template, "}", brace + 1, true)
+
+			if string.sub(template, brace + 1, brace + 1) == c then
+				table.insert(out, c)
+				at = brace + 2
+			elseif c == "{" and close ~= nil then
+				local v = values[string.sub(template, brace + 1, close - 1)]
+				table.insert(out, if v == nil then string.sub(template, brace, close) else tostring(v))
+				at = close + 1
+			else
+				table.insert(out, c)
+				at = brace + 1
+			end
+		end
+	end
+
+	rivet_logs = {
+		Output = function(_, template: string, values: { [string]: any })
+			print(fill(template, values))
+		end,
+		Warn = function(_, template: string, values: { [string]: any })
+			warn(fill(template, values))
+		end,
+	}
 end
 
 local rivet_tags = game:GetService("CollectionService")
@@ -646,7 +707,7 @@ do
 end
 
 local function show(rows: {any}, counts: {any}, by_kind: {any}, first: {any}, last: {any}?, grid: {any}, parts: {any})
-	print(`show {#rows}`)
+	rivet_logs:Output("show {rows.len()}", { ["rows.len()"] = #rows })
 end
 
 remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
@@ -675,7 +736,7 @@ end
 		local c_at_Y = buffer.readf32(rivet_b, rivet_at + 18)
 		local c_at_Z = buffer.readf32(rivet_b, rivet_at + 22)
 		local c_kind = buffer.readu8(rivet_b, rivet_at + 26)
-		print(`cell {round} {c_a} {c_b} {c_c} {c_d} {c_e} {c_f} {c_at_X} {c_at_Z} {c_kind == 1}`)
+		rivet_logs:Output("cell {round} {c.a} {c.b} {c.c} {c.d} {c.e} {c.f} {c.at.X} {c.at.Z} {c.kind == .Big}", { round = round, ["c.a"] = c_a, ["c.b"] = c_b, ["c.c"] = c_c, ["c.d"] = c_d, ["c.e"] = c_e, ["c.f"] = c_f, ["c.at.X"] = c_at_X, ["c.at.Z"] = c_at_Z, ["c.kind == .Big"] = tostring(c_kind == 1) })
 	end
 end
 

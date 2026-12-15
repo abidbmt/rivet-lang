@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1104 69 1115 134 1125 1 1126 2 1128 4 1129 5 1131 6 1132 7 1134 9 1135 10 1136 11 1142 4 1144 335 1145 336 1147 337 1148 338 1149 339 1150 338 1152 342 1154 343 1155 344 1161 346 1166 347 1168 348 1169 349 1170 350 1171 351 1172 347 1174 352 1183 347 1186 355 1188 356 1189 357 1190 358 1191 359 1192 360 1193 355 1197 346 1203 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1119 69 1130 134 1140 1 1141 2 1143 4 1144 5 1146 6 1147 7 1149 9 1150 10 1151 11 1157 4 1159 335 1160 336 1162 337 1163 338 1164 339 1165 338 1167 342 1169 343 1170 344 1176 346 1181 347 1183 348 1184 349 1185 350 1186 351 1187 347 1189 352 1198 347 1201 355 1203 356 1204 357 1205 358 1206 359 1207 360 1208 355 1212 346 1218 0", {"rivet/note.rivet", 0, "main.rivet", 14}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -92,6 +92,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -110,7 +113,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t
@@ -148,10 +159,14 @@ do
 	end
 end
 
-local rivet_rich_escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+local rivet_rich
 
-local function rivet_rich(text: string): string
-	return (string.gsub(text, "[&<>\"']", rivet_rich_escapes))
+do
+	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
+
+	function rivet_rich(text: string): string
+		return (string.gsub(text, "[&<>\"']", escapes))
+	end
 end
 
 local rivet_owned = setmetatable({}, { __mode = "k" })

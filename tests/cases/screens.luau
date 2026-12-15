@@ -11,7 +11,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1755 11 1763 16 1765 19 1766 20 1768 22 1769 23 1772 26 1773 23 1775 30 1776 31 1777 32 1778 34 1782 35 1795 36 1807 38 1809 39 1821 41 1823 42 1844 34 1845 47 1847 57 1848 59 1852 60 1854 61 1875 63 1877 64 1901 59 1903 69 1929 70 1933 69 1936 73 1962 74 1966 73 1969 77 1970 78 1974 77 1982 81 1983 82 1987 81 1999 85 2000 86 2004 85 2012 89 2013 90 2019 91 2021 92 2026 89 2034 143 2035 144 2038 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 1766 11 1774 16 1776 19 1777 20 1779 22 1780 23 1783 26 1784 23 1786 30 1787 31 1788 32 1789 34 1793 35 1806 36 1818 38 1820 39 1832 41 1834 42 1855 34 1856 47 1858 57 1859 59 1863 60 1865 61 1886 63 1888 64 1912 59 1914 69 1940 70 1944 69 1947 73 1973 74 1977 73 1980 77 1981 78 1985 77 1993 81 1994 82 1998 81 2010 85 2011 86 2015 85 2023 89 2024 90 2030 91 2032 92 2037 89 2045 143 2046 144 2049 0", {"screens.rivet", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -168,6 +168,9 @@ do
 
 	local slow, begin, finish = {}, debug.profilebegin, debug.profileend
 
+	-- The Developer Console's Luau heap names memory by this category.
+	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
+
 	function rivet_thread(
 		started: string,
 		f: (...any) -> ...any,
@@ -186,7 +189,15 @@ do
 				t = os.clock()
 			end
 
+			if setcategory then
+				setcategory(started)
+			end
+
 			local ok, message = xpcall(f, trace, ...)
+
+			if setcategory then
+				resetcategory()
+			end
 
 			if timed then
 				local took = os.clock() - t

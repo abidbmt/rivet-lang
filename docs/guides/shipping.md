@@ -67,9 +67,34 @@ digging.rivet:7: the body is gone
 
 On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; the rest is in the warning just before it.
 
+## Live prints and warnings, grouped
+
+On Roblox, a `print` or `warn` of a string with values keeps the string and the values apart, as Roblox's structured logging does. The text is the same; the Error Report counts a warning once however its values change, and the server logs keep the values, each under its text as written:
+
+```rivet
+fn refuse(item: string, coins: int, price: int) {
+    warn("could not buy {item}: {coins} coins, needs {price}")
+}
+```
+
+```text
+$ rivet logs my-game
+place 126266032320624, version 12: 44 lines on 2 servers, 3 play sessions
+
+warning  41  could not buy {item}: {coins} coins, needs {price}
+             shop.rivet:2, on the server, last at 2026-12-15T10:42:07Z
+             item = "sword", coins = 5, price = 9
+
+warning   3  {player.Name} left mid-round
+             round.rivet:40, on the client, last at 2026-12-15T10:41:30Z
+             player.Name = "Bo"
+```
+
+`rivet logs` reads the same logs as `rivet errors`, and every line but the stops: each kind once, by its string as written, with how many, the latest values, and the Rivet line that writes it. Roblox's logs keep warnings and errors: a `print` shows in Studio's Output and the Developer Console, and not here. Lines Roblox skipped as repeats count, and are named; lines over its rate limit are counted for the version.
+
 ## Slow code
 
-A handler, timer, `spawn` block or remote that runs past 4 ms in one go is reported as a warning, at most once in 30 seconds, and shows in the MicroProfiler under the same name:
+A handler, timer, `spawn` block or remote that runs past 4 ms in one go is reported as a warning, at most once in 30 seconds, and shows in the MicroProfiler under the same name. The memory each one holds shows under that name too, in the Developer Console's Luau heap:
 
 ```text
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
