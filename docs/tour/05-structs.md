@@ -180,6 +180,24 @@ for n in Countdown(left: 3) {
 }
 ```
 
+## Value structs
+
+Two structs are `==` when they are the same struct, not when their fields match. A `value struct` is its values instead: its fields are fixed once it is made, and two made with the same values are the same one. So `==` compares values, and a map or a set finds one by its values:
+
+```rivet
+value struct Seat {
+    row: int
+    number: int
+}
+
+let taken: [Seat: string] = [:]
+taken[Seat(row: 2, number: 7)] = "Ana"
+print(taken[Seat(row: 2, number: 7)] ?? "free")
+print(Seat(row: 1, number: 1) == Seat(row: 1, number: 1))
+```
+
+A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its fields hold values that never change themselves: numbers, strings, bools, enum cases, Vector3s, Instances and other value structs.
+
 ```text
 $ rivet run tour/main.rivet
 5
@@ -193,6 +211,8 @@ $ rivet run tour/main.rivet
 3
 2
 1
+Ana
+true
 ```
 
 Next: [enums and match](06-enums.md).

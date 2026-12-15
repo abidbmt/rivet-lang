@@ -316,6 +316,24 @@ found["spring"] = true
 print(found["cave"] ?? false)
 ```
 
+A key of several parts, such as a square of a board, is a `value struct`: two made with the same values are one, so it is a map's key and a set's value by its values, never a string joined from its parts.
+
+```rivet
+value struct Square {
+    row: int
+    column: int
+}
+
+let stones: [Square: string] = [:]
+stones[Square(row: 3, column: 4)] = "black"
+print(stones[Square(row: 3, column: 4)] ?? "empty")
+```
+
+```rivet,avoid
+let stones: [string: string] = [:]
+stones["{3},{4}"] = "black"
+```
+
 Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
 
 ```rivet

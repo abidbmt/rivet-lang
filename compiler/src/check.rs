@@ -247,6 +247,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
                 | ["input"]
                 | ["client", "input"]
                 | ["asset"]
+                | ["value"]
         ),
         DeclKind::Let { .. } | DeclKind::Var { .. } => words == ["client"] || words == ["synced"],
         _ => false,
@@ -2420,8 +2421,9 @@ impl<'a> Checker<'a> {
                     let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
                     let per_player = words == ["player"];
                     let asset = words == ["asset"];
+                    let value = words == ["value"];
                     let (saved, tagged, entity, input) = match words[..] {
-                        [] | ["player"] | ["asset"] => (false, false, None, None),
+                        [] | ["player"] | ["asset"] | ["value"] => (false, false, None, None),
                         ["saved"] => (true, false, None, None),
                         ["tag"] => (false, true, None, None),
                         ["entity"] => (false, false, Some(Side::Server), None),
@@ -2436,8 +2438,9 @@ impl<'a> Checker<'a> {
                             || tagged
                             || entity.is_some()
                             || input.is_some()
-                            || asset))
-                        || (!supers.is_empty() && !tagged && !asset && !words.is_empty())
+                            || asset
+                            || value))
+                        || (!supers.is_empty() && !tagged && !asset && !value && !words.is_empty())
                     {
                         continue;
                     }
@@ -2465,6 +2468,7 @@ impl<'a> Checker<'a> {
                         methods: Vec::new(),
                         input,
                         asset,
+                        value,
                     });
                     if let Some(base) = tag {
                         self.p.types.tag_bases.insert(sid, base);
@@ -2677,6 +2681,16 @@ impl<'a> Checker<'a> {
                             was.push(None);
                             continue;
                         }
+                        if self.p.structs[sid as usize].value && !self.fixed_value(t) {
+                            let msg = format!(
+                                "a value struct holds ints, numbers, strings, bools, enum cases, Vector3s, Instances and value structs, and this is {}",
+                                self.name_of(t)
+                            );
+                            let at = self.tree.ty(*ty).span;
+                            self.diags.push(Diagnostic::new(at, msg).help(
+                                "a list, map, set or struct whose fields change goes in a plain `struct`",
+                            ));
+                        }
                         self.in_defaults = true;
                         let d = default.map(|d| self.expr_to(d, t));
                         self.in_defaults = false;
@@ -2822,6 +2836,23 @@ impl<'a> Checker<'a> {
         self.imports(Stage::Fns);
     }
 
+    /// Whether a value struct's field can hold a value of `ty`: one that never
+    /// changes, and that its pool can tell apart from every other
+    /// (`luau.rs`, `value_key`).
+    fn fixed_value(&self, ty: TypeId) -> bool {
+        match self.p.types.get(ty) {
+            Ty::Int | Ty::Number | Ty::String | Ty::Bool | Ty::Error => true,
+            Ty::Enum(_) | Ty::Class(_) => true,
+            Ty::Data(d, _) => api().datatypes[*d as usize].name == "Vector3",
+            Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
+            Ty::Struct(s, _) => self.p.structs[*s as usize].value,
+            Ty::Optional(t) => {
+                !matches!(self.p.types.get(*t), Ty::Optional(_)) && self.fixed_value(*t)
+            }
+            _ => false,
+        }
+    }
+
     /// A new `type` with children, of a Roblox class: its children come
     /// later, from `kid_fields`.
     fn new_kids(&mut self, name: &str, class: u32) -> StructId {
@@ -2840,6 +2871,7 @@ impl<'a> Checker<'a> {
             methods: Vec::new(),
             input: None,
             asset: false,
+            value: false,
         });
         self.p.types.tag_bases.insert(sid, class);
         self.p.types.struct_names.push(name.to_string());
@@ -3194,6 +3226,12 @@ impl<'a> Checker<'a> {
                     return Some((
                         ty,
                         "a saved struct is kept on its own, one for each player".to_string(),
+                    ));
+                }
+                if self.p.structs[*s as usize].value {
+                    return Some((
+                        ty,
+                        "saving a value struct is planned, not built yet".to_string(),
                     ));
                 }
                 if seen.contains(s) {
@@ -5001,6 +5039,7 @@ impl<'a> Checker<'a> {
             }
             Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => false,
             Ty::Struct(s, _) if self.p.structs[*s as usize].per_player => false,
+            Ty::Struct(s, _) if self.p.structs[*s as usize].value => false,
             Ty::Struct(s, _) => {
                 seen.push(ty);
                 let ok = self.p.structs[*s as usize]
@@ -5930,7 +5969,7 @@ impl<'a> Checker<'a> {
             } => {
                 let special = mods
                     .iter()
-                    .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "entity"));
+                    .any(|m| matches!(m.text.as_str(), "saved" | "tag" | "entity" | "value"));
                 if !generics.is_empty() && mods.iter().any(|m| m.text == "player") {
                     self.error(
                         name.span,
@@ -5940,7 +5979,9 @@ impl<'a> Checker<'a> {
                     let word = &mods.last().unwrap().text;
                     self.planned(name.span, &format!("a generic {word} struct"));
                 } else if !supers.is_empty()
-                    && !mods.iter().any(|m| m.text == "tag" || m.text == "asset")
+                    && !mods
+                        .iter()
+                        .any(|m| m.text == "tag" || m.text == "asset" || m.text == "value")
                     && !mods.is_empty()
                 {
                     let word = &mods.last().unwrap().text;
@@ -6705,6 +6746,18 @@ impl<'a> Checker<'a> {
                     Ty::Struct(sid, _) | Ty::Entity(sid) => {
                         let def = &self.p.structs[sid as usize];
                         match def.fields.iter().find(|(n, _, _)| *n == field.text) {
+                            Some(_) if def.value => {
+                                let msg = format!(
+                                    "`{}` is a value struct, so its fields are fixed once it is made",
+                                    def.name
+                                );
+                                let help = format!(
+                                    "make a new one with the field changed: `{}({}: ...)`",
+                                    def.name, field.text
+                                );
+                                self.diags.push(Diagnostic::new(tspan, msg).help(help));
+                                return;
+                            }
                             Some(&(_, ty, _)) => {
                                 let ty = self.of_args(oty, ty);
                                 (Place::Field(o, field.text.clone()), ty)
@@ -10998,7 +11051,11 @@ impl<'a> Checker<'a> {
         let oty = self.p.expr(o).ty;
         if let Ty::Struct(sid, _) = *self.p.types.get(oty) {
             let def = &self.p.structs[sid as usize];
-            let kind = if def.saved {
+            let kind = if def.value {
+                Some(
+                    "a value struct's fields never change, so the one value serves wherever it goes",
+                )
+            } else if def.saved {
                 Some("a saved struct is each player's own, and a copy would be saved nowhere")
             } else if def.per_player {
                 Some("a player struct is each player's own, and a copy would be nobody's")
