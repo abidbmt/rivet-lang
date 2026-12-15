@@ -5,7 +5,7 @@
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1224 12 1232 0 1318 1 1322 22 1326 0 1328 1 1329 8 1330 1 1342 6 1355 12 1365 13 1372 16 1385 22 1395 23 1407 26 1420 30 1421 31 1424 34 1425 35 1431 36 1435 34 1443 39 1444 40 1450 41 1452 42 1455 39 1463 45 1464 46 1468 0", {"players.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 1226 12 1234 0 1320 1 1324 22 1328 0 1330 1 1331 8 1332 1 1344 6 1357 12 1367 13 1374 16 1387 22 1397 23 1409 26 1422 30 1423 31 1426 34 1427 35 1433 36 1437 34 1445 39 1446 40 1452 41 1454 42 1457 39 1465 45 1466 46 1470 0", {"players.rivet", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -662,6 +662,8 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 
 	return {
 		name = name,
+		-- Its data store: its name, or the old name `@was` gives.
+		store = name,
 		fresh = fresh,
 		fields = fields,
 		mirror = mirror,
@@ -778,7 +780,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				error("this place is not published, so it has no data stores", 0)
 			end
 
-			s = open(saved.name)
+			s = open(saved.store)
 			stores[saved] = s
 		end
 

@@ -734,7 +734,8 @@ impl Server {
     }
 
     /// What can be renamed at a point: a name the program declares, and not
-    /// one whose old name stays in the place or in players' saves.
+    /// one whose old name stays in players' saves with no `@was` to keep it:
+    /// a saved enum's case, or a saved field renamed once already.
     fn renamable(a: &Analysis, at: u32) -> Result<(Span, Sym), Failed> {
         let Some((span, meaning)) = a.meaning_at(at) else {
             return Err(Failed("no name here that this program declares".into()));
@@ -747,14 +748,6 @@ impl Server {
         };
         let p = &a.program;
         match sym {
-            Sym::Struct(s) if p.structs[s as usize].saved => Err(Failed(format!(
-                "`{}` names the data store every player's save is in: renamed, every save would be lost",
-                p.structs[s as usize].name
-            ))),
-            Sym::Struct(s) if p.structs[s as usize].tag.is_some() => Err(Failed(format!(
-                "`{}` is the tag on Instances in the place too: renamed, those tagged in Studio would no longer be found",
-                p.structs[s as usize].name
-            ))),
             Sym::Case(e, _) if saved_enum(a, e) => Err(Failed(format!(
                 "saves hold `{}`'s cases by name: renamed, a save holding this one would load the field's default",
                 p.enums[e as usize].name
@@ -810,6 +803,36 @@ impl Server {
             .into_iter()
             .map(|sp| (a.part_of(sp.start), sp, new.to_string()))
             .collect();
+        // A saved or tag struct keeps its old name for its data store or
+        // its tag: `@was(Garden)` above it, once; renamed back to that
+        // name, it needs none.
+        if let Sym::Struct(s) = sym
+            && let def = &a.program.structs[s as usize]
+            && (def.saved || def.tag.is_some())
+            && let Some(at) = a.def_span(sym)
+        {
+            let part = a.part_of(at.start);
+            let line_start = |i: u32| a.file.text[..i as usize].rfind('\n').map_or(0, |i| i + 1);
+            match &def.kept_as {
+                None => {
+                    let start = line_start(at.start);
+                    let indent: String = a.file.text[start..]
+                        .chars()
+                        .take_while(|c| *c == ' ' || *c == '\t')
+                        .collect();
+                    let at = Span::new(start, start);
+                    edits.push((part, at, format!("{indent}@was({})\n", def.name)));
+                }
+                Some((old, was)) if old == new => {
+                    let start = line_start(was.start);
+                    let end = a.file.text[was.end as usize..]
+                        .find('\n')
+                        .map_or(a.file.text.len(), |i| was.end as usize + i + 1);
+                    edits.push((a.part_of(was.start), Span::new(start, end), String::new()));
+                }
+                Some(_) => {}
+            }
+        }
         // A saved field keeps its old name for the saves already written.
         if let Sym::Field(s, i) = sym
             && keeps_name(a, s)

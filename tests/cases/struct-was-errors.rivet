@@ -1,0 +1,47 @@
+@was(Garden)
+saved struct Garden {
+    coins: int = 0
+}
+
+saved struct Purse {
+    coins: int = 0
+}
+
+@was(Purse)
+saved struct Wallet {
+    coins: int = 0
+}
+
+@was(Bag)
+@was(Sack)
+saved struct Pouch {
+    coins: int = 0
+}
+
+@was("Box")
+saved struct Crate {
+    coins: int = 0
+}
+
+@was(Spinner)
+tag struct Wheel: BasePart {
+    speed: number = 0
+}
+
+@was(Spinner)
+tag struct Fan: BasePart {
+    speed: number = 0
+}
+
+@was(Coin)
+struct Token {
+    worth: int = 1
+}
+
+@was(Hero)
+player struct Fighter {
+    health: int = 100
+}
+
+@was(go)
+fn run() {}

@@ -48,7 +48,8 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    diags.extend(crate::saves::lost(&program, &names, &file));
     // With no errors, the editor shows the warnings `rivet check` gives.
     let diags = if diags.is_empty() && at.is_none() {
         crate::lints::lint(&tree, &program, &names, &file)
