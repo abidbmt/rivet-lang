@@ -14,6 +14,7 @@ pub mod check;
 pub mod cloud;
 pub mod codes;
 pub mod data;
+pub mod debug;
 pub mod dev;
 pub mod diag;
 pub mod doc;
@@ -47,6 +48,7 @@ pub mod share;
 pub mod source;
 pub mod standin;
 pub mod storage;
+pub mod studio;
 pub mod sync;
 pub mod syntax;
 pub mod tests;
@@ -368,6 +370,49 @@ fn plan_tests_now(
         roblox,
         warnings,
     }))
+}
+
+/// The program and its tests' module for `rivet debug`: at -O0, each
+/// statement and last value of the tests off Roblox, and of what they reach,
+/// a place it can stop. `None` when no test runs off Roblox.
+pub fn debug_tests(
+    file: &SourceFile,
+) -> Result<Option<(typed::Program, luau::Luau)>, Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            let (program, _) = checked(file)?;
+            let program = optimize::optimize(program, Level::O0);
+            let mut reach = tests::reach(&program, file);
+            reach.debug = true;
+            let all = program.fns.iter().filter(|f| f.test.is_some()).count();
+            if all == reach.roblox.len() {
+                return Ok(None);
+            }
+            let header = format!(
+                "-- Written by Rivet from {}'s tests for rivet debug. Edit the Rivet file, not this one.",
+                file.name
+            );
+            let storage = storage::Storage::default();
+            let mut module = luau::write_tests(&program, &storage, file, &header, &reach);
+            // Luau leaves a native function's callers out of `debug.info`.
+            module.text = module
+                .text
+                .split_inclusive('\n')
+                .map(|l| {
+                    let indent = l.len() - l.trim_start().len();
+                    match l[indent..].strip_prefix("@native ") {
+                        Some(rest) => format!("{}{rest}", &l[..indent]),
+                        None => l.to_string(),
+                    }
+                })
+                .collect();
+            if let Some(p) = &file.packages {
+                module.beside = p.layout.test_files.clone();
+            }
+            past_limits(std::iter::once(&mut module))?;
+            Ok(Some((program, module)))
+        })
+    })
 }
 
 /// The module `rivet test` runs on Luau's own runtime: the program's tests

@@ -53,7 +53,7 @@ pub fn run() -> Result<(), String> {
 }
 
 /// One message: its headers, then `Content-Length` bytes of JSON.
-fn read_message(input: &mut impl BufRead) -> Option<Json> {
+pub(crate) fn read_message(input: &mut impl BufRead) -> Option<Json> {
     loop {
         let mut length = None;
         loop {

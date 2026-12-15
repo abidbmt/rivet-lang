@@ -121,6 +121,35 @@ check("hover, signature help, the outline, type hints and colours", function()
   assert(#tokens.data > 100, "colours from the server")
 end)
 
+check(":RivetPlay opens Studio on the game's place", function()
+  vim.cmd.edit(game .. "/rules.rivet")
+  vim.cmd("RivetPlay")
+  local opened = game .. "/.studio-opened"
+  local said = wait("Studio opened", function()
+    local f = io.open(opened)
+    if not f then
+      return nil
+    end
+    local text = f:read("*a")
+    f:close()
+    return text ~= "" and text
+  end, 60000)
+  local place = vim.uv.fs_realpath(game .. "/build/place.rbxl")
+  assert(vim.trim(said) == "--task EditFile --localPlaceFile " .. place, said)
+end)
+
+check("with nvim-dap, a Rivet file's debugger is `rivet debug`", function()
+  -- nvim-dap's tables, as the plugin fills them.
+  package.loaded.dap = { adapters = {}, configurations = {} }
+  vim.cmd.edit(game .. "/rules.rivet")
+  vim.cmd("doautocmd FileType rivet")
+  local dap = package.loaded.dap
+  assert(dap.adapters.rivet.command == vim.g.rivet_path, vim.inspect(dap.adapters.rivet))
+  assert(dap.adapters.rivet.args[1] == "debug")
+  assert(dap.configurations.rivet[1].program == "${file}")
+  package.loaded.dap = nil
+end)
+
 local failed = 0
 for _, ch in ipairs(checks) do
   local ok, err = xpcall(ch[2], debug.traceback)

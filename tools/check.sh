@@ -33,6 +33,10 @@ cd "$root/compiler"
 cargo fmt --check
 cargo clippy -q --all-targets -- -D warnings
 
+say "The playground builds against the compiler"
+(cd "$root/site/playground" && cargo check -q)
+cd "$root/compiler"
+
 say "cargo test"
 cargo test -q
 
@@ -71,10 +75,11 @@ if [ "$editors" = yes ]; then
   (cd editors/vscode && npm ci --silent && xvfb-run -a npm test)
   nvim=${NVIM:-$(command -v nvim || true)}
   if [ -z "$nvim" ]; then
-    dir="$HOME/.cache/rivet-nvim/v0.11.6"
+    # Neovim's newest release, fetched again each day.
+    dir="$HOME/.cache/rivet-nvim/stable-$(date -u +%F)"
     if [ ! -x "$dir/nvim-linux-x86_64/bin/nvim" ]; then
       mkdir -p "$dir"
-      curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.11.6/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"
+      curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"
     fi
     nvim="$dir/nvim-linux-x86_64/bin/nvim"
   fi
