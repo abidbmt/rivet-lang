@@ -29,6 +29,7 @@ do
 	do
 		local _1 = Instance.new("TextLabel")
 		_1.Name = "Given"
+		_1.AutoLocalize = false
 		_1.RichText = true
 		_1.Text = shout("Ana")
 		_1.Parent = gui
@@ -54,6 +55,7 @@ gui.Parent = workspace
 local label = Instance.new("TextLabel")
 label.Parent = gui
 label.RichText = true
+label.AutoLocalize = false
 label.Text = shout("Dee")
 local plain = gui:FindFirstChild("Plain")
 
@@ -63,6 +65,7 @@ end
 
 if plain ~= nil then
 	plain.RichText = true
+	plain.AutoLocalize = false
 	plain.Text = shout("Eve")
 end
 

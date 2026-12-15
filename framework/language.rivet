@@ -1,0 +1,627 @@
+-- Written by tools/cldr.py from CLDR 48.0.0 (github.com/unicode-org/cldr-json): change that,
+-- not this. rivet.text reads it.
+
+-- The languages Roblox translates a game into, one case each (creator-docs 922ac3d7,
+-- production/localization/language-codes.md).
+pub enum Language {
+    Albanian
+    Arabic
+    Bengali
+    Bokmal
+    Bosnian
+    Bulgarian
+    Burmese
+    ChineseSimplified
+    ChineseTraditional
+    Croatian
+    Czech
+    Danish
+    Dutch
+    English
+    Estonian
+    Filipino
+    Finnish
+    French
+    Georgian
+    German
+    Greek
+    Hindi
+    Hungarian
+    Indonesian
+    Italian
+    Japanese
+    Kazakh
+    Khmer
+    Korean
+    Latvian
+    Lithuanian
+    Malay
+    Polish
+    Portuguese
+    Romanian
+    Russian
+    Serbian
+    Sinhala
+    Slovak
+    Slovenian
+    Spanish
+    Swedish
+    Thai
+    Turkish
+    Ukrainian
+    Vietnamese
+}
+
+-- Which form of a word a count takes, by CLDR's plural rules: `One` for `1 egg`, `Other` for
+-- `2 eggs`. A language has `Other` and some of the rest.
+pub enum Plural {
+    Zero
+    One
+    Two
+    Few
+    Many
+    Other
+}
+
+-- The language of a Roblox locale id, such as `es-mx` or `zh-tw`; nil for one Roblox doesn't
+-- translate into.
+pub fn language_of_locale(locale: string) -> Language? {
+    let id = string.lower(locale)
+
+    if id == "zh-cn" or string.sub(id, 1, 6) == "zh-cn-" {
+        return .ChineseSimplified
+    }
+
+    if id == "zh-hans" or string.sub(id, 1, 8) == "zh-hans-" {
+        return .ChineseSimplified
+    }
+
+    if id == "zh-sg" or string.sub(id, 1, 6) == "zh-sg-" {
+        return .ChineseSimplified
+    }
+
+    if id == "zh-tw" or string.sub(id, 1, 6) == "zh-tw-" {
+        return .ChineseTraditional
+    }
+
+    if id == "zh-hant" or string.sub(id, 1, 8) == "zh-hant-" {
+        return .ChineseTraditional
+    }
+
+    if id == "zh-hk" or string.sub(id, 1, 6) == "zh-hk-" {
+        return .ChineseTraditional
+    }
+
+    if id == "zh-mo" or string.sub(id, 1, 6) == "zh-mo-" {
+        return .ChineseTraditional
+    }
+
+    let head = string.match(id, "^%a+") ?? ""
+
+    match head {
+        "sq" => .Albanian
+        "ar" => .Arabic
+        "bn" => .Bengali
+        "nb" | "no" => .Bokmal
+        "bs" => .Bosnian
+        "bg" => .Bulgarian
+        "my" => .Burmese
+        "zh" => .ChineseSimplified
+        "hr" => .Croatian
+        "cs" => .Czech
+        "da" => .Danish
+        "nl" => .Dutch
+        "en" => .English
+        "et" => .Estonian
+        "fil" | "tl" => .Filipino
+        "fi" => .Finnish
+        "fr" => .French
+        "ka" => .Georgian
+        "de" => .German
+        "el" => .Greek
+        "hi" => .Hindi
+        "hu" => .Hungarian
+        "id" => .Indonesian
+        "it" => .Italian
+        "ja" => .Japanese
+        "kk" => .Kazakh
+        "km" => .Khmer
+        "ko" => .Korean
+        "lv" => .Latvian
+        "lt" => .Lithuanian
+        "ms" => .Malay
+        "pl" => .Polish
+        "pt" => .Portuguese
+        "ro" => .Romanian
+        "ru" => .Russian
+        "sr" => .Serbian
+        "si" => .Sinhala
+        "sk" => .Slovak
+        "sl" => .Slovenian
+        "es" => .Spanish
+        "sv" => .Swedish
+        "th" => .Thai
+        "tr" => .Turkish
+        "uk" => .Ukrainian
+        "vi" => .Vietnamese
+        _ => nil
+    }
+}
+
+-- The category a whole count takes in a language: `plural_of(2, .Polish)` is `.Few`.
+pub fn plural_of(n: int, language: Language = .English) -> Plural {
+    let i = math.abs(n)
+
+    match language {
+        Albanian | Bokmal | Bulgarian | Danish | Georgian | Greek | Hungarian | Kazakh | Turkish => {
+            if i == 1 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Arabic => {
+            if i == 0 {
+                .Zero
+            } else if i == 1 {
+                .One
+            } else if i == 2 {
+                .Two
+            } else if i % 100 >= 3 and i % 100 <= 10 {
+                .Few
+            } else if i % 100 >= 11 and i % 100 <= 99 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Bengali | Hindi => {
+            if i == 0 or i == 1 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Bosnian | Croatian | Serbian => {
+            if i % 10 == 1 and i % 100 != 11 {
+                .One
+            } else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Czech | Slovak => {
+            if i == 1 {
+                .One
+            } else if i >= 2 and i <= 4 {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Dutch | English | Estonian | Finnish | German | Swedish => {
+            if i == 1 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Filipino => {
+            if (i == 1 or i == 2 or i == 3) or i % 10 != 4 and i % 10 != 6 and i % 10 != 9 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        French => {
+            if i == 0 or i == 1 {
+                .One
+            } else if i != 0 and i % 1000000 == 0 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Italian => {
+            if i == 1 {
+                .One
+            } else if i != 0 and i % 1000000 == 0 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Latvian => {
+            if i % 10 == 0 or i % 100 >= 11 and i % 100 <= 19 {
+                .Zero
+            } else if i % 10 == 1 and i % 100 != 11 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Lithuanian => {
+            if i % 10 == 1 and not (i % 100 >= 11 and i % 100 <= 19) {
+                .One
+            } else if i % 10 >= 2 and i % 10 <= 9 and not (i % 100 >= 11 and i % 100 <= 19) {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Polish => {
+            if i == 1 {
+                .One
+            } else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) {
+                .Few
+            } else if i != 1 and i % 10 >= 0 and i % 10 <= 1 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 12 and i % 100 <= 14 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Portuguese => {
+            if i >= 0 and i <= 1 {
+                .One
+            } else if i != 0 and i % 1000000 == 0 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Romanian => {
+            if i == 1 {
+                .One
+            } else if i == 0 or i != 1 and i % 100 >= 1 and i % 100 <= 19 {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Russian | Ukrainian => {
+            if i % 10 == 1 and i % 100 != 11 {
+                .One
+            } else if i % 10 >= 2 and i % 10 <= 4 and not (i % 100 >= 12 and i % 100 <= 14) {
+                .Few
+            } else if i % 10 == 0 or i % 10 >= 5 and i % 10 <= 9 or i % 100 >= 11 and i % 100 <= 14 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Sinhala => {
+            if i == 0 or i == 1 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Slovenian => {
+            if i % 100 == 1 {
+                .One
+            } else if i % 100 == 2 {
+                .Two
+            } else if i % 100 >= 3 and i % 100 <= 4 {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Spanish => {
+            if i == 1 {
+                .One
+            } else if i != 0 and i % 1000000 == 0 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        _ => .Other
+    }
+}
+
+-- The category a place takes in a language, for its ordinal: 2 is `.Two` in English, for `2nd`.
+pub fn ordinal_plural_of(n: int, language: Language = .English) -> Plural {
+    let i = math.abs(n)
+
+    match language {
+        Albanian => {
+            if i == 1 {
+                .One
+            } else if i % 10 == 4 and i % 100 != 14 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Bengali => {
+            if i == 1 or i == 5 or i == 7 or i == 8 or i == 9 or i == 10 {
+                .One
+            } else if i == 2 or i == 3 {
+                .Two
+            } else if i == 4 {
+                .Few
+            } else if i == 6 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        English => {
+            if i % 10 == 1 and i % 100 != 11 {
+                .One
+            } else if i % 10 == 2 and i % 100 != 12 {
+                .Two
+            } else if i % 10 == 3 and i % 100 != 13 {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        Filipino | French | Malay | Romanian | Vietnamese => {
+            if i == 1 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Georgian => {
+            if i == 1 {
+                .One
+            } else if i == 0 or (i % 100 >= 2 and i % 100 <= 20 or i % 100 == 40 or i % 100 == 60 or i % 100 == 80) {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Hindi => {
+            if i == 1 {
+                .One
+            } else if i == 2 or i == 3 {
+                .Two
+            } else if i == 4 {
+                .Few
+            } else if i == 6 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Hungarian => {
+            if i == 1 or i == 5 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Italian => {
+            if i == 11 or i == 8 or i == 80 or i == 800 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Kazakh => {
+            if i % 10 == 6 or i % 10 == 9 or i % 10 == 0 and i != 0 {
+                .Many
+            } else {
+                .Other
+            }
+        }
+        Swedish => {
+            if (i % 10 == 1 or i % 10 == 2) and i % 100 != 11 and i % 100 != 12 {
+                .One
+            } else {
+                .Other
+            }
+        }
+        Ukrainian => {
+            if i % 10 == 3 and i % 100 != 13 {
+                .Few
+            } else {
+                .Other
+            }
+        }
+        _ => .Other
+    }
+}
+
+-- What a language writes between a number's whole part and the rest.
+pub fn decimal_sign(language: Language) -> string {
+    match language {
+        Arabic | Bengali | Burmese | ChineseSimplified | ChineseTraditional | English | Filipino | Hindi | Japanese | Khmer | Korean | Malay | Sinhala | Thai => "."
+        _ => ","
+    }
+}
+
+-- What a language writes between groups of digits.
+pub fn group_sign(language: Language) -> string {
+    match language {
+        Arabic | Bengali | Burmese | ChineseSimplified | ChineseTraditional | English | Filipino | Hindi | Japanese | Khmer | Korean | Malay | Sinhala | Thai => ","
+        Bosnian | Croatian | Danish | Dutch | German | Greek | Indonesian | Italian | Portuguese | Romanian | Serbian | Slovenian | Spanish | Turkish | Vietnamese => "."
+        French => utf8.char(8239)
+        _ => utf8.char(160)
+    }
+}
+
+-- How a language groups a whole number's digits: the group nearest the point, those before
+-- it, and how many digits a number needs before it is grouped at all.
+pub fn grouping(language: Language) -> (int, int, int) {
+    match language {
+        Albanian | Bulgarian | Estonian | Georgian | Hungarian | Italian | Latvian | Polish | Slovenian | Spanish => (3, 3, 5)
+        Bengali | Hindi => (3, 2, 4)
+        _ => (3, 3, 4)
+    }
+}
+
+-- What a language writes between the two names of a list of two.
+pub fn list_two(language: Language) -> string {
+    match language {
+        Albanian => " dhe "
+        Arabic => " و"
+        Bengali => " এবং "
+        Bokmal | Danish => " og "
+        Bulgarian | Russian | Serbian => " и "
+        Burmese => "နှင့် "
+        ChineseSimplified | ChineseTraditional => "和"
+        Czech | Slovak => " a" + utf8.char(160)
+        Dutch => " en "
+        English => " and "
+        Estonian | Finnish => " ja "
+        Filipino => " at "
+        French => " et "
+        Georgian => " და "
+        German => " und "
+        Greek => " και "
+        Hindi => " और "
+        Hungarian => " és "
+        Indonesian | Malay => " dan "
+        Italian | Portuguese => " e "
+        Japanese => "、"
+        Kazakh => " және "
+        Khmer => " និង" + utf8.char(8203)
+        Korean => " 및 "
+        Latvian => " un "
+        Lithuanian => " ir "
+        Romanian => " și "
+        Sinhala => " සහ "
+        Slovenian => " in "
+        Spanish => " y "
+        Swedish => " och "
+        Thai => "และ"
+        Turkish => " ve "
+        Ukrainian => " і "
+        Vietnamese => " và "
+        _ => " i "
+    }
+}
+
+-- What a language writes between names of a longer list, all but the last two.
+pub fn list_more(language: Language) -> string {
+    match language {
+        Arabic => " و"
+        Burmese => " - "
+        ChineseSimplified | ChineseTraditional | Japanese => "、"
+        Thai => " "
+        _ => ", "
+    }
+}
+
+-- What a language writes between the last two names of a longer list.
+pub fn list_last(language: Language) -> string {
+    match language {
+        Albanian => " dhe "
+        Arabic => " و"
+        Bengali => " এবং "
+        Bokmal | Danish => " og "
+        Bulgarian | Russian | Serbian => " и "
+        Burmese => "နှင့် "
+        ChineseSimplified | ChineseTraditional => "和"
+        Czech => " a" + utf8.char(160)
+        Dutch => " en "
+        English => " and "
+        Estonian | Finnish => " ja "
+        Filipino => ", at "
+        French => " et "
+        Georgian => " და "
+        German => " und "
+        Greek => " και "
+        Hindi => ", और "
+        Hungarian => " és "
+        Indonesian => ", dan "
+        Italian | Portuguese => " e "
+        Japanese => "、"
+        Kazakh => ", "
+        Khmer => " និង "
+        Korean => " 및 "
+        Latvian => " un "
+        Lithuanian => " ir "
+        Malay => " dan "
+        Romanian => " și "
+        Sinhala => ", සහ "
+        Slovak => " a "
+        Slovenian => " in "
+        Spanish => " y "
+        Swedish => " och "
+        Thai => " และ"
+        Turkish => " ve "
+        Ukrainian => " і "
+        Vietnamese => " và "
+        _ => " i "
+    }
+}
+
+-- What a language writes before and after a place for its short ordinal, as CLDR's
+-- `%digits-ordinal` writes it (the masculine form, where it has forms), by the place's
+-- category; nil where CLDR gives no short ordinal.
+pub fn ordinal_parts(place: Plural, language: Language) -> (string, string)? {
+    match language {
+        Arabic | Greek | Russian => ("", "")
+        ChineseSimplified | ChineseTraditional | Japanese => ("第", "")
+        Dutch => ("", "e")
+        English => {
+            let after = match place {
+                One => "st"
+                Two => "nd"
+                Few => "rd"
+                _ => "th"
+            }
+
+            ("", after)
+        }
+        Filipino => ("ika", "")
+        French => {
+            let after = match place {
+                One => "er"
+                _ => "e"
+            }
+
+            ("", after)
+        }
+        Hindi => {
+            let after = match place {
+                One => "ला"
+                Two => "रा"
+                Few => "था"
+                Many => "ठा"
+                _ => "वाँ"
+            }
+
+            ("", after)
+        }
+        Indonesian => ("ke-", "")
+        Kazakh => {
+            let after = match place {
+                Many => "-шы"
+                _ => "-ші"
+            }
+
+            ("", after)
+        }
+        Khmer => ("ទី", "")
+        Korean => ("", "번째")
+        Portuguese => ("", "º")
+        Romanian => ("", "a")
+        Spanish => ("", ".º")
+        Swedish => {
+            let after = match place {
+                One => ":a"
+                _ => ":e"
+            }
+
+            ("", after)
+        }
+        Thai => ("ที่" + utf8.char(160), "")
+        Ukrainian => {
+            let after = match place {
+                Few => "-ій"
+                _ => "-ий"
+            }
+
+            ("", after)
+        }
+        Vietnamese => ("thứ ", "")
+        _ => nil
+    }
+}

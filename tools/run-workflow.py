@@ -83,14 +83,27 @@ def steps_of(text):
 
 
 def expand(value):
-    """`${{ secrets.X }}` and `${{ env.X }}`, from this process's environment."""
+    """`${{ secrets.X }}` and `${{ env.X }}`, from this process's environment;
+    `github.token`, the job's own token, from `$GITHUB_TOKEN`, else the GitHub
+    CLI's; `a || b`, the first that isn't empty."""
 
-    def one(m):
-        expr = m.group(1).strip()
+    def term(expr):
+        if expr == "github.token":
+            if os.environ.get("GITHUB_TOKEN"):
+                return os.environ["GITHUB_TOKEN"]
+            got = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True)
+            return got.stdout.strip() if got.returncode == 0 else ""
         kind, _, name = expr.partition(".")
         if kind not in ("secrets", "env"):
             fail(f"`${{{{ {expr} }}}}` is not something this runs")
         return os.environ.get(name, "")
+
+    def one(m):
+        for expr in m.group(1).split("||"):
+            value = term(expr.strip())
+            if value:
+                return value
+        return ""
 
     return re.sub(r"\$\{\{(.*?)\}\}", one, value)
 

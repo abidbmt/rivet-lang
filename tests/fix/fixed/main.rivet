@@ -1,4 +1,4 @@
-use moves.{Heavy, Countdown}
+use moves.{Heavy, Countdown, Step}
 
 saved struct Garden {
     coins: int = 0
@@ -49,3 +49,10 @@ fn halfway(low: number, high: number) -> number {
 }
 
 print(halfway(2, 4))
+
+for step in Step.cases {
+    print(step)
+}
+
+let order: [Step] = Step.cases
+print(order.len())

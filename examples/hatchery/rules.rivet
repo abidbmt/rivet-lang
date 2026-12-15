@@ -1,4 +1,4 @@
-use rivet.text.{grouped, short, count, listed}
+use rivet.text.{grouped, short}
 use rivet.random.{pick}
 
 -- The birds an egg hatches, rarest last.
@@ -8,37 +8,6 @@ pub enum Bird {
     Owl
     Peacock
     Phoenix
-
-    fn all() -> [Bird] {
-        [.Sparrow, .Goose, .Owl, .Peacock, .Phoenix]
-    }
-
-    fn name(self) -> string {
-        match self {
-            Sparrow => "Sparrow"
-            Goose => "Goose"
-            Owl => "Owl"
-            Peacock => "Peacock"
-            Phoenix => "Phoenix"
-        }
-    }
-
-    -- `3 Sparrows`, `1 Goose`, `2 Geese`.
-    fn counted(self, n: int) -> string {
-        match self {
-            Goose => count(n, "Goose", "Geese")
-            Phoenix => count(n, "Phoenix", "Phoenixes")
-            _ => count(n, self.name())
-        }
-    }
-
-    -- `a Peacock`, `an Owl`.
-    fn one(self) -> string {
-        match self {
-            Owl => "an Owl"
-            _ => "a {self.name()}"
-        }
-    }
 
     -- Coins a bird lays each second at its owner's nest.
     fn coins(self) -> int {
@@ -80,7 +49,7 @@ pub fn chance(bird: Bird, warmth: int) -> number {
     let lift = 1.5 ^ warmth
 
     if bird == .Sparrow {
-        let rarer = Bird.all().filter(|b| b != .Sparrow).map(|b| chance(b, warmth))
+        let rarer = Bird.cases.filter(|b| b != .Sparrow).map(|b| chance(b, warmth))
         var taken = 0.0
 
         for c in rarer {
@@ -99,14 +68,14 @@ pub fn chance(bird: Bird, warmth: int) -> number {
 
 -- The bird an egg hatches, from a roll between 0 and 1.
 pub fn hatch_of(roll: number, warmth: int) -> Bird {
-    pick(Bird.all(), |b| chance(b, warmth), roll) ?? .Sparrow
+    pick(Bird.cases, |b| chance(b, warmth), roll) ?? .Sparrow
 }
 
 -- One in how many eggs hatch a bird, rounded to the nearest.
 pub fn odds(bird: Bird, warmth: int) -> int {
     var all = 0.0
 
-    for b in Bird.all() {
+    for b in Bird.cases {
         all += chance(b, warmth)
     }
 
@@ -139,12 +108,6 @@ pub fn income(birds: [Bird: int]) -> int {
     coins
 }
 
--- What a player hears after a hatch: `You hatched 3 Sparrows and 1 Goose`.
-pub fn hatched_text(got: [Bird: int]) -> string {
-    let parts = Bird.all().filter(|b| (got[b] ?? 0) > 0).map(|b| b.counted(got[b] ?? 0))
-    "You hatched {listed(parts)}"
-}
-
 test("each warmth makes the rare birds one and a half times as likely") {
     expect(odds(.Phoenix, 0) == 1_000)
     expect(odds(.Owl, 0) == 17)
@@ -161,7 +124,4 @@ test("prices and counts read as a shop shows them") {
     expect(grouped(warmth_price(3)) == "102,400")
     expect(income([.Sparrow: 3, .Phoenix: 2]) == 50_003)
     expect(short(income([.Sparrow: 3, .Phoenix: 2])) == "50K")
-    expect(Bird.Goose.counted(2) == "2 Geese")
-    expect(hatched_text([.Sparrow: 3, .Goose: 1]) == "You hatched 3 Sparrows and 1 Goose")
-    expect(hatched_text([.Owl: 1]) == "You hatched 1 Owl")
 }

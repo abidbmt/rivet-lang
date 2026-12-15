@@ -6,10 +6,6 @@ pub enum Plane {
     Airliner
     Jet
 
-    fn all() -> [Plane] {
-        [.Trainer, .Airliner, .Jet]
-    }
-
     fn title(self) -> string {
         match self {
             Trainer => "Trainer"

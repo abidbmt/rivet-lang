@@ -12,9 +12,9 @@ enum-method-errors.rivet:30:11: error[no-member]: `Ore` has no method `wroth`
   30 | print(ore.wroth())
      |           ^^^^^
     help: did you mean `worth`?
-enum-method-errors.rivet:31:11: error[no-member]: `all` has no `self`, so it is called on the enum's name: `Ore.all(...)`
-  31 | print(ore.all())
-     |           ^^^
+enum-method-errors.rivet:31:11: error[no-member]: `rare` has no `self`, so it is called on the enum's name: `Ore.rare(...)`
+  31 | print(ore.rare())
+     |           ^^^^
 enum-method-errors.rivet:32:11: error[no-member]: `worth` is called on a value of `Ore`: `ore.worth(...)`
   32 | print(Ore.worth())
      |           ^^^^^

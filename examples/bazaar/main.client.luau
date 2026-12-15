@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1235 95 1245 2 1246 8 1247 2 1250 12 1251 13 1254 14 1255 13 1256 15 1257 13 1258 16 1259 13 1264 20 1265 21 1266 20 1267 22 1268 20 1269 23 1270 20 1271 13 1273 35 1274 36 1275 35 1277 113 1288 150 1289 151 1290 152 1291 153 1293 155 1294 156 1295 157 1296 156 1297 158 1298 156 1299 159 1300 156 1301 155 1303 162 1304 163 1306 165 1307 166 1309 167 1310 168 1312 170 1313 171 1314 172 1320 165 1321 503 1323 505 1324 506 1328 505 1330 690 1331 691 1332 690 1334 694 1335 695 1338 696 1339 695 1340 698 1341 695 1342 694 1344 703 1345 704 1346 703 1348 707 1349 708 1350 709 1351 710 1352 711 1353 712 1354 713 1355 714 1356 708 1357 707 1359 718 1360 719 1361 720 1362 721 1363 722 1365 723 1366 724 1372 726 1375 727 1380 728 1381 729 1382 730 1383 731 1384 732 1385 733 1386 726 1390 719 1391 726 1393 738 1394 739 1405 740 1413 742 1415 743 1416 744 1417 745 1418 746 1419 747 1420 748 1421 749 1422 742 1426 739 1427 742 1429 754 1431 755 1432 756 1438 758 1443 759 1444 760 1445 761 1446 762 1447 763 1449 764 1450 765 1458 767 1460 768 1465 759 1466 772 1468 773 1473 774 1474 775 1475 776 1476 777 1477 778 1478 779 1479 780 1481 781 1482 782 1489 772 1490 785 1492 786 1498 787 1503 788 1504 789 1505 790 1506 791 1507 792 1508 793 1509 794 1510 795 1512 796 1513 797 1520 785 1521 800 1524 801 1530 802 1535 803 1536 804 1537 805 1538 806 1539 807 1540 808 1541 809 1543 810 1544 811 1551 800 1552 814 1553 815 1554 816 1555 817 1556 818 1557 819 1559 820 1560 821 1566 822 1574 823 1580 824 1581 825 1582 826 1583 827 1584 828 1587 814 1588 831 1589 832 1590 833 1591 834 1592 835 1593 836 1595 837 1596 838 1602 839 1610 840 1616 841 1618 843 1620 844 1633 831 1636 758 1642 0", {"rules.rivet", 0, "hoard.rivet", 91, "look.rivet", 143, "rivet/note.rivet", 161, "market.rivet", 175, "rivet/hits.rivet", 427, "trading.rivet", 488, "screen.rivet", 682, "main.rivet", 848}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1234 91 1244 492 1250 2 1251 8 1252 9 1255 10 1256 9 1257 11 1258 9 1259 12 1260 9 1265 16 1266 17 1267 16 1268 18 1269 16 1270 19 1271 16 1272 9 1274 31 1275 32 1276 31 1278 109 1289 146 1290 147 1291 148 1292 149 1294 151 1295 152 1296 153 1297 152 1298 154 1299 152 1300 155 1301 152 1302 151 1304 158 1305 159 1307 161 1308 162 1310 163 1311 164 1313 166 1314 167 1315 168 1321 161 1323 680 1324 681 1325 680 1327 684 1328 685 1331 686 1332 685 1333 688 1334 685 1335 684 1337 693 1338 694 1339 693 1341 697 1342 698 1343 699 1344 700 1345 701 1346 702 1347 703 1348 704 1349 698 1350 697 1352 708 1353 709 1354 710 1355 711 1356 712 1358 713 1359 714 1365 716 1368 717 1373 718 1374 719 1375 720 1376 721 1377 722 1378 723 1379 716 1383 709 1384 716 1386 728 1387 729 1398 730 1406 732 1408 733 1409 734 1410 735 1411 736 1412 737 1413 738 1414 739 1415 732 1419 729 1420 732 1422 744 1424 745 1425 746 1431 748 1436 749 1437 750 1438 751 1439 752 1440 753 1442 754 1443 755 1451 757 1453 758 1458 749 1459 762 1461 763 1466 764 1467 765 1468 766 1469 767 1470 768 1471 769 1472 770 1474 771 1475 772 1482 762 1483 775 1485 776 1491 777 1496 778 1497 779 1498 780 1499 781 1500 782 1501 783 1502 784 1503 785 1505 786 1506 787 1513 775 1514 790 1518 791 1524 792 1529 793 1530 794 1531 795 1532 796 1533 797 1534 798 1535 799 1537 800 1538 801 1545 790 1546 804 1547 805 1548 806 1549 807 1550 808 1551 809 1553 810 1554 811 1560 812 1568 813 1574 814 1575 815 1576 816 1577 817 1578 818 1581 804 1582 821 1583 822 1584 823 1585 824 1586 825 1587 826 1589 827 1590 828 1596 829 1604 830 1610 831 1612 833 1614 834 1627 821 1630 748 1636 0", {"rules.rivet", 0, "hoard.rivet", 87, "look.rivet", 139, "rivet/note.rivet", 157, "market.rivet", 171, "rivet/hits.rivet", 423, "trading.rivet", 484, "screen.rivet", 672, "main.rivet", 838}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -547,10 +547,10 @@ end
 local rivet_shows = {
 	rivet_set(), -- diggers
 	rivet_set(), -- note
-	rivet_set(), -- offered
 	rivet_set(), -- Hoard.coins
 	rivet_set(), -- Hoard.gems
 	rivet_set(), -- Hoard.necklaces
+	rivet_set(), -- Trader.offered
 	rivet_set(), -- the entries of every [Gem: int]
 	rivet_set(), -- UserInputService.PreferredInput
 }
@@ -667,7 +667,6 @@ end
 
 local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
 local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_show_offer = rivet_remotes:WaitForChild("show_offer")
 local remote_synced_diggers = rivet_remotes:WaitForChild("synced_diggers")
 local remote_input_Hands_work = rivet_remotes:WaitForChild("input Hands.work")
 local remote_input_Hands_swap = rivet_remotes:WaitForChild("input Hands.swap")
@@ -1240,11 +1239,13 @@ end, {
 	{"gem", {maybe = {cases = {"Ruby", "Sapphire", "Emerald"}}}, nil},
 	{"gems", {key = {cases = {"Ruby", "Sapphire", "Emerald"}}, map = "int"}, nil},
 	{"swaps", "int", nil},
-}, rivet_shows[4], rivet_shows[5], rivet_shows[6], rivet_shows[7])
+}, rivet_shows[3], rivet_shows[4], rivet_shows[5], rivet_shows[7])
 
-local function Gem_all()
-	return {0, 1, 2}
-end
+local Trader = rivet_mine("Trader", function()
+	return {offered = ""}
+end, {
+	{"offered", "string", nil},
+}, rivet_shows[6])
 
 @native local function Gem_name(self: number, count: number)
 	if count == 1 then
@@ -1318,14 +1319,6 @@ local function tell(text: string)
 end
 
 remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
-local offered: string = ""
-
-local function show_offer(text: string)
-	offered = text
-	rivet_show(rivet_shows[3])
-end
-
-remote_show_offer.OnClientEvent:Connect(rivet_thread("remote `show_offer`", show_offer, true))
 
 local function digger_text(digger: {any})
 	return digger.name .. " digs " .. Gem_name(digger.gem, 2)
@@ -1376,7 +1369,7 @@ local function gem_box(gem: number)
 				_4.Text = `{held(Hoard.record.gems, gem)}`
 			end
 
-			rivet_follow(_4, _5, rivet_shows[5], rivet_shows[7])
+			rivet_follow(_4, _5, rivet_shows[4], rivet_shows[7])
 			_4.Size = UDim2.new(1, 0, 1, 0)
 			_4.BackgroundTransparency = 1
 			_4.TextColor3 = LIGHT
@@ -1456,7 +1449,7 @@ do
 				end
 
 				do
-					for _, gem: number in Gem_all() do
+					for gem: number = 0, 2 do
 						gem_box(gem).Parent = frame__
 					end
 				end
@@ -1469,7 +1462,7 @@ do
 				textlabel.Text = `{Hoard.record.necklaces} necklaces, {Hoard.record.coins} coins`
 			end
 
-			rivet_follow(textlabel, _11, rivet_shows[4], rivet_shows[6])
+			rivet_follow(textlabel, _11, rivet_shows[3], rivet_shows[5])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 60)
 			textlabel.Size = UDim2.new(0, 340, 0, 30)
@@ -1490,16 +1483,16 @@ do
 			local textlabel_ = Instance.new("TextLabel")
 
 			local function _13()
-				textlabel_.Text = offered
+				textlabel_.Text = Trader.record.offered
 			end
 
-			rivet_follow(textlabel_, _13, rivet_shows[3])
+			rivet_follow(textlabel_, _13, rivet_shows[6])
 
 			local function _14()
-				textlabel_.Visible = offered ~= ""
+				textlabel_.Visible = Trader.record.offered ~= ""
 			end
 
-			rivet_follow(textlabel_, _14, rivet_shows[3])
+			rivet_follow(textlabel_, _14, rivet_shows[6])
 			textlabel_.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel_.Position = UDim2.new(0.5, 0, 0, 96)
 			textlabel_.Size = UDim2.new(0, 420, 0, 36)
@@ -1519,6 +1512,7 @@ do
 
 			textlabel_.Parent = screengui
 			local textlabel__ = Instance.new("TextLabel")
+			textlabel__.AutoLocalize = false
 			textlabel__.RichText = true
 
 			local function _16()
@@ -1646,7 +1640,6 @@ return {
 			Ruby = 0,
 			Sapphire = 1,
 			Emerald = 2,
-			all = Gem_all,
 			name = Gem_name,
 		},
 	},

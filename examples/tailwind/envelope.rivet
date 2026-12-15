@@ -94,7 +94,7 @@ fn stall_speed(plane: Plane, flaps: number) -> Knots {
 }
 
 test("each aircraft stands still on its wheels") {
-    for plane in Plane.all() {
+    for plane in Plane.cases {
         let flight = on_runway(plane)
         let start = flight.at.Position
         calm(flight, Controls(), 10)
@@ -188,7 +188,7 @@ test("stall speeds come from each wing, and flaps lower them") {
     expect(airliner > 135 and airliner < 150)
     expect(landing > 100 and landing < 120)
 
-    for plane in Plane.all() {
+    for plane in Plane.cases {
         expect(stall_speed(plane, 1) < plane.frame().approach / 1.2)
     }
 }
@@ -231,7 +231,7 @@ test("the trainer glides ten metres for each it falls") {
 test("full ailerons roll each aircraft as fast as its kind") {
     var rates: [Plane: number] = [:]
 
-    for plane in Plane.all() {
+    for plane in Plane.cases {
         let flight = aloft(plane, 1000, plane.frame().cruise)
         calm(flight, Controls(throttle: 0.7, gear_down: false, roll: 1), 2)
         rates[plane] = -math.deg(flight.spin.Z)
@@ -246,7 +246,7 @@ test("full ailerons roll each aircraft as fast as its kind") {
 }
 
 test("brakes stop a rolling aircraft straight") {
-    for plane in Plane.all() {
+    for plane in Plane.cases {
         let flight = on_runway(plane)
         flight.speed = Vector3(0, 0, -30)
         calm(flight, Controls(brakes: 1), 20)
@@ -267,7 +267,7 @@ fn land_at(plane: Plane, sink: number) -> Flight {
 }
 
 test("a gentle landing rolls on; a hard one breaks the gear") {
-    for plane in Plane.all() {
+    for plane in Plane.cases {
         let soft = land_at(plane, 1)
         expect(soft.wreck == nil)
         expect(soft.wheels > 0)

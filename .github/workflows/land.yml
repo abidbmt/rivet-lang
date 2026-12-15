@@ -1,0 +1,81 @@
+name: land
+
+# The landing queue: tools/land.py lands each pull request labelled `land`,
+# oldest label first, one at a time. Each is merged with main, the files the
+# compiler writes are written again, `sh tools/check.sh` runs on the merge,
+# and only then does it merge. A thread puts its pull request in the queue
+# with `python3 tools/land.py <number>`.
+#
+# It starts when a pull request is labelled `land`, when a pull request's
+# checks finish (one in the queue may have been waiting on them), and by hand.
+# Every run takes the whole queue, so a run that waits behind another and is
+# replaced by a newer one loses nothing.
+
+on:
+  pull_request_target:
+    types: [labeled]
+  workflow_run:
+    workflows: [tests, release]
+    types: [completed]
+  workflow_dispatch:
+
+# One lander at a time: main moves only under it.
+concurrency:
+  group: land
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  land:
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'land'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      # Main's tools/land.py and tools/catch-up.py, never a branch's: the
+      # repository is public, so the clone needs no token. By hand: the
+      # repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out main
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --quiet "https://github.com/${REPO}.git" .
+          git log -1 --format='main is %h: %s'
+
+      - name: Anything in the queue
+        id: queue
+        env:
+          LAND_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/land.py --queue | tee queue.txt
+          echo "count=$(wc -l < queue.txt)" >> "$GITHUB_OUTPUT"
+          rm queue.txt
+
+      - name: Rust, at the release in rust-toolchain.toml
+        if: steps.queue.outputs.count != '0'
+        run: rustup toolchain install
+
+      - name: Keep the Luau build between runs
+        if: steps.queue.outputs.count != '0'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      # For check.sh's editor tests, when a pull request changes the editors.
+      - name: Node 22
+        if: steps.queue.outputs.count != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The token reaches land.py alone, which keeps it from the code it tests.
+      - name: Land the queue
+        if: steps.queue.outputs.count != '0'
+        env:
+          LAND_TOKEN: ${{ github.token }}
+        run: python3 tools/land.py --run

@@ -278,7 +278,7 @@ client fn menu() -> Frame {
             DIM,
         )
 
-        for plane in Plane.all() {
+        for plane in Plane.cases {
             plane_row(plane)
         }
 
