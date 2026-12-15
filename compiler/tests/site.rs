@@ -373,7 +373,9 @@ fn pages_show_what_the_compiler_does() {
             specs.push(parse(&game, &std::fs::read_to_string(&p).unwrap()));
         }
     }
-    // In the order the games were made.
+    // In the order the games were made; pages of no number, the large
+    // games, by name, whatever order the folder lists them in.
+    specs.sort_by(|a, b| a.game.cmp(&b.game));
     let number = |s: &Spec| -> u32 {
         s.title
             .strip_prefix("Game ")
