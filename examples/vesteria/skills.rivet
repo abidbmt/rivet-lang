@@ -109,7 +109,7 @@ fn finish(player: Player) {
 }
 
 fn show_near(at: Vector3, skill: Skill, radius: number) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
 
         if (root.Position - at).Magnitude <= SEEN_FROM {
@@ -124,7 +124,7 @@ pub fn regenerate(player: Player) {
     let at = root.Position
     let info = Skill.Regeneration.info()
 
-    for other in Players.playing {
+    for other in Players.playing() {
         let them = other.Character?.HumanoidRootPart ?? continue
         let humanoid = other.Character?.Humanoid ?? continue
 

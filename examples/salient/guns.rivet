@@ -105,7 +105,7 @@ pub fn step_rounds(dt: number) {
         }
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
 
         if soldier.tracers.len() > 0 {

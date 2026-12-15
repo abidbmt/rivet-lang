@@ -146,7 +146,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "`*` takes `self` alone, for `-x`*",
             "`*` takes `self` and one value, the one on its right",
-            "`*` is called on a `*`, so it takes `self` first",
+            "`*` is called on * `*`, so it takes `self` first",
             "`*` gives back a value, after `->`",
             "`*` takes exactly the value on its right",
             "`fn *` is a struct's or an enum's operator",
@@ -585,6 +585,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
         "twice",
         &[
             "* is the remote that sends `*`*",
+            "`*` is Roblox's own member of `*`",
+            "a method an `impl` adds to `*` starts with a lower case letter*",
             "* is set twice",
             "* writes every case of * again: *",
             "* is named twice after `->`",
@@ -655,6 +657,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "this cannot be changed",
             "* is a `let`, which never changes",
             "* can be read but not set",
+            "`*` is a method, and can't be set",
         ],
     ),
     (
@@ -722,6 +725,12 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a remote: call it",
             "`Enum.*` is an enum; name one of its items",
             "* is a function: call it",
+            "`*` is a method: `*` calls it",
+            "who is in a part is a call now*",
+            "who can play is a call now*",
+            "a player's life is a call now*",
+            "`*` is the game's own: its methods go inside it",
+            "an `impl` adds methods to a Roblox class, and `*` is none",
             "* holds functions and values; use one*",
             "* is a built-in function: call it",
             "* is a class; make one with *",

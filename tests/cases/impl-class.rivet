@@ -1,0 +1,33 @@
+-- Methods an `impl` adds to Roblox's classes, seen on each class that is one.
+impl Instance {
+    fn label(self) -> string {
+        "{self.ClassName} {self.Name}"
+    }
+}
+
+impl Folder {
+    fn tick(self, times: int, shown: block(int)) until life {
+        spawn until life {
+            var n = 0
+
+            while n < times {
+                n += 1
+                await shown(n)
+                await task.wait(0.5)
+            }
+        }
+    }
+}
+
+let arena = Folder(Name: "Arena", Parent: workspace)
+print(arena.label())
+
+arena.tick(5) |n| {
+    print("tick {n}")
+}
+
+spawn {
+    await task.wait(1.2)
+    arena.Destroy()
+    print("gone")
+}

@@ -195,7 +195,7 @@ pub fn watch_every_aircraft(world: Folder) {
         let now = os.clock()
         let wind = weather.wind.Magnitude * 2 + weather.gusts * 2
 
-        for player in Players.playing {
+        for player in Players.playing() {
             let pilot = Pilot.of(player) ?? continue
             let sortie = pilot.sortie ?? continue
             let shell = sortie.craft as? Shell ?? continue

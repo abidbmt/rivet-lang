@@ -38,7 +38,7 @@ pub fn begin_round() {
         row.rings = 0
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         to_base(player)
     }
 }

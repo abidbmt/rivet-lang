@@ -193,7 +193,7 @@ fn hall_key(view: HallView) -> int {
 }
 
 pub fn send_views(m: Match) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let commander = Commander.of(player) ?? continue
         send_to(m, player, commander)
     }

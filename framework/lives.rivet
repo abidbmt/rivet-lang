@@ -1,0 +1,217 @@
+-- Each life of the characters of players who can play: from the
+-- character's coming, or the player's being able to play, until its
+-- Humanoid's health is 0 or it dies, it is removed (a respawn,
+-- `LoadCharacter`, the player's leaving) or destroyed, whichever comes
+-- first. A body that is not a `Character` yet, a Humanoid and a root short,
+-- begins its life when they come. The lives each `on Players.spawned` gave
+-- end first, then the player's own, which `player.life()` reads. The
+-- server hears lives from the start; a client from its first `spawned`.
+
+-- One `on Players.spawned`: its lines, and the life it gave each player.
+struct RivetSpawner {
+    heard: block(Player, Character, Lifetime)
+    lives: [Player: Lifetime]
+    live: bool
+}
+
+-- A player's character: the body and its life while it lives, and what is
+-- heard of the body.
+struct RivetLiving {
+    body: Model?
+    character: Character?
+    life: Lifetime?
+    watch: Lifetime?
+}
+
+var spawners: [RivetSpawner] = []
+var livings: [Player: RivetLiving] = [:]
+var lives_heard = false
+
+-- A life ends: each `spawned`'s first, then the player's own.
+fn life_stops(player: Player, l: RivetLiving) {
+    l.watch?.end()
+    l.watch = nil
+    let life = l.life
+    l.life = nil
+    l.body = nil
+    l.character = nil
+    let ended = life ?? return
+
+    for s in spawners.copy() {
+        if let own = s.lives[player] {
+            s.lives.remove(player)
+            own.end()
+        }
+    }
+
+    ended.end()
+}
+
+-- A body begins its life once it is a `Character` while its health is over
+-- 0. Whether it is one. `Died` is heard beside the health, since Roblox
+-- fires it "usually" at 0 health (creator-docs `922ac3d`, Humanoid.yaml);
+-- a server that isn't running, as a Luau execution task's, fires neither it
+-- nor anything else of physics.
+fn life_begins(player: Player, l: RivetLiving, body: Model) -> bool {
+    let character = body as? Character ?? return false
+    l.watch?.end()
+    l.watch = nil
+    let humanoid = character.Humanoid
+
+    if humanoid.Health <= 0 {
+        return true
+    }
+
+    let life = Lifetime()
+    let watch = Lifetime()
+    l.body = body
+    l.character = character
+    l.life = life
+    l.watch = watch
+
+    on humanoid.GetPropertyChangedSignal("Health") until watch {
+        if humanoid.Health <= 0 and l.life == life {
+            life_stops(player, l)
+        }
+    }
+
+    if RunService.IsRunning() {
+        on humanoid.Died until watch {
+            if l.life == life {
+                life_stops(player, l)
+            }
+        }
+    }
+
+    on body.Destroying until watch {
+        if l.life == life {
+            life_stops(player, l)
+        }
+    }
+
+    for s in spawners.copy() {
+        give_life(s, player)
+    }
+
+    true
+}
+
+-- A new body: the last life ends, and this one begins, or once its
+-- Humanoid and root come.
+fn life_starts(player: Player, l: RivetLiving, body: Model?) {
+    life_stops(player, l)
+    let b = body ?? return
+
+    if life_begins(player, l, b) {
+        return
+    }
+
+    let watch = Lifetime()
+    l.watch = watch
+
+    on b.ChildAdded until watch {
+        let now = player.Character as? Model
+
+        if l.life == nil and now == b {
+            life_begins(player, l, b)
+        }
+    }
+}
+
+-- One `spawned`'s lines run for a player's life, once a life.
+fn give_life(s: RivetSpawner, player: Player) {
+    let l = livings[player] ?? return
+    let character = l.character ?? return
+
+    if not s.live or l.life == nil or s.lives[player] != nil {
+        return
+    }
+
+    let life = Lifetime()
+    let run = s.heard
+    s.lives[player] = life
+
+    spawn {
+        await run(player, character, life)
+    }
+}
+
+fn drop_spawner(s: RivetSpawner) {
+    if not s.live {
+        return
+    }
+
+    s.live = false
+    spawners.retain(|x| x != s)
+
+    for (player, life) in s.lives {
+        s.lives.remove(player)
+        life.end()
+    }
+}
+
+-- A player who can play: each body's life, until they leave.
+fn lives_come(player: Player, stay: Lifetime) {
+    let l = RivetLiving(body: nil, character: nil, life: nil, watch: nil)
+    livings[player] = l
+
+    on player.CharacterAdded until stay |body| {
+        life_starts(player, l, body)
+    }
+
+    on player.CharacterRemoving until stay |body| {
+        if l.body == nil or l.body == body {
+            life_stops(player, l)
+        }
+    }
+
+    on stay.ended {
+        life_stops(player, l)
+        livings.remove(player)
+    }
+
+    life_starts(player, l, player.Character as? Model)
+}
+
+-- Lives heard, once on each side.
+fn hear_lives() {
+    if lives_heard {
+        return
+    }
+
+    lives_heard = true
+    let always = Lifetime()
+
+    on Players.entered until always |player, stay| {
+        lives_come(player, stay)
+    }
+}
+
+hear_lives()
+
+impl Players {
+    -- Runs `heard` as each life of a character of a player who can play
+    -- begins, first for each living already, with a `Lifetime` that ends at
+    -- its death, its removal or the player's leaving, or when it ends.
+    fn spawned(self, heard: block(Player, Character, Lifetime)) until life {
+        hear_lives()
+        let s = RivetSpawner(heard: heard, lives: [:], live: true)
+        spawners.push(s)
+
+        for player in Players.playing() {
+            give_life(s, player)
+        }
+
+        on life.ended {
+            drop_spawner(s)
+        }
+    }
+}
+
+impl Player {
+    -- The life of their character now, or `nil` while it is dead or not
+    -- there. A client hears lives from its first `spawned`.
+    fn life(self) -> Lifetime? {
+        livings[self]?.life
+    }
+}

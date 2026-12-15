@@ -61,7 +61,7 @@ older-forms.rivet:101:5: warning: a leaderboard made by hand
 older-forms.rivet:106:7: warning: `Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet
   106 | print(Players.GetPlayers().len())
       |       ^^^^^^^^^^^^^^^^^^^^
-     help: write `Players.playing`, who can play now; `on Players.entered` runs as each one can
+     help: write `Players.playing()`, who can play now; `on Players.entered` runs as each one can
 older-forms.rivet:113:19: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
   113 |     let toucher = Players.GetPlayerFromCharacter(body) ?? return
       |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

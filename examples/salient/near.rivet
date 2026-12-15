@@ -21,7 +21,7 @@ pub fn track_bodies() {
     cells.clear()
     let now = Moment.now()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
 
         if soldier.life == .Waiting {

@@ -326,7 +326,7 @@ pub fn send_teams() {
     let north = bases_of(.North)
     let south = bases_of(.South)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
         let bases = if soldier.side == .North { north } else { south }
 

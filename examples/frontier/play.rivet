@@ -226,7 +226,7 @@ fn begin() {
     outcome = Outcome()
     lobby.phase = .Playing
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let commander = Commander.of(player) ?? continue
         commander.side = seat_of(player) ?? 0
         commander.fresh()
@@ -282,7 +282,7 @@ fn finish(m: Match) {
         current = nil
         lobby = Lobby()
 
-        for player in Players.playing {
+        for player in Players.playing() {
             lobby.seats.push(Seat(name: player.DisplayName, user: player.UserId))
         }
     }
@@ -292,14 +292,14 @@ fn keep_records(m: Match) {
     var average = 0
     var counted = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         average += Record.of(player)?.rating ?? 1000
         counted += 1
     }
 
     average = if counted > 0 { average // counted } else { 1000 }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let record = Record.of(player) ?? continue
         let side = seat_of(player) ?? continue
         let won = m.winners.contains(side)

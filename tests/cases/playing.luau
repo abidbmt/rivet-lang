@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 524 1 526 3 527 4 529 6 530 7 534 11 535 12 538 15 539 16 540 17 544 0", {"playing.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 384 17 385 18 386 19 387 20 389 23 390 24 392 26 393 27 396 30 398 32 399 33 403 38 404 39 405 40 408 43 409 44 411 46 412 47 413 48 414 49 419 55 420 56 423 57 424 58 427 61 445 63 446 64 450 65 451 66 456 73 457 74 458 75 461 78 462 79 464 81 465 82 466 83 468 85 472 89 473 90 476 93 477 94 478 95 480 97 485 103 486 104 487 105 490 108 491 109 492 110 494 112 495 113 499 117 500 118 501 119 504 122 506 123 524 125 527 126 528 127 532 131 534 133 535 137 536 138 537 139 539 141 540 142 543 145 544 146 548 133 549 152 550 153 551 152 553 156 555 158 556 159 558 161 559 162 565 166 566 167 569 170 570 171 571 172 577 0", {"rivet/players.rivet", 0, "playing.rivet", 155}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -172,37 +172,12 @@ do
 	end
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
-
-	if bag == nil then
-		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
-
-		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
-
-			for _, connection in bag.connections do
-				connection:Disconnect()
-			end
-
-			for thread in bag.threads do
-				if not pcall(task.cancel, thread) then
-					task.defer(task.cancel, thread)
-				end
-			end
-		end)
+	if not ok then
+		task.spawn(error, message, 0)
 	end
-
-	if type(item) == "thread" then
-		bag.threads[item] = true
-	else
-		table.insert(bag.connections, item)
-	end
-
-	return item
 end
 
 local rivet_tied = 0
@@ -405,140 +380,198 @@ local function rivet_life(within: any?): any
 	return life
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
-local rivet_in_heard = {}
+local greet
+local players_in: {any} = {}
+local players_loading: {any} = {}
+local players_heard: boolean = false
+local greeters: {any} = {}
 
-local function rivet_in_run(h: any, player: Player)
-	if h.live and h.stays[player] == nil then
-		local stay = rivet_life()
-		h.stays[player] = stay
-		task.spawn(h.f, player, stay)
+@native local function player_comes(player)
+	players_loading[player] = nil
+
+	if player.Parent == nil or table.find(players_in, player) ~= nil then
+		return
+	end
+
+	table.insert(players_in, player)
+
+	for _, g: {any} in table.clone(greeters) do
+		greet(g, player)
 	end
 end
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
-
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+@native local function player_loads(player)
+	if players_loading[player] ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	players_loading[player] = watch
 
-	for _, h in table.clone(rivet_in_heard) do
-		rivet_in_run(h, player)
-	end
-end
-
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
-		return
-	end
-
-	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
-		return
-	end
-
-	local watch: any
-
-	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
+	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:46", function()
 		if player.Presence == Enum.PlayerPresence.Connected then
-			watch:Disconnect()
-			rivet_in_come(player)
+			rivet_life_end(watch)
+			player_comes(player)
 		end
-	end)
-
-	rivet_in_waits[player] = watch
+	end, true)), watch)
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
-
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+@native local function player_leaves(player)
+	local watch = players_loading[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
-		watch:Disconnect()
+		players_loading[player] = nil
+		rivet_life_end(watch)
 	end
 
-	local i = table.find(rivet_in_list, player)
+	do
+		local _1 = players_in
+		local _2 = 0
 
-	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		for _3 = 1, #_1 do
+			local p = _1[_3]
+
+			if p ~= player then
+				_2 += 1
+				_1[_2] = p
+			end
+		end
+
+		for _3 = #_1, _2 + 1, -1 do
+			_1[_3] = nil
+		end
 	end
 
-	for _, h in table.clone(rivet_in_heard) do
-		local stay = h.stays[player]
+	for _, g: {any} in table.clone(greeters) do
+		local g_stays: {any} = g.stays
+		local stay = g_stays[player]
 
 		if stay ~= nil then
-			h.stays[player] = nil
+			g_stays[player] = nil
 			rivet_life_end(stay)
 		end
 	end
-end)
-
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+@native local function hear_players()
+	if players_heard then
+		return
+	end
+
+	players_heard = true
+	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+		if player.Presence == Enum.PlayerPresence.Connected then
+			player_comes(player)
+		else
+			player_loads(player)
+		end
+	end, true)), always)
+
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+		player_leaves(player)
+	end, true)), always)
+
+	for _, player in Players:GetPlayers() do
+		if player.Presence == Enum.PlayerPresence.Connected then
+			table.insert(players_in, player)
+		else
+			player_loads(player)
+		end
+	end
 end
 
-local function rivet_game_entered(): any
-	return {
-		Connect = function(_, f)
-			local h = { f = f, stays = {}, live = true }
-			table.insert(rivet_in_heard, h)
+@native function greet(g: {any}, player)
+	if not g.live or g.stays[player] ~= nil then
+		return
+	end
 
-			for _, player in table.clone(rivet_in_list) do
-				rivet_in_run(h, player)
+	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local run = g.heard
+	g.stays[player] = stay
+
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+		rivet_run(run, player, stay)
+	end))
+end
+
+@native local function drop_greeter(g: {any})
+	if not g.live then
+		return
+	end
+
+	g.live = false
+
+	do
+		local _4 = greeters
+		local _5 = 0
+
+		for _6 = 1, #_4 do
+			local x = _4[_6]
+
+			if x ~= g then
+				_5 += 1
+				_4[_5] = x
 			end
+		end
 
-			return {
-				Disconnect = function()
-					if not h.live then
-						return
-					end
+		for _6 = #_4, _5 + 1, -1 do
+			_4[_6] = nil
+		end
+	end
 
-					h.live = false
-					local i = table.find(rivet_in_heard, h)
+	local g_stays_: {any} = g.stays
 
-					if i ~= nil then
-						table.remove(rivet_in_heard, i)
-					end
+	for player, stay in table.clone(g_stays_) do
+		g_stays_[player] = nil
+		rivet_life_end(stay)
+	end
+end
 
-					for player, stay in h.stays do
-						h.stays[player] = nil
-						rivet_life_end(stay)
-					end
-				end,
-			}
-		end,
-	}
+hear_players()
+
+@native local function Players_entered(self, heard, life)
+	hear_players()
+	local g: {any} = {heard = heard, stays = {}, live = true}
+	table.insert(greeters, g)
+
+	for _, player in table.clone(players_in) do
+		greet(g, player)
+	end
+
+	life:Connect(rivet_thread("`on` at rivet/players.rivet:145", function()
+		drop_greeter(g)
+	end, true))
+end
+
+local function Players_playing(self)
+	hear_players()
+	return table.clone(players_in)
 end
 
 local seen: {any} = {}
 
-rivet_game_entered():Connect(rivet_thread("`on` at playing.rivet:3", function(player, stay)
+local _7 = rivet_thread("`entered` at playing.rivet:3", function(player, stay)
 	table.insert(seen, player.Name .. " in")
 
 	stay:Connect(rivet_thread("`on` at playing.rivet:6", function()
 		table.insert(seen, player.Name .. " out")
 	end, true))
-end, true))
+end, true)
+
+Players_entered(Players, _7, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at playing.rivet:11", function(player)
 	table.insert(seen, player.Name .. " joining")
 end, true))
 
 local function greet_while(sign)
-	rivet_until(rivet_game_entered():Connect(rivet_thread("`on` at playing.rivet:16", function(player)
+	local _8 = rivet_thread("`entered` at playing.rivet:16", function(player)
 		table.insert(seen, "hello " .. player.Name)
-	end, true)), sign)
+	end, true)
+
+	Players_entered(Players, _8, rivet_life(sign))
 end
 
 return nil

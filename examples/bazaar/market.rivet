@@ -182,7 +182,7 @@ fn barter(player: Player, hoard: Hoard) {
 }
 
 fn stands_in(player: Player, area: Part) -> bool {
-    area.players.contains(player)
+    area.players().contains(player)
 }
 
 -- At the bench a player makes a necklace; at the stall, barters with the merchant.

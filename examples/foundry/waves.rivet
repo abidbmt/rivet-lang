@@ -17,7 +17,7 @@ pub synced var stage = Stage.Break(wave: 1, ends: Moment.now())
 
 -- Every player down comes back, with full health, at the start.
 fn revive_all() {
-    for player in Players.playing {
+    for player in Players.playing() {
         let fighter = Fighter.of(player) ?? continue
 
         if fighter.down {
@@ -30,12 +30,12 @@ fn revive_all() {
 }
 
 fn fighting() -> int {
-    Players.playing.filter(|p| Fighter.of(p)?.down == false).len()
+    Players.playing().filter(|p| Fighter.of(p)?.down == false).len()
 }
 
 -- The automatons of a wave come in through the doors, one a second.
 fn send_wave(wave: int) {
-    let foes = wave_of(wave, Players.playing.len())
+    let foes = wave_of(wave, Players.playing().len())
 
     for (i, foe) in foes.enumerate() {
         let door = DOORS[(i - 1) % DOORS.len() + 1]
@@ -51,7 +51,7 @@ fn send_wave(wave: int) {
 
 -- A wave was held: everyone who fought it may have a new best.
 fn held(wave: int) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let smith = Smith.of(player) ?? continue
         smith.best_wave = math.max(smith.best_wave, wave)
     }

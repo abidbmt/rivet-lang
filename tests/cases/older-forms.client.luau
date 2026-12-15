@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 176 133 178 134 179 135 182 138 188 140 189 141 192 144 193 145 200 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 176 288 178 289 179 290 182 293 188 295 189 296 192 299 193 300 200 0", {"rivet/players.rivet", 0, "older-forms.rivet", 155}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 

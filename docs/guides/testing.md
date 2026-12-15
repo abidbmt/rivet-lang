@@ -209,7 +209,7 @@ skip  a ball falls onto the floor
 1 test: 0 passed, 0 failed, 1 needs physics
 ```
 
-To test who stands where, use `Part.entered` and `Part.players` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
+To test who stands where, use `part.entered` and `part.players()` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
 
 ## Every save, and in CI
 

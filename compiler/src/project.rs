@@ -625,13 +625,45 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             });
         }
     }
-    // The prelude, for a file that names what it gives.
+    // The prelude, for a file that names what it gives; `players`, for one
+    // that hears `on Players.entered` or calls `Players.playing()`; `lives`,
+    // for one that hears `on Players.spawned` or calls `player.life()`;
+    // `parts`, for one that calls a method it adds to parts, `pad.players()`,
+    // or hears `on pad.entered`.
     let names = tree.exprs.iter().any(|e| {
         matches!(&e.kind, crate::syntax::tree::ExprKind::Name(n)
             if crate::framework::PRELUDE_NAMES.contains(&n.as_str()))
     });
-    if names {
-        let file = crate::framework::PRELUDE.to_string();
+    use crate::syntax::tree::ExprKind;
+    let of_players = |e: crate::syntax::tree::ExprId| matches!(&tree.expr(e).kind, ExprKind::Name(p) if p.as_str() == "Players");
+    let member = |e: crate::syntax::tree::ExprId, name: &str| matches!(&tree.expr(e).kind, ExprKind::Field(o, n) if n.text == name && !of_players(*o));
+    let players = (0..tree.exprs.len()).any(|i| {
+        let e = i as crate::syntax::tree::ExprId;
+        matches!(&tree.expr(e).kind, ExprKind::Field(o, n)
+            if of_players(*o) && crate::framework::PLAYERS_MEMBERS.contains(&n.text.as_str()))
+    });
+    let lives = (0..tree.exprs.len()).any(|i| {
+        let e = i as crate::syntax::tree::ExprId;
+        match &tree.expr(e).kind {
+            ExprKind::Field(o, n) => of_players(*o) && n.text == "spawned",
+            ExprKind::Call(f, args) => args.is_empty() && member(*f, "life"),
+            _ => false,
+        }
+    });
+    let parts = (0..tree.exprs.len()).any(|i| {
+        let e = i as crate::syntax::tree::ExprId;
+        member(e, "entered")
+            || matches!(&tree.expr(e).kind, ExprKind::Call(f, _) if member(*f, "players"))
+    });
+    for (file, given) in [
+        (crate::framework::PRELUDE, names),
+        (crate::framework::PLAYERS, players),
+        (crate::framework::LIVES, lives),
+        (crate::framework::PARTS, parts),
+    ] {
+        if !given {
+            continue;
+        }
         let path: Vec<String> = file
             .trim_end_matches(".rivet")
             .split('/')
@@ -639,7 +671,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
             .collect();
         let at = crate::source::Span { start: 0, end: 0 };
         out.push(Use {
-            file,
+            file: file.to_string(),
             path,
             span: at,
             first: at,
@@ -811,6 +843,10 @@ fn in_order(
         visit(name, &texts, &mut order, &mut open, uses, names)?;
     }
     visit("main.rivet", &texts, &mut order, &mut open, uses, names)?;
+    // The files a game reads without `use` run first, so the framework hears
+    // joins before any of the game's own lines do.
+    let given = |n: &String| crate::framework::GIVEN.iter().position(|g| g == n);
+    order.sort_by_key(|n| given(n).unwrap_or(usize::MAX));
     Ok(SourceFile::join(
         order
             .into_iter()

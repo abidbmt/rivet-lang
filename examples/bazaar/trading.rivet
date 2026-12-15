@@ -90,7 +90,7 @@ on Hands.decline.Pressed |player| {
 
 -- An offer from a player who leaves goes with them, as one to them goes with their Trader.
 on Players.PlayerRemoving |player| {
-    for other in Players.playing {
+    for other in Players.playing() {
         let trader = Trader.of(other) ?? continue
 
         if trader.from == player {

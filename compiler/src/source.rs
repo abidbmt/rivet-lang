@@ -148,24 +148,37 @@ impl SourceFile {
         }
     }
 
-    /// One file, compiled alone: with the framework's prelude before it when
-    /// it names what the prelude gives (`every`), as a game's files have it.
+    /// One file, compiled alone: with the framework's files a game reads
+    /// without `use` before it when it names what they give (`every`,
+    /// `Players.playing()`, `pad.players()`), as a game's files have them.
     pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
         let (name, text) = (name.into(), text.into());
-        let prelude = crate::project::uses_of(&text)
-            .is_ok_and(|uses| uses.iter().any(|u| u.file == crate::framework::PRELUDE));
-        if !prelude {
+        // The given files it names, and those they name in turn.
+        let mut named: Vec<&str> = Vec::new();
+        let mut texts = vec![text.as_str()];
+        while let Some(t) = texts.pop() {
+            for u in crate::project::uses_of(t).unwrap_or_default() {
+                if let Some(&(f, t)) = crate::framework::FILES
+                    .iter()
+                    .find(|(f, _)| *f == u.file && crate::framework::GIVEN.contains(f))
+                    && !named.contains(&f)
+                {
+                    named.push(f);
+                    texts.push(t);
+                }
+            }
+        }
+        let mut files: Vec<(String, String)> = crate::framework::GIVEN
+            .iter()
+            .filter(|f| named.contains(f))
+            .filter_map(|f| crate::framework::FILES.iter().find(|(g, _)| g == f))
+            .map(|(f, t)| (f.to_string(), t.to_string()))
+            .collect();
+        if files.is_empty() {
             return SourceFile::new(name, text);
         }
-        let given = crate::framework::FILES
-            .iter()
-            .find(|(f, _)| *f == crate::framework::PRELUDE)
-            .map(|(_, t)| t.to_string())
-            .unwrap_or_default();
-        SourceFile::join(vec![
-            (crate::framework::PRELUDE.to_string(), given),
-            (name, text),
-        ])
+        files.push((name, text));
+        SourceFile::join(files)
     }
 
     /// The files of a project as one text, in the order given, which is the

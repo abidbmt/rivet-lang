@@ -110,7 +110,7 @@ fn winner() -> Player? {
     var top: Player? = nil
     var most = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let runner = Runner.of(player) ?? continue
 
         if runner.picked > most {
@@ -139,7 +139,7 @@ fn play_round() {
     await count_down(ROUND_SECONDS, |left| { stage = .Playing(left) })
     round.end()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let runner = Runner.of(player) ?? continue
         let purse = Purse.of(player) ?? continue
         purse.best_round = math.max(purse.best_round, runner.picked)

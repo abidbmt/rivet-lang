@@ -828,11 +828,11 @@ impl<'a> Linter<'a> {
                     Lint::LoadingPlayers,
                     x.span,
                     "`Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet".into(),
-                    "write `Players.playing`, who can play now; `on Players.entered` runs as each one can",
+                    "write `Players.playing()`, who can play now; `on Players.entered` runs as each one can",
                     Fix::Replace {
-                        title: "Write `Players.playing`".to_string(),
+                        title: "Write `Players.playing()`".to_string(),
                         span: x.span,
-                        text: "Players.playing".to_string(),
+                        text: "Players.playing()".to_string(),
                     },
                 );
             }

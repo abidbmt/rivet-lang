@@ -114,7 +114,7 @@ end)
 ## beside: Who holds the crown
 rivet: round.rivet "pub fn score" to "fn colour_of"
 
-`crown.players` is who is in the crown now. By hand, every player's body is tested against the crown's box each second:
+`crown.players()` is who is in the crown now. By hand, every player's body is tested against the crown's box each second:
 
 ```luau
 local Players = game:GetService("Players")

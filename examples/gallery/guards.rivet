@@ -109,12 +109,12 @@ fn sight_of(guard: Guard, player: Player) -> Vector3? {
 }
 
 fn spotted(guard: Guard) -> Player? {
-    Players.playing.find(|player| sight_of(guard, player) != nil)
+    Players.playing().find(|player| sight_of(guard, player) != nil)
 }
 
 -- Where a guard hears a thief who doesn't sneak, inside the hall and near enough.
 fn heard(guard: Guard) -> Vector3? {
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
 
         if not sneaking(player) and inside(root.Position) and flat(root.Position - guard.body.Position).Magnitude <= HEAR {

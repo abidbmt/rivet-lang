@@ -36,8 +36,8 @@ client fn label(text: string, size: UDim2, at: UDim2) -> TextLabel {
 -- seconds before the boss.
 client fn stage_text(now: Stage) -> string {
     match now {
-        Joining(ends) => "{Players.playing.len()}/{MEMBERS} - {clock_to(ends)}"
-        Ready => "{Players.playing.len()}/{MEMBERS}"
+        Joining(ends) => "{Players.playing().len()}/{MEMBERS} - {clock_to(ends)}"
+        Ready => "{Players.playing().len()}/{MEMBERS}"
         Counting(left) => if left == 0 { "GO!" } else { "{left}" }
         Boss(ends) => "{clock_to(ends)}"
         Playing | Over => ""

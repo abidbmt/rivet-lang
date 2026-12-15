@@ -42,10 +42,10 @@ pub fn start_wave(room: Room) {
         }
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let body = player.Character ?? continue
 
-        if not wave.Inside.players.contains(player) {
+        if not wave.Inside.players().contains(player) {
             body.PivotTo(CFrame(respawn_at))
         }
     }
