@@ -202,6 +202,9 @@ pub struct GunStats {
     dropoff: number = 3
     scale_buff: number = 1.15
     shotgun_reticle: bool = false
+    burst: int = 1              -- shots each pull fires, Burst's four at its own rate
+    burst_rate: number = 0
+    ammo_cost: int = 1
 }
 
 pub enum AttachmentType {

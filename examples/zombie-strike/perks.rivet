@@ -8,6 +8,16 @@ let UPGRADES = [1, 1.15, 1.3, 1.45]
 let NO_UPGRADES: [number] = [1, 1, 1, 1]
 let LOW_PERK_CHANCE = 0.75
 let LEGENDARY_CHANCES = [0.43, 0.32, 0.19, 0.06]
+let DUAL_DAMAGE = 1 - 0.45
+let BURST_SHOTS = 4
+let BURST_RATE = 55
+let BURST_SLOWER = 0.6
+let COWBOY_FIRE_RATE = 1 - 0.35
+let COWBOY_MAGAZINE = 1 - 0.4
+let COWBOY_RELOAD = 1.2
+let RATTATA_DAMAGE = 1 - 0.15
+let LMG_MAGAZINE = 1.6
+let LMG_RELOAD = 3
 
 -- Every perk, in the original's order: a save names each by its place here.
 pub enum Perk {
@@ -242,27 +252,70 @@ pub fn perk_value(perk: Perk, seed: int, upgrades: int, index: int) -> number {
     rolled * (at.upgrades ?? UPGRADES)[upgrades + 1]
 }
 
--- A gun's perks' boosts, added to its stats before its attachment.
+-- A gun's perks' boosts, added to its stats before its attachment, each perk in turn.
 pub fn boost(stats: GunStats, gun: Gun) {
     for roll in gun.perks {
-        for (index, at) in roll.perk.ranges().enumerate() {
-            let stat = at.stat ?? continue
-            let value = perk_value(roll.perk, gun.seed, roll.upgrades, index)
+        let first = if roll.perk.ranges().len() > 0 { perk_value(roll.perk, gun.seed, roll.upgrades, 1) } else { 0 }
 
-            match stat {
-                Damage => {
-                    stats.damage += stats.damage * value
-
-                    if roll.perk == .Gunpowder {
-                        stats.damage = math.floor(stats.damage + 0.5)
-                    }
-                }
-                FireRate => stats.fire_rate += stats.fire_rate * value
-                Magazine => stats.magazine = math.floor(stats.magazine + stats.magazine * value + 0.5)
-                ReloadTime => stats.reload_time += stats.reload_time * value
-                CritChance => stats.crit_chance += stats.crit_chance * value
-                CritDamage => stats.crit_damage += stats.crit_damage * value
+        match roll.perk {
+            -- (1 + its number) grown by its upgrades, where others grow the number alone.
+            ExplosiveRounds => stats.damage *= growth(roll.perk, roll.upgrades) + first
+            DualWield => {
+                stats.damage *= DUAL_DAMAGE
+                stats.fire_rate *= 1 + first
+                stats.magazine = math.floor(0.5 + stats.magazine * (1 + perk_value(roll.perk, gun.seed, roll.upgrades, 2)))
             }
+            Burst => {
+                stats.damage *= 1 + first
+                stats.fire_rate *= 1 - BURST_SLOWER
+                stats.burst = BURST_SHOTS
+                stats.burst_rate = BURST_RATE
+            }
+            DoubleBarrel => {
+                stats.reload_time *= 1 + first
+                stats.shot_size *= 2
+                stats.ammo_cost *= 2
+            }
+            Cowboy => {
+                stats.damage *= 1 + first
+                stats.fire_rate *= COWBOY_FIRE_RATE
+                stats.magazine = math.floor(stats.magazine * COWBOY_MAGAZINE + 0.5)
+                stats.reload_time *= COWBOY_RELOAD
+            }
+            Rattata => stats.damage *= RATTATA_DAMAGE
+            Lmg => {
+                stats.damage *= 1 + first
+                stats.magazine = math.floor(stats.magazine * LMG_MAGAZINE + 0.5)
+                stats.reload_time *= LMG_RELOAD
+            }
+            _ => boost_stats(stats, gun, roll)
+        }
+    }
+}
+
+-- What upgrades multiply a perk's first number by.
+fn growth(perk: Perk, upgrades: int) -> number {
+    (perk.ranges()[1].upgrades ?? UPGRADES)[upgrades + 1]
+}
+
+fn boost_stats(stats: GunStats, gun: Gun, roll: PerkRoll) {
+    for (index, at) in roll.perk.ranges().enumerate() {
+        let stat = at.stat ?? continue
+        let value = perk_value(roll.perk, gun.seed, roll.upgrades, index)
+
+        match stat {
+            Damage => {
+                stats.damage += stats.damage * value
+
+                if roll.perk == .Gunpowder {
+                    stats.damage = math.floor(stats.damage + 0.5)
+                }
+            }
+            FireRate => stats.fire_rate += stats.fire_rate * value
+            Magazine => stats.magazine = math.floor(stats.magazine + stats.magazine * value + 0.5)
+            ReloadTime => stats.reload_time += stats.reload_time * value
+            CritChance => stats.crit_chance += stats.crit_chance * value
+            CritDamage => stats.crit_damage += stats.crit_damage * value
         }
     }
 }

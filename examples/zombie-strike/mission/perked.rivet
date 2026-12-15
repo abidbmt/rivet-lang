@@ -1,15 +1,46 @@
-use items.{Gun}
+use items.{Gun, GunStats}
 use perks.{Perk, perk_value}
 use powerups.{Pace, set_speed}
-use zombies.{Walker}
+use zombies.{Walker, ZombieBody, walkers, hurt_zombie, change_speed}
 use here.{DUNGEON}
+use guns.{Arms}
 
--- What a player's perks remember through one life: their last kill, and the speed Hustle gave
--- them for it.
+-- What a player's perks remember through one life: their last kill, the speed Hustle gave them
+-- for it, and the crits Show of Skill has counted since the last reload.
 pub player struct Perked {
     killed_at: number = -math.huge until life
     hustle: number = 0 until life
     hustles: int = 0 until life
+    skill: int = 0 until life
+}
+
+-- What a player's legendary perks hold through one life, on the server: when each zombie was
+-- last frozen and what burns, Overkilled's damage left over, where Croupled is in its two
+-- crits, and when Buck'd last looked and last stunned.
+player struct Kit {
+    frozen: [Model: number] = [:] until life
+    burning: [Model: Burn] = [:] until life
+    overkill: number? = nil until life
+    croupled: Croup = .Waiting until life
+    pellet_at: number = -math.huge until life
+    stunned_at: number = -math.huge until life
+}
+
+struct Burn {
+    damage: number
+    burns: int = 0
+}
+
+enum Croup {
+    Waiting
+    Natural
+    Next
+}
+
+-- A shot's damage to a zombie, and whether it crits.
+pub struct Struck {
+    damage: number
+    crit: bool
 }
 
 let BERSERK_LIFE_LEFT = 0.25
@@ -19,26 +50,61 @@ let RAMPAGE_TIME = 1.5
 let HUSTLE_TIME = 1.5
 let READIED_TIME = 1.5
 let STRESS_LIFE = 0.3
+let FREEZE_GAP = 4
+let FREEZE_TIME = 1.5
+let ZAP_CHANCE = 0.33
+let ZAP_RANGE = 15
+let ZAPPED = 2
+let BURN_TIMES = 2
+let DOUBLE_SHOT = 2
+let PELLET_GAP = 0.1
+let STUN_GAP = 2
+let STUN_TIME = 1
+let BLAST = 15
 
 -- A perk's `index`th number on this gun.
 fn value(gun: Gun, perk: Perk, upgrades: int, index: int) -> number {
     perk_value(perk, gun.seed, upgrades, index)
 }
 
--- A shot's damage to a zombie, after each perk of the gun in turn: Vampire heals by what it
--- deals, and the rest deal more when the player is low, near, finishing it off, on a kill
--- streak, or facing a boss or a special zombie.
-pub fn dealt(player: Player, gun: Gun, walker: Walker, damage: number) -> number {
-    let body = player.Character ?? return damage
-    let perked = Perked.of(player) ?? return damage
+-- A shot at a zombie, after each perk of the gun in turn. First what the hit does: Vampire
+-- heals, Cold Rounds slows it, Overkilled keeps what a kill leaves over, Zap hurts two near
+-- it, Incendiary Rounds sets it alight, Buck'd stuns it. Then what it deals: more when the
+-- player is low, near, finishing it off, on a kill streak, facing a boss or a special zombie,
+-- on a lucky double, a crit's follow-up, each crit since the last reload, or each bullet left.
+-- A crit lands as the gun rolls it, unless Croupled forces one.
+pub fn hit(player: Player, gun: Gun, walker: Walker, damage: number, crit_chance: number) -> Struck {
+    let body = player.Character ?? return Struck(damage: damage, crit: false)
+    let perked = Perked.of(player) ?? return Struck(damage: damage, crit: false)
+    let kit = Kit.of(player) ?? return Struck(damage: damage, crit: false)
+    let arms = Arms.of(player) ?? return Struck(damage: damage, crit: false)
+    let zombie = walker.body.Humanoid
     var dealt = damage
+    var crit = math.random() <= crit_chance
+    var forced = false
 
     for roll in gun.perks {
         let more = value(gun, roll.perk, roll.upgrades, 1)
-        let zombie = walker.body.Humanoid
 
         match roll.perk {
             Vampire => body.Humanoid.Health += dealt * more
+            ColdRounds => freeze(kit, walker, more)
+            Overkilled => {
+                if zombie.Health - dealt < 0 and kit.overkill == nil {
+                    kit.overkill = dealt - zombie.Health
+
+                    after(more) {
+                        kit.overkill = nil
+                    }
+                }
+
+                if walker.kind != .Boss {
+                    dealt += kit.overkill ?? 0
+                }
+            }
+            Zap => zap(player, walker, dealt * (1 + more))
+            IncendiaryRounds => burn(player, kit, walker, dealt, more)
+            Buckd => stun(kit, walker, more)
             Berserk => {
                 if body.Humanoid.Health <= body.Humanoid.MaxHealth * BERSERK_LIFE_LEFT {
                     dealt *= 1 + more
@@ -69,16 +135,144 @@ pub fn dealt(player: Player, gun: Gun, walker: Walker, damage: number) -> number
                     dealt *= 1 + more
                 }
             }
+            DoubleShot => {
+                if math.random() <= more {
+                    dealt *= DOUBLE_SHOT
+                }
+            }
+            Croupled => {
+                if kit.croupled == .Next {
+                    dealt *= 1 + more
+                }
+            }
+            ShowOfSkill => dealt *= (1 + more) ^ perked.skill
+            Rattata => dealt *= (1 + more / 100) ^ (arms.ammo + 1)
             _ => {}
+        }
+
+        if crit {
+            match roll.perk {
+                Croupled => {
+                    if not forced {
+                        kit.croupled = .Natural
+                    }
+                }
+                ShowOfSkill => perked.skill += 1
+                _ => {}
+            }
+        }
+
+        if roll.perk == .Croupled and not forced {
+            match kit.croupled {
+                Next => {
+                    kit.croupled = .Waiting
+                    crit = true
+                    forced = true
+                }
+                Natural => kit.croupled = .Next
+                Waiting => {}
+            }
         }
     }
 
-    dealt
+    Struck(damage: dealt, crit: crit)
 }
 
--- A player's shot killed a zombie: Eater heals them by a share of their health, and Hustle
--- speeds them up until a second and a half after their last kill.
-pub fn killed(player: Player, gun: Gun) {
+fn freeze(kit: Kit, walker: Walker, slower: number) {
+    if os.clock() - (kit.frozen[walker.body] ?? -math.huge) < FREEZE_GAP {
+        return
+    }
+
+    kit.frozen[walker.body] = os.clock()
+    change_speed(walker, -slower, FREEZE_TIME)
+    let frost = ParticleEmitter(Color: ColorSequence.new(Color3.fromRGB(170, 220, 255)), Rate: 0, Parent: walker.body.HumanoidRootPart)
+    frost.Emit(10)
+
+    after(FREEZE_TIME) {
+        frost.Destroy()
+    }
+}
+
+fn zap(player: Player, walker: Walker, damage: number) {
+    if math.random() > ZAP_CHANCE {
+        return
+    }
+
+    let from = walker.body.HumanoidRootPart
+    let zapped: [BasePart] = []
+
+    for other in walkers.copy() {
+        if other.body == walker.body or other.body.Humanoid.Health <= 0 {
+            continue
+        }
+
+        if (other.body.HumanoidRootPart.Position - from.Position).Magnitude <= ZAP_RANGE {
+            hurt_zombie(other, damage, player)
+            zapped.push(other.body.HumanoidRootPart)
+
+            if zapped.len() == ZAPPED {
+                break
+            }
+        }
+    }
+
+    zapped_seen.all(from, zapped)
+}
+
+-- A zombie set alight burns once a second, twice, by a share of the most a shot dealt it; a
+-- new shot starts the count again.
+fn burn(player: Player, kit: Kit, walker: Walker, damage: number, share: number) {
+    if let burning = kit.burning[walker.body] {
+        burning.damage = math.max(damage, burning.damage)
+        burning.burns = 0
+        return
+    }
+
+    let burning = Burn(damage: damage)
+    kit.burning[walker.body] = burning
+    let fire = Fire(Size: 4, Parent: walker.body.HumanoidRootPart)
+
+    spawn until walker.alive {
+        defer {
+            fire.Destroy()
+            kit.burning.remove(walker.body)
+        }
+
+        while burning.burns < BURN_TIMES {
+            await task.wait(1)
+            hurt_zombie(walker, burning.damage * share, player)
+            burning.burns += 1
+        }
+    }
+}
+
+fn stun(kit: Kit, walker: Walker, chance: number) {
+    if os.clock() - kit.pellet_at <= PELLET_GAP or os.clock() - kit.stunned_at <= STUN_GAP {
+        return
+    }
+
+    if walker.kind == .Boss {
+        return
+    }
+
+    kit.pellet_at = os.clock()
+
+    if math.random() <= chance {
+        kit.stunned_at = os.clock()
+        change_speed(walker, -100, STUN_TIME)
+        let stars = ParticleEmitter(Color: ColorSequence.new(Color3.fromRGB(255, 230, 120)), Rate: 0, Parent: walker.body.Head)
+        stars.Emit(10)
+
+        after(STUN_TIME) {
+            stars.Destroy()
+        }
+    }
+}
+
+-- A player's shot killed a zombie: Eater heals them by a share of their health, Hustle speeds
+-- them up until a second and a half after their last kill, and Zombie-go-Boom blows it up,
+-- hurting the zombies around it by a share of its health.
+pub fn killed(player: Player, gun: Gun, walker: Walker) {
     let perked = Perked.of(player) ?? return
     perked.killed_at = os.clock()
 
@@ -91,6 +285,11 @@ pub fn killed(player: Player, gun: Gun) {
                 humanoid.Health += humanoid.MaxHealth * more
             }
             Hustle => hustle(player, perked, more)
+            ZombieGoBoom => {
+                let at = walker.body.HumanoidRootPart.Position
+                blast(player, at, walker.body.Humanoid.MaxHealth * more, walker.body)
+                blast_seen.all(at)
+            }
             _ => {}
         }
     }
@@ -117,16 +316,76 @@ fn hustle(player: Player, perked: Perked, more: number) {
     }
 }
 
--- What hurts a player, after their gun's perks: Tank takes less for a moment after a kill.
-pub fn after_perks(player: Player, gun: Gun, damage: number) -> number {
-    let perked = Perked.of(player) ?? return damage
-    var taken = damage
+-- Every living zombie near a point is hurt, but the one blowing up.
+fn blast(player: Player, at: Vector3, damage: number, but: Model?) {
+    for other in walkers.copy() {
+        if other.body == but or other.body.Humanoid.Health <= 0 {
+            continue
+        }
+
+        if (other.body.HumanoidRootPart.Position - at).Magnitude <= BLAST {
+            hurt_zombie(other, damage, player)
+        }
+    }
+}
+
+-- A player's shot hit a teammate: Medic heals both by a share of the gun's damage.
+pub fn teammate_shot(player: Player, gun: Gun, damage: number, mate: Humanoid) {
+    for roll in gun.perks {
+        if roll.perk == .Medic {
+            let heal = damage * value(gun, roll.perk, roll.upgrades, 1)
+            mate.Health += heal
+
+            if let body = player.Character {
+                body.Humanoid.Health += heal
+            }
+        }
+    }
+}
+
+-- A player's gun is reloaded after firing `fired` bullets: Show of Skill's crits are spent,
+-- and Resplosion blows up around them, by the damage of what they fired.
+pub fn reloaded_with(player: Player, gun: Gun, damage: number, fired: int) {
+    let perked = Perked.of(player) ?? return
 
     for roll in gun.perks {
         match roll.perk {
+            ShowOfSkill => perked.skill = 0
+            Resplosion => {
+                let root = player.Character?.HumanoidRootPart ?? continue
+                let more = value(gun, roll.perk, roll.upgrades, 1)
+                blast(player, root.Position, fired * damage * more, nil)
+                blast_seen.all(root.Position)
+            }
+            _ => {}
+        }
+    }
+}
+
+-- What hurts a player, after their gun's perks: Tank takes less for a moment after a kill,
+-- Veteran less the fuller the magazine, and Stoic less while reloading.
+pub fn after_perks(player: Player, gun: Gun, damage: number) -> number {
+    let perked = Perked.of(player) ?? return damage
+    let arms = Arms.of(player) ?? return damage
+    var taken = damage
+
+    for roll in gun.perks {
+        let more = value(gun, roll.perk, roll.upgrades, 1)
+
+        match roll.perk {
             Tank => {
                 if os.clock() - perked.killed_at <= value(gun, roll.perk, roll.upgrades, 2) {
-                    taken *= value(gun, roll.perk, roll.upgrades, 1)
+                    taken *= more
+                }
+            }
+            Veteran => {
+                if arms.magazine > 0 {
+                    taken *= 1 - more * arms.ammo / arms.magazine
+                }
+            }
+            Stoic => {
+                if arms.reloading {
+                    taken *= 1 - more
                 }
             }
             _ => {}
@@ -136,11 +395,35 @@ pub fn after_perks(player: Player, gun: Gun, damage: number) -> number {
     taken
 }
 
+-- On every client: Zap's bolts, and the blasts of Zombie-go-Boom and Resplosion.
+client remote fn zapped_seen(from: BasePart, to: [BasePart]) {
+    for part in to {
+        let bolt = Part(
+            Size: Vector3(0.2, 0.2, (part.Position - from.Position).Magnitude),
+            CFrame: CFrame.lookAt((from.Position + part.Position) / 2, part.Position),
+            Color: Color3.fromRGB(120, 200, 255),
+            Material: .Neon,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            Parent: workspace,
+        )
+
+        after(0.15) {
+            bolt.Destroy()
+        }
+    }
+}
+
+client remote fn blast_seen(at: Vector3) {
+    Explosion(Position: at, BlastPressure: 0, BlastRadius: BLAST, DestroyJointRadiusPercent: 0, Parent: workspace)
+}
+
 -- On each client: how fast the gun fires, after its perks. Readied fires faster just after a
--- reload, and Stress while the player is low.
+-- reload, Stress while the player is low, and Pop Pop with each shell fired.
 client var reloaded_at = -math.huge
 
-pub client fn fire_rate(gun: Gun, rate: number) -> number {
+pub client fn fire_rate(gun: Gun, rate: number, fired: int) -> number {
     let humanoid = Players.LocalPlayer?.Character?.Humanoid ?? return rate
     var faster = rate
 
@@ -158,11 +441,44 @@ pub client fn fire_rate(gun: Gun, rate: number) -> number {
                     faster *= 1 + more
                 }
             }
+            PopPop => faster *= (1 + more) ^ fired
             _ => {}
         }
     }
 
     faster
+}
+
+-- How long a reload takes, after the gun's perks, on either side: Show of Skill's is shorter
+-- for each crit since the last.
+pub fn reload_time(gun: Gun, time: number, skill: int) -> number {
+    var took = time
+
+    for roll in gun.perks {
+        if roll.perk == .ShowOfSkill {
+            took *= (1 - value(gun, roll.perk, roll.upgrades, 1)) ^ skill
+        }
+    }
+
+    took
+}
+
+-- Explosive Rounds' sparks on a zombie each shot hits, fewer the faster the gun fires.
+pub client fn shot_landed(gun: Gun, stats: GunStats, zombie: ZombieBody) {
+    if gun.perks.find(|roll| roll.perk == .ExplosiveRounds) == nil {
+        return
+    }
+
+    let root = zombie.HumanoidRootPart
+
+    let sparks = root.FindFirstChild("ExplosiveRounds") as? ParticleEmitter ?? ParticleEmitter(
+        Name: "ExplosiveRounds",
+        Color: ColorSequence.new(Color3.fromRGB(255, 150, 60)),
+        Rate: 0,
+        Parent: root,
+    )
+
+    sparks.Emit(math.floor(math.clamp(10 * (5 / stats.fire_rate), 1, 9)))
 }
 
 pub client fn reloaded() {

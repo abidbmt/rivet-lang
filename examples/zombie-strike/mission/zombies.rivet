@@ -33,6 +33,7 @@ pub struct Walker {
     attacker: Player? = nil
     ready: number = 0          -- when it may attack again, by os.clock()
     defenses: [number] = []    -- each takes its share off every hit
+    speeds: [number] = []      -- each adds its share to its speed while it hunts
     gives_xp: bool = true      -- a boss's goons give none
     alive: Lifetime
 }
@@ -81,7 +82,37 @@ fn health_of(kind: ZombieKind) -> number {
 }
 
 pub fn speed_of(walker: Walker) -> number {
-    math.max(0, stat(walker.kind, .Speed) ?? 16)
+    var share: number = 1
+
+    for more in walker.speeds {
+        share += more
+    }
+
+    math.max(0, (stat(walker.kind, .Speed) ?? 16) * share)
+}
+
+-- A zombie runs faster or slower by a share of its speed for a while: -1 stops it.
+pub fn change_speed(walker: Walker, by: number, seconds: number) {
+    walker.speeds.push(by)
+    hunt_speed(walker)
+
+    after(seconds) {
+        for (at, more) in walker.speeds.enumerate() {
+            if more == by {
+                walker.speeds.remove(at)
+                break
+            }
+        }
+
+        hunt_speed(walker)
+    }
+}
+
+fn hunt_speed(walker: Walker) {
+    match walker.mind {
+        Hunt(_) => walker.body.Humanoid.WalkSpeed = speed_of(walker)
+        _ => {}
+    }
 }
 
 let left_start: Set[Player] = Set([])

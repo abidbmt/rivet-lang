@@ -1,13 +1,13 @@
 use here.{DUNGEON, ROOMS, START_PAD}
 use rooms.{point}
 use run.{stage, Stage}
-use zombies.{spawn_zombie}
+use zombies.{Walker, spawn_zombie}
 use guns.{shoot, damage_at, Arms}
 use rewards.{legendary_chance, chances_for, rarity_from, end_mission}
 use profile.{Profile}
 use items.{Gun, GunType, PerkRoll, Rarity}
 use perks.{Perk, roll_perks, perk_value}
-use perked.{dealt, killed, after_perks}
+use perked.{Perked, hit, killed, after_perks, teammate_shot, reloaded_with}
 use powerups.{Pace}
 
 test("the tutorial's rooms: four of zombies, the room before the boss, then the boss's") {
@@ -139,12 +139,32 @@ test("a perk's number lies between its ends, and grows with its upgrades") {
     }
 }
 
+-- A zombie standing still, after the player already, away from them.
+fn zombie_near(player: Player) -> Walker {
+    zombie_at(player, Vector3(0, 0, -40))
+}
+
+fn zombie_at(player: Player, away: Vector3) -> Walker {
+    let walker = spawn_zombie(.Common, 1, player.Character!.HumanoidRootPart.Position + away, false)
+    walker.body.HumanoidRootPart.Anchored = true
+    walker.mind = .Hunt(focus: player)
+    walker
+}
+
 fn gun_with(perk: Perk) -> Gun {
-    Gun(kind: .Rifle, level: 1, rarity: .Rare, model: 1, uuid: "perked", seed: 9, perks: [PerkRoll(perk: perk, upgrades: 0)])
+    kind_with(.Rifle, perk)
+}
+
+fn kind_with(kind: GunType, perk: Perk) -> Gun {
+    Gun(kind: kind, level: 30, rarity: .Legendary, model: 1, uuid: "perked", seed: 9, perks: [PerkRoll(perk: perk, upgrades: 0)])
+}
+
+fn near(a: number, b: number) -> bool {
+    math.abs(a - b) < 0.0001
 }
 
 test("Gunpowder adds a tenth or more to a gun's damage, a whole number") {
-    let plain = Gun(kind: .Rifle, level: 1, rarity: .Rare, model: 1, uuid: "plain", seed: 9)
+    let plain = Gun(kind: .Rifle, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9)
     let damage = gun_with(.Gunpowder).stats().damage
     let more = perk_value(.Gunpowder, 9, 0, 1)
     expect(more >= 0.1 and more <= 0.13)
@@ -154,23 +174,24 @@ test("Gunpowder adds a tenth or more to a gun's damage, a whole number") {
 test("Vampire heals by what a shot deals, and Finisher deals more to a zombie nearly dead") {
     let ana = await join("Ana")
     let humanoid = ana.Character!.Humanoid
-    let walker = spawn_zombie(.Common, 1, ana.Character!.HumanoidRootPart.Position + Vector3(0, 0, -40), false)
+    let walker = zombie_near(ana)
     humanoid.Health = 10
-    expect(dealt(ana, gun_with(.Vampire), walker, 100) == 100)
+    expect(hit(ana, gun_with(.Vampire), walker, 100, 0).damage == 100)
     expect(humanoid.Health >= 14 and humanoid.Health <= 18)
-    expect(dealt(ana, gun_with(.Finisher), walker, 100) == 100)
+    expect(hit(ana, gun_with(.Finisher), walker, 100, 0).damage == 100)
     walker.body.Humanoid.Health = walker.body.Humanoid.MaxHealth * 0.2
-    let finished = dealt(ana, gun_with(.Finisher), walker, 100)
+    let finished = hit(ana, gun_with(.Finisher), walker, 100, 0).damage
     expect(finished >= 125 and finished <= 130)
 }
 
 test("after a kill, Tank takes less for two seconds and Hustle runs faster for a second and a half") {
     let ana = await join("Ana")
+    let walker = zombie_near(ana)
     let tank = gun_with(.Tank)
     let hustle = gun_with(.Hustle)
     expect(after_perks(ana, tank, 100) == 100)
-    killed(ana, tank)
-    killed(ana, hustle)
+    killed(ana, tank, walker)
+    killed(ana, hustle, walker)
     let less = after_perks(ana, tank, 100)
     expect(less >= 62 and less <= 70)
     expect(Pace.of(ana)!.speed > 1.02)
@@ -178,4 +199,103 @@ test("after a kill, Tank takes less for two seconds and Hustle runs faster for a
     expect(Pace.of(ana)!.speed == 1)
     await task.wait(0.5)
     expect(after_perks(ana, tank, 100) == 100)
+}
+
+test("the legendary perks that change a gun's numbers change them as the original's do") {
+    let pistol = Gun(kind: .Pistol, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let cowboy = kind_with(.Pistol, .Cowboy).stats()
+    let more = perk_value(.Cowboy, 9, 0, 1)
+    expect(near(cowboy.damage, pistol.damage * (1 + more)))
+    expect(near(cowboy.fire_rate, pistol.fire_rate * 0.65))
+    expect(cowboy.magazine == math.floor(pistol.magazine * 0.6 + 0.5))
+    expect(near(cowboy.reload_time, pistol.reload_time * 1.2))
+
+    let shotgun = Gun(kind: .Shotgun, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let double = kind_with(.Shotgun, .DoubleBarrel).stats()
+    expect(double.shot_size == shotgun.shot_size * 2 and double.ammo_cost == 2)
+
+    let rifle = Gun(kind: .Rifle, level: 30, rarity: .Legendary, model: 1, uuid: "plain", seed: 9).stats()
+    let burst = gun_with(.Burst).stats()
+    expect(burst.burst == 4 and near(burst.fire_rate, rifle.fire_rate * 0.4))
+    let lmg = gun_with(.Lmg).stats()
+    expect(lmg.magazine == math.floor(rifle.magazine * 1.6 + 0.5) and near(lmg.reload_time, rifle.reload_time * 3))
+    let dual = gun_with(.DualWield).stats()
+    expect(near(dual.damage, rifle.damage * 0.55) and near(dual.fire_rate, rifle.fire_rate * 2))
+    let explosive = gun_with(.ExplosiveRounds).stats()
+    expect(near(explosive.damage, rifle.damage * (1 + perk_value(.ExplosiveRounds, 9, 0, 1))))
+}
+
+test("Croupled crits the shot after a natural crit, and Show of Skill grows with each crit until a reload") {
+    let ana = await join("Ana")
+    let walker = zombie_near(ana)
+    let croupled = kind_with(.Pistol, .Croupled)
+    expect(hit(ana, croupled, walker, 100, 0).crit == false)
+    expect(hit(ana, croupled, walker, 100, 1).crit)
+    let follow = hit(ana, croupled, walker, 100, 0)
+    expect(follow.crit and near(follow.damage, 100 * (1 + perk_value(.Croupled, 9, 0, 1))))
+    expect(hit(ana, croupled, walker, 100, 0).crit == false)
+
+    let skill = kind_with(.Pistol, .ShowOfSkill)
+    let more = perk_value(.ShowOfSkill, 9, 0, 1)
+    hit(ana, skill, walker, 100, 1)
+    hit(ana, skill, walker, 100, 1)
+    expect(Perked.of(ana)!.skill == 2)
+    expect(near(hit(ana, skill, walker, 100, 0).damage, 100 * (1 + more) ^ 2))
+    reloaded_with(ana, skill, 10, 5)
+    expect(hit(ana, skill, walker, 100, 0).damage == 100)
+}
+
+test("Overkilled adds a kill's leftover damage to shots for two seconds, but never to a boss's") {
+    let ana = await join("Ana")
+    let first = zombie_near(ana)
+    let second = zombie_near(ana)
+    let overkilled = gun_with(.Overkilled)
+    first.body.Humanoid.Health = 3
+    expect(hit(ana, overkilled, first, 10, 0).damage == 17)
+    expect(hit(ana, overkilled, second, 10, 0).damage == 17)
+    await task.wait(2.1)
+    expect(hit(ana, overkilled, second, 10, 0).damage == 10)
+}
+
+test("Veteran takes less the fuller the magazine, and Stoic less while reloading") {
+    let ana = await join("Ana")
+    let arms = Arms.of(ana)!
+    let veteran = gun_with(.Veteran)
+    arms.ammo = arms.magazine
+    expect(near(after_perks(ana, veteran, 100), 100 * (1 - perk_value(.Veteran, 9, 0, 1))))
+    arms.ammo = 0
+    expect(after_perks(ana, veteran, 100) == 100)
+    let stoic = gun_with(.Stoic)
+    expect(after_perks(ana, stoic, 100) == 100)
+    arms.reloading = true
+    expect(near(after_perks(ana, stoic, 100), 100 * (1 - perk_value(.Stoic, 9, 0, 1))))
+}
+
+test("Zombie-go-Boom and Resplosion hurt the zombies around, and Incendiary Rounds burns twice") {
+    let ana = await join("Ana")
+    let dead = zombie_at(ana, Vector3(0, 0, -40))
+    let near_dead = zombie_at(ana, Vector3(5, 0, -40))
+    let far = zombie_at(ana, Vector3(0, 0, -80))
+    let full = near_dead.body.Humanoid.MaxHealth
+    killed(ana, gun_with(.ZombieGoBoom), dead)
+    expect(near(near_dead.body.Humanoid.Health, full - dead.body.Humanoid.MaxHealth * perk_value(.ZombieGoBoom, 9, 0, 1)))
+    expect(far.body.Humanoid.Health == far.body.Humanoid.MaxHealth)
+
+    let close = zombie_at(ana, Vector3(0, 0, -10))
+    reloaded_with(ana, gun_with(.Resplosion), 2, 5)
+    expect(near(close.body.Humanoid.Health, full - 10 * perk_value(.Resplosion, 9, 0, 1)))
+
+    hit(ana, gun_with(.IncendiaryRounds), far, 100, 0)
+    await task.wait(2.5)
+    expect(near(far.body.Humanoid.Health, full - 2 * 100 * perk_value(.IncendiaryRounds, 9, 0, 1)))
+}
+
+test("Medic heals a teammate it shoots, and the shooter") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    ana.Character!.Humanoid.Health = 10
+    bo.Character!.Humanoid.Health = 10
+    teammate_shot(ana, gun_with(.Medic), 100, bo.Character!.Humanoid)
+    let heal = 100 * perk_value(.Medic, 9, 0, 1)
+    expect(near(bo.Character!.Humanoid.Health, 10 + heal) and near(ana.Character!.Humanoid.Health, 10 + heal))
 }

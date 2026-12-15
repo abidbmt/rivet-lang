@@ -2,8 +2,8 @@ use items.{Gun, GunStats, GunType}
 use profile.{Profile}
 use zombies.{Zombie, ZombieBody, walker_of, hurt_zombie, damage_number}
 use powerups.{powerup}
-use perked.{dealt, killed, fire_rate, reloaded}
-use rivet.hits.{ray}
+use perked.{Perked, hit, shot_landed, killed, teammate_shot, reloaded_with, reload_time, fire_rate, reloaded}
+use rivet.hits.{ray, player_of}
 
 -- A gun as a player holds it: its handle, with the point its shots leave from.
 type GunModel = Model {
@@ -24,7 +24,7 @@ pub player struct Arms {
 }
 
 -- The gun a player holds, with its numbers, while they are alive.
-struct Held {
+pub struct Held {
     gun: Gun
     stats: GunStats
     model: GunModel
@@ -71,6 +71,22 @@ on Players.spawned |player, character, life| {
     }
 
     model.Parent = character
+
+    -- Dual Wield puts a second gun in the left hand.
+    if gun.perks.find(|roll| roll.perk == .DualWield) != nil {
+        if let left = (character.FindFirstChild("LeftHand") ?? character.FindFirstChild("Left Arm")) as? BasePart {
+            if let second = model.Clone() as? GunModel {
+                second.Name = "SecondGun"
+
+                if let grip = second.Handle.FindFirstChild("GripMotor") as? Motor6D {
+                    grip.Part0 = left
+                }
+
+                second.Parent = character
+            }
+        }
+    }
+
     arms.hand = Held(gun: gun, stats: stats, model: model)
     arms.ammo = stats.magazine
     arms.magazine = stats.magazine
@@ -123,13 +139,21 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
     }
 
     if not powerup.storming() and hand.gun.kind != .Crystal {
-        arms.ammo -= 1
+        arms.ammo = math.max(0, arms.ammo - hand.stats.ammo_cost)
     }
 
     arms.reloads += 1
     shot_seen.all(player)
 
     for part in hits {
+        if let mate = player_of(part) {
+            if mate != player {
+                teammate_shot(player, hand.gun, hand.stats.damage, mate.Character!.Humanoid)
+            }
+
+            continue
+        }
+
         let body = zombie_of(part) ?? continue
         let walker = walker_of(body) ?? continue
 
@@ -137,8 +161,9 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
             continue
         }
 
-        var damage = dealt(player, hand.gun, walker, damage_at(hand.stats, part, from))
-        let crit = math.random() <= hand.stats.crit_chance
+        let shot = hit(player, hand.gun, walker, damage_at(hand.stats, part, from), hand.stats.crit_chance)
+        var damage = shot.damage
+        let crit = shot.crit
 
         if crit {
             damage *= hand.stats.crit_damage
@@ -158,7 +183,7 @@ pub server remote fn shoot(player: Player, from: Vector3, hits: [BasePart]) {
 
             if body.Humanoid.Health <= 0 {
                 profile.zombies_killed += 1
-                killed(player, hand.gun)
+                killed(player, hand.gun, walker)
 
                 if part.Name == "Head" {
                     body.Head.Transparency = 1
@@ -182,10 +207,12 @@ server remote fn reload(player: Player) {
     arms.reloading = true
     arms.reloads += 1
     let mine = arms.reloads
-    await task.wait(hand.stats.reload_time)
+    await task.wait(reload_time(hand.gun, hand.stats.reload_time, Perked.of(player)?.skill ?? 0))
 
     if arms.reloads == mine and arms.hand != nil {
+        let fired = arms.magazine - arms.ammo
         arms.ammo = arms.magazine
+        reloaded_with(player, hand.gun, hand.stats.damage * hand.stats.shot_size, fired)
     }
 
     arms.reloading = false
@@ -246,6 +273,7 @@ pub client var magazine = 0
 pub client var reloading = false
 pub client var aiming = false
 client var cooling = false
+client var left_next = false
 pub client var recoil = Vector3(0, 0, 0)
 
 -- STAND-IN: the gun a client holds is the one the server put in its hand, read from its
@@ -276,7 +304,17 @@ client fn fire_once(stats: GunStats) {
     let me = Players.LocalPlayer ?? return
     let body = me.Character ?? return
     let camera = workspace.CurrentCamera ?? return
-    let from = gun.Handle.Muzzle.WorldPosition
+    var from = gun.Handle.Muzzle.WorldPosition
+
+    -- With Dual Wield, each other shot leaves the second gun.
+    if let second = body.FindFirstChild("SecondGun") as? GunModel {
+        if left_next {
+            from = second.Handle.Muzzle.WorldPosition
+        }
+
+        left_next = not left_next
+    }
+
     let target = ray(camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 1000, except: [body])
     let aim_at = target?.at ?? camera.CFrame.Position + camera.CFrame.LookVector * 1000
     let toward = CFrame.lookAt(from, aim_at)
@@ -284,7 +322,7 @@ client fn fire_once(stats: GunStats) {
     let ends: [Vector3] = []
 
     if not powerup.storming() and Profile.mine.held().kind != .Crystal {
-        ammo = math.max(0, ammo - 1)
+        ammo = math.max(0, ammo - stats.ammo_cost)
     }
 
     for direction in spray(toward, stats) {
@@ -292,9 +330,15 @@ client fn fire_once(stats: GunStats) {
         ends.push(hit?.at ?? from + direction * stats.range)
 
         if let part = hit?.part {
+            if player_of(part) != nil {
+                hits.push(part)
+                continue
+            }
+
             if let zombie = zombie_of(part) {
                 if zombie.Humanoid.Health > 0 {
                     hits.push(part)
+                    shot_landed(Profile.mine.held(), stats, zombie)
                     continue
                 }
             }
@@ -382,7 +426,7 @@ client fn start_reload() {
     spawn {
         let started = os.clock()
 
-        while os.clock() - started < stats.reload_time {
+        while os.clock() - started < reload_time(Profile.mine.held(), stats.reload_time, Perked.mine.skill) {
             if my_gun() == nil {
                 reloading = false
                 return
@@ -404,8 +448,21 @@ client fn hold_fire() {
     spawn {
         while Shooting.fire.GetState() and can_shoot() {
             cooling = true
-            fire_once(stats)
-            await task.wait(1 / fire_rate(Profile.mine.held(), stats.fire_rate))
+
+            -- Burst fires four at its own rate each pull; every other gun one.
+            for _ in 1..stats.burst {
+                if ammo <= 0 {
+                    break
+                }
+
+                fire_once(stats)
+
+                if stats.burst > 1 {
+                    await task.wait(1 / stats.burst_rate)
+                }
+            }
+
+            await task.wait(1 / fire_rate(Profile.mine.held(), stats.fire_rate, stats.magazine - ammo))
             cooling = false
         }
 
