@@ -110,7 +110,6 @@ jobs:
           & $rivet --version
           & $rivet update
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          & $rivet --version
 
       - name: Keep both with the run
         uses: actions/upload-artifact@v4
