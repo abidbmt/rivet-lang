@@ -53,12 +53,8 @@ pub fn plant_orchard() {
         )
     }
 
-    -- Three rows on each side of the path: apples near the stall, plums at the far end.
-    let rows = [Fruit.Apple, Fruit.Pear, Fruit.Plum]
-
-    for row in 1..3 {
-        let fruit = rows[row]
-
+    -- A row of each fruit on each side of the path: apples near the stall, plums at the far end.
+    for (row, fruit) in Fruit.cases.enumerate() {
         for i in 0..3 {
             let z = -40 + row * 24 + 0.0
             tree(Vector3(-18 - i * 12, 0, z), fruit, orchard)

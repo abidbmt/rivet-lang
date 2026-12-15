@@ -64,10 +64,6 @@ pub enum Fish {
             Moonfish => 400
         }
     }
-
-    fn all() -> [Fish] {
-        [.Sardine, .Mackerel, .Cod, .Salmon, .Tuna, .Swordfish, .Moonfish]
-    }
 }
 
 pub let MAX_ROD = 5
@@ -203,9 +199,9 @@ pub fn count[T](items: [T], keep: fn(T) -> bool) -> int {
 }
 
 test("a low roll gives the first fish and a high one the last") {
-    expect(pick(Fish.all(), |f| f.chance(1), 0) == .Sardine)
-    expect(pick(Fish.all(), |f| f.chance(1), 0.9999) == .Moonfish)
-    expect(pick(Fish.all(), |f| f.chance(1), 0.5) == .Mackerel)
+    expect(pick(Fish.cases, |f| f.chance(1), 0) == .Sardine)
+    expect(pick(Fish.cases, |f| f.chance(1), 0.9999) == .Moonfish)
+    expect(pick(Fish.cases, |f| f.chance(1), 0.5) == .Mackerel)
     let none: [Fish] = []
     expect(pick(none, |f| f.chance(1), 0.5) == nil)
 }
@@ -256,7 +252,7 @@ test("the heaviest catch, the bucket's worth, and the kinds found") {
     expect(best(empty, |c| c.weight) == nil)
     expect(total(bucket, |c| worth(c, 100)) == 15 + 120 + 35)
     expect(count(bucket, |c| c.fish == .Cod) == 2)
-    expect(count(Fish.all(), |f| f.rarity() > 4) == 2)
+    expect(count(Fish.cases, |f| f.rarity() > 4) == 2)
 }
 
 test("each rod costs two and a half times the one before") {

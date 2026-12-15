@@ -38,6 +38,10 @@ pub enum Fix {
     /// Take out the statement whose first line holds `span`, when the
     /// statement is that one line.
     RemoveLine { title: String, span: Span },
+    /// Take out the lines from `span`'s first to its last, with the
+    /// comment lines just above them and a blank line beside them: a
+    /// function inside a struct or enum.
+    RemoveLines { title: String, span: Span },
     /// Keep the value of the `let` or `var` whose name is at `span`, as a
     /// line of its own, without the name.
     Unname(Span),
@@ -56,9 +60,10 @@ impl Fix {
     /// What the editor's menu says.
     pub fn title(&self) -> String {
         match self {
-            Fix::Replace { title, .. } | Fix::RemoveLine { title, .. } | Fix::Is { title, .. } => {
-                title.clone()
-            }
+            Fix::Replace { title, .. }
+            | Fix::RemoveLine { title, .. }
+            | Fix::RemoveLines { title, .. }
+            | Fix::Is { title, .. } => title.clone(),
             Fix::Arms(pats) => match pats.as_slice() {
                 [one] => format!("Add `{one} => ...`"),
                 _ => format!("Add the {} missing arms", pats.len()),

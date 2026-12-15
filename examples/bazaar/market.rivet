@@ -109,7 +109,7 @@ pub fn build_market() {
         )
     }
 
-    for gem in Gem.all() {
+    for gem in Gem.cases {
         Vein.add(Part(
             Name: "{gem.name(2)} vein",
             Size: Vector3(16, 1, 16),

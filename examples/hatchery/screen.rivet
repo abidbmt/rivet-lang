@@ -101,7 +101,7 @@ client {
         panel(UDim2(0, 16, 1, -16), Vector2(0, 1), UDim2(0, 300, 0, 196)) {
             label(Say.YourFlock, DIM, 22)
 
-            for bird in Bird.all() {
+            for bird in Bird.cases {
                 label(bird_line(bird), LIGHT, 22)
             }
 
