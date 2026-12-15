@@ -364,7 +364,7 @@ fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String
 }
 
 /// Base64, skipping white space, as XML wraps it.
-fn base64(text: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn base64(text: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let mut acc = 0u32;
     let mut bits = 0;

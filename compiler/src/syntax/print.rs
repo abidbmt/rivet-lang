@@ -451,6 +451,11 @@ impl Printer<'_> {
                     }
                 }
             }
+            DeclKind::RunLuau { path } => {
+                self.out.push_str("use \"");
+                escape(&mut self.out, path);
+                self.out.push('"');
+            }
             DeclKind::UseLuau { path, name, items } => {
                 self.out.push_str("use \"");
                 escape(&mut self.out, path);

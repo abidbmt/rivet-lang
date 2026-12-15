@@ -433,6 +433,13 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     for (name, text, _) in &out.kept {
         write(name, text)?;
     }
+    for (name, bytes) in &out.models {
+        let p = to.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
     print!("{}", rivet::convert::report(&out));
     Ok(())
 }

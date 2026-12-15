@@ -1805,6 +1805,8 @@ A map, a model to clone or a screen laid out by hand is built in Studio and kept
 
 A game of more than a few hundred lines is split by part: the rules, the world, the round, the screens. `pub` only what another file uses. `main.rivet` runs last and starts the game. Shared numbers and colours sit in one file the others `use`.
 
+Luau a game still keeps is started from `main.rivet`, `use "@game/ServerScriptService/RoundHandler"`, not by a Script of its own in `place/` that requires it: the game then starts from Rivet's module, as every check on Roblox starts it.
+
 ## Tests
 
 A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock. In a test, `!` is right: a `nil` is a failure.

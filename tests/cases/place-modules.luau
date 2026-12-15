@@ -17,10 +17,12 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 end
 
 local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
+require("@game/ServerScriptService/Rounds")
+require("@game/ReplicatedStorage/Logging")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 176 8 177 9 178 10 180 12 181 13 182 14 186 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 23
+	local map, files, shift = "1 0 178 11 179 12 180 13 182 15 183 16 184 17 188 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 25
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -177,8 +179,8 @@ shop.init()
 print(shop.VERSION)
 local cost: number = shop.price("speed") or 0
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at place-modules.rivet:12", function(player)
-	player.CharacterAdded:Connect(rivet_thread("`on` at place-modules.rivet:13", function(character)
+Players.PlayerAdded:Connect(rivet_thread("`on` at place-modules.rivet:15", function(player)
+	player.CharacterAdded:Connect(rivet_thread("`on` at place-modules.rivet:16", function(character)
 		shop.applyUpgrades(player, character)
 	end, true))
 end, true))

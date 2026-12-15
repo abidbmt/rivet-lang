@@ -95,11 +95,17 @@ pub fn kept_path(key: &str) -> Option<Vec<String>> {
     (path.len() >= 2 && path.iter().all(|n| keepable_name(n))).then_some(path)
 }
 
-/// Reads one kept file: an `.rbxmx` with one root, which takes its file's name.
+/// Reads one kept file: an `.rbxmx`, or a binary `.rbxm` for a model too big
+/// to keep as text (a map), with one root, which takes its file's name.
 pub fn read_kept(file: &Path) -> Result<Dom, String> {
     let at = |e: String| format!("{}: {e}", file.display());
-    let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
-    let (mut dom, _) = crate::place::xml::read(&text).map_err(at)?;
+    let mut dom = if file.extension().is_some_and(|x| x == "rbxm") {
+        let bytes = std::fs::read(file).map_err(|e| at(e.to_string()))?;
+        Dom::read(&bytes).map_err(at)?
+    } else {
+        let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
+        crate::place::xml::read(&text).map_err(at)?.0
+    };
     if dom.roots.len() != 1 {
         return Err(at(format!(
             "holds {} instances at its top; a kept file holds one",
@@ -127,12 +133,34 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
         for path in entries {
             if path.is_dir() {
                 walk(root, &path, out)?;
-            } else if path.extension().is_some_and(|x| x == "rbxmx") {
+            } else if path
+                .extension()
+                .is_some_and(|x| x == "rbxmx" || x == "rbxm")
+            {
                 let rel = path.strip_prefix(root).unwrap_or(&path).with_extension("");
                 let names: Vec<String> = rel
                     .components()
                     .map(|c| c.as_os_str().to_string_lossy().into_owned())
                     .collect();
+                // `place/Workspace.rbxmx`: the service's own settings.
+                if let [service] = names.as_slice() {
+                    let dom = read_kept(&path)?;
+                    let class = &dom.instances[dom.roots[0]].class;
+                    let api = crate::roblox::base_for(true);
+                    if class != service || !api.class(class).is_some_and(|c| api.classes[c].service)
+                    {
+                        return Err(format!(
+                            "{}: a file at the top of place/ holds a service's settings, as place/Workspace.rbxmx holds a Workspace",
+                            path.display()
+                        ));
+                    }
+                    out.push(Kept {
+                        path: names,
+                        dom,
+                        file: path,
+                    });
+                    continue;
+                }
                 let Some(p) = kept_path(&names.join("/")) else {
                     return Err(format!(
                         "{}: a kept file sits in a service's folder, as place/Workspace/Map.rbxmx",
@@ -153,6 +181,9 @@ pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
     if root.is_dir() {
         walk(&root, &root, &mut out)?;
     }
+    // An instance before what is kept inside it, so putting it in the place
+    // doesn't take them out again.
+    out.sort_by_key(|k| k.path.len());
     Ok(out)
 }
 
@@ -200,18 +231,55 @@ pub fn write_kept(dir: &Path, path: &[String], model: &[u8]) -> Result<Kept, Str
 
 /// Puts a kept instance in a place: in its service, under Folders made where
 /// a name on the way isn't there, in place of anything of its name.
+///
+/// A service's settings (`place/Workspace.rbxmx`), and an instance Roblox
+/// makes and a place has one of (Terrain, a `ChatWindowConfiguration`),
+/// set their properties on the place's own, and put what they hold in it.
 pub fn put_kept(dom: &mut Dom, kept: &Kept) {
+    let root = kept.dom.roots[0];
     let mut at = dom.service(&kept.path[0]);
+    if kept.path.len() == 1 {
+        settle(dom, at, kept, root);
+        return;
+    }
     for name in &kept.path[1..kept.path.len() - 1] {
         at = match dom.child(Some(at), name) {
             Some(c) => c,
             None => dom.add(Instance::new("Folder", name), Some(at)),
         };
     }
-    while let Some(old) = dom.child(Some(at), &kept.path[kept.path.len() - 1]) {
+    let name = &kept.path[kept.path.len() - 1];
+    let class = &kept.dom.instances[root].class;
+    let api = crate::roblox::base_for(true);
+    let roblox_made = api.class(class).is_some_and(|c| !api.classes[c].creatable);
+    if roblox_made
+        && let Some(own) = dom.child(Some(at), name)
+        && dom.instances[own].class == *class
+    {
+        settle(dom, own, kept, root);
+        return;
+    }
+    while let Some(old) = dom.child(Some(at), name) {
         dom.remove(old);
     }
-    dom.graft(&kept.dom, kept.dom.roots[0], Some(at));
+    dom.graft(&kept.dom, root, Some(at));
+}
+
+/// Sets the kept instance's properties on the place's own `at`, and puts
+/// its children in `at`, each in place of anything of its name.
+fn settle(dom: &mut Dom, at: usize, kept: &Kept, root: usize) {
+    for (prop, value) in &kept.dom.instances[root].props {
+        if prop != "Name" {
+            dom.instances[at].set(prop, value.clone());
+        }
+    }
+    for &c in &kept.dom.instances[root].children {
+        let name = kept.dom.instances[c].name();
+        while let Some(old) = dom.child(Some(at), &name) {
+            dom.remove(old);
+        }
+        dom.graft(&kept.dom, c, Some(at));
+    }
 }
 
 /// One script in a Rivet folder.
