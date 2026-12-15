@@ -5,6 +5,13 @@
 -- tests/roblox/run.py builds and runs it.
 local real = game
 local store = real:GetService("DataStoreService"):GetDataStore("Angler")
+-- The warnings, where a stop's lines after its first go on Roblox.
+local warnings = {}
+local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
+	if kind == Enum.MessageType.MessageWarning then
+		table.insert(warnings, message)
+	end
+end)
 
 {{SERVERS}}
 
@@ -211,8 +218,18 @@ broken.Character = { FindFirstChild = function() error("the body is gone") end }
 K.saves[broken] = a
 local ok, message = pcall(A.fire, "cast", broken, Vector3.new(12, 0.5, -90))
 K.saves[broken] = nil
-print(message)
-check("a stop in a remote names its Rivet lines and the remote", not ok and string.find(message, "at fishing%.rivet:%d+") ~= nil and string.find(message, "in the remote `cast`, sent by Cy (9913): cast(Vector3(", 1, true) ~= nil)
+task.wait()
+-- The error is the stop's first line, which the Error Report counts by; all
+-- of it is the warning just before.
+local whole = ""
+for _, w in warnings do
+	if not ok and string.sub(w, 1, #message + 1) == message .. "\n" then
+		whole = w
+	end
+end
+print(whole)
+check("a stop in a remote is its first line alone", not ok and string.find(message, "the body is gone", 1, true) ~= nil and string.find(message, "\n", 1, true) == nil)
+check("and all of it, before, names its Rivet lines and the remote", string.find(whole, "at fishing%.rivet:%d+") ~= nil and string.find(whole, "in the remote `cast`, sent by Cy (9913): cast(Vector3(", 1, true) ~= nil)
 
 -- The client's screen.
 client_part(function() end)
@@ -240,4 +257,5 @@ check("the save holds the coins, the rod, the bucket and the journal", saved ~= 
 store:RemoveAsync("player_9911")
 store:RemoveAsync("player_9912")
 tidy()
+listening:Disconnect()
 print(if failed == 0 then "all passed" else `{failed} failed`)
