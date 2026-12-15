@@ -1,0 +1,96 @@
+use rivet.time.{clock, clock_to, clock_since}
+
+enum Round {
+    Waiting
+    Climbing(ends: Moment)
+}
+
+synced var round = Round.Waiting
+synced var wound_at = Moment.now()
+
+saved struct Keeper {
+    gift: Moment? = nil
+}
+
+player struct Climber {
+    ready: Moment = Moment.now()
+}
+
+client var ready_at = Moment.now()
+
+client remote fn wound(ready: Moment) {
+    ready_at = ready
+}
+
+@limit(per_second: 2)
+server remote fn wind(player: Player, at: Moment) {
+    let climber = Climber.of(player) ?? return
+
+    if at < climber.ready {
+        return
+    }
+
+    climber.ready = Moment.now() + 12
+    wound(player, climber.ready)
+}
+
+fn start(seconds: number) {
+    round = .Climbing(ends: Moment.now() + seconds)
+}
+
+client fn round_text() -> string {
+    match round {
+        Waiting => "Waiting"
+        Climbing(ends) => "{clock_to(ends)} left"
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Clock", Parent: gui) {
+        TextLabel(Text: round_text())
+        TextLabel(Text: clock_since(wound_at, places: 1))
+        TextLabel(Text: if Moment.now() < ready_at { "winding" } else { "ready" }, Visible: Moment.now() > wound_at + 1)
+    }
+}
+
+test("a clock shows minutes and seconds, hours past an hour, and places as asked") {
+    expect(clock(161) == "2:41")
+    expect(clock(0) == "0:00")
+    expect(clock(-3) == "0:00")
+    expect(clock(59.99) == "0:59")
+    expect(clock(3723) == "1:02:03")
+    expect(clock(42.179, places: 2) == "0:42.17")
+    expect(clock(7.5, places: 1) == "0:07.5")
+    expect(clock(3600.25, places: 2) == "1:00:00.25")
+}
+
+test("a moment and seconds make a moment; two moments, the seconds between") {
+    let start = Moment.now()
+    let ends = start + 180
+    expect(ends - start == 180)
+    expect(ends > start)
+    expect(ends - 180 == start)
+    expect(clock_to(ends) == "3:00")
+    await task.wait(0.5)
+    expect(clock_to(ends) == "3:00")
+    expect(clock_since(start, places: 2) == "0:00.50")
+    await task.wait(179)
+    expect(clock_to(ends) == "0:01")
+    await task.wait(1)
+    expect(clock_to(ends) == "0:00")
+    expect(Moment.now() >= ends)
+}
+
+test("a moment goes in a save, a remote and a synced name") {
+    let ana = await join("Ana")
+    start(90)
+    wind(ana, Moment.now())
+    expect(wound.last(ana)! - Moment.now() == 12)
+    Keeper.of(ana)!.gift = Moment.now() + 60
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Keeper.of(back)!.gift! > Moment.now() + 59)
+}
