@@ -763,7 +763,9 @@ impl Walk<'_> {
                 self.function(body);
                 Some(Known::any())
             }
-            TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
+            TExprKind::Retain(l, keep)
+            | TExprKind::Sort(l, keep)
+            | TExprKind::ListFn(_, l, keep) => {
                 self.expr(env, *l)?;
                 match &p.expr(*keep).kind {
                     TExprKind::Closure { body, .. } => {

@@ -1,0 +1,14 @@
+type Loop = [Loop]
+type A = B
+type B = A
+type Box[T] = [T]
+let a: Box = [1]
+let b: Box[int, int] = [1]
+let c: Box[int?] = []
+type Size = int
+let d = Size
+type int = number
+
+fn f() {
+    type Inner = int
+}
