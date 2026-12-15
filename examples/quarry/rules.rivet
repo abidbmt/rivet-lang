@@ -31,10 +31,6 @@ pub enum Ore {
             Crystal => 30
         }
     }
-
-    fn all() -> [Ore] {
-        [.Stone, .Copper, .Iron, .Silver, .Gold, .Crystal]
-    }
 }
 
 pub let MAX_PICK = 5
@@ -88,9 +84,9 @@ pub fn chance(zone: int, ore: Ore) -> number {
 
 -- The ore a rock in a zone grows, from a roll between 0 and 1.
 pub fn grow(zone: int, roll: number) -> Ore {
-    var left = roll * total(Ore.all(), |o| chance(zone, o))
+    var left = roll * total(Ore.cases, |o| chance(zone, o))
 
-    for ore in Ore.all() {
+    for ore in Ore.cases {
         left -= chance(zone, ore)
 
         if left < 0 {
@@ -105,7 +101,7 @@ pub fn grow(zone: int, roll: number) -> Ore {
 pub fn sale(bag: [Ore: int], rate: int) -> int {
     var coins = 0
 
-    for ore in Ore.all() {
+    for ore in Ore.cases {
         coins += (bag[ore] ?? 0) * ore.worth()
     }
 
@@ -115,7 +111,7 @@ pub fn sale(bag: [Ore: int], rate: int) -> int {
 pub fn bag_count(bag: [Ore: int]) -> int {
     var n = 0
 
-    for ore in Ore.all() {
+    for ore in Ore.cases {
         n += bag[ore] ?? 0
     }
 

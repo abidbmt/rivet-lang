@@ -57,6 +57,7 @@ pub mod studio;
 pub mod sync;
 pub mod syntax;
 pub mod tests;
+pub mod text;
 pub mod typed;
 pub mod types;
 pub mod update;

@@ -150,6 +150,21 @@ const MODIFIERS: &[&str] = &[
     "event", "player", "value",
 ];
 
+/// Whether the name at `i` is `text` in `text Say in Spanish`, or `pub`
+/// before it.
+fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
+    let name = |j: usize| match tokens.get(j).map(|t| &t.tok) {
+        Some(Tok::Name(n)) => Some(n.as_str()),
+        _ => None,
+    };
+    let at = match name(i) {
+        Some("pub") if name(i + 1) == Some("text") => i + 1,
+        Some("text") => i,
+        _ => return false,
+    };
+    name(at + 1).is_some() && matches!(tokens.get(at + 2).map(|t| &t.tok), Some(Tok::In))
+}
+
 /// Names Rivet itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
@@ -531,6 +546,13 @@ impl Analysis {
                     _ => None,
                 }
             }
+            Recv::OwnEnum(e) if name == "cases" && !p.enums[e as usize].has_data() => {
+                let n = &p.enums[e as usize].name;
+                Some((
+                    Kind::Property,
+                    format!("{n}.cases: [{n}], every case in the order written"),
+                ))
+            }
             Recv::OwnEnum(_) | Recv::Number(_) => None,
         }
     }
@@ -735,6 +757,9 @@ impl Analysis {
                     {
                         // A loop's name, `outer: for ...` and `break outer`.
                         Some((Kind::Variable, 0))
+                    } else if lines_head(&tokens, i) {
+                        // `text Say in Spanish`, and `pub` before it.
+                        Some((Kind::Keyword, 0))
                     } else if MODIFIERS.contains(&name.as_str())
                         && matches!(
                             next,
@@ -1151,6 +1176,9 @@ impl Analysis {
                     out.push((c.name.clone(), Kind::EnumMember, self.case_text(c)));
                 }
                 self.type_fns(&p.enums[e as usize].methods, false, &mut out);
+                if !p.enums[e as usize].has_data() {
+                    names = vec!["cases".to_string()];
+                }
             }
             Recv::Library(l) => {
                 let lib = &api.libraries[l];

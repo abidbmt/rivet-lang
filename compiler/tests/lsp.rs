@@ -764,6 +764,38 @@ fn completion_knows_what_can_go_here() {
     e.close();
 }
 
+/// After an enum's name: its cases, and `cases`, every one, which hover
+/// says.
+#[test]
+fn an_enums_cases_are_offered_and_shown() {
+    let mut e = Editor::on("tests/editor/game", "cases");
+    e.open("round.rivet");
+    let text = e.text("round.rivet");
+    let typed = text.replacen(
+        "fn finish() {\n",
+        "fn finish() {\n    print(Side.cases)\n",
+        1,
+    );
+    e.change("round.rivet", &typed);
+    assert_eq!(e.errors("round.rivet"), vec![]);
+    let at = typed.find("Side.cases").unwrap();
+    let line = typed[..at].matches('\n').count() as u32;
+    let col = (at - typed[..at].rfind('\n').unwrap() - 1) as u32;
+    let got = labels(&e.request(
+        "textDocument/completion",
+        &e.at("round.rivet", line, col + 5),
+    ));
+    for f in ["Red", "Blue", "cases"] {
+        assert!(got.contains(&f.to_string()), "{f} in {got:?}");
+    }
+    let h = e.request("textDocument/hover", &e.at("round.rivet", line, col + 6));
+    assert_eq!(
+        h.at("contents.value").str(),
+        Some("```rivet\nSide.cases: [Side], every case in the order written\n```")
+    );
+    e.close();
+}
+
 #[test]
 fn hover_shows_what_a_name_is() {
     let mut e = Editor::on("tests/editor/game", "hover");

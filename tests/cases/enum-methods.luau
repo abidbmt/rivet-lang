@@ -36,10 +36,6 @@ local function Ore_rarer(self: number)
 	end
 end
 
-local function Ore_all()
-	return {0, 1, 2}
-end
-
 local function Ore_label(self: number)
 	return Priced_label(self, Ore_price, Ore_label)
 end
@@ -81,7 +77,7 @@ end
 local ore: number = 1
 print(Ore_price(ore))
 print(Ore_label(Ore_rarer(ore)))
-local _3 = Ore_all()
+local _3 = {0, 1, 2}
 local _4 = table.create(#_3)
 
 for _5, o: number in _3 do
@@ -89,7 +85,7 @@ for _5, o: number in _3 do
 end
 
 print(rivet_show_list_int(_4))
-print(total(Ore_all(), Ore_price, Ore_label))
+print(total({0, 1, 2}, Ore_price, Ore_label))
 local miner: {any} = {goal = "Walk", goal_1 = 3, goal_2 = 2, ore = 0}
 print(Goal_says(if miner.goal == "Idle" then Goal_Idle else {miner.goal, miner.goal_1, miner.goal_2}))
 print(Goal_busy(if miner.goal == "Idle" then Goal_Idle else {miner.goal, miner.goal_1, miner.goal_2}))

@@ -1,0 +1,74 @@
+enum Ore {
+    Stone
+    Copper
+    Iron
+    Crystal
+
+    fn worth(self) -> int {
+        match self {
+            Stone => 1
+            Copper => 3
+            Iron => 7
+            Crystal => 80
+        }
+    }
+
+    -- Some of the cases, in an order of their own: a list kept as written.
+    fn rare() -> [Ore] {
+        [.Crystal, .Iron]
+    }
+}
+
+enum Side {
+    Red
+    Blue
+}
+
+fn total(ores: [Ore]) -> int {
+    var sum = 0
+
+    for ore in ores {
+        sum += ore.worth()
+    }
+
+    sum
+}
+
+print(Ore.cases)
+print(Ore.cases.len())
+print(total(Ore.cases))
+print(Ore.rare())
+
+for ore in Ore.cases {
+    print("{ore} is worth {ore.worth()}")
+}
+
+for (i, side) in Side.cases.enumerate() {
+    print("{i}: {side}")
+}
+
+for i in 1..Ore.cases.len() {
+    print(i)
+}
+
+for _ in Side.cases {
+    print("a side")
+}
+
+-- A new list each read: changing one changes no other.
+let richest = Ore.cases
+richest.sort(|a, b| a.worth() > b.worth())
+richest.push(.Stone)
+print(richest)
+print(Ore.cases)
+print(Ore.cases.find(|o| o.worth() > 5))
+
+-- Every case, written out: it warns, and `Side.cases` says it.
+let both: [Side] = [.Red, .Blue]
+print(both)
+
+fn shown(side: Side) -> string {
+    "{side}"
+}
+
+print(Side.cases.map(shown))
