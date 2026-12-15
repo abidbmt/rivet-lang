@@ -66,7 +66,7 @@ fn wave_kinds(wave: int) -> [Kind] {
 fn lines() -> [Line] {
     let all: [Line] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let score = Score.of(player) ?? continue
         all.push(Line(rank: 0, name: player.DisplayName, kills: score.kills, coins: score.coins))
     }
@@ -84,7 +84,7 @@ fn finish(won: bool) {
     let wave = round.wave
     round.stage = if won { .Won } else { .Lost }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let hero = Hero.of(player) ?? continue
 
         if wave > hero.best_wave {

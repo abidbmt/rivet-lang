@@ -148,7 +148,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         {
             return r.roblox.iter().any(|(g, _)| g == f);
         }
-        return belongs(p, s, side, None);
+        return belongs_here(p, s, side);
     }
     if let Some(r) = tests {
         return match s {
@@ -157,6 +157,19 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
             _ => false,
         };
     }
+    if let TStmt::Fn { f, .. } = s
+        && side == Side::Server
+        && p.server_skips.get(*f as usize).copied().unwrap_or(false)
+    {
+        return false;
+    }
+    belongs_here(p, s, side)
+}
+
+/// Whether a top-level statement belongs on this side, whatever reaches it:
+/// in a build with tests on Roblox, where a test may call what the game
+/// doesn't.
+fn belongs_here(p: &Program, s: &TStmt, side: Side) -> bool {
     match s {
         TStmt::Client { .. } => side == Side::Client,
         TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
@@ -663,16 +676,6 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
-        "rivet_in_players",
-        "rivet_in_list",
-        "rivet_in_heard",
-        "rivet_in_waits",
-        "rivet_in_run",
-        "rivet_in_come",
-        "rivet_in_join",
-        "rivet_playing",
-        "rivet_game_entered",
-        "rivet_live",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -1299,26 +1302,6 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    let game_entered = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_game_entered")
-    });
-    // `Players.spawned` and `player.life`: each life of a character.
-    let spawned = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_live.spawned")
-    });
-    let lives = spawned
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_live.of")
-        });
-    let playing = game_entered
-        || lives
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_playing")
-        });
     // A state machine's checks, and the lifetimes of its places' cases.
     let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
     let mut states = false;
@@ -1346,9 +1329,7 @@ fn write_with(
             w.lines(&goes_table(program, eid));
         }
     }
-    if game_entered
-        || lives
-        || states
+    if states
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
@@ -1357,17 +1338,6 @@ fn write_with(
     }
     if states {
         w.lines(crate::runtime::STATE_LIFE);
-    }
-    if playing {
-        // A test runs where there is no physics, on the stand-in server or
-        // in a Luau execution task, so no Humanoid dies but by its health,
-        // and hearing `Died` would set the test aside.
-        let died = tests.is_none();
-        w.lines(&crate::runtime::playing(
-            game_entered,
-            lives.then_some(died),
-            spawned,
-        ));
     }
     let mine_sent = side == Side::Server
         && !testing

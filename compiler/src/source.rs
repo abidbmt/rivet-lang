@@ -150,15 +150,28 @@ impl SourceFile {
 
     /// One file, compiled alone: with the framework's files a game reads
     /// without `use` before it when it names what they give (`every`,
-    /// `pad.players()`), as a game's files have them.
+    /// `Players.playing()`, `pad.players()`), as a game's files have them.
     pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
         let (name, text) = (name.into(), text.into());
-        let uses = crate::project::uses_of(&text).unwrap_or_default();
-        let mut files: Vec<(String, String)> = crate::framework::FILES
+        // The given files it names, and those they name in turn.
+        let mut named: Vec<&str> = Vec::new();
+        let mut texts = vec![text.as_str()];
+        while let Some(t) = texts.pop() {
+            for u in crate::project::uses_of(t).unwrap_or_default() {
+                if let Some(&(f, t)) = crate::framework::FILES
+                    .iter()
+                    .find(|(f, _)| *f == u.file && crate::framework::GIVEN.contains(f))
+                    && !named.contains(&f)
+                {
+                    named.push(f);
+                    texts.push(t);
+                }
+            }
+        }
+        let mut files: Vec<(String, String)> = crate::framework::GIVEN
             .iter()
-            .filter(|(f, _)| {
-                crate::framework::GIVEN.contains(f) && uses.iter().any(|u| u.file == *f)
-            })
+            .filter(|f| named.contains(f))
+            .filter_map(|f| crate::framework::FILES.iter().find(|(g, _)| g == f))
             .map(|(f, t)| (f.to_string(), t.to_string()))
             .collect();
         if files.is_empty() {

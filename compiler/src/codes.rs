@@ -715,6 +715,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a function: call it",
             "`*` is a method: `*` calls it",
             "who is in a part is a call now*",
+            "who can play is a call now*",
+            "a player's life is a call now*",
             "`*` is the game's own: its methods go inside it",
             "an `impl` adds methods to a Roblox class, and `*` is none",
             "* holds functions and values; use one*",

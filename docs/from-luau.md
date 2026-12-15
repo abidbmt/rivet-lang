@@ -41,7 +41,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
 | `setmetatable(t, { __add = add })` | `fn +(self, other: Money) -> Money` inside the struct |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
-| `player.Presence == Enum.PlayerPresence.Connected`, waited for on `GetPropertyChangedSignal("Presence")` | `on Players.entered \|player\|`, and `Players.playing` for who can play now |
+| `player.Presence == Enum.PlayerPresence.Connected`, waited for on `GetPropertyChangedSignal("Presence")` | `on Players.entered \|player\|`, and `Players.playing()` for who can play now |
 
 A block's last line is its value, so most functions have no `return`.
 

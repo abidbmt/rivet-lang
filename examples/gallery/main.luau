@@ -13,7 +13,7 @@ end
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2220 184 2228 0 2229 1 2230 2 2231 4 2233 24 2234 31 2237 32 2238 31 2239 33 2240 31 2241 24 2244 39 2247 40 2248 39 2249 41 2250 39 2251 42 2252 39 2253 24 2255 69 2256 70 2257 69 2259 81 2260 82 2261 81 2263 90 2264 91 2265 90 2267 95 2268 96 2270 98 2271 99 2272 100 2276 104 2277 100 2279 108 2280 109 2281 108 2283 113 2284 114 2285 113 2287 118 2288 119 2289 121 2292 122 2295 125 2296 126 2299 129 2300 126 2302 157 2303 158 2304 159 2305 160 2306 161 2307 162 2308 163 2309 164 2310 165 2311 166 2312 167 2313 168 2314 169 2315 170 2316 171 2318 184 2328 185 2340 188 2353 193 2354 194 2360 195 2363 198 2364 199 2370 200 2373 204 2374 205 2375 204 2377 209 2378 210 2384 211 2387 215 2388 216 2391 277 2392 278 2393 279 2394 280 2395 281 2396 282 2397 283 2399 287 2400 288 2401 289 2404 292 2410 294 2413 295 2416 298 2417 299 2418 300 2420 302 2421 303 2424 306 2426 307 2427 308 2428 310 2429 308 2431 321 2432 322 2433 323 2434 325 2435 326 2436 327 2437 328 2438 329 2439 330 2440 331 2441 332 2442 333 2443 334 2444 336 2445 334 2447 357 2448 358 2449 359 2450 361 2451 362 2452 363 2453 364 2454 365 2455 366 2456 367 2457 368 2458 369 2459 370 2460 371 2461 372 2462 374 2464 392 2465 393 2468 396 2469 398 2471 404 2472 405 2475 408 2476 409 2477 410 2478 412 2479 410 2481 420 2482 421 2483 422 2485 424 2486 425 2492 426 2493 427 2495 429 2498 430 2499 431 2500 432 2501 434 2504 435 2506 437 2507 438 2511 442 2512 443 2513 444 2516 447 2517 448 2520 451 2521 452 2522 453 2523 454 2524 453 2526 458 2527 459 2528 460 2530 462 2531 463 2532 464 2534 466 2535 467 2536 468 2537 469 2538 470 2540 472 2541 473 2546 475 2547 476 2549 477 2552 478 2554 480 2555 481 2556 482 2557 483 2560 476 2564 489 2565 490 2566 491 2569 494 2572 495 2575 496 2578 497 2583 502 2586 503 2587 504 2588 505 2592 509 2593 510 2596 511 2602 519 2603 520 2606 523 2608 525 2609 526 2612 527 2613 528 2615 530 2616 531 2619 534 2620 535 2623 538 2624 539 2629 544 2632 549 2633 550 2634 551 2637 554 2638 556 2641 557 2642 558 2645 561 2651 562 2668 564 2669 565 2672 568 2673 569 2679 570 2680 571 2684 575 2685 578 2687 580 2688 581 2691 584 2692 585 2693 586 2694 587 2696 589 2697 590 2703 592 2706 593 2710 597 2711 593 2713 575 2714 603 2715 604 2716 606 2719 607 2721 609 2723 611 2724 612 2725 613 2730 618 2731 619 2734 622 2735 623 2736 624 2738 626 2739 627 2744 647 2746 648 2749 650 2750 651 2751 650 2753 654 2754 655 2758 656 2759 657 2760 658 2761 659 2762 660 2763 661 2764 662 2765 655 2767 665 2768 666 2769 667 2770 668 2771 669 2772 670 2773 671 2774 672 2775 673 2776 674 2777 675 2779 677 2780 678 2789 665 2790 681 2791 665 2793 684 2802 687 2803 688 2804 689 2806 691 2807 692 2811 693 2814 694 2820 699 2822 700 2826 704 2827 705 2833 706 2834 705 2835 707 2836 705 2850 704 2852 713 2853 714 2866 716 2867 717 2870 720 2871 721 2874 722 2877 725 2881 727 2883 728 2884 729 2885 730 2887 732 2888 733 2889 734 2891 736 2892 737 2894 739 2897 740 2898 741 2900 743 2901 744 2903 745 2904 746 2909 751 2915 760 2916 761 2917 762 2921 764 2923 765 2925 766 2926 767 2927 768 2929 770 2930 771 2932 772 2933 773 2940 782 2941 783 2942 784 2943 785 2947 787 2949 788 2951 789 2952 790 2953 792 2956 793 2959 794 2964 797 2967 799 2968 800 2970 801 2971 802 2981 811 2982 812 2998 811 3000 868 3002 872 3003 873 3004 874 3010 876 3014 885 3015 886 3017 888 3021 889 3028 890 3031 891 3035 895 3037 888 3041 898 3042 888 3044 903 3045 904 3046 905 3048 907 3049 908 3055 909 3057 911 3058 912 3059 913 3063 917 3068 918 3069 917 3071 961 3074 964 3075 965 3079 967 3080 968 3086 972 3087 973 3088 975 3089 976 3090 977 3091 978 3092 979 3093 980 3094 981 3095 982 3096 983 3097 986 3098 987 3099 988 3100 989 3101 990 3102 991 3103 992 3104 993 3105 994 3106 997 3111 999 3116 1001 3117 1002 3118 1003 3119 1004 3120 1005 3121 1006 3122 1007 3123 1008 3124 1009 3125 1012 3126 1001 3128 1015 3137 1019 3138 1020 3158 1021 3160 1023 3161 1024 3164 1027 3178 1024 3180 1030 3181 1031 3192 1030 3194 1035 3195 1036 3198 1037 3211 1039 3212 1040 3216 1044 3217 1040 3219 1048 3220 1049 3222 1050 3224 1052 3225 1053 3226 1054 3229 1057 3231 1058 3232 1057 3234 1061 3235 1062 3236 1063 3237 1064 3238 1065 3241 1068 3242 1069 3245 1071 3246 1072 3250 1077 3251 1078 3268 1080 3269 1081 3274 1086 3275 1087 3291 1088 3292 1089 3293 1090 3296 1096 3297 1097 3298 1099 3302 1101 3305 1102 3307 1103 3310 1104 3313 1106 3314 1107 3317 1109 3320 1110 3323 1109 3324 1102 3327 1114 3328 1116 3331 1117 3335 1121 3338 1122 3339 1123 3340 1124 3342 1126 3343 1127 3344 1128 3348 1131 3350 1133 3354 1137 3357 1138 3359 1140 3363 1145 3366 1149 3367 1150 3368 1151 3369 1152 3372 1156 3373 1157 3375 1159 3380 1160 3381 1159 3382 1161 3383 1159 3384 1162 3385 1159 3388 1165 3391 1168 3392 1169 3393 1170 3397 1174 3398 1175 3401 1176 3402 1175 3403 1177 3404 1175 3405 1174 3407 1181 3408 1182 3411 1183 3412 1182 3413 1184 3414 1182 3415 1181 3417 1232 3418 1233 3424 1234 3430 1235 3431 1236 3432 1237 3433 1238 3434 1240 3435 1242 3439 1243 3444 1244 3445 1245 3446 1246 3447 1247 3448 1248 3449 1249 3450 1243 3453 1252 3457 1253 3458 1254 3459 1255 3460 1256 3461 1257 3462 1258 3463 1252 3466 1261 3468 1262 3469 1263 3470 1264 3471 1265 3472 1266 3473 1267 3474 1268 3475 1261 3478 1271 3481 1272 3483 1273 3485 1275 3493 1276 3494 1277 3498 1280 3499 1281 3500 1282 3502 1284 3504 1285 3509 1286 3516 1242 3517 1291 3518 1292 3519 1293 3520 1294 3521 1295 3522 1296 3523 1297 3524 1298 3525 1299 3526 1300 3528 1302 3529 1303 3535 1304 3537 1305 3538 1306 3539 1307 3540 1308 3541 1309 3542 1310 3543 1311 3544 1304 3548 1303 3551 1291 3555 1317 3556 1318 3557 1319 3558 1320 3559 1321 3560 1322 3561 1323 3562 1324 3563 1318 3564 1317 3566 1329 3567 1330 3570 1331 3571 1333 3572 1334 3573 1335 3574 1336 3575 1337 3576 1338 3577 1339 3579 1340 3580 1341 3586 1342 3588 1343 3589 1344 3590 1345 3591 1346 3592 1347 3593 1348 3594 1349 3595 1342 3601 1333 3602 1342 3604 1356 3605 1357 3606 1358 3607 1359 3608 1360 3609 1361 3610 1362 3611 1363 3612 1364 3613 1365 3615 1366 3616 1367 3625 1357 3626 1367 3628 1371 3629 1372 3630 1371 3632 1381 3633 1382 3634 1383 3635 1384 3638 1385 3641 1388 3644 1385 3646 1393 3647 1394 3648 1395 3651 1394 3653 1399 3654 1400 3655 1399 3657 1522 3658 1523 3659 0", {"rules.rivet", 0, "look.rivet", 156, "thieves.rivet", 171, "rivet/note.rivet", 217, "rivet/parts.rivet", 231, "gems.rivet", 631, "rivet/hits.rivet", 858, "guards.rivet", 919, "hall.rivet", 1225, "rivet/time.rivet", 1369, "screen.rivet", 1401, "main.rivet", 1518}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 2159 739 2167 0 2168 17 2169 18 2170 19 2171 20 2173 23 2174 24 2176 26 2177 27 2180 30 2182 32 2183 33 2187 38 2188 39 2189 40 2192 43 2193 44 2195 46 2196 47 2197 48 2198 49 2203 55 2204 56 2207 57 2208 58 2211 61 2229 63 2230 64 2234 65 2235 66 2240 73 2241 74 2242 75 2245 78 2246 79 2248 81 2249 82 2250 83 2252 85 2256 89 2257 90 2260 93 2261 94 2262 95 2264 97 2269 103 2270 104 2271 105 2274 108 2275 109 2276 110 2278 112 2279 113 2283 131 2285 133 2286 152 2287 153 2288 152 2290 201 2291 202 2292 203 2293 204 2294 205 2295 206 2296 207 2298 211 2299 212 2300 213 2303 216 2309 218 2312 219 2315 222 2316 223 2317 224 2319 226 2320 227 2323 230 2325 231 2326 232 2327 234 2328 232 2330 245 2331 246 2332 247 2333 249 2334 250 2335 251 2336 252 2337 253 2338 254 2339 255 2340 256 2341 257 2342 258 2343 260 2344 258 2346 281 2347 282 2348 283 2349 285 2350 286 2351 287 2352 288 2353 289 2354 290 2355 291 2356 292 2357 293 2358 294 2359 295 2360 296 2361 298 2363 316 2364 317 2367 320 2368 322 2370 328 2371 329 2374 332 2375 333 2376 334 2377 336 2378 334 2380 344 2381 345 2382 346 2384 348 2385 349 2391 350 2392 351 2394 353 2397 354 2398 355 2399 356 2400 358 2403 359 2405 361 2406 362 2410 366 2411 367 2412 368 2415 371 2416 372 2419 375 2420 376 2421 377 2422 378 2423 377 2425 382 2426 383 2427 384 2429 386 2430 387 2431 388 2433 390 2434 391 2435 392 2436 393 2437 394 2439 396 2440 397 2445 399 2446 400 2448 401 2451 402 2453 404 2454 405 2455 406 2456 407 2459 400 2463 413 2464 414 2465 415 2468 418 2471 419 2474 420 2477 421 2482 426 2485 427 2486 428 2487 429 2491 433 2492 434 2495 435 2501 443 2502 444 2505 447 2507 449 2508 450 2511 451 2512 452 2514 454 2515 455 2518 458 2519 459 2522 462 2523 463 2528 468 2531 473 2532 474 2533 475 2536 478 2537 480 2540 481 2541 482 2544 485 2550 486 2567 488 2568 489 2571 492 2572 493 2578 494 2579 495 2583 499 2584 527 2585 528 2586 530 2589 531 2591 533 2593 535 2594 536 2595 537 2600 542 2601 543 2604 546 2605 547 2606 548 2608 550 2609 551 2614 556 2615 557 2616 559 2618 579 2619 586 2622 587 2623 586 2624 588 2625 586 2626 579 2629 594 2632 595 2633 594 2634 596 2635 594 2636 597 2637 594 2638 579 2640 624 2641 625 2642 624 2644 636 2645 637 2646 636 2648 645 2649 646 2650 645 2652 650 2653 651 2655 653 2656 654 2657 655 2661 659 2662 655 2664 663 2665 664 2666 663 2668 668 2669 669 2670 668 2672 673 2673 674 2674 676 2677 677 2680 680 2681 681 2684 684 2685 681 2687 712 2688 713 2689 714 2690 715 2691 716 2692 717 2693 718 2694 719 2695 720 2696 721 2697 722 2698 723 2699 724 2700 725 2701 726 2703 739 2713 740 2725 743 2738 748 2739 749 2745 750 2748 753 2749 754 2755 755 2758 759 2759 760 2760 759 2762 764 2763 765 2769 766 2772 770 2773 771 2776 802 2778 803 2781 805 2782 806 2783 805 2785 809 2786 810 2790 811 2791 812 2792 813 2793 814 2794 815 2795 816 2796 817 2797 810 2799 820 2800 821 2801 822 2802 823 2803 824 2804 825 2805 826 2806 827 2807 828 2808 829 2809 830 2811 832 2812 833 2821 820 2822 836 2823 820 2825 839 2834 842 2835 843 2836 844 2838 846 2839 847 2843 848 2846 849 2852 854 2854 855 2858 859 2859 860 2865 861 2866 860 2867 862 2868 860 2882 859 2884 868 2885 869 2898 871 2899 872 2902 875 2903 876 2906 877 2909 880 2913 882 2915 883 2916 884 2917 885 2919 887 2920 888 2921 889 2923 891 2924 892 2926 894 2929 895 2930 896 2932 898 2933 899 2935 900 2936 901 2941 906 2947 915 2948 916 2949 917 2953 919 2955 920 2957 921 2958 922 2959 923 2961 925 2962 926 2964 927 2965 928 2972 937 2973 938 2974 939 2975 940 2979 942 2981 943 2983 944 2984 945 2985 947 2988 948 2991 949 2996 952 2999 954 3000 955 3002 956 3003 957 3013 966 3014 967 3030 966 3032 1023 3034 1027 3035 1028 3036 1029 3042 1031 3046 1040 3047 1041 3049 1043 3053 1044 3060 1045 3063 1046 3067 1050 3069 1043 3073 1053 3074 1043 3076 1058 3077 1059 3078 1060 3080 1062 3081 1063 3087 1064 3089 1066 3090 1067 3091 1068 3095 1072 3100 1073 3101 1072 3103 1116 3106 1119 3107 1120 3111 1122 3112 1123 3118 1127 3119 1128 3120 1130 3121 1131 3122 1132 3123 1133 3124 1134 3125 1135 3126 1136 3127 1137 3128 1138 3129 1141 3130 1142 3131 1143 3132 1144 3133 1145 3134 1146 3135 1147 3136 1148 3137 1149 3138 1152 3143 1154 3148 1156 3149 1157 3150 1158 3151 1159 3152 1160 3153 1161 3154 1162 3155 1163 3156 1164 3157 1167 3158 1156 3160 1170 3169 1174 3170 1175 3190 1176 3192 1178 3193 1179 3196 1182 3210 1179 3212 1185 3213 1186 3224 1185 3226 1190 3227 1191 3230 1192 3243 1194 3244 1195 3248 1199 3249 1195 3251 1203 3252 1204 3254 1205 3256 1207 3257 1208 3258 1209 3261 1212 3263 1213 3264 1212 3266 1216 3267 1217 3268 1218 3269 1219 3270 1220 3273 1223 3274 1224 3277 1226 3278 1227 3282 1232 3283 1233 3300 1235 3301 1236 3306 1241 3307 1242 3323 1243 3324 1244 3325 1245 3328 1251 3329 1252 3330 1254 3334 1256 3337 1257 3339 1258 3342 1259 3345 1261 3346 1262 3349 1264 3352 1265 3355 1264 3356 1257 3359 1269 3360 1271 3363 1272 3367 1276 3370 1277 3371 1278 3372 1279 3374 1281 3375 1282 3376 1283 3380 1286 3382 1288 3386 1292 3389 1293 3391 1295 3395 1300 3398 1304 3399 1305 3400 1306 3401 1307 3404 1311 3405 1312 3407 1314 3412 1315 3413 1314 3414 1316 3415 1314 3416 1317 3417 1314 3420 1320 3423 1323 3424 1324 3425 1325 3429 1329 3430 1330 3433 1331 3434 1330 3435 1332 3436 1330 3437 1329 3439 1336 3440 1337 3443 1338 3444 1337 3445 1339 3446 1337 3447 1336 3449 1387 3450 1388 3456 1389 3462 1390 3463 1391 3464 1392 3465 1393 3466 1395 3467 1397 3471 1398 3476 1399 3477 1400 3478 1401 3479 1402 3480 1403 3481 1404 3482 1398 3485 1407 3489 1408 3490 1409 3491 1410 3492 1411 3493 1412 3494 1413 3495 1407 3498 1416 3500 1417 3501 1418 3502 1419 3503 1420 3504 1421 3505 1422 3506 1423 3507 1416 3510 1426 3513 1427 3515 1428 3517 1430 3525 1431 3526 1432 3530 1435 3531 1436 3532 1437 3534 1439 3536 1440 3541 1441 3548 1397 3549 1446 3550 1447 3551 1448 3552 1449 3553 1450 3554 1451 3555 1452 3556 1453 3557 1454 3558 1455 3560 1457 3561 1458 3567 1459 3569 1460 3570 1461 3571 1462 3572 1463 3573 1464 3574 1465 3575 1466 3576 1459 3580 1458 3583 1446 3587 1472 3588 1473 3589 1474 3590 1475 3591 1476 3592 1477 3593 1478 3594 1479 3595 1473 3596 1472 3598 1484 3599 1485 3602 1486 3603 1488 3604 1489 3605 1490 3606 1491 3607 1492 3608 1493 3609 1494 3611 1495 3612 1496 3618 1497 3620 1498 3621 1499 3622 1500 3623 1501 3624 1502 3625 1503 3626 1504 3627 1497 3633 1488 3634 1497 3636 1511 3637 1512 3638 1513 3639 1514 3640 1515 3641 1516 3642 1517 3643 1518 3644 1519 3645 1520 3647 1521 3648 1522 3657 1512 3658 1522 3660 1526 3661 1527 3662 1526 3664 1536 3665 1537 3666 1538 3667 1539 3670 1540 3673 1543 3676 1540 3678 1548 3679 1549 3680 1550 3683 1549 3685 1554 3686 1555 3687 1554 3689 1677 3690 1678 3691 0", {"rivet/players.rivet", 0, "rivet/parts.rivet", 155, "rules.rivet", 555, "look.rivet", 711, "thieves.rivet", 726, "rivet/note.rivet", 772, "gems.rivet", 786, "rivet/hits.rivet", 1013, "guards.rivet", 1074, "hall.rivet", 1380, "rivet/time.rivet", 1524, "screen.rivet", 1556, "main.rivet", 1673}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -638,67 +638,6 @@ local function rivet_went(holder: any, key: any)
 			rivet_life_end(life)
 		end
 	end
-end
-
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
-
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
-
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
-		return
-	end
-
-	table.insert(rivet_in_list, player)
-end
-
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
-		return
-	end
-
-	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
-		return
-	end
-
-	local watch: any
-
-	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
-		if player.Presence == Enum.PlayerPresence.Connected then
-			watch:Disconnect()
-			rivet_in_come(player)
-		end
-	end)
-
-	rivet_in_waits[player] = watch
-end
-
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
-
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
-
-	if watch ~= nil then
-		rivet_in_waits[player] = nil
-		watch:Disconnect()
-	end
-
-	local i = table.find(rivet_in_list, player)
-
-	if i ~= nil then
-		table.remove(rivet_in_list, i)
-	end
-end)
-
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
-end
-
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -2225,167 +2164,127 @@ end, {
 }, rivet_dirty)
 
 Haul.remote = rivet_mirror_remote("Haul")
-local flat, player_of, stand, caught, show, wall, panel, lamp
-local START: vector = Vector3.new(0, 3, 54)
-local HALL: vector = Vector3.new(120, 16, 80)
-local FENCE: vector = Vector3.new(22, 3, 56)
+local greet, flat, player_of, stand, caught, show, wall, panel, lamp
+local players_in: {any} = {}
+local players_loading: {any} = {}
+local players_heard: boolean = false
+local greeters: {any} = {}
 
-local function Watch_speed(self: {any})
-	local _1 = self[1]
+@native local function player_comes(player)
+	players_loading[player] = nil
 
-	if _1 == "Patrol" or _1 == "Listen" or _1 == "Search" then
-		return 9
-	else
-		return 17
+	if player.Parent == nil or table.find(players_in, player) ~= nil then
+		return
+	end
+
+	table.insert(players_in, player)
+
+	for _, g: {any} in table.clone(greeters) do
+		greet(g, player)
 	end
 end
 
-local function Watch_mark(self: {any})
-	local _2 = self[1]
-
-	if _2 == "Patrol" then
-		return ""
-	elseif _2 == "Listen" or _2 == "Search" then
-		return "?"
-	else
-		return "!"
+@native local function player_loads(player)
+	if players_loading[player] ~= nil then
+		return
 	end
-end
 
-local function kinds()
-	return {{name = "Ruby", worth = 10, colour = Color3.fromRGB(230, 40, 70), stand = Vector3.new(-52, 0, -30)}, {name = "Sapphire", worth = 10, colour = Color3.fromRGB(50, 90, 240), stand = Vector3.new(0, 0, -32)}, {name = "Emerald", worth = 10, colour = Color3.fromRGB(40, 200, 110), stand = Vector3.new(52, 0, -30)}, {name = "Topaz", worth = 6, colour = Color3.fromRGB(255, 170, 40), stand = Vector3.new(-52, 0, 14)}, {name = "Amethyst", worth = 6, colour = Color3.fromRGB(160, 80, 230), stand = Vector3.new(52, 0, 14)}, {name = "Diamond", worth = 25, colour = Color3.fromRGB(220, 245, 255), stand = Vector3.new(0, 0, -6)}}
-end
+	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	players_loading[player] = watch
 
-local function routes()
-	return {{Vector3.new(-40, 0, 30), Vector3.new(-40, 0, -20), Vector3.new(-12, 0, -20), Vector3.new(-12, 0, 30)}, {Vector3.new(40, 0, 30), Vector3.new(12, 0, 30), Vector3.new(12, 0, -20), Vector3.new(40, 0, -20)}, {Vector3.new(-46, 0, -38), Vector3.new(46, 0, -38)}}
-end
-
-local function next_stop(stop: number, route: {any})
-	return stop % rivet_nonzero(#route, "%") + 1
-end
-
-@native local function nearest_stop(route: {any}, at: vector)
-	local best: number = 1
-
-	for i: number, stop: vector in route do
-		if vector.magnitude(flat(stop - at)) < vector.magnitude(flat((route[best] or rivet_past_end(route, best)) - at)) then
-			best = i
+	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:46", function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			rivet_life_end(watch)
+			player_comes(player)
 		end
-	end
-
-	return best
+	end, true)), watch)
 end
 
-@native local function inside(at: vector)
-	return math.abs(at.X) < HALL.X / 2 and math.abs(at.Z) < HALL.Z / 2
-end
+@native local function player_leaves(player)
+	local watch = players_loading[player]
 
-@native function flat(v: vector)
-	return Vector3.new(v.X, 0, v.Z)
-end
-
-local function in_view(from: vector, facing: vector, to: vector, reach: number)
-	local way: vector = flat(to - from)
-	local way_Magnitude: number = vector.magnitude(way)
-
-	if way_Magnitude > reach then
-		return false
-	end
-
-	if way_Magnitude < 0.01 then
-		return true
-	end
-
-	return vector.dot(vector.normalize(way), vector.normalize(flat(facing))) >= math.cos(math.rad(55))
-end
-
-local FLOOR: Color3 = Color3.fromRGB(70, 52, 40)
-local WALL: Color3 = Color3.fromRGB(196, 186, 168)
-local PANEL_WALL: Color3 = Color3.fromRGB(120, 34, 40)
-local FRAME: Color3 = Color3.fromRGB(196, 160, 60)
-local STONE: Color3 = Color3.fromRGB(150, 146, 140)
-local TERRACE: Color3 = Color3.fromRGB(90, 96, 104)
-local UNIFORM: Color3 = Color3.fromRGB(30, 40, 78)
-local SKIN: Color3 = Color3.fromRGB(230, 190, 150)
-local LANTERN: Color3 = Color3.fromRGB(255, 226, 160)
-local ALERT: Color3 = Color3.fromRGB(255, 70, 60)
-local WARY: Color3 = Color3.fromRGB(255, 190, 60)
-local PANEL: Color3 = Color3.fromRGB(24, 22, 30)
-local LIGHT: Color3 = Color3.fromRGB(246, 240, 226)
-local DIM: Color3 = Color3.fromRGB(160, 154, 146)
-local GOLD: Color3 = Color3.fromRGB(255, 206, 84)
-
-Haul.loaded:Connect(rivet_thread("`on` at thieves.rivet:13", function(rivet_player, rivet_it: {any})
-	local rivet_board = rivet_player:FindFirstChild("leaderstats")
-
-	if rivet_board == nil then
-		local _3 = Instance.new("Folder")
-		_3.Name = "leaderstats"
-		_3.Parent = rivet_player
-		rivet_board = _3
+	if watch ~= nil then
+		players_loading[player] = nil
+		rivet_life_end(watch)
 	end
 
 	do
-		local _4 = Instance.new("IntValue")
-		_4.Name = "Coins"
+		local _1 = players_in
+		local _2 = 0
 
-		local function _5()
-			_4.Value = rivet_it.coins
+		for _3 = 1, #_1 do
+			local p = _1[_3]
+
+			if p ~= player then
+				_2 += 1
+				_1[_2] = p
+			end
 		end
 
-		rivet_follow(_4, _5, rivet_shows[5])
-		_4.Parent = rivet_board
-	end
-
-	do
-		local _6 = Instance.new("IntValue")
-		_6.Name = "Gems"
-
-		local function _7()
-			_6.Value = rivet_it.gems
+		for _3 = #_1, _2 + 1, -1 do
+			_1[_3] = nil
 		end
-
-		rivet_follow(_6, _7, rivet_shows[6])
-		_6.Parent = rivet_board
-	end
-end, true))
-
-input_Heist.sneak.Pressed:Connect(rivet_thread("`on` at thieves.rivet:22", function(player)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if body == nil then
-		return
 	end
 
-	rivet_child_sure(body, "Humanoid").WalkSpeed = 9
-end, true, nil, 2))
+	for _, g: {any} in table.clone(greeters) do
+		local g_stays: {any} = g.stays
+		local stay = g_stays[player]
 
-input_Heist.sneak.Released:Connect(rivet_thread("`on` at thieves.rivet:27", function(player)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if body == nil then
-		return
+		if stay ~= nil then
+			g_stays[player] = nil
+			rivet_life_end(stay)
+		end
 	end
-
-	rivet_child_sure(body, "Humanoid").WalkSpeed = 16
-end, true, nil, 3))
-
-@native local function sneaking(player)
-	return input_Heist.of(player).sneak
 end
 
-local function put(player, at: vector)
-	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
-
-	if body == nil then
+@native local function hear_players()
+	if players_heard then
 		return
 	end
 
-	body:PivotTo(CFrame.new(at, at + Vector3.new(0, 0, -1)))
+	players_heard = true
+	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+		if player.Presence == Enum.PlayerPresence.Connected then
+			player_comes(player)
+		else
+			player_loads(player)
+		end
+	end, true)), always)
+
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+		player_leaves(player)
+	end, true)), always)
+
+	for _, player in Players:GetPlayers() do
+		if player.Presence == Enum.PlayerPresence.Connected then
+			table.insert(players_in, player)
+		else
+			player_loads(player)
+		end
+	end
 end
 
-local function send_out(player)
-	put(player, START)
+@native function greet(g: {any}, player)
+	if not g.live or g.stays[player] ~= nil then
+		return
+	end
+
+	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local run = g.heard
+	g.stays[player] = stay
+
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+		rivet_run(run, player, stay)
+	end))
+end
+
+hear_players()
+
+local function Players_playing(self)
+	hear_players()
+	return table.clone(players_in)
 end
 
 local part_hearers: {any} = {}
@@ -2401,19 +2300,19 @@ local stays_coming: {any} = {}
 		return nil
 	end
 
-	local body, _8, _9 = rivet_is_Character(player.Character, false)
+	local body, _4, _5 = rivet_is_Character(player.Character, false)
 
 	if body == nil then
 		return nil
 	end
 
-	local body_Humanoid = _8
+	local body_Humanoid = _4
 
 	if body_Humanoid.Health <= 0 then
 		return nil
 	end
 
-	local root = _9
+	local root = _5
 	local size: vector = root.Size
 	local legs: number = body_Humanoid.HipHeight
 
@@ -2637,7 +2536,7 @@ end
 	h.live = false
 	local h_inside__: {any} = h.inside
 
-	for player, stay in h_inside__ do
+	for player, stay in table.clone(h_inside__) do
 		h_inside__[player] = nil
 		rivet_life_end(stay)
 	end
@@ -2649,19 +2548,19 @@ end
 	end
 
 	do
-		local _10 = 0
+		local _6 = 0
 
-		for _11 = 1, #heard_ do
-			local x = heard_[_11]
+		for _7 = 1, #heard_ do
+			local x = heard_[_7]
 
 			if x ~= h then
-				_10 += 1
-				heard_[_10] = x
+				_6 += 1
+				heard_[_6] = x
 			end
 		end
 
-		for _11 = #heard_, _10 + 1, -1 do
-			heard_[_11] = nil
+		for _7 = #heard_, _6 + 1, -1 do
+			heard_[_7] = nil
 		end
 	end
 
@@ -2679,35 +2578,6 @@ end
 		parts_beat = nil
 		table.clear(roots_last)
 	end
-end
-
-@native local function BasePart_players(self)
-	local out: {any} = {}
-
-	if not self:IsDescendantOf(workspace) then
-		return out
-	end
-
-	local at: CFrame = self.CFrame
-	local half: vector = self.Size / 2
-	local middle: vector = at.Position
-	local reach: number = vector.magnitude(half)
-
-	for _, player in Players:GetPlayers() do
-		local b: {any} = body_box(player)
-
-		if b == nil then
-			continue
-		end
-
-		local b_at: CFrame = b.at
-
-		if vector.magnitude(middle - b_at.Position) <= b.reach + reach and boxes_overlap(at, half, b_at, b.half) then
-			table.insert(out, player)
-		end
-	end
-
-	return out
 end
 
 local function BasePart_entered(self, heard_, life)
@@ -2741,6 +2611,168 @@ local function BasePart_entered(self, heard_, life)
 	end
 end
 
+local START: vector = Vector3.new(0, 3, 54)
+local HALL: vector = Vector3.new(120, 16, 80)
+local FENCE: vector = Vector3.new(22, 3, 56)
+
+local function Watch_speed(self: {any})
+	local _8 = self[1]
+
+	if _8 == "Patrol" or _8 == "Listen" or _8 == "Search" then
+		return 9
+	else
+		return 17
+	end
+end
+
+local function Watch_mark(self: {any})
+	local _9 = self[1]
+
+	if _9 == "Patrol" then
+		return ""
+	elseif _9 == "Listen" or _9 == "Search" then
+		return "?"
+	else
+		return "!"
+	end
+end
+
+local function kinds()
+	return {{name = "Ruby", worth = 10, colour = Color3.fromRGB(230, 40, 70), stand = Vector3.new(-52, 0, -30)}, {name = "Sapphire", worth = 10, colour = Color3.fromRGB(50, 90, 240), stand = Vector3.new(0, 0, -32)}, {name = "Emerald", worth = 10, colour = Color3.fromRGB(40, 200, 110), stand = Vector3.new(52, 0, -30)}, {name = "Topaz", worth = 6, colour = Color3.fromRGB(255, 170, 40), stand = Vector3.new(-52, 0, 14)}, {name = "Amethyst", worth = 6, colour = Color3.fromRGB(160, 80, 230), stand = Vector3.new(52, 0, 14)}, {name = "Diamond", worth = 25, colour = Color3.fromRGB(220, 245, 255), stand = Vector3.new(0, 0, -6)}}
+end
+
+local function routes()
+	return {{Vector3.new(-40, 0, 30), Vector3.new(-40, 0, -20), Vector3.new(-12, 0, -20), Vector3.new(-12, 0, 30)}, {Vector3.new(40, 0, 30), Vector3.new(12, 0, 30), Vector3.new(12, 0, -20), Vector3.new(40, 0, -20)}, {Vector3.new(-46, 0, -38), Vector3.new(46, 0, -38)}}
+end
+
+local function next_stop(stop: number, route: {any})
+	return stop % rivet_nonzero(#route, "%") + 1
+end
+
+@native local function nearest_stop(route: {any}, at: vector)
+	local best: number = 1
+
+	for i: number, stop: vector in route do
+		if vector.magnitude(flat(stop - at)) < vector.magnitude(flat((route[best] or rivet_past_end(route, best)) - at)) then
+			best = i
+		end
+	end
+
+	return best
+end
+
+@native local function inside(at: vector)
+	return math.abs(at.X) < HALL.X / 2 and math.abs(at.Z) < HALL.Z / 2
+end
+
+@native function flat(v: vector)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function in_view(from: vector, facing: vector, to: vector, reach: number)
+	local way: vector = flat(to - from)
+	local way_Magnitude: number = vector.magnitude(way)
+
+	if way_Magnitude > reach then
+		return false
+	end
+
+	if way_Magnitude < 0.01 then
+		return true
+	end
+
+	return vector.dot(vector.normalize(way), vector.normalize(flat(facing))) >= math.cos(math.rad(55))
+end
+
+local FLOOR: Color3 = Color3.fromRGB(70, 52, 40)
+local WALL: Color3 = Color3.fromRGB(196, 186, 168)
+local PANEL_WALL: Color3 = Color3.fromRGB(120, 34, 40)
+local FRAME: Color3 = Color3.fromRGB(196, 160, 60)
+local STONE: Color3 = Color3.fromRGB(150, 146, 140)
+local TERRACE: Color3 = Color3.fromRGB(90, 96, 104)
+local UNIFORM: Color3 = Color3.fromRGB(30, 40, 78)
+local SKIN: Color3 = Color3.fromRGB(230, 190, 150)
+local LANTERN: Color3 = Color3.fromRGB(255, 226, 160)
+local ALERT: Color3 = Color3.fromRGB(255, 70, 60)
+local WARY: Color3 = Color3.fromRGB(255, 190, 60)
+local PANEL: Color3 = Color3.fromRGB(24, 22, 30)
+local LIGHT: Color3 = Color3.fromRGB(246, 240, 226)
+local DIM: Color3 = Color3.fromRGB(160, 154, 146)
+local GOLD: Color3 = Color3.fromRGB(255, 206, 84)
+
+Haul.loaded:Connect(rivet_thread("`on` at thieves.rivet:13", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _10 = Instance.new("Folder")
+		_10.Name = "leaderstats"
+		_10.Parent = rivet_player
+		rivet_board = _10
+	end
+
+	do
+		local _11 = Instance.new("IntValue")
+		_11.Name = "Coins"
+
+		local function _12()
+			_11.Value = rivet_it.coins
+		end
+
+		rivet_follow(_11, _12, rivet_shows[5])
+		_11.Parent = rivet_board
+	end
+
+	do
+		local _13 = Instance.new("IntValue")
+		_13.Name = "Gems"
+
+		local function _14()
+			_13.Value = rivet_it.gems
+		end
+
+		rivet_follow(_13, _14, rivet_shows[6])
+		_13.Parent = rivet_board
+	end
+end, true))
+
+input_Heist.sneak.Pressed:Connect(rivet_thread("`on` at thieves.rivet:22", function(player)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return
+	end
+
+	rivet_child_sure(body, "Humanoid").WalkSpeed = 9
+end, true, nil, 2))
+
+input_Heist.sneak.Released:Connect(rivet_thread("`on` at thieves.rivet:27", function(player)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return
+	end
+
+	rivet_child_sure(body, "Humanoid").WalkSpeed = 16
+end, true, nil, 3))
+
+@native local function sneaking(player)
+	return input_Heist.of(player).sneak
+end
+
+local function put(player, at: vector)
+	local body = rivet_as_kids(player.Character, rivet_kids_Character, false)
+
+	if body == nil then
+		return
+	end
+
+	body:PivotTo(CFrame.new(at, at + Vector3.new(0, 0, -1)))
+end
+
+local function send_out(player)
+	put(player, START)
+end
+
 local carried: {any} = {}
 rivet_syncs[1] = rivet_sync(function() return carried end, function(v) remote_synced_carried:FireAllClients(rivet_pack.synced_carried(v)) end, function(p, v) remote_synced_carried:FireClient(p, rivet_pack.synced_carried(v)) end)
 local on_stands: number = 6
@@ -2754,14 +2786,14 @@ local function make(kind: {any})
 	local kind_name: string = kind.name
 
 	do
-		local _12 = Instance.new("Part")
-		_12.Name = kind_name .. " stand"
-		_12.Size = Vector3.new(3, 4, 3)
-		_12.CFrame = CFrame.new(kind.stand + Vector3.new(0, 2, 0))
-		_12.Color = STONE
-		_12.Material = Enum.Material.Marble
-		_12.Anchored = true
-		_12.Parent = workspace
+		local _15 = Instance.new("Part")
+		_15.Name = kind_name .. " stand"
+		_15.Size = Vector3.new(3, 4, 3)
+		_15.CFrame = CFrame.new(kind.stand + Vector3.new(0, 2, 0))
+		_15.Color = STONE
+		_15.Material = Enum.Material.Marble
+		_15.Anchored = true
+		_15.Parent = workspace
 	end
 
 	local part = Instance.new("Part")
@@ -2778,11 +2810,11 @@ local function make(kind: {any})
 
 	do
 		do
-			local _13 = Instance.new("PointLight")
-			_13.Color = kind.colour
-			_13.Range = 10
-			_13.Brightness = 2
-			_13.Parent = part
+			local _16 = Instance.new("PointLight")
+			_16.Color = kind.colour
+			_16.Range = 10
+			_16.Brightness = 2
+			_16.Parent = part
 		end
 	end
 
@@ -2790,27 +2822,27 @@ local function make(kind: {any})
 	return {kind = kind, part = part, hold = Hold_Stand}
 end
 
-local _14 = kinds()
-local _15 = table.create(#_14)
+local _17 = kinds()
+local _18 = table.create(#_17)
 
-for _16, kind: {any} in _14 do
-	_15[_16] = make(kind)
+for _19, kind: {any} in _17 do
+	_18[_19] = make(kind)
 end
 
-local gems: {any} = _15
+local gems: {any} = _18
 
 @native local function tally()
 	local held: {any} = {}
 	local standing: number = 0
 
 	for _, gem: {any} in gems do
-		local _17 = gem.hold
-		local _18 = _17[1]
+		local _20 = gem.hold
+		local _21 = _20[1]
 
-		if _18 == "Stand" then
+		if _21 == "Stand" then
 			standing += 1
-		elseif _18 == "Carried" then
-			local by = _17[2]
+		elseif _21 == "Carried" then
+			local by = _20[2]
 			held[by.Name] = gem.kind.name
 			rivet_synced(1)
 		else
@@ -2824,29 +2856,29 @@ local gems: {any} = _15
 end
 
 local function carrying(player)
-	local function _19(gem: {any})
-		local _20 = gem.hold
-		local _21 = _20[1]
+	local function _22(gem: {any})
+		local _23 = gem.hold
+		local _24 = _23[1]
 
-		if _21 == "Carried" then
-			local by = _20[2]
+		if _24 == "Carried" then
+			local by = _23[2]
 			return by == player
 		else
 			return false
 		end
 	end
 
-	local _22 = _19
-	local _23 = nil
+	local _25 = _22
+	local _26 = nil
 
-	for _, _24 in gems do
-		if _22(_24) then
-			_23 = _24
+	for _, _27 in gems do
+		if _25(_27) then
+			_26 = _27
 			break
 		end
 	end
 
-	return _23
+	return _26
 end
 
 input_Heist.grab.Pressed:Connect(rivet_thread("`on` at gems.rivet:82", @native function(player)
@@ -2874,10 +2906,10 @@ input_Heist.grab.Pressed:Connect(rivet_thread("`on` at gems.rivet:82", @native f
 			continue
 		end
 
-		local _25 = gem.hold
-		local _26 = _25[1]
+		local _28 = gem.hold
+		local _29 = _28[1]
 
-		if _26 == "Stand" or _26 == "Dropped" then
+		if _29 == "Stand" or _29 == "Dropped" then
 			gem.hold = {"Carried", player}
 			rivet_went(gem, "hold")
 			gem_part.Transparency = 0.15
@@ -2914,10 +2946,10 @@ end, true, nil, 1))
 
 @native local function drop_from(player)
 	for _, gem: {any} in gems do
-		local _27 = gem.hold
-		local _28 = _27[1]
+		local _30 = gem.hold
+		local _31 = _30[1]
 
-		if _28 == "Carried" and _27[2] == player then
+		if _31 == "Carried" and _30[2] == player then
 			local gem_part__ = gem.part
 			local at: vector = gem_part__.Position - Vector3.new(0, 3, 0)
 			gem.hold = {"Dropped", at}
@@ -2938,12 +2970,12 @@ end, true, nil, 1))
 end
 
 local function sell_at(fence)
-	local _29 = rivet_thread("`entered` at gems.rivet:152", @native function(player)
+	local _32 = rivet_thread("`entered` at gems.rivet:152", @native function(player)
 		for _, gem: {any} in gems do
-			local _30 = gem.hold
-			local _31 = _30[1]
+			local _33 = gem.hold
+			local _34 = _33[1]
 
-			if _31 == "Carried" and _30[2] == player then
+			if _34 == "Carried" and _33[2] == player then
 				gem.hold = Hold_Sold
 				rivet_went(gem, "hold")
 				local gem_part___ = gem.part
@@ -2975,26 +3007,26 @@ local function sell_at(fence)
 		end
 	end, true)
 
-	BasePart_entered(fence, _29, rivet_life(fence))
+	BasePart_entered(fence, _32, rivet_life(fence))
 end
 
 local function gem_named(name: string)
-	local _33 = nil
+	local _36 = nil
 
 	for _, gem: {any} in gems do
 		if gem.kind.name == name then
-			_33 = gem
+			_36 = gem
 			break
 		end
 	end
 
-	local _32 = _33
+	local _35 = _36
 
-	if _32 == nil then
-		_32 = error("`gems.find(|gem| gem.kind.name == name)` is nil")
+	if _35 == nil then
+		_35 = error("`gems.find(|gem| gem.kind.name == name)` is nil")
 	end
 
-	return _32
+	return _35
 end
 
 local params: RaycastParams = RaycastParams.new()
@@ -3045,26 +3077,26 @@ end
 	local near: {any} = {}
 	local away: {any} = {}
 
-	for _, player in rivet_playing() do
-		local body, _34, _35 = rivet_is_Character(player.Character, false)
+	for _, player in Players_playing(Players) do
+		local body, _37, _38 = rivet_is_Character(player.Character, false)
 
 		if body == nil then
 			continue
 		end
 
-		local distance: number = vector.magnitude(_35.Position - at)
+		local distance: number = vector.magnitude(_38.Position - at)
 
-		if distance <= reach and _34.Health > 0 and not (table.find(except, player) ~= nil) then
+		if distance <= reach and _37.Health > 0 and not (table.find(except, player) ~= nil) then
 			table.insert(near, player)
 			away[player] = distance
 		end
 	end
 
-	local function _36(a, b)
+	local function _39(a, b)
 		return (away[a] or error("`away[a]` is nil")) < (away[b] or error("`away[b]` is nil"))
 	end
 
-	rivet_sort(near, _36)
+	rivet_sort(near, _39)
 	return near
 end
 
@@ -3074,13 +3106,13 @@ rivet_syncs[3] = rivet_sync(function() return alarm end, function(v) remote_sync
 local function ring()
 	alarm = {"Ringing", workspace:GetServerTimeNow() + 10}
 	rivet_synced(3)
-	rivet_went(nil, 363)
+	rivet_went(nil, 394)
 
 	rivet_tie(task.delay(10, rivet_thread("`after` at guards.rivet:48", function()
 		alarm = Alarm_Quiet
 		rivet_synced(3)
-		rivet_went(nil, 363)
-	end, true)), rivet_state_life(nil, 363))
+		rivet_went(nil, 394)
+	end, true)), rivet_state_life(nil, 394))
 end
 
 local function make_(route: {any})
@@ -3125,14 +3157,14 @@ local function make_(route: {any})
 	return {route = route, body = body, head = head, lantern = lantern, sign = sign, watch = "Patrol", watch_1 = 1, facing = Vector3.new(0, 0, -1), seen = workspace:GetServerTimeNow(), last = Vector3.new(0, 0, 0)}
 end
 
-local _37 = routes()
-local _38 = table.create(#_37)
+local _40 = routes()
+local _41 = table.create(#_40)
 
-for _39, route: {any} in _37 do
-	_38[_39] = make_(route)
+for _42, route: {any} in _40 do
+	_41[_42] = make_(route)
 end
 
-local guards: {any} = _38
+local guards: {any} = _41
 
 local function sight_of(guard: {any}, player)
 	local at: vector
@@ -3161,16 +3193,16 @@ local function sight_of(guard: {any}, player)
 		return nil
 	end
 
-	local _40
+	local _43
 	local it____: {any}? = ray(guard.head.Position, at, {guard.body})
 
 	if it____ ~= nil then
-		_40 = it____.player
+		_43 = it____.player
 	else
-		_40 = nil
+		_43 = nil
 	end
 
-	if _40 == player then
+	if _43 == player then
 		return at
 	else
 		return nil
@@ -3178,23 +3210,23 @@ local function sight_of(guard: {any}, player)
 end
 
 local function spotted(guard: {any})
-	local _41 = rivet_playing()
-	local _42 = nil
+	local _44 = Players_playing(Players)
+	local _45 = nil
 
-	for _, player in _41 do
+	for _, player in _44 do
 		if sight_of(guard, player) ~= nil then
-			_42 = player
+			_45 = player
 			break
 		end
 	end
 
-	return _42
+	return _45
 end
 
 @native local function heard(guard: {any})
 	local guard_body = guard.body
 
-	for _, player in rivet_playing() do
+	for _, player in Players_playing(Players) do
 		local root
 		local it_____ = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
@@ -3248,20 +3280,20 @@ local function face(guard: {any}, to: vector)
 end
 
 local function search(guard: {any}, at: vector)
-	local _43
-	local _44 = guard.watch
+	local _46
+	local _47 = guard.watch
 
-	if _44 == "Patrol" then
-		_43 = 1
-	elseif _44 == "Listen" then
-		_43 = 2
-	elseif _44 == "Chase" then
-		_43 = 3
+	if _47 == "Patrol" then
+		_46 = 1
+	elseif _47 == "Listen" then
+		_46 = 2
+	elseif _47 == "Chase" then
+		_46 = 3
 	else
-		_43 = 4
+		_46 = 4
 	end
 
-	rivet_go(rivet_goes_Watch, _43, 4, "guard.watch")
+	rivet_go(rivet_goes_Watch, _46, 4, "guard.watch")
 	guard.watch, guard.watch_1 = "Search", at
 	rivet_went(guard, "watch")
 
@@ -3272,20 +3304,20 @@ local function search(guard: {any}, at: vector)
 end
 
 local function chase(guard: {any}, thief)
-	local _45
-	local _46 = guard.watch
+	local _48
+	local _49 = guard.watch
 
-	if _46 == "Patrol" then
-		_45 = 1
-	elseif _46 == "Listen" then
-		_45 = 2
-	elseif _46 == "Chase" then
-		_45 = 3
+	if _49 == "Patrol" then
+		_48 = 1
+	elseif _49 == "Listen" then
+		_48 = 2
+	elseif _49 == "Chase" then
+		_48 = 3
 	else
-		_45 = 4
+		_48 = 4
 	end
 
-	rivet_go(rivet_goes_Watch, _45, 3, "guard.watch")
+	rivet_go(rivet_goes_Watch, _48, 3, "guard.watch")
 	guard.watch, guard.watch_1 = "Chase", thief
 	rivet_went(guard, "watch")
 	guard.seen = workspace:GetServerTimeNow()
@@ -3295,9 +3327,9 @@ end
 
 local function step(guard: {any}, dt: number)
 	local speed: number = Watch_speed({guard.watch, guard.watch_1}) * (if alarm == Alarm_Quiet then 1 else 1.3)
-	local _47 = guard.watch
+	local _50 = guard.watch
 
-	if _47 == "Patrol" then
+	if _50 == "Patrol" then
 		local stop = guard.watch_1
 		local thief = spotted(guard)
 
@@ -3322,7 +3354,7 @@ local function step(guard: {any}, dt: number)
 				end
 			end
 		end
-	elseif _47 == "Listen" then
+	elseif _50 == "Listen" then
 		local at = guard.watch_1
 		face(guard, at)
 		local thief = spotted(guard)
@@ -3330,7 +3362,7 @@ local function step(guard: {any}, dt: number)
 		if thief ~= nil then
 			chase(guard, thief)
 		end
-	elseif _47 == "Chase" then
+	elseif _50 == "Chase" then
 		local thief = guard.watch_1
 		local at: vector? = sight_of(guard, thief)
 
@@ -3373,18 +3405,18 @@ function show(guard: {any})
 	local guard_sign = guard.sign
 	guard_sign.Text = Watch_mark({guard.watch, guard.watch_1})
 	local guard_lantern = guard.lantern
-	local _48
-	local _49 = guard.watch
+	local _51
+	local _52 = guard.watch
 
-	if _49 == "Patrol" then
-		_48 = LANTERN
-	elseif _49 == "Listen" or _49 == "Search" then
-		_48 = WARY
+	if _52 == "Patrol" then
+		_51 = LANTERN
+	elseif _52 == "Listen" or _52 == "Search" then
+		_51 = WARY
 	else
-		_48 = ALERT
+		_51 = ALERT
 	end
 
-	guard_lantern.Color = _48
+	guard_lantern.Color = _51
 	guard_sign.TextColor3 = guard_lantern.Color
 end
 
@@ -3395,9 +3427,9 @@ RunService.Heartbeat:Connect(rivet_thread("`on` at guards.rivet:249", @native fu
 end, true))
 
 local function listening(guard: {any})
-	local _50 = guard.watch
+	local _53 = guard.watch
 
-	if _50 == "Listen" then
+	if _53 == "Listen" then
 		return true
 	else
 		return false
@@ -3405,9 +3437,9 @@ local function listening(guard: {any})
 end
 
 local function searching(guard: {any})
-	local _51 = guard.watch
+	local _54 = guard.watch
 
-	if _51 == "Search" then
+	if _54 == "Search" then
 		return true
 	else
 		return false
@@ -3440,39 +3472,39 @@ local function build_hall()
 		local HALL_Z: number = HALL.Z
 
 		do
-			local _52 = Instance.new("Part")
-			_52.Name = "Floor"
-			_52.Size = Vector3.new(HALL_X, 2, HALL_Z)
-			_52.CFrame = CFrame.new(0, -1, 0)
-			_52.Color = FLOOR
-			_52.Material = Enum.Material.WoodPlanks
-			_52.Anchored = true
-			_52.Parent = hall
+			local _55 = Instance.new("Part")
+			_55.Name = "Floor"
+			_55.Size = Vector3.new(HALL_X, 2, HALL_Z)
+			_55.CFrame = CFrame.new(0, -1, 0)
+			_55.Color = FLOOR
+			_55.Material = Enum.Material.WoodPlanks
+			_55.Anchored = true
+			_55.Parent = hall
 		end
 
 		local half_Z: number = half.Z
 
 		do
-			local _53 = Instance.new("Part")
-			_53.Name = "Terrace"
-			_53.Size = Vector3.new(60, 2, 28)
-			_53.CFrame = CFrame.new(0, -1, half_Z + 14)
-			_53.Color = TERRACE
-			_53.Material = Enum.Material.Slate
-			_53.Anchored = true
-			_53.Parent = hall
+			local _56 = Instance.new("Part")
+			_56.Name = "Terrace"
+			_56.Size = Vector3.new(60, 2, 28)
+			_56.CFrame = CFrame.new(0, -1, half_Z + 14)
+			_56.Color = TERRACE
+			_56.Material = Enum.Material.Slate
+			_56.Anchored = true
+			_56.Parent = hall
 		end
 
 		do
-			local _54 = Instance.new("SpawnLocation")
-			_54.Name = "Start"
-			_54.Size = Vector3.new(10, 1, 6)
-			_54.CFrame = CFrame.new(START + Vector3.new(0, -2.5, 4))
-			_54.Color = TERRACE
-			_54.Material = Enum.Material.Slate
-			_54.Anchored = true
-			_54.Neutral = true
-			_54.Parent = hall
+			local _57 = Instance.new("SpawnLocation")
+			_57.Name = "Start"
+			_57.Size = Vector3.new(10, 1, 6)
+			_57.CFrame = CFrame.new(START + Vector3.new(0, -2.5, 4))
+			_57.Color = TERRACE
+			_57.Material = Enum.Material.Slate
+			_57.Anchored = true
+			_57.Neutral = true
+			_57.Parent = hall
 		end
 
 		local HALL_Y: number = HALL.Y
@@ -3533,15 +3565,15 @@ local function build_hall()
 
 		do
 			do
-				local _55 = Instance.new("TextLabel")
-				_55.Text = "Bring gems here"
-				_55.Size = UDim2.new(1, 0, 1, 0)
-				_55.BackgroundTransparency = 1
-				_55.TextColor3 = LANTERN
-				_55.TextStrokeTransparency = 0.3
-				_55.TextScaled = true
-				_55.Font = Enum.Font.BuilderSansBold
-				_55.Parent = billboardgui
+				local _58 = Instance.new("TextLabel")
+				_58.Text = "Bring gems here"
+				_58.Size = UDim2.new(1, 0, 1, 0)
+				_58.BackgroundTransparency = 1
+				_58.TextColor3 = LANTERN
+				_58.TextStrokeTransparency = 0.3
+				_58.TextScaled = true
+				_58.Font = Enum.Font.BuilderSansBold
+				_58.Parent = billboardgui
 			end
 		end
 
@@ -3553,14 +3585,14 @@ local function build_hall()
 end
 
 function wall(size: vector, at: vector)
-	local _56 = Instance.new("Part")
-	_56.Name = "Wall"
-	_56.Size = size
-	_56.CFrame = CFrame.new(at)
-	_56.Color = WALL
-	_56.Material = Enum.Material.Plaster
-	_56.Anchored = true
-	return _56
+	local _59 = Instance.new("Part")
+	_59.Name = "Wall"
+	_59.Size = size
+	_59.CFrame = CFrame.new(at)
+	_59.Color = WALL
+	_59.Material = Enum.Material.Plaster
+	_59.Anchored = true
+	return _59
 end
 
 function panel(size: vector, at: vector)
@@ -3584,15 +3616,15 @@ function panel(size: vector, at: vector)
 
 			for _, side: number in {-1, 1} do
 				do
-					local _57 = Instance.new("Part")
-					_57.Name = "Painting"
-					_57.Size = if size_X_ > size_Z_ then Vector3.new(size_X_ * 0.6, 4, 0.2) else Vector3.new(0.2, 4, size_Z_ * 0.6)
-					_57.CFrame = CFrame.new(at + across * side * (thick / 2 + 0.1) + Vector3.new(0, 1, 0))
-					_57.Color = FRAME
-					_57.Material = Enum.Material.Wood
-					_57.Anchored = true
-					_57.CanQuery = false
-					_57.Parent = part__
+					local _60 = Instance.new("Part")
+					_60.Name = "Painting"
+					_60.Size = if size_X_ > size_Z_ then Vector3.new(size_X_ * 0.6, 4, 0.2) else Vector3.new(0.2, 4, size_Z_ * 0.6)
+					_60.CFrame = CFrame.new(at + across * side * (thick / 2 + 0.1) + Vector3.new(0, 1, 0))
+					_60.Color = FRAME
+					_60.Material = Enum.Material.Wood
+					_60.Anchored = true
+					_60.CanQuery = false
+					_60.Parent = part__
 				end
 			end
 		end
@@ -3614,11 +3646,11 @@ function lamp(at: vector)
 
 	do
 		do
-			local _58 = Instance.new("PointLight")
-			_58.Color = LANTERN
-			_58.Range = 26
-			_58.Brightness = 0.6
-			_58.Parent = part___
+			local _61 = Instance.new("PointLight")
+			_61.Color = LANTERN
+			_61.Range = 26
+			_61.Brightness = 0.6
+			_61.Parent = part___
 		end
 	end
 
@@ -3632,22 +3664,22 @@ end
 @native local function clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
-		local _59 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _59 * 0 ~= 0 then rivet_whole("math.floor") end
-		local ticks: number = _59
+		local _62 = math.floor(math.max(seconds, 0) * scale + 1e-6)
+		if _62 * 0 ~= 0 then rivet_whole("math.floor") end
+		local ticks: number = _62
 		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
-	local _60 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _60 * 0 ~= 0 then rivet_whole("math.floor") end
-	return whole_clock(_60)
+	local _63 = math.floor(math.max(seconds, 0) + 1e-6)
+	if _63 * 0 ~= 0 then rivet_whole("math.floor") end
+	return whole_clock(_63)
 end
 
 @native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
-	local _61 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
-	if _61 * 0 ~= 0 then rivet_whole("math.ceil") end
-	return clock(_61 / scale, places)
+	local _64 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
+	if _64 * 0 ~= 0 then rivet_whole("math.ceil") end
+	return clock(_64 / scale, places)
 end
 
 local function clock_since(start: number, places: number)

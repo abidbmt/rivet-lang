@@ -55,11 +55,11 @@ fn on_hill(player: Player) -> bool {
 fn finish() {
     var most = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         most = math.max(most, Hold.of(player)?.points ?? 0)
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let record = Record.of(player) ?? continue
         record.played += 1
 
@@ -80,7 +80,7 @@ spawn {
         await count_down(ROUND, |left| {
             status = "{left} s left"
 
-            for player in Players.playing {
+            for player in Players.playing() {
                 if on_hill(player) {
                     let hold = Hold.of(player) ?? continue
                     hold.points += 1
@@ -91,7 +91,7 @@ spawn {
         finish()
         status = "Back to the lobby"
         await task.wait(4)
-        await send(Players.playing, .Lobby)
+        await send(Players.playing(), .Lobby)
         await task.wait(5)
     }
 }

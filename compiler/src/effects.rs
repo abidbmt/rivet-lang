@@ -47,6 +47,7 @@ const LOOKS: &[&str] = &[
     "GetChildren",
     "GetDescendants",
     "GetFullName",
+    "GetPlayers",
     "GetTags",
     "HasTag",
     "IsA",
@@ -473,14 +474,17 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
-        // A player comes into the game, and an input struct's action arrives
-        // through a remote, or from the engine's input, between steps.
-        TExprKind::Static(path, _)
-            if path == "rivet_game_entered" || path == "rivet_live.spawned" =>
-        {
-            true
-        }
+        // An input struct's action arrives through a remote, or from the
+        // engine's input, between steps.
         TExprKind::InputSignal(..) => true,
+        // A player's `Presence` is the engine's to set, as their connection
+        // comes in, between steps: no script can (`readonly` in the API).
+        TExprKind::Method(o, m, args) if m == "GetPropertyChangedSignal" => {
+            p.types
+                .class_of(p.expr(*o).ty)
+                .is_some_and(|c| api.class("Player").is_some_and(|k| api.is_a(c as usize, k)))
+                && matches!(args.as_slice(), [a] if matches!(&p.expr(*a).kind, TExprKind::String(s) if s == "Presence"))
+        }
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;

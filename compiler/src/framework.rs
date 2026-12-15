@@ -5,8 +5,25 @@
 
 use std::collections::HashMap;
 
-/// Each file, by its path in a game.
+/// Each file, by its path in a game: those a game reads without `use`
+/// first, in the order they run (`GIVEN`), then the rest.
 pub const FILES: &[(&str, &str)] = &[
+    (
+        "rivet/prelude.rivet",
+        include_str!("../../framework/prelude.rivet"),
+    ),
+    (
+        "rivet/players.rivet",
+        include_str!("../../framework/players.rivet"),
+    ),
+    (
+        "rivet/lives.rivet",
+        include_str!("../../framework/lives.rivet"),
+    ),
+    (
+        "rivet/parts.rivet",
+        include_str!("../../framework/parts.rivet"),
+    ),
     (
         "rivet/hits.rivet",
         include_str!("../../framework/hits.rivet"),
@@ -18,14 +35,6 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
-    ),
-    (
-        "rivet/parts.rivet",
-        include_str!("../../framework/parts.rivet"),
-    ),
-    (
-        "rivet/prelude.rivet",
-        include_str!("../../framework/prelude.rivet"),
     ),
     (
         "rivet/random.rivet",
@@ -60,9 +69,20 @@ pub const PARTS: &str = "rivet/parts.rivet";
 /// The methods `parts` adds to `BasePart`.
 pub const PARTS_MEMBERS: &[&str] = &["entered", "players"];
 
+/// The file whose `impl Players` adds `entered` and `playing`: part of a
+/// game that names one, `on Players.entered |player, stay|`.
+pub const PLAYERS: &str = "rivet/players.rivet";
+
+/// The methods `players` adds to `Players`.
+pub const PLAYERS_MEMBERS: &[&str] = &["entered", "playing"];
+
+/// The file whose `impl Players` and `impl Player` add `spawned` and `life`:
+/// part of a game that names one, `on Players.spawned |player, body, life|`.
+pub const LIVES: &str = "rivet/lives.rivet";
+
 /// The files a game reads without `use`, each part of a game that names
-/// what it gives.
-pub const GIVEN: &[&str] = &[PRELUDE, PARTS];
+/// what it gives. They run before the game's own files, in this order.
+pub const GIVEN: &[&str] = &[PRELUDE, PLAYERS, LIVES, PARTS];
 
 /// The framework's name, which a game's file or folder can't take.
 pub const NAME: &str = "rivet";

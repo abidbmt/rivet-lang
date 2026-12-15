@@ -2,10 +2,11 @@
 --!nolint
 --!optimize 2
 -- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+local Players = game:GetService("Players")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 775 82 776 83 778 85 779 86 782 89 783 90 786 93 787 94 790 97 791 98 794 101 795 102 798 105 799 106 802 109 803 110 806 113 808 115 809 116 810 115 811 117 812 115 813 118 814 115 815 119 816 115 817 120 818 115 819 121 820 115 821 122 822 115 823 123 824 115 825 124 826 115 827 125 828 115 829 126 830 115 831 127 832 115 833 128 834 115 835 129 836 115 837 130 838 115 839 131 840 115 841 132 842 115 843 133 844 115 845 134 846 115 847 135 848 115 849 136 850 115 851 137 852 115 853 138 854 115 855 139 856 115 857 140 858 115 859 141 860 115 861 142 862 115 863 143 864 115 865 144 866 115 867 145 868 115 869 146 870 115 871 147 872 115 873 148 874 115 875 149 876 115 877 150 878 115 879 151 880 115 881 152 882 115 883 153 884 115 885 154 886 115 887 155 888 115 889 156 890 115 891 157 892 115 893 158 894 115 895 159 896 115 897 160 898 115 899 161 900 115 901 113 903 166 904 167 906 169 907 171 908 169 909 178 910 169 911 193 912 169 913 200 914 169 915 209 916 169 917 218 918 169 919 225 920 169 921 232 922 169 923 241 924 169 925 250 926 169 927 259 928 169 929 268 930 169 931 279 932 169 933 288 934 169 935 297 936 169 937 308 938 169 939 315 940 169 941 326 942 169 943 334 944 169 945 167 947 339 948 340 950 342 951 344 952 342 953 353 954 342 955 366 956 342 957 377 958 342 959 384 960 342 961 393 962 342 963 406 964 342 965 413 966 342 967 420 968 342 969 427 970 342 971 434 972 342 973 440 974 342 975 340 977 445 978 446 979 447 980 446 981 448 982 446 983 445 985 453 986 454 987 455 988 454 989 456 990 454 991 457 992 454 993 458 994 454 995 453 997 464 998 465 999 466 1000 465 1001 467 1002 465 1003 468 1004 465 1005 464 1007 473 1008 474 1009 475 1010 474 1011 476 1012 474 1013 477 1014 474 1015 478 1016 474 1017 479 1018 474 1019 480 1020 474 1021 481 1022 474 1023 482 1024 474 1025 483 1026 474 1027 484 1028 474 1029 485 1030 474 1031 486 1032 474 1033 487 1034 474 1035 488 1036 474 1037 489 1038 474 1039 490 1040 474 1041 491 1042 474 1043 492 1044 474 1045 493 1046 474 1047 494 1048 474 1049 495 1050 474 1051 496 1052 474 1053 497 1054 474 1055 498 1056 474 1057 499 1058 474 1059 500 1060 474 1061 501 1062 474 1063 502 1064 474 1065 503 1066 474 1067 504 1068 474 1069 505 1070 474 1071 506 1072 474 1073 507 1074 474 1075 508 1076 474 1077 509 1078 474 1079 510 1080 474 1081 473 1083 515 1084 516 1085 517 1086 516 1087 518 1088 516 1089 519 1090 516 1091 520 1092 516 1093 521 1094 516 1095 515 1097 526 1098 527 1099 528 1100 527 1101 529 1102 527 1103 530 1104 527 1105 531 1106 527 1107 532 1108 527 1109 533 1110 527 1111 534 1112 527 1113 535 1114 527 1115 536 1116 527 1117 537 1118 527 1119 538 1120 527 1121 539 1122 527 1123 540 1124 527 1125 541 1126 527 1127 542 1128 527 1129 543 1130 527 1131 544 1132 527 1133 545 1134 527 1135 546 1136 527 1137 547 1138 527 1139 548 1140 527 1141 549 1142 527 1143 550 1144 527 1145 551 1146 527 1147 552 1148 527 1149 553 1150 527 1151 554 1152 527 1153 555 1154 527 1155 556 1156 527 1157 557 1158 527 1159 558 1160 527 1161 559 1162 527 1163 560 1164 527 1165 561 1166 527 1167 562 1168 527 1169 563 1170 527 1171 564 1172 527 1173 565 1174 527 1175 526 1177 572 1178 573 1179 574 1180 573 1181 575 1182 573 1183 576 1184 573 1185 578 1188 579 1189 578 1190 580 1191 578 1192 581 1193 578 1194 582 1195 578 1197 585 1198 578 1199 587 1200 578 1201 589 1204 590 1205 589 1206 591 1207 589 1209 594 1210 589 1211 597 1214 598 1215 597 1216 599 1217 597 1218 600 1219 597 1220 601 1221 597 1222 602 1223 597 1225 605 1226 597 1227 607 1228 597 1229 609 1232 610 1233 609 1234 611 1235 609 1237 614 1238 609 1239 616 1240 609 1241 617 1242 609 1243 618 1244 609 1245 619 1246 609 1247 620 1248 609 1249 622 1252 623 1253 622 1254 624 1255 622 1257 627 1258 622 1259 629 1260 622 1261 631 1264 632 1265 631 1266 633 1267 631 1269 636 1270 631 1271 638 1272 631 1273 639 1274 631 1275 572 1277 646 1278 647 1279 648 1280 647 1281 649 1282 647 1283 650 1284 647 1285 651 1286 647 1287 652 1288 647 1289 653 1290 647 1291 654 1292 647 1293 655 1294 647 1295 656 1296 647 1297 657 1298 647 1299 658 1300 647 1301 646 1303 664 1304 665 1305 666 1307 668 1308 669 1311 672 1312 673 1313 674 1315 676 1316 677 1317 678 1318 679 1321 682 1322 679 1324 688 1325 689 1326 690 1329 693 1330 694 1332 695 1333 696 1334 697 1335 696 1337 703 1338 704 1339 705 1342 708 1345 709 1346 710 1348 712 1349 713 1352 716 1353 717 1354 718 1355 719 1357 721 1358 722 1361 725 1362 726 1363 725 1365 733 1366 734 1367 735 1370 738 1371 735 1373 744 1374 745 1375 744 1377 751 1378 752 1379 753 1381 754 1382 753 1384 759 1385 760 1388 761 1391 764 1392 765 1395 768 1396 769 1399 772 1400 769 1402 777 1403 778 1404 777 1406 788 1419 789 1420 788 1422 790 1423 788 1426 793 1431 794 1432 793 1434 795 1435 793 1438 798 1441 800 1442 801 1443 802 1447 0", {"rivet/note.rivet", 0, "rivet/language.rivet", 14, "rivet/text.rivet", 641, "main.rivet", 784}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 667 17 668 18 669 19 670 20 672 23 673 24 675 26 676 27 679 30 681 32 682 33 686 38 687 39 688 40 691 43 692 44 694 46 695 47 696 48 697 49 702 55 703 56 706 57 707 58 710 61 728 63 729 64 733 65 734 66 739 73 740 74 741 75 744 78 745 79 747 81 748 82 749 83 751 85 755 89 756 90 759 93 760 94 761 95 763 97 768 103 769 104 770 105 773 108 774 109 775 110 777 112 778 113 782 117 783 118 784 119 787 122 789 123 807 125 810 126 811 127 815 131 817 133 818 137 819 138 820 139 822 141 823 142 826 145 827 146 831 237 832 238 834 240 835 241 838 244 839 245 842 248 843 249 846 252 847 253 850 256 851 257 854 260 855 261 858 264 859 265 862 268 864 270 865 271 866 270 867 272 868 270 869 273 870 270 871 274 872 270 873 275 874 270 875 276 876 270 877 277 878 270 879 278 880 270 881 279 882 270 883 280 884 270 885 281 886 270 887 282 888 270 889 283 890 270 891 284 892 270 893 285 894 270 895 286 896 270 897 287 898 270 899 288 900 270 901 289 902 270 903 290 904 270 905 291 906 270 907 292 908 270 909 293 910 270 911 294 912 270 913 295 914 270 915 296 916 270 917 297 918 270 919 298 920 270 921 299 922 270 923 300 924 270 925 301 926 270 927 302 928 270 929 303 930 270 931 304 932 270 933 305 934 270 935 306 936 270 937 307 938 270 939 308 940 270 941 309 942 270 943 310 944 270 945 311 946 270 947 312 948 270 949 313 950 270 951 314 952 270 953 315 954 270 955 316 956 270 957 268 959 321 960 322 962 324 963 326 964 324 965 333 966 324 967 348 968 324 969 355 970 324 971 364 972 324 973 373 974 324 975 380 976 324 977 387 978 324 979 396 980 324 981 405 982 324 983 414 984 324 985 423 986 324 987 434 988 324 989 443 990 324 991 452 992 324 993 463 994 324 995 470 996 324 997 481 998 324 999 489 1000 324 1001 322 1003 494 1004 495 1006 497 1007 499 1008 497 1009 508 1010 497 1011 521 1012 497 1013 532 1014 497 1015 539 1016 497 1017 548 1018 497 1019 561 1020 497 1021 568 1022 497 1023 575 1024 497 1025 582 1026 497 1027 589 1028 497 1029 595 1030 497 1031 495 1033 600 1034 601 1035 602 1036 601 1037 603 1038 601 1039 600 1041 608 1042 609 1043 610 1044 609 1045 611 1046 609 1047 612 1048 609 1049 613 1050 609 1051 608 1053 619 1054 620 1055 621 1056 620 1057 622 1058 620 1059 623 1060 620 1061 619 1063 628 1064 629 1065 630 1066 629 1067 631 1068 629 1069 632 1070 629 1071 633 1072 629 1073 634 1074 629 1075 635 1076 629 1077 636 1078 629 1079 637 1080 629 1081 638 1082 629 1083 639 1084 629 1085 640 1086 629 1087 641 1088 629 1089 642 1090 629 1091 643 1092 629 1093 644 1094 629 1095 645 1096 629 1097 646 1098 629 1099 647 1100 629 1101 648 1102 629 1103 649 1104 629 1105 650 1106 629 1107 651 1108 629 1109 652 1110 629 1111 653 1112 629 1113 654 1114 629 1115 655 1116 629 1117 656 1118 629 1119 657 1120 629 1121 658 1122 629 1123 659 1124 629 1125 660 1126 629 1127 661 1128 629 1129 662 1130 629 1131 663 1132 629 1133 664 1134 629 1135 665 1136 629 1137 628 1139 670 1140 671 1141 672 1142 671 1143 673 1144 671 1145 674 1146 671 1147 675 1148 671 1149 676 1150 671 1151 670 1153 681 1154 682 1155 683 1156 682 1157 684 1158 682 1159 685 1160 682 1161 686 1162 682 1163 687 1164 682 1165 688 1166 682 1167 689 1168 682 1169 690 1170 682 1171 691 1172 682 1173 692 1174 682 1175 693 1176 682 1177 694 1178 682 1179 695 1180 682 1181 696 1182 682 1183 697 1184 682 1185 698 1186 682 1187 699 1188 682 1189 700 1190 682 1191 701 1192 682 1193 702 1194 682 1195 703 1196 682 1197 704 1198 682 1199 705 1200 682 1201 706 1202 682 1203 707 1204 682 1205 708 1206 682 1207 709 1208 682 1209 710 1210 682 1211 711 1212 682 1213 712 1214 682 1215 713 1216 682 1217 714 1218 682 1219 715 1220 682 1221 716 1222 682 1223 717 1224 682 1225 718 1226 682 1227 719 1228 682 1229 720 1230 682 1231 681 1233 727 1234 728 1235 729 1236 728 1237 730 1238 728 1239 731 1240 728 1241 733 1244 734 1245 733 1246 735 1247 733 1248 736 1249 733 1250 737 1251 733 1253 740 1254 733 1255 742 1256 733 1257 744 1260 745 1261 744 1262 746 1263 744 1265 749 1266 744 1267 752 1270 753 1271 752 1272 754 1273 752 1274 755 1275 752 1276 756 1277 752 1278 757 1279 752 1281 760 1282 752 1283 762 1284 752 1285 764 1288 765 1289 764 1290 766 1291 764 1293 769 1294 764 1295 771 1296 764 1297 772 1298 764 1299 773 1300 764 1301 774 1302 764 1303 775 1304 764 1305 777 1308 778 1309 777 1310 779 1311 777 1313 782 1314 777 1315 784 1316 777 1317 786 1320 787 1321 786 1322 788 1323 786 1325 791 1326 786 1327 793 1328 786 1329 794 1330 786 1331 727 1333 801 1334 802 1335 803 1336 802 1337 804 1338 802 1339 805 1340 802 1341 806 1342 802 1343 807 1344 802 1345 808 1346 802 1347 809 1348 802 1349 810 1350 802 1351 811 1352 802 1353 812 1354 802 1355 813 1356 802 1357 801 1359 819 1360 820 1361 821 1363 823 1364 824 1367 827 1368 828 1369 829 1371 831 1372 832 1373 833 1374 834 1377 837 1378 834 1380 843 1381 844 1382 845 1385 848 1386 849 1388 850 1389 851 1390 852 1391 851 1393 858 1394 859 1395 860 1398 863 1401 864 1402 865 1404 867 1405 868 1408 871 1409 872 1410 873 1411 874 1413 876 1414 877 1417 880 1418 881 1419 880 1421 888 1422 889 1423 890 1426 893 1427 890 1429 899 1430 900 1431 899 1433 906 1434 907 1435 908 1437 909 1438 908 1440 914 1441 915 1444 916 1447 919 1448 920 1451 923 1452 924 1455 927 1456 924 1458 932 1459 933 1460 932 1462 943 1475 944 1476 943 1478 945 1479 943 1482 948 1487 949 1488 948 1490 950 1491 948 1494 953 1497 955 1498 956 1499 957 1504 0", {"rivet/players.rivet", 0, "rivet/note.rivet", 155, "rivet/language.rivet", 169, "rivet/text.rivet", 796, "main.rivet", 939}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -168,6 +169,14 @@ do
 				error(text, 0)
 			end
 		end
+	end
+end
+
+local function rivet_run(f: (...any) -> (), ...)
+	local ok, message = pcall(f, ...)
+
+	if not ok then
+		task.spawn(error, message, 0)
 	end
 end
 
@@ -403,122 +412,6 @@ local function rivet_life(within: any?): any
 	end
 
 	return life
-end
-
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
-local rivet_in_heard = {}
-
-local function rivet_in_run(h: any, player: Player)
-	if h.live and h.stays[player] == nil then
-		local stay = rivet_life()
-		h.stays[player] = stay
-		task.spawn(h.f, player, stay)
-	end
-end
-
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
-
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
-		return
-	end
-
-	table.insert(rivet_in_list, player)
-
-	for _, h in table.clone(rivet_in_heard) do
-		rivet_in_run(h, player)
-	end
-end
-
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
-		return
-	end
-
-	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
-		return
-	end
-
-	local watch: any
-
-	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
-		if player.Presence == Enum.PlayerPresence.Connected then
-			watch:Disconnect()
-			rivet_in_come(player)
-		end
-	end)
-
-	rivet_in_waits[player] = watch
-end
-
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
-
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
-
-	if watch ~= nil then
-		rivet_in_waits[player] = nil
-		watch:Disconnect()
-	end
-
-	local i = table.find(rivet_in_list, player)
-
-	if i ~= nil then
-		table.remove(rivet_in_list, i)
-	end
-
-	for _, h in table.clone(rivet_in_heard) do
-		local stay = h.stays[player]
-
-		if stay ~= nil then
-			h.stays[player] = nil
-			rivet_life_end(stay)
-		end
-	end
-end)
-
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
-end
-
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
-end
-
-local function rivet_game_entered(): any
-	return {
-		Connect = function(_, f)
-			local h = { f = f, stays = {}, live = true }
-			table.insert(rivet_in_heard, h)
-
-			for _, player in table.clone(rivet_in_list) do
-				rivet_in_run(h, player)
-			end
-
-			return {
-				Disconnect = function()
-					if not h.live then
-						return
-					end
-
-					h.live = false
-					local i = table.find(rivet_in_heard, h)
-
-					if i ~= nil then
-						table.remove(rivet_in_heard, i)
-					end
-
-					for player, stay in h.stays do
-						h.stays[player] = nil
-						rivet_life_end(stay)
-					end
-				end,
-			}
-		end,
-	}
 end
 
 local function rivet_same(a: any, b: any): boolean
@@ -770,7 +663,170 @@ do
 	end
 end
 
-local Say_text_in_English, Say_text_in_Spanish
+local greet, Say_text_in_English, Say_text_in_Spanish
+local players_in: {any} = {}
+local players_loading: {any} = {}
+local players_heard: boolean = false
+local greeters: {any} = {}
+
+@native local function player_comes(player)
+	players_loading[player] = nil
+
+	if player.Parent == nil or table.find(players_in, player) ~= nil then
+		return
+	end
+
+	table.insert(players_in, player)
+
+	for _, g: {any} in table.clone(greeters) do
+		greet(g, player)
+	end
+end
+
+@native local function player_loads(player)
+	if players_loading[player] ~= nil then
+		return
+	end
+
+	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	players_loading[player] = watch
+
+	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:46", function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			rivet_life_end(watch)
+			player_comes(player)
+		end
+	end, true)), watch)
+end
+
+@native local function player_leaves(player)
+	local watch = players_loading[player]
+
+	if watch ~= nil then
+		players_loading[player] = nil
+		rivet_life_end(watch)
+	end
+
+	do
+		local _1 = players_in
+		local _2 = 0
+
+		for _3 = 1, #_1 do
+			local p = _1[_3]
+
+			if p ~= player then
+				_2 += 1
+				_1[_2] = p
+			end
+		end
+
+		for _3 = #_1, _2 + 1, -1 do
+			_1[_3] = nil
+		end
+	end
+
+	for _, g: {any} in table.clone(greeters) do
+		local g_stays: {any} = g.stays
+		local stay = g_stays[player]
+
+		if stay ~= nil then
+			g_stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+end
+
+@native local function hear_players()
+	if players_heard then
+		return
+	end
+
+	players_heard = true
+	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+		if player.Presence == Enum.PlayerPresence.Connected then
+			player_comes(player)
+		else
+			player_loads(player)
+		end
+	end, true)), always)
+
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+		player_leaves(player)
+	end, true)), always)
+
+	for _, player in Players:GetPlayers() do
+		if player.Presence == Enum.PlayerPresence.Connected then
+			table.insert(players_in, player)
+		else
+			player_loads(player)
+		end
+	end
+end
+
+@native function greet(g: {any}, player)
+	if not g.live or g.stays[player] ~= nil then
+		return
+	end
+
+	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local run = g.heard
+	g.stays[player] = stay
+
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+		rivet_run(run, player, stay)
+	end))
+end
+
+@native local function drop_greeter(g: {any})
+	if not g.live then
+		return
+	end
+
+	g.live = false
+
+	do
+		local _4 = greeters
+		local _5 = 0
+
+		for _6 = 1, #_4 do
+			local x = _4[_6]
+
+			if x ~= g then
+				_5 += 1
+				_4[_5] = x
+			end
+		end
+
+		for _6 = #_4, _5 + 1, -1 do
+			_4[_6] = nil
+		end
+	end
+
+	local g_stays_: {any} = g.stays
+
+	for player, stay in table.clone(g_stays_) do
+		g_stays_[player] = nil
+		rivet_life_end(stay)
+	end
+end
+
+hear_players()
+
+@native local function Players_entered(self, heard, life)
+	hear_players()
+	local g: {any} = {heard = heard, stays = {}, live = true}
+	table.insert(greeters, g)
+
+	for _, player in table.clone(players_in) do
+		greet(g, player)
+	end
+
+	life:Connect(rivet_thread("`on` at rivet/players.rivet:145", function()
+		drop_greeter(g)
+	end, true))
+end
 
 local function language_of_locale(locale: string)
 	local id: string = string.lower(locale)
@@ -1327,8 +1383,8 @@ local function grouped(n: number, places: number, language: number)
 	end
 
 	local text: string = string.format(`%.{places}f`, math.abs(n))
-	local _1 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
-	local whole: string, part: string = _1[1], _1[2]
+	local _7 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
+	local whole: string, part: string = _7[1], _7[2]
 	local sign: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
 	local fraction: string = if part == "" then "" else decimal_sign(language) .. string.sub(part, 2)
 	return sign .. commas(whole, language) .. fraction
@@ -1339,9 +1395,9 @@ end
 		return `{n}`
 	end
 
-	local _2 = math.floor(math.abs(n))
-	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
-	local digits: string = string.format("%.0f", _2)
+	local _8 = math.floor(math.abs(n))
+	if _8 * 0 ~= 0 then rivet_whole("math.floor") end
+	local digits: string = string.format("%.0f", _8)
 	local sign: string = if n <= -1 then "-" else ""
 	local size: number = string.len(digits)
 
@@ -1376,8 +1432,8 @@ end
 
 local function ordinal(n: number, language: number)
 	local number: string = grouped(n, 0, language)
-	local _3 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
-	local before: string, after: string = _3[1], _3[2]
+	local _9 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
+	local before: string, after: string = _9[1], _9[2]
 	return before .. number .. after
 end
 
@@ -1412,9 +1468,9 @@ local function Say_text(self: {any}, language: number)
 end
 
 function Say_text_in_English(self: {any})
-	local _4 = self[1]
+	local _10 = self[1]
 
-	if _4 == "Eggs" then
+	if _10 == "Eggs" then
 		local n = self[2]
 		return `Your basket holds <b>{rivet_rich(count(n, "egg", nil, 13))}</b>`
 	else
@@ -1424,9 +1480,9 @@ function Say_text_in_English(self: {any})
 end
 
 function Say_text_in_Spanish(self: {any})
-	local _5 = self[1]
+	local _11 = self[1]
 
-	if _5 == "Eggs" then
+	if _11 == "Eggs" then
 		local n = self[2]
 		return `Tu cesta lleva <b>{rivet_rich(count(n, "huevo", "huevos", 40))}</b>`
 	else
@@ -1438,10 +1494,11 @@ end
 local feed: {any} = {}
 rivet_syncs[1] = rivet_sync(function() return feed end, function(v) remote_synced_feed:FireAllClients(rivet_pack.synced_feed(v)) end, function(p, v) remote_synced_feed:FireClient(p, rivet_pack.synced_feed(v)) end)
 
-rivet_game_entered():Connect(rivet_thread("`on` at main.rivet:16", function(player, _)
+local _12 = rivet_thread("`entered` at main.rivet:16", function(player, _)
 	remote_tell:FireClient(player, Say_text({"Eggs", 3}, language_of(player)))
 	table.insert(feed, {"Rare", player.DisplayName})
 	rivet_synced(1)
-end, true))
+end, true)
 
+Players_entered(Players, _12, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
 return nil

@@ -28,7 +28,7 @@ spawn {
         await wait_for_players(PARTY)
         await count_down(BREAK, |left| { status = "Match in {left}" })
         status = "Off to the match"
-        await send(Players.playing, .Match)
+        await send(Players.playing(), .Match)
         await task.wait(5)
     }
 }

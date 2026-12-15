@@ -13,10 +13,10 @@ on hits.Event |who, target, at, kind| {
     log.Fire()
 }
 
-hits.Fire(Players.playing[1], workspace.FindFirstChild("Goblin"), Vector3(1, 2, 3), "slash")
+hits.Fire(Players.playing()[1], workspace.FindFirstChild("Goblin"), Vector3(1, 2, 3), "slash")
 
 -- A game's own character, with no Humanoid: the model as it is.
-for player in Players.playing {
+for player in Players.playing() {
     let body = player.Character as? Model ?? continue
     log.Fire("body", body.PrimaryPart)
 }

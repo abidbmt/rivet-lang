@@ -1,0 +1,155 @@
+-- Who can play. A player can play once their `Presence` is `Connected`:
+-- loaded, with nothing such as a pre-roll ad in front of the game. Roblox's
+-- `PlayerAdded` fires as they start joining, before that. Each player is
+-- watched from `PlayerAdded`, and those here already when this starts,
+-- until then, and comes in in the order they could play. The server hears
+-- joins and leaves before any of the game's own lines run, so one who
+-- leaves is out before the game's `PlayerRemoving` handlers run; a client
+-- starts at its first ask.
+
+-- One `on Players.entered`: its lines, and each player's stay.
+struct Greeter {
+    heard: block(Player, Lifetime)
+    stays: [Player: Lifetime]
+    live: bool
+}
+
+var players_in: [Player] = []
+var players_loading: [Player: Lifetime] = [:]
+var players_heard = false
+var greeters: [Greeter] = []
+
+-- A player who can play comes in, and each `entered` runs.
+fn player_comes(player: Player) {
+    players_loading.remove(player)
+
+    if player.Parent == nil or players_in.contains(player) {
+        return
+    }
+
+    players_in.push(player)
+
+    for g in greeters.copy() {
+        greet(g, player)
+    }
+}
+
+-- A player still loading comes in once they can play.
+fn player_loads(player: Player) {
+    if players_loading[player] != nil {
+        return
+    }
+
+    let watch = Lifetime()
+    players_loading[player] = watch
+
+    on player.GetPropertyChangedSignal("Presence") until watch {
+        if player.Presence == .Connected {
+            watch.end()
+            player_comes(player)
+        }
+    }
+}
+
+-- A player leaves: out of the list, then each stay ends.
+fn player_leaves(player: Player) {
+    if let watch = players_loading[player] {
+        players_loading.remove(player)
+        watch.end()
+    }
+
+    players_in.retain(|p| p != player)
+
+    for g in greeters.copy() {
+        if let stay = g.stays[player] {
+            g.stays.remove(player)
+            stay.end()
+        }
+    }
+}
+
+-- Joins and leaves heard, once on each side. Nobody hears yet, so those
+-- here already come in with nothing to run.
+fn hear_players() {
+    if players_heard {
+        return
+    }
+
+    players_heard = true
+    let always = Lifetime()
+
+    on Players.PlayerAdded until always |player| {
+        if player.Presence == .Connected {
+            player_comes(player)
+        } else {
+            player_loads(player)
+        }
+    }
+
+    on Players.PlayerRemoving until always |player| {
+        player_leaves(player)
+    }
+
+    for player in Players.GetPlayers() {
+        if player.Presence == .Connected {
+            players_in.push(player)
+        } else {
+            player_loads(player)
+        }
+    }
+}
+
+-- One `entered`'s lines run for a player, once a stay.
+fn greet(g: Greeter, player: Player) {
+    if not g.live or g.stays[player] != nil {
+        return
+    }
+
+    let stay = Lifetime()
+    let run = g.heard
+    g.stays[player] = stay
+
+    spawn {
+        await run(player, stay)
+    }
+}
+
+fn drop_greeter(g: Greeter) {
+    if not g.live {
+        return
+    }
+
+    g.live = false
+    greeters.retain(|x| x != g)
+
+    for (player, stay) in g.stays {
+        g.stays.remove(player)
+        stay.end()
+    }
+}
+
+hear_players()
+
+impl Players {
+    -- Runs `heard` as each player can play, first for each who can already,
+    -- with a `Lifetime` that ends when they leave, or when it ends.
+    fn entered(self, heard: block(Player, Lifetime)) until life {
+        hear_players()
+        let g = Greeter(heard: heard, stays: [:], live: true)
+        greeters.push(g)
+
+        for player in players_in.copy() {
+            greet(g, player)
+        }
+
+        on life.ended {
+            drop_greeter(g)
+        }
+    }
+
+    -- Who can play now, in the order they came in.
+    fn playing(self) -> [Player] {
+        hear_players()
+        players_in.copy()
+    }
+}

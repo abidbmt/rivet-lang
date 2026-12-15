@@ -79,7 +79,7 @@ fn hunted(open: Set[Cell], from: Vector3) -> Cell? {
     var best: Cell? = nil
     var near = 0.0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let keeper = Keeper.of(player) ?? continue
         let cell = cell_of_player(player, open) ?? continue
         let far = (spot_of(cell, from.Y) - from).Magnitude

@@ -39,5 +39,5 @@ test("a round waits for a player still loading, or watching an ad") {
     await task.wait(7)
     expect(seconds >= 2)
     expect(seconds <= 3)
-    expect(Players.playing[1] == ana)
+    expect(Players.playing()[1] == ana)
 }

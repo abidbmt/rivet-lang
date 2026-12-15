@@ -1132,15 +1132,14 @@ impl Analysis {
                         .into_iter()
                         .map(String::from)
                         .collect();
-                    // Rivet's own: `Players.entered`, `Players.spawned`
-                    // and `Players.playing`, and `player.life`.
-                    for own in ["entered", "spawned", "playing", "life"] {
-                        if crate::check::game_member(*c, own) || crate::check::life_member(*c, own)
-                        {
-                            names.push(own.to_string());
+                    self.class_fns(*c, &mut out);
+                    // The framework's methods the game reads without `use`,
+                    // before it names one and its file is part of it.
+                    for (own, line) in crate::check::given_methods(*c) {
+                        if !out.iter().any(|(n, _, _)| n == own) {
+                            out.push((own.to_string(), Kind::Method, line.to_string()));
                         }
                     }
-                    self.class_fns(*c, &mut out);
                 }
                 Ty::Data(d, _) => {
                     let dt = &api.datatypes[*d as usize];
@@ -1502,29 +1501,11 @@ pub fn sig_text(s: &Sig) -> String {
 /// A member of a Roblox class, or of the classes it inherits, as Rivet
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
-    if crate::check::life_member(c as u32, name) {
-        return Some((
-            Kind::Property,
-            "Player.life: Lifetime?, the life of the player's character now, from its spawn until it dies, is removed or the player leaves; nil while none lives (read only)".to_string(),
-        ));
-    }
-    if crate::check::game_member(c as u32, name) {
-        return Some(if name == "entered" {
-            (
-                Kind::Event,
-                "Players.entered: an event giving (player: Player, stay: Lifetime), once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave".to_string(),
-            )
-        } else if name == "spawned" {
-            (
-                Kind::Event,
-                "Players.spawned: an event giving (player: Player, character: Character, life: Lifetime), once each life of a character of a player who can play; `life` ends when the character dies, is removed or the player leaves, whichever comes first".to_string(),
-            )
-        } else {
-            (
-                Kind::Property,
-                "Players.playing: [Player], who can play now, in the order they came in: not those still loading or watching a pre-roll ad (read only)".to_string(),
-            )
-        });
+    if let Some((_, line)) = crate::check::given_methods(c as u32)
+        .into_iter()
+        .find(|(n, _)| *n == name)
+    {
+        return Some((Kind::Method, line.to_string()));
     }
     let api = api();
     let (owner, m) = api.member(c, name)?;

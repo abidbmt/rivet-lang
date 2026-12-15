@@ -34,11 +34,11 @@ players-errors.rivet:37:8: error[event]: this event never ends, and these lines 
   37 |     on Ready.added |player, ready| {
      |        ^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-players-errors.rivet:43:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+players-errors.rivet:43:8: error[lifetime]: `entered` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
   43 |     on Players.entered |player| {
      |        ^^^^^^^^^^^^^^^
-    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-players-errors.rivet:49:13: error[read-only]: `playing` can be read but not set
+    help: say when it ends, as in `on Players.entered until arena { }`, or move it to the top level
+players-errors.rivet:49:13: error[read-only]: `playing` is a method, and can't be set
   49 |     Players.playing = []
      |             ^^^^^^^
 players-errors.rivet:53:21: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`

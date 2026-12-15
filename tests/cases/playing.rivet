@@ -22,15 +22,15 @@ test("a player is in once they can play, and out when they leave") {
     let ana = await join("Ana")
     let bo = await join("Bo", loading: 6)
     expect(seen.join(", ") == "Ana joining, Ana in, Bo joining")
-    expect(Players.playing.len() == 1)
+    expect(Players.playing().len() == 1)
     expect(Players.GetPlayers().len() == 2)
     await task.wait(6.5)
     expect(seen.join(", ") == "Ana joining, Ana in, Bo joining, Bo in")
-    expect(Players.playing[2] == bo)
+    expect(Players.playing()[2] == bo)
     await leave(ana)
     expect(seen[5] == "Ana out")
-    expect(Players.playing.len() == 1)
-    expect(Players.playing[1] == bo)
+    expect(Players.playing().len() == 1)
+    expect(Players.playing()[1] == bo)
 }
 
 test("one who leaves while still loading never comes in") {
@@ -38,7 +38,7 @@ test("one who leaves while still loading never comes in") {
     await leave(cy)
     await task.wait(6)
     expect(seen.join(", ") == "Cy joining")
-    expect(Players.playing.len() == 0)
+    expect(Players.playing().len() == 0)
 }
 
 test("an `on` that starts later runs first for everyone in, and ends with its lifetime") {
@@ -50,7 +50,7 @@ test("an `on` that starts later runs first for everyone in, and ends with its li
     await task.wait(0.1)
     let bo = await join("Bo")
     expect(not seen.contains("hello Bo"))
-    expect(Players.playing.len() == 2)
-    expect(Players.playing[1] == ana)
-    expect(Players.playing[2] == bo)
+    expect(Players.playing().len() == 2)
+    expect(Players.playing()[1] == ana)
+    expect(Players.playing()[2] == bo)
 }

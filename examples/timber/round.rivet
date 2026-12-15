@@ -68,7 +68,7 @@ on Players.PlayerRemoving |player| {
 on Net.chop.Pressed |player| {
     let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
-    let life = player.life ?? return
+    let life = player.life() ?? return
 
     if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
         return
@@ -147,7 +147,7 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
 on Net.lift.Pressed |player| {
     let cutter = Cutter.of(player) ?? return
     let body = player.Character ?? return
-    let life = player.life ?? return
+    let life = player.life() ?? return
 
     if let log = cutter.log {
         put_down(player, cutter, body, log)
@@ -187,7 +187,7 @@ pub fn rounds(forest: Folder) {
             round.ends = Moment.now() + ROUND
             await task.wait(ROUND)
 
-            for player in Players.playing {
+            for player in Players.playing() {
                 Cutter.of(player)?.carrying?.end()
             }
 

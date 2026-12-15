@@ -10,7 +10,7 @@ local LocalizationService = game:GetService("LocalizationService")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1924 234 1935 0 2021 830 2025 0 2028 59 2040 12 2041 19 2042 20 2043 19 2044 21 2045 19 2046 22 2047 19 2048 23 2049 19 2050 12 2053 29 2054 30 2055 29 2056 31 2057 29 2058 32 2059 29 2060 12 2062 37 2063 44 2064 45 2065 44 2066 46 2067 44 2068 47 2069 44 2070 48 2071 44 2072 37 2074 53 2075 58 2076 59 2077 58 2078 60 2079 58 2080 53 2082 65 2083 70 2084 71 2085 70 2086 72 2087 70 2088 65 2090 78 2091 79 2093 81 2094 82 2097 85 2098 86 2101 89 2102 90 2105 93 2106 94 2109 97 2110 94 2112 101 2113 102 2114 103 2117 106 2118 107 2121 110 2122 111 2123 110 2125 114 2126 115 2127 116 2130 119 2131 116 2133 122 2134 123 2135 122 2137 136 2138 137 2139 138 2140 140 2141 138 2143 148 2144 149 2145 150 2146 151 2147 150 2149 234 2159 239 2171 242 2184 247 2206 249 2212 251 2217 253 2219 254 2221 255 2223 256 2226 258 2230 248 2232 263 2233 264 2234 265 2235 266 2236 267 2237 268 2238 269 2240 271 2241 272 2242 273 2243 272 2244 274 2245 272 2246 275 2247 272 2248 276 2249 272 2250 271 2252 324 2253 325 2254 326 2255 327 2256 328 2257 329 2258 330 2260 334 2261 335 2262 336 2265 339 2271 341 2274 342 2277 345 2278 346 2279 347 2281 349 2282 350 2285 353 2287 354 2288 355 2289 357 2290 355 2292 368 2293 369 2294 370 2295 372 2296 373 2297 374 2298 375 2299 376 2300 377 2301 378 2302 379 2303 380 2304 381 2305 383 2306 381 2308 404 2309 405 2310 406 2311 408 2312 409 2313 410 2314 411 2315 412 2316 413 2317 414 2318 415 2319 416 2320 417 2321 418 2322 419 2323 421 2325 439 2326 440 2329 443 2330 445 2332 451 2333 452 2336 455 2337 456 2338 457 2339 459 2340 457 2342 467 2343 468 2344 469 2346 471 2347 472 2353 473 2354 474 2356 476 2359 477 2360 478 2361 479 2362 481 2365 482 2367 484 2368 485 2372 489 2373 490 2374 491 2377 494 2378 495 2381 498 2382 499 2383 500 2384 501 2385 500 2387 505 2388 506 2389 507 2391 509 2392 510 2393 511 2395 513 2396 514 2397 515 2398 516 2399 517 2401 519 2402 520 2407 522 2408 523 2410 524 2413 525 2415 527 2416 528 2417 529 2418 530 2421 523 2425 536 2426 537 2427 538 2430 541 2433 542 2436 543 2439 544 2444 549 2447 550 2448 551 2449 552 2453 556 2454 557 2457 558 2463 566 2464 567 2467 570 2469 572 2470 573 2473 574 2474 575 2477 577 2478 578 2481 581 2482 582 2485 585 2486 586 2491 591 2494 596 2495 597 2496 598 2499 601 2501 603 2502 604 2503 605 2506 608 2512 609 2529 611 2530 612 2533 615 2534 616 2540 617 2541 618 2545 622 2546 625 2548 627 2549 628 2552 631 2553 632 2554 633 2555 634 2557 636 2558 637 2564 639 2567 640 2571 644 2572 640 2574 622 2575 650 2576 651 2577 653 2580 654 2582 656 2584 658 2585 659 2586 660 2591 665 2592 666 2595 669 2596 670 2597 671 2599 673 2600 674 2605 684 2607 686 2608 687 2609 688 2610 690 2614 691 2616 692 2617 693 2618 694 2619 695 2620 696 2621 697 2622 691 2625 700 2627 701 2628 702 2629 703 2630 704 2631 705 2632 706 2633 707 2634 700 2637 710 2639 711 2640 712 2641 713 2642 714 2643 715 2644 716 2645 710 2649 690 2651 720 2652 721 2655 724 2656 725 2660 729 2661 730 2663 732 2665 733 2666 734 2667 735 2668 736 2669 737 2670 738 2671 732 2673 741 2674 742 2675 743 2676 744 2677 745 2678 746 2679 747 2680 748 2681 749 2683 751 2684 752 2693 741 2696 757 2697 758 2698 759 2699 760 2700 761 2701 762 2702 763 2703 764 2704 765 2705 766 2707 768 2708 769 2717 758 2718 772 2720 774 2721 775 2727 777 2728 778 2731 781 2732 782 2734 783 2736 785 2737 786 2738 787 2745 827 2747 836 2748 837 2755 838 2758 837 2760 841 2761 842 2764 841 2766 845 2767 846 2771 847 2774 848 2778 852 2779 854 2785 855 2791 856 2792 858 2797 859 2798 858 2800 861 2801 862 2802 861 2805 866 2806 867 2808 869 2813 871 2814 872 2817 875 2826 876 2827 877 2830 878 2833 881 2834 882 2835 883 2837 884 2841 853 2857 889 2858 890 2871 891 2872 893 2873 894 2874 895 2875 896 2876 897 2877 898 2878 899 2879 900 2880 901 2882 903 2883 904 2889 905 2891 906 2892 907 2893 908 2894 909 2895 910 2896 911 2897 905 2900 914 2902 915 2903 916 2904 917 2905 918 2906 919 2907 920 2908 914 2912 904 2915 893 2916 925 2921 927 2922 936 2926 938 2927 939 2930 942 2932 944 2933 945 2935 946 2955 952 2956 953 2960 955 2961 956 2963 957 2965 959 2968 960 2972 963 2973 965 2976 966 2979 967 2983 970 2987 975 2988 976 2990 978 2991 979 2992 980 2994 982 2995 983 2998 986 2999 987 3003 991 3022 1130 3023 0", {"rules.rivet", 0, "rivet/note.rivet", 215, "keeper.rivet", 229, "look.rivet", 260, "rivet/parts.rivet", 278, "meadow.rivet", 678, "lanterns.rivet", 807, "screen.rivet", 992, "main.rivet", 1127}, debug.info(1, "l") - 13
+	local map, files, shift = "1 0 1924 634 1935 0 2021 830 2025 0 2028 459 2040 46 2041 47 2042 48 2043 49 2044 50 2045 51 2046 52 2048 56 2049 57 2050 58 2053 61 2059 63 2062 64 2065 67 2066 68 2067 69 2069 71 2070 72 2073 75 2075 76 2076 77 2077 79 2078 77 2080 90 2081 91 2082 92 2083 94 2084 95 2085 96 2086 97 2087 98 2088 99 2089 100 2090 101 2091 102 2092 103 2093 105 2094 103 2096 126 2097 127 2098 128 2099 130 2100 131 2101 132 2102 133 2103 134 2104 135 2105 136 2106 137 2107 138 2108 139 2109 140 2110 141 2111 143 2113 161 2114 162 2117 165 2118 167 2120 173 2121 174 2124 177 2125 178 2126 179 2127 181 2128 179 2130 189 2131 190 2132 191 2134 193 2135 194 2141 195 2142 196 2144 198 2147 199 2148 200 2149 201 2150 203 2153 204 2155 206 2156 207 2160 211 2161 212 2162 213 2165 216 2166 217 2169 220 2170 221 2171 222 2172 223 2173 222 2175 227 2176 228 2177 229 2179 231 2180 232 2181 233 2183 235 2184 236 2185 237 2186 238 2187 239 2189 241 2190 242 2195 244 2196 245 2198 246 2201 247 2203 249 2204 250 2205 251 2206 252 2209 245 2213 258 2214 259 2215 260 2218 263 2221 264 2224 265 2227 266 2232 271 2235 272 2236 273 2237 274 2241 278 2242 279 2245 280 2251 288 2252 289 2255 292 2257 294 2258 295 2261 296 2262 297 2265 299 2266 300 2269 303 2270 304 2273 307 2274 308 2279 313 2282 318 2283 319 2284 320 2287 323 2289 325 2290 326 2291 327 2294 330 2300 331 2317 333 2318 334 2321 337 2322 338 2328 339 2329 340 2333 344 2334 372 2335 373 2336 375 2339 376 2341 378 2343 380 2344 381 2345 382 2350 387 2351 388 2354 391 2355 392 2356 393 2358 395 2359 396 2364 412 2365 419 2366 420 2367 419 2368 421 2369 419 2370 422 2371 419 2372 423 2373 419 2374 412 2377 429 2378 430 2379 429 2380 431 2381 429 2382 432 2383 429 2384 412 2386 437 2387 444 2388 445 2389 444 2390 446 2391 444 2392 447 2393 444 2394 448 2395 444 2396 437 2398 453 2399 458 2400 459 2401 458 2402 460 2403 458 2404 453 2406 465 2407 470 2408 471 2409 470 2410 472 2411 470 2412 465 2414 478 2415 479 2417 481 2418 482 2421 485 2422 486 2425 489 2426 490 2429 493 2430 494 2433 497 2434 494 2436 501 2437 502 2438 503 2441 506 2442 507 2445 510 2446 511 2447 510 2449 514 2450 515 2451 516 2454 519 2455 516 2457 522 2458 523 2459 522 2461 536 2462 537 2463 538 2464 540 2465 538 2467 548 2468 549 2469 550 2470 551 2471 550 2473 634 2483 639 2495 642 2508 647 2530 649 2536 651 2541 653 2543 654 2545 655 2547 656 2550 658 2554 648 2556 663 2557 664 2558 665 2559 666 2560 667 2561 668 2562 669 2564 671 2565 672 2566 673 2567 672 2568 674 2569 672 2570 675 2571 672 2572 676 2573 672 2574 671 2576 684 2578 686 2579 687 2580 688 2581 690 2585 691 2587 692 2588 693 2589 694 2590 695 2591 696 2592 697 2593 691 2596 700 2598 701 2599 702 2600 703 2601 704 2602 705 2603 706 2604 707 2605 700 2608 710 2610 711 2611 712 2612 713 2613 714 2614 715 2615 716 2616 710 2620 690 2622 720 2623 721 2626 724 2627 725 2631 729 2632 730 2634 732 2636 733 2637 734 2638 735 2639 736 2640 737 2641 738 2642 732 2644 741 2645 742 2646 743 2647 744 2648 745 2649 746 2650 747 2651 748 2652 749 2654 751 2655 752 2664 741 2667 757 2668 758 2669 759 2670 760 2671 761 2672 762 2673 763 2674 764 2675 765 2676 766 2678 768 2679 769 2688 758 2689 772 2691 774 2692 775 2698 777 2699 778 2702 781 2703 782 2705 783 2707 785 2708 786 2709 787 2716 827 2718 836 2719 837 2726 838 2729 837 2731 841 2732 842 2735 841 2737 845 2738 846 2742 847 2745 848 2749 852 2750 854 2756 855 2762 856 2763 858 2768 859 2769 858 2771 861 2772 862 2773 861 2776 866 2777 867 2779 869 2784 871 2785 872 2788 875 2797 876 2798 877 2801 878 2804 881 2805 882 2806 883 2808 884 2812 853 2828 889 2829 890 2842 891 2843 893 2844 894 2845 895 2846 896 2847 897 2848 898 2849 899 2850 900 2851 901 2853 903 2854 904 2860 905 2862 906 2863 907 2864 908 2865 909 2866 910 2867 911 2868 905 2871 914 2873 915 2874 916 2875 917 2876 918 2877 919 2878 920 2879 914 2883 904 2886 893 2887 925 2892 927 2893 936 2897 938 2898 939 2901 942 2903 944 2904 945 2906 946 2926 952 2927 953 2931 955 2932 956 2934 957 2936 959 2939 960 2943 963 2944 965 2947 966 2950 967 2954 970 2958 975 2959 976 2961 978 2962 979 2963 980 2965 982 2966 983 2969 986 2970 987 2974 991 2993 1130 2994 0", {"rivet/parts.rivet", 0, "rules.rivet", 400, "rivet/note.rivet", 615, "keeper.rivet", 629, "look.rivet", 660, "meadow.rivet", 678, "lanterns.rivet", 807, "screen.rivet", 992, "main.rivet", 1127}, debug.info(1, "l") - 13
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -2037,218 +2037,6 @@ local function rivet_show_Hue(value: number)
 	end
 end
 
-local function Hue_price(self: number)
-	if self == 0 then
-		return 0
-	elseif self == 1 then
-		return 20
-	elseif self == 2 then
-		return 40
-	else
-		return 80
-	end
-end
-
-local function Hue_needs(self: number)
-	if self == 0 or self == 1 then
-		return 0
-	elseif self == 2 then
-		return 2
-	else
-		return 5
-	end
-end
-
-local function WishError_why(self: number)
-	if self == 0 then
-		return "Write a wish first"
-	elseif self == 1 then
-		return `A wish fits in {60} letters`
-	elseif self == 2 then
-		return `A lantern costs {10} sparks: gather them in the meadow`
-	else
-		return "Your last lantern is still lifting off"
-	end
-end
-
-local function BuyError_why(self: number, hue: number)
-	if self == 0 then
-		return `{rivet_show_Hue(hue)} lanterns open after {Hue_needs(hue)} lanterns`
-	else
-		return `{rivet_show_Hue(hue)} lanterns cost {Hue_price(hue)} sparks`
-	end
-end
-
-local function LightError_why(self: number)
-	if self == 0 then
-		return "That one is yours: the others light it"
-	else
-		return "You lit that one already"
-	end
-end
-
-local function check_wish(text: string, sparks: number, since_last: number)
-	local wish: string = string.match(text, "^%s*(.-)%s*$")
-
-	if wish == "" then
-		return {rivet_err, 0}
-	end
-
-	if string.len(wish) > 60 then
-		return {rivet_err, 1}
-	end
-
-	if sparks < 10 then
-		return {rivet_err, 2}
-	end
-
-	if since_last < 5 then
-		return {rivet_err, 3}
-	end
-
-	return wish
-end
-
-local function buy_hue(hue: number, owned: boolean, sparks: number, released: number)
-	if owned then
-		return 0
-	end
-
-	if released < Hue_needs(hue) then
-		return {rivet_err, 0}
-	end
-
-	local price: number = Hue_price(hue)
-	return if sparks < price then {rivet_err, 1} else price
-end
-
-local function may_light(owner: number, by: number, already: boolean)
-	if owner == by then
-		return {rivet_err, 0}
-	end
-
-	return if already then {rivet_err, 1} else nil
-end
-
-local function glow_title(lit: number)
-	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
-end
-
-@native local function drift(from: vector, age: number, seed: number)
-	local reach: number = math.min(age * 0.6, 8)
-	local turn: number = age * 0.5 + seed
-	return Vector3.new(from.X + math.cos(turn) * reach, from.Y + 4 + age * 3, from.Z + math.sin(turn) * reach - age * 0.8)
-end
-
-@native local function spark_spot(i: number)
-	local turn: number = i * 2.39996
-	local reach: number = 18 + i * 37 % 42
-	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
-end
-
-Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:5", function(rivet_player, rivet_it: {any})
-	local rivet_board = rivet_player:FindFirstChild("leaderstats")
-
-	if rivet_board == nil then
-		local _1 = Instance.new("Folder")
-		_1.Name = "leaderstats"
-		_1.Parent = rivet_player
-		rivet_board = _1
-	end
-
-	do
-		local _2 = Instance.new("IntValue")
-		_2.Name = "Lit"
-
-		local function _3()
-			_2.Value = rivet_it.lit
-		end
-
-		rivet_follow(_2, _3, rivet_shows[4])
-		_2.Parent = rivet_board
-	end
-
-	do
-		local _4 = Instance.new("IntValue")
-		_4.Name = "Lanterns"
-
-		local function _5()
-			_4.Value = rivet_it.released
-		end
-
-		rivet_follow(_4, _5, rivet_shows[5])
-		_4.Parent = rivet_board
-	end
-end, true))
-
-local function pick_hue(player, rivet_b)
-	if not remote_pick_hue_limit(player) then
-		return
-	end
-
-	if type(rivet_b) ~= "buffer" then
-		return
-	end
-
-	if buffer.len(rivet_b) ~= 1 then
-		return
-	end
-
-	local rivet_at = 0
-	local hue = buffer.readu8(rivet_b, rivet_at)
-
-	if hue > 3 then
-		return
-	end
-
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
-	local keeper: {any} = Keeper.saves[player]
-
-	if keeper == nil then
-		return
-	end
-
-	local keeper_sparks: number = keeper.sparks
-	local _6 = buy_hue(hue, keeper.hues[hue] ~= nil, keeper_sparks, keeper.released)
-
-	if type(_6) ~= "table" then
-		local price = _6
-		keeper.sparks = keeper_sparks - price
-		rivet_dirty(Keeper, keeper)
-		keeper.hues[hue] = true
-		rivet_dirty(Keeper, keeper)
-		keeper.hue = hue
-		rivet_dirty(Keeper, keeper)
-		remote_tell:FireClient(player, if price > 0 then `{rivet_rich(rivet_show_Hue(hue))} lanterns are yours` else `Your next lantern is {rivet_rich(rivet_show_Hue(hue))}`)
-	else
-		local e = _6[2]
-		remote_tell:FireClient(player, rivet_rich(BuyError_why(e, hue)))
-	end
-end
-
-remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", pick_hue, true, nil, 1))
-rivet_said[1] = {"pick_hue", rivet_unpack.pick_hue, {"Gold", "Rose", "Jade", "Sky"}}
-local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
-local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
-local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
-local GREY: Color3 = Color3.fromRGB(86, 88, 104)
-local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
-local WATER: Color3 = Color3.fromRGB(28, 52, 92)
-local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
-
-local function hue_color(hue: number)
-	if hue == 0 then
-		return Color3.fromRGB(255, 176, 64)
-	elseif hue == 1 then
-		return Color3.fromRGB(255, 110, 140)
-	elseif hue == 2 then
-		return Color3.fromRGB(90, 220, 150)
-	else
-		return Color3.fromRGB(110, 170, 255)
-	end
-end
-
 local part_hearers: {any} = {}
 local parts_beat = nil
 local parts_clock: number = 0
@@ -2262,19 +2050,19 @@ local stays_coming: {any} = {}
 		return nil
 	end
 
-	local body, _7, _8 = rivet_is_Character(player.Character, false)
+	local body, _1, _2 = rivet_is_Character(player.Character, false)
 
 	if body == nil then
 		return nil
 	end
 
-	local body_Humanoid = _7
+	local body_Humanoid = _1
 
 	if body_Humanoid.Health <= 0 then
 		return nil
 	end
 
-	local root = _8
+	local root = _2
 	local size: vector = root.Size
 	local legs: number = body_Humanoid.HipHeight
 
@@ -2510,19 +2298,19 @@ end
 	end
 
 	do
-		local _9 = 0
+		local _3 = 0
 
-		for _10 = 1, #heard do
-			local x = heard[_10]
+		for _4 = 1, #heard do
+			local x = heard[_4]
 
 			if x ~= h then
-				_9 += 1
-				heard[_9] = x
+				_3 += 1
+				heard[_3] = x
 			end
 		end
 
-		for _10 = #heard, _9 + 1, -1 do
-			heard[_10] = nil
+		for _4 = #heard, _3 + 1, -1 do
+			heard[_4] = nil
 		end
 	end
 
@@ -2540,35 +2328,6 @@ end
 		parts_beat = nil
 		table.clear(roots_last)
 	end
-end
-
-@native local function BasePart_players(self)
-	local out: {any} = {}
-
-	if not self:IsDescendantOf(workspace) then
-		return out
-	end
-
-	local at: CFrame = self.CFrame
-	local half: vector = self.Size / 2
-	local middle: vector = at.Position
-	local reach: number = vector.magnitude(half)
-
-	for _, player in Players:GetPlayers() do
-		local b: {any} = body_box(player)
-
-		if b == nil then
-			continue
-		end
-
-		local b_at: CFrame = b.at
-
-		if vector.magnitude(middle - b_at.Position) <= b.reach + reach and boxes_overlap(at, half, b_at, b.half) then
-			table.insert(out, player)
-		end
-	end
-
-	return out
 end
 
 local function BasePart_entered(self, heard, life)
@@ -2599,6 +2358,218 @@ local function BasePart_entered(self, heard, life)
 		rivet_tie(RunService.Heartbeat:Connect(rivet_thread("`on` at rivet/parts.rivet:395", @native function(dt: number)
 			parts_frame(dt)
 		end, true)), b)
+	end
+end
+
+local function Hue_price(self: number)
+	if self == 0 then
+		return 0
+	elseif self == 1 then
+		return 20
+	elseif self == 2 then
+		return 40
+	else
+		return 80
+	end
+end
+
+local function Hue_needs(self: number)
+	if self == 0 or self == 1 then
+		return 0
+	elseif self == 2 then
+		return 2
+	else
+		return 5
+	end
+end
+
+local function WishError_why(self: number)
+	if self == 0 then
+		return "Write a wish first"
+	elseif self == 1 then
+		return `A wish fits in {60} letters`
+	elseif self == 2 then
+		return `A lantern costs {10} sparks: gather them in the meadow`
+	else
+		return "Your last lantern is still lifting off"
+	end
+end
+
+local function BuyError_why(self: number, hue: number)
+	if self == 0 then
+		return `{rivet_show_Hue(hue)} lanterns open after {Hue_needs(hue)} lanterns`
+	else
+		return `{rivet_show_Hue(hue)} lanterns cost {Hue_price(hue)} sparks`
+	end
+end
+
+local function LightError_why(self: number)
+	if self == 0 then
+		return "That one is yours: the others light it"
+	else
+		return "You lit that one already"
+	end
+end
+
+local function check_wish(text: string, sparks: number, since_last: number)
+	local wish: string = string.match(text, "^%s*(.-)%s*$")
+
+	if wish == "" then
+		return {rivet_err, 0}
+	end
+
+	if string.len(wish) > 60 then
+		return {rivet_err, 1}
+	end
+
+	if sparks < 10 then
+		return {rivet_err, 2}
+	end
+
+	if since_last < 5 then
+		return {rivet_err, 3}
+	end
+
+	return wish
+end
+
+local function buy_hue(hue: number, owned: boolean, sparks: number, released: number)
+	if owned then
+		return 0
+	end
+
+	if released < Hue_needs(hue) then
+		return {rivet_err, 0}
+	end
+
+	local price: number = Hue_price(hue)
+	return if sparks < price then {rivet_err, 1} else price
+end
+
+local function may_light(owner: number, by: number, already: boolean)
+	if owner == by then
+		return {rivet_err, 0}
+	end
+
+	return if already then {rivet_err, 1} else nil
+end
+
+local function glow_title(lit: number)
+	return if lit < 3 then "Ember" else if lit < 10 then "Glow" else if lit < 30 then "Beacon" else "Star"
+end
+
+@native local function drift(from: vector, age: number, seed: number)
+	local reach: number = math.min(age * 0.6, 8)
+	local turn: number = age * 0.5 + seed
+	return Vector3.new(from.X + math.cos(turn) * reach, from.Y + 4 + age * 3, from.Z + math.sin(turn) * reach - age * 0.8)
+end
+
+@native local function spark_spot(i: number)
+	local turn: number = i * 2.39996
+	local reach: number = 18 + i * 37 % 42
+	return Vector3.new(math.cos(turn) * reach, 2.5, 20 + math.sin(turn) * reach * 0.5)
+end
+
+Keeper.loaded:Connect(rivet_thread("`on` at keeper.rivet:5", function(rivet_player, rivet_it: {any})
+	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+
+	if rivet_board == nil then
+		local _5 = Instance.new("Folder")
+		_5.Name = "leaderstats"
+		_5.Parent = rivet_player
+		rivet_board = _5
+	end
+
+	do
+		local _6 = Instance.new("IntValue")
+		_6.Name = "Lit"
+
+		local function _7()
+			_6.Value = rivet_it.lit
+		end
+
+		rivet_follow(_6, _7, rivet_shows[4])
+		_6.Parent = rivet_board
+	end
+
+	do
+		local _8 = Instance.new("IntValue")
+		_8.Name = "Lanterns"
+
+		local function _9()
+			_8.Value = rivet_it.released
+		end
+
+		rivet_follow(_8, _9, rivet_shows[5])
+		_8.Parent = rivet_board
+	end
+end, true))
+
+local function pick_hue(player, rivet_b)
+	if not remote_pick_hue_limit(player) then
+		return
+	end
+
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	if buffer.len(rivet_b) ~= 1 then
+		return
+	end
+
+	local rivet_at = 0
+	local hue = buffer.readu8(rivet_b, rivet_at)
+
+	if hue > 3 then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local keeper: {any} = Keeper.saves[player]
+
+	if keeper == nil then
+		return
+	end
+
+	local keeper_sparks: number = keeper.sparks
+	local _10 = buy_hue(hue, keeper.hues[hue] ~= nil, keeper_sparks, keeper.released)
+
+	if type(_10) ~= "table" then
+		local price = _10
+		keeper.sparks = keeper_sparks - price
+		rivet_dirty(Keeper, keeper)
+		keeper.hues[hue] = true
+		rivet_dirty(Keeper, keeper)
+		keeper.hue = hue
+		rivet_dirty(Keeper, keeper)
+		remote_tell:FireClient(player, if price > 0 then `{rivet_rich(rivet_show_Hue(hue))} lanterns are yours` else `Your next lantern is {rivet_rich(rivet_show_Hue(hue))}`)
+	else
+		local e = _10[2]
+		remote_tell:FireClient(player, rivet_rich(BuyError_why(e, hue)))
+	end
+end
+
+remote_pick_hue.OnServerEvent:Connect(rivet_thread("remote `pick_hue`", pick_hue, true, nil, 1))
+rivet_said[1] = {"pick_hue", rivet_unpack.pick_hue, {"Gold", "Rose", "Jade", "Sky"}}
+local PANEL: Color3 = Color3.fromRGB(24, 26, 44)
+local GOLD: Color3 = Color3.fromRGB(255, 196, 92)
+local LIGHT: Color3 = Color3.fromRGB(240, 236, 226)
+local GREY: Color3 = Color3.fromRGB(86, 88, 104)
+local GRASS: Color3 = Color3.fromRGB(34, 62, 44)
+local WATER: Color3 = Color3.fromRGB(28, 52, 92)
+local WOOD: Color3 = Color3.fromRGB(96, 70, 48)
+
+local function hue_color(hue: number)
+	if hue == 0 then
+		return Color3.fromRGB(255, 176, 64)
+	elseif hue == 1 then
+		return Color3.fromRGB(255, 110, 140)
+	elseif hue == 2 then
+		return Color3.fromRGB(90, 220, 150)
+	else
+		return Color3.fromRGB(110, 170, 255)
 	end
 end
 

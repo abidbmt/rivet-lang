@@ -8317,18 +8317,11 @@ impl<'a> Checker<'a> {
                             return;
                         }
                         None if self.class_method(c, &field.text).is_some()
-                            || part_old(c, &field.text) =>
+                            || method_old(c, &field.text) =>
                         {
                             self.error(
                                 field.span,
                                 format!("`{}` is a method, and can't be set", field.text),
-                            );
-                            return;
-                        }
-                        None if game_member(c, &field.text) || life_member(c, &field.text) => {
-                            self.error(
-                                field.span,
-                                format!("`{}` can be read but not set", field.text),
                             );
                             return;
                         }
@@ -12010,7 +12003,7 @@ impl<'a> Checker<'a> {
             let base = def.tag.unwrap();
             if api.member(base as usize, &field.text).is_none()
                 && self.class_method(base, &field.text).is_none()
-                && !part_old(base, &field.text)
+                && !method_old(base, &field.text)
             {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
@@ -12026,7 +12019,7 @@ impl<'a> Checker<'a> {
             let base = def.children.unwrap();
             if api.member(base as usize, &field.text).is_none()
                 && self.class_method(base, &field.text).is_none()
-                && !part_old(base, &field.text)
+                && !method_old(base, &field.text)
             {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
@@ -12052,14 +12045,6 @@ impl<'a> Checker<'a> {
                 let ty = self.p.types.optional(ty);
                 return self.p.add(TExprKind::AsKids(f, sid), ty, span);
             }
-            // `player.life`: the life of their character now, nil while
-            // they have none living (`runtime::lives`).
-            if life_member(c, &field.text) {
-                let ty = self.p.types.optional(LIFETIME);
-                return self
-                    .p
-                    .add(TExprKind::Static("rivet_live.of".into(), vec![o]), ty, span);
-            }
             if api.member(c as usize, &field.text).is_none() {
                 let sid = self.roblox_kids("Player");
                 let def = &self.p.structs[sid as usize];
@@ -12071,15 +12056,10 @@ impl<'a> Checker<'a> {
         }
         if let Ty::Class(c) = found
             && api.member(c as usize, &field.text).is_none()
-            && (self.class_method(c, &field.text).is_some() || part_old(c, &field.text))
+            && (self.class_method(c, &field.text).is_some() || method_old(c, &field.text))
         {
             self.method_read(obj, field);
             return self.err_expr(span);
-        }
-        if let Ty::Class(c) = found
-            && game_member(c, &field.text)
-        {
-            return self.game_field(field, span);
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
@@ -13921,59 +13901,26 @@ impl<'a> Checker<'a> {
                 field.text, field.text
             ),
         );
-        if field.text == "players" {
-            d = Diagnostic::new(
-                field.span,
-                format!("who is in a part is a call now, `{written}.players()`: it works them out each time"),
-            )
-            .old_form(Fix::Replace {
-                title: format!("Write `{written}.players()`"),
+        let now = match field.text.as_str() {
+            "players" => Some(format!(
+                "who is in a part is a call now, `{written}.players()`: it works them out each time"
+            )),
+            "playing" => Some(format!(
+                "who can play is a call now, `{written}.playing()`: a new list each time"
+            )),
+            "life" => Some(format!(
+                "a player's life is a call now, `{written}.life()`: the life of their character now, or `nil`"
+            )),
+            _ => None,
+        };
+        if let Some(now) = now {
+            d = Diagnostic::new(field.span, now).old_form(Fix::Replace {
+                title: format!("Write `{written}.{}()`", field.text),
                 span: field.span,
-                text: "players()".to_string(),
+                text: format!("{}()", field.text),
             });
         }
         self.diags.push(d);
-    }
-
-    /// `Players.entered`, the event a player coming into the game fires once
-    /// they can play (`Presence` is `Connected`: loaded, past any pre-roll
-    /// ad), with a `Lifetime` that ends when they leave; `Players.spawned`,
-    /// the event each life of such a player's character fires, with the
-    /// character and a `Lifetime` that ends at its death, its removal or
-    /// the player's leaving; and `Players.playing`, who can play now
-    /// (`runtime::playing`).
-    fn game_field(&mut self, field: &tree::Name, span: Span) -> TExprId {
-        let player = self
-            .p
-            .types
-            .add(Ty::Class(api().class("Player").unwrap() as u32));
-        if field.text == "spawned" {
-            let sid = self.roblox_kids("Character");
-            let character = self.p.types.add(Ty::Kids(sid));
-            let ty = self
-                .p
-                .types
-                .add(Ty::Signal(vec![player, character, LIFETIME], false));
-            return self.p.add(
-                TExprKind::Static("rivet_live.spawned".into(), Vec::new()),
-                ty,
-                span,
-            );
-        }
-        if field.text == "entered" {
-            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
-            return self.p.add(
-                TExprKind::Static("rivet_game_entered".into(), Vec::new()),
-                ty,
-                span,
-            );
-        }
-        let ty = self.p.types.add(Ty::List(player));
-        self.p.add(
-            TExprKind::Static("rivet_playing".into(), Vec::new()),
-            ty,
-            span,
-        )
     }
 
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
@@ -18793,8 +18740,24 @@ impl<'a> Checker<'a> {
         for &(l, _) in &self.p.synced {
             client_locals[l as usize] = true;
         }
+        // A given framework file's plain function that nothing on the server
+        // reaches is left out there: `players.rivet`'s lives, where only
+        // `Players.entered` is heard.
+        let skips: Vec<bool> = (0..self.p.fns.len())
+            .map(|i| {
+                let func = &self.p.fns[i];
+                func.side == Side::Both
+                    && func.remote == Remote::No
+                    && func.test.is_none()
+                    && !func.event
+                    && !seen[i][0]
+                    && crate::framework::GIVEN
+                        .contains(&self.parts[self.module_of(func.span)].name.as_str())
+            })
+            .collect();
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
+        self.p.server_skips = skips;
     }
 
     /// The fields of each player struct its client reads, through `.mine`:
@@ -18991,33 +18954,41 @@ fn title(name: &str) -> String {
     }
 }
 
-/// Whether `name` is `players` on a part, which was Rivet's own member
-/// before the framework's `impl BasePart` made it a method: read without
-/// `()`, its file is not part of the game, and the error says to call it.
-pub(crate) fn part_old(class: u32, name: &str) -> bool {
+/// Whether `name` is one of Rivet's own members that the framework's `impl`s
+/// made methods: `players` on a part, `playing` on `Players` and `life` on a
+/// `Player`. Read without `()`, its file is not part of the game, and the
+/// error says to call it.
+pub(crate) fn method_old(class: u32, name: &str) -> bool {
     let api = api();
-    name == "players"
-        && api.is_a(class as usize, api.class("BasePart").unwrap())
+    let owner = match name {
+        "players" => "BasePart",
+        "playing" => "Players",
+        "life" => "Player",
+        _ => return false,
+    };
+    api.is_a(class as usize, api.class(owner).unwrap())
         && api.member(class as usize, name).is_none()
 }
 
-/// Whether `name` is one of Rivet's own members of `Players`, `entered`,
-/// `spawned` and `playing`, which Roblox's class has no member of that name
-/// for.
-pub(crate) fn game_member(class: u32, name: &str) -> bool {
+/// The methods the framework's files that a game reads without `use` add
+/// to `class`, each with a line saying what it does, for the editor.
+pub(crate) fn given_methods(class: u32) -> Vec<(&'static str, &'static str)> {
     let api = api();
-    matches!(name, "entered" | "spawned" | "playing")
-        && api.is_a(class as usize, api.class("Players").unwrap())
-        && api.member(class as usize, name).is_none()
-}
-
-/// Whether `name` is Rivet's own `player.life`, the life of the player's
-/// character now, which Roblox's `Player` has no member of that name for.
-pub(crate) fn life_member(class: u32, name: &str) -> bool {
-    let api = api();
-    name == "life"
-        && api.is_a(class as usize, api.class("Player").unwrap())
-        && api.member(class as usize, name).is_none()
+    let is = |name: &str| api.is_a(class as usize, api.class(name).unwrap());
+    let mut out = Vec::new();
+    if is("BasePart") {
+        out.push(("entered", "entered(heard: block(Player, Lifetime)): `on pad.entered |player, stay|` runs as each player comes into the part; `stay` ends when they are out of it"));
+        out.push(("players", "players() -> [Player]: who is in the part now"));
+    }
+    if is("Players") {
+        out.push(("entered", "entered(heard: block(Player, Lifetime)): `on Players.entered |player, stay|` runs once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave"));
+        out.push(("playing", "playing() -> [Player]: who can play now, in the order they came in: not those still loading or watching a pre-roll ad"));
+        out.push(("spawned", "spawned(heard: block(Player, Character, Lifetime)): `on Players.spawned |player, character, life|` runs once each life of a character of a player who can play; `life` ends when the character dies, is removed or the player leaves"));
+    }
+    if is("Player") {
+        out.push(("life", "life() -> Lifetime?: the life of the player's character now, from its spawn until it dies, is removed or the player leaves; nil while none lives"));
+    }
+    out
 }
 
 /// The file `@file` names, checked: a path in the game's folder, with `/`

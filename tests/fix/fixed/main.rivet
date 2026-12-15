@@ -59,3 +59,7 @@ print(order.len())
 
 let pad = Part(Parent: workspace, Anchored: true)
 print(pad.players().len())
+
+for player in Players.playing() {
+    print(player.life() != nil)
+}

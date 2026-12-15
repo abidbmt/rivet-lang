@@ -261,7 +261,7 @@ on fell |f, by| {
 fn rows() -> [Row] {
     let out: [Row] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let warrior = Warrior.of(player) ?? continue
         let side = warrior.side ?? continue
 
@@ -283,7 +283,7 @@ fn smaller_side() -> Side {
     var stags = 0
     var boars = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let side = Warrior.of(player)?.side ?? continue
 
         if side == .Stags {
@@ -397,7 +397,7 @@ fn fill() {
         let up = if side == .Stags { battle.stags_up } else { battle.boars_up }
         var short = SIZE - up
 
-        for player in Players.playing {
+        for player in Players.playing() {
             if Warrior.of(player)?.side == side and Warrior.of(player)?.fighter == nil {
                 short -= 1
             }
@@ -420,7 +420,7 @@ fn clear_field() {
         Fighter.remove(f)
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if let warrior = Warrior.of(player) {
             warrior.fighter = nil
             warrior.wire = 0
@@ -456,7 +456,7 @@ pub fn run_battle() {
     feed = []
     Warrior.reset()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if let warrior = Warrior.of(player) {
             warrior.side = smaller_side()
             warrior.pick = Record.of(player)?.weapon ?? .Sword
@@ -475,7 +475,7 @@ pub fn run_battle() {
 
     let life = Lifetime()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         spawn_player(player)
     }
 
@@ -485,7 +485,7 @@ pub fn run_battle() {
     }
 
     every(WAVE) until life {
-        for player in Players.playing {
+        for player in Players.playing() {
             spawn_player(player)
         }
     }
@@ -498,7 +498,7 @@ pub fn run_battle() {
     let won = winner_of(battle.stags_left + battle.stags_up, battle.boars_left + battle.boars_up)
     let final = rows()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let warrior = Warrior.of(player) ?? continue
         let record = Record.of(player) ?? continue
         record.battles += 1

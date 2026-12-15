@@ -233,7 +233,7 @@ fn health_of(part: BasePart) -> number {
 fn see_through() -> [Instance] {
     let past: [Instance] = [foe_folder, loot_folder]
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if let body = player.Character {
             past.push(body)
         }
@@ -763,7 +763,7 @@ fn look_around(brain: Brain) {
     var nearest: BasePart? = nil
     var nearest_far: number = 999
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
 
         if not alive(player) {

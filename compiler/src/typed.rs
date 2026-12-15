@@ -1222,6 +1222,10 @@ pub struct Program {
     /// index; all false for a program with no client code.
     pub client_fns: Vec<bool>,
     pub client_locals: Vec<bool>,
+    /// The functions of the framework's files a game reads without `use`
+    /// that nothing on the server reaches, by index: the game's own build
+    /// leaves them out of the server's module (`framework::GIVEN`).
+    pub server_skips: Vec<bool>,
     /// Each `synced var`, with the client remote the checker made for it,
     /// which sets the client's copy.
     pub synced: Vec<(LocalId, FnId)>,

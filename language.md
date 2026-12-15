@@ -912,7 +912,7 @@ if let copy = coin.Clone() {
 }
 ```
 
-`impl BasePart { ... }` adds methods to a Roblox class and to each class that is one. Each takes `self` first and is named in lower case, so it never meets Roblox's own, which start with a capital: a name the class has already is an error. They are the game's in every file. A method whose last value is a `block` takes its lines after the call, as a function's does (Functions), and `on pad.entered |player, stay|` calls one as a handler, `pad.entered() |player, stay| { }` written as `on` writes events. Rivet's framework gives a part `entered` and `players()` this way (Areas and hits).
+`impl BasePart { ... }` adds methods to a Roblox class and to each class that is one. Each takes `self` first and is named in lower case, so it never meets Roblox's own, which start with a capital: a name the class has already is an error. They are the game's in every file. A method whose last value is a `block` takes its lines after the call, as a function's does (Functions), and `on pad.entered |player, stay|` calls one as a handler, `pad.entered() |player, stay| { }` written as `on` writes events. Rivet's framework gives a part `entered` and `players()` this way (Areas and hits), `Players` its `entered`, `playing()` and `spawned`, and a `Player` its `life()` (Players).
 
 ```rivet
 impl BasePart {
@@ -1022,10 +1022,10 @@ on hits.Event |who, at| {
     print("{player.Name} at {spot.X}")
 }
 
-hits.Fire(Players.playing[1], Vector3(1, 2, 3))
+hits.Fire(Players.playing()[1], Vector3(1, 2, 3))
 
 every(60) {
-    for player in Players.playing {
+    for player in Players.playing() {
         print("{player.Name} is still here")
     }
 }
@@ -1496,7 +1496,7 @@ let spot = workspace.GetAttribute("Spot") as? Vector3
 
 ### Players
 
-A player can play once they have loaded: `on Players.entered` runs then, once a join, on a thread of its own, first for everyone who can play already when the `on` starts. `stay` is a `Lifetime` that ends when they leave. `Players.playing` is who can play now, in the order they came in. Roblox's `PlayerAdded` fires as a player starts joining, before that: their device may still be loading, or showing a pre-roll ad, which some mobile players in free games watch before they come in, with their character standing in the world already. `Players.GetPlayers()` counts them too. So play starts on `entered`, and a round counts `Players.playing`; what a player needs before they can play, a tool or a board's row, may come on `PlayerAdded`. On Roblox, it is `Player.Presence` turning `Connected`.
+A player can play once they have loaded: `on Players.entered` runs then, once a join, on a thread of its own, first for everyone who can play already when the `on` starts. `stay` is a `Lifetime` that ends when they leave. `Players.playing()` is who can play now, in the order they came in. Roblox's `PlayerAdded` fires as a player starts joining, before that: their device may still be loading, or showing a pre-roll ad, which some mobile players in free games watch before they come in, with their character standing in the world already. `Players.GetPlayers()` counts them too. So play starts on `entered`, and a round counts `Players.playing()`; what a player needs before they can play, a tool or a board's row, may come on `PlayerAdded`. On Roblox, it is `Player.Presence` turning `Connected`.
 
 ```rivet
 on Players.PlayerAdded |player| {
@@ -1504,7 +1504,7 @@ on Players.PlayerAdded |player| {
 }
 
 on Players.entered |player, stay| {
-    print("{player.Name} can play, one of {Players.playing.len()}")
+    print("{player.Name} can play, one of {Players.playing().len()}")
 
     on stay.ended {
         print("{player.Name} left")
@@ -1512,7 +1512,7 @@ on Players.entered |player, stay| {
 }
 ```
 
-A character lives from its spawn until it dies, it is removed (a respawn, `LoadCharacterAsync`) or its player leaves, whichever comes first. `on Players.spawned |player, character, life|` runs once each life of a player who can play, on a thread of its own, first for each life there already when the `on` starts; `life` is a `Lifetime` that ends then, before the body is destroyed, so what is tied to it stops at the death, not seconds later at the next spawn. `player.life` is the life now, or `nil` while their character is dead or not there. Dying is the Humanoid's health reaching 0, or its `Died`. `character` is a `Character`: a body whose `Humanoid` or `HumanoidRootPart` is still to come begins its life when they come. `until` a body heard from `CharacterAdded`, or a part named from it, warns (`until_body`), naming `life`; what lasts as long as the body itself, a corpse's glow, goes `until` it outside such a handler. In a test, `ana.Character!.Humanoid.Health = 0` ends Ana's life, and `await ana.LoadCharacterAsync()` gives her a new body where the old one stood.
+A character lives from its spawn until it dies, it is removed (a respawn, `LoadCharacterAsync`) or its player leaves, whichever comes first. `on Players.spawned |player, character, life|` runs once each life of a player who can play, on a thread of its own, first for each life there already when the `on` starts; `life` is a `Lifetime` that ends then, before the body is destroyed, so what is tied to it stops at the death, not seconds later at the next spawn. `player.life()` is the life now, or `nil` while their character is dead or not there. Dying is the Humanoid's health reaching 0, or its `Died`. `character` is a `Character`: a body whose `Humanoid` or `HumanoidRootPart` is still to come begins its life when they come. `until` a body heard from `CharacterAdded`, or a part named from it, warns (`until_body`), naming `life`; what lasts as long as the body itself, a corpse's glow, goes `until` it outside such a handler. In a test, `ana.Character!.Humanoid.Health = 0` ends Ana's life, and `await ana.LoadCharacterAsync()` gives her a new body where the old one stood. `entered`, `playing()`, `spawned` and `life()` are Rivet's framework's, written in Rivet as methods of `Players` and `Player` (`impl`, Roblox), which a game that names them reads without `use`. The server hears lives from the start; a client hears them once an `on Players.spawned` starts there, and until then its `player.life()` is `nil`.
 
 ```rivet
 on Players.spawned |player, character, life| {
@@ -1526,7 +1526,7 @@ on Players.spawned |player, character, life| {
 }
 
 fn brace(player: Player) {
-    let life = player.life ?? return
+    let life = player.life() ?? return
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.WalkSpeed = 8
 
@@ -1875,7 +1875,7 @@ client fn basket(eggs: int) -> TextLabel {
 }
 
 let sign = TextLabel(Text: price_line(64_800), Parent: workspace)
-sign.Text = hatched(Players.playing[1], 444)
+sign.Text = hatched(Players.playing()[1], 444)
 ```
 
 A game's lines are a `text` block, `pub text Say in English { ... }`: each line a name with its values' types, `=>`, and its text, a `Rich`. Another language is a block of the same lines, `text Say in Spanish { ... }`, in any file, with each line's values named in any order and no types. Rivet checks each as it compiles: every language has every line, every line shows every value, the language is one of Roblox's 46, and its tags are read. In a block, `rivet.text`'s calls follow its language, as if given `language: .Spanish`: `grouped` writes `1.234,50`, `ordinal` `2.º`, `listed` `Ana, Bo y Cy`, and `count` takes both words, or is an error in a language with more forms than one and many, which writes each with `match plural(n) { One => ... Few => ... Many => ... }`, naming exactly the forms the language gives a whole number (CLDR 48). The lines are an enum, `Say`, so a line is a value, `Say.Full(holds: 3)`, that a remote sends and a synced var holds. Where a `Rich` is wanted it is shown in its reader's language, the one their Roblox is set to (`Player.LocaleId`), or the first block's when the game has none of theirs: on a client, its own player's; in a client remote's values on the server, the player's it goes to. The server shows none by itself, since nobody reads it there: `line.text(.Spanish)` names the language. A label given a `Rich` has Roblox's translation turned off, `AutoLocalize = false`, since it takes the tags out.
@@ -2311,12 +2311,12 @@ a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 
 ### Rivet's framework
 
-What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`, and a part's `entered` and `players()` (Areas and hits) are `rivet.parts`', which a game that names them reads without `use`.
+What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.{tell}` reads it as `use` reads a file of the game, and only the files a game uses are in its Luau. `every` (Game forms) is the prelude's, `rivet.prelude`, which every game reads without `use`, a part's `entered` and `players()` (Areas and hits) are `rivet.parts`', `Players.entered` and `Players.playing()` (Players) are `rivet.players`', and `Players.spawned` and `player.life()` are `rivet.lives`', which a game that names them reads without `use`.
 
 | `use` | What it gives |
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a client remote that shows a player a line, a `Rich`, for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line, `""` when there is none |
-| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing`) |
+| `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing()`) |
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.text.{grouped, short, count, ordinal, listed, plural, language_of, language_here}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"`; each takes `language: .Spanish` and writes as it does, `"1.234,50"`, `"2.º"`, `"Ana, Bo y Cy"`; `plural(n, .Polish)` is the form `n` takes, `.Few` for 3; `language_of(player)` is the language their Roblox is set to, `.English` for one Rivet has no rules for, and `language_here()` a client's own player's |
@@ -2647,7 +2647,7 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`), and a rich text tag in a string, `"<b>{name}</b>"`, which shows as written (a `Rich`). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), an Instance destroyed by hand in an `on life.ended` block of the block that made it (`until life` after it), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing()`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), an Instance destroyed by hand in an `on life.ended` block of the block that made it (`until life` after it), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 

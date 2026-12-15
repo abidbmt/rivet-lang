@@ -138,7 +138,7 @@ Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the bl
 
 ```rivet
 fn heal_all(amount: number) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let character = player.Character ?? continue
         let humanoid = character.Humanoid
         humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
@@ -1030,7 +1030,7 @@ fn run_match(seconds: int) {
         print(dt)
     }
 
-    if Players.playing.len() < 2 {
+    if Players.playing().len() < 2 {
         return
     }
 
@@ -1057,7 +1057,7 @@ fn run_match(seconds: int) {
         }
     }
 
-    if Players.playing.len() < 2 {
+    if Players.playing().len() < 2 {
         running = false
         arena.Destroy()
         return
@@ -1305,7 +1305,7 @@ on Players.PlayerAdded |player| {
 }
 ```
 
-Play starts when a player can play: `on Players.entered`, not `on Players.PlayerAdded`, which fires while their device may still be loading, or showing a pre-roll ad, with their character in the world. Who is in a round is `Players.playing`, not `Players.GetPlayers()`, which counts them too. What a player needs before they can play, a tool or a row on a board, may still come on `PlayerAdded`.
+Play starts when a player can play: `on Players.entered`, not `on Players.PlayerAdded`, which fires while their device may still be loading, or showing a pre-roll ad, with their character in the world. Who is in a round is `Players.playing()`, not `Players.GetPlayers()`, which counts them too. What a player needs before they can play, a tool or a row on a board, may still come on `PlayerAdded`.
 
 ```rivet
 player struct Climb {
@@ -1318,7 +1318,7 @@ on Players.entered |player| {
 }
 
 fn to_start(spot: CFrame) {
-    for player in Players.playing {
+    for player in Players.playing() {
         player.Character?.PivotTo(spot)
     }
 }
@@ -1337,7 +1337,7 @@ fn to_start(spot: CFrame) {
 }
 ```
 
-What a character does while alive, a regen, a carried load, a timer from a press, ends with its life: `until life`, from `on Players.spawned |player, character, life|` or `player.life`, not `until` the body from `CharacterAdded`, which goes on in a dead body until the next spawn.
+What a character does while alive, a regen, a carried load, a timer from a press, ends with its life: `until life`, from `on Players.spawned |player, character, life|` or `player.life()`, not `until` the body from `CharacterAdded`, which goes on in a dead body until the next spawn.
 
 ```rivet
 on Players.spawned |player, character, life| {
@@ -1347,7 +1347,7 @@ on Players.spawned |player, character, life| {
 }
 
 fn slow(player: Player) {
-    let life = player.life ?? return
+    let life = player.life() ?? return
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.WalkSpeed = 8
 
