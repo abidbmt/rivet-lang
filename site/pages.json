@@ -361,7 +361,7 @@
           "title": "A Robux purchase given exactly once",
           "file": "fighter.rivet",
           "line": 100,
-          "note": "`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack()` to open Roblox's prompt.",
+          "note": "`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack.buy()` to open Roblox's prompt.",
           "rivet": "@product(\"250 coins\", robux: 25)\npub server remote fn coin_pack(player: Player, fighter: Fighter) {\n    fighter.coins += PACK_COINS\n    fighter.packs += 1\n    tell(player, \"Thank you! +{PACK_COINS} coins\")\n}\n",
           "server": "local function coin_pack(player, fighter: {any})\n\tfighter.coins += 250\n\trivet_dirty(Fighter, fighter)\n\tfighter.packs += 1\n\trivet_dirty(Fighter, fighter)\n\tremote_tell:FireClient(player, `Thank you! +{250} coins`)\nend\n\n",
           "client": null,
