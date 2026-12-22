@@ -25,7 +25,7 @@ The first run since 2026-12-15 (the run of 2026-12-21 failed), so it covers a we
 
 | Source | State | Read how |
 |---|---|---|
-| Luau | **0.751** (`658989e`, 2026-12-18), the year's last release. Built here, every case and every test of the compiler passes on it (164 passed, 0 failed, one ignored as always), so the tests move to it (`tools/luau-version`). Its native code fixes may move measured numbers. | `git ls-remote --tags --refs`; the release commit; the diff of `d87dca3` to `658989e`; `cargo test`. |
+| Luau | **0.751** (`658989e`, 2026-12-18), the year's last release. Built here, every case and every test of the compiler passes on it (164 passed, 0 failed, one ignored as always), so the tests move to it (`tools/luau-version`), in a pull request of its own right after this one: the lander wrote the expected files before it built the Luau a pull request moves to, which this one fixes (`tools/land.py`, `tools/catch-up.py`). Its native code fixes may move measured numbers. | `git ls-remote --tags --refs`; the release commit; the diff of `d87dca3` to `658989e`; `cargo test`. |
 | Luau RFCs | `master` still `ca29938`; nothing merged. 106 pull requests have a merge ref and 300 a head ref: seven new (294 to 300), three updated. | `git ls-remote 'refs/pull/*/merge'`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
 | Lute | Three nightlies, the newest `v1.0.1-nightly.20261219` (`b1d3dca`, also `HEAD`): nine commits. | `git ls-remote --tags --refs`; each commit read. |
 | Roblox release notes | **751** (2026-12-15): 28 notes, 2 Live. Newly Live: two of 747 (10 of 31), one of 748 (4 of 41), one of 749 (3 of 28); 750 still 3 of 58. | The release notes category; each page's `__NEXT_DATA__` JSON. |

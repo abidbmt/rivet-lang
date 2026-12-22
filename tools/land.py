@@ -589,6 +589,9 @@ def written_again(catch, log):
     False if the batch doesn't build."""
     for name in catch.move_late_decisions():
         say(f"Moved into its own file: {name}")
+    # The batch may move tools/luau-version, and the tests that write need that Luau.
+    if not run_logged(["sh", "tools/build-luau.sh"], log):
+        return False
     if not run_logged(["cargo", "test", "-q", "--manifest-path", "compiler/Cargo.toml",
                        *[a for t in catch.WRITERS for a in ("--test", t)]], log, catch.ACCEPT):
         return False

@@ -298,6 +298,9 @@ def main():
         print(f"Moved into its own file: {name}")
 
     print("\nWriting every expected file again from the merged code")
+    # The merge may move tools/luau-version, and the tests that write need that Luau.
+    if subprocess.run(["sh", "tools/build-luau.sh"], cwd=ROOT, stdout=subprocess.DEVNULL).returncode != 0:
+        return 1
     if cargo(["test", "-q", *[a for t in WRITERS for a in ("--test", t)]], ACCEPT) != 0:
         print("\nThe merged code does not build or its tests fail with RIVET_ACCEPT=1; "
               "fix it, `git add` the fix, and run this again.")
